@@ -48,11 +48,11 @@ export function App() {
     writeAgentCenterParams({ featureId, agentId: null })
   }
 
-  if (route.name === 'projects') return <ProjectsPage onSettings={() => navigate({ to: '#/agent-center/settings/defaults' })} />
-  if (route.name === 'home' && window.agentCenterDesktop) return <ProjectHomePage onProjects={() => void window.agentCenterDesktop?.showProjects()} onWorkspace={() => { setPreviewOpen(true); navigate({ to: '#/workspace' }) }} onSettings={() => navigate({ to: '#/agent-center/settings/defaults' })} onFeature={openCreatedFeature} />
+  if (route.name === 'projects') return <ProjectsPage onSettings={() => navigate({ to: '#/agent-center/settings/defaults' })} onCurrentProject={() => navigate({ to: '#/' })} />
+  if (route.name === 'home' && window.agentCenterDesktop) return <ProjectHomePage onProjects={() => navigate({ to: '#/projects' })} onWorkspace={() => { setPreviewOpen(true); navigate({ to: '#/workspace' }) }} onSettings={() => navigate({ to: '#/agent-center/settings/defaults' })} onFeature={openCreatedFeature} />
 
   return (
-    <AppShell onProjects={() => void window.agentCenterDesktop?.showProjects()} onWorkspace={() => setPreviewOpen(true)} mainAppUrl={mainAppUrl} onHome={() => { setPreviewOpen(false); navigate({ to: '#/' }) }} agentsOpen={agentsOpen} onAgents={() => setAgentsOpen((open) => !open)} onAgentSettings={() => { setPreviewOpen(false); navigate({ to: '#/agent-center/settings/defaults' }) }} onRefresh={refresh} sidebar={agentsOpen ? <AgentSidebar onCreateFeature={() => setCreateFeatureOpen(true)} /> : null}>
+    <AppShell onProjects={() => navigate({ to: '#/projects' })} onWorkspace={() => setPreviewOpen(true)} mainAppUrl={mainAppUrl} onHome={() => { setPreviewOpen(false); navigate({ to: '#/' }) }} agentsOpen={agentsOpen} onAgents={() => setAgentsOpen((open) => !open)} onAgentSettings={() => { setPreviewOpen(false); navigate({ to: '#/agent-center/settings/defaults' }) }} onRefresh={refresh} sidebar={agentsOpen ? <AgentSidebar onCreateFeature={() => setCreateFeatureOpen(true)} /> : null}>
       <NewFeatureDialog
         open={createFeatureOpen}
         onOpenChange={setCreateFeatureOpen}

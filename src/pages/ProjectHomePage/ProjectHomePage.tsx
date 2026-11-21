@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import useSWR from 'swr'
 import { FolderGit2Icon, GitBranchIcon, PlusIcon } from 'lucide-react'
 
@@ -11,14 +11,10 @@ type Workspaces = { name: string; workspaces: { path: string; name: string; bran
 
 export function ProjectHomePage(props: { onProjects: () => void; onWorkspace: () => void; onSettings: () => void; onFeature: (featureId: string) => void }) {
   const { data, error } = useSWR<Workspaces>('/api/project/workspaces', (path: string) => apiGet<Workspaces>({ path }))
+  useSWR<{ root: string }>('/api/health', (path: string) => apiGet<{ root: string }>({ path }))
   const [createOpen, setCreateOpen] = useState(false)
-  const [favicon, setFavicon] = useState<string | undefined>()
-  useEffect(() => {
-    void window.agentCenterDesktop?.listProjects().then((result) => {
-      const root = data?.workspaces.find((workspace) => workspace.main)?.path
-      setFavicon(result.projects.find((project) => project.path === root)?.favicon)
-    })
-  }, [data])
+  const { data: projects } = useSWR('desktop:projects', async () => (await window.agentCenterDesktop?.listProjects()) ?? { projects: [] })
+  const favicon = projects?.projects.find((project) => project.path === data?.workspaces.find((workspace) => workspace.main)?.path)?.favicon
 
   return <div className="min-h-screen bg-background text-foreground">
     <header className="border-b border-border"><div className="flex w-full flex-wrap items-center justify-between gap-4 px-6 py-5">
