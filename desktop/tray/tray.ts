@@ -1,5 +1,7 @@
+type TrayProps = { projects: { name: string; path: string; available: boolean }[]; previews: { key: string; label: string; state: string; port?: number }[]; currentProject?: string; serverRunning: boolean; serverPort?: string | number; showWindow: () => void; openProject: (path: string) => void; controlPreview: (key: string, action: 'start' | 'stop') => void; quit: () => void }
 /** Menu data is derived from the active project server and local project registry. */
-function buildTrayMenu(props) {
+type TrayItem = { label?: string; type?: 'separator'; enabled?: boolean; sublabel?: string; click?: () => void; submenu?: TrayItem[] }
+function buildTrayMenu(props: TrayProps): TrayItem[] {
   const projects = props.projects.map((project) => ({
     label: project.name,
     enabled: project.available,
@@ -25,4 +27,4 @@ function buildTrayMenu(props) {
     { label: 'Quit Agent Center', click: props.quit },
   ]
 }
-module.exports = { buildTrayMenu }
+export { buildTrayMenu }

@@ -1,11 +1,18 @@
-const { spawn, execFileSync } = require('node:child_process')
-const { cpSync, existsSync, mkdirSync, rmSync } = require('node:fs')
-const path = require('node:path')
+import { build } from 'esbuild'
+import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
+const require = createRequire(import.meta.url)
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+import { spawn, execFileSync } from 'node:child_process'
+import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
+import path from 'node:path'
 const electron = require('electron')
 const env = { ...process.env }
 delete env.ELECTRON_RUN_AS_NODE
 
-let executable = electron
+await build({ entryPoints: ['desktop/main.ts', 'desktop/preload.ts'], outdir: 'desktop/.build', outExtension: { '.js': '.cjs' }, bundle: true, platform: 'node', format: 'cjs', external: ['electron'] })
+
+let executable: string = electron
 if (process.platform === 'darwin') {
   // The Dock reads its label from the app bundle, not Electron's app.setName().
   const sourceBundle = electron.slice(0, electron.indexOf('.app/') + 4)

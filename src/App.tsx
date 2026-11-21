@@ -4,7 +4,6 @@ import { PreviewWorkspace, type PreviewTarget } from './components/PreviewWorksp
 import { useEffect, useState } from 'react'
 
 import { AgentSidebar } from './pages/AgentCenterPage/AgentCenterPage'
-import { AgentCenterHomePage } from './pages/AgentCenterHomePage/AgentCenterHomePage'
 import { NewFeatureDialog } from './components/NewFeatureDialog/NewFeatureDialog'
 import { AgentSettingsPage } from './pages/AgentSettingsPage/AgentSettingsPage'
 import { AgentTypesPage } from './pages/AgentTypesPage/AgentTypesPage'
@@ -32,6 +31,10 @@ export function App() {
   }, [route])
 
   useEffect(() => {
+    setPreviewOpen(false)
+  }, [route])
+
+  useEffect(() => {
     const open = (event: Event): void => { setPreviewTarget((event as CustomEvent<PreviewTarget>).detail); setPreviewRequest((value) => value + 1); setPreviewOpen(true) }
     window.addEventListener('fm:open-preview', open)
     return () => window.removeEventListener('fm:open-preview', open)
@@ -55,10 +58,10 @@ export function App() {
         onOpenChange={setCreateFeatureOpen}
         onCreated={openCreatedFeature}
       />
-      <div hidden={!previewOpen}><PreviewWorkspace target={previewTarget} request={previewRequest} /></div>
-      <div hidden={previewOpen}>
+      <div hidden={!previewOpen && route.name !== 'workspace' && route.name !== 'home'}><PreviewWorkspace target={previewTarget} request={previewRequest} /></div>
+      <div hidden={previewOpen || route.name === 'workspace' || route.name === 'home'}>
       {route.name === 'home' || route.name === 'workspace' ? (
-        <AgentCenterHomePage />
+        null
       ) : route.name === 'features' ? (
         <FeaturesListPage
           refreshKey={refreshKey}

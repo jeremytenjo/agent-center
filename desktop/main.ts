@@ -1,30 +1,36 @@
-const { app, BrowserWindow, WebContentsView, ipcMain, dialog, shell, Tray, Menu, nativeImage } = require('electron')
-const { spawn } = require('node:child_process')
-const { createServer } = require('node:net')
-const { existsSync, readFileSync, writeFileSync } = require('node:fs')
-const path = require('node:path')
-const { createHash } = require('node:crypto')
-const { buildTrayMenu } = require('./tray/tray.cjs')
-const { readProjects, registerProject, createProject } = require('./projects/projects.cjs')
+import { app, BrowserWindow, WebContentsView, ipcMain, dialog, shell, Tray, Menu, nativeImage } from 'electron'
+import type { ChildProcess } from 'node:child_process'
+import { spawn } from 'node:child_process'
+import { createServer } from 'node:net'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { createHash } from 'node:crypto'
+import { buildTrayMenu } from './tray/tray'
+import { readProjects, registerProject, createProject } from './projects/projects'
 
 const userData = app.getPath('userData')
 app.setName('Agent Center')
 app.setPath('userData', userData)
 
-const home = path.resolve(__dirname, '..')
-let window, server, project, serverUrl, tray, isQuitting = false
-const views = new Map()
+const home = path.resolve(__dirname, '../..')
+let window: BrowserWindow
+let server: ChildProcess | undefined
+let project = ''
+let serverUrl: string | undefined
+let tray: Tray
+let isQuitting = false
+const views = new Map<string, WebContentsView>()
 
-function freePort() {
+function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const socket = createServer()
     socket.on('error', reject)
-    socket.listen(0, '127.0.0.1', () => { const port = socket.address().port; socket.close(() => resolve(port)) })
+    socket.listen(0, '127.0.0.1', () => { const port = (socket.address() as import('node:net').AddressInfo).port; socket.close(() => resolve(port)) })
   })
 }
 function closeViews() { views.forEach((view) => { window.contentView.removeChildView(view); view.webContents.close() }); views.clear() }
-async function stopServer() { const child = server; const url = serverUrl; server = undefined; serverUrl = undefined; if (url) { try { await fetch(url + '/api/desktop/shutdown', { method: 'POST', signal: AbortSignal.timeout(1000) }) } catch {} } if (child && child.exitCode === null) { try { process.kill(process.platform === 'win32' ? child.pid : -child.pid, 'SIGTERM') } catch {} } }
-async function openProject(directory, isHome = false) {
+async function stopServer() { const child = server; const url = serverUrl; server = undefined; serverUrl = undefined; if (url) { try { await fetch(url + '/api/desktop/shutdown', { method: 'POST', signal: AbortSignal.timeout(1000) }) } catch {} } if (child && child.pid && child.exitCode === null) { try { process.kill(process.platform === 'win32' ? child.pid : -child.pid, 'SIGTERM') } catch {} } }
+async function openProject(directory: string, isHome = false) {
   if (!isHome && !existsSync(path.join(directory, '.git'))) throw new Error('Choose a Git project directory.')
   closeViews(); await stopServer(); project = directory
   const port = await freePort()
@@ -50,7 +56,7 @@ async function showTrayMenu() {
   if (serverUrl) {
     try { const response = await fetch(serverUrl + '/api/desktop/previews', { signal: AbortSignal.timeout(1000) }); if (response.ok) previews = (await response.json()).previews } catch {}
   }
-  const report = (error) => dialog.showMessageBox(window, { type: 'error', message: error instanceof Error ? error.message : String(error) })
+  const report = (error: unknown) => dialog.showMessageBox(window, { type: 'error', message: error instanceof Error ? error.message : String(error) })
   const items = buildTrayMenu({
     projects: readProjects(projectFiles()).projects,
     previews,
@@ -66,7 +72,7 @@ async function showTrayMenu() {
 }
 
 app.whenReady().then(async () => {
-  if (process.platform === 'darwin') app.dock.setIcon(path.join(home, 'public', 'agent-center-logo.png'))
+  if (process.platform === 'darwin') app.dock?.setIcon(path.join(home, 'public', 'agent-center-logo.png'))
   window = new BrowserWindow({ width: 1440, height: 900, webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true } })
   const trayIcon = nativeImage.createFromPath(path.join(home, 'public', 'agent-center-logo.png')).resize({ width: 18, height: 18 })
   tray = new Tray(trayIcon)

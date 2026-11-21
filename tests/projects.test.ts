@@ -2,15 +2,8 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createRequire } from 'node:module'
 import { test } from 'node:test'
-
-const require = createRequire(import.meta.url)
-const { createProject, readProjects, registerProject } = require('../desktop/projects/projects.cjs') as {
-  createProject: (props: { file: string; legacyFile: string; directory: string }) => { project: { path: string } }
-  readProjects: (props: { file: string; legacyFile: string }) => { projects: { name: string; path: string; available: boolean; favicon?: string }[] }
-  registerProject: (props: { file: string; legacyFile: string; directory: string }) => { project: { path: string } }
-}
+import { createProject, readProjects, registerProject } from '../desktop/projects/projects'
 
 test('creates, registers and reloads a project without overwriting an existing folder', () => {
   const root = mkdtempSync(join(tmpdir(), 'agent-center-projects-'))
