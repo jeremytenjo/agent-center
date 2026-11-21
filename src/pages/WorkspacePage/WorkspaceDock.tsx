@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import {
   DockviewDefaultTab,
   DockviewReact,
@@ -71,6 +71,12 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
 
 const components = { website: WebsitePanel }
 const tabComponents = { websiteTab: WebsiteTab }
+const AddWebsiteContext = createContext<() => void>(() => {})
+
+function AddWebsiteAction() {
+  const open = useContext(AddWebsiteContext)
+  return <Button variant="ghost" size="icon-sm" aria-label="Add website tab" title="Add website tab" onClick={open}><PlusIcon /></Button>
+}
 
 export function WorkspaceDock(props: { projectName: string; projectUrl: string }) {
   const dock = useRef<DockviewApi | null>(null)
@@ -213,11 +219,6 @@ export function WorkspaceDock(props: { projectName: string; projectUrl: string }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center justify-end border-b border-border px-2 py-1">
-        <Button variant="ghost" size="icon-sm" aria-label="Add website tab" title="Add website tab" disabled={!restored} onClick={() => setAdding((value) => !value)}>
-          <PlusIcon />
-        </Button>
-      </div>
       {adding ? (
         <form
           className="flex gap-2 border-b border-border p-2"
@@ -235,13 +236,16 @@ export function WorkspaceDock(props: { projectName: string; projectUrl: string }
         </form>
       ) : null}
       <div ref={dockElement} className="min-h-0 flex-1">
-        <DockviewReact
-          className="size-full"
-          theme={themeDark}
-          components={components}
-          tabComponents={tabComponents}
-          onReady={ready}
-        />
+        <AddWebsiteContext.Provider value={() => { if (restored) setAdding((value) => !value) }}>
+          <DockviewReact
+            className="size-full"
+            theme={themeDark}
+            components={components}
+            tabComponents={tabComponents}
+            rightHeaderActionsComponent={AddWebsiteAction}
+            onReady={ready}
+          />
+        </AddWebsiteContext.Provider>
       </div>
     </div>
   )
