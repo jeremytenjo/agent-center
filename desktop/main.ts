@@ -327,6 +327,24 @@ if (hasSingleInstanceLock)
         })
         views.set(props.id, view)
         window.contentView.addChildView(view)
+        const preview = view
+        const sendMetadata = (metadata: { title?: string; favicon?: string }) => {
+          if (views.get(props.id) === preview && !window.isDestroyed())
+            window.webContents.send('preview:metadata', { id: props.id, ...metadata })
+        }
+        view.webContents.on('page-title-updated', (_event, title) =>
+          sendMetadata({ title }),
+        )
+        view.webContents.on('page-favicon-updated', (_event, favicons) =>
+          sendMetadata({ favicon: favicons[0] ?? '' }),
+        )
+        view.webContents.on('did-navigate', (_event, target) => {
+          try {
+            sendMetadata({ favicon: new URL('/favicon.ico', target).href })
+          } catch {
+            sendMetadata({ favicon: '' })
+          }
+        })
         view.webContents.setWindowOpenHandler(({ url: target }) => {
           if (/^https?:/.test(target)) void shell.openExternal(target)
           return { action: 'deny' }

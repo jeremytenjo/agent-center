@@ -17,18 +17,36 @@ import { Input } from '../../components/ui/input'
 import { readWorkspaceLayout } from './utils/workspaceLayout'
 import { websiteAddress } from './utils/websiteAddress'
 
-type WebsiteParams = { url: string; project?: boolean }
+type WebsiteParams = { url: string; project?: boolean; favicon?: string }
 type DockviewLayout = Parameters<DockviewApi['fromJSON']>[0]
 
 function WebsiteTab(props: IDockviewPanelHeaderProps<WebsiteParams>) {
+  const [favicon, setFavicon] = useState(props.params.favicon)
+  useEffect(() => {
+    setFavicon(props.params.favicon)
+    const subscription = props.api.onDidParametersChange((params) =>
+      setFavicon((params as WebsiteParams).favicon),
+    )
+    return () => subscription.dispose()
+  }, [props.api, props.params.favicon])
   return (
-    <DockviewDefaultTab
-      api={props.api}
-      containerApi={props.containerApi}
-      params={props.params}
-      tabLocation={props.tabLocation}
-      hideClose={props.params.project === true}
-    />
+    <div className='flex h-full items-center'>
+      {favicon ? (
+        <img
+          src={favicon}
+          alt=''
+          className='ml-3 size-4 shrink-0'
+          onError={() => setFavicon(undefined)}
+        />
+      ) : null}
+      <DockviewDefaultTab
+        api={props.api}
+        containerApi={props.containerApi}
+        params={props.params}
+        tabLocation={props.tabLocation}
+        hideClose={props.params.project === true}
+      />
+    </div>
   )
 }
 
@@ -98,6 +116,24 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
           id={`workspace-${props.api.id}`}
           url={props.params.url}
           visible={visible}
+          onMetadata={({ title, favicon }) => {
+            if (title?.trim() && !props.params.project) props.api.setTitle(title.trim())
+            if (favicon !== undefined) {
+              try {
+                const icon = new URL(favicon)
+                if (!['http:', 'https:', 'data:'].includes(icon.protocol)) return
+                props.api.updateParameters({
+                  ...props.api.getParameters(),
+                  favicon: icon.href,
+                })
+              } catch {
+                props.api.updateParameters({
+                  ...props.api.getParameters(),
+                  favicon: undefined,
+                })
+              }
+            }
+          }}
         />
       ) : (
         <iframe
@@ -105,6 +141,21 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
           title={props.api.title}
           src={props.params.url}
           className='size-full border-0'
+          onLoad={(event) => {
+            try {
+              const document = event.currentTarget.contentDocument
+              if (!document) return
+              if (document.title.trim() && !props.params.project)
+                props.api.setTitle(document.title.trim())
+              const icon = document.querySelector<HTMLLinkElement>('link[rel~="icon"]')
+              props.api.updateParameters({
+                ...props.api.getParameters(),
+                favicon: icon?.href ?? new URL('/favicon.ico', props.params.url).href,
+              })
+            } catch {
+              // Cross-origin frames do not expose their page metadata.
+            }
+          }}
         />
       )}
     </div>

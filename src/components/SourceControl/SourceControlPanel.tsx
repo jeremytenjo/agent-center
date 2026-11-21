@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { PatchDiff } from '@pierre/diffs/react'
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -70,30 +71,83 @@ const statusTone = (letter: string): string => {
   return 'text-foreground'
 }
 
-function DiffText(props: { diff: string }) {
+function DiffView(props: { diff: string; truncated: boolean; binary: boolean }) {
+  const [layout, setLayout] = useState<'unified' | 'split'>('unified')
+  const [dark, setDark] = useState(() =>
+    document.documentElement.classList.contains('dark'),
+  )
+  useEffect(() => {
+    const observer = new MutationObserver(() =>
+      setDark(document.documentElement.classList.contains('dark')),
+    )
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class'],
+    })
+    return () => observer.disconnect()
+  }, [])
+  if (props.binary)
+    return (
+      <p className='text-sm text-muted-foreground'>
+        Binary file changes cannot be displayed as text.
+      </p>
+    )
+  if (!props.diff)
+    return (
+      <p className='text-sm text-muted-foreground'>
+        No textual diff is available for this file.
+      </p>
+    )
+  if (props.truncated)
+    return (
+      <div className='flex min-h-0 flex-1 flex-col gap-2'>
+        <p role='status' className='text-sm text-warning'>
+          This diff is truncated; only the first 500,000 characters are shown.
+        </p>
+        <pre className='min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-muted/20 p-3 font-mono text-xs'>
+          {props.diff}
+        </pre>
+      </div>
+    )
+  if (!/^@@ /m.test(props.diff))
+    return (
+      <pre className='overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-muted-foreground'>
+        {props.diff}
+      </pre>
+    )
   return (
-    <pre className='min-h-0 flex-1 overflow-auto rounded-lg border border-border bg-muted/20 p-3 font-mono text-[11px] leading-relaxed'>
-      {props.diff.split('\n').map((line, index) => {
-        const tone =
-          line.startsWith('+++') || line.startsWith('---')
-            ? 'text-muted-foreground'
-            : line.startsWith('+')
-              ? 'text-success'
-              : line.startsWith('-')
-                ? 'text-destructive'
-                : line.startsWith('@@')
-                  ? 'text-info'
-                  : 'text-foreground/80'
-        return (
-          <div
-            key={`${index}-${line.slice(0, 20)}`}
-            className={cn('whitespace-pre-wrap break-words', tone)}
-          >
-            {line || ' '}
-          </div>
-        )
-      })}
-    </pre>
+    <div className='flex min-h-0 flex-1 flex-col gap-2'>
+      <div className='flex justify-end gap-1' role='group' aria-label='Diff layout'>
+        <Button
+          size='sm'
+          variant={layout === 'unified' ? 'secondary' : 'ghost'}
+          aria-pressed={layout === 'unified'}
+          onClick={() => setLayout('unified')}
+        >
+          Unified
+        </Button>
+        <Button
+          size='sm'
+          variant={layout === 'split' ? 'secondary' : 'ghost'}
+          aria-pressed={layout === 'split'}
+          onClick={() => setLayout('split')}
+        >
+          Side by side
+        </Button>
+      </div>
+      <div className='min-h-0 min-w-0 flex-1 overflow-auto rounded-lg border border-border'>
+        <PatchDiff
+          patch={props.diff}
+          options={{
+            diffStyle: layout,
+            theme: { dark: 'pierre-dark', light: 'pierre-light' },
+            themeType: dark ? 'dark' : 'light',
+            disableFileHeader: true,
+            overflow: 'scroll',
+          }}
+        />
+      </div>
+    </div>
   )
 }
 
@@ -109,7 +163,12 @@ export function SourceControlPanel(props: {
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [busy, setBusy] = useState<Busy>(null)
   const basePath = props.basePath ?? '/api/source-control'
-  const [diff, setDiff] = useState<{ path: string; diff: string } | null>(null)
+  const [diff, setDiff] = useState<{
+    path: string
+    diff: string
+    truncated: boolean
+    binary: boolean
+  } | null>(null)
   const [branchOpen, setBranchOpen] = useState(false)
   const [branches, setBranches] = useState<{
     current: string
@@ -178,9 +237,11 @@ export function SourceControlPanel(props: {
     setFeedback(null)
     try {
       setDiff(
-        await apiGet<{ path: string; diff: string }>({
-          path: `${basePath}/diff?path=${encodeURIComponent(file.path)}`,
-        }),
+        await apiGet<{ path: string; diff: string; truncated: boolean; binary: boolean }>(
+          {
+            path: `${basePath}/diff?path=${encodeURIComponent(file.path)}`,
+          },
+        ),
       )
     } catch (failure) {
       setFeedback({
@@ -518,7 +579,7 @@ export function SourceControlPanel(props: {
               All changes
             </button>
             <p className='truncate font-mono text-xs text-foreground'>{diff.path}</p>
-            <DiffText diff={diff.diff || 'No textual diff for this file.'} />
+            <DiffView diff={diff.diff} truncated={diff.truncated} binary={diff.binary} />
           </>
         ) : null}
 

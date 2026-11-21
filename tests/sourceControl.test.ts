@@ -64,3 +64,25 @@ test('inspects, diffs, commits, branches, pushes, and discards working-tree chan
     await fixture.cleanup()
   }
 })
+
+test('reports binary and truncated diffs without presenting them as complete text', async () => {
+  const fixture = await createTempRepository()
+  try {
+    await exec('git', ['init'], { cwd: fixture.root })
+    await exec('git', ['config', 'user.email', 'test@example.com'], { cwd: fixture.root })
+    await exec('git', ['config', 'user.name', 'Test user'], { cwd: fixture.root })
+    await exec('git', ['add', '-A'], { cwd: fixture.root })
+    await exec('git', ['commit', '-m', 'initialize'], { cwd: fixture.root })
+    await writeFile(join(fixture.root, 'binary.dat'), Buffer.from([0, 1, 2, 3]))
+    await writeFile(join(fixture.root, 'large.txt'), 'long line of text\n'.repeat(40000))
+    const binary = await readSourceControlDiff({ root: fixture.root, path: 'binary.dat' })
+    const large = await readSourceControlDiff({ root: fixture.root, path: 'large.txt' })
+    assert.equal(binary.binary, true)
+    assert.equal(binary.truncated, false)
+    assert.equal(large.binary, false)
+    assert.equal(large.truncated, true)
+    assert.equal(large.diff.length, 500000)
+  } finally {
+    await fixture.cleanup()
+  }
+})

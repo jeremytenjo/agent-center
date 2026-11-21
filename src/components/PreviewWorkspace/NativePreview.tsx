@@ -18,6 +18,7 @@ declare global {
       showProjects: () => Promise<void>
       chooseProject: () => Promise<void>
       createPreview: (props: { id: string; url: string }) => Promise<void>
+      onPreviewMetadata: (callback: (metadata: PreviewMetadata) => void) => () => void
       setPreviewBounds: (props: {
         id: string
         bounds: { x: number; y: number; width: number; height: number }
@@ -29,8 +30,17 @@ declare global {
   }
 }
 
-export function NativePreview(props: { id: string; url: string; visible?: boolean }) {
+export type PreviewMetadata = { id: string; title?: string; favicon?: string }
+
+export function NativePreview(props: {
+  id: string
+  url: string
+  visible?: boolean
+  onMetadata?: (metadata: PreviewMetadata) => void
+}) {
   const element = useRef<HTMLDivElement>(null)
+  const onMetadata = useRef(props.onMetadata)
+  onMetadata.current = props.onMetadata
   const panelVisible = useRef(props.visible !== false)
   useEffect(() => {
     panelVisible.current = props.visible !== false
@@ -41,6 +51,9 @@ export function NativePreview(props: { id: string; url: string; visible?: boolea
     let frame = 0
     const bridge = window.agentCenterDesktop
     if (!bridge) return
+    const unsubscribe = bridge.onPreviewMetadata?.((metadata) => {
+      if (!disposed && metadata.id === props.id) onMetadata.current?.(metadata)
+    })
     const update = (): void => {
       frame = 0
       if (!element.current || disposed) return
@@ -84,6 +97,7 @@ export function NativePreview(props: { id: string; url: string; visible?: boolea
     window.addEventListener('scroll', schedule, true)
     return () => {
       disposed = true
+      unsubscribe?.()
       window.clearTimeout(created)
       if (frame) cancelAnimationFrame(frame)
       observer.disconnect()

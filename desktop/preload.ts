@@ -9,6 +9,12 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   showProjects: () => ipcRenderer.invoke('project:home'),
   chooseProject: () => ipcRenderer.invoke('project:choose'),
   createPreview: (props: unknown) => ipcRenderer.invoke('preview:create', props),
+  onPreviewMetadata: (callback: (metadata: unknown) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, metadata: unknown) =>
+      callback(metadata)
+    ipcRenderer.on('preview:metadata', listener)
+    return () => ipcRenderer.removeListener('preview:metadata', listener)
+  },
   setPreviewBounds: (props: unknown) => ipcRenderer.send('preview:bounds', props),
   removePreview: (id: string) => ipcRenderer.send('preview:remove', id),
   reloadPreview: (id: string) => ipcRenderer.send('preview:reload', id),

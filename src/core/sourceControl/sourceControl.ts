@@ -174,7 +174,7 @@ export async function getSourceControlStatus(props: {
 export async function readSourceControlDiff(props: {
   root: string
   path: string
-}): Promise<{ path: string; diff: string }> {
+}): Promise<{ path: string; diff: string; truncated: boolean; binary: boolean }> {
   if (!props.path || props.path.includes('\0'))
     throw new Error('Choose a changed file to inspect.')
   const status = await getSourceControlStatus({ root: props.root })
@@ -199,7 +199,12 @@ export async function readSourceControlDiff(props: {
         args: ['diff', '--no-color', '--no-ext-diff', 'HEAD', '--', file.path],
         allowFailure: true,
       })
-  return { path: file.path, diff: diff.stdout.slice(0, 500_000) }
+  return {
+    path: file.path,
+    diff: diff.stdout.slice(0, 500_000),
+    truncated: diff.stdout.length > 500_000,
+    binary: /^(?:Binary files .* differ|GIT binary patch)$/m.test(diff.stdout),
+  }
 }
 
 export async function commitSourceControl(props: {
