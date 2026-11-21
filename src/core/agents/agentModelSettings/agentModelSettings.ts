@@ -21,7 +21,7 @@ export type AgentModelConnection = {
   signature: string
 }
 
-const configDirectory = (props: { root: string }): string => join(props.root, '.feature-manager')
+const configDirectory = (props: { root: string }): string => join(process.env.AGENT_CENTER_SETTINGS_ROOT || props.root, '.feature-manager')
 const configFile = (props: { root: string }): string => join(configDirectory(props), 'agent-models.json')
 
 export function resolveCodexCommand(props: { override?: string | null } = {}): string {
