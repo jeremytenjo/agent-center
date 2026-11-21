@@ -2,11 +2,12 @@ import { app, BrowserWindow, WebContentsView, ipcMain, dialog, shell, Tray, Menu
 import type { ChildProcess } from 'node:child_process'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
-import { chmodSync, constants, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { buildTrayMenu } from './tray/tray'
 import { readProjects, registerProject, createProject } from './projects/projects'
+import { prepareProjectSettings } from './projects/projectSettings'
 
 const userData = app.getPath('userData')
 app.setName('Agent Center')
@@ -23,11 +24,13 @@ const views = new Map<string, WebContentsView>()
 const hasSingleInstanceLock = app.requestSingleInstanceLock()
 
 if (!hasSingleInstanceLock) app.quit()
-else app.on('second-instance', () => {
+else app.on('second-instance', (_event, argv) => {
   if (!window || window.isDestroyed()) return
   if (window.isMinimized()) window.restore()
   window.show()
   window.focus()
+  const directory = projectArgument({ argv })
+  if (directory && directory !== project) void openRegisteredProject({ directory }).catch((error) => dialog.showMessageBox(window, { type: 'error', message: error instanceof Error ? error.message : String(error) }))
 })
 
 function freePort(): Promise<number> {
@@ -39,25 +42,13 @@ function freePort(): Promise<number> {
 }
 function closeViews() { views.forEach((view) => { window.contentView.removeChildView(view); view.webContents.close() }); views.clear() }
 async function stopServer() { const child = server; const url = serverUrl; server = undefined; serverUrl = undefined; if (url) { try { await fetch(url + '/api/desktop/shutdown', { method: 'POST', signal: AbortSignal.timeout(1000) }) } catch {} } if (child && child.pid && child.exitCode === null) { try { process.kill(process.platform === 'win32' ? child.pid : -child.pid, 'SIGTERM') } catch {} } }
-function migrateSettings(props: { directory: string }) {
-  const destinationDirectory = path.join(userData, '.feature-manager')
-  const destination = path.join(destinationDirectory, 'agent-models.json')
-  if (existsSync(destination)) return
-  const sources = [home, props.directory].map((root) => path.join(root, '.feature-manager', 'agent-models.json'))
-  const source = sources.find((candidate) => existsSync(candidate))
-  if (!source) return
-  mkdirSync(destinationDirectory, { recursive: true, mode: 0o700 })
-  try { copyFileSync(source, destination, constants.COPYFILE_EXCL) }
-  catch (error) { if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error }
-  chmodSync(destination, 0o600)
-}
 async function openProject(directory: string, isHome = false) {
   if (!isHome && !existsSync(path.join(directory, '.git'))) throw new Error('Choose a Git project directory.')
-  migrateSettings({ directory })
+  const settingsRoot = prepareProjectSettings({ userData, directory }).root
   closeViews(); await stopServer(); project = directory
   const port = await freePort()
   server = spawn(process.execPath, [path.join(home, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
-    cwd: home, detached: process.platform !== 'win32', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', FM_ROOT: directory, AGENT_CENTER_HOME: home, AGENT_CENTER_DESKTOP: '1', AGENT_CENTER_SETTINGS_ROOT: userData }, stdio: 'inherit',
+    cwd: home, detached: process.platform !== 'win32', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', FM_ROOT: directory, AGENT_CENTER_HOME: home, AGENT_CENTER_DESKTOP: '1', AGENT_CENTER_SETTINGS_ROOT: settingsRoot }, stdio: 'inherit',
   })
   const url = `http://127.0.0.1:${port}`
   serverUrl = url
@@ -69,6 +60,14 @@ async function openProject(directory: string, isHome = false) {
   throw new Error('Agent Center server did not start.')
 }
 function projectFiles() { return { file: path.join(app.getPath('userData'), 'projects.json'), legacyFile: path.join(app.getPath('userData'), 'project.json') } }
+function projectArgument(props: { argv: string[] }): string | undefined {
+  const index = props.argv.indexOf('--project')
+  return index < 0 ? undefined : props.argv[index + 1]
+}
+async function openRegisteredProject(props: { directory: string }) {
+  if (!readProjects(projectFiles()).projects.some((item) => item.path === props.directory && item.available)) throw new Error('Project is not registered or is unavailable.')
+  await openProject(props.directory)
+}
 async function chooseProject() {
   const result = await dialog.showOpenDialog(window, { title: 'Open project', properties: ['openDirectory'] })
   if (!result.canceled && result.filePaths[0]) await openProject(result.filePaths[0])
@@ -146,7 +145,11 @@ if (hasSingleInstanceLock) app.whenReady().then(async () => {
   let closing = false
   window.on('close', (event) => { if (!isQuitting) { event.preventDefault(); window.hide(); return } if (closing) return; event.preventDefault(); closing = true; closeViews(); void stopServer().finally(() => window.destroy()) })
   window.on('closed', () => app.quit())
-  try { await openProject(home, true) } catch (error) { await dialog.showMessageBox(window, { type: 'error', message: String(error) }) }
+  try {
+    const requestedProject = projectArgument({ argv: process.argv })
+    if (requestedProject) await openRegisteredProject({ directory: requestedProject })
+    else await openProject(home, true)
+  } catch (error) { await dialog.showMessageBox(window, { type: 'error', message: String(error) }) }
 })
 app.on('before-quit', () => { isQuitting = true })
 app.on('activate', () => { if (window && !window.isDestroyed()) { window.show(); window.focus() } })

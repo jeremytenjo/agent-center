@@ -17,13 +17,13 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
     <div className="-mt-4 mx-auto flex w-full max-w-6xl flex-col gap-6">
       <div className="flex flex-col gap-2">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <a href="#/" className="rounded-sm transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none">Agent Center</a>
+          <a href="#/" className="rounded-sm transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none">Project</a>
           <span aria-hidden="true">/</span>
           <span aria-current="page" className="text-foreground">Settings</span>
         </nav>
-        <h1 className="text-3xl font-medium">Settings</h1>
+        <h1 className="text-3xl font-medium">Project settings</h1>
         <p className="max-w-2xl text-pretty text-sm text-muted-foreground">
-          Configure the providers, models, and defaults Agent Center uses.
+          Configure the providers, models, and defaults used by this project.
         </p>
       </div>
 

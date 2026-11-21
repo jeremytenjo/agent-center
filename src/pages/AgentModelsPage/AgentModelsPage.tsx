@@ -469,7 +469,7 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
     <div className="flex flex-col gap-6">
       {view === 'ai-providers' ? (
         <header className="flex flex-wrap items-start justify-between gap-4">
-          <p className="max-w-2xl text-pretty text-sm text-muted-foreground">Manage the provider configurations Agent Center can run. Each provider has a default model and a set of models shown in the composer. Use a CLI sign-in when the installed tool is already authenticated, or store an API key for headless runs. API keys live in <code className="rounded bg-muted px-1 py-0.5 text-xs">.feature-manager/agent-models.json</code> on this machine and are never returned to the browser.</p>
+          <p className="max-w-2xl text-pretty text-sm text-muted-foreground">Manage the provider configurations for this project. Each provider has a default model and a set of models shown in the composer. Use a CLI sign-in when the installed tool is already authenticated, or store an API key for headless runs. API keys are stored locally and never returned to the browser.</p>
           <PopoverPrimitive.Root><PopoverPrimitive.Trigger asChild><Button><PlusIcon data-icon="inline-start" />Add provider</Button></PopoverPrimitive.Trigger><PopoverPrimitive.Portal><PopoverPrimitive.Content align="end" sideOffset={6} className="z-50 rounded-xl border border-border bg-popover p-0 text-popover-foreground shadow-xl ring-1 ring-foreground/10 outline-none"><AddProviderDropdown groups={providerGroups} available={availableModels} errors={availableErrors} configuredModels={settings.models} importingKey={importingModelKey} onAdd={(providerName, model) => void importModel({ providerName, modelId: model.id, label: model.name, description: model.description, efforts: model.efforts, defaultEffort: model.defaultEffort, makeDefault: false })} onCustom={() => openCreate()} /></PopoverPrimitive.Content></PopoverPrimitive.Portal></PopoverPrimitive.Root>
         </header>
       ) : null}
@@ -483,17 +483,17 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
       <Card>
         <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <h2 className="text-sm font-medium">Global default</h2>
+            <h2 className="text-sm font-medium">Project default</h2>
             <p className="text-xs text-muted-foreground">Used for new agents and tasks that do not choose a provider-specific model or effort.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Select value={settings.defaultModelId} onValueChange={(value) => void setGlobalDefault(value)} disabled={savingGlobalDefault}>
-              <SelectTrigger className="w-full sm:w-64" aria-label="Global default model"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-full sm:w-64" aria-label="Project default model"><SelectValue /></SelectTrigger>
               <SelectContent>{settings.models.filter((model) => model.enabled).map((model) => <SelectItem key={model.id} value={model.id}>{model.label}<span className="ml-auto text-xs text-muted-foreground">{model.providerName}</span></SelectItem>)}</SelectContent>
             </Select>
             <span className="text-xs text-muted-foreground">Effort</span>
             <Select value={globalEffort} onValueChange={(value) => void setGlobalEffort(value)} disabled={savingGlobalEffort}>
-              <SelectTrigger className="w-28" aria-label="Global default effort"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-28" aria-label="Project default effort"><SelectValue /></SelectTrigger>
               <SelectContent>{globalEfforts.map((effort) => <SelectItem key={effort} value={effort}>{effortDisplay(effort)}</SelectItem>)}</SelectContent>
             </Select>
           </div>
@@ -631,7 +631,7 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
                   <Field className="min-w-0 flex-1">
                     <FieldLabel htmlFor={`provider-api-key-${group.provider}`}>API key</FieldLabel>
                     <Input id={`provider-api-key-${group.provider}`} className="border-input bg-background" type="password" autoComplete="off" placeholder={`Paste your ${group.label} API key`} value={providerKeyDrafts[group.label] ?? ''} onChange={(event) => setProviderKeyDrafts({ ...providerKeyDrafts, [group.label]: event.target.value })} disabled={savingProviderKey === group.label} />
-                    <span className="text-xs text-muted-foreground">Saved for this provider in <code className="rounded bg-muted px-1 py-0.5 text-xs">.feature-manager/agent-models.json</code>; never returned to the browser.</span>
+                    <span className="text-xs text-muted-foreground">Saved locally for this project and never returned to the browser.</span>
                   </Field>
                   <Button type="submit" size="sm" disabled={savingProviderKey === group.label || !(providerKeyDrafts[group.label] ?? '').trim()}>{savingProviderKey === group.label ? 'Saving…' : 'Save key'}</Button>
                 </form> : null}

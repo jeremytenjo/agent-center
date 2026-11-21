@@ -4,5 +4,6 @@ dist-embed/
 .env*
 .feature-manager/
 .DS_Store
+release
 
 desktop/.build/

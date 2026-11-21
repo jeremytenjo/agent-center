@@ -48,7 +48,7 @@ export function App() {
     writeAgentCenterParams({ featureId, agentId: null })
   }
 
-  if (route.name === 'projects') return <ProjectsPage onSettings={() => navigate({ to: '#/agent-center/settings/defaults' })} onCurrentProject={() => navigate({ to: '#/' })} />
+  if (route.name === 'projects') return <ProjectsPage onCurrentProject={() => navigate({ to: '#/' })} />
   if (route.name === 'home' && window.agentCenterDesktop) return <ProjectHomePage onProjects={() => navigate({ to: '#/projects' })} onWorkspace={() => { setPreviewOpen(true); navigate({ to: '#/workspace' }) }} onSettings={() => navigate({ to: '#/agent-center/settings/defaults' })} onFeature={openCreatedFeature} />
 
   return (

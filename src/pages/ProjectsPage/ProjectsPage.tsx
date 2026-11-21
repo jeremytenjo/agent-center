@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import useSWR from 'swr'
-import { ArrowRightIcon, FolderGit2Icon, FolderOpenIcon, PlusIcon, SettingsIcon } from 'lucide-react'
+import { ArrowRightIcon, FolderGit2Icon, FolderOpenIcon, PlusIcon } from 'lucide-react'
 
 import { Button } from '../../components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card'
@@ -9,7 +9,7 @@ import { apiGet } from '../../utils/api'
 
 type Project = { name: string; path: string; available: boolean; favicon?: string }
 
-export function ProjectsPage(props: { onSettings: () => void; onCurrentProject: () => void }) {
+export function ProjectsPage(props: { onCurrentProject: () => void }) {
   const { data, error: loadError, isLoading, mutate } = useSWR<{ projects: Project[] }>('desktop:projects', async () => (await window.agentCenterDesktop?.listProjects()) ?? { projects: [] })
   const { data: current } = useSWR<{ root: string }>('/api/health', (path: string) => apiGet<{ root: string }>({ path }))
   const projects = data?.projects ?? []
@@ -38,7 +38,7 @@ export function ProjectsPage(props: { onSettings: () => void; onCurrentProject: 
   return <div className="min-h-screen bg-background text-foreground">
     <header className="border-b border-border"><div className="flex w-full flex-wrap items-center justify-between gap-4 px-6 py-5">
       <div className="flex items-center gap-3"><img src="/agent-center-logo.png" alt="" className="size-7" /><span className="font-medium">Agent Center</span></div>
-      <div className="flex flex-wrap items-center gap-2"><Button variant="outline" onClick={() => void addExisting()} disabled={busy}><FolderOpenIcon data-icon="inline-start" />Add existing project</Button><Button onClick={() => void create()} disabled={busy}><PlusIcon data-icon="inline-start" />Create project</Button><Button variant="ghost" size="icon" aria-label="Settings" onClick={props.onSettings}><SettingsIcon /></Button></div>
+      <div className="flex flex-wrap items-center gap-2"><Button variant="outline" onClick={() => void addExisting()} disabled={busy}><FolderOpenIcon data-icon="inline-start" />Add existing project</Button><Button onClick={() => void create()} disabled={busy}><PlusIcon data-icon="inline-start" />Create project</Button></div>
     </div></header>
     <main className="flex w-full flex-col gap-7 px-6 py-10">
       <div className="flex flex-col gap-2"><h1 className="text-3xl font-medium tracking-tight">Projects</h1><p className="text-sm text-muted-foreground">Choose a project to open its agents and workspace.</p></div>

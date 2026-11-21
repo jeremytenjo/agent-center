@@ -33,5 +33,5 @@ if (process.platform === 'darwin') {
   }
   executable = path.join(bundle, 'Contents', 'MacOS', 'Electron')
 }
-const child = spawn(executable, ['.'], { cwd: path.resolve(__dirname, '..'), stdio: 'inherit', env })
+const child = spawn(executable, ['.', ...process.argv.slice(2)], { cwd: path.resolve(__dirname, '..'), stdio: 'inherit', env })
 child.on('exit', (code) => { process.exitCode = code ?? 1 })
