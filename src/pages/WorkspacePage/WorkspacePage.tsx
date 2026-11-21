@@ -1,34 +1,163 @@
-import { useState } from 'react'
-import useSWR from 'swr'
+import { useState } from 'react';
+import useSWR from 'swr';
 
-import { AgentSidebar } from '../AgentCenterPage/AgentCenterPage'
-import { WorkspaceDock } from './WorkspaceDock'
-import DockableWorkspace from '../../components/DockableWorkspace/DockableWorkspace'
-import { Button } from '../../components/ui/button'
-import { Checkbox } from '../../components/ui/checkbox'
-import { Card, CardContent } from '../../components/ui/card'
-import { apiGet, apiPost } from '../../utils/api'
+import { AgentSidebar } from '../AgentCenterPage/AgentCenterPage';
+import { WorkspaceDock } from './WorkspaceDock';
+import DockableWorkspace from '../../components/DockableWorkspace/DockableWorkspace';
+import { Button } from '../../components/ui/button';
+import { Checkbox } from '../../components/ui/checkbox';
+import { Card, CardContent } from '../../components/ui/card';
+import { apiGet, apiPost } from '../../utils/api';
 
-export function WorkspacePage(props: { mainAppUrl: string; onProjects: () => void; onProject: () => void; onCreateFeature: () => void }) {
-  const { data } = useSWR<{ name: string }>('/api/project/workspaces', (path: string) => apiGet<{ name: string }>({ path }))
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  const [savingSettings, setSavingSettings] = useState(false)
-  const [settingsError, setSettingsError] = useState('')
-  const { data: settings, mutate: mutateSettings } = useSWR<{ agentWorktrees: boolean }>('/api/workspace/settings', (path: string) => apiGet<{ agentWorktrees: boolean }>({ path }))
-  const sidebar = <AgentSidebar docked onCreateFeature={props.onCreateFeature} workspace={{ projectName: data?.name ?? 'Project', name: 'Main', onProjects: props.onProjects, onProject: props.onProject, onSettings: () => setSettingsOpen(true) }} />
-  const main = <main className="flex h-full min-h-0 min-w-0 flex-col">{settingsOpen ? <div className="flex flex-col gap-6 p-6"><div><Button variant="ghost" size="sm" onClick={() => setSettingsOpen(false)}>Back to workspace</Button><h1 className="mt-4 text-3xl font-medium">Workspace settings</h1><p className="mt-2 text-sm text-muted-foreground">Configure how new agents work in Main.</p></div><Card><CardContent className="flex items-start gap-3 p-4"><Checkbox id="agent-worktrees" checked={settings?.agentWorktrees ?? false} disabled={!settings || savingSettings} onCheckedChange={(checked) => { setSavingSettings(true); setSettingsError(''); void apiPost<{ agentWorktrees: boolean }>({ path: '/api/workspace/settings', body: { agentWorktrees: checked === true } }).then((result) => mutateSettings(result, false)).catch((failure) => setSettingsError(failure instanceof Error ? failure.message : String(failure))).finally(() => setSavingSettings(false)) }} /><div><label htmlFor="agent-worktrees" className="text-sm font-medium">Create a separate worktree for each agent</label><p className="mt-1 text-xs text-muted-foreground">When off, new agents work in the Main checkout. Changes apply to new conversations.</p></div></CardContent></Card>{settingsError ? <p role="alert" className="text-sm text-destructive">{settingsError}</p> : null}</div> : <WorkspaceDock projectName={data?.name ?? 'Project preview'} projectUrl={props.mainAppUrl} />}
+export function WorkspacePage(props: {
+  mainAppUrl: string;
+  onProjects: () => void;
+  onProject: () => void;
+  onCreateFeature: () => void;
+}) {
+  const { data } = useSWR<{ name: string }>(
+    '/api/project/workspaces',
+    (path: string) => apiGet<{ name: string }>({ path }),
+  );
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [settingsError, setSettingsError] = useState('');
+  const { data: settings, mutate: mutateSettings } = useSWR<{
+    agentWorktrees: boolean;
+  }>('/api/workspace/settings', (path: string) =>
+    apiGet<{ agentWorktrees: boolean }>({ path }),
+  );
+  const sidebar = (
+    <AgentSidebar
+      docked
+      onCreateFeature={props.onCreateFeature}
+      workspace={{
+        projectName: data?.name ?? 'Project',
+        name: 'Main',
+        onProjects: props.onProjects,
+        onProject: props.onProject,
+        onSettings: () => setSettingsOpen(true),
+      }}
+    />
+  );
+  const main = (
+    <main className="flex h-full min-h-0 min-w-0 flex-col">
+      {settingsOpen ? (
+        <div className="flex flex-col gap-6 p-6">
+          <div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setSettingsOpen(false)}
+            >
+              Back to workspace
+            </Button>
+            <h1 className="mt-4 text-3xl font-medium">Workspace settings</h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Configure how new agents work in Main.
+            </p>
+          </div>
+          <Card>
+            <CardContent className="flex items-start gap-3 p-4">
+              <Checkbox
+                id="agent-worktrees"
+                checked={settings?.agentWorktrees ?? false}
+                disabled={!settings || savingSettings}
+                onCheckedChange={(checked) => {
+                  setSavingSettings(true);
+                  setSettingsError('');
+                  void apiPost<{ agentWorktrees: boolean }>({
+                    path: '/api/workspace/settings',
+                    body: { agentWorktrees: checked === true },
+                  })
+                    .then((result) => mutateSettings(result, false))
+                    .catch((failure) =>
+                      setSettingsError(
+                        failure instanceof Error
+                          ? failure.message
+                          : String(failure),
+                      ),
+                    )
+                    .finally(() => setSavingSettings(false));
+                }}
+              />
+              <div>
+                <label
+                  htmlFor="agent-worktrees"
+                  className="text-sm font-medium"
+                >
+                  Create a separate worktree for each agent
+                </label>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  When off, new agents work in the Main checkout. Changes apply
+                  to new conversations.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+          {settingsError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {settingsError}
+            </p>
+          ) : null}
+        </div>
+      ) : (
+        <WorkspaceDock
+          projectName={data?.name ?? 'Project preview'}
+          projectUrl={props.mainAppUrl}
+        />
+      )}
     </main>
-  return <div className="flex h-screen min-h-0 overflow-hidden bg-background text-foreground">
-    <DockableWorkspace storageKey="agent-center-workspace-sections-v1" className="min-h-0 min-w-0 flex-1" panels={[
-      { id: 'agents', title: 'Agents', content: sidebar, initialWidth: 360 },
-      { id: 'main', title: 'Main', content: main, defaultPosition: { referencePanel: 'agents', direction: 'right' } },
-      { id: 'terminal', title: 'Terminal', content: <WorkspacePlaceholder name="Terminal" />, defaultPosition: { referencePanel: 'main', direction: 'within' }, inactive: true },
-      { id: 'source-code', title: 'Source code', content: <WorkspacePlaceholder name="Source code" />, defaultPosition: { referencePanel: 'main', direction: 'within' }, inactive: true },
-      { id: 'npm-scripts', title: 'npm scripts', content: <WorkspacePlaceholder name="npm scripts" />, defaultPosition: { referencePanel: 'main', direction: 'within' }, inactive: true },
-    ]} />
-  </div>
+  );
+  return (
+    <div className="flex h-screen min-h-0 overflow-hidden bg-background text-foreground">
+      <DockableWorkspace
+        storageKey="agent-center-workspace-sections-v1"
+        className="min-h-0 min-w-0 flex-1"
+        panels={[
+          {
+            id: 'agents',
+            title: 'Agents',
+            content: sidebar,
+            initialWidth: 360,
+          },
+          {
+            id: 'main',
+            title: 'Main',
+            content: main,
+            defaultPosition: { referencePanel: 'agents', direction: 'right' },
+          },
+          {
+            id: 'terminal',
+            title: 'Terminal',
+            content: <WorkspacePlaceholder name="Terminal" />,
+            defaultPosition: { referencePanel: 'main', direction: 'within' },
+            inactive: true,
+          },
+          {
+            id: 'source-code',
+            title: 'Source Code',
+            content: <WorkspacePlaceholder name="Source code" />,
+            defaultPosition: { referencePanel: 'main', direction: 'within' },
+            inactive: true,
+          },
+          {
+            id: 'npm-scripts',
+            title: 'NPM Scripts',
+            content: <WorkspacePlaceholder name="npm scripts" />,
+            defaultPosition: { referencePanel: 'main', direction: 'within' },
+            inactive: true,
+          },
+        ]}
+      />
+    </div>
+  );
 }
 
 function WorkspacePlaceholder(props: { name: string }) {
-  return <div className="flex h-full items-center justify-center p-6 text-sm text-muted-foreground">{props.name} coming soon.</div>
+  return (
+    <div className="flex h-full items-center justify-center p-6 text-sm text-muted-foreground">
+      {props.name} coming soon.
+    </div>
+  );
 }
