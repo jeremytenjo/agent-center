@@ -1,6 +1,7 @@
 import { chmodSync, existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
+import { randomUUID } from 'node:crypto'
 import type { HttpServer, Plugin } from 'vite'
 import { WebSocket, WebSocketServer } from 'ws'
 import type { IPty } from 'node-pty'
@@ -19,13 +20,28 @@ function prepareHelper() {
 
 export function terminalPlugin(props: { root: string }): Plugin {
   const attach = (server: HttpServer) => {
+    const sessions = new Map<
+      string,
+      {
+        terminal: IPty
+        clients: Set<WebSocket>
+        history: string
+        timer?: ReturnType<typeof setTimeout>
+      }
+    >()
     const sockets = new WebSocketServer({ noServer: true, maxPayload: 65536 })
     const upgrade = (
       request: import('node:http').IncomingMessage,
       socket: import('node:stream').Duplex,
       head: Buffer,
     ) => {
-      if (request.url !== '/api/workspace/terminal') return
+      const url = new URL(request.url ?? '/', 'http://localhost')
+      if (url.pathname !== '/api/workspace/terminal') return
+      const id = url.searchParams.get('session')
+      if (id && !/^[a-zA-Z0-9-]{1,80}$/.test(id)) {
+        socket.destroy()
+        return
+      }
       try {
         const origin = new URL(request.headers.origin ?? '')
         if (
@@ -38,26 +54,48 @@ export function terminalPlugin(props: { root: string }): Plugin {
         return
       }
       sockets.handleUpgrade(request, socket, head, (client) =>
-        sockets.emit('connection', client),
+        sockets.emit('connection', client, id ?? randomUUID()),
       )
     }
     server.on('upgrade', upgrade)
-    sockets.on('connection', (client) => {
-      let terminal: IPty
+    sockets.on('connection', (client, id: string) => {
+      let session = sessions.get(id)
       try {
-        prepareHelper()
-        const pty: typeof import('node-pty') = require('node-pty')
-        const shell =
-          process.platform === 'win32'
-            ? process.env.COMSPEC || 'cmd.exe'
-            : process.env.SHELL || '/bin/sh'
-        terminal = pty.spawn(shell, [], {
-          name: 'xterm-256color',
-          cwd: props.root,
-          cols: 80,
-          rows: 24,
-          env: { ...process.env, TERM: 'xterm-256color' } as Record<string, string>,
-        })
+        if (!session) {
+          prepareHelper()
+          const pty: typeof import('node-pty') = require('node-pty')
+          const shell =
+            process.platform === 'win32'
+              ? process.env.COMSPEC || 'cmd.exe'
+              : process.env.SHELL || '/bin/sh'
+          const terminal = pty.spawn(shell, [], {
+            name: 'xterm-256color',
+            cwd: props.root,
+            cols: 80,
+            rows: 24,
+            env: { ...process.env, TERM: 'xterm-256color' } as Record<string, string>,
+          })
+          session = { terminal, clients: new Set(), history: '' }
+          sessions.set(id, session)
+          const current = session
+          terminal.onData((data) => {
+            current.history = (current.history + data).slice(-1_000_000)
+            current.clients.forEach((peer) => {
+              if (peer.readyState === WebSocket.OPEN)
+                peer.send(JSON.stringify({ type: 'data', data }))
+            })
+          })
+          terminal.onExit(({ exitCode }) => {
+            if (sessions.get(id) === current) sessions.delete(id)
+            if (current.timer) clearTimeout(current.timer)
+            current.clients.forEach((peer) => {
+              if (peer.readyState === WebSocket.OPEN) {
+                peer.send(JSON.stringify({ type: 'exit', exitCode }))
+                peer.close()
+              }
+            })
+          })
+        }
       } catch (error) {
         client.send(
           JSON.stringify({
@@ -68,21 +106,28 @@ export function terminalPlugin(props: { root: string }): Plugin {
         client.close()
         return
       }
-      terminal.onData((data) => {
-        if (client.readyState === WebSocket.OPEN)
-          client.send(JSON.stringify({ type: 'data', data }))
-      })
-      terminal.onExit(({ exitCode }) => {
-        if (client.readyState === WebSocket.OPEN) {
-          client.send(JSON.stringify({ type: 'exit', exitCode }))
-          client.close()
-        }
-      })
+      const current = session!
+      if (current.timer) clearTimeout(current.timer)
+      current.timer = undefined
+      current.clients.add(client)
+      if (current.history)
+        client.send(JSON.stringify({ type: 'data', data: current.history }))
+      const terminal = current.terminal
       client.on('message', (message) => {
         try {
           const value: unknown = JSON.parse(message.toString())
           if (!value || typeof value !== 'object') return
           const input = value as Record<string, unknown>
+          if (input.type === 'dispose') {
+            if (sessions.get(id) === current) sessions.delete(id)
+            if (current.timer) clearTimeout(current.timer)
+            try {
+              terminal.kill()
+            } catch {
+              /* Already exited. */
+            }
+            return
+          }
           if (
             input.type === 'input' &&
             typeof input.data === 'string' &&
@@ -104,15 +149,34 @@ export function terminalPlugin(props: { root: string }): Plugin {
         }
       })
       client.on('close', () => {
-        try {
-          terminal.kill()
-        } catch {
-          /* Already exited. */
+        current.clients.delete(client)
+        if (current.clients.size === 0 && sessions.get(id) === current) {
+          current.timer = setTimeout(
+            () => {
+              sessions.delete(id)
+              try {
+                terminal.kill()
+              } catch {
+                /* Already exited. */
+              }
+            },
+            30 * 60 * 1000,
+          )
+          current.timer.unref()
         }
       })
       client.on('error', () => client.terminate())
     })
     server.on('close', () => {
+      sessions.forEach((session) => {
+        if (session.timer) clearTimeout(session.timer)
+        try {
+          session.terminal.kill()
+        } catch {
+          /* Already exited. */
+        }
+      })
+      sessions.clear()
       sockets.clients.forEach((client) => client.terminate())
       sockets.close()
       server.off('upgrade', upgrade)

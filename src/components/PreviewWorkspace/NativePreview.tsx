@@ -3,8 +3,13 @@ import { useEffect, useRef } from 'react'
 declare global {
   interface Window {
     agentCenterDesktop?: {
-      loadLayout: (scope?: 'preview' | 'workspace') => Promise<unknown>
-      saveLayout: (layout: unknown, scope?: 'preview' | 'workspace') => Promise<void>
+      loadLayout: (
+        scope?: 'preview' | 'workspace' | 'sections' | 'terminal',
+      ) => Promise<unknown>
+      saveLayout: (
+        layout: unknown,
+        scope?: 'preview' | 'workspace' | 'sections' | 'terminal',
+      ) => Promise<void>
       listProjects: () => Promise<{
         projects: { name: string; path: string; available: boolean; favicon?: string }[]
       }>
@@ -19,6 +24,7 @@ declare global {
         visible: boolean
       }) => void
       removePreview: (id: string) => void
+      reloadPreview: (id: string) => void
     }
   }
 }

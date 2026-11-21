@@ -71,6 +71,7 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
   const persistingRef = useRef(false)
   const lastSavedRef = useRef('')
   const listenerRef = useRef<{ dispose: () => void } | null>(null)
+  const effectGeneration = useRef(0)
   const configRef = useRef(props)
   configRef.current = props
   const panels = Object.fromEntries(
@@ -120,7 +121,12 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
         width: workspaceRef.current?.clientWidth,
         height: workspaceRef.current?.clientHeight,
       })
-      if (result.saved) lastSavedRef.current = serialized
+      if (result.saved) {
+        lastSavedRef.current = serialized
+        void window.agentCenterDesktop
+          ?.saveLayout(layout, 'sections')
+          .catch(() => undefined)
+      }
     } catch {
       /* Keep the layout for this session. */
     } finally {
@@ -140,18 +146,28 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
     }, 200)
   }, [persist])
   const onReady = useCallback(
-    (event: DockviewReadyEvent) => {
+    async (event: DockviewReadyEvent) => {
       apiRef.current = event.api
       restoringRef.current = true
       let restored = false
       try {
-        const saved = loadDockableWorkspaceLayout({
+        const local = loadDockableWorkspaceLayout({
           storageKey: configRef.current.storageKey,
         }).layout
+        let saved = local
+        if (window.agentCenterDesktop) {
+          try {
+            const stored = await window.agentCenterDesktop.loadLayout('sections')
+            if (apiRef.current !== event.api) return
+            if (stored) saved = stored as typeof local
+          } catch {
+            /* Use the local copy. */
+          }
+        }
         if (saved) {
           event.api.fromJSON(saved as unknown as Parameters<DockviewApi['fromJSON']>[0])
           restored = true
-          lastSavedRef.current = JSON.stringify(saved)
+          lastSavedRef.current = ''
         }
       } catch {
         event.api.clear()
@@ -193,6 +209,21 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
     [removeEmptyGroups, schedule],
   )
   useEffect(() => {
+    const generation = ++effectGeneration.current
+    const refresh = (event: KeyboardEvent) => {
+      if (
+        event.key.toLowerCase() !== 'r' ||
+        !(event.metaKey || event.ctrlKey) ||
+        event.altKey ||
+        event.shiftKey
+      )
+        return
+      event.preventDefault()
+      event.stopPropagation()
+      if (apiRef.current?.activePanel?.id === 'main')
+        window.dispatchEvent(new Event('workspace-refresh-focused-preview'))
+    }
+    window.addEventListener('keydown', refresh, true)
     const startDrag = (event: DragEvent) => {
       if (!workspaceRef.current?.contains(event.target as Node)) return
       document.body.setAttribute('data-workspace-dragging', '')
@@ -218,6 +249,7 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
         : null
     if (element) observer?.observe(element)
     return () => {
+      window.removeEventListener('keydown', refresh, true)
       document.removeEventListener('dragstart', startDrag, true)
       document.removeEventListener('dragend', endDrag, true)
       document.removeEventListener('drop', endDrag, true)
@@ -226,9 +258,14 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
       window.removeEventListener('beforeunload', flush)
       document.removeEventListener('visibilitychange', onVisibility)
       observer?.disconnect()
-      listenerRef.current?.dispose()
-      if (timerRef.current) clearTimeout(timerRef.current)
-      apiRef.current = null
+      flush()
+      queueMicrotask(() => {
+        if (effectGeneration.current !== generation) return
+        listenerRef.current?.dispose()
+        listenerRef.current = null
+        if (timerRef.current) clearTimeout(timerRef.current)
+        apiRef.current = null
+      })
     }
   }, [flush, schedule])
   return (

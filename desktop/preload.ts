@@ -11,4 +11,5 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   createPreview: (props: unknown) => ipcRenderer.invoke('preview:create', props),
   setPreviewBounds: (props: unknown) => ipcRenderer.send('preview:bounds', props),
   removePreview: (id: string) => ipcRenderer.send('preview:remove', id),
+  reloadPreview: (id: string) => ipcRenderer.send('preview:reload', id),
 })

@@ -55,6 +55,21 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
       })
     return () => controller.abort()
   }, [props.params.project, props.params.url, attempt])
+  const frame = useRef<HTMLIFrameElement>(null)
+  useEffect(() => {
+    const refresh = (event: Event) => {
+      if ((event as CustomEvent<string>).detail !== props.api.id) return
+      if (status !== 'running') {
+        setAttempt((value) => value + 1)
+        return
+      }
+      if (window.agentCenterDesktop)
+        window.agentCenterDesktop.reloadPreview(`workspace-${props.api.id}`)
+      else if (frame.current) frame.current.src = frame.current.src
+    }
+    window.addEventListener('workspace-refresh-preview', refresh)
+    return () => window.removeEventListener('workspace-refresh-preview', refresh)
+  }, [props.api.id, status])
   if (status !== 'running') {
     return (
       <div className='flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground'>
@@ -86,6 +101,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
         />
       ) : (
         <iframe
+          ref={frame}
           title={props.api.title}
           src={props.params.url}
           className='size-full border-0'
@@ -180,13 +196,31 @@ export function WorkspaceDock(props: { projectName: string; projectUrl: string }
     }
   }, [])
 
+  useEffect(() => {
+    const refresh = () => {
+      const panel = dock.current?.activePanel
+      if (!panel) return
+      window.dispatchEvent(
+        new CustomEvent('workspace-refresh-preview', { detail: panel.id }),
+      )
+    }
+    window.addEventListener('workspace-refresh-focused-preview', refresh)
+    return () => window.removeEventListener('workspace-refresh-focused-preview', refresh)
+  }, [])
+
   const save = (): void => {
     if (!dock.current || !layoutReady.current) return
+    const snapshot = { version: 1, layout: dock.current.toJSON() }
+    try {
+      window.localStorage.setItem(
+        'agent-center-workspace-preview-v1',
+        JSON.stringify(snapshot),
+      )
+    } catch {
+      /* Keep the current layout. */
+    }
     void Promise.resolve(
-      window.agentCenterDesktop?.saveLayout(
-        { version: 1, layout: dock.current.toJSON() },
-        'workspace',
-      ),
+      window.agentCenterDesktop?.saveLayout(snapshot, 'workspace'),
     ).catch(() => undefined)
   }
 
@@ -213,12 +247,19 @@ export function WorkspaceDock(props: { projectName: string; projectUrl: string }
       try {
         let layout: DockviewLayout | null = null
         try {
+          const local = window.localStorage.getItem('agent-center-workspace-preview-v1')
+          const stored = local ? readWorkspaceLayout({ value: JSON.parse(local) }) : null
+          layout = stored ? (stored.layout as unknown as DockviewLayout) : null
+        } catch {
+          /* Ignore invalid local data. */
+        }
+        try {
           const stored = readWorkspaceLayout({
             value: await window.agentCenterDesktop?.loadLayout('workspace'),
           })
-          layout = stored ? (stored.layout as unknown as DockviewLayout) : null
+          if (stored) layout = stored.layout as unknown as DockviewLayout
         } catch {
-          layout = null
+          /* Keep the local copy. */
         }
         if (layout) {
           // The stored project URL can name a port from a previous app run, so

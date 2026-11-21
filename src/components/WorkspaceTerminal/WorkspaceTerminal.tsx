@@ -4,7 +4,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import { Button } from '../ui/button'
 
-export function WorkspaceTerminal() {
+export function WorkspaceTerminal(props: { sessionKey: string }) {
   const element = useRef<HTMLDivElement>(null)
   const [attempt, setAttempt] = useState(0)
   const [error, setError] = useState('')
@@ -12,19 +12,54 @@ export function WorkspaceTerminal() {
     if (!element.current) return
     let disposed = false
     setError('')
-    const styles = getComputedStyle(element.current.parentElement!)
+    const theme = () => {
+      const styles = getComputedStyle(element.current!)
+      const color = (name: string) => styles.getPropertyValue(name).trim()
+      return {
+        background: color('--background'),
+        foreground: color('--foreground'),
+        cursor: color('--foreground'),
+        cursorAccent: color('--background'),
+        selectionBackground: color('--accent'),
+        black: color('--muted-foreground'),
+        red: color('--destructive'),
+        green: color('--success'),
+        yellow: color('--warning'),
+        blue: color('--chart-1'),
+        magenta: color('--chart-4'),
+        cyan: color('--chart-1'),
+        white: color('--foreground'),
+        brightBlack: color('--muted-foreground'),
+        brightRed: color('--destructive'),
+        brightGreen: color('--success'),
+        brightYellow: color('--warning'),
+        brightBlue: color('--chart-1'),
+        brightMagenta: color('--chart-4'),
+        brightCyan: color('--chart-1'),
+        brightWhite: color('--foreground'),
+      }
+    }
     const terminal = new Terminal({
       cursorBlink: true,
       fontFamily: 'JetBrains Mono, monospace',
       fontSize: 13,
-      theme: { background: styles.backgroundColor, foreground: styles.color },
+      theme: theme(),
       scrollback: 10000,
     })
     const fit = new FitAddon()
     terminal.loadAddon(fit)
     terminal.open(element.current)
+    const sessionKey =
+      props.sessionKey === 'terminal-default'
+        ? 'workspace-terminal-session'
+        : `workspace-terminal-session:${props.sessionKey}`
+    let sessionId = sessionStorage.getItem(sessionKey)
+    if (!sessionId) {
+      sessionId = crypto.randomUUID()
+      sessionStorage.setItem(sessionKey, sessionId)
+    }
     const socket = new WebSocket(
-      `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/api/workspace/terminal`,
+      `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/api/workspace/terminal?session=${encodeURIComponent(sessionId)}`,
     )
     const resize = () => {
       if (
@@ -39,6 +74,13 @@ export function WorkspaceTerminal() {
           JSON.stringify({ type: 'resize', cols: terminal.cols, rows: terminal.rows }),
         )
     }
+    const themeObserver = new MutationObserver(() => {
+      terminal.options.theme = theme()
+    })
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'style', 'data-theme'],
+    })
     const observer = new ResizeObserver(resize)
     observer.observe(element.current)
     socket.addEventListener('open', resize)
@@ -47,8 +89,10 @@ export function WorkspaceTerminal() {
         const message = JSON.parse(event.data)
         if (message.type === 'data') terminal.write(message.data)
         if (message.type === 'error') setError(message.message)
-        if (message.type === 'exit')
+        if (message.type === 'exit') {
+          sessionStorage.removeItem(sessionKey)
           setError(`Shell exited with code ${message.exitCode}.`)
+        }
       } catch {
         setError('Received an invalid terminal response.')
       }
@@ -59,18 +103,27 @@ export function WorkspaceTerminal() {
     socket.addEventListener('close', () => {
       if (!disposed) setError((current) => current || 'Terminal disconnected.')
     })
+    const closeSession = (event: Event) => {
+      if ((event as CustomEvent<string>).detail !== props.sessionKey) return
+      sessionStorage.removeItem(sessionKey)
+      if (socket.readyState === WebSocket.OPEN)
+        socket.send(JSON.stringify({ type: 'dispose' }))
+    }
+    window.addEventListener('workspace-terminal-close', closeSession)
     const input = terminal.onData((data) => {
       if (socket.readyState === WebSocket.OPEN)
         socket.send(JSON.stringify({ type: 'input', data }))
     })
     return () => {
       disposed = true
+      window.removeEventListener('workspace-terminal-close', closeSession)
       observer.disconnect()
+      themeObserver.disconnect()
       input.dispose()
       socket.close()
       terminal.dispose()
     }
-  }, [attempt])
+  }, [attempt, props.sessionKey])
   return (
     <div className='flex size-full min-h-0 flex-col bg-background p-2'>
       {error ? (

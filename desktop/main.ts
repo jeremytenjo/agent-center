@@ -236,13 +236,21 @@ if (hasSingleInstanceLock)
     tray.on('right-click', () => {
       void showTrayMenu()
     })
-    const layoutPath = (scope: 'preview' | 'workspace') =>
+    const layoutPath = (scope: 'preview' | 'workspace' | 'sections' | 'terminal') =>
       path.join(
         app.getPath('userData'),
-        `layout-${scope === 'workspace' ? 'workspace-' : ''}${createHash('sha256').update(project).digest('hex')}.json`,
+        `layout-${scope === 'workspace' ? 'workspace-' : scope === 'sections' ? 'sections-' : scope === 'terminal' ? 'terminal-' : ''}${createHash('sha256').update(project).digest('hex')}.json`,
       )
-    const layoutScope = (value: unknown): 'preview' | 'workspace' =>
-      value === 'workspace' ? 'workspace' : 'preview'
+    const layoutScope = (
+      value: unknown,
+    ): 'preview' | 'workspace' | 'sections' | 'terminal' =>
+      value === 'workspace'
+        ? 'workspace'
+        : value === 'sections'
+          ? 'sections'
+          : value === 'terminal'
+            ? 'terminal'
+            : 'preview'
     ipcMain.handle('layout:load', (event, scope) => {
       if (event.sender !== window.webContents || !project)
         throw new Error('Invalid sender')
@@ -305,6 +313,18 @@ if (hasSingleInstanceLock)
             sandbox: true,
           },
         })
+        view.webContents.on('before-input-event', (event, input) => {
+          if (
+            input.type === 'keyDown' &&
+            input.key.toLowerCase() === 'r' &&
+            (input.meta || input.control) &&
+            !input.alt &&
+            !input.shift
+          ) {
+            event.preventDefault()
+            view?.webContents.reload()
+          }
+        })
         views.set(props.id, view)
         window.contentView.addChildView(view)
         view.webContents.setWindowOpenHandler(({ url: target }) => {
@@ -327,6 +347,10 @@ if (hasSingleInstanceLock)
         height: Math.max(0, Math.round(b.height)),
       })
       view.setVisible(Boolean(props.visible))
+    })
+    ipcMain.on('preview:reload', (event, id) => {
+      if (event.sender !== window.webContents || typeof id !== 'string') return
+      views.get(id)?.webContents.reload()
     })
     ipcMain.on('preview:remove', (event, id) => {
       if (event.sender !== window.webContents) return
