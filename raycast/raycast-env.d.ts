@@ -9,7 +9,7 @@
 
 type ExtensionPreferences = {
   /** Agent Center repository - Absolute path to the Agent Center development repository. */
-  "repository": string
+  repository: string
 }
 
 /** Preferences accessible in all the extension's commands */
@@ -28,4 +28,3 @@ declare namespace Arguments {
   /** Arguments passed to the `projects` command */
   export type Projects = {}
 }
-

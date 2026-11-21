@@ -179,7 +179,8 @@ export async function createTempRepository(
     }
     const criticalAssumptions = feature.discovery.assumptions
       .filter(
-        (assumption) => assumption.status === 'unvalidated' && assumption.impact === 'critical',
+        (assumption) =>
+          assumption.status === 'unvalidated' && assumption.impact === 'critical',
       )
       .map((assumption) => assumption.id)
     for (const decision of feature.decisions) {

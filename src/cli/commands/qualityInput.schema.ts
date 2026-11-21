@@ -44,7 +44,10 @@ export const productionRecordInputSchema = z
     featureVersion: z.string().optional(),
     deploymentRevision: z.string().optional(),
     gitRevision: z.string().optional(),
-    runId: z.string().regex(/^PRUN-[A-Za-z0-9-]+$/).optional(),
+    runId: z
+      .string()
+      .regex(/^PRUN-[A-Za-z0-9-]+$/)
+      .optional(),
   })
   .strict()
 

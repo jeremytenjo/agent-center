@@ -55,8 +55,14 @@ export async function readFeatureHistory(props: {
     .map((record) => record.trim())
     .filter(Boolean)
     .map((record) => {
-      const [hash = '', author = '', committedAt = '', subject = '', body = '', files = ''] =
-        record.split('\x1f')
+      const [
+        hash = '',
+        author = '',
+        committedAt = '',
+        subject = '',
+        body = '',
+        files = '',
+      ] = record.split('\x1f')
       return {
         hash,
         author,

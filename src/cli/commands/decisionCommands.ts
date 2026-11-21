@@ -31,7 +31,9 @@ import {
 } from './common'
 import type { CommandContext, CommandResult } from './types'
 
-function parseDraftInput(value: unknown): ReturnType<typeof decisionDraftInputSchema.parse> {
+function parseDraftInput(
+  value: unknown,
+): ReturnType<typeof decisionDraftInputSchema.parse> {
   const parsed = decisionDraftInputSchema.safeParse(value)
   if (!parsed.success) {
     throw new FeatureManagerError({
@@ -53,7 +55,7 @@ export async function runDecisionCommand(props: CommandContext): Promise<Command
   const action = props.args.positionals[1]
   const featureId = requireFeatureId({ args: props.args })
   const bundle = await loadFeatureBundle({ root: props.root, featureId })
-    assertFeatureWritable({ state: bundle.state, featureId: bundle.feature.id })
+  assertFeatureWritable({ state: bundle.state, featureId: bundle.feature.id })
   const resolved = resolveDecisions({ feature: bundle.feature, state: bundle.state })
 
   if (action === 'list') {
@@ -95,7 +97,9 @@ export async function runDecisionCommand(props: CommandContext): Promise<Command
     const decisionId =
       props.args.positionals[2] ??
       requireFlag({ args: props.args, name: 'decision', hint: 'Provide a decision id.' })
-    const decision = resolved.decisions.find((candidate) => candidate.decision.id === decisionId)
+    const decision = resolved.decisions.find(
+      (candidate) => candidate.decision.id === decisionId,
+    )
     if (!decision) {
       throw new FeatureManagerError({
         code: ERROR_CODES.decisionNotFound,
@@ -124,7 +128,10 @@ export async function runDecisionCommand(props: CommandContext): Promise<Command
         '',
         section({ title: 'Rationale', body: decision.decision.rationale }),
         '',
-        section({ title: 'Trade-offs', body: humanList(decision.decision.tradeoffs, '(none)') }),
+        section({
+          title: 'Trade-offs',
+          body: humanList(decision.decision.tradeoffs, '(none)'),
+        }),
       ].join('\n'),
     }
   }
@@ -183,7 +190,12 @@ export async function runDecisionCommand(props: CommandContext): Promise<Command
       draft: mutated.result,
     })
     return {
-      data: { featureId, draft: mutated.result, planImpact: impact, revision: mutated.state.revision },
+      data: {
+        featureId,
+        draft: mutated.result,
+        planImpact: impact,
+        revision: mutated.state.revision,
+      },
       human: [
         `Draft ${mutated.result.id} saved by ${author.id}. It is not part of the plan yet.`,
         `Accepting it changes the plan to ${impact.planVersion} and invalidates ${impact.changedSections.join(', ') || 'no sections'}.`,
@@ -193,7 +205,11 @@ export async function runDecisionCommand(props: CommandContext): Promise<Command
   }
 
   if (action === 'withdraw') {
-    const draftId = requireFlag({ args: props.args, name: 'draft', hint: 'Provide the draft id.' })
+    const draftId = requireFlag({
+      args: props.args,
+      name: 'draft',
+      hint: 'Provide the draft id.',
+    })
     const author = resolveAuthor({ args: props.args })
     const mutated = await mutateFeatureState({
       featureId,
@@ -210,8 +226,15 @@ export async function runDecisionCommand(props: CommandContext): Promise<Command
   }
 
   if (action === 'reject') {
-    const draftId = requireFlag({ args: props.args, name: 'draft', hint: 'Provide the draft id.' })
-    const reviewedBy = requireHuman({ args: props.args, action: 'Rejecting a decision draft' })
+    const draftId = requireFlag({
+      args: props.args,
+      name: 'draft',
+      hint: 'Provide the draft id.',
+    })
+    const reviewedBy = requireHuman({
+      args: props.args,
+      action: 'Rejecting a decision draft',
+    })
     const note = getStringFlag({ args: props.args, name: 'note' })
     const mutated = await mutateFeatureState({
       featureId,
@@ -233,8 +256,15 @@ export async function runDecisionCommand(props: CommandContext): Promise<Command
   }
 
   if (action === 'accept') {
-    const draftId = requireFlag({ args: props.args, name: 'draft', hint: 'Provide the draft id.' })
-    const acceptedBy = requireHuman({ args: props.args, action: 'Accepting a decision draft' })
+    const draftId = requireFlag({
+      args: props.args,
+      name: 'draft',
+      hint: 'Provide the draft id.',
+    })
+    const acceptedBy = requireHuman({
+      args: props.args,
+      action: 'Accepting a decision draft',
+    })
     const note = getStringFlag({ args: props.args, name: 'note' })
     const result = await acceptDecisionDraft({
       root: props.root,
@@ -251,20 +281,34 @@ export async function runDecisionCommand(props: CommandContext): Promise<Command
         result.changedSections.length
           ? `Changed: ${result.changedSections.join(', ')}. Re-approval is required.`
           : 'No approved sections changed.',
-        result.approved ? `Decision ${result.draftId} approved by ${acceptedBy}.` : `Approve it with: fm decision approve ${featureId} --decision ${result.draftId} --by ${acceptedBy} --confirm-human`,
+        result.approved
+          ? `Decision ${result.draftId} approved by ${acceptedBy}.`
+          : `Approve it with: fm decision approve ${featureId} --decision ${result.draftId} --by ${acceptedBy} --confirm-human`,
       ].join('\n'),
     }
   }
 
   if (action === 'approve') {
-    if (!getBooleanFlag({ args: props.args, name: 'confirm-human' }) && !getBooleanFlag({ args: props.args, name: 'agent-approved' })) {
+    if (
+      !getBooleanFlag({ args: props.args, name: 'confirm-human' }) &&
+      !getBooleanFlag({ args: props.args, name: 'agent-approved' })
+    ) {
       throw new FeatureManagerError({
         code: ERROR_CODES.invalidArguments,
-        message: 'Decision approval requires --confirm-human, or --agent-approved under the standing implementation authorization.',
+        message:
+          'Decision approval requires --confirm-human, or --agent-approved under the standing implementation authorization.',
       })
     }
-    const decisionId = requireFlag({ args: props.args, name: 'decision', hint: 'Provide the decision id.' })
-    const approvedBy = requireFlag({ args: props.args, name: 'by', hint: 'Provide the human reviewer name.' })
+    const decisionId = requireFlag({
+      args: props.args,
+      name: 'decision',
+      hint: 'Provide the decision id.',
+    })
+    const approvedBy = requireFlag({
+      args: props.args,
+      name: 'by',
+      hint: 'Provide the human reviewer name.',
+    })
     const note = getStringFlag({ args: props.args, name: 'note' })
     const mutated = await mutateFeatureState({
       featureId,
@@ -275,14 +319,21 @@ export async function runDecisionCommand(props: CommandContext): Promise<Command
           state,
           decisionId,
           approvedBy,
-          actor: getBooleanFlag({ args: props.args, name: 'agent-approved' }) ? 'agent' : 'human',
+          actor: getBooleanFlag({ args: props.args, name: 'agent-approved' })
+            ? 'agent'
+            : 'human',
           ...(note ? { note } : {}),
         })
         return { state: result.state, result: result.approval }
       },
     })
     return {
-      data: { featureId, decisionId, approval: mutated.result, revision: mutated.state.revision },
+      data: {
+        featureId,
+        decisionId,
+        approval: mutated.result,
+        revision: mutated.state.revision,
+      },
       human: `Approved decision ${decisionId} by ${approvedBy}. State revision ${mutated.state.revision}.`,
     }
   }
@@ -297,7 +348,7 @@ export async function runQuestionCommand(props: CommandContext): Promise<Command
   const action = props.args.positionals[1]
   const featureId = requireFeatureId({ args: props.args })
   const bundle = await loadFeatureBundle({ root: props.root, featureId })
-    assertFeatureWritable({ state: bundle.state, featureId: bundle.feature.id })
+  assertFeatureWritable({ state: bundle.state, featureId: bundle.feature.id })
 
   if (action === 'list') {
     const proposals = bundle.state.questions.proposals
@@ -312,10 +363,14 @@ export async function runQuestionCommand(props: CommandContext): Promise<Command
         `Open questions for ${featureId}`,
         '',
         ...bundle.feature.discovery.openQuestions.map((question) => {
-          const proposal = proposals.find((candidate) => candidate.questionId === question.id)
+          const proposal = proposals.find(
+            (candidate) => candidate.questionId === question.id,
+          )
           return [
             `${question.id}  ${question.status.toUpperCase()}${question.blocking ? ' [blocking]' : ''}  ${question.question}`,
-            question.answer ? `  Answer: ${question.answer} (by ${question.resolvedBy ?? 'human'})` : '  No answer yet',
+            question.answer
+              ? `  Answer: ${question.answer} (by ${question.resolvedBy ?? 'human'})`
+              : '  No answer yet',
             proposal ? `  Proposed by ${proposal.author.id}: ${proposal.answer}` : '',
           ]
             .filter(Boolean)
@@ -349,7 +404,11 @@ export async function runQuestionCommand(props: CommandContext): Promise<Command
   }
 
   if (action === 'propose-answer') {
-    const questionId = requireFlag({ args: props.args, name: 'id', hint: 'Provide the question id.' })
+    const questionId = requireFlag({
+      args: props.args,
+      name: 'id',
+      hint: 'Provide the question id.',
+    })
     const raw = await readJsonInput({ args: props.args })
     const parsed = raw as { answer?: string; evidence?: string[] }
     const answer = parsed?.answer
@@ -383,9 +442,20 @@ export async function runQuestionCommand(props: CommandContext): Promise<Command
   }
 
   if (action === 'answer') {
-    const questionId = requireFlag({ args: props.args, name: 'id', hint: 'Provide the question id.' })
-    const resolvedBy = requireHuman({ args: props.args, action: 'Answering an open question' })
-    const answer = requireFlag({ args: props.args, name: 'answer', hint: 'Provide the answer text.' })
+    const questionId = requireFlag({
+      args: props.args,
+      name: 'id',
+      hint: 'Provide the question id.',
+    })
+    const resolvedBy = requireHuman({
+      args: props.args,
+      action: 'Answering an open question',
+    })
+    const answer = requireFlag({
+      args: props.args,
+      name: 'answer',
+      hint: 'Provide the answer text.',
+    })
     const result = await answerOpenQuestion({
       root: props.root,
       featureId,
@@ -400,8 +470,15 @@ export async function runQuestionCommand(props: CommandContext): Promise<Command
   }
 
   if (action === 'remove') {
-    const questionId = requireFlag({ args: props.args, name: 'id', hint: 'Provide the question id.' })
-    const removedBy = requireHuman({ args: props.args, action: 'Removing an open question' })
+    const questionId = requireFlag({
+      args: props.args,
+      name: 'id',
+      hint: 'Provide the question id.',
+    })
+    const removedBy = requireHuman({
+      args: props.args,
+      action: 'Removing an open question',
+    })
     const result = await removeOpenQuestion({
       root: props.root,
       featureId,

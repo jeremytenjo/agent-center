@@ -1,7 +1,11 @@
 import { z } from 'zod'
 
 import { decisionDraftSchema, questionProposalSchema } from './decisionDraft.schema'
-import { evaluationRunSchema, productionRunSchema, regressionCaseSchema } from './evaluation.schema'
+import {
+  evaluationRunSchema,
+  productionRunSchema,
+  regressionCaseSchema,
+} from './evaluation.schema'
 import { featureIdSchema, rubricIdSchema } from './ids'
 
 export const taskStatusSchema = z.enum([
@@ -21,7 +25,10 @@ export const taskStateSchema = z
     claimSession: z.string().optional(),
     claimedAt: z.string().optional(),
     baseRevision: z.string().optional(),
-    implementationBaseRevision: z.string().regex(/^[0-9a-f]{40,64}$/).optional(),
+    implementationBaseRevision: z
+      .string()
+      .regex(/^[0-9a-f]{40,64}$/)
+      .optional(),
     claimChangedFiles: z.array(z.string()).optional(),
     implementationModel: z.string().optional(),
     implementationProvider: z.string().optional(),
@@ -37,7 +44,10 @@ export const taskStateSchema = z
     reviewedAt: z.string().optional(),
     verifiedBy: z.string().optional(),
     verifiedAt: z.string().optional(),
-    verifiedRevision: z.string().regex(/^[0-9a-f]{40,64}$/).optional(),
+    verifiedRevision: z
+      .string()
+      .regex(/^[0-9a-f]{40,64}$/)
+      .optional(),
     history: z
       .array(
         z
@@ -75,7 +85,13 @@ export const planApprovalSchema = z
   })
   .strict()
 
-export const featureSectionSchema = z.enum(['summary', 'flow', 'architecture', 'tasks', 'evals'])
+export const featureSectionSchema = z.enum([
+  'summary',
+  'flow',
+  'architecture',
+  'tasks',
+  'evals',
+])
 
 export const sectionApprovalSchema = z
   .object({
@@ -112,13 +128,20 @@ export const decisionApprovalSchema = z
   })
   .strict()
 
-
-export const agentRunSchema = z.object({
-  id: z.string(), taskId: z.string(), planVersion: z.string(),
-  status: z.enum(['starting', 'running', 'completed', 'failed', 'interrupted']),
-  startedAt: z.string(), finishedAt: z.string().optional(),
-  threadId: z.string().optional(), agentId: z.string().optional(), error: z.string().optional(), ownerPid: z.number().int().positive().optional(),
-}).strict()
+export const agentRunSchema = z
+  .object({
+    id: z.string(),
+    taskId: z.string(),
+    planVersion: z.string(),
+    status: z.enum(['starting', 'running', 'completed', 'failed', 'interrupted']),
+    startedAt: z.string(),
+    finishedAt: z.string().optional(),
+    threadId: z.string().optional(),
+    agentId: z.string().optional(),
+    error: z.string().optional(),
+    ownerPid: z.number().int().positive().optional(),
+  })
+  .strict()
 
 export const featureAgentMessageSchema = z
   .object({
@@ -131,12 +154,20 @@ export const featureAgentMessageSchema = z
 
 export const featureAgentSchema = z
   .object({
-    id: z.string().regex(/^agent-[a-z0-9-]+$/).max(64),
+    id: z
+      .string()
+      .regex(/^agent-[a-z0-9-]+$/)
+      .max(64),
     name: z.string().trim().min(1).max(80),
     goal: z.string().trim().max(500).optional(),
     reasoningEffort: z.string().trim().min(1).max(40).optional(),
     modelId: z.string().min(1).max(80),
-    typeId: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(64).optional(),
+    typeId: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+      .max(64)
+      .optional(),
     startedAt: z.string().optional(),
     threadId: z.string().optional(),
     dshSessionId: z.string().optional(),

@@ -10,7 +10,8 @@ function readArg(props: { argv: string[]; name: string }): string | undefined {
 }
 
 const root = readArg({ argv: process.argv.slice(2), name: 'root' }) ?? process.env.FM_ROOT
-const featureId = readArg({ argv: process.argv.slice(2), name: 'feature' }) ?? process.env.FM_FEATURE_ID
+const featureId =
+  readArg({ argv: process.argv.slice(2), name: 'feature' }) ?? process.env.FM_FEATURE_ID
 
 const { server, root: repositoryRoot } = await createFeatureManagerServer({
   cwd: process.cwd(),

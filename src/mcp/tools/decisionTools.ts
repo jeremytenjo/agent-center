@@ -14,10 +14,7 @@ import {
 import { resolveDecisions } from '../../core/decisions/resolveDecisions/resolveDecisions'
 import { loadFeatureBundle } from '../../core/features/loadFeatureBundle/loadFeatureBundle'
 import { mutateFeatureState } from '../../core/repositories/stateRepository/stateRepository'
-import {
-  decisionDraftInputSchema,
-  type Author,
-} from '../../schemas/decisionDraft.schema'
+import { decisionDraftInputSchema, type Author } from '../../schemas/decisionDraft.schema'
 
 import { bounded, safeTool } from './helpers'
 
@@ -30,7 +27,12 @@ const authorSchema = z
   })
   .strict()
 
-function resolveAuthor(args: { agent?: string; session?: string; model?: string; by?: string }): Author {
+function resolveAuthor(args: {
+  agent?: string
+  session?: string
+  model?: string
+  by?: string
+}): Author {
   const agent = args.agent?.trim() || process.env.FM_AGENT_NAME?.trim()
   if (agent) {
     const agentId = process.env.FM_AGENT_ID?.trim()
@@ -43,7 +45,9 @@ function resolveAuthor(args: { agent?: string; session?: string; model?: string;
     }
   }
   if (args.by?.trim()) return { type: 'human', id: args.by.trim() }
-  throw new Error('Provide an agent name (or run inside a feature agent) or a human author.')
+  throw new Error(
+    'Provide an agent name (or run inside a feature agent) or a human author.',
+  )
 }
 
 const draftFields = decisionDraftInputSchema.shape
@@ -61,7 +65,10 @@ export function registerDecisionTools(props: { server: McpServer; root: string }
     async (args) =>
       safeTool({
         run: async () => {
-          const bundle = await loadFeatureBundle({ root: props.root, featureId: args.featureId })
+          const bundle = await loadFeatureBundle({
+            root: props.root,
+            featureId: args.featureId,
+          })
           return buildDecisionDossier({
             feature: bundle.feature,
             state: bundle.state,
@@ -83,8 +90,14 @@ export function registerDecisionTools(props: { server: McpServer; root: string }
     async (args) =>
       safeTool({
         run: async () => {
-          const bundle = await loadFeatureBundle({ root: props.root, featureId: args.featureId })
-          const resolved = resolveDecisions({ feature: bundle.feature, state: bundle.state })
+          const bundle = await loadFeatureBundle({
+            root: props.root,
+            featureId: args.featureId,
+          })
+          const resolved = resolveDecisions({
+            feature: bundle.feature,
+            state: bundle.state,
+          })
           return {
             featureId: bundle.feature.id,
             planVersion: bundle.planVersion,
@@ -110,7 +123,10 @@ export function registerDecisionTools(props: { server: McpServer; root: string }
     async (args) =>
       safeTool({
         run: async () => {
-          const bundle = await loadFeatureBundle({ root: props.root, featureId: args.featureId })
+          const bundle = await loadFeatureBundle({
+            root: props.root,
+            featureId: args.featureId,
+          })
           const { featureId, author: authorArgs, ...input } = args
           const parsed = decisionDraftInputSchema.parse(input)
           const mutated = await mutateFeatureState({
@@ -159,7 +175,10 @@ export function registerDecisionTools(props: { server: McpServer; root: string }
     async (args) =>
       safeTool({
         run: async () => {
-          const bundle = await loadFeatureBundle({ root: props.root, featureId: args.featureId })
+          const bundle = await loadFeatureBundle({
+            root: props.root,
+            featureId: args.featureId,
+          })
           const { featureId, from, author: authorArgs, ...input } = args
           const parsed = decisionDraftInputSchema.parse({ ...input, supersedes: from })
           const mutated = await mutateFeatureState({
@@ -176,7 +195,11 @@ export function registerDecisionTools(props: { server: McpServer; root: string }
               return { state: result.state, result: result.draft }
             },
           })
-          return { featureId: bundle.feature.id, draft: mutated.result, revision: mutated.state.revision }
+          return {
+            featureId: bundle.feature.id,
+            draft: mutated.result,
+            revision: mutated.state.revision,
+          }
         },
       }),
   )
@@ -185,24 +208,40 @@ export function registerDecisionTools(props: { server: McpServer; root: string }
     'decision_withdraw',
     {
       title: 'Withdraw decision draft',
-      description: 'Remove one of your own decision drafts. Only the author can withdraw a draft.',
-      inputSchema: { featureId: z.string(), draftId: z.string(), agent: z.string().optional() },
+      description:
+        'Remove one of your own decision drafts. Only the author can withdraw a draft.',
+      inputSchema: {
+        featureId: z.string(),
+        draftId: z.string(),
+        agent: z.string().optional(),
+      },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
     },
     async (args) =>
       safeTool({
         run: async () => {
-          const bundle = await loadFeatureBundle({ root: props.root, featureId: args.featureId })
+          const bundle = await loadFeatureBundle({
+            root: props.root,
+            featureId: args.featureId,
+          })
           const author = resolveAuthor({ agent: args.agent })
           const mutated = await mutateFeatureState({
             featureId: bundle.feature.id,
             stateFile: bundle.stateFile,
             mutate: (state) => ({
-              state: withdrawDecisionDraft({ state, draftId: args.draftId, authorId: author.id }),
+              state: withdrawDecisionDraft({
+                state,
+                draftId: args.draftId,
+                authorId: author.id,
+              }),
               result: args.draftId,
             }),
           })
-          return { featureId: bundle.feature.id, draftId: args.draftId, revision: mutated.state.revision }
+          return {
+            featureId: bundle.feature.id,
+            draftId: args.draftId,
+            revision: mutated.state.revision,
+          }
         },
       }),
   )
@@ -254,7 +293,10 @@ export function registerDecisionTools(props: { server: McpServer; root: string }
     async (args) =>
       safeTool({
         run: async () => {
-          const bundle = await loadFeatureBundle({ root: props.root, featureId: args.featureId })
+          const bundle = await loadFeatureBundle({
+            root: props.root,
+            featureId: args.featureId,
+          })
           const mutated = await mutateFeatureState({
             featureId: bundle.feature.id,
             stateFile: bundle.stateFile,
@@ -271,7 +313,11 @@ export function registerDecisionTools(props: { server: McpServer; root: string }
               return { state: result.state, result: result.proposal }
             },
           })
-          return { featureId: bundle.feature.id, proposal: mutated.result, revision: mutated.state.revision }
+          return {
+            featureId: bundle.feature.id,
+            proposal: mutated.result,
+            revision: mutated.state.revision,
+          }
         },
       }),
   )

@@ -21,7 +21,8 @@ export function registerReadTools(props: { server: McpServer; root: string }): v
     'feature_list',
     {
       title: 'List features',
-      description: 'List discovered features with lifecycle, approval, task progress, blockers, and latest evaluation status.',
+      description:
+        'List discovered features with lifecycle, approval, task progress, blockers, and latest evaluation status.',
       inputSchema: {},
       annotations: { readOnlyHint: true },
     },
@@ -75,14 +76,21 @@ export function registerReadTools(props: { server: McpServer; root: string }): v
                 : undefined,
               validation: {
                 ...detail.validation,
-                findings: bounded({ items: detail.validation.findings, limit: 200 }).items,
+                findings: bounded({ items: detail.validation.findings, limit: 200 })
+                  .items,
                 errors: bounded({ items: detail.validation.errors, limit: 100 }).items,
-                warnings: bounded({ items: detail.validation.warnings, limit: 100 }).items,
+                warnings: bounded({ items: detail.validation.warnings, limit: 100 })
+                  .items,
               },
               tasks: bounded({ items: detail.tasks, limit: 200 }).items,
-              evaluationRuns: bounded({ items: detail.evaluationRuns, limit: MAX_ITEMS }).items,
-              productionRuns: bounded({ items: detail.productionRuns, limit: MAX_ITEMS }).items,
-              regressionCases: bounded({ items: detail.regressionCases, limit: MAX_ITEMS }).items,
+              evaluationRuns: bounded({ items: detail.evaluationRuns, limit: MAX_ITEMS })
+                .items,
+              productionRuns: bounded({ items: detail.productionRuns, limit: MAX_ITEMS })
+                .items,
+              regressionCases: bounded({
+                items: detail.regressionCases,
+                limit: MAX_ITEMS,
+              }).items,
             },
           }
         },
@@ -145,14 +153,16 @@ export function registerReadTools(props: { server: McpServer; root: string }): v
             featureId: bundle.feature.id,
             planVersion: bundle.planVersion,
             discovery: bundle.feature.discovery,
-            requirements: bounded({ items: bundle.feature.requirements, limit: 200 }).items,
+            requirements: bounded({ items: bundle.feature.requirements, limit: 200 })
+              .items,
             acceptanceCriteria: bounded({
               items: bundle.feature.acceptanceCriteria,
               limit: 200,
             }).items,
             findings: bounded({
               items: validation.findings.filter(
-                (finding) => finding.source === 'discovery' || finding.source === 'approval',
+                (finding) =>
+                  finding.source === 'discovery' || finding.source === 'approval',
               ),
               limit: MAX_ITEMS,
             }),
@@ -209,7 +219,8 @@ export function registerReadTools(props: { server: McpServer; root: string }): v
     'task_list',
     {
       title: 'List tasks',
-      description: 'List tasks with readiness, dependencies, blockers, ownership, and file scope.',
+      description:
+        'List tasks with readiness, dependencies, blockers, ownership, and file scope.',
       inputSchema: { featureId: z.string() },
       annotations: { readOnlyHint: true },
     },
@@ -241,7 +252,8 @@ export function registerReadTools(props: { server: McpServer; root: string }): v
     'task_get',
     {
       title: 'Get task',
-      description: 'Get one task definition, execution state, readiness, dependencies, and blockers.',
+      description:
+        'Get one task definition, execution state, readiness, dependencies, and blockers.',
       inputSchema: { taskId: z.string(), featureId: z.string().optional() },
       annotations: { readOnlyHint: true },
     },
@@ -281,7 +293,8 @@ export function registerReadTools(props: { server: McpServer; root: string }): v
     'task_ready',
     {
       title: 'List ready tasks',
-      description: 'List tasks whose dependencies and plan approval allow claiming, including parallelizable tasks.',
+      description:
+        'List tasks whose dependencies and plan approval allow claiming, including parallelizable tasks.',
       inputSchema: { featureId: z.string() },
       annotations: { readOnlyHint: true },
     },
@@ -350,7 +363,8 @@ export function registerReadTools(props: { server: McpServer; root: string }): v
     'rubric_list',
     {
       title: 'List rubrics',
-      description: 'List rubric criteria, critical flags, weights, evidence requirements, approval status, and version history.',
+      description:
+        'List rubric criteria, critical flags, weights, evidence requirements, approval status, and version history.',
       inputSchema: { featureId: z.string() },
       annotations: { readOnlyHint: true },
     },
@@ -457,7 +471,8 @@ export function registerReadTools(props: { server: McpServer; root: string }): v
     'eval_get',
     {
       title: 'Get evaluation run',
-      description: 'Get a pre-release or production evaluation run with findings, evidence, harness metadata, and any regression cases promoted from it.',
+      description:
+        'Get a pre-release or production evaluation run with findings, evidence, harness metadata, and any regression cases promoted from it.',
       inputSchema: { featureId: z.string(), runId: z.string() },
       annotations: { readOnlyHint: true },
     },
@@ -469,8 +484,12 @@ export function registerReadTools(props: { server: McpServer; root: string }): v
             featureId: args.featureId,
           })
           const run =
-            bundle.state.evaluationRuns.find((candidate) => candidate.runId === args.runId) ??
-            bundle.state.productionRuns.find((candidate) => candidate.runId === args.runId)
+            bundle.state.evaluationRuns.find(
+              (candidate) => candidate.runId === args.runId,
+            ) ??
+            bundle.state.productionRuns.find(
+              (candidate) => candidate.runId === args.runId,
+            )
           if (!run) {
             throw new FeatureManagerError({
               code: ERROR_CODES.evaluationNotFound,
@@ -523,7 +542,8 @@ export function registerReadTools(props: { server: McpServer; root: string }): v
     'decision_get',
     {
       title: 'Get decision',
-      description: 'Get one decision, its alternatives, trade-offs, approval record, and supersession state.',
+      description:
+        'Get one decision, its alternatives, trade-offs, approval record, and supersession state.',
       inputSchema: { featureId: z.string(), decisionId: z.string() },
       annotations: { readOnlyHint: true },
     },

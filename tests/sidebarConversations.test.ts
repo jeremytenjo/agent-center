@@ -12,7 +12,10 @@ test('feature timestamp uses the newest feature or agent activity', () => {
   assert.equal(
     featureConversationTimestamp({
       updatedAt: '2026-11-13T10:00:00.000Z',
-      agents: [{ lastActivityAt: '2026-11-13T12:00:00.000Z' }, { lastActivityAt: undefined }],
+      agents: [
+        { lastActivityAt: '2026-11-13T12:00:00.000Z' },
+        { lastActivityAt: undefined },
+      ],
     }),
     '2026-11-13T12:00:00.000Z',
   )
@@ -32,7 +35,10 @@ test('agent timestamp falls back through last activity, update, and creation', (
     '2026-11-13T12:00:00.000Z',
   )
   assert.equal(
-    agentConversationTimestamp({ updatedAt: '2026-11-13T11:00:00.000Z', createdAt: '2026-11-13T09:00:00.000Z' }),
+    agentConversationTimestamp({
+      updatedAt: '2026-11-13T11:00:00.000Z',
+      createdAt: '2026-11-13T09:00:00.000Z',
+    }),
     '2026-11-13T11:00:00.000Z',
   )
   assert.equal(
@@ -43,10 +49,34 @@ test('agent timestamp falls back through last activity, update, and creation', (
 
 test('mixed feature and agent conversations are ordered by last activity, newest first', () => {
   const entries: Array<SidebarConversationEntry<string, string>> = [
-    { kind: 'feature', key: 'feature:older', timestamp: '2026-11-13T09:00:00.000Z', pinned: false, feature: 'older' },
-    { kind: 'agent', key: 'agent:newest', timestamp: '2026-11-13T13:00:00.000Z', pinned: false, conversation: 'newest' },
-    { kind: 'feature', key: 'feature:middle', timestamp: '2026-11-13T11:00:00.000Z', pinned: false, feature: 'middle' },
-    { kind: 'agent', key: 'agent:old', timestamp: '2026-11-13T08:00:00.000Z', pinned: false, conversation: 'old' },
+    {
+      kind: 'feature',
+      key: 'feature:older',
+      timestamp: '2026-11-13T09:00:00.000Z',
+      pinned: false,
+      feature: 'older',
+    },
+    {
+      kind: 'agent',
+      key: 'agent:newest',
+      timestamp: '2026-11-13T13:00:00.000Z',
+      pinned: false,
+      conversation: 'newest',
+    },
+    {
+      kind: 'feature',
+      key: 'feature:middle',
+      timestamp: '2026-11-13T11:00:00.000Z',
+      pinned: false,
+      feature: 'middle',
+    },
+    {
+      kind: 'agent',
+      key: 'agent:old',
+      timestamp: '2026-11-13T08:00:00.000Z',
+      pinned: false,
+      conversation: 'old',
+    },
   ]
   assert.deepEqual(
     sortSidebarConversations(entries).map((entry) => entry.key),
@@ -56,9 +86,27 @@ test('mixed feature and agent conversations are ordered by last activity, newest
 
 test('a pinned feature stays above the recency order', () => {
   const entries: Array<SidebarConversationEntry<string, string>> = [
-    { kind: 'feature', key: 'feature:pinned', timestamp: '2026-11-13T08:00:00.000Z', pinned: true, feature: 'pinned' },
-    { kind: 'agent', key: 'agent:recent', timestamp: '2026-11-13T13:00:00.000Z', pinned: false, conversation: 'recent' },
-    { kind: 'feature', key: 'feature:recent', timestamp: '2026-11-13T12:00:00.000Z', pinned: false, feature: 'recent' },
+    {
+      kind: 'feature',
+      key: 'feature:pinned',
+      timestamp: '2026-11-13T08:00:00.000Z',
+      pinned: true,
+      feature: 'pinned',
+    },
+    {
+      kind: 'agent',
+      key: 'agent:recent',
+      timestamp: '2026-11-13T13:00:00.000Z',
+      pinned: false,
+      conversation: 'recent',
+    },
+    {
+      kind: 'feature',
+      key: 'feature:recent',
+      timestamp: '2026-11-13T12:00:00.000Z',
+      pinned: false,
+      feature: 'recent',
+    },
   ]
   assert.deepEqual(
     sortSidebarConversations(entries).map((entry) => entry.key),
@@ -68,8 +116,20 @@ test('a pinned feature stays above the recency order', () => {
 
 test('a pinned agent conversation also stays above the recency order', () => {
   const entries: Array<SidebarConversationEntry<string, string>> = [
-    { kind: 'feature', key: 'feature:recent', timestamp: '2026-11-13T13:00:00.000Z', pinned: false, feature: 'recent' },
-    { kind: 'agent', key: 'agent:pinned', timestamp: '2026-11-13T08:00:00.000Z', pinned: true, conversation: 'pinned' },
+    {
+      kind: 'feature',
+      key: 'feature:recent',
+      timestamp: '2026-11-13T13:00:00.000Z',
+      pinned: false,
+      feature: 'recent',
+    },
+    {
+      kind: 'agent',
+      key: 'agent:pinned',
+      timestamp: '2026-11-13T08:00:00.000Z',
+      pinned: true,
+      conversation: 'pinned',
+    },
   ]
   assert.deepEqual(
     sortSidebarConversations(entries).map((entry) => entry.key),
@@ -79,9 +139,27 @@ test('a pinned agent conversation also stays above the recency order', () => {
 
 test('equal timestamps keep a stable key order and the input is not mutated', () => {
   const entries: Array<SidebarConversationEntry<string, string>> = [
-    { kind: 'agent', key: 'agent:b', timestamp: '2026-11-13T10:00:00.000Z', pinned: false, conversation: 'b' },
-    { kind: 'feature', key: 'feature:a', timestamp: '2026-11-13T10:00:00.000Z', pinned: false, feature: 'a' },
-    { kind: 'agent', key: 'agent:a', timestamp: '2026-11-13T10:00:00.000Z', pinned: false, conversation: 'a' },
+    {
+      kind: 'agent',
+      key: 'agent:b',
+      timestamp: '2026-11-13T10:00:00.000Z',
+      pinned: false,
+      conversation: 'b',
+    },
+    {
+      kind: 'feature',
+      key: 'feature:a',
+      timestamp: '2026-11-13T10:00:00.000Z',
+      pinned: false,
+      feature: 'a',
+    },
+    {
+      kind: 'agent',
+      key: 'agent:a',
+      timestamp: '2026-11-13T10:00:00.000Z',
+      pinned: false,
+      conversation: 'a',
+    },
   ]
   assert.deepEqual(
     sortSidebarConversations(entries).map((entry) => entry.key),

@@ -1,8 +1,15 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "semi": false,
+  "useTabs": false,
+  "tabWidth": 2,
+  "printWidth": 90,
   "singleQuote": true,
-  "trailingComma": "none",
-  "sortPackageJson": false,
+  "jsxSingleQuote": true,
+  "quoteProps": "as-needed",
+  "trailingComma": "all",
+  "semi": false,
+  "arrowParens": "always",
+  "bracketSameLine": false,
+  "bracketSpacing": true,
   "ignorePatterns": ["dist/**", "desktop/.build/**", "coverage/**", "features/**"]
 }

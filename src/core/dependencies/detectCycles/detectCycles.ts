@@ -1,7 +1,9 @@
 export function detectCycles(props: {
   nodes: string[]
   edges: { from: string; to: string }[]
-}): { cycles: string[][] } {
+}): {
+  cycles: string[][]
+} {
   const adjacency = new Map<string, string[]>()
   for (const node of props.nodes) adjacency.set(node, [])
   for (const edge of props.edges) {

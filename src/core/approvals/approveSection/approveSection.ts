@@ -1,4 +1,8 @@
-import type { FeatureSection, FeatureState, SectionApproval } from '../../../schemas/state.schema'
+import type {
+  FeatureSection,
+  FeatureState,
+  SectionApproval,
+} from '../../../schemas/state.schema'
 import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
 
 export function approveSection(props: {
@@ -33,7 +37,8 @@ export function approveSection(props: {
       sectionApprovals: [
         ...props.state.sectionApprovals.filter(
           (candidate) =>
-            candidate.section !== props.section || candidate.planVersion !== props.planVersion,
+            candidate.section !== props.section ||
+            candidate.planVersion !== props.planVersion,
         ),
         approval,
       ],

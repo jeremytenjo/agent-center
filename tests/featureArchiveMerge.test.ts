@@ -4,14 +4,21 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { approveMergeReview, listMergeReviews, mergeApprovedReview, syncMergeReviews } from '../src/core/agents/mergeReview/mergeReview'
+import {
+  approveMergeReview,
+  listMergeReviews,
+  mergeApprovedReview,
+  syncMergeReviews,
+} from '../src/core/agents/mergeReview/mergeReview'
 import { isFeatureArchived } from '../src/core/features/deriveFeatureStage/deriveFeatureStage'
 import { loadFeatureBundle } from '../src/core/features/loadFeatureBundle/loadFeatureBundle'
 import { mutateFeatureState } from '../src/core/repositories/stateRepository/stateRepository'
 import { createTempRepository } from './helpers/fixtures'
 
 function git(props: { root: string; args: string[] }): string {
-  return execFileSync('git', ['-C', props.root, ...props.args], { encoding: 'utf8' }).trim()
+  return execFileSync('git', ['-C', props.root, ...props.args], {
+    encoding: 'utf8',
+  }).trim()
 }
 
 test('an approved merge archives the feature', async () => {
@@ -35,21 +42,50 @@ test('an approved merge archives the feature', async () => {
       mutate: (state) => ({
         state: {
           ...state,
-          sectionApprovals: (['summary', 'flow', 'architecture', 'tasks', 'evals'] as const).map((section) => ({ section, planVersion: fixture.planVersion, approvedBy: 'tester', approvedAt: new Date().toISOString(), actor: 'human' as const })),
+          sectionApprovals: (
+            ['summary', 'flow', 'architecture', 'tasks', 'evals'] as const
+          ).map((section) => ({
+            section,
+            planVersion: fixture.planVersion,
+            approvedBy: 'tester',
+            approvedAt: new Date().toISOString(),
+            actor: 'human' as const,
+          })),
           tasks: {
             ...state.tasks,
-            'T-01': { status: 'verified' as const, planVersion: fixture.planVersion, verifiedRevision: revision, verifiedBy: 'reviewer', verifiedAt: new Date().toISOString(), updatedAt: new Date().toISOString(), history: [] },
+            'T-01': {
+              status: 'verified' as const,
+              planVersion: fixture.planVersion,
+              verifiedRevision: revision,
+              verifiedBy: 'reviewer',
+              verifiedAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+              history: [],
+            },
           },
         },
         result: true,
       }),
     })
-    assert.equal((await loadFeatureBundle({ root, featureId: fixture.featureId })).state.archive, undefined)
+    assert.equal(
+      (await loadFeatureBundle({ root, featureId: fixture.featureId })).state.archive,
+      undefined,
+    )
     await syncMergeReviews({ root })
     const review = (await listMergeReviews({ root, featureId: fixture.featureId }))[0]!
-    const approved = await approveMergeReview({ root, featureId: fixture.featureId, reviewId: review.id, approvedBy: 'owner' })
+    const approved = await approveMergeReview({
+      root,
+      featureId: fixture.featureId,
+      reviewId: review.id,
+      approvedBy: 'owner',
+    })
     assert.equal(approved.status, 'approved')
-    const merged = await mergeApprovedReview({ root, featureId: fixture.featureId, reviewId: review.id, approvedBy: 'owner' })
+    const merged = await mergeApprovedReview({
+      root,
+      featureId: fixture.featureId,
+      reviewId: review.id,
+      approvedBy: 'owner',
+    })
     assert.equal(merged.status, 'merged')
     const bundle = await loadFeatureBundle({ root, featureId: fixture.featureId })
     assert.equal(isFeatureArchived(bundle.state), true)

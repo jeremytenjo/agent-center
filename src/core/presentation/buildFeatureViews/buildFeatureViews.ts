@@ -7,7 +7,10 @@ import {
   type TaskStopPolicy,
 } from '../../context/buildTaskStopPolicy/buildTaskStopPolicy'
 import { changedPlanSections } from '../../version/computePlanSections/computePlanSections'
-import { deriveFeatureStage, isFeatureArchived } from '../../features/deriveFeatureStage/deriveFeatureStage'
+import {
+  deriveFeatureStage,
+  isFeatureArchived,
+} from '../../features/deriveFeatureStage/deriveFeatureStage'
 import type { FeatureValidation } from '../../validation/validateFeature/validateFeature'
 
 export type FeatureBlocker = {
@@ -80,7 +83,9 @@ export type FeatureDetailView = {
   tasks: FeatureValidation['readiness']['tasks']
   progress: FeatureValidation['progress']
   evaluations: ReturnType<typeof resolveEvaluationStatus>['evaluations']
-  productionEvaluations: ReturnType<typeof resolveEvaluationStatus>['productionEvaluations']
+  productionEvaluations: ReturnType<
+    typeof resolveEvaluationStatus
+  >['productionEvaluations']
   evaluationRuns: FeatureState['evaluationRuns']
   productionRuns: FeatureState['productionRuns']
   regressionCases: FeatureState['regressionCases']
@@ -96,7 +101,10 @@ export function buildFeatureSummary(props: {
   validation: FeatureValidation
   merge?: { status: 'merged' | 'unmerged' | 'unknown'; reason: string }
 }): { summary: FeatureSummaryView } {
-  const evaluation = resolveEvaluationStatus({ feature: props.feature, state: props.state })
+  const evaluation = resolveEvaluationStatus({
+    feature: props.feature,
+    state: props.state,
+  })
   const blockers: FeatureBlocker[] = []
   for (const finding of props.validation.errors) {
     blockers.push({
@@ -117,7 +125,8 @@ export function buildFeatureSummary(props: {
     }
     if (
       blockers.some(
-        (candidate) => candidate.code === blocker.code && candidate.entityId === blocker.entityId,
+        (candidate) =>
+          candidate.code === blocker.code && candidate.entityId === blocker.entityId,
       )
     ) {
       continue
@@ -131,21 +140,28 @@ export function buildFeatureSummary(props: {
   }
   const currentApproval = props.validation.planApproval.currentApproval
   const latestApproval = props.validation.planApproval.latestApproval
-  const rubricsApproved = props.validation.rubrics.rubrics.every((rubric) => rubric.approved)
+  const rubricsApproved = props.validation.rubrics.rubrics.every(
+    (rubric) => rubric.approved,
+  )
   const flowApproved = props.state.sectionApprovals.some(
-    (approval) => approval.section === 'flow' && approval.planVersion === props.planVersion,
+    (approval) =>
+      approval.section === 'flow' && approval.planVersion === props.planVersion,
   )
   const architectureApproved = props.state.sectionApprovals.some(
-    (approval) => approval.section === 'architecture' && approval.planVersion === props.planVersion,
+    (approval) =>
+      approval.section === 'architecture' && approval.planVersion === props.planVersion,
   )
   const tasksApproved = props.state.sectionApprovals.some(
-    (approval) => approval.section === 'tasks' && approval.planVersion === props.planVersion,
+    (approval) =>
+      approval.section === 'tasks' && approval.planVersion === props.planVersion,
   )
   const evalsApproved = props.state.sectionApprovals.some(
-    (approval) => approval.section === 'evals' && approval.planVersion === props.planVersion,
+    (approval) =>
+      approval.section === 'evals' && approval.planVersion === props.planVersion,
   )
   const summaryApproved = props.state.sectionApprovals.some(
-    (approval) => approval.section === 'summary' && approval.planVersion === props.planVersion,
+    (approval) =>
+      approval.section === 'summary' && approval.planVersion === props.planVersion,
   )
   const pendingDecisionCount = props.validation.decisions.decisions.filter(
     (decision) => decision.effectiveStatus === 'proposed',
@@ -163,10 +179,27 @@ export function buildFeatureSummary(props: {
     tasks: props.validation.readiness.tasks,
     mergeStatus: props.merge?.status ?? 'unknown',
     archived: isFeatureArchived(props.state),
-    verificationCurrent: props.validation.errors.length === 0 && evaluation.evaluations.every((item) => item.latestResult === 'pass' && item.latestRun?.planVersion === props.planVersion),
+    verificationCurrent:
+      props.validation.errors.length === 0 &&
+      evaluation.evaluations.every(
+        (item) =>
+          item.latestResult === 'pass' &&
+          item.latestRun?.planVersion === props.planVersion,
+      ),
   })
-  const merge = props.merge ?? { status: 'unknown' as const, reason: 'Merge evidence is unavailable.' }
-  if (stage === 'verified') blockers.push({ code: 'MERGE_GATE', message: merge.status !== 'merged' ? merge.reason : 'Current-plan verification or evaluation evidence is incomplete.', severity: 'warning' })
+  const merge = props.merge ?? {
+    status: 'unknown' as const,
+    reason: 'Merge evidence is unavailable.',
+  }
+  if (stage === 'verified')
+    blockers.push({
+      code: 'MERGE_GATE',
+      message:
+        merge.status !== 'merged'
+          ? merge.reason
+          : 'Current-plan verification or evaluation evidence is incomplete.',
+      severity: 'warning',
+    })
   const changedSections = props.validation.planApproval.stale
     ? changedPlanSections({
         feature: props.feature,
@@ -266,7 +299,8 @@ export function buildFeatureDetail(props: {
         errors: props.validation.errors,
         warnings: props.validation.warnings,
         blocking: props.validation.blocking,
-        criticalUnvalidatedAssumptionIds: props.validation.criticalUnvalidatedAssumptionIds,
+        criticalUnvalidatedAssumptionIds:
+          props.validation.criticalUnvalidatedAssumptionIds,
         blockingQuestionIds: props.validation.blockingQuestionIds,
       },
       rubrics: props.validation.rubrics.rubrics,

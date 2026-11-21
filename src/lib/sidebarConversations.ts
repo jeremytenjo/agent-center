@@ -41,16 +41,21 @@ export const featureConversationTimestamp = (feature: {
   updatedAt: string
   agents: Array<{ lastActivityAt?: string }>
 }): string =>
-  newestTimestamp([feature.updatedAt, ...feature.agents.map((agent) => agent.lastActivityAt)]) ??
-  feature.updatedAt
+  newestTimestamp([
+    feature.updatedAt,
+    ...feature.agents.map((agent) => agent.lastActivityAt),
+  ]) ?? feature.updatedAt
 
 export const agentConversationTimestamp = (conversation: {
   lastActivityAt?: string
   updatedAt?: string
   createdAt: string
 }): string =>
-  newestTimestamp([conversation.lastActivityAt, conversation.updatedAt, conversation.createdAt]) ??
-  conversation.createdAt
+  newestTimestamp([
+    conversation.lastActivityAt,
+    conversation.updatedAt,
+    conversation.createdAt,
+  ]) ?? conversation.createdAt
 
 /**
  * Orders a mixed list: pinned conversations first, then newest activity. Ties

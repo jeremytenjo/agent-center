@@ -1,15 +1,29 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { createProject, readProjects, registerProject } from '../desktop/projects/projects'
+import {
+  createProject,
+  readProjects,
+  registerProject,
+} from '../desktop/projects/projects'
 
 test('creates, registers and reloads a project without overwriting an existing folder', () => {
   const root = mkdtempSync(join(tmpdir(), 'agent-center-projects-'))
   const oldConfig = process.env.GIT_CONFIG_GLOBAL
   const config = join(root, 'gitconfig')
-  writeFileSync(config, '[user]\n name = Agent Center Test\n email = test@example.invalid\n')
+  writeFileSync(
+    config,
+    '[user]\n name = Agent Center Test\n email = test@example.invalid\n',
+  )
   process.env.GIT_CONFIG_GLOBAL = config
   const file = join(root, 'projects.json')
   const legacyFile = join(root, 'project.json')
@@ -35,10 +49,13 @@ test('imports the previously opened project and marks a missing folder unavailab
     const file = join(root, 'projects.json')
     const legacyFile = join(root, 'project.json')
     writeFileSync(legacyFile, JSON.stringify({ directory: join(root, 'missing') }))
-    assert.deepEqual(readProjects({ file, legacyFile }).projects, [{ name: 'missing', path: join(root, 'missing'), available: false }])
-  } finally { rmSync(root, { recursive: true, force: true }) }
+    assert.deepEqual(readProjects({ file, legacyFile }).projects, [
+      { name: 'missing', path: join(root, 'missing'), available: false },
+    ])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
-
 
 test('reads the configured project favicon and ignores paths outside the project', () => {
   const root = mkdtempSync(join(tmpdir(), 'agent-center-icons-'))
@@ -49,11 +66,22 @@ test('reads the configured project favicon and ignores paths outside the project
   mkdirSync(join(project, '.git'))
   try {
     writeFileSync(join(project, 'assets', 'favicon.png'), Buffer.from([137, 80, 78, 71]))
-    writeFileSync(join(project, 'app.json'), JSON.stringify({ expo: { web: { favicon: './assets/favicon.png' } } }))
+    writeFileSync(
+      join(project, 'app.json'),
+      JSON.stringify({ expo: { web: { favicon: './assets/favicon.png' } } }),
+    )
     registerProject({ file, legacyFile, directory: project })
-    assert.equal(readProjects({ file, legacyFile }).projects[0]?.favicon, 'data:image/png;base64,iVBORw==')
-    writeFileSync(join(project, 'app.json'), JSON.stringify({ expo: { web: { favicon: '../outside.png' } } }))
+    assert.equal(
+      readProjects({ file, legacyFile }).projects[0]?.favicon,
+      'data:image/png;base64,iVBORw==',
+    )
+    writeFileSync(
+      join(project, 'app.json'),
+      JSON.stringify({ expo: { web: { favicon: '../outside.png' } } }),
+    )
     writeFileSync(join(root, 'outside.png'), 'private')
     assert.equal(readProjects({ file, legacyFile }).projects[0]?.favicon, undefined)
-  } finally { rmSync(root, { recursive: true, force: true }) }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })

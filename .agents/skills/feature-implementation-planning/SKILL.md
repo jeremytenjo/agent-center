@@ -16,9 +16,11 @@ Read the repository `AGENTS.md`, `CODING_PRACTICES.md`, and `integrations/agent-
 ## Workflow
 
 1. **Understand the request.** Restate the user problem and the requested feature. Search existing features:
+
    ```bash
    npm run fm -- feature list --json
    ```
+
    Update an existing feature rather than creating a duplicate. If the request is only a question or exploration, do not create a feature.
 
 2. **Inspect the existing repository before designing.** Read relevant routes, screens, components, data hooks, integrations, tests, and skills. Verify that every proposed `reuse` path exists. Use the real path and the real component API. Do not propose files that duplicate existing behavior.
@@ -82,6 +84,7 @@ Ask the user to choose when the answer is not already in the repository. If the 
 11. **Define production evaluations.** Use `PE-xx` ids. Link a real product or business outcome, metric name and description, data source, baseline when known, target, measurement window, responsible reviewer, and requirements. Do not invent measurements. If no analytics provider is connected, mark the definition pending and record a manual measurement plan.
 
 12. **Write small TypeScript files.** A feature may be split:
+
     ```text
     features/<feature-id>/
     ├── feature.ts
@@ -98,19 +101,30 @@ Ask the user to choose when the answer is not already in the repository. If the 
     ├── decisions/decisions.ts
     └── .feature-manager/state.json   # runtime state, approvals, runs
     ```
+
     Only create directories that are needed.
 
     Import helpers from:
+
     ```ts
-    import { defineFeature, defineTask, defineRubric, defineEvaluation, defineProductionEvaluation, defineDecision } from '@feature-manager/schemas/define'
+    import {
+      defineFeature,
+      defineTask,
+      defineRubric,
+      defineEvaluation,
+      defineProductionEvaluation,
+      defineDecision,
+    } from '@feature-manager/schemas/define'
     ```
 
     Definitions must be declarative. Do not add functions, classes, loops, arbitrary imports, `process` access, filesystem access, network calls, or side effects. Feature Manager statically parses the object literals and validates them with Zod; unsupported expressions become diagnostics.
 
 13. **Validate.** Run:
+
     ```bash
     npm run fm -- feature validate <feature-id> --json
     ```
+
     Fix every error. Read warnings. A warning is not automatically safe to ignore: critical unvalidated assumptions, missing success metrics, unapproved decisions, and missing evaluation coverage must be shown to the human approver.
 
 14. **Present the plan for human approval.** Show:
@@ -126,6 +140,7 @@ Ask the user to choose when the answer is not already in the repository. If the 
     - success metrics.
 
     The human approves in the UI Summary tab or with:
+
     ```bash
     npm run fm -- feature approve <feature-id> \
       --by "<human name>" --confirm-human \

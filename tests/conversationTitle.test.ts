@@ -4,21 +4,35 @@ import test from 'node:test'
 import { deriveConversationTitle } from '../src/lib/conversationTitle/conversationTitle'
 
 test('uses the first meaningful line of the message', () => {
-  assert.equal(deriveConversationTitle({ message: '\n\nFix the login redirect\nand the tests' }), 'Fix the login redirect')
+  assert.equal(
+    deriveConversationTitle({ message: '\n\nFix the login redirect\nand the tests' }),
+    'Fix the login redirect',
+  )
 })
 
 test('strips markdown markers that would read like noise', () => {
-  assert.equal(deriveConversationTitle({ message: '## Investigate the crash' }), 'Investigate the crash')
-  assert.equal(deriveConversationTitle({ message: '- Make the sidebar resizable' }), 'Make the sidebar resizable')
+  assert.equal(
+    deriveConversationTitle({ message: '## Investigate the crash' }),
+    'Investigate the crash',
+  )
+  assert.equal(
+    deriveConversationTitle({ message: '- Make the sidebar resizable' }),
+    'Make the sidebar resizable',
+  )
   assert.equal(deriveConversationTitle({ message: '```ts\nconst x = 1' }), 'const x = 1')
 })
 
 test('collapses whitespace and trims', () => {
-  assert.equal(deriveConversationTitle({ message: '   Too    many   spaces   ' }), 'Too many spaces')
+  assert.equal(
+    deriveConversationTitle({ message: '   Too    many   spaces   ' }),
+    'Too many spaces',
+  )
 })
 
 test('cuts a long title on a word boundary with an ellipsis', () => {
-  const title = deriveConversationTitle({ message: 'a'.repeat(10) + ' ' + 'b'.repeat(10) + ' ' + 'c'.repeat(60) })
+  const title = deriveConversationTitle({
+    message: 'a'.repeat(10) + ' ' + 'b'.repeat(10) + ' ' + 'c'.repeat(60),
+  })
   assert.ok(title)
   assert.ok(title.endsWith('…'))
   assert.ok(title.length <= 61)
@@ -31,7 +45,13 @@ test('hard-cuts a single long token', () => {
 })
 
 test('falls back to the first attachment name when the message is empty', () => {
-  assert.equal(deriveConversationTitle({ message: '   ', attachments: [{ name: 'screenshot.png' }] }), 'screenshot.png')
+  assert.equal(
+    deriveConversationTitle({
+      message: '   ',
+      attachments: [{ name: 'screenshot.png' }],
+    }),
+    'screenshot.png',
+  )
 })
 
 test('returns undefined when there is nothing to title the conversation with', () => {

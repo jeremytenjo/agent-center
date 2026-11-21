@@ -148,12 +148,16 @@ export class StaticModuleLoader {
     }
 
     if (ts.isVariableStatement(statement)) {
-      const exported = this.hasModifier({ node: statement, kind: ts.SyntaxKind.ExportKeyword })
+      const exported = this.hasModifier({
+        node: statement,
+        kind: ts.SyntaxKind.ExportKeyword,
+      })
       for (const declaration of statement.declarationList.declarations) {
         if (!ts.isIdentifier(declaration.name) || !declaration.initializer) {
           this.addDiagnostic({
             code: 'FM100',
-            message: 'Only named const/let declarations with an initializer can be used in a feature definition.',
+            message:
+              'Only named const/let declarations with an initializer can be used in a feature definition.',
             file: props.file,
             line: this.lineOf({ sourceFile: props.sourceFile, node: declaration }),
           })
@@ -170,7 +174,8 @@ export class StaticModuleLoader {
       if (statement.isExportEquals) {
         this.addDiagnostic({
           code: 'FM100',
-          message: '`export =` is not supported. Use `export default defineFeature(...)`.',
+          message:
+            '`export =` is not supported. Use `export default defineFeature(...)`.',
           file: props.file,
           line: this.lineOf({ sourceFile: props.sourceFile, node: statement }),
         })
@@ -192,7 +197,9 @@ export class StaticModuleLoader {
     ) {
       const exported =
         'modifiers' in statement &&
-        statement.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)
+        statement.modifiers?.some(
+          (modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword,
+        )
       if (exported) {
         this.addDiagnostic({
           code: 'FM100',
@@ -208,7 +215,8 @@ export class StaticModuleLoader {
     if (ts.isExpressionStatement(statement)) {
       this.addDiagnostic({
         code: 'FM100',
-        message: 'Top-level expressions are not allowed in feature definitions; export declarative data instead.',
+        message:
+          'Top-level expressions are not allowed in feature definitions; export declarative data instead.',
         file: props.file,
         line: this.lineOf({ sourceFile: props.sourceFile, node: statement }),
       })
@@ -231,7 +239,8 @@ export class StaticModuleLoader {
     if (!specifier) return
 
     const runtimeBindings: { local: string; imported: string }[] = []
-    if (clause.name) runtimeBindings.push({ local: clause.name.text, imported: 'default' })
+    if (clause.name)
+      runtimeBindings.push({ local: clause.name.text, imported: 'default' })
 
     if (clause.namedBindings) {
       if (ts.isNamespaceImport(clause.namedBindings)) {
@@ -302,12 +311,14 @@ export class StaticModuleLoader {
     file: string
   }): void {
     const declaration = props.declaration
-    const specifier = declaration.moduleSpecifier && ts.isStringLiteral(declaration.moduleSpecifier)
-      ? declaration.moduleSpecifier.text
-      : null
+    const specifier =
+      declaration.moduleSpecifier && ts.isStringLiteral(declaration.moduleSpecifier)
+        ? declaration.moduleSpecifier.text
+        : null
 
     if (!declaration.exportClause) {
-      if (specifier) props.state.starReexports.push(resolve(dirname(props.file), specifier))
+      if (specifier)
+        props.state.starReexports.push(resolve(dirname(props.file), specifier))
       return
     }
 
@@ -346,7 +357,10 @@ export class StaticModuleLoader {
     }
   }
 
-  private async evaluateExports(props: { state: ModuleState; file: string }): Promise<void> {
+  private async evaluateExports(props: {
+    state: ModuleState
+    file: string
+  }): Promise<void> {
     for (const [name, reexport] of props.state.namespaceReexports) {
       const [exportedName, importedName] = name.split('::')
       const modulePath = await this.resolveExistingFile(reexport)
@@ -470,11 +484,15 @@ export class StaticModuleLoader {
       const value: Record<string, unknown> = {}
       for (const property of node.properties) {
         if (ts.isPropertyAssignment(property)) {
-          const name = this.propertyName({ name: property.name, sourceFile: props.sourceFile })
+          const name = this.propertyName({
+            name: property.name,
+            sourceFile: props.sourceFile,
+          })
           if (!name) {
             this.addDiagnostic({
               code: 'FM100',
-              message: 'Computed property names are not supported in feature definitions.',
+              message:
+                'Computed property names are not supported in feature definitions.',
               file: props.file,
               line: this.lineOf({ sourceFile: props.sourceFile, node: property.name }),
             })
@@ -506,7 +524,8 @@ export class StaticModuleLoader {
         }
         this.addDiagnostic({
           code: 'FM100',
-          message: 'Methods, getters, and setters are not supported in feature definitions.',
+          message:
+            'Methods, getters, and setters are not supported in feature definitions.',
           file: props.file,
           line: this.lineOf({ sourceFile: props.sourceFile, node: property }),
         })
@@ -520,8 +539,10 @@ export class StaticModuleLoader {
 
     if (ts.isPrefixUnaryExpression(node)) {
       const operand = await this.evaluate({ ...props, node: node.operand })
-      if (node.operator === ts.SyntaxKind.MinusToken && typeof operand === 'number') return -operand
-      if (node.operator === ts.SyntaxKind.PlusToken && typeof operand === 'number') return operand
+      if (node.operator === ts.SyntaxKind.MinusToken && typeof operand === 'number')
+        return -operand
+      if (node.operator === ts.SyntaxKind.PlusToken && typeof operand === 'number')
+        return operand
       if (node.operator === ts.SyntaxKind.ExclamationToken) return !operand
       this.addDiagnostic({
         code: 'FM100',
@@ -537,11 +558,13 @@ export class StaticModuleLoader {
       const right = await this.evaluate({ ...props, node: node.right })
       if (node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
         if (typeof left === 'number' && typeof right === 'number') return left + right
-        if (typeof left === 'string' || typeof right === 'string') return String(left) + String(right)
+        if (typeof left === 'string' || typeof right === 'string')
+          return String(left) + String(right)
       }
       this.addDiagnostic({
         code: 'FM100',
-        message: 'Only numeric or string concatenation is supported in feature definitions.',
+        message:
+          'Only numeric or string concatenation is supported in feature definitions.',
         file: props.file,
         line: this.lineOf({ sourceFile: props.sourceFile, node }),
       })
@@ -549,7 +572,10 @@ export class StaticModuleLoader {
     }
 
     if (ts.isCallExpression(node)) {
-      if (!ts.isIdentifier(node.expression) || !DEFINE_FUNCTIONS.has(node.expression.text)) {
+      if (
+        !ts.isIdentifier(node.expression) ||
+        !DEFINE_FUNCTIONS.has(node.expression.text)
+      ) {
         this.addDiagnostic({
           code: 'FM100',
           message:
@@ -689,20 +715,33 @@ export class StaticModuleLoader {
     name: ts.PropertyName
     sourceFile: ts.SourceFile
   }): string | null {
-    if (ts.isIdentifier(props.name) || ts.isStringLiteral(props.name) || ts.isNumericLiteral(props.name)) {
+    if (
+      ts.isIdentifier(props.name) ||
+      ts.isStringLiteral(props.name) ||
+      ts.isNumericLiteral(props.name)
+    ) {
       return props.name.text
     }
     return null
   }
 
   private hasModifier(props: { node: ts.Node; kind: ts.SyntaxKind }): boolean {
-    const modifiers = ts.canHaveModifiers(props.node) ? ts.getModifiers(props.node) : undefined
+    const modifiers = ts.canHaveModifiers(props.node)
+      ? ts.getModifiers(props.node)
+      : undefined
     return Boolean(modifiers?.some((modifier) => modifier.kind === props.kind))
   }
 
-  private lineOf(props: { sourceFile: ts.SourceFile; node: ts.Node }): number | undefined {
+  private lineOf(props: {
+    sourceFile: ts.SourceFile
+    node: ts.Node
+  }): number | undefined {
     if (!props.node) return undefined
-    return props.sourceFile.getLineAndCharacterOfPosition(props.node.getStart(props.sourceFile)).line + 1
+    return (
+      props.sourceFile.getLineAndCharacterOfPosition(
+        props.node.getStart(props.sourceFile),
+      ).line + 1
+    )
   }
 
   private addDiagnostic(props: LoaderDiagnostic): void {

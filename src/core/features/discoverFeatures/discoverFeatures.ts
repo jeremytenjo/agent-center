@@ -53,7 +53,9 @@ export async function discoverFeatures(props: { root: string }): Promise<{
 
         const hasEntry = await Promise.all(
           ['feature.ts', 'index.ts'].map(async (name) => {
-            const info = await stat(join(featuresRoot, entry.name, name)).catch(() => null)
+            const info = await stat(join(featuresRoot, entry.name, name)).catch(
+              () => null,
+            )
             return Boolean(info?.isFile())
           }),
         )
@@ -83,8 +85,13 @@ export async function discoverFeatures(props: { root: string }): Promise<{
   )
 
   const valid = candidates.filter(
-    (candidate): candidate is { feature: FeatureDefinition; featureId: string; diagnostics: LoaderDiagnostic[] } =>
-      candidate !== null && 'feature' in candidate && candidate.feature !== null,
+    (
+      candidate,
+    ): candidate is {
+      feature: FeatureDefinition
+      featureId: string
+      diagnostics: LoaderDiagnostic[]
+    } => candidate !== null && 'feature' in candidate && candidate.feature !== null,
   )
   const invalid: InvalidFeature[] = candidates
     .filter((candidate): candidate is NonNullable<typeof candidate> => candidate !== null)
@@ -117,6 +124,9 @@ export async function discoverFeatures(props: { root: string }): Promise<{
   return {
     features,
     invalid,
-    diagnostics: [...valid.flatMap((candidate) => candidate.diagnostics), ...duplicateDiagnostics],
+    diagnostics: [
+      ...valid.flatMap((candidate) => candidate.diagnostics),
+      ...duplicateDiagnostics,
+    ],
   }
 }

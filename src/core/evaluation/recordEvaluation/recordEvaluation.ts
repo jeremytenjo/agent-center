@@ -13,7 +13,11 @@ import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerErr
 import { resolveRubrics } from '../../rubrics/resolveRubrics/resolveRubrics'
 import { mutateFeatureState } from '../../repositories/stateRepository/stateRepository'
 
-function makeRunId(props: { prefix: 'RUN' | 'PRUN'; at: string; requested?: string }): string {
+function makeRunId(props: {
+  prefix: 'RUN' | 'PRUN'
+  at: string
+  requested?: string
+}): string {
   if (props.requested) return props.requested
   const timestamp = props.at.replaceAll(':', '-').replace(/\.\d{3}Z$/, 'Z')
   return `${props.prefix}-${timestamp}-${randomUUID().slice(0, 6)}`
@@ -55,7 +59,11 @@ export async function recordEvaluation(props: {
   }
   const findings = props.findings ?? []
   const evidence = props.evidence ?? []
-  if (props.result === 'pass' && evaluation.evidenceRequired.length > 0 && evidence.length === 0) {
+  if (
+    props.result === 'pass' &&
+    evaluation.evidenceRequired.length > 0 &&
+    evidence.length === 0
+  ) {
     throw new FeatureManagerError({
       code: ERROR_CODES.missingEvidence,
       message: `Evaluation ${evaluation.id} requires evidence (${evaluation.evidenceRequired.join(', ')}); a passing result cannot be recorded without it.`,
@@ -64,7 +72,9 @@ export async function recordEvaluation(props: {
   }
   if (
     props.result === 'pass' &&
-    findings.some((finding) => finding.severity === 'error' || finding.severity === 'critical')
+    findings.some(
+      (finding) => finding.severity === 'error' || finding.severity === 'critical',
+    )
   ) {
     throw new FeatureManagerError({
       code: ERROR_CODES.validationFailed,
@@ -183,7 +193,9 @@ export async function recordProductionRun(props: {
       message: 'A recorder name is required for a production evaluation run.',
     })
   }
-  if (new Date(props.measurementEnd).getTime() < new Date(props.measurementStart).getTime()) {
+  if (
+    new Date(props.measurementEnd).getTime() < new Date(props.measurementStart).getTime()
+  ) {
     throw new FeatureManagerError({
       code: ERROR_CODES.invalidArguments,
       message: 'Production measurement end must be after its start.',
@@ -192,7 +204,8 @@ export async function recordProductionRun(props: {
   const evidence = props.evidence ?? []
   const metrics = props.metrics ?? []
   if (
-    (props.outcomeAssessment === 'achieved' || props.outcomeAssessment === 'not_achieved') &&
+    (props.outcomeAssessment === 'achieved' ||
+      props.outcomeAssessment === 'not_achieved') &&
     metrics.length === 0 &&
     evidence.length === 0
   ) {
@@ -225,7 +238,9 @@ export async function recordProductionRun(props: {
         recordedBy: props.recordedBy,
         planVersion: props.planVersion,
         ...(props.featureVersion ? { featureVersion: props.featureVersion } : {}),
-        ...(props.deploymentRevision ? { deploymentRevision: props.deploymentRevision } : {}),
+        ...(props.deploymentRevision
+          ? { deploymentRevision: props.deploymentRevision }
+          : {}),
         ...(props.gitRevision ? { gitRevision: props.gitRevision } : {}),
         measurementStart: props.measurementStart,
         measurementEnd: props.measurementEnd,

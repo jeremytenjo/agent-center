@@ -63,7 +63,10 @@ export function validateDiscovery(props: { feature: FeatureDefinition }): {
   }
 
   const criticalUnvalidatedAssumptionIds = discovery.assumptions
-    .filter((assumption) => assumption.status === 'unvalidated' && assumption.impact === 'critical')
+    .filter(
+      (assumption) =>
+        assumption.status === 'unvalidated' && assumption.impact === 'critical',
+    )
     .map((assumption) => assumption.id)
 
   for (const assumption of discovery.assumptions.filter(

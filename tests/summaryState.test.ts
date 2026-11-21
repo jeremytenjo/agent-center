@@ -18,21 +18,38 @@ function view(props: {
       effectiveStatus: task.status,
       ready: task.ready ?? false,
     })),
-    feature: { discovery: { assumptions: [{ id: 'AS-01', impact: 'critical', status: 'unvalidated' }] } },
+    feature: {
+      discovery: {
+        assumptions: [{ id: 'AS-01', impact: 'critical', status: 'unvalidated' }],
+      },
+    },
   } as unknown as FeatureDetailView
 }
 
 test('approved plan with ready work shows the next task and separate critical risk', () => {
-  const summary = deriveSummaryState({ detail: view({ statuses: [{ id: 'T-01', status: 'ready', ready: true }, { id: 'T-02', status: 'todo' }] }) })
+  const summary = deriveSummaryState({
+    detail: view({
+      statuses: [
+        { id: 'T-01', status: 'ready', ready: true },
+        { id: 'T-02', status: 'todo' },
+      ],
+    }),
+  })
   assert.equal(summary.status, 'Plan approved · Execution not started')
   assert.equal(summary.nextReadyTask?.task.id, 'T-01')
   assert.equal(summary.criticalAssumptions.length, 1)
 })
 
 test('in progress, blocked, and completed work have distinct status and no false ready action', () => {
-  const inProgress = deriveSummaryState({ detail: view({ statuses: [{ id: 'T-01', status: 'in_progress' }] }) })
-  const blocked = deriveSummaryState({ detail: view({ statuses: [{ id: 'T-01', status: 'blocked' }] }) })
-  const completed = deriveSummaryState({ detail: view({ statuses: [{ id: 'T-01', status: 'verified' }], verified: 1 }) })
+  const inProgress = deriveSummaryState({
+    detail: view({ statuses: [{ id: 'T-01', status: 'in_progress' }] }),
+  })
+  const blocked = deriveSummaryState({
+    detail: view({ statuses: [{ id: 'T-01', status: 'blocked' }] }),
+  })
+  const completed = deriveSummaryState({
+    detail: view({ statuses: [{ id: 'T-01', status: 'verified' }], verified: 1 }),
+  })
   assert.equal(inProgress.status, 'Plan approved · Execution in progress')
   assert.equal(blocked.status, 'Plan approved · Execution blocked')
   assert.equal(blocked.blockedTaskCount, 1)

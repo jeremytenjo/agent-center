@@ -1,4 +1,5 @@
-const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const escapeRegExp = (value: string): string =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** Finds a word-prefixed, case-insensitive match so "ok" does not match "cookie". */
 export function searchMatchIndex(text: string, query: string): number {

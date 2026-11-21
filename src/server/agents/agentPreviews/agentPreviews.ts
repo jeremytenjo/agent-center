@@ -4,7 +4,18 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { readFile, realpath } from 'node:fs/promises'
 import { parseEnv } from 'node:util'
 
-type Preview = { port: number; child: ChildProcess; root: string; projectRoot?: string; label: string; reservation?: Server; stopped?: boolean; error?: string; output: string; ready?: boolean }
+type Preview = {
+  port: number
+  child: ChildProcess
+  root: string
+  projectRoot?: string
+  label: string
+  reservation?: Server
+  stopped?: boolean
+  error?: string
+  output: string
+  ready?: boolean
+}
 
 /** Each key identifies one agent, not a browser tab. */
 export function createAgentPreviews() {
@@ -12,10 +23,22 @@ export function createAgentPreviews() {
   const starting = new Map<string, Promise<Preview>>()
   const stopping = new Map<string, Promise<void>>()
 
-  async function start(props: { key: string; root: string; projectRoot?: string; label?: string }): Promise<Preview> {
+  async function start(props: {
+    key: string
+    root: string
+    projectRoot?: string
+    label?: string
+  }): Promise<Preview> {
     await stopping.get(props.key)
     const current = previews.get(props.key)
-    if (current && !current.stopped && current.child.exitCode === null && current.child.signalCode === null && !current.error) return current
+    if (
+      current &&
+      !current.stopped &&
+      current.child.exitCode === null &&
+      current.child.signalCode === null &&
+      !current.error
+    )
+      return current
     const pending = starting.get(props.key)
     if (pending) return pending
     const operation = (async () => {
@@ -24,49 +47,150 @@ export function createAgentPreviews() {
         current.reservation = undefined
         await new Promise<void>((resolve) => reservation.close(() => resolve()))
       }
-      const port = current?.port ?? await new Promise<number>((resolve, reject) => {
-        const server = createServer()
-        server.once('error', reject)
-        server.listen(0, '127.0.0.1', () => {
-          const address = server.address()
-          if (!address || typeof address === 'string') { server.close(); reject(new Error('Could not allocate a preview port.')); return }
-          server.close(() => resolve(address.port))
+      const port =
+        current?.port ??
+        (await new Promise<number>((resolve, reject) => {
+          const server = createServer()
+          server.once('error', reject)
+          server.listen(0, '127.0.0.1', () => {
+            const address = server.address()
+            if (!address || typeof address === 'string') {
+              server.close()
+              reject(new Error('Could not allocate a preview port.'))
+              return
+            }
+            server.close(() => resolve(address.port))
+          })
+        }))
+      const config: { preview?: { command?: string; args?: string[] } } = await readFile(
+        join(props.root, '.agent-center.json'),
+        'utf8',
+      )
+        .then(
+          (value) =>
+            JSON.parse(value) as { preview?: { command?: string; args?: string[] } },
+        )
+        .catch((error: NodeJS.ErrnoException) => {
+          if (error.code === 'ENOENT') return {}
+          throw error
         })
-      })
-      const config: { preview?: { command?: string; args?: string[] } } = await readFile(join(props.root, '.agent-center.json'), 'utf8').then((value) => JSON.parse(value) as { preview?: { command?: string; args?: string[] } }).catch((error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return {}; throw error })
-      const manifest: { scripts?: Record<string, string> } = await readFile(join(props.root, 'package.json'), 'utf8').then((value) => JSON.parse(value) as { scripts?: Record<string, string> }).catch((error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return {}; throw error })
-      const script = manifest.scripts?.web ? 'web' : manifest.scripts?.dev ? 'dev' : undefined
+      const manifest: { scripts?: Record<string, string> } = await readFile(
+        join(props.root, 'package.json'),
+        'utf8',
+      )
+        .then((value) => JSON.parse(value) as { scripts?: Record<string, string> })
+        .catch((error: NodeJS.ErrnoException) => {
+          if (error.code === 'ENOENT') return {}
+          throw error
+        })
+      const script = manifest.scripts?.web
+        ? 'web'
+        : manifest.scripts?.dev
+          ? 'dev'
+          : undefined
       const previewConfig = config.preview
-      if (previewConfig && (typeof previewConfig.command !== 'string' || !Array.isArray(previewConfig.args) || !previewConfig.args.every((arg) => typeof arg === 'string'))) throw new Error('Set preview.command and preview.args in .agent-center.json.')
-      if (!previewConfig && !script) throw new Error('Configure .agent-center.json or add a web or dev script to package.json.')
+      if (
+        previewConfig &&
+        (typeof previewConfig.command !== 'string' ||
+          !Array.isArray(previewConfig.args) ||
+          !previewConfig.args.every((arg) => typeof arg === 'string'))
+      )
+        throw new Error('Set preview.command and preview.args in .agent-center.json.')
+      if (!previewConfig && !script)
+        throw new Error(
+          'Configure .agent-center.json or add a web or dev script to package.json.',
+        )
       const command = previewConfig?.command ?? 'npm'
-      const args = previewConfig ? previewConfig.args!.map((arg) => arg.replaceAll('{port}', String(port))) : ['run', script!, '--', '--port', String(port)]
-      const localConfig: { preview?: { env?: unknown; envFile?: unknown } } = await readFile(join(props.projectRoot ?? props.root, '.agent-center.local.json'), 'utf8').then((value) => JSON.parse(value) as { preview?: { env?: unknown; envFile?: unknown } }).catch((error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return {}; throw error })
+      const args = previewConfig
+        ? previewConfig.args!.map((arg) => arg.replaceAll('{port}', String(port)))
+        : ['run', script!, '--', '--port', String(port)]
+      const localConfig: { preview?: { env?: unknown; envFile?: unknown } } =
+        await readFile(
+          join(props.projectRoot ?? props.root, '.agent-center.local.json'),
+          'utf8',
+        )
+          .then(
+            (value) =>
+              JSON.parse(value) as { preview?: { env?: unknown; envFile?: unknown } },
+          )
+          .catch((error: NodeJS.ErrnoException) => {
+            if (error.code === 'ENOENT') return {}
+            throw error
+          })
       const environment = localConfig.preview?.env
-      if (environment !== undefined && (!environment || typeof environment !== 'object' || Array.isArray(environment) || !Object.values(environment).every((value) => typeof value === 'string'))) throw new Error('Set preview.env to an object of string values in .agent-center.local.json.')
+      if (
+        environment !== undefined &&
+        (!environment ||
+          typeof environment !== 'object' ||
+          Array.isArray(environment) ||
+          !Object.values(environment).every((value) => typeof value === 'string'))
+      )
+        throw new Error(
+          'Set preview.env to an object of string values in .agent-center.local.json.',
+        )
       let fileEnvironment: NodeJS.Dict<string> = {}
       if (localConfig.preview?.envFile !== undefined) {
-        if (typeof localConfig.preview.envFile !== 'string' || isAbsolute(localConfig.preview.envFile)) throw new Error('Set preview.envFile to a relative path inside the project.')
+        if (
+          typeof localConfig.preview.envFile !== 'string' ||
+          isAbsolute(localConfig.preview.envFile)
+        )
+          throw new Error('Set preview.envFile to a relative path inside the project.')
         const projectDirectory = await realpath(props.projectRoot ?? props.root)
-        const environmentFile = await realpath(resolve(projectDirectory, localConfig.preview.envFile))
+        const environmentFile = await realpath(
+          resolve(projectDirectory, localConfig.preview.envFile),
+        )
         const relativeFile = relative(projectDirectory, environmentFile)
-        if (!relativeFile || relativeFile === '..' || relativeFile.startsWith(`..${sep}`) || isAbsolute(relativeFile)) throw new Error('The environment file must be inside the project.')
+        if (
+          !relativeFile ||
+          relativeFile === '..' ||
+          relativeFile.startsWith(`..${sep}`) ||
+          isAbsolute(relativeFile)
+        )
+          throw new Error('The environment file must be inside the project.')
         fileEnvironment = parseEnv(await readFile(environmentFile, 'utf8'))
       }
       const child = spawn(command, args, {
-        cwd: props.root, env: { ...process.env, CI: '1', BROWSER: 'none', EXPO_PUBLIC_AGENT_CENTER_PREVIEW: '1', ...fileEnvironment, ...(environment as Record<string, string> | undefined) }, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'],
+        cwd: props.root,
+        env: {
+          ...process.env,
+          CI: '1',
+          BROWSER: 'none',
+          EXPO_PUBLIC_AGENT_CENTER_PREVIEW: '1',
+          ...fileEnvironment,
+          ...(environment as Record<string, string> | undefined),
+        },
+        detached: process.platform !== 'win32',
+        stdio: ['ignore', 'pipe', 'pipe'],
       })
-      const preview: Preview = { port, child, root: props.root, projectRoot: props.projectRoot, label: props.label ?? current?.label ?? props.key, output: '' }
+      const preview: Preview = {
+        port,
+        child,
+        root: props.root,
+        projectRoot: props.projectRoot,
+        label: props.label ?? current?.label ?? props.key,
+        output: '',
+      }
       previews.set(props.key, preview)
-      const capture = (chunk: Buffer): void => { preview.output = (preview.output + chunk.toString()).slice(-4000) }
+      const capture = (chunk: Buffer): void => {
+        preview.output = (preview.output + chunk.toString()).slice(-4000)
+      }
       child.stdout?.on('data', capture)
       child.stderr?.on('data', capture)
-      child.on('error', (error) => { if (!preview.stopped) preview.error = error.message })
-      child.on('exit', (code, signal) => { if (!preview.stopped) preview.error = `Preview exited (${signal ?? code}). ${preview.output}`.trim() })
+      child.on('error', (error) => {
+        if (!preview.stopped) preview.error = error.message
+      })
+      child.on('exit', (code, signal) => {
+        if (!preview.stopped)
+          preview.error = `Preview exited (${signal ?? code}). ${preview.output}`.trim()
+      })
       return preview
     })()
     starting.set(props.key, operation)
-    try { return await operation } finally { starting.delete(props.key) }
+    try {
+      return await operation
+    } finally {
+      starting.delete(props.key)
+    }
   }
 
   async function pause(props: { key: string }): Promise<void> {
@@ -75,33 +199,61 @@ export function createAgentPreviews() {
     const operation = (async () => {
       preview.stopped = true
       preview.ready = false
-      if (preview.child.pid && preview.child.exitCode === null && preview.child.signalCode === null) {
+      if (
+        preview.child.pid &&
+        preview.child.exitCode === null &&
+        preview.child.signalCode === null
+      ) {
         let timeout: ReturnType<typeof setTimeout>
         const exited = new Promise<void>((resolve) => {
           timeout = setTimeout(resolve, 3000)
-          preview.child.once('exit', () => { clearTimeout(timeout); resolve() })
+          preview.child.once('exit', () => {
+            clearTimeout(timeout)
+            resolve()
+          })
         })
-        try { process.kill(process.platform === 'win32' ? preview.child.pid : -preview.child.pid, 'SIGTERM') } catch { clearTimeout(timeout!); return }
+        try {
+          process.kill(
+            process.platform === 'win32' ? preview.child.pid : -preview.child.pid,
+            'SIGTERM',
+          )
+        } catch {
+          clearTimeout(timeout!)
+          return
+        }
         await exited
-        if (preview.child.exitCode === null && preview.child.signalCode === null) throw new Error('Preview server did not stop.')
+        if (preview.child.exitCode === null && preview.child.signalCode === null)
+          throw new Error('Preview server did not stop.')
       }
       const reservation = createServer()
       await new Promise<void>((resolve, reject) => {
         reservation.once('error', reject)
         reservation.listen(preview.port, '127.0.0.1', () => resolve())
       })
-      if (previews.get(props.key) !== preview) { reservation.close(); return }
+      if (previews.get(props.key) !== preview) {
+        reservation.close()
+        return
+      }
       reservation.unref()
       preview.reservation = reservation
     })()
     stopping.set(props.key, operation)
-    try { await operation } finally { stopping.delete(props.key) }
+    try {
+      await operation
+    } finally {
+      stopping.delete(props.key)
+    }
   }
 
   async function resume(props: { key: string }): Promise<void> {
     const preview = previews.get(props.key)
     if (!preview) throw new Error('Preview server no longer exists.')
-    await start({ key: props.key, root: preview.root, projectRoot: preview.projectRoot, label: preview.label })
+    await start({
+      key: props.key,
+      root: preview.root,
+      projectRoot: preview.projectRoot,
+      label: preview.label,
+    })
   }
 
   function stop(props: { key: string }): void {
@@ -109,28 +261,60 @@ export function createAgentPreviews() {
     if (!preview) return
     previews.delete(props.key)
     preview.reservation?.close()
-    if (preview.child.pid && preview.child.exitCode === null && preview.child.signalCode === null) {
-      try { process.kill(process.platform === 'win32' ? preview.child.pid : -preview.child.pid, 'SIGTERM') } catch { /* Already exited. */ }
+    if (
+      preview.child.pid &&
+      preview.child.exitCode === null &&
+      preview.child.signalCode === null
+    ) {
+      try {
+        process.kill(
+          process.platform === 'win32' ? preview.child.pid : -preview.child.pid,
+          'SIGTERM',
+        )
+      } catch {
+        /* Already exited. */
+      }
     }
   }
 
-  async function status(props: { key: string }): Promise<{ port?: number; state: 'starting' | 'running' | 'stopped' | 'failed' | 'missing'; error?: string }> {
+  async function status(props: { key: string }): Promise<{
+    port?: number
+    state: 'starting' | 'running' | 'stopped' | 'failed' | 'missing'
+    error?: string
+  }> {
     const preview = previews.get(props.key)
     if (!preview) return { state: 'missing' }
     if (preview.stopped) return { port: preview.port, state: 'stopped' }
-    if (preview.error) return { port: preview.port, state: 'failed', error: preview.error }
+    if (preview.error)
+      return { port: preview.port, state: 'failed', error: preview.error }
     if (preview.ready) return { port: preview.port, state: 'running' }
     try {
-      await fetch(`http://127.0.0.1:${preview.port}/`, { signal: AbortSignal.timeout(1000) })
+      await fetch(`http://127.0.0.1:${preview.port}/`, {
+        signal: AbortSignal.timeout(1000),
+      })
       preview.ready = true
       return { port: preview.port, state: 'running' }
-    } catch { return { port: preview.port, state: 'starting' } }
+    } catch {
+      return { port: preview.port, state: 'starting' }
+    }
   }
 
-  async function list(): Promise<{ previews: { key: string; label: string; port?: number; state: string }[] }> {
-    return { previews: await Promise.all(Array.from(previews.entries()).map(async ([key, preview]) => ({ key, label: preview.label, ...await status({ key }) }))) }
+  async function list(): Promise<{
+    previews: { key: string; label: string; port?: number; state: string }[]
+  }> {
+    return {
+      previews: await Promise.all(
+        Array.from(previews.entries()).map(async ([key, preview]) => ({
+          key,
+          label: preview.label,
+          ...(await status({ key })),
+        })),
+      ),
+    }
   }
 
-  function close(): void { Array.from(previews.keys()).forEach((key) => stop({ key })) }
+  function close(): void {
+    Array.from(previews.keys()).forEach((key) => stop({ key }))
+  }
   return { start, status, pause, resume, list, stop, close }
 }

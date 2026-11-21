@@ -49,7 +49,10 @@ test('promotes a failing evaluation run into a durable regression case', async (
     assert.equal(promoted.regressionCase.sourceKind, 'pre_release')
     assert.equal(promoted.regressionCase.evaluationId, 'E-01')
     assert.equal(promoted.regressionCase.observedResult, 'fail')
-    assert.equal(promoted.regressionCase.expectedBehavior, 'The workflow reaches success.')
+    assert.equal(
+      promoted.regressionCase.expectedBehavior,
+      'The workflow reaches success.',
+    )
     assert.equal(promoted.regressionCase.findings[0].id, 'F-01')
     assert.equal(promoted.state.regressionCases.length, 1)
 

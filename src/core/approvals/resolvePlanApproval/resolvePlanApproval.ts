@@ -17,7 +17,9 @@ export function resolvePlanApproval(props: {
     left.approvedAt.localeCompare(right.approvedAt),
   )
   const latestApproval = sorted.at(-1)
-  const currentApproval = sorted.find((approval) => approval.planVersion === props.planVersion)
+  const currentApproval = sorted.find(
+    (approval) => approval.planVersion === props.planVersion,
+  )
   if (currentApproval) {
     return {
       approved: true,
@@ -45,7 +47,9 @@ export function resolvePlanApproval(props: {
         approvedBy: latestSection.approvedBy,
         approvedAt: latestSection.approvedAt,
         // A plan counts as human-approved only if every section approval was human.
-        actor: currentSections.every((approval) => approval.actor === 'human') ? 'human' : 'agent',
+        actor: currentSections.every((approval) => approval.actor === 'human')
+          ? 'human'
+          : 'agent',
         acknowledgedAssumptionIds: [],
         checklist: {
           problemUnderstood: true,

@@ -1,5 +1,9 @@
 import { loadFeatureDetail } from '../../core/features/loadFeatureDetail/loadFeatureDetail'
-import { FeatureManagerError, ERROR_CODES, isFeatureManagerError } from '../../core/errors/FeatureManagerError'
+import {
+  FeatureManagerError,
+  ERROR_CODES,
+  isFeatureManagerError,
+} from '../../core/errors/FeatureManagerError'
 import { resolveRepositoryRoot } from '../../core/repositories/featureRepository/resolveRepositoryRoot/resolveRepositoryRoot'
 import { runDiscoveryCommand, runFeatureCommand } from '../commands/featureCommands'
 import { runDecisionCommand, runQuestionCommand } from '../commands/decisionCommands'
@@ -100,10 +104,22 @@ Exit codes:
   1 internal  2 usage  3 not found  4 validation  5 conflict/lifecycle  6 stale version  7 repository boundary
 `
 
-
 function resolveCommand(props: {
   args: ParsedArgs
-}): 'status' | 'feature' | 'discovery' | 'task' | 'context' | 'rubric' | 'eval' | 'production' | 'decision' | 'question' | 'architecture' | 'branch' | 'help' {
+}):
+  | 'status'
+  | 'feature'
+  | 'discovery'
+  | 'task'
+  | 'context'
+  | 'rubric'
+  | 'eval'
+  | 'production'
+  | 'decision'
+  | 'question'
+  | 'architecture'
+  | 'branch'
+  | 'help' {
   const command = props.args.positionals[0]
   if (!command) return 'help'
   if (

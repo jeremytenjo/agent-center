@@ -24,9 +24,18 @@ const roots = new WeakMap<HTMLElement, Root>()
 function EmbeddedSidebar() {
   const [open, setOpen] = useState(false)
   const [createdFeatureId, setCreatedFeatureId] = useState<string | null>(null)
-  return createElement('div', { className: 'dark bg-background text-foreground', style: { height: '100%' } },
-    createElement(AgentSidebar, { onCreateFeature: () => setOpen(true), createdFeatureId }),
-    createElement(NewFeatureDialog, { open, onOpenChange: setOpen, onCreated: setCreatedFeatureId }),
+  return createElement(
+    'div',
+    { className: 'dark bg-background text-foreground', style: { height: '100%' } },
+    createElement(AgentSidebar, {
+      onCreateFeature: () => setOpen(true),
+      createdFeatureId,
+    }),
+    createElement(NewFeatureDialog, {
+      open,
+      onOpenChange: setOpen,
+      onCreated: setCreatedFeatureId,
+    }),
   )
 }
 
@@ -48,7 +57,9 @@ export function mount(options: AgentSidebarEmbedOptions): { unmount: () => void 
   let workspaceRoot: Root | undefined
   if (options.workspaceContainer && options.appContainer) {
     workspaceRoot = createRoot(options.workspaceContainer)
-    workspaceRoot.render(createElement(EmbeddedWorkspace, { appContainer: options.appContainer }))
+    workspaceRoot.render(
+      createElement(EmbeddedWorkspace, { appContainer: options.appContainer }),
+    )
   }
   return {
     unmount: () => {

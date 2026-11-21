@@ -13,7 +13,13 @@ import {
 } from '../ui/dialog'
 import { Field, FieldLabel } from '../ui/field'
 import { Input } from '../ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../ui/select'
 import { Textarea } from '../ui/textarea'
 import type { AgentModelSummary } from '../../schemas/agentModel.schema'
 import type { AgentType } from '../../schemas/agentType.schema'
@@ -42,11 +48,13 @@ const effortsFor = (model: AgentModelSummary | undefined): string[] =>
 
 const preferredEffort = (model: AgentModelSummary | undefined): string => {
   const efforts = effortsFor(model)
-  if (model?.defaultEffort && efforts.includes(model.defaultEffort)) return model.defaultEffort
+  if (model?.defaultEffort && efforts.includes(model.defaultEffort))
+    return model.defaultEffort
   return efforts.includes('medium') ? 'medium' : efforts[0]
 }
 
-const effortLabel = (value: string): string => `${value.charAt(0).toUpperCase()}${value.slice(1)}`
+const effortLabel = (value: string): string =>
+  `${value.charAt(0).toUpperCase()}${value.slice(1)}`
 
 const emptyForm = (models: AgentModelSummary[]): AgentTypeForm => ({
   name: '',
@@ -75,11 +83,14 @@ const errorMessage = async (response: Response): Promise<string> => {
 }
 
 async function patchAgentType(props: { id: string; body: unknown }): Promise<void> {
-  const response = await fetch(apiUrl(`/api/agent-types/${encodeURIComponent(props.id)}`), {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify(props.body),
-  })
+  const response = await fetch(
+    apiUrl(`/api/agent-types/${encodeURIComponent(props.id)}`),
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(props.body),
+    },
+  )
   if (!response.ok) throw new Error(await errorMessage(response))
 }
 
@@ -134,7 +145,9 @@ export function AgentTypeEditor(props: AgentTypeEditorProps) {
       props.onSaved()
       props.onOpenChange(false)
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Could not save the agent type.')
+      setError(
+        saveError instanceof Error ? saveError.message : 'Could not save the agent type.',
+      )
     } finally {
       setSaving(false)
     }
@@ -142,67 +155,72 @@ export function AgentTypeEditor(props: AgentTypeEditorProps) {
 
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-lg">
+      <DialogContent className='max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-lg'>
         <DialogHeader>
           <DialogTitle>{props.type ? 'Edit agent type' : 'New agent type'}</DialogTitle>
           <DialogDescription>
-            Save a reusable prompt with a default model and effort. New conversations use these values;
-            existing conversations keep the values they started with.
+            Save a reusable prompt with a default model and effort. New conversations use
+            these values; existing conversations keep the values they started with.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col gap-4">
+        <div className='flex flex-col gap-4'>
           <Field>
-            <FieldLabel htmlFor="agent-type-name">Name</FieldLabel>
+            <FieldLabel htmlFor='agent-type-name'>Name</FieldLabel>
             <Input
-              id="agent-type-name"
-              className="border-input bg-background"
+              id='agent-type-name'
+              className='border-input bg-background'
               value={form.name}
-              placeholder="Release notes"
+              placeholder='Release notes'
               maxLength={80}
               onChange={(event) => setForm({ ...form, name: event.target.value })}
             />
           </Field>
 
           <Field>
-            <FieldLabel htmlFor="agent-type-description">Description</FieldLabel>
+            <FieldLabel htmlFor='agent-type-description'>Description</FieldLabel>
             <Input
-              id="agent-type-description"
-              className="border-input bg-background"
+              id='agent-type-description'
+              className='border-input bg-background'
               value={form.description}
-              placeholder="What this agent is for"
+              placeholder='What this agent is for'
               maxLength={400}
               onChange={(event) => setForm({ ...form, description: event.target.value })}
             />
           </Field>
 
           <Field>
-            <FieldLabel htmlFor="agent-type-prompt">System prompt</FieldLabel>
+            <FieldLabel htmlFor='agent-type-prompt'>System prompt</FieldLabel>
             <Textarea
-              id="agent-type-prompt"
-              className="min-h-40 border-input bg-background font-mono text-xs"
+              id='agent-type-prompt'
+              className='min-h-40 border-input bg-background font-mono text-xs'
               value={form.systemPrompt}
-              placeholder="You are a release notes agent. Read recent commits and write concise, grouped release notes."
+              placeholder='You are a release notes agent. Read recent commits and write concise, grouped release notes.'
               maxLength={40_000}
               onChange={(event) => setForm({ ...form, systemPrompt: event.target.value })}
             />
-            <span className="text-xs text-muted-foreground">
-              The prompt is sent with every message in conversations started from this type.
+            <span className='text-xs text-muted-foreground'>
+              The prompt is sent with every message in conversations started from this
+              type.
             </span>
           </Field>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className='grid gap-4 sm:grid-cols-2'>
             <Field>
-              <FieldLabel htmlFor="agent-type-model">Default model</FieldLabel>
+              <FieldLabel htmlFor='agent-type-model'>Default model</FieldLabel>
               <Select value={form.defaultModelId} onValueChange={updateModel}>
-                <SelectTrigger id="agent-type-model" className="w-full">
-                  <SelectValue placeholder="Choose a model" />
+                <SelectTrigger id='agent-type-model' className='w-full'>
+                  <SelectValue placeholder='Choose a model' />
                 </SelectTrigger>
                 <SelectContent>
                   {props.models.map((model) => (
                     <SelectItem key={model.id} value={model.id}>
                       <span>{model.label}</span>
-                      {model.enabled ? null : <span className="ml-auto text-xs text-muted-foreground">Hidden</span>}
+                      {model.enabled ? null : (
+                        <span className='ml-auto text-xs text-muted-foreground'>
+                          Hidden
+                        </span>
+                      )}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -210,12 +228,12 @@ export function AgentTypeEditor(props: AgentTypeEditorProps) {
             </Field>
 
             <Field>
-              <FieldLabel htmlFor="agent-type-effort">Default effort</FieldLabel>
+              <FieldLabel htmlFor='agent-type-effort'>Default effort</FieldLabel>
               <Select
                 value={form.defaultEffort}
                 onValueChange={(effort) => setForm({ ...form, defaultEffort: effort })}
               >
-                <SelectTrigger id="agent-type-effort" className="w-full">
+                <SelectTrigger id='agent-type-effort' className='w-full'>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -230,25 +248,35 @@ export function AgentTypeEditor(props: AgentTypeEditorProps) {
           </div>
 
           {props.models.length === 0 ? (
-            <p role="alert" className="text-sm text-destructive">
-              Configure an enabled model in Agent Center settings before creating an agent type.
+            <p role='alert' className='text-sm text-destructive'>
+              Configure an enabled model in Agent Center settings before creating an agent
+              type.
             </p>
           ) : null}
 
-          <Alert variant="warning">
-            <ShieldAlertIcon aria-hidden="true" />
+          <Alert variant='warning'>
+            <ShieldAlertIcon aria-hidden='true' />
             <AlertTitle>The prompt is configuration, not a security boundary</AlertTitle>
             <AlertDescription>
-              Conversations from this type run at the repository root with the normal shell and file tools.
-              The prompt cannot restrict which files the agent can read or write.
+              Conversations from this type run at the repository root with the normal
+              shell and file tools. The prompt cannot restrict which files the agent can
+              read or write.
             </AlertDescription>
           </Alert>
 
-          {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+          {error ? (
+            <p role='alert' className='text-sm text-destructive'>
+              {error}
+            </p>
+          ) : null}
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => props.onOpenChange(false)} disabled={saving}>
+          <Button
+            variant='outline'
+            onClick={() => props.onOpenChange(false)}
+            disabled={saving}
+          >
             Cancel
           </Button>
           <Button onClick={() => void save()} disabled={!canSave}>

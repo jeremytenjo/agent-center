@@ -12,15 +12,19 @@ const HIGH_RISK_PATH =
   /(^|\/)(\(auth\)|auth|authentication|authorization|oauth|permissions?|security|secrets?|payments?|billing|migrations?|database|infra|terraform|deploy|\.github\/workflows)(\/|\.|$)/i
 const SHARED_SURFACE_PATH = /(^|\/)(app|app-components|components|data|integrations)\//i
 
-export function deriveTaskRisk(props: {
-  task: FeatureDefinition['tasks'][number]
-}): { risk: TaskRiskProfile } {
+export function deriveTaskRisk(props: { task: FeatureDefinition['tasks'][number] }): {
+  risk: TaskRiskProfile
+} {
   const highRiskFiles = props.task.files.filter((file) => HIGH_RISK_PATH.test(file.path))
-  const sharedSurfaceFiles = props.task.files.filter((file) => SHARED_SURFACE_PATH.test(file.path))
+  const sharedSurfaceFiles = props.task.files.filter((file) =>
+    SHARED_SURFACE_PATH.test(file.path),
+  )
   const reasons: string[] = []
 
   if (highRiskFiles.length > 0) {
-    reasons.push(`Touches sensitive paths: ${highRiskFiles.map((file) => file.path).join(', ')}`)
+    reasons.push(
+      `Touches sensitive paths: ${highRiskFiles.map((file) => file.path).join(', ')}`,
+    )
   }
   if (props.task.complexity === 'large') {
     reasons.push('Task is marked large.')

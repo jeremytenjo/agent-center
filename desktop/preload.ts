@@ -1,7 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron'
 contextBridge.exposeInMainWorld('agentCenterDesktop', {
   loadLayout: (scope?: unknown) => ipcRenderer.invoke('layout:load', scope),
-  saveLayout: (layout: unknown, scope?: unknown) => ipcRenderer.invoke('layout:save', layout, scope),
+  saveLayout: (layout: unknown, scope?: unknown) =>
+    ipcRenderer.invoke('layout:save', layout, scope),
   listProjects: () => ipcRenderer.invoke('project:list'),
   openProject: (directory: string) => ipcRenderer.invoke('project:open', directory),
   createProject: () => ipcRenderer.invoke('project:create'),

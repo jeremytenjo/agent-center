@@ -8,7 +8,6 @@ import {
   type ReactNode,
 } from 'react'
 import {
-  DockviewDefaultTab,
   DockviewReact,
   themeDark,
   type DockviewApi,
@@ -23,7 +22,8 @@ import { loadDockableWorkspaceLayout, saveDockableWorkspaceLayout } from './layo
 type PanelOptions = Parameters<DockviewApi['addPanel']>[0]
 export type DockableWorkspacePanel = {
   id: string
-  title: string
+  title: ReactNode
+  label?: string
   content: ReactNode
   defaultPosition?: PanelOptions['position']
   initialHeight?: number
@@ -36,7 +36,7 @@ export type DockableWorkspaceProps = {
   className?: string
 }
 
-const PanelContext = createContext<Record<string, ReactNode>>({})
+const PanelContext = createContext<Record<string, DockableWorkspacePanel>>({})
 function DockableWorkspacePanelContent(props: IDockviewPanelProps) {
   const panels = useContext(PanelContext)
   return (
@@ -44,12 +44,23 @@ function DockableWorkspacePanelContent(props: IDockviewPanelProps) {
       data-id='DockableWorkspacePanelContent'
       className='@container h-full min-h-0 min-w-0 overflow-auto'
     >
-      {panels[props.api.id]}
+      {panels[props.api.id]?.content}
     </div>
   )
 }
 function DockableWorkspaceTab(props: IDockviewPanelHeaderProps) {
-  return <DockviewDefaultTab {...props} hideClose />
+  const panels = useContext(PanelContext)
+  const panel = panels[props.api.id]
+  return (
+    <div
+      className='dv-default-tab'
+      title={
+        panel?.label ?? (typeof panel?.title === 'string' ? panel.title : props.api.id)
+      }
+    >
+      <span className='dv-default-tab-content'>{panel?.title ?? props.api.id}</span>
+    </div>
+  )
 }
 
 export default function DockableWorkspace(props: DockableWorkspaceProps) {
@@ -64,7 +75,7 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
   configRef.current = props
   const panels = Object.fromEntries(
     props.panels.map((panel) => {
-      return [panel.id, panel.content]
+      return [panel.id, panel]
     }),
   )
   const panelIds = JSON.stringify([
@@ -160,7 +171,8 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
           event.api.addPanel({
             id: panel.id,
             component: panel.id,
-            title: panel.title,
+            title:
+              panel.label ?? (typeof panel.title === 'string' ? panel.title : panel.id),
             position: panel.defaultPosition,
             initialHeight: panel.initialHeight,
             initialWidth: panel.initialWidth,

@@ -40,7 +40,12 @@ export function approvePlan(props: {
     })
   }
   const checklist = props.checklist
-  if (!checklist.problemUnderstood || !checklist.usersIdentified || !checklist.outcomeClear || !checklist.worthBuilding) {
+  if (
+    !checklist.problemUnderstood ||
+    !checklist.usersIdentified ||
+    !checklist.outcomeClear ||
+    !checklist.worthBuilding
+  ) {
     throw new FeatureManagerError({
       code: ERROR_CODES.invalidArguments,
       message:
@@ -54,7 +59,10 @@ export function approvePlan(props: {
     state: props.state,
     planVersion: props.planVersion,
   })
-  const structuralErrors = [...validation.findings, ...(props.additionalFindings ?? [])].filter(
+  const structuralErrors = [
+    ...validation.findings,
+    ...(props.additionalFindings ?? []),
+  ].filter(
     (finding) =>
       finding.severity === 'error' &&
       finding.source !== 'approval' &&
@@ -150,7 +158,9 @@ export function approveRubric(props: {
   note?: string
   now?: string
 }): { state: FeatureState; approval: RubricApproval } {
-  const rubric = props.feature.rubrics.find((candidate) => candidate.id === props.rubricId)
+  const rubric = props.feature.rubrics.find(
+    (candidate) => candidate.id === props.rubricId,
+  )
   if (!rubric) {
     throw new FeatureManagerError({
       code: ERROR_CODES.evaluationNotFound,
@@ -193,12 +203,14 @@ export function revokeCurrentRubricApprovals(props: {
   feature: FeatureDefinition
   state: FeatureState
 }): { state: FeatureState; revoked: number } {
-  const approvals = props.state.rubrics.approvals.filter((approval) =>
-    !props.feature.rubrics.some((rubric) =>
-      rubric.id === approval.rubricId &&
-      rubric.version === approval.rubricVersion &&
-      hashContent({ value: rubric }) === approval.contentHash,
-    ),
+  const approvals = props.state.rubrics.approvals.filter(
+    (approval) =>
+      !props.feature.rubrics.some(
+        (rubric) =>
+          rubric.id === approval.rubricId &&
+          rubric.version === approval.rubricVersion &&
+          hashContent({ value: rubric }) === approval.contentHash,
+      ),
   )
   return {
     state: { ...props.state, rubrics: { ...props.state.rubrics, approvals } },

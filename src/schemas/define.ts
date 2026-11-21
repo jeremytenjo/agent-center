@@ -24,7 +24,9 @@ export function defineRubric(props: RubricInput): RubricInput {
   return props
 }
 
-export function defineEvaluation(props: EvaluationDefinitionInput): EvaluationDefinitionInput {
+export function defineEvaluation(
+  props: EvaluationDefinitionInput,
+): EvaluationDefinitionInput {
   return props
 }
 

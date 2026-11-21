@@ -46,7 +46,10 @@ export async function startAgentCenter(props: {
       .filter((value) => Number.isInteger(value) && value > 0)
   }
 
-  async function waitForExit(waitProps: { pid: number; timeoutMs: number }): Promise<boolean> {
+  async function waitForExit(waitProps: {
+    pid: number
+    timeoutMs: number
+  }): Promise<boolean> {
     const deadline = Date.now() + waitProps.timeoutMs
     while (Date.now() < deadline) {
       try {

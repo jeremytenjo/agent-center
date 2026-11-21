@@ -54,7 +54,9 @@ test('status reports an unapproved plan as needing attention', async () => {
     assert.equal(body.status.totals.needsAttention, 1)
     assert.equal(body.status.needsAttention[0].featureId, fixture.featureId)
     assert.ok(
-      body.status.needsAttention[0].reasons.some((reason) => reason.code === 'PLAN_NOT_APPROVED'),
+      body.status.needsAttention[0].reasons.some(
+        (reason) => reason.code === 'PLAN_NOT_APPROVED',
+      ),
     )
   } finally {
     await fixture.cleanup()

@@ -4,11 +4,17 @@ import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { changedFeaturePaths, restoreFeatureTree, snapshotFeatureTree } from '../src/server/agents/featureWriteGuard/featureWriteGuard'
+import {
+  changedFeaturePaths,
+  restoreFeatureTree,
+  snapshotFeatureTree,
+} from '../src/server/agents/featureWriteGuard/featureWriteGuard'
 import { createTempRepository } from './helpers/fixtures'
 
 function git(props: { root: string; args: string[] }): string {
-  return execFileSync('git', ['-C', props.root, ...props.args], { encoding: 'utf8' }).trim()
+  return execFileSync('git', ['-C', props.root, ...props.args], {
+    encoding: 'utf8',
+  }).trim()
 }
 
 const setup = async () => {
@@ -26,19 +32,34 @@ test('detects and reverts tracked and untracked feature writes', async () => {
   const setupFixture = await setup()
   try {
     const snapshot = await snapshotFeatureTree({ root: setupFixture.root })
-    const featurePath = join(setupFixture.root, 'features', setupFixture.fixture.featureId, 'feature.ts')
+    const featurePath = join(
+      setupFixture.root,
+      'features',
+      setupFixture.fixture.featureId,
+      'feature.ts',
+    )
     await writeFile(featurePath, '// tampered\n', 'utf8')
     await mkdir(join(setupFixture.root, 'features', 'invented'), { recursive: true })
-    await writeFile(join(setupFixture.root, 'features', 'invented', 'feature.ts'), 'export default {}\n', 'utf8')
+    await writeFile(
+      join(setupFixture.root, 'features', 'invented', 'feature.ts'),
+      'export default {}\n',
+      'utf8',
+    )
 
     const changed = await changedFeaturePaths({ root: setupFixture.root, snapshot })
-    assert.ok(changed.some((path) => path.endsWith(`${setupFixture.fixture.featureId}/feature.ts`)))
+    assert.ok(
+      changed.some((path) =>
+        path.endsWith(`${setupFixture.fixture.featureId}/feature.ts`),
+      ),
+    )
     assert.ok(changed.some((path) => path.startsWith('features/invented/')))
 
     await restoreFeatureTree({ root: setupFixture.root, snapshot })
     assert.deepEqual(await changedFeaturePaths({ root: setupFixture.root, snapshot }), [])
     assert.doesNotMatch(await readFile(featurePath, 'utf8'), /tampered/)
-    await assert.rejects(() => readFile(join(setupFixture.root, 'features', 'invented', 'feature.ts')))
+    await assert.rejects(() =>
+      readFile(join(setupFixture.root, 'features', 'invented', 'feature.ts')),
+    )
     // The invented directory is removed too, not just its contents.
     await assert.rejects(() => readdir(join(setupFixture.root, 'features', 'invented')))
   } finally {
@@ -61,7 +82,11 @@ test('an unshipped feature created before the turn survives and is restored', as
     await writeFile(featurePath, 'export default { title: "Rewritten" }\n', 'utf8')
     await writeFile(join(featureDirectory, 'extra.ts'), 'export default {}\n', 'utf8')
     await mkdir(join(featureDirectory, '.feature-manager'), { recursive: true })
-    await writeFile(join(featureDirectory, '.feature-manager', 'state.json'), '{}\n', 'utf8')
+    await writeFile(
+      join(featureDirectory, '.feature-manager', 'state.json'),
+      '{}\n',
+      'utf8',
+    )
 
     const changed = await changedFeaturePaths({ root: setupFixture.root, snapshot })
     assert.deepEqual(changed.sort(), [
@@ -73,7 +98,10 @@ test('an unshipped feature created before the turn survives and is restored', as
     assert.equal(await readFile(featurePath, 'utf8'), original)
     await assert.rejects(() => readFile(join(featureDirectory, 'extra.ts')))
     // App-owned runtime state is left alone.
-    assert.equal(await readFile(join(featureDirectory, '.feature-manager', 'state.json'), 'utf8'), '{}\n')
+    assert.equal(
+      await readFile(join(featureDirectory, '.feature-manager', 'state.json'), 'utf8'),
+      '{}\n',
+    )
     assert.deepEqual(await changedFeaturePaths({ root: setupFixture.root, snapshot }), [])
   } finally {
     await setupFixture.fixture.cleanup()
@@ -84,16 +112,37 @@ test('runtime state written by the app during a turn is left in place', async ()
   const setupFixture = await setup()
   try {
     const snapshot = await snapshotFeatureTree({ root: setupFixture.root })
-    const featureDirectory = join(setupFixture.root, 'features', setupFixture.fixture.featureId)
+    const featureDirectory = join(
+      setupFixture.root,
+      'features',
+      setupFixture.fixture.featureId,
+    )
     // The app writes execution state while a general turn runs; it is not the agent's write.
-    await writeFile(join(featureDirectory, '.feature-manager', 'state.json'), '{ "revision": 2 }\n', 'utf8')
+    await writeFile(
+      join(featureDirectory, '.feature-manager', 'state.json'),
+      '{ "revision": 2 }\n',
+      'utf8',
+    )
     await mkdir(join(featureDirectory, '.feature-manager', 'agents'), { recursive: true })
-    await writeFile(join(featureDirectory, '.feature-manager', 'agents', 'agent-1.json'), '[]\n', 'utf8')
+    await writeFile(
+      join(featureDirectory, '.feature-manager', 'agents', 'agent-1.json'),
+      '[]\n',
+      'utf8',
+    )
 
     assert.deepEqual(await changedFeaturePaths({ root: setupFixture.root, snapshot }), [])
     await restoreFeatureTree({ root: setupFixture.root, snapshot })
-    assert.equal(await readFile(join(featureDirectory, '.feature-manager', 'state.json'), 'utf8'), '{ "revision": 2 }\n')
-    assert.equal(await readFile(join(featureDirectory, '.feature-manager', 'agents', 'agent-1.json'), 'utf8'), '[]\n')
+    assert.equal(
+      await readFile(join(featureDirectory, '.feature-manager', 'state.json'), 'utf8'),
+      '{ "revision": 2 }\n',
+    )
+    assert.equal(
+      await readFile(
+        join(featureDirectory, '.feature-manager', 'agents', 'agent-1.json'),
+        'utf8',
+      ),
+      '[]\n',
+    )
   } finally {
     await setupFixture.fixture.cleanup()
   }
@@ -106,7 +155,10 @@ test('ordinary writes outside features are untouched', async () => {
     await writeFile(join(setupFixture.root, 'app.txt'), 'general work\n', 'utf8')
     assert.deepEqual(await changedFeaturePaths({ root: setupFixture.root, snapshot }), [])
     await restoreFeatureTree({ root: setupFixture.root, snapshot })
-    assert.equal(await readFile(join(setupFixture.root, 'app.txt'), 'utf8'), 'general work\n')
+    assert.equal(
+      await readFile(join(setupFixture.root, 'app.txt'), 'utf8'),
+      'general work\n',
+    )
     await rm(join(setupFixture.root, 'app.txt'))
   } finally {
     await setupFixture.fixture.cleanup()

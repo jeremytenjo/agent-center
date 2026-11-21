@@ -25,10 +25,15 @@ test('project settings are isolated and migrate existing configuration only once
     assert.equal(await readFile(secondFile, 'utf8'), 'shared')
     assert.equal((await stat(firstFile)).mode & 0o777, 0o600)
     await writeFile(firstFile, 'updated')
-    await writeFile(join(userData, '.feature-manager', 'agent-models.json'), 'changed shared')
+    await writeFile(
+      join(userData, '.feature-manager', 'agent-models.json'),
+      'changed shared',
+    )
     prepareProjectSettings({ userData, directory: first })
     prepareProjectSettings({ userData, directory: second })
     assert.equal(await readFile(firstFile, 'utf8'), 'updated')
     assert.equal(await readFile(secondFile, 'utf8'), 'shared')
-  } finally { await rm(base, { recursive: true, force: true }) }
+  } finally {
+    await rm(base, { recursive: true, force: true })
+  }
 })

@@ -12,5 +12,8 @@ export async function removeFeature(props: {
     featureId: props.featureId,
   })
   await rm(resolved.featureDirectory, { recursive: true })
-  return { removedFeatureId: resolved.featureId, featureDirectory: resolved.featureDirectory }
+  return {
+    removedFeatureId: resolved.featureId,
+    featureDirectory: resolved.featureDirectory,
+  }
 }

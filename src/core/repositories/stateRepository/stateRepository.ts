@@ -42,7 +42,10 @@ export async function readFeatureState(props: {
     throw error
   })
   if (raw === null) {
-    return { state: createEmptyFeatureState({ featureId: props.featureId }), exists: false }
+    return {
+      state: createEmptyFeatureState({ featureId: props.featureId }),
+      exists: false,
+    }
   }
 
   let parsed: unknown
@@ -78,7 +81,10 @@ export async function readFeatureState(props: {
   return { state: result.data, exists: true }
 }
 
-async function writeStateFile(props: { stateFile: string; state: FeatureState }): Promise<void> {
+async function writeStateFile(props: {
+  stateFile: string
+  state: FeatureState
+}): Promise<void> {
   const directory = dirname(props.stateFile)
   await mkdir(directory, { recursive: true })
   const tempFile = `${props.stateFile}.${process.pid}.${randomUUID()}.tmp`
@@ -124,7 +130,11 @@ export async function mutateFeatureState<TResult>(props: {
   featureId: string
   stateFile: string
   expectedRevision?: number
-  mutate: (state: FeatureState) => Promise<{ state: FeatureState; result: TResult }> | { state: FeatureState; result: TResult }
+  mutate: (
+    state: FeatureState,
+  ) =>
+    | Promise<{ state: FeatureState; result: TResult }>
+    | { state: FeatureState; result: TResult }
 }): Promise<{ state: FeatureState; result: TResult }> {
   const lockFile = `${dirname(props.stateFile)}/state.lock`
   const release = await acquireLock({ lockFile })

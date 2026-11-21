@@ -19,7 +19,8 @@ export function deriveFeatureStage(props: {
 }): FeatureStatus | 'archived' {
   if (props.archived) return 'archived'
   const statuses = props.tasks.map((task) => task.effectiveStatus)
-  const allVerified = statuses.length > 0 && statuses.every((status) => status === 'verified')
+  const allVerified =
+    statuses.length > 0 && statuses.every((status) => status === 'verified')
 
   if (
     !props.planApproved ||
@@ -38,7 +39,8 @@ export function deriveFeatureStage(props: {
     return props.mergeStatus === 'merged' ? 'completed' : 'verified'
   }
   if (statuses.some((status) => status === 'in_progress')) return 'in_progress'
-  if (statuses.some((status) => status === 'implemented' || status === 'in_review')) return 'review'
+  if (statuses.some((status) => status === 'implemented' || status === 'in_review'))
+    return 'review'
   if (statuses.some((status) => status === 'blocked' || status === 'changes_required')) {
     return 'in_progress'
   }
@@ -46,4 +48,5 @@ export function deriveFeatureStage(props: {
 }
 
 /** Archive is recorded execution state; it wins over every derived stage. */
-export const isFeatureArchived = (state: Pick<FeatureState, 'archive'>): boolean => Boolean(state.archive?.archivedAt)
+export const isFeatureArchived = (state: Pick<FeatureState, 'archive'>): boolean =>
+  Boolean(state.archive?.archivedAt)

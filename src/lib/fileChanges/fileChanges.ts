@@ -13,7 +13,9 @@ export type FileChangeSummary = {
 }
 
 /** Count changed lines in a unified diff, ignoring the file headers. */
-export const countDiffLines = (diff: string | undefined): { additions: number; deletions: number } => {
+export const countDiffLines = (
+  diff: string | undefined,
+): { additions: number; deletions: number } => {
   let additions = 0
   let deletions = 0
   for (const line of (diff ?? '').split('\n')) {
@@ -28,7 +30,9 @@ export const countDiffLines = (diff: string | undefined): { additions: number; d
  * Summarize the file-change items a runtime reported for one stretch of work.
  * A path edited more than once keeps its first position and accumulates counts.
  */
-export function summarizeFileChanges(items: { changes?: { path: string; kind?: string; diff?: string }[] }[]): FileChangeSummary {
+export function summarizeFileChanges(
+  items: { changes?: { path: string; kind?: string; diff?: string }[] }[],
+): FileChangeSummary {
   const files: FileChange[] = []
   const byPath = new Map<string, FileChange>()
   for (const item of items) {

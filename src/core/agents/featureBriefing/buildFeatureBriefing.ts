@@ -29,9 +29,9 @@ export function buildFeatureBriefing(props: {
     approvals: props.state.plan.approvals,
     sectionApprovals: props.state.sectionApprovals,
   })
-  const latestApproval = [...props.state.plan.approvals].sort((left, right) =>
-    left.approvedAt.localeCompare(right.approvedAt),
-  ).at(-1)
+  const latestApproval = [...props.state.plan.approvals]
+    .sort((left, right) => left.approvedAt.localeCompare(right.approvedAt))
+    .at(-1)
   const changed = changedPlanSections({
     feature: props.feature,
     snapshot: latestApproval?.planSnapshot,
@@ -72,7 +72,9 @@ export function buildFeatureBriefing(props: {
       `- ${question.id}${question.blocking ? ' [blocking]' : ''} ${oneLine(question.question, 200)}${proposal ? ` — proposed answer by ${proposal.author.id}: ${oneLine(proposal.answer, 160)}` : ''}`,
     )
   }
-  const rubricIds = props.feature.rubrics.map((rubric) => `${rubric.id} v${rubric.version}`)
+  const rubricIds = props.feature.rubrics.map(
+    (rubric) => `${rubric.id} v${rubric.version}`,
+  )
   const evaluationIds = props.feature.evaluations.map((evaluation) => evaluation.id)
   lines.push(
     '',

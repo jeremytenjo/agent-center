@@ -1,9 +1,15 @@
 import { createAgentPreviews } from './agents/agentPreviews/agentPreviews'
 import { listProjectWorkspaces } from '../core/repositories/listProjectWorkspaces/listProjectWorkspaces'
-import { readWorkspaceSettings, writeWorkspaceSettings } from '../core/repositories/workspaceSettings/workspaceSettings'
+import {
+  readWorkspaceSettings,
+  writeWorkspaceSettings,
+} from '../core/repositories/workspaceSettings/workspaceSettings'
 import { resolveAgentRuntimeRoot } from '../core/agents/agentRuntimeRoot/resolveAgentRuntimeRoot'
 import { createReviewServer } from './reviewPages/reviewServer/reviewServer'
-import { createConversationRuntimeSupervisor, createRuntimeSupervisor } from './agents/runtimeRecovery/supervisor'
+import {
+  createConversationRuntimeSupervisor,
+  createRuntimeSupervisor,
+} from './agents/runtimeRecovery/supervisor'
 import { createReadStream, watch, type FSWatcher } from 'node:fs'
 import { readdir, readFile, realpath, stat } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -16,7 +22,11 @@ import { archiveFeature } from '../core/features/archiveFeature/archiveFeature'
 import { unarchiveFeature } from '../core/features/unarchiveFeature/unarchiveFeature'
 
 import { agentConversationTitleSchema } from '../schemas/agentType.schema'
-import { agentModelAuthSchema, agentModelProviderSchema, agentModelRuntimeSchema } from '../schemas/agentModel.schema'
+import {
+  agentModelAuthSchema,
+  agentModelProviderSchema,
+  agentModelRuntimeSchema,
+} from '../schemas/agentModel.schema'
 import type { FeatureState, SectionApproval } from '../schemas/state.schema'
 import { approveDecision } from '../core/approvals/approveDecision/approveDecision'
 import { resolvePlanApproval } from '../core/approvals/resolvePlanApproval/resolvePlanApproval'
@@ -26,10 +36,17 @@ import {
   proposeDecisionDraft,
   rejectDecisionDraft,
 } from '../core/decisions/decisionDrafts/decisionDrafts'
-import { answerOpenQuestion, removeOpenQuestion } from '../core/decisions/openQuestions/openQuestions'
+import {
+  answerOpenQuestion,
+  removeOpenQuestion,
+} from '../core/decisions/openQuestions/openQuestions'
 import { changedPlanSections } from '../core/version/computePlanSections/computePlanSections'
 import { decisionDraftInputSchema } from '../schemas/decisionDraft.schema'
-import { approvePlan, approveRubric, revokeCurrentRubricApprovals } from '../core/approvals/approvePlan/approvePlan'
+import {
+  approvePlan,
+  approveRubric,
+  revokeCurrentRubricApprovals,
+} from '../core/approvals/approvePlan/approvePlan'
 import { approveSection } from '../core/approvals/approveSection/approveSection'
 import { readFeatureHistory } from '../core/history/readFeatureHistory/readFeatureHistory'
 import { readFeaturePlanDiff } from '../core/history/readFeaturePlanDiff/readFeaturePlanDiff'
@@ -45,27 +62,101 @@ import { renameFeature } from '../core/features/renameFeature/renameFeature'
 import { removeFeature } from '../core/features/removeFeature/removeFeature'
 import { listComposerFiles, listComposerSkills } from '../core/composer/composerItems'
 import { setFeaturePinned } from '../core/features/setFeaturePinned/setFeaturePinned'
-import { commitSourceControl, discardSourceControlChanges, getSourceControlStatus, listSourceControlBranches, pushSourceControl, readSourceControlDiff, switchSourceControlBranch } from '../core/sourceControl/sourceControl'
+import {
+  commitSourceControl,
+  discardSourceControlChanges,
+  getSourceControlStatus,
+  listSourceControlBranches,
+  pushSourceControl,
+  readSourceControlDiff,
+  switchSourceControlBranch,
+} from '../core/sourceControl/sourceControl'
 import { generateSourceControlMessage } from '../core/sourceControl/generateCommitMessage'
 import { loadFeatureDetail } from '../core/features/loadFeatureDetail/loadFeatureDetail'
 import { listFeatures } from '../core/features/listFeatures/listFeatures'
 import { mutateFeatureState } from '../core/repositories/stateRepository/stateRepository'
-import { agentModelRuntimeError, clearAgentTypeDefault, createAgentModel, deleteAgentModel, importProviderModel, listAgentModelSettings, readAgentModelSettings, resolveAgentModelConfig, resolveAgentTypeModelDefault, setAgentModelDefaultEffort, setAgentTypeDefault, setCommitMessageEffort, setCommitMessageModel, setDefaultAgentEffort, setDefaultAgentModel, setPlanningEffort, setPlanningModel, setProviderApiKey, setProviderDefaultAgentModel, syncAgentModelEfforts, updateAgentModel, updateProviderConnection } from '../core/agents/agentModelSettings/agentModelSettings'
+import {
+  agentModelRuntimeError,
+  clearAgentTypeDefault,
+  createAgentModel,
+  deleteAgentModel,
+  importProviderModel,
+  listAgentModelSettings,
+  readAgentModelSettings,
+  resolveAgentModelConfig,
+  resolveAgentTypeModelDefault,
+  setAgentModelDefaultEffort,
+  setAgentTypeDefault,
+  setCommitMessageEffort,
+  setCommitMessageModel,
+  setDefaultAgentEffort,
+  setDefaultAgentModel,
+  setPlanningEffort,
+  setPlanningModel,
+  setProviderApiKey,
+  setProviderDefaultAgentModel,
+  syncAgentModelEfforts,
+  updateAgentModel,
+  updateProviderConnection,
+} from '../core/agents/agentModelSettings/agentModelSettings'
 import { readProviderUsage } from '../core/agents/providerUsage/providerUsage'
-import { discoverProviderModels, listAvailableProviderModels } from '../core/agents/agentModelSettings/discoverModels'
+import {
+  discoverProviderModels,
+  listAvailableProviderModels,
+} from '../core/agents/agentModelSettings/discoverModels'
 import { searchMatchIndex } from '../lib/searchText'
 import { ensureAgentWorktree } from '../core/agents/agentWorktrees/agentWorktrees'
-import { createFeatureAgent, listFeatureAgents, markFeatureAgentRead, markFeatureAgentUnread, readFeatureAgents, renameFeatureAgent, setActiveFeatureAgent, setFeatureAgentArchived, setFeatureAgentEffort, setFeatureAgentPinned } from '../core/agents/featureAgents/featureAgents'
-import { listNotifications, notificationScopeSchema, setNotificationsArchived, syncAgentActivityNotifications, type NotificationScope } from '../core/agents/notifications/notifications'
-import { approveMergeReview, listMergeReviews, mergeApprovedReview, syncMergeReviews } from '../core/agents/mergeReview/mergeReview'
-import { createAgentConversation, getAgentConversation, groupAgentConversationsByType, listAgentConversations, updateAgentConversation } from '../core/agents/agentConversations/agentConversations'
-import { createAgentType, deleteAgentType, getAgentType, isStartableAgentType, listAgentTypes, setAgentTypeArchived, updateAgentType } from '../core/agents/agentTypes/agentTypes'
+import {
+  createFeatureAgent,
+  listFeatureAgents,
+  markFeatureAgentRead,
+  markFeatureAgentUnread,
+  readFeatureAgents,
+  renameFeatureAgent,
+  setActiveFeatureAgent,
+  setFeatureAgentArchived,
+  setFeatureAgentEffort,
+  setFeatureAgentPinned,
+} from '../core/agents/featureAgents/featureAgents'
+import {
+  listNotifications,
+  notificationScopeSchema,
+  setNotificationsArchived,
+  syncAgentActivityNotifications,
+  type NotificationScope,
+} from '../core/agents/notifications/notifications'
+import {
+  approveMergeReview,
+  listMergeReviews,
+  mergeApprovedReview,
+  syncMergeReviews,
+} from '../core/agents/mergeReview/mergeReview'
+import {
+  createAgentConversation,
+  getAgentConversation,
+  groupAgentConversationsByType,
+  listAgentConversations,
+  updateAgentConversation,
+} from '../core/agents/agentConversations/agentConversations'
+import {
+  createAgentType,
+  deleteAgentType,
+  getAgentType,
+  isStartableAgentType,
+  listAgentTypes,
+  setAgentTypeArchived,
+  updateAgentType,
+} from '../core/agents/agentTypes/agentTypes'
 import type { AgentType } from '../schemas/agentType.schema'
 import { buildTaskContext } from '../core/context/buildTaskContext/buildTaskContext'
 import { resolveGitIdentity } from '../core/repositories/resolveGitIdentity/resolveGitIdentity'
 import { resolveRepositoryPath } from '../core/repositories/repositoryScanner/scanRepository/scanRepository'
 
-const agentTypeIdBodySchema = z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(64)
+const agentTypeIdBodySchema = z
+  .string()
+  .trim()
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+  .max(64)
 
 const createAgentConversationBodySchema = z
   .object({
@@ -87,14 +178,27 @@ const updateAgentConversationModelBodySchema = z
   })
 
 const agentConversationMessageBodySchema = z
-  .object({ message: z.string().trim().max(12_000), attachments: z.array(z.object({ name: z.string().min(1).max(255), data: z.string().max(6_000_000) }).strict()).max(5).optional() })
-  .strict().refine((value) => Boolean(value.message || value.attachments?.length))
+  .object({
+    message: z.string().trim().max(12_000),
+    attachments: z
+      .array(
+        z
+          .object({ name: z.string().min(1).max(255), data: z.string().max(6_000_000) })
+          .strict(),
+      )
+      .max(5)
+      .optional(),
+  })
+  .strict()
+  .refine((value) => Boolean(value.message || value.attachments?.length))
 
 const archiveAgentTypeBodySchema = z.object({ archived: z.boolean() }).strict()
 
 async function resolveEnabledAgentModel(props: { root: string; modelId: string }) {
   const { settings } = await readAgentModelSettings({ root: props.root })
-  const model = settings.models.find((candidate) => candidate.id === props.modelId && candidate.enabled)
+  const model = settings.models.find(
+    (candidate) => candidate.id === props.modelId && candidate.enabled,
+  )
   if (!model) {
     throw new FeatureManagerError({
       code: ERROR_CODES.invalidArguments,
@@ -108,7 +212,9 @@ function assertSupportedEffort(props: {
   model: Awaited<ReturnType<typeof resolveEnabledAgentModel>>
   effort: string
 }): void {
-  const efforts = props.model.efforts?.length ? props.model.efforts : ['low', 'medium', 'high']
+  const efforts = props.model.efforts?.length
+    ? props.model.efforts
+    : ['low', 'medium', 'high']
   if (!efforts.includes(props.effort)) {
     throw new FeatureManagerError({
       code: ERROR_CODES.invalidArguments,
@@ -235,13 +341,18 @@ function parseNotificationScope(props: {
   agentId?: string | null
 }): NotificationScope {
   const kind = props.kind?.trim() || 'global'
-  const candidate = kind === 'global'
-    ? { kind: 'global' as const }
-    : kind === 'feature'
-      ? { kind: 'feature' as const, featureId: props.featureId ?? '' }
-      : kind === 'agent'
-        ? { kind: 'agent' as const, featureId: props.featureId ?? '', agentId: props.agentId ?? '' }
-        : undefined
+  const candidate =
+    kind === 'global'
+      ? { kind: 'global' as const }
+      : kind === 'feature'
+        ? { kind: 'feature' as const, featureId: props.featureId ?? '' }
+        : kind === 'agent'
+          ? {
+              kind: 'agent' as const,
+              featureId: props.featureId ?? '',
+              agentId: props.agentId ?? '',
+            }
+          : undefined
   const parsed = notificationScopeSchema.safeParse(candidate)
   if (!parsed.success) {
     throw new FeatureManagerError({
@@ -272,7 +383,6 @@ const renameFeatureBodySchema = z
   })
   .strict()
 
-
 function planningPrompt(props: {
   featureId: string
   title: string
@@ -284,14 +394,28 @@ function planningPrompt(props: {
     props.description ? `\nOne-line description: ${props.description}` : '',
     props.brief ? `\nBrief from the human:\n${props.brief}` : '',
     '',
-    'The feature is new and exists only at `$FM_ROOT/features/' + props.featureId + '/` — it is not in your git worktree. Read that directory for the plan and edit it there.',
-    'Follow the feature-agent, feature-planner and feature-updater skills in ' + (process.env.AGENT_CENTER_HOME ?? '.') + '/.agents/skills/ to write the full plan: discovery, requirements, acceptance criteria, screens, flows, tasks with file scope, rubric, evaluations, and decision drafts.',
-    'The title above is provisional. Once the plan is clear, choose a short, specific feature title from it and set it with `"$FM_CLI" feature rename ' + props.featureId + ' --title "<title>"`.',
-    'Keep ids stable. Validate with `"$FM_CLI" feature validate ' + props.featureId + ' --json`. Propose decisions as drafts; never approve or accept them. Ask only the questions that materially change the plan.',
-  ].filter(Boolean).join('\n')
+    'The feature is new and exists only at `$FM_ROOT/features/' +
+      props.featureId +
+      '/` — it is not in your git worktree. Read that directory for the plan and edit it there.',
+    'Follow the feature-agent, feature-planner and feature-updater skills in ' +
+      (process.env.AGENT_CENTER_HOME ?? '.') +
+      '/.agents/skills/ to write the full plan: discovery, requirements, acceptance criteria, screens, flows, tasks with file scope, rubric, evaluations, and decision drafts.',
+    'The title above is provisional. Once the plan is clear, choose a short, specific feature title from it and set it with `"$FM_CLI" feature rename ' +
+      props.featureId +
+      ' --title "<title>"`.',
+    'Keep ids stable. Validate with `"$FM_CLI" feature validate ' +
+      props.featureId +
+      ' --json`. Propose decisions as drafts; never approve or accept them. Ask only the questions that materially change the plan.',
+  ]
+    .filter(Boolean)
+    .join('\n')
 }
 
-function sendJson(props: { response: ServerResponse; status: number; body: unknown }): void {
+function sendJson(props: {
+  response: ServerResponse
+  status: number
+  body: unknown
+}): void {
   const raw = JSON.stringify(props.body)
   props.response.statusCode = props.status
   props.response.setHeader('Content-Type', 'application/json; charset=utf-8')
@@ -332,7 +456,10 @@ function sendError(props: { response: ServerResponse; error: unknown }): void {
   })
 }
 
-async function readBody(props: { request: IncomingMessage; maxBytes?: number }): Promise<unknown> {
+async function readBody(props: {
+  request: IncomingMessage
+  maxBytes?: number
+}): Promise<unknown> {
   const chunks: Buffer[] = []
   let size = 0
   for await (const chunk of props.request) {
@@ -357,7 +484,14 @@ async function readBody(props: { request: IncomingMessage; maxBytes?: number }):
   }
 }
 
-async function handleSourceControl(props: { action: string; root: string; settingsRoot: string; request: IncomingMessage; response: ServerResponse; url: URL }): Promise<void> {
+async function handleSourceControl(props: {
+  action: string
+  root: string
+  settingsRoot: string
+  request: IncomingMessage
+  response: ServerResponse
+  url: URL
+}): Promise<void> {
   const { action, root, settingsRoot, request, response, url } = props
   if (action === 'status' && request.method === 'GET') {
     sendJson({ response, status: 200, body: await getSourceControlStatus({ root }) })
@@ -365,45 +499,130 @@ async function handleSourceControl(props: { action: string; root: string; settin
   }
   if (action === 'diff' && request.method === 'GET') {
     const filePath = url.searchParams.get('path') ?? ''
-    try { sendJson({ response, status: 200, body: await readSourceControlDiff({ root, path: filePath }) }) }
-    catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not read the diff.' }) }
+    try {
+      sendJson({
+        response,
+        status: 200,
+        body: await readSourceControlDiff({ root, path: filePath }),
+      })
+    } catch (error) {
+      throw new FeatureManagerError({
+        code: ERROR_CODES.invalidArguments,
+        message: error instanceof Error ? error.message : 'Could not read the diff.',
+      })
+    }
     return
   }
   if (action === 'generate-message' && request.method === 'POST') {
-    try { sendJson({ response, status: 200, body: await generateSourceControlMessage({ root, settingsRoot }) }) }
-    catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not generate a commit message.' }) }
+    try {
+      sendJson({
+        response,
+        status: 200,
+        body: await generateSourceControlMessage({ root, settingsRoot }),
+      })
+    } catch (error) {
+      throw new FeatureManagerError({
+        code: ERROR_CODES.invalidArguments,
+        message:
+          error instanceof Error ? error.message : 'Could not generate a commit message.',
+      })
+    }
     return
   }
   if (action === 'commit' && request.method === 'POST') {
-    const parsed = z.object({ message: z.string().trim().min(1).max(5000) }).strict().safeParse(await readBody({ request }))
-    if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Write a commit message first.' })
-    try { sendJson({ response, status: 200, body: await commitSourceControl({ root, message: parsed.data.message }) }) }
-    catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not commit the changes.' }) }
+    const parsed = z
+      .object({ message: z.string().trim().min(1).max(5000) })
+      .strict()
+      .safeParse(await readBody({ request }))
+    if (!parsed.success)
+      throw new FeatureManagerError({
+        code: ERROR_CODES.invalidArguments,
+        message: 'Write a commit message first.',
+      })
+    try {
+      sendJson({
+        response,
+        status: 200,
+        body: await commitSourceControl({ root, message: parsed.data.message }),
+      })
+    } catch (error) {
+      throw new FeatureManagerError({
+        code: ERROR_CODES.invalidArguments,
+        message: error instanceof Error ? error.message : 'Could not commit the changes.',
+      })
+    }
     return
   }
   if (action === 'push' && request.method === 'POST') {
-    try { sendJson({ response, status: 200, body: await pushSourceControl({ root }) }) }
-    catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not push the branch.' }) }
+    try {
+      sendJson({ response, status: 200, body: await pushSourceControl({ root }) })
+    } catch (error) {
+      throw new FeatureManagerError({
+        code: ERROR_CODES.invalidArguments,
+        message: error instanceof Error ? error.message : 'Could not push the branch.',
+      })
+    }
     return
   }
   if (action === 'branches' && request.method === 'GET') {
-    try { sendJson({ response, status: 200, body: await listSourceControlBranches({ root }) }) }
-    catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not list branches.' }) }
+    try {
+      sendJson({ response, status: 200, body: await listSourceControlBranches({ root }) })
+    } catch (error) {
+      throw new FeatureManagerError({
+        code: ERROR_CODES.invalidArguments,
+        message: error instanceof Error ? error.message : 'Could not list branches.',
+      })
+    }
     return
   }
   if (action === 'branch' && request.method === 'POST') {
-    const parsed = z.object({ name: z.string().trim().min(1).max(120), create: z.boolean().optional() }).strict().safeParse(await readBody({ request }))
-    if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Provide a valid branch name.' })
-    try { sendJson({ response, status: 200, body: await switchSourceControlBranch({ root, name: parsed.data.name, create: parsed.data.create }) }) }
-    catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not switch branches.' }) }
+    const parsed = z
+      .object({ name: z.string().trim().min(1).max(120), create: z.boolean().optional() })
+      .strict()
+      .safeParse(await readBody({ request }))
+    if (!parsed.success)
+      throw new FeatureManagerError({
+        code: ERROR_CODES.invalidArguments,
+        message: 'Provide a valid branch name.',
+      })
+    try {
+      sendJson({
+        response,
+        status: 200,
+        body: await switchSourceControlBranch({
+          root,
+          name: parsed.data.name,
+          create: parsed.data.create,
+        }),
+      })
+    } catch (error) {
+      throw new FeatureManagerError({
+        code: ERROR_CODES.invalidArguments,
+        message: error instanceof Error ? error.message : 'Could not switch branches.',
+      })
+    }
     return
   }
   if (action === 'discard' && request.method === 'POST') {
-    try { sendJson({ response, status: 200, body: await discardSourceControlChanges({ root }) }) }
-    catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not discard the changes.' }) }
+    try {
+      sendJson({
+        response,
+        status: 200,
+        body: await discardSourceControlChanges({ root }),
+      })
+    } catch (error) {
+      throw new FeatureManagerError({
+        code: ERROR_CODES.invalidArguments,
+        message:
+          error instanceof Error ? error.message : 'Could not discard the changes.',
+      })
+    }
     return
   }
-  throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Unknown source control action.' })
+  throw new FeatureManagerError({
+    code: ERROR_CODES.invalidArguments,
+    message: 'Unknown source control action.',
+  })
 }
 
 export function agentCenterApiPlugin(props: { root: string }): Plugin {
@@ -447,16 +666,39 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
 
       // The hosting app's development rail loads the embed bundle from here, so
       // nothing has to be copied into the app's static assets.
-      if (url.pathname === '/embed/agents-sidebar.js' || url.pathname === '/embed/agent-center.css') {
-        const fileName = url.pathname.endsWith('.js') ? 'agents-sidebar.js' : 'agent-center.css'
-        const filePath = join(props.root, 'integrations', 'agent-center', 'dist-embed', fileName)
+      if (
+        url.pathname === '/embed/agents-sidebar.js' ||
+        url.pathname === '/embed/agent-center.css'
+      ) {
+        const fileName = url.pathname.endsWith('.js')
+          ? 'agents-sidebar.js'
+          : 'agent-center.css'
+        const filePath = join(
+          props.root,
+          'integrations',
+          'agent-center',
+          'dist-embed',
+          fileName,
+        )
         try {
           const body = await readFile(filePath)
-          response.setHeader('Content-Type', fileName.endsWith('.js') ? 'application/javascript' : 'text/css')
+          response.setHeader(
+            'Content-Type',
+            fileName.endsWith('.js') ? 'application/javascript' : 'text/css',
+          )
           response.setHeader('Cache-Control', 'no-store')
           response.end(body)
         } catch {
-          sendJson({ response, status: 404, body: { error: { message: 'The embed bundle is not built. Run npm run embed in integrations/agent-center.' } } })
+          sendJson({
+            response,
+            status: 404,
+            body: {
+              error: {
+                message:
+                  'The embed bundle is not built. Run npm run embed in integrations/agent-center.',
+              },
+            },
+          })
         }
         return
       }
@@ -467,12 +709,17 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
       }
       // A hosting app on another origin (the embedded agents sidebar) calls this
       // API directly. It is a local tool with no cookie auth, so reflect any origin.
-      if (process.env.AGENT_CENTER_DESKTOP === '1' && request.headers.origin && request.headers.origin !== `http://${request.headers.host}`) {
+      if (
+        process.env.AGENT_CENTER_DESKTOP === '1' &&
+        request.headers.origin &&
+        request.headers.origin !== `http://${request.headers.host}`
+      ) {
         response.statusCode = 403
         response.end('Cross-origin requests are not allowed.')
         return
       }
-      if (process.env.AGENT_CENTER_DESKTOP !== '1') response.setHeader('Access-Control-Allow-Origin', request.headers.origin ?? '*')
+      if (process.env.AGENT_CENTER_DESKTOP !== '1')
+        response.setHeader('Access-Control-Allow-Origin', request.headers.origin ?? '*')
       response.setHeader('Vary', 'Origin')
       response.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS')
       response.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept')
@@ -482,50 +729,99 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
         return
       }
 
-      if (process.env.AGENT_CENTER_DESKTOP === '1' && url.pathname === '/api/desktop/shutdown' && request.method === 'POST') {
+      if (
+        process.env.AGENT_CENTER_DESKTOP === '1' &&
+        url.pathname === '/api/desktop/shutdown' &&
+        request.method === 'POST'
+      ) {
         previews.close()
         sendJson({ response, status: 200, body: { ok: true } })
         return
       }
 
-      if (process.env.AGENT_CENTER_DESKTOP === '1' && url.pathname === '/api/desktop/previews' && request.method === 'GET') {
+      if (
+        process.env.AGENT_CENTER_DESKTOP === '1' &&
+        url.pathname === '/api/desktop/previews' &&
+        request.method === 'GET'
+      ) {
         sendJson({ response, status: 200, body: await previews.list() })
         return
       }
 
       try {
-        if (process.env.AGENT_CENTER_DESKTOP === '1' && url.pathname === '/api/desktop/previews' && request.method === 'POST') {
-          const input = z.object({ key: z.string().max(256), action: z.enum(['stop', 'start']) }).strict().parse(await readBody({ request }))
+        if (
+          process.env.AGENT_CENTER_DESKTOP === '1' &&
+          url.pathname === '/api/desktop/previews' &&
+          request.method === 'POST'
+        ) {
+          const input = z
+            .object({ key: z.string().max(256), action: z.enum(['stop', 'start']) })
+            .strict()
+            .parse(await readBody({ request }))
           if (input.action === 'stop') await previews.pause({ key: input.key })
           else await previews.resume({ key: input.key })
           sendJson({ response, status: 200, body: await previews.list() })
           return
         }
-        const evidenceMedia = url.pathname.match(/^\/api\/features\/([a-z0-9-]+)\/evidence\/((?:P?RUN)-[A-Za-z0-9-]+)\/(EV-\d{2,})$/)
+        const evidenceMedia = url.pathname.match(
+          /^\/api\/features\/([a-z0-9-]+)\/evidence\/((?:P?RUN)-[A-Za-z0-9-]+)\/(EV-\d{2,})$/,
+        )
         if (evidenceMedia && request.method === 'GET') {
-          const bundle = await loadFeatureBundle({ root: props.root, featureId: evidenceMedia[1] })
-          const run = [...bundle.state.evaluationRuns, ...bundle.state.productionRuns].find((item) => item.runId === evidenceMedia[2])
+          const bundle = await loadFeatureBundle({
+            root: props.root,
+            featureId: evidenceMedia[1],
+          })
+          const run = [
+            ...bundle.state.evaluationRuns,
+            ...bundle.state.productionRuns,
+          ].find((item) => item.runId === evidenceMedia[2])
           const evidence = run?.evidence.find((item) => item.id === evidenceMedia[3])
           const mediaTypes: Record<string, string> = {
-            '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
-            '.webp': 'image/webp', '.gif': 'image/gif', '.mp4': 'video/mp4',
-            '.webm': 'video/webm', '.ogv': 'video/ogg', '.mov': 'video/quicktime',
+            '.png': 'image/png',
+            '.jpg': 'image/jpeg',
+            '.jpeg': 'image/jpeg',
+            '.webp': 'image/webp',
+            '.gif': 'image/gif',
+            '.mp4': 'video/mp4',
+            '.webm': 'video/webm',
+            '.ogv': 'video/ogg',
+            '.mov': 'video/quicktime',
           }
-          const contentType = evidence?.path ? mediaTypes[extname(evidence.path).toLowerCase()] : undefined
-          if (!evidence?.path || !['screenshot', 'recording', 'file'].includes(evidence.type) || !contentType) {
-            sendJson({ response, status: 404, body: { error: { message: 'Media evidence is unavailable.' } } })
+          const contentType = evidence?.path
+            ? mediaTypes[extname(evidence.path).toLowerCase()]
+            : undefined
+          if (
+            !evidence?.path ||
+            !['screenshot', 'recording', 'file'].includes(evidence.type) ||
+            !contentType
+          ) {
+            sendJson({
+              response,
+              status: 404,
+              body: { error: { message: 'Media evidence is unavailable.' } },
+            })
             return
           }
           const root = await realpath(props.root)
-          const path = isAbsolute(evidence.path) ? relative(props.root, evidence.path) : evidence.path
+          const path = isAbsolute(evidence.path)
+            ? relative(props.root, evidence.path)
+            : evidence.path
           const resolved = await resolveRepositoryPath({ root, path }).catch(() => null)
           if (!resolved) {
-            sendJson({ response, status: 404, body: { error: { message: 'Media evidence is unavailable.' } } })
+            sendJson({
+              response,
+              status: 404,
+              body: { error: { message: 'Media evidence is unavailable.' } },
+            })
             return
           }
           const info = await stat(resolved.absolutePath).catch(() => null)
           if (!info?.isFile()) {
-            sendJson({ response, status: 404, body: { error: { message: 'Media evidence is unavailable.' } } })
+            sendJson({
+              response,
+              status: 404,
+              body: { error: { message: 'Media evidence is unavailable.' } },
+            })
             return
           }
           response.setHeader('Content-Type', contentType)
@@ -537,271 +833,934 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           let end = info.size - 1
           if (request.headers.range) {
             if (!range || (!range[1] && !range[2]) || info.size === 0) {
-              response.statusCode = 416; response.setHeader('Content-Range', `bytes */${info.size}`); response.end(); return
+              response.statusCode = 416
+              response.setHeader('Content-Range', `bytes */${info.size}`)
+              response.end()
+              return
             }
-            if (range[1]) { start = Number(range[1]); if (range[2]) end = Math.min(Number(range[2]), end) }
-            else { const suffix = Number(range[2]); start = Math.max(0, info.size - suffix) }
-            if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end || start >= info.size) {
-              response.statusCode = 416; response.setHeader('Content-Range', `bytes */${info.size}`); response.end(); return
+            if (range[1]) {
+              start = Number(range[1])
+              if (range[2]) end = Math.min(Number(range[2]), end)
+            } else {
+              const suffix = Number(range[2])
+              start = Math.max(0, info.size - suffix)
+            }
+            if (
+              !Number.isSafeInteger(start) ||
+              !Number.isSafeInteger(end) ||
+              start > end ||
+              start >= info.size
+            ) {
+              response.statusCode = 416
+              response.setHeader('Content-Range', `bytes */${info.size}`)
+              response.end()
+              return
             }
             response.statusCode = 206
             response.setHeader('Content-Range', `bytes ${start}-${end}/${info.size}`)
           }
           response.setHeader('Content-Length', Math.max(0, end - start + 1))
-          if (info.size === 0) { response.end(); return }
+          if (info.size === 0) {
+            response.end()
+            return
+          }
           const stream = createReadStream(resolved.absolutePath, { start, end })
           stream.on('error', () => response.destroy())
           stream.pipe(response)
           return
         }
         if (url.pathname === '/api/review-pages/prepare' && request.method === 'POST') {
-          const parsed = z.object({ target: z.literal('expo') }).strict().safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'A known review target is required.' })
-          reviewServer ??= createReviewServer({ root: props.root, origin: process.env.VITE_APP_URL })
+          const parsed = z
+            .object({ target: z.literal('expo') })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'A known review target is required.',
+            })
+          reviewServer ??= createReviewServer({
+            root: props.root,
+            origin: process.env.VITE_APP_URL,
+          })
           const result = await reviewServer.ensureReady()
           sendJson({ response, status: 200, body: result })
           return
         }
         if (url.pathname === '/api/agent-models' && request.method === 'GET') {
-          sendJson({ response, status: 200, body: await listAgentModelSettings({ root: props.root }) })
+          sendJson({
+            response,
+            status: 200,
+            body: await listAgentModelSettings({ root: props.root }),
+          })
           return
         }
         if (url.pathname === '/api/agent-models' && request.method === 'POST') {
           try {
-            sendJson({ response, status: 201, body: await createAgentModel({ root: props.root, input: await readBody({ request }) }) })
+            sendJson({
+              response,
+              status: 201,
+              body: await createAgentModel({
+                root: props.root,
+                input: await readBody({ request }),
+              }),
+            })
           } catch (error) {
-            throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not create the model.' })
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error ? error.message : 'Could not create the model.',
+            })
           }
           return
         }
         if (url.pathname === '/api/agent-models/usage' && request.method === 'GET') {
           const modelId = url.searchParams.get('modelId') ?? ''
-          sendJson({ response, status: 200, body: await readProviderUsage({ root: props.root, modelId }) })
+          sendJson({
+            response,
+            status: 200,
+            body: await readProviderUsage({ root: props.root, modelId }),
+          })
           return
         }
         if (url.pathname === '/api/agent-models/available' && request.method === 'GET') {
-          sendJson({ response, status: 200, body: await listAvailableProviderModels({ root: props.root }) })
+          sendJson({
+            response,
+            status: 200,
+            body: await listAvailableProviderModels({ root: props.root }),
+          })
           return
         }
         if (url.pathname === '/api/agent-models/import' && request.method === 'POST') {
-          const parsed = z.object({
-            providerName: z.string().trim().min(1).max(40),
-            modelId: z.string().trim().min(1).max(100),
-            label: z.string().trim().min(1).max(80),
-            description: z.string().trim().max(200).optional(),
-            efforts: z.array(z.string().trim().min(1).max(40)).min(1).max(10).optional(),
-            defaultEffort: z.string().trim().min(1).max(40).optional(),
-            makeDefault: z.boolean().optional(),
-          }).strict().safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Provide a provider and model to add.' })
-          try { sendJson({ response, status: 200, body: await importProviderModel({ root: props.root, ...parsed.data }) }) }
-          catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not add the provider model.' }) }
+          const parsed = z
+            .object({
+              providerName: z.string().trim().min(1).max(40),
+              modelId: z.string().trim().min(1).max(100),
+              label: z.string().trim().min(1).max(80),
+              description: z.string().trim().max(200).optional(),
+              efforts: z
+                .array(z.string().trim().min(1).max(40))
+                .min(1)
+                .max(10)
+                .optional(),
+              defaultEffort: z.string().trim().min(1).max(40).optional(),
+              makeDefault: z.boolean().optional(),
+            })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Provide a provider and model to add.',
+            })
+          try {
+            sendJson({
+              response,
+              status: 200,
+              body: await importProviderModel({ root: props.root, ...parsed.data }),
+            })
+          } catch (error) {
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'Could not add the provider model.',
+            })
+          }
           return
         }
         if (url.pathname === '/api/agent-models/discover' && request.method === 'POST') {
-          const parsed = z.object({
-            provider: agentModelProviderSchema,
-            runtime: agentModelRuntimeSchema,
-            command: z.string().trim().max(500).optional(),
-            auth: agentModelAuthSchema,
-            apiKey: z.string().max(500).optional(),
-            modelId: z.string().trim().max(64).optional(),
-          }).strict().safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Provide a provider, runtime, and authentication to load models.' })
-          try { sendJson({ response, status: 200, body: { models: await discoverProviderModels({ root: props.root, ...parsed.data }) } }) }
-          catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not load provider models.' }) }
+          const parsed = z
+            .object({
+              provider: agentModelProviderSchema,
+              runtime: agentModelRuntimeSchema,
+              command: z.string().trim().max(500).optional(),
+              auth: agentModelAuthSchema,
+              apiKey: z.string().max(500).optional(),
+              modelId: z.string().trim().max(64).optional(),
+            })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Provide a provider, runtime, and authentication to load models.',
+            })
+          try {
+            sendJson({
+              response,
+              status: 200,
+              body: {
+                models: await discoverProviderModels({
+                  root: props.root,
+                  ...parsed.data,
+                }),
+              },
+            })
+          } catch (error) {
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'Could not load provider models.',
+            })
+          }
           return
         }
-        if (url.pathname === '/api/agent-models/sync-efforts' && request.method === 'POST') {
-          const parsed = z.object({ models: z.array(z.object({ id: z.string().min(1).max(64), efforts: z.array(z.string().trim().min(1).max(40)).min(1).max(10), defaultEffort: z.string().trim().min(1).max(40).optional() }).strict()).min(1).max(100) }).strict().safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Provide valid model effort metadata.' })
-          try { sendJson({ response, status: 200, body: await syncAgentModelEfforts({ root: props.root, models: parsed.data.models }) }) }
-          catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not sync the model efforts.' }) }
+        if (
+          url.pathname === '/api/agent-models/sync-efforts' &&
+          request.method === 'POST'
+        ) {
+          const parsed = z
+            .object({
+              models: z
+                .array(
+                  z
+                    .object({
+                      id: z.string().min(1).max(64),
+                      efforts: z.array(z.string().trim().min(1).max(40)).min(1).max(10),
+                      defaultEffort: z.string().trim().min(1).max(40).optional(),
+                    })
+                    .strict(),
+                )
+                .min(1)
+                .max(100),
+            })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Provide valid model effort metadata.',
+            })
+          try {
+            sendJson({
+              response,
+              status: 200,
+              body: await syncAgentModelEfforts({
+                root: props.root,
+                models: parsed.data.models,
+              }),
+            })
+          } catch (error) {
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'Could not sync the model efforts.',
+            })
+          }
           return
         }
-        if (url.pathname === '/api/agent-models/type-default' && request.method === 'POST') {
-          const parsed = z.object({ typeId: z.string().trim().min(1).max(64), modelId: z.string().trim().min(1).max(64).optional(), effort: z.string().trim().min(1).max(40).optional() }).strict().safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Choose an agent type and a model for it.' })
+        if (
+          url.pathname === '/api/agent-models/type-default' &&
+          request.method === 'POST'
+        ) {
+          const parsed = z
+            .object({
+              typeId: z.string().trim().min(1).max(64),
+              modelId: z.string().trim().min(1).max(64).optional(),
+              effort: z.string().trim().min(1).max(40).optional(),
+            })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose an agent type and a model for it.',
+            })
           const { types } = await listAgentTypes({ root: props.root })
-          if (!types.some((type) => type.id === parsed.data.typeId)) throw new FeatureManagerError({ code: ERROR_CODES.selectionNotFound, message: 'That agent type no longer exists.' })
-          try { sendJson({ response, status: 200, body: await setAgentTypeDefault({ root: props.root, typeId: parsed.data.typeId, ...(parsed.data.modelId ? { modelId: parsed.data.modelId } : {}), ...(parsed.data.effort ? { effort: parsed.data.effort } : {}) }) }) }
-          catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not set the agent type default.' }) }
+          if (!types.some((type) => type.id === parsed.data.typeId))
+            throw new FeatureManagerError({
+              code: ERROR_CODES.selectionNotFound,
+              message: 'That agent type no longer exists.',
+            })
+          try {
+            sendJson({
+              response,
+              status: 200,
+              body: await setAgentTypeDefault({
+                root: props.root,
+                typeId: parsed.data.typeId,
+                ...(parsed.data.modelId ? { modelId: parsed.data.modelId } : {}),
+                ...(parsed.data.effort ? { effort: parsed.data.effort } : {}),
+              }),
+            })
+          } catch (error) {
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'Could not set the agent type default.',
+            })
+          }
           return
         }
-        if (url.pathname === '/api/agent-models/type-default' && request.method === 'DELETE') {
-          const parsed = z.object({ typeId: z.string().trim().min(1).max(64) }).strict().safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Choose an agent type.' })
-          try { sendJson({ response, status: 200, body: await clearAgentTypeDefault({ root: props.root, typeId: parsed.data.typeId }) }) }
-          catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not clear the agent type default.' }) }
+        if (
+          url.pathname === '/api/agent-models/type-default' &&
+          request.method === 'DELETE'
+        ) {
+          const parsed = z
+            .object({ typeId: z.string().trim().min(1).max(64) })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose an agent type.',
+            })
+          try {
+            sendJson({
+              response,
+              status: 200,
+              body: await clearAgentTypeDefault({
+                root: props.root,
+                typeId: parsed.data.typeId,
+              }),
+            })
+          } catch (error) {
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'Could not clear the agent type default.',
+            })
+          }
           return
         }
-        if (url.pathname === '/api/agent-models/commit-message-model' && request.method === 'POST') {
-          const parsed = z.object({ id: z.string().trim().min(1).max(64) }).strict().safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Choose an enabled commit message model.' })
-          try { sendJson({ response, status: 200, body: await setCommitMessageModel({ root: props.root, id: parsed.data.id }) }) }
-          catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not set the commit message model.' }) }
+        if (
+          url.pathname === '/api/agent-models/commit-message-model' &&
+          request.method === 'POST'
+        ) {
+          const parsed = z
+            .object({ id: z.string().trim().min(1).max(64) })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose an enabled commit message model.',
+            })
+          try {
+            sendJson({
+              response,
+              status: 200,
+              body: await setCommitMessageModel({ root: props.root, id: parsed.data.id }),
+            })
+          } catch (error) {
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'Could not set the commit message model.',
+            })
+          }
           return
         }
-        if (url.pathname === '/api/agent-models/commit-message-effort' && request.method === 'POST') {
-          const parsed = z.object({ effort: z.string().trim().min(1).max(40) }).strict().safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Choose a supported commit message effort.' })
-          try { sendJson({ response, status: 200, body: await setCommitMessageEffort({ root: props.root, effort: parsed.data.effort }) }) }
-          catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not set the commit message effort.' }) }
+        if (
+          url.pathname === '/api/agent-models/commit-message-effort' &&
+          request.method === 'POST'
+        ) {
+          const parsed = z
+            .object({ effort: z.string().trim().min(1).max(40) })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose a supported commit message effort.',
+            })
+          try {
+            sendJson({
+              response,
+              status: 200,
+              body: await setCommitMessageEffort({
+                root: props.root,
+                effort: parsed.data.effort,
+              }),
+            })
+          } catch (error) {
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'Could not set the commit message effort.',
+            })
+          }
           return
         }
-        if (url.pathname === '/api/agent-models/planning-model' && request.method === 'POST') {
-          const parsed = z.object({ id: z.string().trim().min(1).max(64) }).strict().safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Choose an enabled model for feature planning.' })
-          try { sendJson({ response, status: 200, body: await setPlanningModel({ root: props.root, id: parsed.data.id }) }) }
-          catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not set the create feature model.' }) }
+        if (
+          url.pathname === '/api/agent-models/planning-model' &&
+          request.method === 'POST'
+        ) {
+          const parsed = z
+            .object({ id: z.string().trim().min(1).max(64) })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose an enabled model for feature planning.',
+            })
+          try {
+            sendJson({
+              response,
+              status: 200,
+              body: await setPlanningModel({ root: props.root, id: parsed.data.id }),
+            })
+          } catch (error) {
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'Could not set the create feature model.',
+            })
+          }
           return
         }
-        if (url.pathname === '/api/agent-models/planning-effort' && request.method === 'POST') {
-          const parsed = z.object({ effort: z.string().trim().min(1).max(40) }).strict().safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Choose a supported create feature effort.' })
-          try { sendJson({ response, status: 200, body: await setPlanningEffort({ root: props.root, effort: parsed.data.effort }) }) }
-          catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not set the create feature effort.' }) }
+        if (
+          url.pathname === '/api/agent-models/planning-effort' &&
+          request.method === 'POST'
+        ) {
+          const parsed = z
+            .object({ effort: z.string().trim().min(1).max(40) })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose a supported create feature effort.',
+            })
+          try {
+            sendJson({
+              response,
+              status: 200,
+              body: await setPlanningEffort({
+                root: props.root,
+                effort: parsed.data.effort,
+              }),
+            })
+          } catch (error) {
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'Could not set the create feature effort.',
+            })
+          }
           return
         }
-        if (url.pathname === '/api/agent-models/default-effort' && request.method === 'POST') {
-          const parsed = z.object({ effort: z.string().trim().min(1).max(40) }).strict().safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Choose a supported effort level.' })
-          try { sendJson({ response, status: 200, body: await setDefaultAgentEffort({ root: props.root, effort: parsed.data.effort }) }) }
-          catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not set the default effort.' }) }
+        if (
+          url.pathname === '/api/agent-models/default-effort' &&
+          request.method === 'POST'
+        ) {
+          const parsed = z
+            .object({ effort: z.string().trim().min(1).max(40) })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose a supported effort level.',
+            })
+          try {
+            sendJson({
+              response,
+              status: 200,
+              body: await setDefaultAgentEffort({
+                root: props.root,
+                effort: parsed.data.effort,
+              }),
+            })
+          } catch (error) {
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'Could not set the default effort.',
+            })
+          }
           return
         }
-        if (url.pathname === '/api/agent-models/provider-connection' && request.method === 'POST') {
-          const parsed = z.object({ providerName: z.string().trim().min(1).max(40), runtime: agentModelRuntimeSchema, auth: agentModelAuthSchema, command: z.string().trim().min(1).max(500).nullable(), apiKey: z.string().max(500).optional(), clearApiKey: z.boolean().optional() }).strict().safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Invalid provider connection settings.' })
-          sendJson({ response, status: 200, body: await updateProviderConnection({ root: props.root, ...parsed.data }) })
+        if (
+          url.pathname === '/api/agent-models/provider-connection' &&
+          request.method === 'POST'
+        ) {
+          const parsed = z
+            .object({
+              providerName: z.string().trim().min(1).max(40),
+              runtime: agentModelRuntimeSchema,
+              auth: agentModelAuthSchema,
+              command: z.string().trim().min(1).max(500).nullable(),
+              apiKey: z.string().max(500).optional(),
+              clearApiKey: z.boolean().optional(),
+            })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Invalid provider connection settings.',
+            })
+          sendJson({
+            response,
+            status: 200,
+            body: await updateProviderConnection({ root: props.root, ...parsed.data }),
+          })
           return
         }
-        if (url.pathname === '/api/agent-models/provider-key' && request.method === 'POST') {
-          const parsed = z.object({ providerName: z.string().trim().min(1).max(40), apiKey: z.string().trim().min(1).max(500) }).strict().safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Enter an API key for this provider.' })
-          try { sendJson({ response, status: 200, body: await setProviderApiKey({ root: props.root, ...parsed.data }) }) }
-          catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not save the API key.' }) }
+        if (
+          url.pathname === '/api/agent-models/provider-key' &&
+          request.method === 'POST'
+        ) {
+          const parsed = z
+            .object({
+              providerName: z.string().trim().min(1).max(40),
+              apiKey: z.string().trim().min(1).max(500),
+            })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Enter an API key for this provider.',
+            })
+          try {
+            sendJson({
+              response,
+              status: 200,
+              body: await setProviderApiKey({ root: props.root, ...parsed.data }),
+            })
+          } catch (error) {
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error ? error.message : 'Could not save the API key.',
+            })
+          }
           return
         }
-        const agentModelSettings = url.pathname.match(/^\/api\/agent-models\/([a-z0-9.-]+)(\/default|\/provider-default|\/effort)?$/)
-        if (agentModelSettings && request.method === 'POST' && agentModelSettings[2] === '/effort') {
-          const parsed = z.object({ effort: z.string().trim().min(1).max(40) }).strict().safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Choose a supported effort level.' })
-          try { sendJson({ response, status: 200, body: await setAgentModelDefaultEffort({ root: props.root, id: agentModelSettings[1], effort: parsed.data.effort }) }) }
-          catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not set the model default effort.' }) }
+        const agentModelSettings = url.pathname.match(
+          /^\/api\/agent-models\/([a-z0-9.-]+)(\/default|\/provider-default|\/effort)?$/,
+        )
+        if (
+          agentModelSettings &&
+          request.method === 'POST' &&
+          agentModelSettings[2] === '/effort'
+        ) {
+          const parsed = z
+            .object({ effort: z.string().trim().min(1).max(40) })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose a supported effort level.',
+            })
+          try {
+            sendJson({
+              response,
+              status: 200,
+              body: await setAgentModelDefaultEffort({
+                root: props.root,
+                id: agentModelSettings[1],
+                effort: parsed.data.effort,
+              }),
+            })
+          } catch (error) {
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'Could not set the model default effort.',
+            })
+          }
           return
         }
-        if (agentModelSettings && request.method === 'POST' && agentModelSettings[2] === '/provider-default') {
-          try { sendJson({ response, status: 200, body: await setProviderDefaultAgentModel({ root: props.root, id: agentModelSettings[1] }) }) }
-          catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not set the provider default model.' }) }
+        if (
+          agentModelSettings &&
+          request.method === 'POST' &&
+          agentModelSettings[2] === '/provider-default'
+        ) {
+          try {
+            sendJson({
+              response,
+              status: 200,
+              body: await setProviderDefaultAgentModel({
+                root: props.root,
+                id: agentModelSettings[1],
+              }),
+            })
+          } catch (error) {
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'Could not set the provider default model.',
+            })
+          }
           return
         }
-        if (agentModelSettings && request.method === 'POST' && agentModelSettings[2] === '/default') {
-          try { sendJson({ response, status: 200, body: await setDefaultAgentModel({ root: props.root, id: agentModelSettings[1] }) }) }
-          catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not set the default model.' }) }
+        if (
+          agentModelSettings &&
+          request.method === 'POST' &&
+          agentModelSettings[2] === '/default'
+        ) {
+          try {
+            sendJson({
+              response,
+              status: 200,
+              body: await setDefaultAgentModel({
+                root: props.root,
+                id: agentModelSettings[1],
+              }),
+            })
+          } catch (error) {
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'Could not set the default model.',
+            })
+          }
           return
         }
         if (agentModelSettings && request.method === 'POST') {
-          try { sendJson({ response, status: 200, body: await updateAgentModel({ root: props.root, id: agentModelSettings[1], input: await readBody({ request }) }) }) }
-          catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not update the model.' }) }
+          try {
+            sendJson({
+              response,
+              status: 200,
+              body: await updateAgentModel({
+                root: props.root,
+                id: agentModelSettings[1],
+                input: await readBody({ request }),
+              }),
+            })
+          } catch (error) {
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error ? error.message : 'Could not update the model.',
+            })
+          }
           return
         }
         if (agentModelSettings && request.method === 'DELETE') {
-          try { sendJson({ response, status: 200, body: await deleteAgentModel({ root: props.root, id: agentModelSettings[1] }) }) }
-          catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not delete the model.' }) }
+          try {
+            sendJson({
+              response,
+              status: 200,
+              body: await deleteAgentModel({
+                root: props.root,
+                id: agentModelSettings[1],
+              }),
+            })
+          } catch (error) {
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error ? error.message : 'Could not delete the model.',
+            })
+          }
           return
         }
-        const agentTypeArchive = url.pathname.match(/^\/api\/agent-types\/([a-z0-9-]+)\/archive$/)
+        const agentTypeArchive = url.pathname.match(
+          /^\/api\/agent-types\/([a-z0-9-]+)\/archive$/,
+        )
         if (agentTypeArchive && request.method === 'POST') {
           const parsed = archiveAgentTypeBodySchema.safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Provide whether to archive the agent type.' })
-          sendJson({ response, status: 200, body: await setAgentTypeArchived({ root: props.root, id: agentTypeArchive[1], archived: parsed.data.archived }) })
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Provide whether to archive the agent type.',
+            })
+          sendJson({
+            response,
+            status: 200,
+            body: await setAgentTypeArchived({
+              root: props.root,
+              id: agentTypeArchive[1],
+              archived: parsed.data.archived,
+            }),
+          })
           return
         }
         const agentTypeRoute = url.pathname.match(/^\/api\/agent-types\/([a-z0-9-]+)$/)
         if (agentTypeRoute && request.method === 'PATCH') {
-          sendJson({ response, status: 200, body: await updateAgentType({ root: props.root, id: agentTypeRoute[1], input: await readBody({ request }) }) })
+          sendJson({
+            response,
+            status: 200,
+            body: await updateAgentType({
+              root: props.root,
+              id: agentTypeRoute[1],
+              input: await readBody({ request }),
+            }),
+          })
           return
         }
         if (agentTypeRoute && request.method === 'DELETE') {
-          sendJson({ response, status: 200, body: await deleteAgentType({ root: props.root, id: agentTypeRoute[1] }) })
+          sendJson({
+            response,
+            status: 200,
+            body: await deleteAgentType({ root: props.root, id: agentTypeRoute[1] }),
+          })
           return
         }
         if (url.pathname === '/api/agent-types' && request.method === 'GET') {
-          const includeArchived = ['1', 'true'].includes(url.searchParams.get('includeArchived') ?? '')
-          sendJson({ response, status: 200, body: await listAgentTypes({ root: props.root, includeArchived }) })
+          const includeArchived = ['1', 'true'].includes(
+            url.searchParams.get('includeArchived') ?? '',
+          )
+          sendJson({
+            response,
+            status: 200,
+            body: await listAgentTypes({ root: props.root, includeArchived }),
+          })
           return
         }
         if (url.pathname === '/api/agent-types' && request.method === 'POST') {
-          sendJson({ response, status: 201, body: await createAgentType({ root: props.root, input: await readBody({ request }) }) })
+          sendJson({
+            response,
+            status: 201,
+            body: await createAgentType({
+              root: props.root,
+              input: await readBody({ request }),
+            }),
+          })
           return
         }
-        const conversationAttachment = url.pathname.match(/^\/api\/agent-conversations\/([A-Za-z0-9-]+)\/attachments\/([a-f0-9-]+)$/)
+        const conversationAttachment = url.pathname.match(
+          /^\/api\/agent-conversations\/([A-Za-z0-9-]+)\/attachments\/([a-f0-9-]+)$/,
+        )
         if (conversationAttachment && request.method === 'GET') {
-          const conversation = await getAgentConversation({ root: props.root, id: conversationAttachment[1] })
-          const attachment = conversation.messages.flatMap((message) => message.attachments ?? []).find((file) => file.id === conversationAttachment[2])
-          if (!attachment) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Attachment not found.' })
-          const path = join(props.root, '.feature-manager', 'conversation-attachments', conversation.id, attachment.id)
+          const conversation = await getAgentConversation({
+            root: props.root,
+            id: conversationAttachment[1],
+          })
+          const attachment = conversation.messages
+            .flatMap((message) => message.attachments ?? [])
+            .find((file) => file.id === conversationAttachment[2])
+          if (!attachment)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Attachment not found.',
+            })
+          const path = join(
+            props.root,
+            '.feature-manager',
+            'conversation-attachments',
+            conversation.id,
+            attachment.id,
+          )
           const info = await stat(path).catch(() => null)
-          if (!info?.isFile()) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Attachment not found.' })
-          const imageTypes: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.avif': 'image/avif', '.bmp': 'image/bmp' }
-          const imageType = url.searchParams.get('preview') === '1' ? imageTypes[extname(attachment.name).toLowerCase()] : undefined
-          response.writeHead(200, { 'Content-Type': imageType ?? 'application/octet-stream', 'Content-Disposition': `${imageType ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(attachment.name)}`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "sandbox; default-src 'none'" })
+          if (!info?.isFile())
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Attachment not found.',
+            })
+          const imageTypes: Record<string, string> = {
+            '.png': 'image/png',
+            '.jpg': 'image/jpeg',
+            '.jpeg': 'image/jpeg',
+            '.gif': 'image/gif',
+            '.webp': 'image/webp',
+            '.svg': 'image/svg+xml',
+            '.avif': 'image/avif',
+            '.bmp': 'image/bmp',
+          }
+          const imageType =
+            url.searchParams.get('preview') === '1'
+              ? imageTypes[extname(attachment.name).toLowerCase()]
+              : undefined
+          response.writeHead(200, {
+            'Content-Type': imageType ?? 'application/octet-stream',
+            'Content-Disposition': `${imageType ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(attachment.name)}`,
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff',
+            'Content-Security-Policy': "sandbox; default-src 'none'",
+          })
           createReadStream(path).pipe(response)
           return
         }
-        const agentConversationTitle = url.pathname.match(/^\/api\/agent-conversations\/([A-Za-z0-9-]+)\/title$/)
+        const agentConversationTitle = url.pathname.match(
+          /^\/api\/agent-conversations\/([A-Za-z0-9-]+)\/title$/,
+        )
         if (agentConversationTitle && request.method === 'POST') {
-          const parsed = z.object({ title: agentConversationTitleSchema }).strict().safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Enter a conversation name of up to 120 characters.' })
-          sendJson({ response, status: 200, body: await conversationRunner.rename({ conversationId: agentConversationTitle[1], title: parsed.data.title }) })
+          const parsed = z
+            .object({ title: agentConversationTitleSchema })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Enter a conversation name of up to 120 characters.',
+            })
+          sendJson({
+            response,
+            status: 200,
+            body: await conversationRunner.rename({
+              conversationId: agentConversationTitle[1],
+              title: parsed.data.title,
+            }),
+          })
           return
         }
-        const agentConversationInbox = url.pathname.match(/^\/api\/agent-conversations\/([A-Za-z0-9-]+)\/inbox$/)
+        const agentConversationInbox = url.pathname.match(
+          /^\/api\/agent-conversations\/([A-Za-z0-9-]+)\/inbox$/,
+        )
         if (agentConversationInbox && request.method === 'POST') {
-          const parsed = z.object({ action: z.enum(['read', 'unread', 'pin', 'unpin', 'archive', 'unarchive']) }).strict().safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Choose a supported conversation action.' })
-          sendJson({ response, status: 200, body: await conversationRunner.inbox({ conversationId: agentConversationInbox[1], action: parsed.data.action }) })
+          const parsed = z
+            .object({
+              action: z.enum(['read', 'unread', 'pin', 'unpin', 'archive', 'unarchive']),
+            })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose a supported conversation action.',
+            })
+          sendJson({
+            response,
+            status: 200,
+            body: await conversationRunner.inbox({
+              conversationId: agentConversationInbox[1],
+              action: parsed.data.action,
+            }),
+          })
           return
         }
-        const generalQuestion = url.pathname.match(/^\/api\/agent-conversations\/([A-Za-z0-9-]+)\/questions\/([A-Za-z0-9-]+)$/)
+        const generalQuestion = url.pathname.match(
+          /^\/api\/agent-conversations\/([A-Za-z0-9-]+)\/questions\/([A-Za-z0-9-]+)$/,
+        )
         if (generalQuestion && request.method === 'POST') {
-          const parsed = z.object({ answers: z.array(z.object({ id: z.string().min(1), selected: z.array(z.string()), custom: z.string().optional() })).optional(), cancelled: z.boolean().optional() }).strict().safeParse(await readBody({ request }))
-          if (!parsed.success || (!parsed.data.answers && !parsed.data.cancelled)) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Answer the question or skip it.' })
-          await conversationRunner.answerQuestion({ conversationId: generalQuestion[1], questionId: generalQuestion[2], answer: parsed.data.cancelled ? { cancelled: true } : { answers: parsed.data.answers } })
+          const parsed = z
+            .object({
+              answers: z
+                .array(
+                  z.object({
+                    id: z.string().min(1),
+                    selected: z.array(z.string()),
+                    custom: z.string().optional(),
+                  }),
+                )
+                .optional(),
+              cancelled: z.boolean().optional(),
+            })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success || (!parsed.data.answers && !parsed.data.cancelled))
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Answer the question or skip it.',
+            })
+          await conversationRunner.answerQuestion({
+            conversationId: generalQuestion[1],
+            questionId: generalQuestion[2],
+            answer: parsed.data.cancelled
+              ? { cancelled: true }
+              : { answers: parsed.data.answers },
+          })
           sendJson({ response, status: 200, body: { ok: true } })
           return
         }
-        const generalApproval = url.pathname.match(/^\/api\/agent-conversations\/([A-Za-z0-9-]+)\/approvals\/([^/]+)$/)
+        const generalApproval = url.pathname.match(
+          /^\/api\/agent-conversations\/([A-Za-z0-9-]+)\/approvals\/([^/]+)$/,
+        )
         if (generalApproval && request.method === 'POST') {
-          const parsed = z.object({ decision: z.enum(['accept', 'acceptForSession', 'decline']) }).strict().safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Choose allow, always allow, or deny.' })
-          await conversationRunner.respondToApproval({ conversationId: generalApproval[1], approvalId: decodeURIComponent(generalApproval[2]), decision: parsed.data.decision })
+          const parsed = z
+            .object({ decision: z.enum(['accept', 'acceptForSession', 'decline']) })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose allow, always allow, or deny.',
+            })
+          await conversationRunner.respondToApproval({
+            conversationId: generalApproval[1],
+            approvalId: decodeURIComponent(generalApproval[2]),
+            decision: parsed.data.decision,
+          })
           sendJson({ response, status: 200, body: { ok: true } })
           return
         }
-        const agentConversationStop = url.pathname.match(/^\/api\/agent-conversations\/([A-Za-z0-9-]+)\/stop$/)
+        const agentConversationStop = url.pathname.match(
+          /^\/api\/agent-conversations\/([A-Za-z0-9-]+)\/stop$/,
+        )
         if (agentConversationStop && request.method === 'POST') {
-          sendJson({ response, status: 200, body: await conversationRunner.stop({ conversationId: agentConversationStop[1] }) })
+          sendJson({
+            response,
+            status: 200,
+            body: await conversationRunner.stop({
+              conversationId: agentConversationStop[1],
+            }),
+          })
           return
         }
-        const agentConversationMessages = url.pathname.match(/^\/api\/agent-conversations\/([A-Za-z0-9-]+)\/messages$/)
+        const agentConversationMessages = url.pathname.match(
+          /^\/api\/agent-conversations\/([A-Za-z0-9-]+)\/messages$/,
+        )
         if (agentConversationMessages && request.method === 'POST') {
-          const parsed = agentConversationMessageBodySchema.safeParse(await readBody({ request, maxBytes: 6_100_000 }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Write a message before sending.' })
-          sendJson({ response, status: 200, body: await conversationRunner.send({ conversationId: agentConversationMessages[1], message: parsed.data.message, attachments: parsed.data.attachments }) })
+          const parsed = agentConversationMessageBodySchema.safeParse(
+            await readBody({ request, maxBytes: 6_100_000 }),
+          )
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Write a message before sending.',
+            })
+          sendJson({
+            response,
+            status: 200,
+            body: await conversationRunner.send({
+              conversationId: agentConversationMessages[1],
+              message: parsed.data.message,
+              attachments: parsed.data.attachments,
+            }),
+          })
           return
         }
-        const agentConversationModel = url.pathname.match(/^\/api\/agent-conversations\/([A-Za-z0-9-]+)\/model$/)
+        const agentConversationModel = url.pathname.match(
+          /^\/api\/agent-conversations\/([A-Za-z0-9-]+)\/model$/,
+        )
         if (agentConversationModel && request.method === 'POST') {
-          const parsed = updateAgentConversationModelBodySchema.safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Choose a model or effort to change.' })
-          const conversation = await getAgentConversation({ root: props.root, id: agentConversationModel[1] })
-          const model = await resolveEnabledAgentModel({ root: props.root, modelId: parsed.data.modelId ?? conversation.modelId })
+          const parsed = updateAgentConversationModelBodySchema.safeParse(
+            await readBody({ request }),
+          )
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose a model or effort to change.',
+            })
+          const conversation = await getAgentConversation({
+            root: props.root,
+            id: agentConversationModel[1],
+          })
+          const model = await resolveEnabledAgentModel({
+            root: props.root,
+            modelId: parsed.data.modelId ?? conversation.modelId,
+          })
           const effort = parsed.data.effort ?? conversation.effort
           assertSupportedEffort({ model, effort })
           const readiness = agentModelRuntimeError({ model })
-          if (readiness) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: readiness })
+          if (readiness)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: readiness,
+            })
           const updated = await updateAgentConversation({
             root: props.root,
             id: conversation.id,
@@ -810,10 +1769,16 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           sendJson({ response, status: 200, body: { conversation: updated } })
           return
         }
-        const previewRoute = url.pathname.match(/^\/api\/previews\/(conversation|feature)\/([A-Za-z0-9-]+)(?:\/([A-Za-z0-9-]+))?$/)
+        const previewRoute = url.pathname.match(
+          /^\/api\/previews\/(conversation|feature)\/([A-Za-z0-9-]+)(?:\/([A-Za-z0-9-]+))?$/,
+        )
         if (previewRoute && request.method === 'GET') {
           const [, kind, first, second] = previewRoute
-          sendJson({ response, status: 200, body: await previews.status({ key: `${kind}:${first}:${second ?? ''}` }) })
+          sendJson({
+            response,
+            status: 200,
+            body: await previews.status({ key: `${kind}:${first}:${second ?? ''}` }),
+          })
           return
         }
         if (previewRoute && request.method === 'POST') {
@@ -821,43 +1786,104 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           let workspace = props.root
           let label = 'Agent'
           if (kind === 'conversation' && !second) {
-            const conversation = await getAgentConversation({ root: props.root, id: first })
+            const conversation = await getAgentConversation({
+              root: props.root,
+              id: first,
+            })
             label = conversation.title ?? conversation.typeName
-            if (conversation.agentWorktree !== false) workspace = (await ensureAgentWorktree({ root: props.root, featureId: 'conversations', agentId: first })).path
+            if (conversation.agentWorktree !== false)
+              workspace = (
+                await ensureAgentWorktree({
+                  root: props.root,
+                  featureId: 'conversations',
+                  agentId: first,
+                })
+              ).path
           } else if (kind === 'feature' && second) {
             const bundle = await loadFeatureBundle({ root: props.root, featureId: first })
-            const agent = readFeatureAgents({ state: bundle.state }).agents.find((candidate) => candidate.id === second)
+            const agent = readFeatureAgents({ state: bundle.state }).agents.find(
+              (candidate) => candidate.id === second,
+            )
             if (!agent) throw new Error('Agent not found.')
             label = agent.name
-            workspace = (await resolveAgentRuntimeRoot({ root: props.root, featureId: first, agent })).root
+            workspace = (
+              await resolveAgentRuntimeRoot({ root: props.root, featureId: first, agent })
+            ).root
           } else throw new Error('Invalid preview identity.')
-          const preview = await previews.start({ key: `${kind}:${first}:${second ?? ''}`, root: workspace, projectRoot: props.root, label })
-          sendJson({ response, status: 200, body: { port: preview.port, error: preview.error ?? null } })
+          const preview = await previews.start({
+            key: `${kind}:${first}:${second ?? ''}`,
+            root: workspace,
+            projectRoot: props.root,
+            label,
+          })
+          sendJson({
+            response,
+            status: 200,
+            body: { port: preview.port, error: preview.error ?? null },
+          })
           return
         }
-        const agentConversationRoute = url.pathname.match(/^\/api\/agent-conversations\/([A-Za-z0-9-]+)$/)
+        const agentConversationRoute = url.pathname.match(
+          /^\/api\/agent-conversations\/([A-Za-z0-9-]+)$/,
+        )
         if (agentConversationRoute && request.method === 'GET') {
-          sendJson({ response, status: 200, body: await conversationRunner.inspect({ conversationId: agentConversationRoute[1] }) })
+          sendJson({
+            response,
+            status: 200,
+            body: await conversationRunner.inspect({
+              conversationId: agentConversationRoute[1],
+            }),
+          })
           return
         }
         if (agentConversationRoute && request.method === 'DELETE') {
-          const removed = await conversationRunner.remove({ conversationId: agentConversationRoute[1] })
+          const removed = await conversationRunner.remove({
+            conversationId: agentConversationRoute[1],
+          })
           previews.stop({ key: `conversation:${agentConversationRoute[1]}:` })
           sendJson({ response, status: 200, body: removed })
           return
         }
         if (url.pathname === '/api/agent-conversations' && request.method === 'GET') {
-          sendJson({ response, status: 200, body: await listAgentConversations({ root: props.root }) })
+          sendJson({
+            response,
+            status: 200,
+            body: await listAgentConversations({ root: props.root }),
+          })
           return
         }
         if (url.pathname === '/api/agent-conversations' && request.method === 'POST') {
-          const parsed = createAgentConversationBodySchema.safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Choose an active agent type to start a conversation.' })
+          const parsed = createAgentConversationBodySchema.safeParse(
+            await readBody({ request }),
+          )
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose an active agent type to start a conversation.',
+            })
           const type = await getAgentType({ root: props.root, id: parsed.data.typeId })
-          if (!isStartableAgentType({ type })) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'The Feature Manager type only starts conversations from a feature. Choose a custom type to start a general conversation.' })
-          if (type.archivedAt) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'This agent type is archived. Choose an active type for a new conversation.' })
-          const typeDefault = await resolveAgentTypeModelDefault({ root: props.root, typeId: type.id, typeModelId: type.defaultModelId, typeEffort: type.defaultEffort })
-          const model = await resolveEnabledAgentModel({ root: props.root, modelId: parsed.data.modelId ?? typeDefault.modelId })
+          if (!isStartableAgentType({ type }))
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                'The Feature Manager type only starts conversations from a feature. Choose a custom type to start a general conversation.',
+            })
+          if (type.archivedAt)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                'This agent type is archived. Choose an active type for a new conversation.',
+            })
+          const typeDefault = await resolveAgentTypeModelDefault({
+            root: props.root,
+            typeId: type.id,
+            typeModelId: type.defaultModelId,
+            typeEffort: type.defaultEffort,
+          })
+          const model = await resolveEnabledAgentModel({
+            root: props.root,
+            modelId: parsed.data.modelId ?? typeDefault.modelId,
+          })
           const effort = parsed.data.effort ?? typeDefault.effort
           assertSupportedEffort({ model, effort })
           const conversation = await createAgentConversation({
@@ -868,35 +1894,79 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           return
         }
         if (url.pathname === '/api/agents/search' && request.method === 'POST') {
-          const parsed = z.object({ query: z.string().trim().min(2).max(200), featureId: z.string().trim().min(1).max(120).optional() }).strict().safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Enter at least two characters to search.' })
+          const parsed = z
+            .object({
+              query: z.string().trim().min(2).max(200),
+              featureId: z.string().trim().min(1).max(120).optional(),
+            })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Enter at least two characters to search.',
+            })
           const searchQuery = parsed.data.query
-          const results: { featureId: string; featureTitle: string; agentId: string; agentName: string; excerpt: string; matchedAt: string }[] = []
+          const results: {
+            featureId: string
+            featureTitle: string
+            agentId: string
+            agentName: string
+            excerpt: string
+            matchedAt: string
+          }[] = []
           const listing = await listFeatures({ root: props.root })
           for (const summary of listing.features) {
             if (parsed.data.featureId && summary.id !== parsed.data.featureId) continue
-            const bundle = await loadFeatureBundle({ root: props.root, featureId: summary.id })
+            const bundle = await loadFeatureBundle({
+              root: props.root,
+              featureId: summary.id,
+            })
             const agents = readFeatureAgents({ state: bundle.state })
             for (const agent of agents.agents) {
               try {
-                const messages = await runner.readAgentHistory({ featureId: summary.id, agentId: agent.id })
+                const messages = await runner.readAgentHistory({
+                  featureId: summary.id,
+                  agentId: agent.id,
+                })
                 let best: { excerpt: string; matchedAt: string } | null = null
                 for (const message of messages) {
                   const index = searchMatchIndex(message.text, searchQuery)
                   if (index < 0) continue
                   const start = Math.max(0, index - 60)
-                  const end = Math.min(message.text.length, index + searchQuery.length + 80)
-                  const excerpt = message.text.slice(start, end).replace(/\s+/g, ' ').trim()
-                  if (!best || message.createdAt > best.matchedAt) best = { excerpt, matchedAt: message.createdAt }
+                  const end = Math.min(
+                    message.text.length,
+                    index + searchQuery.length + 80,
+                  )
+                  const excerpt = message.text
+                    .slice(start, end)
+                    .replace(/\s+/g, ' ')
+                    .trim()
+                  if (!best || message.createdAt > best.matchedAt)
+                    best = { excerpt, matchedAt: message.createdAt }
                 }
-                if (best) results.push({ featureId: summary.id, featureTitle: summary.title, agentId: agent.id, agentName: agent.name, excerpt: best.excerpt, matchedAt: best.matchedAt })
-              } catch { /* An agent that is responding or has no readable history is skipped. */ }
+                if (best)
+                  results.push({
+                    featureId: summary.id,
+                    featureTitle: summary.title,
+                    agentId: agent.id,
+                    agentName: agent.name,
+                    excerpt: best.excerpt,
+                    matchedAt: best.matchedAt,
+                  })
+              } catch {
+                /* An agent that is responding or has no readable history is skipped. */
+              }
             }
           }
           results.sort((left, right) => right.matchedAt.localeCompare(left.matchedAt))
           // General conversations share the same search field, so their messages
           // are searched in the same request when no feature narrows the scope.
-          const conversationResults: { conversationId: string; excerpt: string; matchedAt: string }[] = []
+          const conversationResults: {
+            conversationId: string
+            excerpt: string
+            matchedAt: string
+          }[] = []
           if (!parsed.data.featureId) {
             const { conversations } = await listAgentConversations({ root: props.root })
             for (const conversation of conversations) {
@@ -907,97 +1977,215 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
                 const start = Math.max(0, index - 60)
                 const end = Math.min(message.text.length, index + searchQuery.length + 80)
                 const excerpt = message.text.slice(start, end).replace(/\s+/g, ' ').trim()
-                if (!best || message.createdAt > best.matchedAt) best = { excerpt, matchedAt: message.createdAt }
+                if (!best || message.createdAt > best.matchedAt)
+                  best = { excerpt, matchedAt: message.createdAt }
               }
-              if (best) conversationResults.push({ conversationId: conversation.id, excerpt: best.excerpt, matchedAt: best.matchedAt })
+              if (best)
+                conversationResults.push({
+                  conversationId: conversation.id,
+                  excerpt: best.excerpt,
+                  matchedAt: best.matchedAt,
+                })
             }
-            conversationResults.sort((left, right) => right.matchedAt.localeCompare(left.matchedAt))
+            conversationResults.sort((left, right) =>
+              right.matchedAt.localeCompare(left.matchedAt),
+            )
           }
-          sendJson({ response, status: 200, body: { results: results.slice(0, 40), conversationResults: conversationResults.slice(0, 40) } })
+          sendJson({
+            response,
+            status: 200,
+            body: {
+              results: results.slice(0, 40),
+              conversationResults: conversationResults.slice(0, 40),
+            },
+          })
           return
         }
         if (url.pathname === '/api/agents' && request.method === 'GET') {
           const listing = await listFeatures({ root: props.root })
-          const bundles = await Promise.all(listing.features.map(async (feature) => ({ feature, bundle: await loadFeatureBundle({ root: props.root, featureId: feature.id }) })))
-          const runs = (await Promise.all(bundles.map(async ({ feature, bundle }) => Promise.all((bundle.state.agentRuns ?? []).map(async (run) => ({
-            // Only a transient run can change; reconciling settled history is pure cost on every poll.
-            ...(['starting', 'running'].includes(run.status) ? await runner.reconcile({ featureId: feature.id, run }) : run),
-            featureId: feature.id,
-            featureTitle: feature.title,
-            taskTitle: bundle.feature.tasks.find((task) => task.id === run.taskId)?.title ?? run.taskId,
-          })))))).flat().sort((a, b) => b.startedAt.localeCompare(a.startedAt))
-          const features = await Promise.all(bundles.map(async ({ feature, bundle }) => {
-            const featureGoal = bundle.feature.discovery.desiredOutcome?.trim() || bundle.feature.description?.trim()
-            const agents = readFeatureAgents({ state: bundle.state, legacyGoal: featureGoal ? { name: bundle.feature.title, goal: featureGoal } : undefined })
-            const active = agents.agents.find((agent) => agent.id === agents.activeAgentId) ?? agents.agents[0]
-            const latestTimestamp = (...values: (string | undefined)[]): string | undefined => values.filter((value): value is string => Boolean(value)).sort().at(-1)
-            const inboxAgents = await Promise.all(agents.agents.map(async (agent) => {
-              const latestRun = [...(bundle.state.agentRuns ?? [])]
-                .filter((run) => run.agentId === agent.id)
-                .sort((left, right) => right.startedAt.localeCompare(left.startedAt))[0]
-              const running = Boolean(latestRun && ['starting', 'running'].includes(latestRun.status))
-              const busy = await runner.featureAgentBusy({ featureId: feature.id, agentId: agent.id }) || running
-              const lastAgentMessage = [...(agent.messages ?? [])].reverse().find((message) => message.role !== 'user')
-              const lastAgentActivityAt = latestTimestamp(agent.lastAgentActivityAt, latestRun?.finishedAt, lastAgentMessage?.createdAt)
-              const lastActivityAt = latestTimestamp(agent.lastActivityAt, agent.messages?.at(-1)?.createdAt, latestRun?.startedAt, latestRun?.finishedAt) ?? agent.startedAt ?? agent.createdAt
-              const failed = Boolean(agent.lastError) || (latestRun?.status === 'failed' && (!agent.lastAgentActivityAt || (latestRun.finishedAt ?? latestRun.startedAt) >= agent.lastAgentActivityAt))
-              const unread = Boolean(lastAgentActivityAt && (!agent.lastReadAt || lastAgentActivityAt > agent.lastReadAt))
+          const bundles = await Promise.all(
+            listing.features.map(async (feature) => ({
+              feature,
+              bundle: await loadFeatureBundle({
+                root: props.root,
+                featureId: feature.id,
+              }),
+            })),
+          )
+          const runs = (
+            await Promise.all(
+              bundles.map(async ({ feature, bundle }) =>
+                Promise.all(
+                  (bundle.state.agentRuns ?? []).map(async (run) => ({
+                    // Only a transient run can change; reconciling settled history is pure cost on every poll.
+                    ...(['starting', 'running'].includes(run.status)
+                      ? await runner.reconcile({ featureId: feature.id, run })
+                      : run),
+                    featureId: feature.id,
+                    featureTitle: feature.title,
+                    taskTitle:
+                      bundle.feature.tasks.find((task) => task.id === run.taskId)
+                        ?.title ?? run.taskId,
+                  })),
+                ),
+              ),
+            )
+          )
+            .flat()
+            .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+          const features = await Promise.all(
+            bundles.map(async ({ feature, bundle }) => {
+              const featureGoal =
+                bundle.feature.discovery.desiredOutcome?.trim() ||
+                bundle.feature.description?.trim()
+              const agents = readFeatureAgents({
+                state: bundle.state,
+                legacyGoal: featureGoal
+                  ? { name: bundle.feature.title, goal: featureGoal }
+                  : undefined,
+              })
+              const active =
+                agents.agents.find((agent) => agent.id === agents.activeAgentId) ??
+                agents.agents[0]
+              const latestTimestamp = (
+                ...values: (string | undefined)[]
+              ): string | undefined =>
+                values
+                  .filter((value): value is string => Boolean(value))
+                  .sort()
+                  .at(-1)
+              const inboxAgents = await Promise.all(
+                agents.agents.map(async (agent) => {
+                  const latestRun = [...(bundle.state.agentRuns ?? [])]
+                    .filter((run) => run.agentId === agent.id)
+                    .sort((left, right) =>
+                      right.startedAt.localeCompare(left.startedAt),
+                    )[0]
+                  const running = Boolean(
+                    latestRun && ['starting', 'running'].includes(latestRun.status),
+                  )
+                  const busy =
+                    (await runner.featureAgentBusy({
+                      featureId: feature.id,
+                      agentId: agent.id,
+                    })) || running
+                  const lastAgentMessage = [...(agent.messages ?? [])]
+                    .reverse()
+                    .find((message) => message.role !== 'user')
+                  const lastAgentActivityAt = latestTimestamp(
+                    agent.lastAgentActivityAt,
+                    latestRun?.finishedAt,
+                    lastAgentMessage?.createdAt,
+                  )
+                  const lastActivityAt =
+                    latestTimestamp(
+                      agent.lastActivityAt,
+                      agent.messages?.at(-1)?.createdAt,
+                      latestRun?.startedAt,
+                      latestRun?.finishedAt,
+                    ) ??
+                    agent.startedAt ??
+                    agent.createdAt
+                  const failed =
+                    Boolean(agent.lastError) ||
+                    (latestRun?.status === 'failed' &&
+                      (!agent.lastAgentActivityAt ||
+                        (latestRun.finishedAt ?? latestRun.startedAt) >=
+                          agent.lastAgentActivityAt))
+                  const unread = Boolean(
+                    lastAgentActivityAt &&
+                    (!agent.lastReadAt || lastAgentActivityAt > agent.lastReadAt),
+                  )
+                  return {
+                    id: agent.id,
+                    name: agent.name,
+                    goal: agent.goal,
+                    reasoningEffort: agent.reasoningEffort,
+                    modelId: agent.modelId,
+                    startedAt: agent.startedAt,
+                    threadId: agent.threadId,
+                    createdAt: agent.createdAt,
+                    messageCount: agent.messages?.length ?? 0,
+                    lastActivityAt,
+                    lastAgentActivityAt,
+                    lastReadAt: agent.lastReadAt,
+                    pinnedAt: agent.pinnedAt,
+                    archivedAt: agent.archivedAt,
+                    workingSince: busy
+                      ? (agent.workingSince ?? latestRun?.startedAt ?? lastActivityAt)
+                      : undefined,
+                    worktreeBranch: agent.worktreeBranch,
+                    lastError: agent.lastError ?? latestRun?.error,
+                    status: busy
+                      ? 'working'
+                      : failed
+                        ? 'failed'
+                        : lastAgentActivityAt
+                          ? 'finished'
+                          : 'idle',
+                    unread,
+                    busy,
+                    active: agent.id === agents.activeAgentId,
+                  }
+                }),
+              )
               return {
-                id: agent.id,
-                name: agent.name,
-                goal: agent.goal,
-                reasoningEffort: agent.reasoningEffort,
-                modelId: agent.modelId,
-                startedAt: agent.startedAt,
-                threadId: agent.threadId,
-                createdAt: agent.createdAt,
-                messageCount: agent.messages?.length ?? 0,
-                lastActivityAt,
-                lastAgentActivityAt,
-                lastReadAt: agent.lastReadAt,
-                pinnedAt: agent.pinnedAt,
-                archivedAt: agent.archivedAt,
-                workingSince: busy ? (agent.workingSince ?? latestRun?.startedAt ?? lastActivityAt) : undefined,
-                worktreeBranch: agent.worktreeBranch,
-                lastError: agent.lastError ?? latestRun?.error,
-                status: busy ? 'working' : failed ? 'failed' : lastAgentActivityAt ? 'finished' : 'idle',
-                unread,
-                busy,
-                active: agent.id === agents.activeAgentId,
+                id: feature.id,
+                title: feature.title,
+                description: feature.description,
+                status: feature.status,
+                tags: feature.tags,
+                taskProgress: {
+                  total: feature.taskProgress.total,
+                  verified: feature.taskProgress.verified,
+                },
+                blockerCount: feature.blockerCount,
+                pinnedAt: bundle.state.pinnedAt,
+                agentCount: inboxAgents.filter(
+                  (candidate) =>
+                    !(
+                      candidate.id === 'agent-1' &&
+                      (candidate.messageCount ?? 0) === 0 &&
+                      !candidate.lastAgentActivityAt
+                    ),
+                ).length,
+                activeAgentName: active?.name ?? null,
+                activeAgentId: agents.activeAgentId,
+                agents: inboxAgents,
+                updatedAt: bundle.state.updatedAt,
               }
-            }))
-            return {
-              id: feature.id,
-              title: feature.title,
-              description: feature.description,
-              status: feature.status,
-              tags: feature.tags,
-              taskProgress: { total: feature.taskProgress.total, verified: feature.taskProgress.verified },
-              blockerCount: feature.blockerCount,
-              pinnedAt: bundle.state.pinnedAt,
-              agentCount: inboxAgents.filter((candidate) => !(candidate.id === 'agent-1' && (candidate.messageCount ?? 0) === 0 && !candidate.lastAgentActivityAt)).length,
-              activeAgentName: active?.name ?? null,
-              activeAgentId: agents.activeAgentId,
-              agents: inboxAgents,
-              updatedAt: bundle.state.updatedAt,
-            }
-          }))
-          const { conversations: agentConversationList, errors: conversationErrors } = await listAgentConversations({ root: props.root })
+            }),
+          )
+          const { conversations: agentConversationList, errors: conversationErrors } =
+            await listAgentConversations({ root: props.root })
           let agentTypes: AgentType[] = []
           let typesError: string | null = null
           try {
-            agentTypes = (await listAgentTypes({ root: props.root, includeArchived: true })).types
+            agentTypes = (
+              await listAgentTypes({ root: props.root, includeArchived: true })
+            ).types
           } catch (error) {
             // A corrupt types file must not take down the sidebar. Conversations
             // still group by their own prompt snapshot, and the error is surfaced.
-            typesError = isFeatureManagerError(error) ? error.message : error instanceof Error ? error.message : 'Agent types are unavailable.'
+            typesError = isFeatureManagerError(error)
+              ? error.message
+              : error instanceof Error
+                ? error.message
+                : 'Agent types are unavailable.'
           }
           const agentConversations = {
-            groups: groupAgentConversationsByType({ types: agentTypes, conversations: agentConversationList }),
+            groups: groupAgentConversationsByType({
+              types: agentTypes,
+              conversations: agentConversationList,
+            }),
             conversationErrors,
             typesError,
           }
-          sendJson({ response, status: 200, body: { runs, features, agentConversations } })
+          sendJson({
+            response,
+            status: 200,
+            body: { runs, features, agentConversations },
+          })
           return
         }
         if (url.pathname === '/api/notifications' && request.method === 'GET') {
@@ -1009,13 +2197,21 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           sendJson({
             response,
             status: 200,
-            body: await listNotifications({ root: props.root, scope, includeArchived: url.searchParams.get('includeArchived') === '1' }),
+            body: await listNotifications({
+              root: props.root,
+              scope,
+              includeArchived: url.searchParams.get('includeArchived') === '1',
+            }),
           })
           return
         }
         if (url.pathname === '/api/notifications/sync' && request.method === 'POST') {
           const parsed = notificationSyncBodySchema.safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Provide a valid notification scope.' })
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Provide a valid notification scope.',
+            })
           await syncAgentActivityNotifications({ root: props.root })
           await syncMergeReviews({ root: props.root })
           sendJson({
@@ -1030,8 +2226,14 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           return
         }
         if (url.pathname === '/api/notifications/archive' && request.method === 'POST') {
-          const parsed = notificationArchiveBodySchema.safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Choose which notifications to archive within this scope.' })
+          const parsed = notificationArchiveBodySchema.safeParse(
+            await readBody({ request }),
+          )
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose which notifications to archive within this scope.',
+            })
           sendJson({
             response,
             status: 200,
@@ -1045,28 +2247,54 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           })
           return
         }
-        const mergeReviewList = url.pathname.match(/^\/api\/features\/([a-z0-9-]+)\/merge-reviews$/)
+        const mergeReviewList = url.pathname.match(
+          /^\/api\/features\/([a-z0-9-]+)\/merge-reviews$/,
+        )
         if (mergeReviewList && request.method === 'GET') {
-          sendJson({ response, status: 200, body: { reviews: await listMergeReviews({ root: props.root, featureId: mergeReviewList[1] }) } })
+          sendJson({
+            response,
+            status: 200,
+            body: {
+              reviews: await listMergeReviews({
+                root: props.root,
+                featureId: mergeReviewList[1],
+              }),
+            },
+          })
           return
         }
-        const mergeReviewAction = url.pathname.match(/^\/api\/features\/([a-z0-9-]+)\/merge-reviews\/([A-Za-z0-9-]+)\/(approve|merge)$/)
+        const mergeReviewAction = url.pathname.match(
+          /^\/api\/features\/([a-z0-9-]+)\/merge-reviews\/([A-Za-z0-9-]+)\/(approve|merge)$/,
+        )
         if (mergeReviewAction && request.method === 'POST') {
-          const parsed = mergeReviewActionBodySchema.safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Identify who is approving the merge.' })
+          const parsed = mergeReviewActionBodySchema.safeParse(
+            await readBody({ request }),
+          )
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Identify who is approving the merge.',
+            })
           const [, featureId, reviewId, action] = mergeReviewAction
           const input = {
             root: props.root,
             featureId,
             reviewId,
             approvedBy: parsed.data.approvedBy,
-            ...(parsed.data.expectedPlanVersion ? { expectedPlanVersion: parsed.data.expectedPlanVersion } : {}),
-            ...(parsed.data.expectedRevisionKey ? { expectedRevisionKey: parsed.data.expectedRevisionKey } : {}),
+            ...(parsed.data.expectedPlanVersion
+              ? { expectedPlanVersion: parsed.data.expectedPlanVersion }
+              : {}),
+            ...(parsed.data.expectedRevisionKey
+              ? { expectedRevisionKey: parsed.data.expectedRevisionKey }
+              : {}),
           }
           sendJson({
             response,
             status: 200,
-            body: action === 'approve' ? await approveMergeReview(input) : await mergeApprovedReview(input),
+            body:
+              action === 'approve'
+                ? await approveMergeReview(input)
+                : await mergeApprovedReview(input),
           })
           return
         }
@@ -1097,7 +2325,8 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           if (detail.summary.status !== 'ready') {
             throw new FeatureManagerError({
               code: ERROR_CODES.invalidTransition,
-              message: 'Implementation can start only when the feature is ready and its plan is approved.',
+              message:
+                'Implementation can start only when the feature is ready and its plan is approved.',
             })
           }
           if (detail.feature.tasks.length === 0) {
@@ -1124,7 +2353,10 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
             requireNoExistingAgent: true,
             input: {
               name: 'Implementer',
-              goal: `Implement the approved feature "${detail.feature.title}".`.slice(0, 500),
+              goal: `Implement the approved feature "${detail.feature.title}".`.slice(
+                0,
+                500,
+              ),
               ...(parsed.data.modelId ? { modelId: parsed.data.modelId } : {}),
               ...(parsed.data.effort ? { effort: parsed.data.effort } : {}),
             },
@@ -1148,171 +2380,608 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
               body: {
                 agentId,
                 started: false,
-                error: error instanceof Error ? error.message : 'The implementation agent did not start.',
+                error:
+                  error instanceof Error
+                    ? error.message
+                    : 'The implementation agent did not start.',
               },
             })
           }
           return
         }
 
-        const agentLaunch = url.pathname.match(/^\/api\/features\/([a-z0-9-]+)\/tasks\/(T-\d{2,})\/launch$/)
+        const agentLaunch = url.pathname.match(
+          /^\/api\/features\/([a-z0-9-]+)\/tasks\/(T-\d{2,})\/launch$/,
+        )
         if (agentLaunch && request.method === 'POST') {
-          const result = await runner.launch({ featureId: agentLaunch[1], taskId: agentLaunch[2] })
+          const result = await runner.launch({
+            featureId: agentLaunch[1],
+            taskId: agentLaunch[2],
+          })
           sendJson({ response, status: 201, body: result })
           return
         }
-        const featureAgentList = url.pathname.match(/^\/api\/features\/([a-z0-9-]+)\/chat-agents$/)
+        const featureAgentList = url.pathname.match(
+          /^\/api\/features\/([a-z0-9-]+)\/chat-agents$/,
+        )
         if (featureAgentList && request.method === 'GET') {
-          sendJson({ response, status: 200, body: await listFeatureAgents({ root: props.root, featureId: featureAgentList[1] }) })
+          sendJson({
+            response,
+            status: 200,
+            body: await listFeatureAgents({
+              root: props.root,
+              featureId: featureAgentList[1],
+            }),
+          })
           return
         }
         if (featureAgentList && request.method === 'POST') {
-          const parsed = z.object({ name: z.string().trim().min(1).max(80).optional(), goal: z.string().trim().min(1).max(500).optional(), modelId: z.string().min(1).max(80).optional() }).strict().safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Provide a valid agent name or model.' })
+          const parsed = z
+            .object({
+              name: z.string().trim().min(1).max(80).optional(),
+              goal: z.string().trim().min(1).max(500).optional(),
+              modelId: z.string().min(1).max(80).optional(),
+            })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Provide a valid agent name or model.',
+            })
           if (parsed.data.modelId) {
-            const model = await resolveAgentModelConfig({ root: props.root, id: parsed.data.modelId }).catch(() => undefined)
-            if (!model || model.id !== parsed.data.modelId) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Choose an enabled model from Agent Center settings.' })
+            const model = await resolveAgentModelConfig({
+              root: props.root,
+              id: parsed.data.modelId,
+            }).catch(() => undefined)
+            if (!model || model.id !== parsed.data.modelId)
+              throw new FeatureManagerError({
+                code: ERROR_CODES.invalidArguments,
+                message: 'Choose an enabled model from Agent Center settings.',
+              })
           }
-          try { sendJson({ response, status: 201, body: await createFeatureAgent({ root: props.root, featureId: featureAgentList[1], input: parsed.data }) }) }
-          catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not create the agent.' }) }
+          try {
+            sendJson({
+              response,
+              status: 201,
+              body: await createFeatureAgent({
+                root: props.root,
+                featureId: featureAgentList[1],
+                input: parsed.data,
+              }),
+            })
+          } catch (error) {
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error ? error.message : 'Could not create the agent.',
+            })
+          }
           return
         }
-        const questionRoute = url.pathname.match(/^\/api\/features\/([a-z0-9-]+)\/chat-agents\/(agent-[a-z0-9-]+)\/questions\/([^/]+)$/)
+        const questionRoute = url.pathname.match(
+          /^\/api\/features\/([a-z0-9-]+)\/chat-agents\/(agent-[a-z0-9-]+)\/questions\/([^/]+)$/,
+        )
         if (questionRoute && request.method === 'POST') {
           const [, questionFeatureId, questionAgentId, questionId] = questionRoute
-          const parsed = z.object({ answers: z.array(z.object({ id: z.string().min(1), selected: z.array(z.string()), custom: z.string().optional() })).optional(), cancelled: z.boolean().optional() }).strict().safeParse(await readBody({ request }))
-          if (!parsed.success || (!parsed.data.answers && !parsed.data.cancelled)) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Answer the question or skip it.' })
-          try { await runner.answerQuestion({ featureId: questionFeatureId, agentId: questionAgentId, questionId: decodeURIComponent(questionId), answer: parsed.data.cancelled ? { cancelled: true } : { answers: parsed.data.answers } }) }
-          catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not answer the question.' }) }
-          sendJson({ response, status: 200, body: await runner.inspectFeature({ featureId: questionFeatureId, agentId: questionAgentId }) })
+          const parsed = z
+            .object({
+              answers: z
+                .array(
+                  z.object({
+                    id: z.string().min(1),
+                    selected: z.array(z.string()),
+                    custom: z.string().optional(),
+                  }),
+                )
+                .optional(),
+              cancelled: z.boolean().optional(),
+            })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success || (!parsed.data.answers && !parsed.data.cancelled))
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Answer the question or skip it.',
+            })
+          try {
+            await runner.answerQuestion({
+              featureId: questionFeatureId,
+              agentId: questionAgentId,
+              questionId: decodeURIComponent(questionId),
+              answer: parsed.data.cancelled
+                ? { cancelled: true }
+                : { answers: parsed.data.answers },
+            })
+          } catch (error) {
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error ? error.message : 'Could not answer the question.',
+            })
+          }
+          sendJson({
+            response,
+            status: 200,
+            body: await runner.inspectFeature({
+              featureId: questionFeatureId,
+              agentId: questionAgentId,
+            }),
+          })
           return
         }
-        const approvalRoute = url.pathname.match(/^\/api\/features\/([a-z0-9-]+)\/chat-agents\/(agent-[a-z0-9-]+)\/approvals\/([^/]+)$/)
+        const approvalRoute = url.pathname.match(
+          /^\/api\/features\/([a-z0-9-]+)\/chat-agents\/(agent-[a-z0-9-]+)\/approvals\/([^/]+)$/,
+        )
         if (approvalRoute && request.method === 'POST') {
           const [, approvalFeatureId, approvalAgentId, approvalId] = approvalRoute
-          const parsed = z.object({ decision: z.enum(['accept', 'acceptForSession', 'decline']) }).strict().safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Choose allow, always allow, or deny.' })
-          try { await runner.respondToApproval({ featureId: approvalFeatureId, agentId: approvalAgentId, approvalId: decodeURIComponent(approvalId), decision: parsed.data.decision }) }
-          catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not answer the approval.' }) }
-          sendJson({ response, status: 200, body: await runner.inspectFeature({ featureId: approvalFeatureId, agentId: approvalAgentId }) })
+          const parsed = z
+            .object({ decision: z.enum(['accept', 'acceptForSession', 'decline']) })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose allow, always allow, or deny.',
+            })
+          try {
+            await runner.respondToApproval({
+              featureId: approvalFeatureId,
+              agentId: approvalAgentId,
+              approvalId: decodeURIComponent(approvalId),
+              decision: parsed.data.decision,
+            })
+          } catch (error) {
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error ? error.message : 'Could not answer the approval.',
+            })
+          }
+          sendJson({
+            response,
+            status: 200,
+            body: await runner.inspectFeature({
+              featureId: approvalFeatureId,
+              agentId: approvalAgentId,
+            }),
+          })
           return
         }
-        const featureAgentRoute = url.pathname.match(/^\/api\/features\/([a-z0-9-]+)\/chat-agents\/(agent-[a-z0-9-]+)(\/conversation|\/messages|\/model|\/active|\/inbox|\/effort)?$/)
+        const featureAgentRoute = url.pathname.match(
+          /^\/api\/features\/([a-z0-9-]+)\/chat-agents\/(agent-[a-z0-9-]+)(\/conversation|\/messages|\/model|\/active|\/inbox|\/effort)?$/,
+        )
         if (featureAgentRoute) {
           const [, featureId, agentId, action] = featureAgentRoute
           const knownAgents = await listFeatureAgents({ root: props.root, featureId })
-          if (!knownAgents.agents.some((agent) => agent.id === agentId)) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'The selected agent no longer exists.' })
+          if (!knownAgents.agents.some((agent) => agent.id === agentId))
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'The selected agent no longer exists.',
+            })
           if (!action && request.method === 'GET') {
-            sendJson({ response, status: 200, body: await runner.inspectFeature({ featureId, agentId }) })
+            sendJson({
+              response,
+              status: 200,
+              body: await runner.inspectFeature({ featureId, agentId }),
+            })
             return
           }
           if (action === '/conversation' && request.method === 'GET') {
-            sendJson({ response, status: 200, body: await runner.inspectFeature({ featureId, agentId }) })
+            sendJson({
+              response,
+              status: 200,
+              body: await runner.inspectFeature({ featureId, agentId }),
+            })
             return
           }
           if (!action && request.method === 'POST') {
-            const parsed = z.object({ name: z.string().trim().min(1).max(80) }).strict().safeParse(await readBody({ request }))
-            if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Provide a valid agent name.' })
-            try { sendJson({ response, status: 200, body: await renameFeatureAgent({ root: props.root, featureId, agentId, name: parsed.data.name }) }) }
-            catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not rename the agent.' }) }
+            const parsed = z
+              .object({ name: z.string().trim().min(1).max(80) })
+              .strict()
+              .safeParse(await readBody({ request }))
+            if (!parsed.success)
+              throw new FeatureManagerError({
+                code: ERROR_CODES.invalidArguments,
+                message: 'Provide a valid agent name.',
+              })
+            try {
+              sendJson({
+                response,
+                status: 200,
+                body: await renameFeatureAgent({
+                  root: props.root,
+                  featureId,
+                  agentId,
+                  name: parsed.data.name,
+                }),
+              })
+            } catch (error) {
+              throw new FeatureManagerError({
+                code: ERROR_CODES.invalidArguments,
+                message:
+                  error instanceof Error ? error.message : 'Could not rename the agent.',
+              })
+            }
             return
           }
           if (!action && request.method === 'DELETE') {
-            try { const result = await runner.deleteAgent({ featureId, agentId }); previews.stop({ key: `feature:${featureId}:${agentId}` }); sendJson({ response, status: 200, body: result }) }
-            catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not delete the agent.' }) }
+            try {
+              const result = await runner.deleteAgent({ featureId, agentId })
+              previews.stop({ key: `feature:${featureId}:${agentId}` })
+              sendJson({ response, status: 200, body: result })
+            } catch (error) {
+              throw new FeatureManagerError({
+                code: ERROR_CODES.invalidArguments,
+                message:
+                  error instanceof Error ? error.message : 'Could not delete the agent.',
+              })
+            }
             return
           }
           if (action === '/active' && request.method === 'POST') {
-            try { sendJson({ response, status: 200, body: await setActiveFeatureAgent({ root: props.root, featureId, agentId }) }) }
-            catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not switch agents.' }) }
+            try {
+              sendJson({
+                response,
+                status: 200,
+                body: await setActiveFeatureAgent({
+                  root: props.root,
+                  featureId,
+                  agentId,
+                }),
+              })
+            } catch (error) {
+              throw new FeatureManagerError({
+                code: ERROR_CODES.invalidArguments,
+                message:
+                  error instanceof Error ? error.message : 'Could not switch agents.',
+              })
+            }
             return
           }
           if (action === '/effort' && request.method === 'POST') {
-            const parsed = z.object({ effort: z.string().trim().min(1).max(40) }).strict().safeParse(await readBody({ request }))
-            if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Choose an effort level for this model.' })
+            const parsed = z
+              .object({ effort: z.string().trim().min(1).max(40) })
+              .strict()
+              .safeParse(await readBody({ request }))
+            if (!parsed.success)
+              throw new FeatureManagerError({
+                code: ERROR_CODES.invalidArguments,
+                message: 'Choose an effort level for this model.',
+              })
             const known = knownAgents.agents.find((agent) => agent.id === agentId)
             if (known) {
-              const model = await resolveAgentModelConfig({ root: props.root, id: known.modelId })
-              const efforts = model.efforts?.length ? model.efforts : ['low', 'medium', 'high']
-              if (!efforts.includes(parsed.data.effort)) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: `${model.label} supports ${efforts.join(', ')} effort.` })
+              const model = await resolveAgentModelConfig({
+                root: props.root,
+                id: known.modelId,
+              })
+              const efforts = model.efforts?.length
+                ? model.efforts
+                : ['low', 'medium', 'high']
+              if (!efforts.includes(parsed.data.effort))
+                throw new FeatureManagerError({
+                  code: ERROR_CODES.invalidArguments,
+                  message: `${model.label} supports ${efforts.join(', ')} effort.`,
+                })
             }
-            try { sendJson({ response, status: 200, body: await setFeatureAgentEffort({ root: props.root, featureId, agentId, effort: parsed.data.effort }) }) }
-            catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not change the effort level.' }) }
+            try {
+              sendJson({
+                response,
+                status: 200,
+                body: await setFeatureAgentEffort({
+                  root: props.root,
+                  featureId,
+                  agentId,
+                  effort: parsed.data.effort,
+                }),
+              })
+            } catch (error) {
+              throw new FeatureManagerError({
+                code: ERROR_CODES.invalidArguments,
+                message:
+                  error instanceof Error
+                    ? error.message
+                    : 'Could not change the effort level.',
+              })
+            }
             return
           }
           if (action === '/inbox' && request.method === 'POST') {
-            const parsed = z.object({ action: z.enum(['read', 'unread', 'pin', 'unpin', 'archive', 'unarchive']) }).strict().safeParse(await readBody({ request }))
-            if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Provide a valid inbox action.' })
+            const parsed = z
+              .object({
+                action: z.enum([
+                  'read',
+                  'unread',
+                  'pin',
+                  'unpin',
+                  'archive',
+                  'unarchive',
+                ]),
+              })
+              .strict()
+              .safeParse(await readBody({ request }))
+            if (!parsed.success)
+              throw new FeatureManagerError({
+                code: ERROR_CODES.invalidArguments,
+                message: 'Provide a valid inbox action.',
+              })
             try {
-              if (parsed.data.action === 'read') await markFeatureAgentRead({ root: props.root, featureId, agentId })
-              else if (parsed.data.action === 'unread') await markFeatureAgentUnread({ root: props.root, featureId, agentId })
-              else if (parsed.data.action === 'pin' || parsed.data.action === 'unpin') await setFeatureAgentPinned({ root: props.root, featureId, agentId, pinned: parsed.data.action === 'pin' })
-              else await setFeatureAgentArchived({ root: props.root, featureId, agentId, archived: parsed.data.action === 'archive' })
-              sendJson({ response, status: 200, body: await listFeatureAgents({ root: props.root, featureId }) })
-            } catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not update the agent inbox.' }) }
+              if (parsed.data.action === 'read')
+                await markFeatureAgentRead({ root: props.root, featureId, agentId })
+              else if (parsed.data.action === 'unread')
+                await markFeatureAgentUnread({ root: props.root, featureId, agentId })
+              else if (parsed.data.action === 'pin' || parsed.data.action === 'unpin')
+                await setFeatureAgentPinned({
+                  root: props.root,
+                  featureId,
+                  agentId,
+                  pinned: parsed.data.action === 'pin',
+                })
+              else
+                await setFeatureAgentArchived({
+                  root: props.root,
+                  featureId,
+                  agentId,
+                  archived: parsed.data.action === 'archive',
+                })
+              sendJson({
+                response,
+                status: 200,
+                body: await listFeatureAgents({ root: props.root, featureId }),
+              })
+            } catch (error) {
+              throw new FeatureManagerError({
+                code: ERROR_CODES.invalidArguments,
+                message:
+                  error instanceof Error
+                    ? error.message
+                    : 'Could not update the agent inbox.',
+              })
+            }
             return
           }
           if (action === '/model' && request.method === 'POST') {
-            const parsed = z.object({ model: z.string().min(1).max(80) }).strict().safeParse(await readBody({ request }))
-            if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Choose an enabled model from Agent Center settings.' })
-            const model = await resolveAgentModelConfig({ root: props.root, id: parsed.data.model }).catch(() => undefined)
-            if (!model || model.id !== parsed.data.model) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Choose an enabled model from Agent Center settings.' })
-            try { sendJson({ response, status: 200, body: await runner.setModel({ featureId, agentId, modelId: model.id }) }) }
-            catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not change the model.' }) }
+            const parsed = z
+              .object({ model: z.string().min(1).max(80) })
+              .strict()
+              .safeParse(await readBody({ request }))
+            if (!parsed.success)
+              throw new FeatureManagerError({
+                code: ERROR_CODES.invalidArguments,
+                message: 'Choose an enabled model from Agent Center settings.',
+              })
+            const model = await resolveAgentModelConfig({
+              root: props.root,
+              id: parsed.data.model,
+            }).catch(() => undefined)
+            if (!model || model.id !== parsed.data.model)
+              throw new FeatureManagerError({
+                code: ERROR_CODES.invalidArguments,
+                message: 'Choose an enabled model from Agent Center settings.',
+              })
+            try {
+              sendJson({
+                response,
+                status: 200,
+                body: await runner.setModel({ featureId, agentId, modelId: model.id }),
+              })
+            } catch (error) {
+              throw new FeatureManagerError({
+                code: ERROR_CODES.invalidArguments,
+                message:
+                  error instanceof Error ? error.message : 'Could not change the model.',
+              })
+            }
             return
           }
           if (action === '/messages' && request.method === 'POST') {
-            const parsed = z.object({ message: z.string().trim().max(12000), attachments: z.array(z.object({ name: z.string().min(1).max(255), data: z.string().max(6_000_000) }).strict()).max(5).optional(), model: z.string().min(1).max(80).optional() }).strict().safeParse(await readBody({ request, maxBytes: 6_100_000 }))
-            if (!parsed.success || (!parsed.data.message && !parsed.data.attachments?.length)) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Provide a message or up to five attachments within the size limit.' })
-            const model = parsed.data.model ? await resolveAgentModelConfig({ root: props.root, id: parsed.data.model }).catch(() => undefined) : undefined
-            if (parsed.data.model && (!model || model.id !== parsed.data.model)) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Choose an enabled model from Agent Center settings.' })
-            sendJson({ response, status: 200, body: await runner.sendFeature({ featureId, agentId, message: parsed.data.message, attachments: parsed.data.attachments, model: model?.id }) })
+            const parsed = z
+              .object({
+                message: z.string().trim().max(12000),
+                attachments: z
+                  .array(
+                    z
+                      .object({
+                        name: z.string().min(1).max(255),
+                        data: z.string().max(6_000_000),
+                      })
+                      .strict(),
+                  )
+                  .max(5)
+                  .optional(),
+                model: z.string().min(1).max(80).optional(),
+              })
+              .strict()
+              .safeParse(await readBody({ request, maxBytes: 6_100_000 }))
+            if (
+              !parsed.success ||
+              (!parsed.data.message && !parsed.data.attachments?.length)
+            )
+              throw new FeatureManagerError({
+                code: ERROR_CODES.invalidArguments,
+                message:
+                  'Provide a message or up to five attachments within the size limit.',
+              })
+            const model = parsed.data.model
+              ? await resolveAgentModelConfig({
+                  root: props.root,
+                  id: parsed.data.model,
+                }).catch(() => undefined)
+              : undefined
+            if (parsed.data.model && (!model || model.id !== parsed.data.model))
+              throw new FeatureManagerError({
+                code: ERROR_CODES.invalidArguments,
+                message: 'Choose an enabled model from Agent Center settings.',
+              })
+            sendJson({
+              response,
+              status: 200,
+              body: await runner.sendFeature({
+                featureId,
+                agentId,
+                message: parsed.data.message,
+                attachments: parsed.data.attachments,
+                model: model?.id,
+              }),
+            })
             return
           }
         }
-        const featureAgent = url.pathname.match(/^\/api\/features\/([a-z0-9-]+)\/agent(\/messages)?$/)
+        const featureAgent = url.pathname.match(
+          /^\/api\/features\/([a-z0-9-]+)\/agent(\/messages)?$/,
+        )
         if (featureAgent && request.method === 'GET' && !featureAgent[2]) {
-          sendJson({ response, status: 200, body: await runner.inspectFeature({ featureId: featureAgent[1] }) })
+          sendJson({
+            response,
+            status: 200,
+            body: await runner.inspectFeature({ featureId: featureAgent[1] }),
+          })
           return
         }
-        const agentRun = url.pathname.match(/^\/api\/features\/([a-z0-9-]+)\/agents\/([a-f0-9-]{36})(\/messages)?$/)
+        const agentRun = url.pathname.match(
+          /^\/api\/features\/([a-z0-9-]+)\/agents\/([a-f0-9-]{36})(\/messages)?$/,
+        )
         if (agentRun && request.method === 'GET' && !agentRun[3]) {
-          const result = await runner.inspect({ featureId: agentRun[1], runId: agentRun[2] })
+          const result = await runner.inspect({
+            featureId: agentRun[1],
+            runId: agentRun[2],
+          })
           sendJson({ response, status: 200, body: result })
           return
         }
-        const agentModel = url.pathname.match(/^\/api\/features\/([a-z0-9-]+)\/agent\/model$/)
+        const agentModel = url.pathname.match(
+          /^\/api\/features\/([a-z0-9-]+)\/agent\/model$/,
+        )
         if (agentModel && request.method === 'POST') {
-          const parsed = z.object({ model: z.string().min(1).max(80) }).strict().safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Choose an enabled model from Agent Center settings.' })
-          const model = await resolveAgentModelConfig({ root: props.root, id: parsed.data.model }).catch(() => undefined)
-          if (!model || model.id !== parsed.data.model) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Choose an enabled model from Agent Center settings.' })
-          try { sendJson({ response, status: 200, body: await runner.setModel({ featureId: agentModel[1], modelId: model.id }) }) }
-          catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not change the model.' }) }
+          const parsed = z
+            .object({ model: z.string().min(1).max(80) })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose an enabled model from Agent Center settings.',
+            })
+          const model = await resolveAgentModelConfig({
+            root: props.root,
+            id: parsed.data.model,
+          }).catch(() => undefined)
+          if (!model || model.id !== parsed.data.model)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose an enabled model from Agent Center settings.',
+            })
+          try {
+            sendJson({
+              response,
+              status: 200,
+              body: await runner.setModel({
+                featureId: agentModel[1],
+                modelId: model.id,
+              }),
+            })
+          } catch (error) {
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error ? error.message : 'Could not change the model.',
+            })
+          }
           return
         }
-        if (request.method === 'POST' && ((agentRun && agentRun[3]) || (featureAgent && featureAgent[2]))) {
-          const parsed = z.object({ message: z.string().trim().max(12000), attachments: z.array(z.object({ name: z.string().min(1).max(255), data: z.string().max(6_000_000) }).strict()).max(5).optional(), model: z.string().min(1).max(80).optional() }).strict().safeParse(await readBody({ request, maxBytes: 6_100_000 }))
-          if (!parsed.success || (!parsed.data.message && !parsed.data.attachments?.length)) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Provide a message or up to five attachments within the size limit.' })
-          const model = parsed.data.model ? await resolveAgentModelConfig({ root: props.root, id: parsed.data.model }).catch(() => undefined) : undefined
-          if (parsed.data.model && (!model || model.id !== parsed.data.model)) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Choose an enabled model from Agent Center settings.' })
-          const result = featureAgent ? await runner.sendFeature({ featureId: featureAgent[1], message: parsed.data.message, attachments: parsed.data.attachments, model: model?.id }) : await runner.send({ featureId: agentRun![1], runId: agentRun![2], message: parsed.data.message, attachments: parsed.data.attachments })
+        if (
+          request.method === 'POST' &&
+          ((agentRun && agentRun[3]) || (featureAgent && featureAgent[2]))
+        ) {
+          const parsed = z
+            .object({
+              message: z.string().trim().max(12000),
+              attachments: z
+                .array(
+                  z
+                    .object({
+                      name: z.string().min(1).max(255),
+                      data: z.string().max(6_000_000),
+                    })
+                    .strict(),
+                )
+                .max(5)
+                .optional(),
+              model: z.string().min(1).max(80).optional(),
+            })
+            .strict()
+            .safeParse(await readBody({ request, maxBytes: 6_100_000 }))
+          if (
+            !parsed.success ||
+            (!parsed.data.message && !parsed.data.attachments?.length)
+          )
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                'Provide a message or up to five attachments within the size limit.',
+            })
+          const model = parsed.data.model
+            ? await resolveAgentModelConfig({
+                root: props.root,
+                id: parsed.data.model,
+              }).catch(() => undefined)
+            : undefined
+          if (parsed.data.model && (!model || model.id !== parsed.data.model))
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose an enabled model from Agent Center settings.',
+            })
+          const result = featureAgent
+            ? await runner.sendFeature({
+                featureId: featureAgent[1],
+                message: parsed.data.message,
+                attachments: parsed.data.attachments,
+                model: model?.id,
+              })
+            : await runner.send({
+                featureId: agentRun![1],
+                runId: agentRun![2],
+                message: parsed.data.message,
+                attachments: parsed.data.attachments,
+              })
           sendJson({ response, status: 200, body: result })
           return
         }
 
         if (url.pathname === '/api/workspace/settings' && request.method === 'GET') {
-          sendJson({ response, status: 200, body: await readWorkspaceSettings({ root: props.root }) })
+          sendJson({
+            response,
+            status: 200,
+            body: await readWorkspaceSettings({ root: props.root }),
+          })
           return
         }
         if (url.pathname === '/api/workspace/settings' && request.method === 'POST') {
-          const parsed = z.object({ agentWorktrees: z.boolean() }).strict().safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Choose whether agents use worktrees.' })
-          sendJson({ response, status: 200, body: await writeWorkspaceSettings({ root: props.root, agentWorktrees: parsed.data.agentWorktrees }) })
+          const parsed = z
+            .object({ agentWorktrees: z.boolean() })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose whether agents use worktrees.',
+            })
+          sendJson({
+            response,
+            status: 200,
+            body: await writeWorkspaceSettings({
+              root: props.root,
+              agentWorktrees: parsed.data.agentWorktrees,
+            }),
+          })
           return
         }
         if (url.pathname === '/api/project/workspaces' && request.method === 'GET') {
-          sendJson({ response, status: 200, body: await listProjectWorkspaces({ root: props.root }) })
+          sendJson({
+            response,
+            status: 200,
+            body: await listProjectWorkspaces({ root: props.root }),
+          })
           return
         }
 
@@ -1404,10 +3073,13 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
               if (!model) {
                 throw new FeatureManagerError({
                   code: ERROR_CODES.invalidArguments,
-                  message: 'Enable at least one AI model in Agent Center settings before planning.',
+                  message:
+                    'Enable at least one AI model in Agent Center settings before planning.',
                 })
               }
-              const efforts = model.efforts?.length ? model.efforts : ['low', 'medium', 'high']
+              const efforts = model.efforts?.length
+                ? model.efforts
+                : ['low', 'medium', 'high']
               const effort =
                 parsed.data.effort && efforts.includes(parsed.data.effort)
                   ? parsed.data.effort
@@ -1435,7 +3107,9 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
                 message: planningPrompt({
                   featureId: created.featureId,
                   title: created.feature.title,
-                  ...(parsed.data.description ? { description: parsed.data.description } : {}),
+                  ...(parsed.data.description
+                    ? { description: parsed.data.description }
+                    : {}),
                   ...(parsed.data.brief ? { brief: parsed.data.brief } : {}),
                 }),
               })
@@ -1448,7 +3122,10 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
             } catch (error) {
               planning = {
                 started: false,
-                error: error instanceof Error ? error.message : 'The planning agent did not start.',
+                error:
+                  error instanceof Error
+                    ? error.message
+                    : 'The planning agent did not start.',
               }
             }
           }
@@ -1469,117 +3146,324 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           return
         }
 
-        const archiveRoute = url.pathname.match(/^\/api\/features\/([a-z0-9-]+)\/(archive|unarchive)$/)
+        const archiveRoute = url.pathname.match(
+          /^\/api\/features\/([a-z0-9-]+)\/(archive|unarchive)$/,
+        )
         if (archiveRoute && request.method === 'POST') {
           const body = await readBody({ request })
-          const parsed = z.object({ by: z.string().trim().min(1).max(120), reason: z.string().trim().min(1).max(500) }).strict().safeParse(body)
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Archiving needs a human name and a reason.' })
-          const result = archiveRoute[2] === 'archive'
-            ? await archiveFeature({ root: props.root, featureId: archiveRoute[1]!, by: parsed.data.by, reason: parsed.data.reason })
-            : await unarchiveFeature({ root: props.root, featureId: archiveRoute[1]!, by: parsed.data.by, reason: parsed.data.reason })
-          sendJson({ response, status: 200, body: { featureId: archiveRoute[1], status: result.status, revision: result.state.revision } })
+          const parsed = z
+            .object({
+              by: z.string().trim().min(1).max(120),
+              reason: z.string().trim().min(1).max(500),
+            })
+            .strict()
+            .safeParse(body)
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Archiving needs a human name and a reason.',
+            })
+          const result =
+            archiveRoute[2] === 'archive'
+              ? await archiveFeature({
+                  root: props.root,
+                  featureId: archiveRoute[1]!,
+                  by: parsed.data.by,
+                  reason: parsed.data.reason,
+                })
+              : await unarchiveFeature({
+                  root: props.root,
+                  featureId: archiveRoute[1]!,
+                  by: parsed.data.by,
+                  reason: parsed.data.reason,
+                })
+          sendJson({
+            response,
+            status: 200,
+            body: {
+              featureId: archiveRoute[1],
+              status: result.status,
+              revision: result.state.revision,
+            },
+          })
           return
         }
         if (url.pathname === '/api/features' && request.method === 'GET') {
-          const result = await listFeatures({ root: props.root, includeArchived: url.searchParams.get('includeArchived') === 'true' })
+          const result = await listFeatures({
+            root: props.root,
+            includeArchived: url.searchParams.get('includeArchived') === 'true',
+          })
           sendJson({ response, status: 200, body: result })
           return
         }
 
         if (url.pathname === '/api/composer/files' && request.method === 'GET') {
-          sendJson({ response, status: 200, body: { files: await listComposerFiles({ root: props.root, query: url.searchParams.get('q') ?? '' }) } })
+          sendJson({
+            response,
+            status: 200,
+            body: {
+              files: await listComposerFiles({
+                root: props.root,
+                query: url.searchParams.get('q') ?? '',
+              }),
+            },
+          })
           return
         }
         if (url.pathname === '/api/composer/skills' && request.method === 'GET') {
-          sendJson({ response, status: 200, body: { skills: await listComposerSkills({ root: props.root }) } })
+          sendJson({
+            response,
+            status: 200,
+            body: { skills: await listComposerSkills({ root: props.root }) },
+          })
           return
         }
-        const stopAgentRoute = url.pathname.match(/^\/api\/features\/([a-z0-9-]+)\/chat-agents\/(agent-[a-z0-9-]+)\/stop$/)
+        const stopAgentRoute = url.pathname.match(
+          /^\/api\/features\/([a-z0-9-]+)\/chat-agents\/(agent-[a-z0-9-]+)\/stop$/,
+        )
         if (stopAgentRoute && request.method === 'POST') {
-          try { await runner.stopAgent({ featureId: stopAgentRoute[1], agentId: stopAgentRoute[2] }) }
-          catch (error) { throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: error instanceof Error ? error.message : 'Could not stop the agent.' }) }
-          sendJson({ response, status: 200, body: await runner.inspectFeature({ featureId: stopAgentRoute[1], agentId: stopAgentRoute[2] }) })
+          try {
+            await runner.stopAgent({
+              featureId: stopAgentRoute[1],
+              agentId: stopAgentRoute[2],
+            })
+          } catch (error) {
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error ? error.message : 'Could not stop the agent.',
+            })
+          }
+          sendJson({
+            response,
+            status: 200,
+            body: await runner.inspectFeature({
+              featureId: stopAgentRoute[1],
+              agentId: stopAgentRoute[2],
+            }),
+          })
           return
         }
-        const agentImageRoute = url.pathname.match(/^\/api\/features\/([a-z0-9-]+)\/chat-agents\/(agent-[a-z0-9-]+)\/image$/)
+        const agentImageRoute = url.pathname.match(
+          /^\/api\/features\/([a-z0-9-]+)\/chat-agents\/(agent-[a-z0-9-]+)\/image$/,
+        )
         if (agentImageRoute && request.method === 'GET') {
           const [, imageFeatureId, imageAgentId] = agentImageRoute
           const requestedPath = url.searchParams.get('path') ?? ''
-          if (!requestedPath) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Missing image path.' })
-          const imageTypes: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.avif': 'image/avif', '.bmp': 'image/bmp' }
-          const agents = await listFeatureAgents({ root: props.root, featureId: imageFeatureId })
+          if (!requestedPath)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Missing image path.',
+            })
+          const imageTypes: Record<string, string> = {
+            '.png': 'image/png',
+            '.jpg': 'image/jpeg',
+            '.jpeg': 'image/jpeg',
+            '.gif': 'image/gif',
+            '.webp': 'image/webp',
+            '.svg': 'image/svg+xml',
+            '.avif': 'image/avif',
+            '.bmp': 'image/bmp',
+          }
+          const agents = await listFeatureAgents({
+            root: props.root,
+            featureId: imageFeatureId,
+          })
           const agent = agents.agents.find((candidate) => candidate.id === imageAgentId)
-          if (!agent) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'The selected agent no longer exists.' })
-          const worktree = agent.worktreeBranch ? await ensureAgentWorktree({ root: props.root, featureId: imageFeatureId, agentId: imageAgentId, branch: agent.worktreeBranch }) : null
-          const bases = [worktree?.isolated ? worktree.path : null, props.root].filter((base): base is string => Boolean(base))
+          if (!agent)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'The selected agent no longer exists.',
+            })
+          const worktree = agent.worktreeBranch
+            ? await ensureAgentWorktree({
+                root: props.root,
+                featureId: imageFeatureId,
+                agentId: imageAgentId,
+                branch: agent.worktreeBranch,
+              })
+            : null
+          const bases = [worktree?.isolated ? worktree.path : null, props.root].filter(
+            (base): base is string => Boolean(base),
+          )
           for (const base of bases) {
-            const resolved = isAbsolute(requestedPath) ? requestedPath : join(base, requestedPath)
+            const resolved = isAbsolute(requestedPath)
+              ? requestedPath
+              : join(base, requestedPath)
             const relativePath = relative(base, resolved)
-            if (!relativePath || relativePath.startsWith('..') || isAbsolute(relativePath)) continue
+            if (
+              !relativePath ||
+              relativePath.startsWith('..') ||
+              isAbsolute(relativePath)
+            )
+              continue
             const contentType = imageTypes[extname(resolved).toLowerCase()]
             if (!contentType) continue
             const info = await stat(resolved).catch(() => null)
             if (!info?.isFile()) continue
-            response.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': 'no-store' })
+            response.writeHead(200, {
+              'Content-Type': contentType,
+              'Cache-Control': 'no-store',
+            })
             createReadStream(resolved).pipe(response)
             return
           }
-          throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Image not found in this agent workspace.' })
+          throw new FeatureManagerError({
+            code: ERROR_CODES.invalidArguments,
+            message: 'Image not found in this agent workspace.',
+          })
         }
-        const attachmentRoute = url.pathname.match(/^\/api\/features\/([a-z0-9-]+)\/attachments$/)
+        const attachmentRoute = url.pathname.match(
+          /^\/api\/features\/([a-z0-9-]+)\/attachments$/,
+        )
         if (attachmentRoute && request.method === 'GET') {
           const featureId = attachmentRoute[1]
           const name = basename(url.searchParams.get('name') ?? '')
-          if (!name) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Missing attachment name.' })
-          const parent = join(props.root, 'features', featureId, '.feature-manager', 'attachments')
+          if (!name)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Missing attachment name.',
+            })
+          const parent = join(
+            props.root,
+            'features',
+            featureId,
+            '.feature-manager',
+            'attachments',
+          )
           const ref = url.searchParams.get('ref')
           let found: { path: string; mtimeMs: number } | null = null
           if (ref) {
-            if (!/^message-[A-Za-z0-9]+\/\d+-[A-Za-z0-9._-]+$/.test(ref)) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Invalid attachment reference.' })
+            if (!/^message-[A-Za-z0-9]+\/\d+-[A-Za-z0-9._-]+$/.test(ref))
+              throw new FeatureManagerError({
+                code: ERROR_CODES.invalidArguments,
+                message: 'Invalid attachment reference.',
+              })
             const target = join(parent, ref)
             const realParent = await realpath(parent).catch(() => '')
             const realTarget = await realpath(target).catch(() => '')
             const within = relative(realParent, realTarget)
-            const info = realParent && realTarget && within && !within.startsWith('..') && !isAbsolute(within) ? await stat(realTarget).catch(() => null) : null
+            const info =
+              realParent &&
+              realTarget &&
+              within &&
+              !within.startsWith('..') &&
+              !isAbsolute(within)
+                ? await stat(realTarget).catch(() => null)
+                : null
             if (info?.isFile()) found = { path: realTarget, mtimeMs: info.mtimeMs }
           }
-          const dirs = ref ? [] : await readdir(parent, { withFileTypes: true }).catch(() => [])
+          const dirs = ref
+            ? []
+            : await readdir(parent, { withFileTypes: true }).catch(() => [])
           for (const dir of dirs) {
             if (!dir.isDirectory()) continue
-            const files = await readdir(join(parent, dir.name), { withFileTypes: true }).catch(() => [])
+            const files = await readdir(join(parent, dir.name), {
+              withFileTypes: true,
+            }).catch(() => [])
             for (const file of files) {
-              if (!file.isFile() || (file.name !== name && !file.name.endsWith(`-${name}`))) continue
+              if (
+                !file.isFile() ||
+                (file.name !== name && !file.name.endsWith(`-${name}`))
+              )
+                continue
               const path = join(parent, dir.name, file.name)
               const info = await stat(path).catch(() => null)
-              if (info?.isFile() && (!found || info.mtimeMs > found.mtimeMs)) found = { path, mtimeMs: info.mtimeMs }
+              if (info?.isFile() && (!found || info.mtimeMs > found.mtimeMs))
+                found = { path, mtimeMs: info.mtimeMs }
             }
           }
-          if (!found) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Attachment not found.' })
-          const types: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.avif': 'image/avif', '.bmp': 'image/bmp' }
-          response.writeHead(200, { 'Content-Type': types[extname(found.path).toLowerCase()] ?? 'application/octet-stream', 'Cache-Control': 'no-store', 'Content-Disposition': `inline; filename="${name.replace(/"/g, '')}"` })
+          if (!found)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Attachment not found.',
+            })
+          const types: Record<string, string> = {
+            '.png': 'image/png',
+            '.jpg': 'image/jpeg',
+            '.jpeg': 'image/jpeg',
+            '.gif': 'image/gif',
+            '.webp': 'image/webp',
+            '.svg': 'image/svg+xml',
+            '.avif': 'image/avif',
+            '.bmp': 'image/bmp',
+          }
+          response.writeHead(200, {
+            'Content-Type':
+              types[extname(found.path).toLowerCase()] ?? 'application/octet-stream',
+            'Cache-Control': 'no-store',
+            'Content-Disposition': `inline; filename="${name.replace(/"/g, '')}"`,
+          })
           createReadStream(found.path).pipe(response)
           return
         }
-        const agentSourceControl = url.pathname.match(/^\/api\/features\/([a-z0-9-]+)\/chat-agents\/(agent-[a-z0-9-]+)\/source-control\/(status|diff|generate-message|commit|push|branches|branch|discard)$/)
+        const agentSourceControl = url.pathname.match(
+          /^\/api\/features\/([a-z0-9-]+)\/chat-agents\/(agent-[a-z0-9-]+)\/source-control\/(status|diff|generate-message|commit|push|branches|branch|discard)$/,
+        )
         if (agentSourceControl) {
           const [, sourceFeatureId, sourceAgentId, sourceAction] = agentSourceControl
-          const agents = await listFeatureAgents({ root: props.root, featureId: sourceFeatureId })
+          const agents = await listFeatureAgents({
+            root: props.root,
+            featureId: sourceFeatureId,
+          })
           const agent = agents.agents.find((candidate) => candidate.id === sourceAgentId)
-          if (!agent) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'The selected agent no longer exists.' })
-          const worktree = agent.worktreeBranch ? await ensureAgentWorktree({ root: props.root, featureId: sourceFeatureId, agentId: sourceAgentId, branch: agent.worktreeBranch }) : null
-          await handleSourceControl({ action: sourceAction, root: worktree?.isolated ? worktree.path : props.root, settingsRoot: props.root, request, response, url })
+          if (!agent)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'The selected agent no longer exists.',
+            })
+          const worktree = agent.worktreeBranch
+            ? await ensureAgentWorktree({
+                root: props.root,
+                featureId: sourceFeatureId,
+                agentId: sourceAgentId,
+                branch: agent.worktreeBranch,
+              })
+            : null
+          await handleSourceControl({
+            action: sourceAction,
+            root: worktree?.isolated ? worktree.path : props.root,
+            settingsRoot: props.root,
+            request,
+            response,
+            url,
+          })
           return
         }
-        const globalSourceControl = url.pathname.match(/^\/api\/source-control\/(status|diff|generate-message|commit|push|branches|branch|discard)$/)
+        const globalSourceControl = url.pathname.match(
+          /^\/api\/source-control\/(status|diff|generate-message|commit|push|branches|branch|discard)$/,
+        )
         if (globalSourceControl) {
-          await handleSourceControl({ action: globalSourceControl[1], root: props.root, settingsRoot: props.root, request, response, url })
+          await handleSourceControl({
+            action: globalSourceControl[1],
+            root: props.root,
+            settingsRoot: props.root,
+            request,
+            response,
+            url,
+          })
           return
         }
         const featurePinMatch = url.pathname.match(/^\/api\/features\/([a-z0-9-]+)\/pin$/)
         if (featurePinMatch && request.method === 'POST') {
-          const parsed = z.object({ pinned: z.boolean() }).strict().safeParse(await readBody({ request }))
-          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Provide pinned: true or false.' })
-          sendJson({ response, status: 200, body: await setFeaturePinned({ root: props.root, featureId: featurePinMatch[1], pinned: parsed.data.pinned }) })
+          const parsed = z
+            .object({ pinned: z.boolean() })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Provide pinned: true or false.',
+            })
+          sendJson({
+            response,
+            status: 200,
+            body: await setFeaturePinned({
+              root: props.root,
+              featureId: featurePinMatch[1],
+              pinned: parsed.data.pinned,
+            }),
+          })
           return
         }
 
@@ -1589,7 +3473,8 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           if (!parsed.success || parsed.data.featureId !== featureMatch[1]) {
             throw new FeatureManagerError({
               code: ERROR_CODES.invalidArguments,
-              message: 'Removing a feature requires confirm: true and the matching featureId.',
+              message:
+                'Removing a feature requires confirm: true and the matching featureId.',
             })
           }
           const removed = await removeFeature({
@@ -1609,7 +3494,9 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           return
         }
 
-        const planDiffMatch = url.pathname.match(/^\/api\/features\/([a-z0-9-]+)\/plan-diff$/)
+        const planDiffMatch = url.pathname.match(
+          /^\/api\/features\/([a-z0-9-]+)\/plan-diff$/,
+        )
         if (planDiffMatch && request.method === 'GET') {
           const bundle = await loadFeatureBundle({
             root: props.root,
@@ -1635,7 +3522,9 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           return
         }
 
-        const historyMatch = url.pathname.match(/^\/api\/features\/([a-z0-9-]+)\/history$/)
+        const historyMatch = url.pathname.match(
+          /^\/api\/features\/([a-z0-9-]+)\/history$/,
+        )
         if (historyMatch && request.method === 'GET') {
           const bundle = await loadFeatureBundle({
             root: props.root,
@@ -1696,7 +3585,9 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           return
         }
 
-        const planApprovalMatch = url.pathname.match(/^\/api\/features\/([a-z0-9-]+)\/approve$/)
+        const planApprovalMatch = url.pathname.match(
+          /^\/api\/features\/([a-z0-9-]+)\/approve$/,
+        )
         if (planApprovalMatch && request.method === 'POST') {
           const parsed = planApprovalBodySchema.safeParse(await readBody({ request }))
           if (!parsed.success) {
@@ -1822,7 +3713,8 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           if (!parsed.success) {
             throw new FeatureManagerError({
               code: ERROR_CODES.invalidArguments,
-              message: 'Section approval requires confirmHuman: true and an approver name.',
+              message:
+                'Section approval requires confirmHuman: true and an approver name.',
             })
           }
           const bundle = await loadFeatureBundle({
@@ -1840,7 +3732,9 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
               ? String(parsed.data.approvedBy)
               : undefined
           const note =
-            action === 'approve' && 'note' in parsed.data ? String(parsed.data.note) : undefined
+            action === 'approve' && 'note' in parsed.data
+              ? String(parsed.data.note)
+              : undefined
           const mutated = await mutateFeatureState({
             featureId: bundle.feature.id,
             stateFile: bundle.stateFile,
@@ -1894,16 +3788,26 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
               message: 'Rubric revocation requires confirmHuman: true.',
             })
           }
-          const bundle = await loadFeatureBundle({ root: props.root, featureId: rubricRevokeMatch[1] })
+          const bundle = await loadFeatureBundle({
+            root: props.root,
+            featureId: rubricRevokeMatch[1],
+          })
           const mutated = await mutateFeatureState({
             featureId: bundle.feature.id,
             stateFile: bundle.stateFile,
             mutate: (state) => {
-              const result = revokeCurrentRubricApprovals({ feature: bundle.feature, state })
+              const result = revokeCurrentRubricApprovals({
+                feature: bundle.feature,
+                state,
+              })
               return { state: result.state, result: result.revoked }
             },
           })
-          sendJson({ response, status: 200, body: { revoked: mutated.result, revision: mutated.state.revision } })
+          sendJson({
+            response,
+            status: 200,
+            body: { revoked: mutated.result, revision: mutated.state.revision },
+          })
           return
         }
 
@@ -1915,7 +3819,8 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           if (!parsed.success) {
             throw new FeatureManagerError({
               code: ERROR_CODES.invalidArguments,
-              message: 'Rubric approval requires confirmHuman: true and an approver name.',
+              message:
+                'Rubric approval requires confirmHuman: true and an approver name.',
             })
           }
           const bundle = await loadFeatureBundle({
@@ -1949,7 +3854,6 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           return
         }
 
-
         const renameMatch = url.pathname.match(/^\/api\/features\/([a-z0-9-]+)\/title$/)
         if (renameMatch && request.method === 'POST') {
           const parsed = renameFeatureBodySchema.safeParse(await readBody({ request }))
@@ -1973,7 +3877,9 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
         )
         if (decisionDraftCreateMatch && request.method === 'POST') {
           const rawBody = await readBody({ request })
-          const body = (typeof rawBody === 'object' && rawBody !== null ? rawBody : {}) as Record<string, unknown>
+          const body = (
+            typeof rawBody === 'object' && rawBody !== null ? rawBody : {}
+          ) as Record<string, unknown>
           const authoredBy =
             typeof body.authoredBy === 'string' && body.authoredBy.trim()
               ? body.authoredBy.trim()
@@ -2032,11 +3938,14 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           const draftId = decisionDraftActionMatch[2]
           const action = decisionDraftActionMatch[3]
           if (action === 'accept') {
-            const parsed = decisionDraftAcceptBodySchema.safeParse(await readBody({ request }))
+            const parsed = decisionDraftAcceptBodySchema.safeParse(
+              await readBody({ request }),
+            )
             if (!parsed.success) {
               throw new FeatureManagerError({
                 code: ERROR_CODES.invalidArguments,
-                message: 'Accepting a draft requires confirmHuman: true and an acceptor name.',
+                message:
+                  'Accepting a draft requires confirmHuman: true and an acceptor name.',
               })
             }
             const result = await acceptDecisionDraft({
@@ -2050,11 +3959,14 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
             sendJson({ response, status: 200, body: result })
             return
           }
-          const parsed = decisionDraftRejectBodySchema.safeParse(await readBody({ request }))
+          const parsed = decisionDraftRejectBodySchema.safeParse(
+            await readBody({ request }),
+          )
           if (!parsed.success) {
             throw new FeatureManagerError({
               code: ERROR_CODES.invalidArguments,
-              message: 'Rejecting a draft requires confirmHuman: true and a reviewer name.',
+              message:
+                'Rejecting a draft requires confirmHuman: true and a reviewer name.',
             })
           }
           const bundle = await loadFeatureBundle({ root: props.root, featureId })
@@ -2112,7 +4024,9 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
               changedSections,
               approvedBy: approval.currentApproval?.approvedBy ?? null,
               approvedAt: approval.currentApproval?.approvedAt ?? null,
-              openDrafts: bundle.state.decisions.drafts.filter((draft) => draft.status === 'draft').length,
+              openDrafts: bundle.state.decisions.drafts.filter(
+                (draft) => draft.status === 'draft',
+              ).length,
             },
           })
           return
@@ -2126,7 +4040,8 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           if (!parsed.success) {
             throw new FeatureManagerError({
               code: ERROR_CODES.invalidArguments,
-              message: 'Decision approval requires confirmHuman: true and an approver name.',
+              message:
+                'Decision approval requires confirmHuman: true and an approver name.',
             })
           }
           const bundle = await loadFeatureBundle({
@@ -2176,17 +4091,32 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
       attach(server.middlewares)
       server.watcher.add(join(props.root, 'features'))
       const onChange = (path: string): void => {
-        if (path.includes('/features/') || path.includes('\\features\\')) scheduleBroadcast(path)
+        if (path.includes('/features/') || path.includes('\\features\\'))
+          scheduleBroadcast(path)
       }
       server.watcher.on('all', (_event, path) => onChange(path))
-      server.httpServer?.on('close', () => { closeWatcher(); previews.close(); runner.close(); conversationRunner.close() })
+      server.httpServer?.on('close', () => {
+        closeWatcher()
+        previews.close()
+        runner.close()
+        conversationRunner.close()
+      })
     },
     configurePreviewServer(server) {
       attach(server.middlewares)
-      watcher = watch(join(props.root, 'features'), { recursive: true }, (_event, filename) => {
-        if (filename) scheduleBroadcast(filename)
+      watcher = watch(
+        join(props.root, 'features'),
+        { recursive: true },
+        (_event, filename) => {
+          if (filename) scheduleBroadcast(filename)
+        },
+      )
+      server.httpServer?.on('close', () => {
+        closeWatcher()
+        previews.close()
+        runner.close()
+        conversationRunner.close()
       })
-      server.httpServer?.on('close', () => { closeWatcher(); previews.close(); runner.close(); conversationRunner.close() })
     },
   }
 }

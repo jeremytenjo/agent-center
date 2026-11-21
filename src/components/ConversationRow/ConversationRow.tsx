@@ -1,5 +1,13 @@
 import { type ReactNode } from 'react'
-import { CheckIcon, PencilIcon, PinIcon, PinOffIcon, Trash2Icon, Undo2Icon, XIcon } from 'lucide-react'
+import {
+  CheckIcon,
+  PencilIcon,
+  PinIcon,
+  PinOffIcon,
+  Trash2Icon,
+  Undo2Icon,
+  XIcon,
+} from 'lucide-react'
 
 import { cn } from '../../lib/utils'
 
@@ -36,35 +44,130 @@ export function ConversationRow(props: {
   onDiscardDraft?: () => void
   onDelete?: () => void
 }) {
-  return <li>
-    <div className={cn('group flex items-stretch rounded-xl border border-border/70 bg-card/40 transition-colors hover:border-border hover:bg-muted/50', props.settled && 'opacity-60')}>
-      <button
-        type="button"
-        onClick={props.onOpen}
-        aria-label={props.openLabel}
-        className="flex min-w-0 flex-1 flex-col gap-1 px-3 py-2.5 text-left focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
+  return (
+    <li>
+      <div
+        className={cn(
+          'group flex items-stretch rounded-xl border border-border/70 bg-card/40 transition-colors hover:border-border hover:bg-muted/50',
+          props.settled && 'opacity-60',
+        )}
       >
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span className={cn('size-1.5 shrink-0 rounded-full', statusDot[props.status], props.status === 'working' && 'animate-pulse')} aria-hidden="true" />
-          <span className="truncate text-sm font-medium text-foreground">{props.title}</span>
-          {props.pinned ? <PinIcon aria-label="Pinned" className="size-3 shrink-0 text-muted-foreground" /> : null}
-          {props.unread ? <span className="ml-auto size-1.5 shrink-0 rounded-full bg-primary" title="Unread" /> : null}
-        </span>
-        {props.detail ? <span className="truncate text-xs text-muted-foreground">{props.detail}</span> : null}
-        {props.meta ? <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">{props.meta}</span> : null}
-        {props.error ? <span className="truncate text-xs text-destructive">{props.error}</span> : null}
-        {props.messageMatch ? <span className="line-clamp-2 text-xs text-muted-foreground">“{props.messageMatch}”</span>
-          : props.draft ? <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground"><PencilIcon aria-hidden="true" className="size-3 shrink-0" /><span className="truncate">Draft: {props.draft.replace(/\s+/g, ' ').slice(0, 80)}</span></span>
-            : null}
-      </button>
-      <div className="flex shrink-0 flex-row items-center justify-center gap-0.5 px-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
-        {props.settled ? null : <>
-          {props.onTogglePin ? <button type="button" aria-label={props.pinned ? 'Unpin conversation' : 'Pin conversation'} title={props.pinned ? 'Unpin conversation' : 'Pin conversation'} className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={props.onTogglePin}>{props.pinned ? <PinOffIcon className="size-3" /> : <PinIcon className="size-3" />}</button> : null}
-        </>}
-        {props.onToggleSettled ? <button type="button" aria-label={props.settled ? 'Un-settle conversation' : 'Settle conversation'} title={props.settled ? 'Un-settle conversation' : 'Settle conversation'} className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={props.onToggleSettled}>{props.settled ? <Undo2Icon className="size-3" /> : <CheckIcon className="size-3" />}</button> : null}
-        {props.draft && props.onDiscardDraft ? <button type="button" aria-label="Discard draft" title="Discard draft" className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={props.onDiscardDraft}><XIcon className="size-3" /></button> : null}
-        {props.onDelete ? <button type="button" aria-label="Delete conversation" title="Delete conversation" className="rounded-md p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={props.onDelete}><Trash2Icon className="size-3" /></button> : null}
+        <button
+          type='button'
+          onClick={props.onOpen}
+          aria-label={props.openLabel}
+          className='flex min-w-0 flex-1 flex-col gap-1 px-3 py-2.5 text-left focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none'
+        >
+          <span className='flex min-w-0 items-center gap-1.5'>
+            <span
+              className={cn(
+                'size-1.5 shrink-0 rounded-full',
+                statusDot[props.status],
+                props.status === 'working' && 'animate-pulse',
+              )}
+              aria-hidden='true'
+            />
+            <span className='truncate text-sm font-medium text-foreground'>
+              {props.title}
+            </span>
+            {props.pinned ? (
+              <PinIcon
+                aria-label='Pinned'
+                className='size-3 shrink-0 text-muted-foreground'
+              />
+            ) : null}
+            {props.unread ? (
+              <span
+                className='ml-auto size-1.5 shrink-0 rounded-full bg-primary'
+                title='Unread'
+              />
+            ) : null}
+          </span>
+          {props.detail ? (
+            <span className='truncate text-xs text-muted-foreground'>{props.detail}</span>
+          ) : null}
+          {props.meta ? (
+            <span className='flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground'>
+              {props.meta}
+            </span>
+          ) : null}
+          {props.error ? (
+            <span className='truncate text-xs text-destructive'>{props.error}</span>
+          ) : null}
+          {props.messageMatch ? (
+            <span className='line-clamp-2 text-xs text-muted-foreground'>
+              “{props.messageMatch}”
+            </span>
+          ) : props.draft ? (
+            <span className='flex min-w-0 items-center gap-1 text-xs text-muted-foreground'>
+              <PencilIcon aria-hidden='true' className='size-3 shrink-0' />
+              <span className='truncate'>
+                Draft: {props.draft.replace(/\s+/g, ' ').slice(0, 80)}
+              </span>
+            </span>
+          ) : null}
+        </button>
+        <div className='flex shrink-0 flex-row items-center justify-center gap-0.5 px-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100'>
+          {props.settled ? null : (
+            <>
+              {props.onTogglePin ? (
+                <button
+                  type='button'
+                  aria-label={props.pinned ? 'Unpin conversation' : 'Pin conversation'}
+                  title={props.pinned ? 'Unpin conversation' : 'Pin conversation'}
+                  className='rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground'
+                  onClick={props.onTogglePin}
+                >
+                  {props.pinned ? (
+                    <PinOffIcon className='size-3' />
+                  ) : (
+                    <PinIcon className='size-3' />
+                  )}
+                </button>
+              ) : null}
+            </>
+          )}
+          {props.onToggleSettled ? (
+            <button
+              type='button'
+              aria-label={
+                props.settled ? 'Un-settle conversation' : 'Settle conversation'
+              }
+              title={props.settled ? 'Un-settle conversation' : 'Settle conversation'}
+              className='rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground'
+              onClick={props.onToggleSettled}
+            >
+              {props.settled ? (
+                <Undo2Icon className='size-3' />
+              ) : (
+                <CheckIcon className='size-3' />
+              )}
+            </button>
+          ) : null}
+          {props.draft && props.onDiscardDraft ? (
+            <button
+              type='button'
+              aria-label='Discard draft'
+              title='Discard draft'
+              className='rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground'
+              onClick={props.onDiscardDraft}
+            >
+              <XIcon className='size-3' />
+            </button>
+          ) : null}
+          {props.onDelete ? (
+            <button
+              type='button'
+              aria-label='Delete conversation'
+              title='Delete conversation'
+              className='rounded-md p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive'
+              onClick={props.onDelete}
+            >
+              <Trash2Icon className='size-3' />
+            </button>
+          ) : null}
+        </div>
       </div>
-    </div>
-  </li>
+    </li>
+  )
 }

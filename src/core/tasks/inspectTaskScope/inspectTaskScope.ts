@@ -9,7 +9,10 @@ export type TaskScopeResult = {
   outOfScopeFiles: string[]
 }
 
-function runGit(props: { root: string; args: string[] }): { ok: boolean; stdout: string } {
+function runGit(props: { root: string; args: string[] }): {
+  ok: boolean
+  stdout: string
+} {
   const result = spawnSync('git', ['-C', props.root, ...props.args], { encoding: 'utf8' })
   return {
     ok: !result.error && result.status === 0,
@@ -27,7 +30,10 @@ export function inspectTaskScope(props: {
   baseRevision?: string
   claimChangedFiles?: string[]
 }): TaskScopeResult {
-  const insideWorkTree = runGit({ root: props.root, args: ['rev-parse', '--is-inside-work-tree'] })
+  const insideWorkTree = runGit({
+    root: props.root,
+    args: ['rev-parse', '--is-inside-work-tree'],
+  })
   if (!insideWorkTree.ok || insideWorkTree.stdout !== 'true') {
     return { checked: false, changedFiles: [], outOfScopeFiles: [] }
   }

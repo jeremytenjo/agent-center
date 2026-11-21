@@ -38,7 +38,10 @@ test('CLI/core mutations are visible to subsequent UI reads without a separate c
       detail.detail.tasks.find((task) => task.task.id === 'T-01')?.effectiveStatus,
       'in_progress',
     )
-    assert.equal(detail.detail.tasks.find((task) => task.task.id === 'T-01')?.state.claimedBy, 'codex')
+    assert.equal(
+      detail.detail.tasks.find((task) => task.task.id === 'T-01')?.state.claimedBy,
+      'codex',
+    )
   } finally {
     await fixture.cleanup()
   }
@@ -56,7 +59,11 @@ test('external definition changes invalidate the approved plan version on the ne
 
     const entryFile = join(fixture.root, 'features', fixture.featureId, 'feature.ts')
     const source = await readFile(entryFile, 'utf8')
-    await writeFile(entryFile, source.replace(`"title": "Sample Feature"`, `"title": "Changed Feature"`), 'utf8')
+    await writeFile(
+      entryFile,
+      source.replace(`"title": "Sample Feature"`, `"title": "Changed Feature"`),
+      'utf8',
+    )
 
     const after = await loadFeatureDetail({
       root: fixture.root,
@@ -66,7 +73,9 @@ test('external definition changes invalidate the approved plan version on the ne
     assert.notEqual(after.detail.planVersion, before.detail.planVersion)
     assert.equal(after.detail.summary.approval.approved, false)
     assert.equal(after.detail.summary.approval.stale, true)
-    assert.ok(after.detail.summary.approval.changedSections.includes('Title and description'))
+    assert.ok(
+      after.detail.summary.approval.changedSections.includes('Title and description'),
+    )
     assert.ok(after.detail.validation.errors.some((finding) => finding.code === 'FM226'))
   } finally {
     await fixture.cleanup()

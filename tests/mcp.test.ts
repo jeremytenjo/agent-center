@@ -94,7 +94,9 @@ test('MCP read tools return authoritative data', async () => {
       name: 'feature_get',
       arguments: { featureId: fixture.featureId },
     })
-    const detailBody = body(detail) as { feature: { summary: { id: string }; planVersion: string } }
+    const detailBody = body(detail) as {
+      feature: { summary: { id: string }; planVersion: string }
+    }
     assert.equal(detailBody.feature.summary.id, fixture.featureId)
     assert.equal(detailBody.feature.planVersion, fixture.planVersion)
 
@@ -121,7 +123,9 @@ test('MCP read tools return authoritative data', async () => {
       name: 'task_context',
       arguments: { taskId: 'T-01', featureId: fixture.featureId },
     })
-    const contextBody = body(context) as { context: { task: { id: string }; feature: { problem: string } } }
+    const contextBody = body(context) as {
+      context: { task: { id: string }; feature: { problem: string } }
+    }
     assert.equal(contextBody.context.task.id, 'T-01')
     assert.ok(contextBody.context.feature.problem.length > 0)
   } finally {
@@ -221,7 +225,11 @@ test('MCP records harness metadata and promotes failing runs', async () => {
       },
     })
     const evaluationBody = body(evaluation) as {
-      run: { runId: string; result: string; harness?: { model?: string; toolCallCount?: number } }
+      run: {
+        runId: string
+        result: string
+        harness?: { model?: string; toolCallCount?: number }
+      }
     }
     assert.equal(evaluationBody.run.result, 'fail')
     assert.equal(evaluationBody.run.harness?.model, 'gpt-test')

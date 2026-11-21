@@ -3,7 +3,10 @@ import type { OpenQuestion } from '../../../schemas/discovery.schema'
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
 import type { FeatureState } from '../../../schemas/state.schema'
 import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
-import { applyFeatureEdit, restoreFeatureSource } from '../../features/applyFeatureEdit/applyFeatureEdit'
+import {
+  applyFeatureEdit,
+  restoreFeatureSource,
+} from '../../features/applyFeatureEdit/applyFeatureEdit'
 import { loadFeatureBundle } from '../../features/loadFeatureBundle/loadFeatureBundle'
 import { mutateFeatureState } from '../../repositories/stateRepository/stateRepository'
 import { validatePlan } from '../../validation/validatePlan/validatePlan'

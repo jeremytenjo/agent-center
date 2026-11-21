@@ -14,6 +14,7 @@ Read the repository `AGENTS.md`, `CODING_PRACTICES.md`, and `integrations/agent-
 ## Workflow
 
 1. **Retrieve the approved contract.**
+
    ```bash
    npm run fm -- feature approval <feature-id> --json
    npm run fm -- feature show <feature-id> --json
@@ -21,12 +22,15 @@ Read the repository `AGENTS.md`, `CODING_PRACTICES.md`, and `integrations/agent-
    npm run fm -- eval list <feature-id> --json
    npm run fm -- decision list <feature-id> --json
    ```
+
    Confirm the task was implemented under the current plan version. If the plan changed after implementation, do not verify; return the task for change and re-review against the new approved plan.
 
 2. **Inspect the implemented task.**
+
    ```bash
    npm run fm -- task show <task-id> --feature <feature-id> --json
    ```
+
    Confirm:
    - the task is `implemented` or `in_review`;
    - the claimant/session and implementation history are consistent;
@@ -37,10 +41,12 @@ Read the repository `AGENTS.md`, `CODING_PRACTICES.md`, and `integrations/agent-
    Inspect the actual diff and surrounding code. Do not rely on the implementation agent's summary alone.
 
 3. **Start review.**
+
    ```bash
    npm run fm -- task start-review <task-id> --feature <feature-id> \
      --by "<reviewer>" --session "<review session>" --json
    ```
+
    Use an independent reviewer when requested or available; otherwise the implementer may review under the repository’s standing human authorization. Feature Manager requires `--allow-self-review` for self-verification. See **Self-verification** below. Self-verification never relaxes the evidence gates.
 
 4. **Execute applicable evaluations.** Use the definitions, not ad-hoc checks:
@@ -59,28 +65,34 @@ Read the repository `AGENTS.md`, `CODING_PRACTICES.md`, and `integrations/agent-
    - test command output;
    - the persisted state row or file relevant to the behavior;
    - Figma node references when visual comparison was approved.
-   Keep generated artifacts out of the feature definition directories. Reference them from the evaluation run.
+     Keep generated artifacts out of the feature definition directories. Reference them from the evaluation run.
 
 6. **Record each evaluation run.**
+
    ```bash
    npm run fm -- eval record <feature-id> --input <run.json> --json
    ```
+
    The JSON must include the evaluation id, result, evaluator, findings, evidence, remediation task ids, and optional score or git revision. A passing result is rejected when the evaluation declares required evidence and none is supplied. A passing result is also rejected when the run records error or critical findings.
 
    When the evidence comes from an agent run, include optional `harness` metadata: agent, provider, model, session id, trace id, attempt, tool-call count, retry count, duplicate-tool-call count, latency, context tokens, and stop reason. This makes harness/model quality comparable across runs.
 
    If a run fails, is partial, blocked, or inconclusive, freeze it as a regression case so it can be replayed in CI:
+
    ```bash
    npm run fm -- eval promote <feature-id> <run-id> --by "<reviewer>" \
      --command "<failing command that must pass after the fix>" \
      --title "<short regression title>" --json
    ```
+
    Passing and pending runs are rejected. Each run can produce one case. `npm run test:regressions` runs every case in CI; a case without a command fails the runner.
 
    Record production evaluations separately, and only with observed data:
+
    ```bash
    npm run fm -- production record <feature-id> --input <production-run.json> --json
    ```
+
    If no analytics provider is connected, leave the production evaluation pending or record a manual measurement with supporting evidence. Do not claim an outcome from intuition.
 
 7. **Evaluate rubric criteria.** For every applicable rubric criterion:
@@ -94,19 +106,23 @@ Read the repository `AGENTS.md`, `CODING_PRACTICES.md`, and `integrations/agent-
 8. **Decide the task outcome.**
 
    **Pass:** Verify only after all applicable evaluation runs have passing latest results:
+
    ```bash
    npm run fm -- task verify <task-id> --feature <feature-id> \
      --by "<reviewer>" --model "<reviewer model>" --provider "<provider>" \
      [--allow-self-review] --note "<evidence summary>" --json
    ```
+
    Verification rechecks the changed-file scope. High-risk tasks require at least two applicable evaluations and a reviewer model different from the implementation model, unless self-verification is authorized and the run passes `--allow-self-review`.
    Verification records the reviewer, time, and history. It does not claim that the production outcome was achieved.
 
    **Fail or incomplete:** Return the task for changes:
+
    ```bash
    npm run fm -- task rework <task-id> --feature <feature-id> \
      --by "<reviewer>" --reason "<concrete unmet criterion>" --json
    ```
+
    Record findings and remediation task ids on the evaluation run. Do not silently edit the implementation agent's notes or mark a failed task verified.
 
 9. **Propose remediation through the plan.** If new implementation work is required:
@@ -150,6 +166,7 @@ The repository’s human owner authorizes self-verification by default. Honor an
 ## When the feature has production evaluations
 
 After deployment, measure the defined metrics using the existing analytics integration. Record:
+
 - feature version and deployment or git revision;
 - measurement period;
 - observed metrics and baseline;

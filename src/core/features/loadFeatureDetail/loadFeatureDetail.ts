@@ -4,7 +4,10 @@ import { FeatureManagerError } from '../../errors/FeatureManagerError'
 import { comparePlanToRepository } from '../../repositories/repositoryScanner/comparePlanToRepository/comparePlanToRepository'
 import { scanRepository } from '../../repositories/repositoryScanner/scanRepository/scanRepository'
 import { validateFeature } from '../../validation/validateFeature/validateFeature'
-import { buildFeatureDetail, type FeatureDetailView } from '../../presentation/buildFeatureViews/buildFeatureViews'
+import {
+  buildFeatureDetail,
+  type FeatureDetailView,
+} from '../../presentation/buildFeatureViews/buildFeatureViews'
 import { loadFeatureBundle } from '../loadFeatureBundle/loadFeatureBundle'
 import { inspectMergeGate } from '../mergeGate/mergeGate'
 
@@ -82,7 +85,12 @@ export async function loadFeatureDetail(props: {
     state: bundle.state,
     planVersion: bundle.planVersion,
     validation,
-    merge: inspectMergeGate({ root: props.root, feature: bundle.feature, state: bundle.state, planVersion: bundle.planVersion }),
+    merge: inspectMergeGate({
+      root: props.root,
+      feature: bundle.feature,
+      state: bundle.state,
+      planVersion: bundle.planVersion,
+    }),
   })
   return { detail }
 }

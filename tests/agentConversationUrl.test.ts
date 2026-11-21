@@ -12,7 +12,9 @@ type StubWindow = {
   history: { replaceState: (data: unknown, title: string, url: string) => void }
 }
 
-const installWindow = (props: { hash: string }): { window: StubWindow; replaced: string[] } => {
+const installWindow = (props: {
+  hash: string
+}): { window: StubWindow; replaced: string[] } => {
   const replaced: string[] = []
   const stub: StubWindow = {
     location: { hash: props.hash },
@@ -60,7 +62,10 @@ test('writes the conversation param and preserves the path and other params', ()
   const { window } = installWindow({ hash: '#/agent-center?agentFeature=agent-types' })
   try {
     writeAgentConversationParam({ conversationId: 'conv-9' })
-    assert.equal(window.location.hash, '#/agent-center?agentFeature=agent-types&conversation=conv-9')
+    assert.equal(
+      window.location.hash,
+      '#/agent-center?agentFeature=agent-types&conversation=conv-9',
+    )
   } finally {
     removeWindow()
   }
@@ -77,7 +82,9 @@ test('clears the conversation param without dropping the path', () => {
 })
 
 test('replaces history instead of pushing when asked', () => {
-  const { window, replaced } = installWindow({ hash: '#/agent-center?conversation=conv-1' })
+  const { window, replaced } = installWindow({
+    hash: '#/agent-center?conversation=conv-1',
+  })
   try {
     writeAgentConversationParam({ conversationId: 'conv-2' }, { replace: true })
     assert.equal(replaced.length, 1)
@@ -102,7 +109,10 @@ test('withAgentCenterParams carries the selected conversation into a navigation 
 test('withAgentCenterParams leaves the target untouched without selection state', () => {
   installWindow({ hash: '#/' })
   try {
-    assert.equal(withAgentCenterParams('#/features/agent-types/tasks'), '#/features/agent-types/tasks')
+    assert.equal(
+      withAgentCenterParams('#/features/agent-types/tasks'),
+      '#/features/agent-types/tasks',
+    )
   } finally {
     removeWindow()
   }

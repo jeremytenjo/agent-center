@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { recordEvaluation, recordProductionRun } from '../src/core/evaluation/recordEvaluation/recordEvaluation'
+import {
+  recordEvaluation,
+  recordProductionRun,
+} from '../src/core/evaluation/recordEvaluation/recordEvaluation'
 import { readFeatureState } from '../src/core/repositories/stateRepository/stateRepository'
 import {
   claimTask,
@@ -60,7 +63,8 @@ test('claim, implement, review, evaluate, and verify happen in separate states',
           taskId: 'T-01',
           reviewer: 'review-agent',
         }),
-      (error: unknown) => error instanceof FeatureManagerError && error.code === 'E_MISSING_EVIDENCE',
+      (error: unknown) =>
+        error instanceof FeatureManagerError && error.code === 'E_MISSING_EVIDENCE',
     )
 
     const evaluation = await recordEvaluation({
@@ -98,7 +102,8 @@ test('claim, implement, review, evaluate, and verify happen in separate states',
           taskId: 'T-01',
           reviewer: 'codex',
         }),
-      (error: unknown) => error instanceof FeatureManagerError && error.code === 'E_CONFLICT',
+      (error: unknown) =>
+        error instanceof FeatureManagerError && error.code === 'E_CONFLICT',
     )
 
     const verified = await verifyTask({
@@ -181,7 +186,8 @@ test('a stale expected revision is rejected without claiming', async () => {
           agent: 'codex',
           expectedRevision: 999,
         }),
-      (error: unknown) => error instanceof FeatureManagerError && error.code === 'E_STALE_VERSION',
+      (error: unknown) =>
+        error instanceof FeatureManagerError && error.code === 'E_STALE_VERSION',
     )
     const { state } = await readFeatureState({
       featureId: fixture.featureId,
@@ -197,7 +203,11 @@ test('tasks with unverified dependencies are not ready to claim', async () => {
   const base = baseFeatureInput()
   const feature = baseFeatureInput({
     tasks: [
-      { ...base.tasks![0], id: 'T-01', files: [{ path: 'src/one.ts', operation: 'create' }] },
+      {
+        ...base.tasks![0],
+        id: 'T-01',
+        files: [{ path: 'src/one.ts', operation: 'create' }],
+      },
       {
         ...base.tasks![0],
         id: 'T-02',
@@ -219,7 +229,8 @@ test('tasks with unverified dependencies are not ready to claim', async () => {
           taskId: 'T-02',
           agent: 'codex',
         }),
-      (error: unknown) => error instanceof FeatureManagerError && error.code === 'E_TASK_NOT_READY',
+      (error: unknown) =>
+        error instanceof FeatureManagerError && error.code === 'E_TASK_NOT_READY',
     )
   } finally {
     await fixture.cleanup()
@@ -312,7 +323,8 @@ test('release returns a claim to todo and rejects a different session', async ()
           agent: 'codex',
           session: 'wrong',
         }),
-      (error: unknown) => error instanceof FeatureManagerError && error.code === 'E_CONFLICT',
+      (error: unknown) =>
+        error instanceof FeatureManagerError && error.code === 'E_CONFLICT',
     )
     const released = await releaseTask({
       feature: fixture.feature,
@@ -417,7 +429,8 @@ test('passing evaluations require declared evidence and cannot hide critical fin
           result: 'pass',
           evaluatedBy: 'reviewer',
         }),
-      (error: unknown) => error instanceof FeatureManagerError && error.code === 'E_MISSING_EVIDENCE',
+      (error: unknown) =>
+        error instanceof FeatureManagerError && error.code === 'E_MISSING_EVIDENCE',
     )
     await assert.rejects(
       () =>
@@ -444,7 +457,8 @@ test('passing evaluations require declared evidence and cannot hide critical fin
             },
           ],
         }),
-      (error: unknown) => error instanceof FeatureManagerError && error.code === 'E_VALIDATION_FAILED',
+      (error: unknown) =>
+        error instanceof FeatureManagerError && error.code === 'E_VALIDATION_FAILED',
     )
   } finally {
     await fixture.cleanup()
@@ -473,7 +487,8 @@ test('claims fail when a planned modify or reuse file is missing from the reposi
           agent: 'codex',
           root: fixture.root,
         }),
-      (error: unknown) => error instanceof FeatureManagerError && error.code === 'E_TASK_NOT_READY',
+      (error: unknown) =>
+        error instanceof FeatureManagerError && error.code === 'E_TASK_NOT_READY',
     )
   } finally {
     await fixture.cleanup()
@@ -508,7 +523,10 @@ test('reopen invalidates completed or verified work when the plan changes', asyn
       reason: 'Plan changed after implementation.',
     })
     assert.equal(reopened.taskState.status, 'changes_required')
-    assert.equal(reopened.taskState.changesRequiredReason, 'Plan changed after implementation.')
+    assert.equal(
+      reopened.taskState.changesRequiredReason,
+      'Plan changed after implementation.',
+    )
 
     await assert.rejects(
       () =>
@@ -519,7 +537,8 @@ test('reopen invalidates completed or verified work when the plan changes', asyn
           actor: 'human',
           reason: 'again',
         }),
-      (error: unknown) => error instanceof FeatureManagerError && error.code === 'E_INVALID_TRANSITION',
+      (error: unknown) =>
+        error instanceof FeatureManagerError && error.code === 'E_INVALID_TRANSITION',
     )
   } finally {
     await fixture.cleanup()

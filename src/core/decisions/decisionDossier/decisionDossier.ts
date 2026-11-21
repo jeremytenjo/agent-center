@@ -62,9 +62,9 @@ export function buildDecisionDossier(props: {
     approvals: props.state.plan.approvals,
     sectionApprovals: props.state.sectionApprovals,
   })
-  const latestApproval = [...props.state.plan.approvals].sort((left, right) =>
-    left.approvedAt.localeCompare(right.approvedAt),
-  ).at(-1)
+  const latestApproval = [...props.state.plan.approvals]
+    .sort((left, right) => left.approvedAt.localeCompare(right.approvedAt))
+    .at(-1)
   const changedSections = approval.stale
     ? changedPlanSections({
         feature: props.feature,
@@ -78,7 +78,10 @@ export function buildDecisionDossier(props: {
       approved: approval.approved,
       stale: approval.stale,
       ...(approval.currentApproval
-        ? { approvedBy: approval.currentApproval.approvedBy, approvedAt: approval.currentApproval.approvedAt }
+        ? {
+            approvedBy: approval.currentApproval.approvedBy,
+            approvedAt: approval.currentApproval.approvedAt,
+          }
         : {}),
       changedSections,
     },
@@ -89,7 +92,9 @@ export function buildDecisionDossier(props: {
       authoredStatus: entry.authoredStatus,
       contentHash: entry.contentHash,
       ...(entry.approval ? { approvedBy: entry.approval.approvedBy } : {}),
-      ...(entry.decision.supersededBy ? { supersededBy: entry.decision.supersededBy } : {}),
+      ...(entry.decision.supersededBy
+        ? { supersededBy: entry.decision.supersededBy }
+        : {}),
       decision: oneLine(entry.decision.decision),
     })),
     drafts: resolved.openDrafts.map((draft) => ({

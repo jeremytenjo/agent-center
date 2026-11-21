@@ -12,10 +12,16 @@ import {
   setFeatureAgentEffort,
   setFeatureAgentModel,
 } from '../src/core/agents/featureAgents/featureAgents'
-import { mutateFeatureState, readFeatureState } from '../src/core/repositories/stateRepository/stateRepository'
+import {
+  mutateFeatureState,
+  readFeatureState,
+} from '../src/core/repositories/stateRepository/stateRepository'
 import { setDefaultAgentEffort } from '../src/core/agents/agentModelSettings/agentModelSettings'
 import { createAgentRunner } from '../src/server/agents/agentRunner/agentRunner'
-import { featureAgentWorktreeBranch, featureAgentWorktreePath } from '../src/core/agents/agentWorktrees/agentWorktrees'
+import {
+  featureAgentWorktreeBranch,
+  featureAgentWorktreePath,
+} from '../src/core/agents/agentWorktrees/agentWorktrees'
 
 import { createTempRepository } from './helpers/fixtures'
 
@@ -103,81 +109,167 @@ process.stdin.on('end', () => {
 test('migrates the legacy feature conversation into the first agent', async () => {
   const fixture = await createTempRepository()
   try {
-    await mutateFeatureState({ featureId: fixture.featureId, stateFile: fixture.stateFile, mutate: (state) => ({
-      state: {
-        ...state,
-        featureAgentThreadId: 'legacy-thread',
-        featureAgentModel: 'gpt-5.6-luna',
-        featureAgentMessages: [{ id: 'legacy-message', role: 'user', text: 'Legacy hello', createdAt: new Date().toISOString() }],
-      },
-      result: null,
-    }) })
-    const view = await listFeatureAgents({ root: fixture.root, featureId: fixture.featureId })
+    await mutateFeatureState({
+      featureId: fixture.featureId,
+      stateFile: fixture.stateFile,
+      mutate: (state) => ({
+        state: {
+          ...state,
+          featureAgentThreadId: 'legacy-thread',
+          featureAgentModel: 'gpt-5.6-luna',
+          featureAgentMessages: [
+            {
+              id: 'legacy-message',
+              role: 'user',
+              text: 'Legacy hello',
+              createdAt: new Date().toISOString(),
+            },
+          ],
+        },
+        result: null,
+      }),
+    })
+    const view = await listFeatureAgents({
+      root: fixture.root,
+      featureId: fixture.featureId,
+    })
     assert.equal(view.agents.length, 1)
     assert.equal(view.activeAgentId, 'agent-1')
     assert.equal(view.agents[0].id, 'agent-1')
     assert.equal(view.agents[0].modelId, 'gpt-5.6-luna')
     assert.equal(view.agents[0].threadId, 'legacy-thread')
     assert.ok(view.agents[0].startedAt)
-    const state = await readFeatureState({ featureId: fixture.featureId, stateFile: fixture.stateFile })
+    const state = await readFeatureState({
+      featureId: fixture.featureId,
+      stateFile: fixture.stateFile,
+    })
     assert.equal(state.state.featureAgents, undefined)
-  } finally { await fixture.cleanup() }
+  } finally {
+    await fixture.cleanup()
+  }
 })
 
 test('generates an agent name from its goal', async () => {
   const fixture = await createTempRepository()
   try {
-    const created = await createFeatureAgent({ root: fixture.root, featureId: fixture.featureId, input: { goal: 'Build account notification controls' } })
-    const agent = created.agents.find((candidate) => candidate.goal === 'Build account notification controls')
+    const created = await createFeatureAgent({
+      root: fixture.root,
+      featureId: fixture.featureId,
+      input: { goal: 'Build account notification controls' },
+    })
+    const agent = created.agents.find(
+      (candidate) => candidate.goal === 'Build account notification controls',
+    )
     assert.ok(agent)
     assert.equal(agent.name, 'Build account notification controls')
     assert.equal(created.activeAgentId, agent.id)
-  } finally { await fixture.cleanup() }
+  } finally {
+    await fixture.cleanup()
+  }
 })
 
 test('stores reasoning effort per agent and defaults to medium', async () => {
   const fixture = await createTempRepository()
   try {
-    await createFeatureAgent({ root: fixture.root, featureId: fixture.featureId, input: { name: 'Effort agent', modelId: 'gpt-6.1-terra' } })
-    const listed = await listFeatureAgents({ root: fixture.root, featureId: fixture.featureId })
+    await createFeatureAgent({
+      root: fixture.root,
+      featureId: fixture.featureId,
+      input: { name: 'Effort agent', modelId: 'gpt-6.1-terra' },
+    })
+    const listed = await listFeatureAgents({
+      root: fixture.root,
+      featureId: fixture.featureId,
+    })
     assert.ok(listed.agents.every((agent) => agent.reasoningEffort === 'medium'))
-    const changed = await setFeatureAgentEffort({ root: fixture.root, featureId: fixture.featureId, agentId: listed.activeAgentId, effort: 'high' })
-    assert.equal(changed.agents.find((agent) => agent.id === listed.activeAgentId)?.reasoningEffort, 'high')
-  } finally { await fixture.cleanup() }
+    const changed = await setFeatureAgentEffort({
+      root: fixture.root,
+      featureId: fixture.featureId,
+      agentId: listed.activeAgentId,
+      effort: 'high',
+    })
+    assert.equal(
+      changed.agents.find((agent) => agent.id === listed.activeAgentId)?.reasoningEffort,
+      'high',
+    )
+  } finally {
+    await fixture.cleanup()
+  }
 })
 
 test('uses the global default effort for new agents', async () => {
   const fixture = await createTempRepository()
   try {
     await setDefaultAgentEffort({ root: fixture.root, effort: 'high' })
-    const created = await createFeatureAgent({ root: fixture.root, featureId: fixture.featureId, input: { name: 'High effort agent', modelId: 'gpt-6.1-terra' } })
-    const agent = created.agents.find((candidate) => candidate.name === 'High effort agent')
+    const created = await createFeatureAgent({
+      root: fixture.root,
+      featureId: fixture.featureId,
+      input: { name: 'High effort agent', modelId: 'gpt-6.1-terra' },
+    })
+    const agent = created.agents.find(
+      (candidate) => candidate.name === 'High effort agent',
+    )
     assert.ok(agent)
     assert.equal(agent.reasoningEffort, 'high')
-  } finally { await fixture.cleanup() }
+  } finally {
+    await fixture.cleanup()
+  }
 })
 
 test('creates, renames, switches models, and deletes feature agents', async () => {
   const fixture = await createTempRepository()
   try {
-    const created = await createFeatureAgent({ root: fixture.root, featureId: fixture.featureId, input: { name: 'Planner', modelId: 'gpt-6.1-terra' } })
+    const created = await createFeatureAgent({
+      root: fixture.root,
+      featureId: fixture.featureId,
+      input: { name: 'Planner', modelId: 'gpt-6.1-terra' },
+    })
     const planner = created.agents.find((agent) => agent.name === 'Planner')
     assert.ok(planner)
     assert.equal(created.activeAgentId, planner.id)
     assert.equal(created.agents.length, 2)
-    const renamed = await renameFeatureAgent({ root: fixture.root, featureId: fixture.featureId, agentId: planner.id, name: 'Planner two' })
-    assert.equal(renamed.agents.find((agent) => agent.id === planner.id)?.name, 'Planner two')
-    const modeled = await setFeatureAgentModel({ root: fixture.root, featureId: fixture.featureId, agentId: planner.id, modelId: 'deepseek-flash' })
-    assert.equal(modeled.agents.find((agent) => agent.id === planner.id)?.modelId, 'deepseek-flash')
-    const activated = await setActiveFeatureAgent({ root: fixture.root, featureId: fixture.featureId, agentId: 'agent-1' })
+    const renamed = await renameFeatureAgent({
+      root: fixture.root,
+      featureId: fixture.featureId,
+      agentId: planner.id,
+      name: 'Planner two',
+    })
+    assert.equal(
+      renamed.agents.find((agent) => agent.id === planner.id)?.name,
+      'Planner two',
+    )
+    const modeled = await setFeatureAgentModel({
+      root: fixture.root,
+      featureId: fixture.featureId,
+      agentId: planner.id,
+      modelId: 'deepseek-flash',
+    })
+    assert.equal(
+      modeled.agents.find((agent) => agent.id === planner.id)?.modelId,
+      'deepseek-flash',
+    )
+    const activated = await setActiveFeatureAgent({
+      root: fixture.root,
+      featureId: fixture.featureId,
+      agentId: 'agent-1',
+    })
     assert.equal(activated.activeAgentId, 'agent-1')
-    const deleted = await deleteFeatureAgent({ root: fixture.root, featureId: fixture.featureId, agentId: planner.id })
+    const deleted = await deleteFeatureAgent({
+      root: fixture.root,
+      featureId: fixture.featureId,
+      agentId: planner.id,
+    })
     assert.equal(deleted.agents.length, 1)
     assert.equal(deleted.activeAgentId, 'agent-1')
-    const emptied = await deleteFeatureAgent({ root: fixture.root, featureId: fixture.featureId, agentId: 'agent-1' })
+    const emptied = await deleteFeatureAgent({
+      root: fixture.root,
+      featureId: fixture.featureId,
+      agentId: 'agent-1',
+    })
     assert.equal(emptied.agents.length, 0)
     assert.equal(emptied.activeAgentId, '')
-  } finally { await fixture.cleanup() }
+  } finally {
+    await fixture.cleanup()
+  }
 })
 
 test('names a new agent from its first user message', async () => {
@@ -187,15 +279,29 @@ test('names a new agent from its first user message', async () => {
   await chmod(executable, 0o755)
   const runner = createAgentRunner({ root: fixture.root, command: executable })
   try {
-    const created = await createFeatureAgent({ root: fixture.root, featureId: fixture.featureId, input: { name: 'New agent', modelId: 'gpt-6.1-terra' } })
+    const created = await createFeatureAgent({
+      root: fixture.root,
+      featureId: fixture.featureId,
+      input: { name: 'New agent', modelId: 'gpt-6.1-terra' },
+    })
     const agent = created.agents.find((candidate) => candidate.name === 'New agent')
     assert.ok(agent)
-    await runner.sendFeature({ featureId: fixture.featureId, agentId: agent.id, message: 'Implement account notification settings' })
-    const listed = await listFeatureAgents({ root: fixture.root, featureId: fixture.featureId })
+    await runner.sendFeature({
+      featureId: fixture.featureId,
+      agentId: agent.id,
+      message: 'Implement account notification settings',
+    })
+    const listed = await listFeatureAgents({
+      root: fixture.root,
+      featureId: fixture.featureId,
+    })
     const named = listed.agents.find((candidate) => candidate.id === agent.id)
     assert.equal(named?.name, 'Implement account notification settings')
     assert.equal(named?.goal, 'Implement account notification settings')
-  } finally { runner.close(); await fixture.cleanup() }
+  } finally {
+    runner.close()
+    await fixture.cleanup()
+  }
 })
 
 test('surfaces a codex approval and answers it', async () => {
@@ -205,19 +311,56 @@ test('surfaces a codex approval and answers it', async () => {
   await chmod(executable, 0o755)
   const runner = createAgentRunner({ root: fixture.root, command: executable })
   try {
-    const created = await createFeatureAgent({ root: fixture.root, featureId: fixture.featureId, input: { name: 'Approvals', modelId: 'gpt-6.1-terra' } })
+    const created = await createFeatureAgent({
+      root: fixture.root,
+      featureId: fixture.featureId,
+      input: { name: 'Approvals', modelId: 'gpt-6.1-terra' },
+    })
     const agent = created.agents.find((candidate) => candidate.name === 'Approvals')
     assert.ok(agent)
-    await runner.sendFeature({ featureId: fixture.featureId, agentId: agent.id, message: 'Check the build folders' })
-    await waitFor({ check: async () => Boolean((await runner.inspectFeature({ featureId: fixture.featureId, agentId: agent.id })).approval) })
-    const pending = await runner.inspectFeature({ featureId: fixture.featureId, agentId: agent.id })
+    await runner.sendFeature({
+      featureId: fixture.featureId,
+      agentId: agent.id,
+      message: 'Check the build folders',
+    })
+    await waitFor({
+      check: async () =>
+        Boolean(
+          (
+            await runner.inspectFeature({
+              featureId: fixture.featureId,
+              agentId: agent.id,
+            })
+          ).approval,
+        ),
+    })
+    const pending = await runner.inspectFeature({
+      featureId: fixture.featureId,
+      agentId: agent.id,
+    })
     assert.equal(pending.approval?.kind, 'command')
     assert.equal(pending.approval?.command, 'rm -rf .build DerivedData')
     assert.equal(pending.approval?.title, 'Check the size of the build folders')
     assert.ok(pending.approval?.id)
-    await runner.respondToApproval({ featureId: fixture.featureId, agentId: agent.id, approvalId: pending.approval!.id, decision: 'accept' })
-    await waitFor({ check: async () => { const current = await runner.inspectFeature({ featureId: fixture.featureId, agentId: agent.id }); return current.approval === null && current.busy === false } })
-  } finally { runner.close(); await fixture.cleanup() }
+    await runner.respondToApproval({
+      featureId: fixture.featureId,
+      agentId: agent.id,
+      approvalId: pending.approval!.id,
+      decision: 'accept',
+    })
+    await waitFor({
+      check: async () => {
+        const current = await runner.inspectFeature({
+          featureId: fixture.featureId,
+          agentId: agent.id,
+        })
+        return current.approval === null && current.busy === false
+      },
+    })
+  } finally {
+    runner.close()
+    await fixture.cleanup()
+  }
 })
 
 test('runs a new feature agent inside its own git worktree', async () => {
@@ -232,20 +375,51 @@ test('runs a new feature agent inside its own git worktree', async () => {
   process.env.FAKE_CODEX_THREAD = threadFile
   const runner = createAgentRunner({ root: fixture.root, command: executable })
   try {
-    const created = await createFeatureAgent({ root: fixture.root, featureId: fixture.featureId, input: { name: 'Isolated agent', modelId: 'gpt-6.1-terra' } })
+    const created = await createFeatureAgent({
+      root: fixture.root,
+      featureId: fixture.featureId,
+      input: { name: 'Isolated agent', modelId: 'gpt-6.1-terra' },
+    })
     const agent = created.agents.find((candidate) => candidate.name === 'Isolated agent')
     assert.ok(agent)
-    await runner.sendFeature({ featureId: fixture.featureId, agentId: agent.id, message: 'Work in isolation' })
-    const expected = featureAgentWorktreePath({ root: fixture.root, featureId: fixture.featureId, agentId: agent.id })
+    await runner.sendFeature({
+      featureId: fixture.featureId,
+      agentId: agent.id,
+      message: 'Work in isolation',
+    })
+    const expected = featureAgentWorktreePath({
+      root: fixture.root,
+      featureId: fixture.featureId,
+      agentId: agent.id,
+    })
     assert.equal((await readFile(cwdFile, 'utf8')).trim(), expected)
-    const threadStart = JSON.parse(await readFile(threadFile, 'utf8')) as { developerInstructions?: string }
-    assert.match(threadStart.developerInstructions ?? '', /Sample Feature" \(sample-feature\)/)
-    assert.match(threadStart.developerInstructions ?? '', /Users complete the workflow successfully\./)
+    const threadStart = JSON.parse(await readFile(threadFile, 'utf8')) as {
+      developerInstructions?: string
+    }
+    assert.match(
+      threadStart.developerInstructions ?? '',
+      /Sample Feature" \(sample-feature\)/,
+    )
+    assert.match(
+      threadStart.developerInstructions ?? '',
+      /Users complete the workflow successfully\./,
+    )
     assert.match(threadStart.developerInstructions ?? '', /"Isolated agent"/)
     assert.equal((threadStart as { approvalPolicy?: string }).approvalPolicy, 'never')
-    const listed = await listFeatureAgents({ root: fixture.root, featureId: fixture.featureId })
-    assert.equal(listed.agents.find((candidate) => candidate.id === agent.id)?.worktreeBranch, featureAgentWorktreeBranch({ featureId: fixture.featureId, agentId: agent.id }))
-  } finally { delete process.env.FAKE_CODEX_CWD; delete process.env.FAKE_CODEX_THREAD; runner.close(); await fixture.cleanup() }
+    const listed = await listFeatureAgents({
+      root: fixture.root,
+      featureId: fixture.featureId,
+    })
+    assert.equal(
+      listed.agents.find((candidate) => candidate.id === agent.id)?.worktreeBranch,
+      featureAgentWorktreeBranch({ featureId: fixture.featureId, agentId: agent.id }),
+    )
+  } finally {
+    delete process.env.FAKE_CODEX_CWD
+    delete process.env.FAKE_CODEX_THREAD
+    runner.close()
+    await fixture.cleanup()
+  }
 })
 
 test('keeps conversations isolated per agent and launches tasks with the active agent', async () => {
@@ -255,26 +429,52 @@ test('keeps conversations isolated per agent and launches tasks with the active 
   await chmod(executable, 0o755)
   let runner = createAgentRunner({ root: fixture.root, command: executable })
   try {
-    const view = await createFeatureAgent({ root: fixture.root, featureId: fixture.featureId, input: { name: 'Second', modelId: 'gpt-6.1-terra' } })
+    const view = await createFeatureAgent({
+      root: fixture.root,
+      featureId: fixture.featureId,
+      input: { name: 'Second', modelId: 'gpt-6.1-terra' },
+    })
     const second = view.agents.find((agent) => agent.name === 'Second')
     assert.ok(second)
-    await runner.sendFeature({ featureId: fixture.featureId, agentId: 'agent-1', message: 'First agent message' })
-    await runner.sendFeature({ featureId: fixture.featureId, agentId: second.id, message: 'Second agent message' })
-    const firstConversation = await runner.inspectFeature({ featureId: fixture.featureId, agentId: 'agent-1' })
-    const secondConversation = await runner.inspectFeature({ featureId: fixture.featureId, agentId: second.id })
+    await runner.sendFeature({
+      featureId: fixture.featureId,
+      agentId: 'agent-1',
+      message: 'First agent message',
+    })
+    await runner.sendFeature({
+      featureId: fixture.featureId,
+      agentId: second.id,
+      message: 'Second agent message',
+    })
+    const firstConversation = await runner.inspectFeature({
+      featureId: fixture.featureId,
+      agentId: 'agent-1',
+    })
+    const secondConversation = await runner.inspectFeature({
+      featureId: fixture.featureId,
+      agentId: second.id,
+    })
     assert.notEqual(firstConversation.run.threadId, secondConversation.run.threadId)
     assert.match(JSON.stringify(firstConversation.history), /First agent message/)
     assert.doesNotMatch(JSON.stringify(firstConversation.history), /Second agent message/)
     assert.match(JSON.stringify(secondConversation.history), /Second agent message/)
     assert.doesNotMatch(JSON.stringify(secondConversation.history), /First agent message/)
-    await setActiveFeatureAgent({ root: fixture.root, featureId: fixture.featureId, agentId: second.id })
+    await setActiveFeatureAgent({
+      root: fixture.root,
+      featureId: fixture.featureId,
+      agentId: second.id,
+    })
     runner.close()
     await new Promise((resolve) => setTimeout(resolve, 100))
     runner = createAgentRunner({ root: fixture.root, command: executable })
     const launched = await runner.launch({ featureId: fixture.featureId, taskId: 'T-01' })
     assert.equal(launched.run.agentId, second.id)
     assert.equal(launched.run.threadId, secondConversation.run.threadId)
-  } finally { runner.close(); await new Promise((resolve) => setTimeout(resolve, 150)); await fixture.cleanup() }
+  } finally {
+    runner.close()
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    await fixture.cleanup()
+  }
 })
 
 test('changes the model and hands the conversation off to the new model', async () => {
@@ -284,28 +484,62 @@ test('changes the model and hands the conversation off to the new model', async 
   await chmod(executable, 0o755)
   const runner = createAgentRunner({ root: fixture.root, command: executable })
   try {
-    const created = await createFeatureAgent({ root: fixture.root, featureId: fixture.featureId, input: { name: 'Swap', modelId: 'gpt-5.6-luna' } })
+    const created = await createFeatureAgent({
+      root: fixture.root,
+      featureId: fixture.featureId,
+      input: { name: 'Swap', modelId: 'gpt-5.6-luna' },
+    })
     const agent = created.agents.find((candidate) => candidate.name === 'Swap')
     assert.ok(agent)
-    await runner.sendFeature({ featureId: fixture.featureId, agentId: agent.id, message: 'Start the conversation' })
-    const before = await runner.inspectFeature({ featureId: fixture.featureId, agentId: agent.id })
+    await runner.sendFeature({
+      featureId: fixture.featureId,
+      agentId: agent.id,
+      message: 'Start the conversation',
+    })
+    const before = await runner.inspectFeature({
+      featureId: fixture.featureId,
+      agentId: agent.id,
+    })
     assert.ok(before.run.threadId)
     assert.match(JSON.stringify(before.history), /Start the conversation/)
-    const changed = await runner.setModel({ featureId: fixture.featureId, agentId: agent.id, modelId: 'gpt-6.1-terra' })
+    const changed = await runner.setModel({
+      featureId: fixture.featureId,
+      agentId: agent.id,
+      modelId: 'gpt-6.1-terra',
+    })
     assert.equal(changed.model, 'gpt-6.1-terra')
     assert.equal(changed.handedOff, true)
-    const listed = await listFeatureAgents({ root: fixture.root, featureId: fixture.featureId })
+    const listed = await listFeatureAgents({
+      root: fixture.root,
+      featureId: fixture.featureId,
+    })
     const handedOff = listed.agents.find((candidate) => candidate.id === agent.id)
     assert.equal(handedOff?.modelId, 'gpt-6.1-terra')
     assert.equal(handedOff?.threadId, undefined)
-    const state = await readFeatureState({ featureId: fixture.featureId, stateFile: fixture.stateFile })
-    const stored = state.state.featureAgents?.find((candidate) => candidate.id === agent.id)
-    assert.ok(stored?.messages?.some((message) => message.text.includes('Start the conversation')))
-    const after = await runner.inspectFeature({ featureId: fixture.featureId, agentId: agent.id })
+    const state = await readFeatureState({
+      featureId: fixture.featureId,
+      stateFile: fixture.stateFile,
+    })
+    const stored = state.state.featureAgents?.find(
+      (candidate) => candidate.id === agent.id,
+    )
+    assert.ok(
+      stored?.messages?.some((message) =>
+        message.text.includes('Start the conversation'),
+      ),
+    )
+    const after = await runner.inspectFeature({
+      featureId: fixture.featureId,
+      agentId: agent.id,
+    })
     assert.equal(after.model, 'gpt-6.1-terra')
     assert.notEqual(after.run.threadId, before.run.threadId)
     assert.match(JSON.stringify(after.history), /Start the conversation/)
-  } finally { runner.close(); await new Promise((resolve) => setTimeout(resolve, 150)); await fixture.cleanup() }
+  } finally {
+    runner.close()
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    await fixture.cleanup()
+  }
 })
 
 test('hands a Codex conversation to DeepSeek and back with the transcript', async () => {
@@ -321,28 +555,70 @@ test('hands a Codex conversation to DeepSeek and back with the transcript', asyn
   const previousInput = process.env.FAKE_DSH_INPUT
   process.env.DEEPSEEK_API_KEY = 'test-key'
   process.env.FAKE_DSH_INPUT = dshInput
-  const runner = createAgentRunner({ root: fixture.root, command: codex, dshCommand: dsh })
+  const runner = createAgentRunner({
+    root: fixture.root,
+    command: codex,
+    dshCommand: dsh,
+  })
   try {
-    const created = await createFeatureAgent({ root: fixture.root, featureId: fixture.featureId, input: { name: 'Cross', modelId: 'gpt-5.6-luna' } })
+    const created = await createFeatureAgent({
+      root: fixture.root,
+      featureId: fixture.featureId,
+      input: { name: 'Cross', modelId: 'gpt-5.6-luna' },
+    })
     const agent = created.agents.find((candidate) => candidate.name === 'Cross')
     assert.ok(agent)
-    await runner.sendFeature({ featureId: fixture.featureId, agentId: agent.id, message: 'Codex start' })
-    const toDsh = await runner.setModel({ featureId: fixture.featureId, agentId: agent.id, modelId: 'deepseek-flash' })
+    await runner.sendFeature({
+      featureId: fixture.featureId,
+      agentId: agent.id,
+      message: 'Codex start',
+    })
+    const toDsh = await runner.setModel({
+      featureId: fixture.featureId,
+      agentId: agent.id,
+      modelId: 'deepseek-flash',
+    })
     assert.equal(toDsh.handedOff, true)
-    const dshConversation = await runner.inspectFeature({ featureId: fixture.featureId, agentId: agent.id })
+    const dshConversation = await runner.inspectFeature({
+      featureId: fixture.featureId,
+      agentId: agent.id,
+    })
     assert.equal(dshConversation.model, 'deepseek-flash')
     assert.match(JSON.stringify(dshConversation.history), /Codex start/)
-    await runner.sendFeature({ featureId: fixture.featureId, agentId: agent.id, message: 'DSH continue' })
-    await waitFor({ check: async () => {
-      const conversation = await runner.inspectFeature({ featureId: fixture.featureId, agentId: agent.id })
-      return !conversation.busy && Boolean(conversation.history?.turns?.some((turn: { items: { text?: string }[] }) => turn.items.some((item) => item.text === 'DSH response')))
-    } })
+    await runner.sendFeature({
+      featureId: fixture.featureId,
+      agentId: agent.id,
+      message: 'DSH continue',
+    })
+    await waitFor({
+      check: async () => {
+        const conversation = await runner.inspectFeature({
+          featureId: fixture.featureId,
+          agentId: agent.id,
+        })
+        return (
+          !conversation.busy &&
+          Boolean(
+            conversation.history?.turns?.some((turn: { items: { text?: string }[] }) =>
+              turn.items.some((item) => item.text === 'DSH response'),
+            ),
+          )
+        )
+      },
+    })
     const dshPrompt = await readFile(dshInput, 'utf8')
     assert.match(dshPrompt, /Codex start/)
     assert.match(dshPrompt, /DSH continue/)
-    const toCodex = await runner.setModel({ featureId: fixture.featureId, agentId: agent.id, modelId: 'gpt-6.1-terra' })
+    const toCodex = await runner.setModel({
+      featureId: fixture.featureId,
+      agentId: agent.id,
+      modelId: 'gpt-6.1-terra',
+    })
     assert.equal(toCodex.handedOff, true)
-    const codexConversation = await runner.inspectFeature({ featureId: fixture.featureId, agentId: agent.id })
+    const codexConversation = await runner.inspectFeature({
+      featureId: fixture.featureId,
+      agentId: agent.id,
+    })
     assert.equal(codexConversation.model, 'gpt-6.1-terra')
     assert.match(JSON.stringify(codexConversation.history), /Codex start/)
     assert.match(JSON.stringify(codexConversation.history), /DSH continue/)

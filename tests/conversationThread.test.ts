@@ -3,9 +3,15 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import test from 'node:test'
 
-import { ConversationThread, groupConversationItems } from '../src/components/ConversationThread/ConversationThread'
+import {
+  ConversationThread,
+  groupConversationItems,
+} from '../src/components/ConversationThread/ConversationThread'
 import { ConversationFileChanges } from '../src/components/ConversationFileChanges/ConversationFileChanges'
-import { OPTIMISTIC_ATTACHMENTS_ONLY_TEXT, reconcileOptimisticMessages } from '../src/hooks/useOptimisticMessages/useOptimisticMessages'
+import {
+  OPTIMISTIC_ATTACHMENTS_ONLY_TEXT,
+  reconcileOptimisticMessages,
+} from '../src/hooks/useOptimisticMessages/useOptimisticMessages'
 import type { ConversationItem } from '../src/hooks/useConversation'
 
 const actions = { featureId: 'sample-feature', agentId: null }
@@ -21,7 +27,10 @@ test('conversation items group tool activity between messages', () => {
   assert.equal(groups.length, 3)
   assert.deepEqual(groups[0], { item: items[0] })
   assert.ok('activity' in groups[1])
-  assert.deepEqual('activity' in groups[1] ? groups[1].activity.map((item) => item.id) : [], ['a1', 'a2'])
+  assert.deepEqual(
+    'activity' in groups[1] ? groups[1].activity.map((item) => item.id) : [],
+    ['a1', 'a2'],
+  )
   assert.deepEqual(groups[2], { item: items[3] })
 })
 
@@ -37,24 +46,58 @@ test('file changes group into one summary instead of the activity block', () => 
   assert.equal(groups.length, 4)
   assert.ok('activity' in groups[1])
   assert.ok('changes' in groups[2])
-  assert.deepEqual('changes' in groups[2] ? groups[2].changes.map((item) => item.id) : [], ['f1', 'f2'])
+  assert.deepEqual(
+    'changes' in groups[2] ? groups[2].changes.map((item) => item.id) : [],
+    ['f1', 'f2'],
+  )
   assert.ok('item' in groups[3])
 })
 
 test('optimistic messages stay until the runtime records them', () => {
   const sent = { id: 'o1', text: 'Ship it', baseline: 0 }
   assert.equal(reconcileOptimisticMessages({ messages: [sent], recorded: [] }).length, 1)
-  assert.equal(reconcileOptimisticMessages({ messages: [sent], recorded: [{ text: 'Ship it please' }] }).length, 0)
+  assert.equal(
+    reconcileOptimisticMessages({
+      messages: [sent],
+      recorded: [{ text: 'Ship it please' }],
+    }).length,
+    0,
+  )
 
   const queued = { id: 'o2', text: 'Second', baseline: 1 }
-  assert.equal(reconcileOptimisticMessages({ messages: [queued], recorded: [{ text: 'Ship it' }] }).length, 1)
-  assert.equal(reconcileOptimisticMessages({ messages: [queued], recorded: [{ text: 'Ship it' }, { text: 'Second' }] }).length, 0)
+  assert.equal(
+    reconcileOptimisticMessages({ messages: [queued], recorded: [{ text: 'Ship it' }] })
+      .length,
+    1,
+  )
+  assert.equal(
+    reconcileOptimisticMessages({
+      messages: [queued],
+      recorded: [{ text: 'Ship it' }, { text: 'Second' }],
+    }).length,
+    0,
+  )
 
-  const filesOnly = { id: 'o3', text: OPTIMISTIC_ATTACHMENTS_ONLY_TEXT, attachments: ['plan.md'], baseline: 0 }
-  assert.equal(reconcileOptimisticMessages({ messages: [filesOnly], recorded: [{ text: '', attachments: ['plan.md'] }] }).length, 0)
+  const filesOnly = {
+    id: 'o3',
+    text: OPTIMISTIC_ATTACHMENTS_ONLY_TEXT,
+    attachments: ['plan.md'],
+    baseline: 0,
+  }
+  assert.equal(
+    reconcileOptimisticMessages({
+      messages: [filesOnly],
+      recorded: [{ text: '', attachments: ['plan.md'] }],
+    }).length,
+    0,
+  )
 
   const failed = { id: 'o4', text: 'Ship it', baseline: 0, failed: 'Network down' }
-  assert.equal(reconcileOptimisticMessages({ messages: [failed], recorded: [{ text: 'Ship it' }] }).length, 1)
+  assert.equal(
+    reconcileOptimisticMessages({ messages: [failed], recorded: [{ text: 'Ship it' }] })
+      .length,
+    1,
+  )
 })
 
 test('both chat surfaces render the same messages and actions', () => {
@@ -70,15 +113,29 @@ test('both chat surfaces render the same messages and actions', () => {
     onDeleteMessage: () => undefined,
   }
   const withChanges = groupConversationItems([
-    ...groups.flatMap((group) => 'item' in group ? [group.item] : []),
+    ...groups.flatMap((group) => ('item' in group ? [group.item] : [])),
     { id: 'f1', type: 'fileChange', changes: [{ path: 'src/parser.ts', diff: '+line' }] },
   ])
-  const threadWithChanges = renderToStaticMarkup(createElement(ConversationThread, { compact: true, groups: withChanges, actions: messageActions }))
+  const threadWithChanges = renderToStaticMarkup(
+    createElement(ConversationThread, {
+      compact: true,
+      groups: withChanges,
+      actions: messageActions,
+    }),
+  )
   assert.match(threadWithChanges, /Edited 1 file/)
   assert.match(threadWithChanges, /src\/parser\.ts/)
 
-  const compact = renderToStaticMarkup(createElement(ConversationThread, { compact: true, groups, actions: messageActions }))
-  const full = renderToStaticMarkup(createElement(ConversationThread, { compact: false, groups, actions: messageActions }))
+  const compact = renderToStaticMarkup(
+    createElement(ConversationThread, { compact: true, groups, actions: messageActions }),
+  )
+  const full = renderToStaticMarkup(
+    createElement(ConversationThread, {
+      compact: false,
+      groups,
+      actions: messageActions,
+    }),
+  )
   for (const html of [compact, full]) {
     assert.match(html, /Build the parser/)
     assert.match(html, /Parser built/)
@@ -92,13 +149,23 @@ test('both chat surfaces render the same messages and actions', () => {
 })
 
 test('a failed optimistic message renders its reason and retry action', () => {
-  const html = renderToStaticMarkup(createElement(ConversationThread, {
-    compact: true,
-    groups: [],
-    actions,
-    optimisticMessages: [{ id: 'o1', text: 'Queued note', baseline: 0, failed: 'Network down', attachments: ['plan.md'] }],
-    optimisticActions: { onRetry: () => undefined, onDelete: () => undefined },
-  }))
+  const html = renderToStaticMarkup(
+    createElement(ConversationThread, {
+      compact: true,
+      groups: [],
+      actions,
+      optimisticMessages: [
+        {
+          id: 'o1',
+          text: 'Queued note',
+          baseline: 0,
+          failed: 'Network down',
+          attachments: ['plan.md'],
+        },
+      ],
+      optimisticActions: { onRetry: () => undefined, onDelete: () => undefined },
+    }),
+  )
   assert.match(html, /Queued note/)
   assert.match(html, /plan\.md/)
   assert.match(html, /Not sent: Network down/)
@@ -106,48 +173,62 @@ test('a failed optimistic message renders its reason and retry action', () => {
 })
 
 test('activity, working state, and interaction cards share one thread view', () => {
-  const html = renderToStaticMarkup(createElement(ConversationThread, {
-    compact: false,
-    groups: groupConversationItems([
-      { id: 'a1', type: 'commandExecution', command: 'pnpm test' },
-      { id: 'a2', type: 'webSearch', query: 'vitest' },
-    ]),
-    actions,
-    working: { active: true, progress: 'Reading files' },
-  }))
+  const html = renderToStaticMarkup(
+    createElement(ConversationThread, {
+      compact: false,
+      groups: groupConversationItems([
+        { id: 'a1', type: 'commandExecution', command: 'pnpm test' },
+        { id: 'a2', type: 'webSearch', query: 'vitest' },
+      ]),
+      actions,
+      working: { active: true, progress: 'Reading files' },
+    }),
+  )
   assert.match(html, /2 activity steps/)
   assert.match(html, /Working…/)
   assert.match(html, /Reading files/)
 
-  const question = renderToStaticMarkup(createElement(ConversationThread, {
-    compact: false,
-    groups: [],
-    actions,
-    question: {
-      value: { id: 'q1', questions: [{ id: 'q1', question: 'Which plan?', options: [{ label: 'Plan A' }] }] },
-      busy: false,
-      error: null,
-      onAnswer: () => undefined,
-    },
-  }))
+  const question = renderToStaticMarkup(
+    createElement(ConversationThread, {
+      compact: false,
+      groups: [],
+      actions,
+      question: {
+        value: {
+          id: 'q1',
+          questions: [
+            { id: 'q1', question: 'Which plan?', options: [{ label: 'Plan A' }] },
+          ],
+        },
+        busy: false,
+        error: null,
+        onAnswer: () => undefined,
+      },
+    }),
+  )
   assert.match(question, /Which plan\?/)
   assert.match(question, /Submit answer/)
 })
 
 test('a file change card summarizes the files and collapses the list', () => {
-  const files = (count: number): ConversationItem[] => Array.from({ length: count }, (_, index) => ({
-    id: `f${index}`,
-    type: 'fileChange',
-    changes: [{ path: `src/file-${index}.ts`, diff: '+added\n-removed' }],
-  }))
-  const three = renderToStaticMarkup(createElement(ConversationFileChanges, { items: files(3) }))
+  const files = (count: number): ConversationItem[] =>
+    Array.from({ length: count }, (_, index) => ({
+      id: `f${index}`,
+      type: 'fileChange',
+      changes: [{ path: `src/file-${index}.ts`, diff: '+added\n-removed' }],
+    }))
+  const three = renderToStaticMarkup(
+    createElement(ConversationFileChanges, { items: files(3) }),
+  )
   assert.match(three, /Edited 3 files/)
   assert.match(three, /\+3/)
   assert.match(three, /−3/)
   assert.match(three, /src\/file-0\.ts/)
   assert.doesNotMatch(three, /All 3 files/)
 
-  const six = renderToStaticMarkup(createElement(ConversationFileChanges, { items: files(6) }))
+  const six = renderToStaticMarkup(
+    createElement(ConversationFileChanges, { items: files(6) }),
+  )
   assert.match(six, /Edited 6 files/)
   assert.match(six, /All 6 files/)
   assert.match(six, /src\/file-3\.ts/)
@@ -155,18 +236,26 @@ test('a file change card summarizes the files and collapses the list', () => {
 })
 
 test('an empty conversation shows the empty state only without messages', () => {
-  const empty = createElement('p', null, 'Send the first message to start this conversation.')
-  const blank = renderToStaticMarkup(createElement(ConversationThread, { compact: true, groups: [], actions, empty }))
+  const empty = createElement(
+    'p',
+    null,
+    'Send the first message to start this conversation.',
+  )
+  const blank = renderToStaticMarkup(
+    createElement(ConversationThread, { compact: true, groups: [], actions, empty }),
+  )
   assert.match(blank, /Send the first message to start this conversation\./)
 
-  const queued = renderToStaticMarkup(createElement(ConversationThread, {
-    compact: true,
-    groups: [],
-    actions,
-    empty,
-    optimisticMessages: [{ id: 'o1', text: 'First message', baseline: 0 }],
-    optimisticActions: { onRetry: () => undefined, onDelete: () => undefined },
-  }))
+  const queued = renderToStaticMarkup(
+    createElement(ConversationThread, {
+      compact: true,
+      groups: [],
+      actions,
+      empty,
+      optimisticMessages: [{ id: 'o1', text: 'First message', baseline: 0 }],
+      optimisticActions: { onRetry: () => undefined, onDelete: () => undefined },
+    }),
+  )
   assert.doesNotMatch(queued, /Send the first message to start this conversation\./)
   assert.match(queued, /First message/)
 })

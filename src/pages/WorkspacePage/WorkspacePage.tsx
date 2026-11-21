@@ -1,5 +1,12 @@
 import { useState } from 'react';
 import useSWR from 'swr';
+import {
+  BotIcon,
+  CodeIcon,
+  LayoutDashboardIcon,
+  ListChecksIcon,
+  TerminalIcon,
+} from 'lucide-react';
 
 import { AgentSidebar } from '../AgentCenterPage/AgentCenterPage';
 import { WorkspaceDock } from './WorkspaceDock';
@@ -117,33 +124,63 @@ export function WorkspacePage(props: {
         panels={[
           {
             id: 'agents',
-            title: 'Agents',
+            title: (
+              <span className="inline-flex items-center gap-2">
+                <BotIcon aria-hidden="true" className="size-4" />
+                Agents
+              </span>
+            ),
+            label: 'Agents',
             content: sidebar,
             initialWidth: 360,
           },
           {
             id: 'main',
-            title: 'Main',
+            title: (
+              <span className="inline-flex items-center gap-2">
+                <LayoutDashboardIcon aria-hidden="true" className="size-4" />
+                Main
+              </span>
+            ),
+            label: 'Main',
             content: main,
             defaultPosition: { referencePanel: 'agents', direction: 'right' },
           },
           {
             id: 'terminal',
-            title: 'Terminal',
+            title: (
+              <span className="inline-flex items-center gap-2">
+                <TerminalIcon aria-hidden="true" className="size-4" />
+                Terminal
+              </span>
+            ),
+            label: 'Terminal',
             content: <WorkspacePlaceholder name="Terminal" />,
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,
           },
           {
             id: 'source-code',
-            title: 'Source Code',
+            title: (
+              <span className="inline-flex items-center gap-2">
+                <CodeIcon aria-hidden="true" className="size-4" />
+                Source Code
+              </span>
+            ),
+            label: 'Source Code',
             content: <WorkspacePlaceholder name="Source code" />,
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,
           },
           {
             id: 'npm-scripts',
-            title: 'NPM Scripts',
+            title: (
+              <span className="inline-flex items-center gap-2">
+                <ListChecksIcon aria-hidden="true" className="size-4" />
+                NPM Scripts
+              </span>
+            ),
+            label: 'NPM Scripts',
             content: <WorkspacePlaceholder name="npm scripts" />,
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,

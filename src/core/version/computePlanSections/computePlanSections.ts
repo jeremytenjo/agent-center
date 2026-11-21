@@ -38,7 +38,9 @@ export function computePlanSections(props: { feature: FeatureDefinition }): {
   const feature = props.feature
   return {
     sections: {
-      identity: hashContent({ value: { title: feature.title, description: feature.description } }),
+      identity: hashContent({
+        value: { title: feature.title, description: feature.description },
+      }),
       discovery: hashContent({ value: feature.discovery }),
       requirements: hashContent({ value: feature.requirements }),
       acceptanceCriteria: hashContent({ value: feature.acceptanceCriteria }),

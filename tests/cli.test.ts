@@ -45,7 +45,15 @@ test('CLI returns stable JSON for read commands', async () => {
     assert.equal(readyBody.ready[0].id, 'T-01')
 
     const context = await runCli({
-      argv: ['context', 'T-01', '--feature', fixture.featureId, '--json', '--root', fixture.root],
+      argv: [
+        'context',
+        'T-01',
+        '--feature',
+        fixture.featureId,
+        '--json',
+        '--root',
+        fixture.root,
+      ],
       cwd: fixture.root,
     })
     assert.equal(context.exitCode, 0)
@@ -61,8 +69,16 @@ test('CLI claims, completes, and reports lifecycle conflicts with nonzero exits'
   try {
     const claim = await runCli({
       argv: [
-        'task', 'claim', 'T-01', '--feature', fixture.featureId,
-        '--agent', 'codex', '--json', '--root', fixture.root,
+        'task',
+        'claim',
+        'T-01',
+        '--feature',
+        fixture.featureId,
+        '--agent',
+        'codex',
+        '--json',
+        '--root',
+        fixture.root,
       ],
       cwd: fixture.root,
     })
@@ -73,8 +89,16 @@ test('CLI claims, completes, and reports lifecycle conflicts with nonzero exits'
 
     const secondClaim = await runCli({
       argv: [
-        'task', 'claim', 'T-01', '--feature', fixture.featureId,
-        '--agent', 'other', '--json', '--root', fixture.root,
+        'task',
+        'claim',
+        'T-01',
+        '--feature',
+        fixture.featureId,
+        '--agent',
+        'other',
+        '--json',
+        '--root',
+        fixture.root,
       ],
       cwd: fixture.root,
     })
@@ -84,9 +108,18 @@ test('CLI claims, completes, and reports lifecycle conflicts with nonzero exits'
 
     const complete = await runCli({
       argv: [
-        'task', 'complete', 'T-01', '--feature', fixture.featureId,
-        '--agent', 'codex', '--session', claimBody.session,
-        '--json', '--root', fixture.root,
+        'task',
+        'complete',
+        'T-01',
+        '--feature',
+        fixture.featureId,
+        '--agent',
+        'codex',
+        '--session',
+        claimBody.session,
+        '--json',
+        '--root',
+        fixture.root,
       ],
       cwd: fixture.root,
     })
@@ -96,9 +129,18 @@ test('CLI claims, completes, and reports lifecycle conflicts with nonzero exits'
 
     const invalid = await runCli({
       argv: [
-        'task', 'complete', 'T-01', '--feature', fixture.featureId,
-        '--agent', 'codex', '--session', claimBody.session,
-        '--json', '--root', fixture.root,
+        'task',
+        'complete',
+        'T-01',
+        '--feature',
+        fixture.featureId,
+        '--agent',
+        'codex',
+        '--session',
+        claimBody.session,
+        '--json',
+        '--root',
+        fixture.root,
       ],
       cwd: fixture.root,
     })
@@ -113,8 +155,14 @@ test('CLI approval requires explicit human confirmation', async () => {
   try {
     const result = await runCli({
       argv: [
-        'feature', 'approve', fixture.featureId, '--by', 'Human',
-        '--json', '--root', fixture.root,
+        'feature',
+        'approve',
+        fixture.featureId,
+        '--by',
+        'Human',
+        '--json',
+        '--root',
+        fixture.root,
       ],
       cwd: fixture.root,
     })
@@ -132,8 +180,16 @@ test('CLI approves plan sections without the UI', async () => {
   try {
     const denied = await runCli({
       argv: [
-        'feature', 'section-approve', fixture.featureId, '--by', 'Human',
-        '--section', 'all', '--json', '--root', fixture.root,
+        'feature',
+        'section-approve',
+        fixture.featureId,
+        '--by',
+        'Human',
+        '--section',
+        'all',
+        '--json',
+        '--root',
+        fixture.root,
       ],
       cwd: fixture.root,
     })
@@ -143,8 +199,17 @@ test('CLI approves plan sections without the UI', async () => {
 
     const all = await runCli({
       argv: [
-        'feature', 'section-approve', fixture.featureId, '--by', 'Human',
-        '--section', 'all', '--confirm-human', '--json', '--root', fixture.root,
+        'feature',
+        'section-approve',
+        fixture.featureId,
+        '--by',
+        'Human',
+        '--section',
+        'all',
+        '--confirm-human',
+        '--json',
+        '--root',
+        fixture.root,
       ],
       cwd: fixture.root,
     })
@@ -159,12 +224,23 @@ test('CLI approves plan sections without the UI', async () => {
       ['summary', 'flow', 'architecture', 'tasks', 'evals'],
     )
     assert.ok(allBody.approvals.every((approval) => approval.approvedBy === 'Human'))
-    assert.ok(allBody.approvals.every((approval) => approval.planVersion === fixture.planVersion))
+    assert.ok(
+      allBody.approvals.every((approval) => approval.planVersion === fixture.planVersion),
+    )
 
     const subset = await runCli({
       argv: [
-        'feature', 'section-approve', fixture.featureId, '--by', 'Human',
-        '--section', 'summary,tasks', '--confirm-human', '--json', '--root', fixture.root,
+        'feature',
+        'section-approve',
+        fixture.featureId,
+        '--by',
+        'Human',
+        '--section',
+        'summary,tasks',
+        '--confirm-human',
+        '--json',
+        '--root',
+        fixture.root,
       ],
       cwd: fixture.root,
     })
@@ -177,8 +253,17 @@ test('CLI approves plan sections without the UI', async () => {
 
     const unknown = await runCli({
       argv: [
-        'feature', 'section-approve', fixture.featureId, '--by', 'Human',
-        '--section', 'bogus', '--confirm-human', '--json', '--root', fixture.root,
+        'feature',
+        'section-approve',
+        fixture.featureId,
+        '--by',
+        'Human',
+        '--section',
+        'bogus',
+        '--confirm-human',
+        '--json',
+        '--root',
+        fixture.root,
       ],
       cwd: fixture.root,
     })
@@ -189,10 +274,13 @@ test('CLI approves plan sections without the UI', async () => {
     const state = JSON.parse(await readFile(fixture.stateFile, 'utf8')) as {
       sectionApprovals: { section: string }[]
     }
-    assert.deepEqual(
-      state.sectionApprovals.map((approval) => approval.section).sort(),
-      ['architecture', 'evals', 'flow', 'summary', 'tasks'],
-    )
+    assert.deepEqual(state.sectionApprovals.map((approval) => approval.section).sort(), [
+      'architecture',
+      'evals',
+      'flow',
+      'summary',
+      'tasks',
+    ])
   } finally {
     await fixture.cleanup()
   }
@@ -232,9 +320,19 @@ test('CLI promotes a failing run into a regression case', async () => {
     })
     const result = await runCli({
       argv: [
-        'eval', 'promote', fixture.featureId, run.run.runId,
-        '--by', 'reviewer', '--command', 'npm run test:feature -- sample-feature',
-        '--case-id', 'RG-07', '--json', '--root', fixture.root,
+        'eval',
+        'promote',
+        fixture.featureId,
+        run.run.runId,
+        '--by',
+        'reviewer',
+        '--command',
+        'npm run test:feature -- sample-feature',
+        '--case-id',
+        'RG-07',
+        '--json',
+        '--root',
+        fixture.root,
       ],
       cwd: fixture.root,
     })

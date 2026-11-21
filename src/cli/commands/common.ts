@@ -6,7 +6,8 @@ export { resolveWorktreeRoot } from '../../core/repositories/resolveWorktreeRoot
 import { getBooleanFlag, getStringFlag, type ParsedArgs } from '../parseArgs/parseArgs'
 
 export function requireFeatureId(props: { args: ParsedArgs }): string {
-  const id = props.args.positionals[2] ?? getStringFlag({ args: props.args, name: 'feature' })
+  const id =
+    props.args.positionals[2] ?? getStringFlag({ args: props.args, name: 'feature' })
   if (!id) {
     throw new FeatureManagerError({
       code: ERROR_CODES.invalidArguments,
@@ -16,7 +17,11 @@ export function requireFeatureId(props: { args: ParsedArgs }): string {
   return id
 }
 
-export function requireFlag(props: { args: ParsedArgs; name: string; hint: string }): string {
+export function requireFlag(props: {
+  args: ParsedArgs
+  name: string
+  hint: string
+}): string {
   const value = getStringFlag({ args: props.args, name: props.name })
   if (!value?.trim()) {
     throw new FeatureManagerError({
@@ -32,7 +37,8 @@ export async function readJsonInput(props: { args: ParsedArgs }): Promise<unknow
   if (!input) {
     throw new FeatureManagerError({
       code: ERROR_CODES.invalidArguments,
-      message: 'Missing --input <file|->. Provide a JSON object matching the documented schema.',
+      message:
+        'Missing --input <file|->. Provide a JSON object matching the documented schema.',
     })
   }
   const raw =
@@ -69,8 +75,12 @@ export function resolveAuthor(props: { args: ParsedArgs }): Author {
     getStringFlag({ args: props.args, name: 'agent' }) ??
     process.env.FM_AGENT_NAME?.trim()
   if (agentName) {
-    const agentId = getStringFlag({ args: props.args, name: 'agent-id' }) ?? process.env.FM_AGENT_ID?.trim()
-    const sessionId = getStringFlag({ args: props.args, name: 'session' }) ?? process.env.FM_AGENT_SESSION?.trim()
+    const agentId =
+      getStringFlag({ args: props.args, name: 'agent-id' }) ??
+      process.env.FM_AGENT_ID?.trim()
+    const sessionId =
+      getStringFlag({ args: props.args, name: 'session' }) ??
+      process.env.FM_AGENT_SESSION?.trim()
     const model = getStringFlag({ args: props.args, name: 'model' })
     return {
       type: 'agent',
@@ -89,7 +99,10 @@ export function resolveAuthor(props: { args: ParsedArgs }): Author {
 }
 
 export function requireHuman(props: { args: ParsedArgs; action: string }): string {
-  if (!getBooleanFlag({ args: props.args, name: 'confirm-human' }) && !getBooleanFlag({ args: props.args, name: 'agent-approved' })) {
+  if (
+    !getBooleanFlag({ args: props.args, name: 'confirm-human' }) &&
+    !getBooleanFlag({ args: props.args, name: 'agent-approved' })
+  ) {
     throw new FeatureManagerError({
       code: ERROR_CODES.invalidArguments,
       message: `${props.action} requires --confirm-human, or --agent-approved under the standing implementation authorization. Never approve a feature the human did not ask you to handle, and never approve a merge.`,

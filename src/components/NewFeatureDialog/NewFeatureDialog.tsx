@@ -42,11 +42,12 @@ export function NewFeatureDialog(props: {
   onOpenChange: (open: boolean) => void
   onCreated: (featureId: string) => void
 }) {
-  const { data: modelSettings, mutate: mutateModelSettings } = useSWR<AgentModelSettingsView>(
-    '/api/agent-models',
-    (path) => apiGet<AgentModelSettingsView>({ path }),
-    { revalidateOnFocus: true },
-  )
+  const { data: modelSettings, mutate: mutateModelSettings } =
+    useSWR<AgentModelSettingsView>(
+      '/api/agent-models',
+      (path) => apiGet<AgentModelSettingsView>({ path }),
+      { revalidateOnFocus: true },
+    )
   const [brief, setBrief] = useState('')
   const [modelId, setModelId] = useState('')
   const [effort, setEffort] = useState('')
@@ -84,7 +85,9 @@ export function NewFeatureDialog(props: {
 
   const enabledModels = modelSettings?.models.filter((model) => model.enabled) ?? []
   const selectedModel = enabledModels.find((model) => model.id === modelId)
-  const efforts = selectedModel?.efforts?.length ? selectedModel.efforts : ['low', 'medium', 'high']
+  const efforts = selectedModel?.efforts?.length
+    ? selectedModel.efforts
+    : ['low', 'medium', 'high']
   const effectiveEffort = efforts.includes(effort)
     ? effort
     : selectedModel?.defaultEffort && efforts.includes(selectedModel.defaultEffort)
@@ -157,32 +160,34 @@ export function NewFeatureDialog(props: {
 
   return (
     <Dialog open={props.open} onOpenChange={close}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className='sm:max-w-xl'>
         <DialogHeader>
           <DialogTitle>Create a feature</DialogTitle>
           <DialogDescription>
-            Give the planning agent a brief. It will inspect the repository, name the feature from
-            the plan, and write the discovery, requirements, tasks, rubric, and evaluations as a
-            draft.
+            Give the planning agent a brief. It will inspect the repository, name the
+            feature from the plan, and write the discovery, requirements, tasks, rubric,
+            and evaluations as a draft.
           </DialogDescription>
         </DialogHeader>
 
         <form
-          className="flex flex-col gap-4"
+          className='flex flex-col gap-4'
           onSubmit={(event) => {
             event.preventDefault()
             void submit()
           }}
         >
-          <FieldGroup className="gap-4">
+          <FieldGroup className='gap-4'>
             <Field>
-              <FieldLabel htmlFor="new-feature-brief">What should the agent plan?</FieldLabel>
+              <FieldLabel htmlFor='new-feature-brief'>
+                What should the agent plan?
+              </FieldLabel>
               <Textarea
-                id="new-feature-brief"
+                id='new-feature-brief'
                 value={brief}
                 onChange={(event) => setBrief(event.target.value)}
-                placeholder="Describe the problem, who it is for, what success looks like, and any constraints or services to use."
-                className="min-h-40"
+                placeholder='Describe the problem, who it is for, what success looks like, and any constraints or services to use.'
+                className='min-h-40'
                 maxLength={8000}
                 autoFocus
                 disabled={busy}
@@ -190,26 +195,29 @@ export function NewFeatureDialog(props: {
               {brief.trim() ? (
                 <FieldDescription>
                   Listed as:{' '}
-                  <span className="text-foreground">{oneLineDescription({ title: '', brief })}</span>
+                  <span className='text-foreground'>
+                    {oneLineDescription({ title: '', brief })}
+                  </span>
                 </FieldDescription>
               ) : null}
-              <p className="text-xs text-muted-foreground">
-                The agent names the feature from the finished plan; you can rename it later from the
-                feature page. It proposes decisions as drafts and never approves the plan.
+              <p className='text-xs text-muted-foreground'>
+                The agent names the feature from the finished plan; you can rename it
+                later from the feature page. It proposes decisions as drafts and never
+                approves the plan.
               </p>
             </Field>
           </FieldGroup>
 
-          <FieldGroup className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_120px]">
+          <FieldGroup className='grid gap-3 sm:grid-cols-[minmax(0,1fr)_120px]'>
             <Field>
-              <FieldLabel htmlFor="new-feature-model">Plan with</FieldLabel>
+              <FieldLabel htmlFor='new-feature-model'>Plan with</FieldLabel>
               <Select
                 value={modelId}
                 onValueChange={changeModel}
                 disabled={busy || !modelSettings}
               >
-                <SelectTrigger id="new-feature-model" aria-label="Planning model">
-                  <SelectValue placeholder="Default model" />
+                <SelectTrigger id='new-feature-model' aria-label='Planning model'>
+                  <SelectValue placeholder='Default model' />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
@@ -224,13 +232,13 @@ export function NewFeatureDialog(props: {
               </Select>
             </Field>
             <Field>
-              <FieldLabel htmlFor="new-feature-effort">Effort</FieldLabel>
+              <FieldLabel htmlFor='new-feature-effort'>Effort</FieldLabel>
               <Select
                 value={effectiveEffort}
                 onValueChange={setEffort}
                 disabled={busy || !selectedModel}
               >
-                <SelectTrigger id="new-feature-effort" aria-label="Planning effort">
+                <SelectTrigger id='new-feature-effort' aria-label='Planning effort'>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -246,11 +254,11 @@ export function NewFeatureDialog(props: {
             </Field>
           </FieldGroup>
           {selectedModel && !selectedModel.ready ? (
-            <p className="text-xs text-warning">
-              This model needs setup before it can run. Change the model here or finish its
-              configuration in{' '}
+            <p className='text-xs text-warning'>
+              This model needs setup before it can run. Change the model here or finish
+              its configuration in{' '}
               <a
-                className="underline underline-offset-2"
+                className='underline underline-offset-2'
                 href={settingsLink.href}
                 target={settingsLink.target}
                 rel={settingsLink.target ? 'noreferrer' : undefined}
@@ -261,10 +269,10 @@ export function NewFeatureDialog(props: {
               .
             </p>
           ) : (
-            <p className="text-xs text-muted-foreground">
+            <p className='text-xs text-muted-foreground'>
               Defaults come from{' '}
               <a
-                className="underline underline-offset-2"
+                className='underline underline-offset-2'
                 href={settingsLink.href}
                 target={settingsLink.target}
                 rel={settingsLink.target ? 'noreferrer' : undefined}
@@ -277,27 +285,29 @@ export function NewFeatureDialog(props: {
           )}
 
           {error ? (
-            <Alert variant="destructive">
+            <Alert variant='destructive'>
               <AlertTitle>Could not create the feature</AlertTitle>
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           ) : null}
 
           {created && !created.planning.started ? (
-            <Alert variant="warning">
+            <Alert variant='warning'>
               <AlertTitle>Feature created, but planning did not start</AlertTitle>
               <AlertDescription>
-                <div className="flex flex-col gap-2">
-                  <span>{created.planning.error ?? 'The planning agent is not available.'}</span>
+                <div className='flex flex-col gap-2'>
                   <span>
-                    Open the feature and use the Agent Center composer to start the plan, or fix the
-                    agent model in settings and try again.
+                    {created.planning.error ?? 'The planning agent is not available.'}
+                  </span>
+                  <span>
+                    Open the feature and use the Agent Center composer to start the plan,
+                    or fix the agent model in settings and try again.
                   </span>
                   <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="w-fit"
+                    type='button'
+                    size='sm'
+                    variant='outline'
+                    className='w-fit'
                     onClick={() => {
                       const featureId = created.featureId
                       reset()
@@ -314,14 +324,14 @@ export function NewFeatureDialog(props: {
 
           <DialogFooter>
             <Button
-              type="button"
-              variant="ghost"
+              type='button'
+              variant='ghost'
               onClick={() => close(false)}
               disabled={busy}
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={busy || !brief.trim()}>
+            <Button type='submit' disabled={busy || !brief.trim()}>
               {busy ? 'Creating…' : 'Create and start planning'}
             </Button>
           </DialogFooter>

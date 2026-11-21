@@ -3,11 +3,17 @@ import { pruneMergedWorktrees } from '../../core/repositories/pruneMergedWorktre
 import { getStringFlag, type ParsedArgs } from '../parseArgs/parseArgs'
 import type { CommandResult } from './types'
 
-const outcomeLabel = (outcome: string): string => outcome === 'removed'
-  ? 'removed   '
-  : outcome === 'would_remove' ? 'would remove' : 'kept      '
+const outcomeLabel = (outcome: string): string =>
+  outcome === 'removed'
+    ? 'removed   '
+    : outcome === 'would_remove'
+      ? 'would remove'
+      : 'kept      '
 
-export async function runBranchCommand(props: { root: string; args: ParsedArgs }): Promise<CommandResult> {
+export async function runBranchCommand(props: {
+  root: string
+  args: ParsedArgs
+}): Promise<CommandResult> {
   const action = props.args.positionals[1]
   if (action !== 'prune') {
     throw new FeatureManagerError({
@@ -26,12 +32,15 @@ export async function runBranchCommand(props: { root: string; args: ParsedArgs }
     (totals, entry) => ({ ...totals, [entry.outcome]: (totals[entry.outcome] ?? 0) + 1 }),
     {},
   )
-  const removable = dryRun ? counts.would_remove ?? 0 : counts.removed ?? 0
+  const removable = dryRun ? (counts.would_remove ?? 0) : (counts.removed ?? 0)
   return {
     data: { dryRun, counts, entries: result.entries },
     human: [
       `${dryRun ? 'Would remove' : 'Removed'} ${removable} of ${result.entries.length} agent worktree(s).`,
-      ...result.entries.map((entry) => `${outcomeLabel(entry.outcome)} ${entry.featureId}/${entry.agentId} (${entry.branch}): ${entry.reason}`),
+      ...result.entries.map(
+        (entry) =>
+          `${outcomeLabel(entry.outcome)} ${entry.featureId}/${entry.agentId} (${entry.branch}): ${entry.reason}`,
+      ),
     ].join('\n'),
   }
 }

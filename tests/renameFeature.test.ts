@@ -14,10 +14,14 @@ test('creates a provisional title from the brief and renames it without touching
   try {
     const created = await createFeatureDraft({
       root,
-      brief: 'Read the owner Gmail inbox and notify their iPhone about new email. Keep it in sync.',
+      brief:
+        'Read the owner Gmail inbox and notify their iPhone about new email. Keep it in sync.',
       description: 'Read the owner Gmail inbox.',
     })
-    assert.equal(created.featureId, 'read-the-owner-gmail-inbox-and-notify-their-iphone-about-new')
+    assert.equal(
+      created.featureId,
+      'read-the-owner-gmail-inbox-and-notify-their-iphone-about-new',
+    )
     assert.equal(
       created.feature.title,
       'Read the owner Gmail inbox and notify their iPhone about new email',

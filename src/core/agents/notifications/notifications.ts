@@ -53,7 +53,13 @@ export type NotificationStore = z.infer<typeof notificationStoreSchema>
 export const notificationScopeSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('global') }).strict(),
   z.object({ kind: z.literal('feature'), featureId: featureIdSchema }).strict(),
-  z.object({ kind: z.literal('agent'), featureId: featureIdSchema, agentId: z.string().min(1).max(64) }).strict(),
+  z
+    .object({
+      kind: z.literal('agent'),
+      featureId: featureIdSchema,
+      agentId: z.string().min(1).max(64),
+    })
+    .strict(),
 ])
 
 export type NotificationScope = z.infer<typeof notificationScopeSchema>
@@ -76,10 +82,15 @@ export type NotificationListView = {
   archivedCount: number
 }
 
-const localDirectory = (props: { root: string }): string => join(props.root, '.feature-manager')
-const storeFile = (props: { root: string }): string => join(localDirectory(props), 'notifications.json')
+const localDirectory = (props: { root: string }): string =>
+  join(props.root, '.feature-manager')
+const storeFile = (props: { root: string }): string =>
+  join(localDirectory(props), 'notifications.json')
 
-const emptyStore = (): NotificationStore => ({ schemaVersion: storeSchemaVersion, notifications: [] })
+const emptyStore = (): NotificationStore => ({
+  schemaVersion: storeSchemaVersion,
+  notifications: [],
+})
 
 const delay = async (ms: number): Promise<void> => {
   await new Promise((resolve) => setTimeout(resolve, ms))
@@ -89,7 +100,10 @@ async function acquireLock(props: { lockFile: string }): Promise<() => Promise<v
   for (let attempt = 0; attempt < lockAttempts; attempt += 1) {
     try {
       const handle = await open(props.lockFile, 'wx')
-      await handle.writeFile(JSON.stringify({ pid: process.pid, createdAt: new Date().toISOString() }), 'utf8')
+      await handle.writeFile(
+        JSON.stringify({ pid: process.pid, createdAt: new Date().toISOString() }),
+        'utf8',
+      )
       await handle.close()
       return async () => {
         await unlink(props.lockFile).catch(() => undefined)
@@ -115,7 +129,11 @@ async function acquireLock(props: { lockFile: string }): Promise<() => Promise<v
  * Serialize app-local reads and writes (notifications and merge reviews) so a
  * repeated sidebar refresh or two open tabs cannot duplicate a record.
  */
-export async function withLocalStoreLock<T>(props: { root: string; name: string; run: () => Promise<T> }): Promise<T> {
+export async function withLocalStoreLock<T>(props: {
+  root: string
+  name: string
+  run: () => Promise<T>
+}): Promise<T> {
   const directory = localDirectory({ root: props.root })
   await mkdir(directory, { recursive: true, mode: 0o700 })
   const release = await acquireLock({ lockFile: join(directory, `${props.name}.lock`) })
@@ -126,7 +144,9 @@ export async function withLocalStoreLock<T>(props: { root: string; name: string;
   }
 }
 
-export async function readNotificationStore(props: { root: string }): Promise<NotificationStore> {
+export async function readNotificationStore(props: {
+  root: string
+}): Promise<NotificationStore> {
   const file = storeFile({ root: props.root })
   const raw = await readFile(file, 'utf8').catch((error: unknown) => {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
@@ -157,12 +177,19 @@ export async function readNotificationStore(props: { root: string }): Promise<No
   return result.data
 }
 
-async function writeStore(props: { root: string; store: NotificationStore }): Promise<void> {
+async function writeStore(props: {
+  root: string
+  store: NotificationStore
+}): Promise<void> {
   const directory = localDirectory({ root: props.root })
   await mkdir(directory, { recursive: true, mode: 0o700 })
   const target = storeFile({ root: props.root })
   const temporary = `${target}.${process.pid}.${randomUUID()}.tmp`
-  await writeFile(temporary, `${JSON.stringify(notificationStoreSchema.parse(props.store), null, 2)}\n`, { mode: 0o600 })
+  await writeFile(
+    temporary,
+    `${JSON.stringify(notificationStoreSchema.parse(props.store), null, 2)}\n`,
+    { mode: 0o600 },
+  )
   await rename(temporary, target)
 }
 
@@ -170,7 +197,10 @@ export function notificationIdForKey(props: { dedupeKey: string }): string {
   return `ntf-${createHash('sha1').update(props.dedupeKey).digest('hex').slice(0, 16)}`
 }
 
-const matchesScope = (props: { notification: AgentNotification; scope: NotificationScope }): boolean => {
+const matchesScope = (props: {
+  notification: AgentNotification
+  scope: NotificationScope
+}): boolean => {
   if (props.scope.kind === 'global') return true
   if (props.notification.featureId !== props.scope.featureId) return false
   if (props.scope.kind === 'feature') return true
@@ -196,7 +226,9 @@ export async function upsertNotifications(props: {
     name: 'notifications',
     run: async () => {
       const store = await readNotificationStore({ root: props.root })
-      const byKey = new Map(store.notifications.map((notification) => [notification.dedupeKey, notification]))
+      const byKey = new Map(
+        store.notifications.map((notification) => [notification.dedupeKey, notification]),
+      )
       const created: AgentNotification[] = []
       props.notifications.forEach((candidate) => {
         const existing = byKey.get(candidate.dedupeKey)
@@ -228,7 +260,10 @@ export async function upsertNotifications(props: {
         created.push(notification)
       })
       const notifications = prune({ notifications: [...byKey.values()] })
-      const next = { schemaVersion: storeSchemaVersion, notifications } satisfies NotificationStore
+      const next = {
+        schemaVersion: storeSchemaVersion,
+        notifications,
+      } satisfies NotificationStore
       await writeStore({ root: props.root, store: next })
       return { created, store: next }
     },
@@ -237,8 +272,12 @@ export async function upsertNotifications(props: {
 
 const prune = (props: { notifications: AgentNotification[] }): AgentNotification[] => {
   if (props.notifications.length <= storeLimit) return props.notifications
-  const archived = props.notifications.filter((notification) => notification.archivedAt).sort(byNewest)
-  const active = props.notifications.filter((notification) => !notification.archivedAt).sort(byNewest)
+  const archived = props.notifications
+    .filter((notification) => notification.archivedAt)
+    .sort(byNewest)
+  const active = props.notifications
+    .filter((notification) => !notification.archivedAt)
+    .sort(byNewest)
   return [...active, ...archived].slice(0, storeLimit)
 }
 
@@ -248,9 +287,13 @@ export async function listNotifications(props: {
   includeArchived?: boolean
 }): Promise<NotificationListView> {
   const store = await readNotificationStore({ root: props.root })
-  const inScope = store.notifications.filter((notification) => matchesScope({ notification, scope: props.scope }))
+  const inScope = store.notifications.filter((notification) =>
+    matchesScope({ notification, scope: props.scope }),
+  )
   const active = inScope.filter((notification) => !notification.archivedAt).sort(byNewest)
-  const archived = inScope.filter((notification) => notification.archivedAt).sort(byNewest)
+  const archived = inScope
+    .filter((notification) => notification.archivedAt)
+    .sort(byNewest)
   return {
     scope: props.scope,
     notifications: props.includeArchived ? [...active, ...archived] : active,
@@ -286,10 +329,17 @@ export async function setNotificationsArchived(props: {
         const { archivedAt: _archivedAt, ...rest } = notification
         return rest
       })
-      await writeStore({ root: props.root, store: { schemaVersion: storeSchemaVersion, notifications } })
+      await writeStore({
+        root: props.root,
+        store: { schemaVersion: storeSchemaVersion, notifications },
+      })
     },
   })
-  return listNotifications({ root: props.root, scope: props.scope, includeArchived: props.includeArchived })
+  return listNotifications({
+    root: props.root,
+    scope: props.scope,
+    includeArchived: props.includeArchived,
+  })
 }
 
 /**
@@ -297,38 +347,51 @@ export async function setNotificationsArchived(props: {
  * activity timestamp is part of the key, so repeated sidebar syncs collapse to
  * one notification while a later turn creates another.
  */
-export async function syncAgentActivityNotifications(props: { root: string }): Promise<{ created: AgentNotification[] }> {
+export async function syncAgentActivityNotifications(props: {
+  root: string
+}): Promise<{ created: AgentNotification[] }> {
   const discovered = await discoverFeatures({ root: props.root })
   const boundFeatureId = process.env.FM_FEATURE_ID?.trim()
   const features = boundFeatureId
     ? discovered.features.filter((feature) => feature.id === boundFeatureId)
     : discovered.features
   const pending: NewNotification[] = []
-  await Promise.all(features.map(async (feature) => {
-    try {
-      const bundle = await loadFeatureBundle({ root: props.root, featureId: feature.id })
-      const goal = bundle.feature.discovery.desiredOutcome?.trim() || bundle.feature.description?.trim()
-      const agents = readFeatureAgents({
-        state: bundle.state,
-        ...(goal ? { legacyGoal: { name: bundle.feature.title, goal } } : {}),
-      }).agents
-      agents.forEach((agent) => {
-        if (agent.archivedAt || agent.workingSince || !agent.lastAgentActivityAt) return
-        const failed = Boolean(agent.lastError)
-        pending.push({
-          kind: 'agent-activity',
+  await Promise.all(
+    features.map(async (feature) => {
+      try {
+        const bundle = await loadFeatureBundle({
+          root: props.root,
           featureId: feature.id,
-          agentId: agent.id,
-          title: failed ? `${agent.name} hit an error` : `${agent.name} finished its turn`,
-          body: failed ? `${feature.title}: ${agent.lastError ?? 'The agent stopped with an error.'}` : `${feature.title}: it is done and ready for your review.`,
-          dedupeKey: `agent-activity:${feature.id}:${agent.id}:${agent.lastAgentActivityAt}`,
         })
-      })
-    } catch {
-      // One unreadable feature must not take down the inbox; the feature views
-      // surface the diagnostic for that feature.
-    }
-  }))
+        const goal =
+          bundle.feature.discovery.desiredOutcome?.trim() ||
+          bundle.feature.description?.trim()
+        const agents = readFeatureAgents({
+          state: bundle.state,
+          ...(goal ? { legacyGoal: { name: bundle.feature.title, goal } } : {}),
+        }).agents
+        agents.forEach((agent) => {
+          if (agent.archivedAt || agent.workingSince || !agent.lastAgentActivityAt) return
+          const failed = Boolean(agent.lastError)
+          pending.push({
+            kind: 'agent-activity',
+            featureId: feature.id,
+            agentId: agent.id,
+            title: failed
+              ? `${agent.name} hit an error`
+              : `${agent.name} finished its turn`,
+            body: failed
+              ? `${feature.title}: ${agent.lastError ?? 'The agent stopped with an error.'}`
+              : `${feature.title}: it is done and ready for your review.`,
+            dedupeKey: `agent-activity:${feature.id}:${agent.id}:${agent.lastAgentActivityAt}`,
+          })
+        })
+      } catch {
+        // One unreadable feature must not take down the inbox; the feature views
+        // surface the diagnostic for that feature.
+      }
+    }),
+  )
   if (pending.length === 0) return { created: [] }
   const result = await upsertNotifications({ root: props.root, notifications: pending })
   return { created: result.created }

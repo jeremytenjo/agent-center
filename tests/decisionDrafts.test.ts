@@ -3,7 +3,12 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { acceptDecisionDraft, proposeDecisionDraft, rejectDecisionDraft, withdrawDecisionDraft } from '../src/core/decisions/decisionDrafts/decisionDrafts'
+import {
+  acceptDecisionDraft,
+  proposeDecisionDraft,
+  rejectDecisionDraft,
+  withdrawDecisionDraft,
+} from '../src/core/decisions/decisionDrafts/decisionDrafts'
 import { loadFeatureBundle } from '../src/core/features/loadFeatureBundle/loadFeatureBundle'
 import { mutateFeatureState } from '../src/core/repositories/stateRepository/stateRepository'
 import { resolveDecisions } from '../src/core/decisions/resolveDecisions/resolveDecisions'
@@ -16,7 +21,13 @@ const input = {
   title: 'Use a durable queue for delivery',
   context: 'Messages must survive a restart.',
   decision: 'Persist pending messages in state and deliver them in order.',
-  alternatives: [{ option: 'In-memory queue', rationale: 'Simpler.', tradeoffs: 'Loses work on restart.' }],
+  alternatives: [
+    {
+      option: 'In-memory queue',
+      rationale: 'Simpler.',
+      tradeoffs: 'Loses work on restart.',
+    },
+  ],
   rationale: 'Delivery has to be recoverable.',
   tradeoffs: ['Adds one state migration.'],
   affectedRequirementIds: ['REQ-01'],
@@ -27,7 +38,10 @@ const input = {
 test('a draft does not change the plan version, approvals, or task state', async () => {
   const fixture = await createTempRepository()
   try {
-    const before = await loadFeatureBundle({ root: fixture.root, featureId: fixture.featureId })
+    const before = await loadFeatureBundle({
+      root: fixture.root,
+      featureId: fixture.featureId,
+    })
     const mutated = await mutateFeatureState({
       featureId: fixture.featureId,
       stateFile: fixture.stateFile,
@@ -46,7 +60,10 @@ test('a draft does not change the plan version, approvals, or task state', async
     assert.equal(mutated.result.id, 'D-01')
     assert.equal(mutated.result.author.type, 'agent')
 
-    const after = await loadFeatureBundle({ root: fixture.root, featureId: fixture.featureId })
+    const after = await loadFeatureBundle({
+      root: fixture.root,
+      featureId: fixture.featureId,
+    })
     assert.equal(after.planVersion, before.planVersion)
     assert.equal(after.state.decisions.drafts.length, 1)
     const approval = resolvePlanApproval({
@@ -63,7 +80,10 @@ test('a draft does not change the plan version, approvals, or task state', async
 test('accepting a draft writes the decision and invalidates the old approval', async () => {
   const fixture = await createTempRepository()
   try {
-    const before = await loadFeatureBundle({ root: fixture.root, featureId: fixture.featureId })
+    const before = await loadFeatureBundle({
+      root: fixture.root,
+      featureId: fixture.featureId,
+    })
     const draft = await mutateFeatureState({
       featureId: fixture.featureId,
       stateFile: fixture.stateFile,
@@ -89,8 +109,14 @@ test('accepting a draft writes the decision and invalidates the old approval', a
     assert.notEqual(result.planVersion, before.planVersion)
     assert.equal(result.changedSections.includes('Decisions'), true)
 
-    const after = await loadFeatureBundle({ root: fixture.root, featureId: fixture.featureId })
-    assert.equal(after.feature.decisions.some((decision) => decision.id === 'D-01'), true)
+    const after = await loadFeatureBundle({
+      root: fixture.root,
+      featureId: fixture.featureId,
+    })
+    assert.equal(
+      after.feature.decisions.some((decision) => decision.id === 'D-01'),
+      true,
+    )
     assert.equal(after.state.decisions.drafts.length, 0)
     const approval = resolvePlanApproval({
       planVersion: after.planVersion,
@@ -106,7 +132,10 @@ test('accepting a draft writes the decision and invalidates the old approval', a
 test('accepting and approving records a human approval for the new content hash', async () => {
   const fixture = await createTempRepository()
   try {
-    const before = await loadFeatureBundle({ root: fixture.root, featureId: fixture.featureId })
+    const before = await loadFeatureBundle({
+      root: fixture.root,
+      featureId: fixture.featureId,
+    })
     const draft = await mutateFeatureState({
       featureId: fixture.featureId,
       stateFile: fixture.stateFile,
@@ -131,7 +160,10 @@ test('accepting and approving records a human approval for the new content hash'
     })
     assert.equal(result.approved, true)
 
-    const after = await loadFeatureBundle({ root: fixture.root, featureId: fixture.featureId })
+    const after = await loadFeatureBundle({
+      root: fixture.root,
+      featureId: fixture.featureId,
+    })
     const resolved = resolveDecisions({ feature: after.feature, state: after.state })
     const decision = resolved.decisions.find((entry) => entry.decision.id === 'D-01')
     assert.equal(decision?.effectiveStatus, 'approved')
@@ -160,7 +192,10 @@ test('superseding an approved decision keeps the old record and links the replac
     }),
   })
   try {
-    const before = await loadFeatureBundle({ root: fixture.root, featureId: fixture.featureId })
+    const before = await loadFeatureBundle({
+      root: fixture.root,
+      featureId: fixture.featureId,
+    })
     const draft = await mutateFeatureState({
       featureId: fixture.featureId,
       stateFile: fixture.stateFile,
@@ -185,12 +220,18 @@ test('superseding an approved decision keeps the old record and links the replac
       draftId: 'D-02',
       acceptedBy: 'Reviewer',
     })
-    const after = await loadFeatureBundle({ root: fixture.root, featureId: fixture.featureId })
+    const after = await loadFeatureBundle({
+      root: fixture.root,
+      featureId: fixture.featureId,
+    })
     const old = after.feature.decisions.find((decision) => decision.id === 'D-01')
     assert.equal(old?.status, 'superseded')
     assert.equal(old?.supersededBy, 'D-02')
     const resolved = resolveDecisions({ feature: after.feature, state: after.state })
-    assert.equal(resolved.decisions.find((entry) => entry.decision.id === 'D-01')?.staleApproval, true)
+    assert.equal(
+      resolved.decisions.find((entry) => entry.decision.id === 'D-01')?.staleApproval,
+      true,
+    )
   } finally {
     await fixture.cleanup()
   }
@@ -199,7 +240,10 @@ test('superseding an approved decision keeps the old record and links the replac
 test('rejecting keeps the plan unchanged and withdraw respects authorship', async () => {
   const fixture = await createTempRepository()
   try {
-    const before = await loadFeatureBundle({ root: fixture.root, featureId: fixture.featureId })
+    const before = await loadFeatureBundle({
+      root: fixture.root,
+      featureId: fixture.featureId,
+    })
     const draft = await mutateFeatureState({
       featureId: fixture.featureId,
       stateFile: fixture.stateFile,
@@ -221,7 +265,11 @@ test('rejecting keeps the plan unchanged and withdraw respects authorship', asyn
         featureId: fixture.featureId,
         stateFile: fixture.stateFile,
         mutate: (state) => ({
-          state: withdrawDecisionDraft({ state, draftId: 'D-01', authorId: 'Someone else' }),
+          state: withdrawDecisionDraft({
+            state,
+            draftId: 'D-01',
+            authorId: 'Someone else',
+          }),
           result: undefined,
         }),
       }),
@@ -244,7 +292,10 @@ test('rejecting keeps the plan unchanged and withdraw respects authorship', asyn
     })
     assert.equal(rejected.result.status, 'rejected')
 
-    const after = await loadFeatureBundle({ root: fixture.root, featureId: fixture.featureId })
+    const after = await loadFeatureBundle({
+      root: fixture.root,
+      featureId: fixture.featureId,
+    })
     assert.equal(after.planVersion, before.planVersion)
     const resolved = resolveDecisions({ feature: after.feature, state: after.state })
     assert.equal(resolved.openDrafts.length, 0)
@@ -276,7 +327,18 @@ test('CLI exposes draft-first decisions and refuses a self-accept with a nonzero
     await writeFile(inputPath, JSON.stringify(input), 'utf8')
 
     const propose = await runCli({
-      argv: ['decision', 'propose', fixture.featureId, '--input', inputPath, '--agent', 'Planner', '--json', '--root', fixture.root],
+      argv: [
+        'decision',
+        'propose',
+        fixture.featureId,
+        '--input',
+        inputPath,
+        '--agent',
+        'Planner',
+        '--json',
+        '--root',
+        fixture.root,
+      ],
       cwd: fixture.root,
     })
     assert.equal(propose.exitCode, 0, propose.stdout || propose.stderr)
@@ -286,24 +348,57 @@ test('CLI exposes draft-first decisions and refuses a self-accept with a nonzero
     }
     assert.equal(body.draft.id, 'D-01')
 
-    const beforeAccept = await loadFeatureBundle({ root: fixture.root, featureId: fixture.featureId })
+    const beforeAccept = await loadFeatureBundle({
+      root: fixture.root,
+      featureId: fixture.featureId,
+    })
     assert.equal(body.planImpact.invalidatesApproval, true)
     assert.notEqual(body.planImpact.planVersion, beforeAccept.planVersion)
 
     const refused = await runCli({
-      argv: ['decision', 'accept', fixture.featureId, '--draft', 'D-01', '--by', 'Planner', '--json', '--root', fixture.root],
+      argv: [
+        'decision',
+        'accept',
+        fixture.featureId,
+        '--draft',
+        'D-01',
+        '--by',
+        'Planner',
+        '--json',
+        '--root',
+        fixture.root,
+      ],
       cwd: fixture.root,
     })
     assert.equal(refused.exitCode, 2)
 
     const accepted = await runCli({
-      argv: ['decision', 'accept', fixture.featureId, '--draft', 'D-01', '--by', 'Reviewer', '--confirm-human', '--approve', '--json', '--root', fixture.root],
+      argv: [
+        'decision',
+        'accept',
+        fixture.featureId,
+        '--draft',
+        'D-01',
+        '--by',
+        'Reviewer',
+        '--confirm-human',
+        '--approve',
+        '--json',
+        '--root',
+        fixture.root,
+      ],
       cwd: fixture.root,
     })
     assert.equal(accepted.exitCode, 0, accepted.stdout || accepted.stderr)
 
-    const after = await loadFeatureBundle({ root: fixture.root, featureId: fixture.featureId })
-    assert.equal(after.feature.decisions.some((decision) => decision.id === 'D-01'), true)
+    const after = await loadFeatureBundle({
+      root: fixture.root,
+      featureId: fixture.featureId,
+    })
+    assert.equal(
+      after.feature.decisions.some((decision) => decision.id === 'D-01'),
+      true,
+    )
     assert.equal(after.state.decisions.drafts.length, 0)
   } finally {
     await fixture.cleanup()

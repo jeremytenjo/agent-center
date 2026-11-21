@@ -5,13 +5,19 @@ declare global {
     agentCenterDesktop?: {
       loadLayout: (scope?: 'preview' | 'workspace') => Promise<unknown>
       saveLayout: (layout: unknown, scope?: 'preview' | 'workspace') => Promise<void>
-      listProjects: () => Promise<{ projects: { name: string; path: string; available: boolean; favicon?: string }[] }>
+      listProjects: () => Promise<{
+        projects: { name: string; path: string; available: boolean; favicon?: string }[]
+      }>
       openProject: (path: string) => Promise<void>
       createProject: () => Promise<unknown>
       showProjects: () => Promise<void>
       chooseProject: () => Promise<void>
       createPreview: (props: { id: string; url: string }) => Promise<void>
-      setPreviewBounds: (props: { id: string; bounds: { x: number; y: number; width: number; height: number }; visible: boolean }) => void
+      setPreviewBounds: (props: {
+        id: string
+        bounds: { x: number; y: number; width: number; height: number }
+        visible: boolean
+      }) => void
       removePreview: (id: string) => void
     }
   }
@@ -20,7 +26,10 @@ declare global {
 export function NativePreview(props: { id: string; url: string; visible?: boolean }) {
   const element = useRef<HTMLDivElement>(null)
   const panelVisible = useRef(props.visible !== false)
-  useEffect(() => { panelVisible.current = props.visible !== false; window.dispatchEvent(new Event('workspace-preview-update')) }, [props.visible])
+  useEffect(() => {
+    panelVisible.current = props.visible !== false
+    window.dispatchEvent(new Event('workspace-preview-update'))
+  }, [props.visible])
   useEffect(() => {
     let disposed = false
     let frame = 0
@@ -30,17 +39,40 @@ export function NativePreview(props: { id: string; url: string; visible?: boolea
       frame = 0
       if (!element.current || disposed) return
       const rect = element.current.getBoundingClientRect()
-      const visible = panelVisible.current && !document.body.hasAttribute('data-workspace-dragging') && rect.width > 0 && rect.height > 0 && element.current.getClientRects().length > 0 && getComputedStyle(element.current).visibility !== 'hidden' && !document.querySelector('[role=dialog][data-state=open]')
-      bridge.setPreviewBounds({ id: props.id, bounds: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }, visible })
+      const visible =
+        panelVisible.current &&
+        !document.body.hasAttribute('data-workspace-dragging') &&
+        rect.width > 0 &&
+        rect.height > 0 &&
+        element.current.getClientRects().length > 0 &&
+        getComputedStyle(element.current).visibility !== 'hidden' &&
+        !document.querySelector('[role=dialog][data-state=open]')
+      bridge.setPreviewBounds({
+        id: props.id,
+        bounds: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+        visible,
+      })
     }
-    const schedule = (): void => { if (!frame) frame = requestAnimationFrame(update) }
+    const schedule = (): void => {
+      if (!frame) frame = requestAnimationFrame(update)
+    }
     // StrictMode mounts twice in development; deferring the load lets the
     // discarded mount cancel before it opens a native view.
-    const created = window.setTimeout(() => { void bridge.createPreview({ id: props.id, url: props.url }).then(schedule).catch(() => undefined) }, 0)
+    const created = window.setTimeout(() => {
+      void bridge
+        .createPreview({ id: props.id, url: props.url })
+        .then(schedule)
+        .catch(() => undefined)
+    }, 0)
     const observer = new ResizeObserver(schedule)
     if (element.current) observer.observe(element.current)
     const mutations = new MutationObserver(schedule)
-    mutations.observe(document.body, { attributes: true, childList: true, subtree: true, attributeFilter: ['class', 'style', 'hidden', 'data-state'] })
+    mutations.observe(document.body, {
+      attributes: true,
+      childList: true,
+      subtree: true,
+      attributeFilter: ['class', 'style', 'hidden', 'data-state'],
+    })
     window.addEventListener('resize', schedule)
     window.addEventListener('workspace-preview-update', schedule)
     window.addEventListener('scroll', schedule, true)
@@ -56,5 +88,5 @@ export function NativePreview(props: { id: string; url: string; visible?: boolea
       bridge.removePreview(props.id)
     }
   }, [props.id, props.url])
-  return <div ref={element} className="min-h-0 w-full flex-1" />
+  return <div ref={element} className='min-h-0 w-full flex-1' />
 }

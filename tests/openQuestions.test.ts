@@ -5,7 +5,10 @@ import { join } from 'node:path'
 import test from 'node:test'
 
 import { writeOpenQuestions } from '../src/core/features/updateOpenQuestions/updateOpenQuestions'
-import { addOpenQuestion, answerOpenQuestion } from '../src/core/decisions/openQuestions/openQuestions'
+import {
+  addOpenQuestion,
+  answerOpenQuestion,
+} from '../src/core/decisions/openQuestions/openQuestions'
 import { loadFeatureBundle } from '../src/core/features/loadFeatureBundle/loadFeatureBundle'
 import { baseFeatureInput, createTempRepository } from './helpers/fixtures'
 
@@ -51,7 +54,12 @@ test('answers an open question in an inline feature.ts and validates the result'
       discovery: {
         ...baseFeatureInput().discovery!,
         openQuestions: [
-          { id: 'Q-01', question: 'Which store owns the queue?', status: 'open', blocking: false },
+          {
+            id: 'Q-01',
+            question: 'Which store owns the queue?',
+            status: 'open',
+            blocking: false,
+          },
         ],
       },
     }),
@@ -65,9 +73,15 @@ test('answers an open question in an inline feature.ts and validates the result'
       resolvedBy: 'Reviewer',
     })
     assert.ok(result.planVersion.startsWith('v1-'))
-    const after = await loadFeatureBundle({ root: fixture.root, featureId: fixture.featureId })
+    const after = await loadFeatureBundle({
+      root: fixture.root,
+      featureId: fixture.featureId,
+    })
     assert.equal(after.feature.discovery.openQuestions[0]?.status, 'resolved')
-    assert.equal(after.feature.discovery.openQuestions[0]?.answer, 'Feature state owns the queue.')
+    assert.equal(
+      after.feature.discovery.openQuestions[0]?.answer,
+      'Feature state owns the queue.',
+    )
     const source = await readFile(
       join(fixture.root, 'features', fixture.featureId, 'feature.ts'),
       'utf8',

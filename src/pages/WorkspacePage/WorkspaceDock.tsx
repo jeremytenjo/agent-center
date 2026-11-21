@@ -34,10 +34,14 @@ function WebsiteTab(props: IDockviewPanelHeaderProps<WebsiteParams>) {
 
 function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   const [visible, setVisible] = useState(props.api.isVisible)
-  const [status, setStatus] = useState<'checking' | 'running' | 'unavailable'>(props.params.project ? 'checking' : 'running')
+  const [status, setStatus] = useState<'checking' | 'running' | 'unavailable'>(
+    props.params.project ? 'checking' : 'running',
+  )
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
-    const subscription = props.api.onDidVisibilityChange((event) => setVisible(event.isVisible))
+    const subscription = props.api.onDidVisibilityChange((event) =>
+      setVisible(event.isVisible),
+    )
     return () => subscription.dispose()
   }, [props.api])
   useEffect(() => {
@@ -46,25 +50,47 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     setStatus('checking')
     void fetch(props.params.url, { mode: 'no-cors', signal: controller.signal })
       .then(() => setStatus('running'))
-      .catch(() => { if (!controller.signal.aborted) setStatus('unavailable') })
+      .catch(() => {
+        if (!controller.signal.aborted) setStatus('unavailable')
+      })
     return () => controller.abort()
   }, [props.params.project, props.params.url, attempt])
   if (status !== 'running') {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
-        {status === 'checking' ? 'Checking project preview…' : <>
-          <p>Project preview is unavailable at {props.params.url}.</p>
-          <p>Start the project server, then try again.</p>
-          <Button variant="outline" size="sm" onClick={() => setAttempt((value) => value + 1)}>Retry</Button>
-        </>}
+      <div className='flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground'>
+        {status === 'checking' ? (
+          'Checking project preview…'
+        ) : (
+          <>
+            <p>Project preview is unavailable at {props.params.url}.</p>
+            <p>Start the project server, then try again.</p>
+            <Button
+              variant='outline'
+              size='sm'
+              onClick={() => setAttempt((value) => value + 1)}
+            >
+              Retry
+            </Button>
+          </>
+        )}
       </div>
     )
   }
   return (
-    <div className="flex size-full min-h-0">
-      {window.agentCenterDesktop
-        ? <NativePreview id={`workspace-${props.api.id}`} url={props.params.url} visible={visible} />
-        : <iframe title={props.api.title} src={props.params.url} className="size-full border-0" />}
+    <div className='flex size-full min-h-0'>
+      {window.agentCenterDesktop ? (
+        <NativePreview
+          id={`workspace-${props.api.id}`}
+          url={props.params.url}
+          visible={visible}
+        />
+      ) : (
+        <iframe
+          title={props.api.title}
+          src={props.params.url}
+          className='size-full border-0'
+        />
+      )}
     </div>
   )
 }
@@ -75,7 +101,17 @@ const AddWebsiteContext = createContext<() => void>(() => {})
 
 function AddWebsiteAction() {
   const open = useContext(AddWebsiteContext)
-  return <Button variant="ghost" size="icon-sm" aria-label="Add website tab" title="Add website tab" onClick={open}><PlusIcon /></Button>
+  return (
+    <Button
+      variant='ghost'
+      size='icon-sm'
+      aria-label='Add website tab'
+      title='Add website tab'
+      onClick={open}
+    >
+      <PlusIcon />
+    </Button>
+  )
 }
 
 export function WorkspaceDock(props: { projectName: string; projectUrl: string }) {
@@ -122,7 +158,8 @@ export function WorkspaceDock(props: { projectName: string; projectUrl: string }
       end()
     }
     const dragStart = (event: DragEvent): void => {
-      if (event.target instanceof Element && dockElement.current?.contains(event.target)) start()
+      if (event.target instanceof Element && dockElement.current?.contains(event.target))
+        start()
     }
     document.addEventListener('dragstart', dragStart, true)
     document.addEventListener('dragend', end, true)
@@ -145,7 +182,12 @@ export function WorkspaceDock(props: { projectName: string; projectUrl: string }
 
   const save = (): void => {
     if (!dock.current || !layoutReady.current) return
-    void Promise.resolve(window.agentCenterDesktop?.saveLayout({ version: 1, layout: dock.current.toJSON() }, 'workspace')).catch(() => undefined)
+    void Promise.resolve(
+      window.agentCenterDesktop?.saveLayout(
+        { version: 1, layout: dock.current.toJSON() },
+        'workspace',
+      ),
+    ).catch(() => undefined)
   }
 
   const add = (): void => {
@@ -171,7 +213,9 @@ export function WorkspaceDock(props: { projectName: string; projectUrl: string }
       try {
         let layout: DockviewLayout | null = null
         try {
-          const stored = readWorkspaceLayout({ value: await window.agentCenterDesktop?.loadLayout('workspace') })
+          const stored = readWorkspaceLayout({
+            value: await window.agentCenterDesktop?.loadLayout('workspace'),
+          })
           layout = stored ? (stored.layout as unknown as DockviewLayout) : null
         } catch {
           layout = null
@@ -179,7 +223,9 @@ export function WorkspaceDock(props: { projectName: string; projectUrl: string }
         if (layout) {
           // The stored project URL can name a port from a previous app run, so
           // rewrite it before the restored panel starts loading.
-          const savedProject = (layout as { panels?: Record<string, { title?: string; params?: unknown }> }).panels?.project
+          const savedProject = (
+            layout as { panels?: Record<string, { title?: string; params?: unknown }> }
+          ).panels?.project
           if (savedProject) {
             savedProject.title = project.current.name
             savedProject.params = { url: project.current.url, project: true }
@@ -218,27 +264,40 @@ export function WorkspaceDock(props: { projectName: string; projectUrl: string }
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className='flex min-h-0 flex-1 flex-col'>
       {adding ? (
         <form
-          className="flex gap-2 border-b border-border p-2"
-          onSubmit={(event) => { event.preventDefault(); add() }}
+          className='flex gap-2 border-b border-border p-2'
+          onSubmit={(event) => {
+            event.preventDefault()
+            add()
+          }}
         >
           <Input
-            aria-label="Website address"
-            placeholder="https://example.com"
+            aria-label='Website address'
+            placeholder='https://example.com'
             value={address}
             onChange={(event) => setAddress(event.target.value)}
             autoFocus
           />
-          <Button type="submit" size="sm">Open</Button>
-          {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+          <Button type='submit' size='sm'>
+            Open
+          </Button>
+          {error ? (
+            <p role='alert' className='text-sm text-destructive'>
+              {error}
+            </p>
+          ) : null}
         </form>
       ) : null}
-      <div ref={dockElement} className="min-h-0 flex-1">
-        <AddWebsiteContext.Provider value={() => { if (restored) setAdding((value) => !value) }}>
+      <div ref={dockElement} className='min-h-0 flex-1'>
+        <AddWebsiteContext.Provider
+          value={() => {
+            if (restored) setAdding((value) => !value)
+          }}
+        >
           <DockviewReact
-            className="size-full"
+            className='size-full'
             theme={themeDark}
             components={components}
             tabComponents={tabComponents}

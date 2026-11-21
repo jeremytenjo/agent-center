@@ -37,7 +37,12 @@ type ScreenNodeData = {
 
 type ScreenNode = Node<ScreenNodeData, 'screen'>
 
-const FLOW_COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)']
+const FLOW_COLORS = [
+  'var(--chart-1)',
+  'var(--chart-2)',
+  'var(--chart-3)',
+  'var(--chart-4)',
+]
 
 function edgeLabel(label: string | undefined): string {
   if (!label) return 'transition'
@@ -46,40 +51,44 @@ function edgeLabel(label: string | undefined): string {
 
 function ScreenFlowNode({ data }: NodeProps<ScreenNode>) {
   return (
-    <div className="w-[236px] border border-border bg-card px-3 py-2.5 text-card-foreground shadow-lg">
+    <div className='w-[236px] border border-border bg-card px-3 py-2.5 text-card-foreground shadow-lg'>
       <Handle
-        id="flow-target"
-        type="target"
+        id='flow-target'
+        type='target'
         position={Position.Top}
-        className="!size-2 !border-border !bg-primary"
+        className='!size-2 !border-border !bg-primary'
       />
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[10px] text-muted-foreground">{data.screenId}</span>
+      <div className='flex items-center justify-between gap-2'>
+        <span className='font-mono text-[10px] text-muted-foreground'>
+          {data.screenId}
+        </span>
         {data.isStart ? (
-          <span className="border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+          <span className='border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary'>
             Start
           </span>
         ) : null}
       </div>
-      <div className="mt-1 text-sm font-medium leading-snug">{data.title}</div>
+      <div className='mt-1 text-sm font-medium leading-snug'>{data.title}</div>
       {data.route ? (
-        <div className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground">
+        <div className='mt-0.5 truncate font-mono text-[10px] text-muted-foreground'>
           {data.route}
         </div>
       ) : null}
       {data.states.length > 0 ? (
-        <div className="mt-2 text-[10px] text-muted-foreground">{data.states.length} state(s)</div>
+        <div className='mt-2 text-[10px] text-muted-foreground'>
+          {data.states.length} state(s)
+        </div>
       ) : null}
       {data.selfTransitions.length > 0 ? (
-        <div className="mt-2 border-t border-border pt-1 text-[10px] text-muted-foreground">
+        <div className='mt-2 border-t border-border pt-1 text-[10px] text-muted-foreground'>
           ↻ {data.selfTransitions.join(' · ')}
         </div>
       ) : null}
       <Handle
-        id="flow-source"
-        type="source"
+        id='flow-source'
+        type='source'
         position={Position.Bottom}
-        className="!size-2 !border-border !bg-primary"
+        className='!size-2 !border-border !bg-primary'
       />
     </div>
   )
@@ -187,7 +196,8 @@ function buildGraph(props: {
 export function FlowDiagram(props: { feature: FeatureDefinition }) {
   const { feature } = props
   const [activeFlowId, setActiveFlowId] = useState(feature.flows[0]?.id ?? '')
-  const activeFlow = feature.flows.find((flow) => flow.id === activeFlowId) ?? feature.flows[0]
+  const activeFlow =
+    feature.flows.find((flow) => flow.id === activeFlowId) ?? feature.flows[0]
 
   const graph = useMemo(
     () =>
@@ -213,16 +223,16 @@ export function FlowDiagram(props: { feature: FeatureDefinition }) {
   if (!activeFlow) return null
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+    <div className='flex flex-col gap-3'>
+      <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
         <div>
-          <p className="text-sm font-medium">{activeFlow.title}</p>
+          <p className='text-sm font-medium'>{activeFlow.title}</p>
           {activeFlow.description ? (
-            <p className="text-xs text-muted-foreground">{activeFlow.description}</p>
+            <p className='text-xs text-muted-foreground'>{activeFlow.description}</p>
           ) : null}
         </div>
         <Select value={activeFlow.id} onValueChange={setActiveFlowId}>
-          <SelectTrigger className="w-full sm:w-[260px]" aria-label="Select flow">
+          <SelectTrigger className='w-full sm:w-[260px]' aria-label='Select flow'>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -237,7 +247,7 @@ export function FlowDiagram(props: { feature: FeatureDefinition }) {
         </Select>
       </div>
 
-      <div className="h-[600px] w-full border border-border bg-card/40">
+      <div className='h-[600px] w-full border border-border bg-card/40'>
         <ReactFlow
           key={activeFlow.id}
           nodes={nodes}
@@ -245,7 +255,7 @@ export function FlowDiagram(props: { feature: FeatureDefinition }) {
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           nodeTypes={nodeTypes}
-          colorMode="dark"
+          colorMode='dark'
           fitView
           fitViewOptions={{ padding: 0.15 }}
           minZoom={0.4}
@@ -253,7 +263,12 @@ export function FlowDiagram(props: { feature: FeatureDefinition }) {
           nodesConnectable={false}
           proOptions={{ hideAttribution: true }}
         >
-          <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="var(--border)" />
+          <Background
+            variant={BackgroundVariant.Dots}
+            gap={20}
+            size={1}
+            color='var(--border)'
+          />
           <Controls showInteractive={false} />
         </ReactFlow>
       </div>

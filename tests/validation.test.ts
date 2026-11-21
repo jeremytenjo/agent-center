@@ -73,7 +73,12 @@ test('requirements without user needs and unresolved blocking questions are visi
     discovery: {
       ...base.discovery!,
       openQuestions: [
-        { id: 'Q-01', question: 'Which scope is approved?', blocking: true, status: 'open' },
+        {
+          id: 'Q-01',
+          question: 'Which scope is approved?',
+          blocking: true,
+          status: 'open',
+        },
       ],
     },
   })
@@ -308,11 +313,13 @@ test('a draft cannot contain unresolved open questions', async () => {
   }
 })
 
-
 test('revoking current rubric approvals preserves approvals for older versions', async () => {
   const fixture = await createTempRepository()
   try {
-    const { state } = await readFeatureState({ featureId: fixture.featureId, stateFile: fixture.stateFile })
+    const { state } = await readFeatureState({
+      featureId: fixture.featureId,
+      stateFile: fixture.stateFile,
+    })
     const current = state.rubrics.approvals[0]!
     const older = { ...current, rubricVersion: current.rubricVersion + 1 }
     const result = revokeCurrentRubricApprovals({
@@ -326,22 +333,75 @@ test('revoking current rubric approvals preserves approvals for older versions',
   }
 })
 
-
 test('feature completion follows verified tasks and all approval gates for legacy definitions', async () => {
   const fixture = await createTempRepository()
   try {
-    const { state } = await readFeatureState({ featureId: fixture.featureId, stateFile: fixture.stateFile })
-    const ready = deriveTaskReadiness({ feature: fixture.feature, state, planVersion: fixture.planVersion, planApproved: true }).tasks
-    const gates = { planApproved: true, rubricsApproved: true, decisionsApproved: true, flowApproved: true, architectureApproved: true, tasksApproved: true, evalsApproved: true, summaryApproved: true }
-    const verified = ready.map((task) => ({ ...task, effectiveStatus: 'verified' as const }))
+    const { state } = await readFeatureState({
+      featureId: fixture.featureId,
+      stateFile: fixture.stateFile,
+    })
+    const ready = deriveTaskReadiness({
+      feature: fixture.feature,
+      state,
+      planVersion: fixture.planVersion,
+      planApproved: true,
+    }).tasks
+    const gates = {
+      planApproved: true,
+      rubricsApproved: true,
+      decisionsApproved: true,
+      flowApproved: true,
+      architectureApproved: true,
+      tasksApproved: true,
+      evalsApproved: true,
+      summaryApproved: true,
+    }
+    const verified = ready.map((task) => ({
+      ...task,
+      effectiveStatus: 'verified' as const,
+    }))
     for (const status of ['draft', 'verified', 'completed'] as const) {
       const feature = featureDefinitionSchema.parse({ ...fixture.feature, status })
-      assert.equal(deriveFeatureStage({ feature, ...gates, tasks: verified, verificationCurrent: true }), 'verified')
-      assert.equal(deriveFeatureStage({ feature, ...gates, tasks: verified, mergeStatus: 'merged', verificationCurrent: true }), 'completed')
-      assert.equal(deriveFeatureStage({ feature, ...gates, tasks: verified, mergeStatus: 'merged', verificationCurrent: false }), 'review')
-      assert.notEqual(deriveFeatureStage({ feature, ...gates, tasks: ready }), 'completed')
-      assert.equal(deriveFeatureStage({ feature, ...gates, planApproved: false, tasks: verified }), 'draft')
+      assert.equal(
+        deriveFeatureStage({
+          feature,
+          ...gates,
+          tasks: verified,
+          verificationCurrent: true,
+        }),
+        'verified',
+      )
+      assert.equal(
+        deriveFeatureStage({
+          feature,
+          ...gates,
+          tasks: verified,
+          mergeStatus: 'merged',
+          verificationCurrent: true,
+        }),
+        'completed',
+      )
+      assert.equal(
+        deriveFeatureStage({
+          feature,
+          ...gates,
+          tasks: verified,
+          mergeStatus: 'merged',
+          verificationCurrent: false,
+        }),
+        'review',
+      )
+      assert.notEqual(
+        deriveFeatureStage({ feature, ...gates, tasks: ready }),
+        'completed',
+      )
+      assert.equal(
+        deriveFeatureStage({ feature, ...gates, planApproved: false, tasks: verified }),
+        'draft',
+      )
       assert.notEqual(deriveFeatureStage({ feature, ...gates, tasks: [] }), 'completed')
     }
-  } finally { await fixture.cleanup() }
+  } finally {
+    await fixture.cleanup()
+  }
 })

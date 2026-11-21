@@ -33,7 +33,8 @@ export function SectionApprovalButton(props: {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const approval = props.detail.sectionApprovals.find(
     (candidate) =>
-      candidate.section === props.section && candidate.planVersion === props.detail.planVersion,
+      candidate.section === props.section &&
+      candidate.planVersion === props.detail.planVersion,
   )
 
   const approve = async (): Promise<void> => {
@@ -73,17 +74,17 @@ export function SectionApprovalButton(props: {
 
   if (approval) {
     return (
-      <div className="flex flex-col items-end gap-1">
-        <div className="flex items-center gap-2">
-          <Badge tone="good" className="h-7 px-2.5 text-sm">
-            <CheckIcon data-icon="inline-start" />
+      <div className='flex flex-col items-end gap-1'>
+        <div className='flex items-center gap-2'>
+          <Badge tone='good' className='h-7 px-2.5 text-sm'>
+            <CheckIcon data-icon='inline-start' />
             {`${props.label} approved`}
           </Badge>
           <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
             <AlertDialogTrigger asChild>
               <Button
-                variant="outline"
-                size="icon-sm"
+                variant='outline'
+                size='icon-sm'
                 disabled={revoking}
                 aria-label={`Undo ${props.label.toLowerCase()} approval`}
                 title={`Undo ${props.label.toLowerCase()} approval`}
@@ -93,17 +94,20 @@ export function SectionApprovalButton(props: {
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Undo {props.label.toLowerCase()} approval?</AlertDialogTitle>
+                <AlertDialogTitle>
+                  Undo {props.label.toLowerCase()} approval?
+                </AlertDialogTitle>
                 <AlertDialogDescription>
-                  This removes the human approval for the current plan version. The section will
-                  return to approval pending, and the feature may return to draft.
+                  This removes the human approval for the current plan version. The
+                  section will return to approval pending, and the feature may return to
+                  draft.
                 </AlertDialogDescription>
               </AlertDialogHeader>
-              {error ? <p className="text-sm text-destructive">{error}</p> : null}
+              {error ? <p className='text-sm text-destructive'>{error}</p> : null}
               <AlertDialogFooter>
                 <AlertDialogCancel disabled={revoking}>Cancel</AlertDialogCancel>
                 <AlertDialogAction
-                  variant="destructive"
+                  variant='destructive'
                   disabled={revoking}
                   onClick={(event) => {
                     event.preventDefault()
@@ -116,18 +120,23 @@ export function SectionApprovalButton(props: {
             </AlertDialogContent>
           </AlertDialog>
         </div>
-        {error ? <span className="text-xs text-destructive">{error}</span> : null}
+        {error ? <span className='text-xs text-destructive'>{error}</span> : null}
       </div>
     )
   }
 
   return (
-    <div className="flex flex-col items-end gap-1">
-      <Button variant="success" size="sm" disabled={busy || !reviewer.trim()} onClick={() => void approve()}>
-        <CheckIcon data-icon="inline-start" />
+    <div className='flex flex-col items-end gap-1'>
+      <Button
+        variant='success'
+        size='sm'
+        disabled={busy || !reviewer.trim()}
+        onClick={() => void approve()}
+      >
+        <CheckIcon data-icon='inline-start' />
         {busy ? 'Approving…' : `Approve ${props.label.toLowerCase()}`}
       </Button>
-      {error ? <span className="text-xs text-destructive">{error}</span> : null}
+      {error ? <span className='text-xs text-destructive'>{error}</span> : null}
     </div>
   )
 }

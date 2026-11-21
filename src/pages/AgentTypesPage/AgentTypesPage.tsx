@@ -23,7 +23,8 @@ import type { AgentModelSettingsView } from '../../schemas/agentModel.schema'
 import type { AgentType } from '../../schemas/agentType.schema'
 import { apiDelete, apiPost } from '../../utils/api'
 
-const effortLabel = (value: string): string => `${value.charAt(0).toUpperCase()}${value.slice(1)}`
+const effortLabel = (value: string): string =>
+  `${value.charAt(0).toUpperCase()}${value.slice(1)}`
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : 'The action failed.'
@@ -33,7 +34,9 @@ export function AgentTypesPage() {
   const typesResource = useApiResource<{ types: AgentType[] }>({
     path: '/api/agent-types?includeArchived=1',
   })
-  const modelsResource = useApiResource<AgentModelSettingsView>({ path: '/api/agent-models' })
+  const modelsResource = useApiResource<AgentModelSettingsView>({
+    path: '/api/agent-models',
+  })
   const [editorOpen, setEditorOpen] = useState(false)
   const [editing, setEditing] = useState<AgentType | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<AgentType | null>(null)
@@ -62,7 +65,10 @@ export function AgentTypesPage() {
     setPendingId(type.id)
     setActionError(null)
     try {
-      await apiPost({ path: `/api/agent-types/${encodeURIComponent(type.id)}/archive`, body: { archived: !type.archivedAt } })
+      await apiPost({
+        path: `/api/agent-types/${encodeURIComponent(type.id)}/archive`,
+        body: { archived: !type.archivedAt },
+      })
       typesResource.refresh()
     } catch (error) {
       setActionError(messageOf(error))
@@ -75,7 +81,10 @@ export function AgentTypesPage() {
     setPendingId(type.id)
     setActionError(null)
     try {
-      await apiDelete({ path: `/api/agent-types/${encodeURIComponent(type.id)}`, body: {} })
+      await apiDelete({
+        path: `/api/agent-types/${encodeURIComponent(type.id)}`,
+        body: {},
+      })
       setDeleteTarget(null)
       typesResource.refresh()
     } catch (error) {
@@ -87,39 +96,44 @@ export function AgentTypesPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8">
-      <div className="flex flex-col gap-3">
+    <div className='mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8'>
+      <div className='flex flex-col gap-3'>
         <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="w-fit px-1.5 text-muted-foreground"
+          type='button'
+          variant='ghost'
+          size='sm'
+          className='w-fit px-1.5 text-muted-foreground'
           onClick={() => navigate({ to: '#/agent-center/settings' })}
         >
-          <ArrowLeftIcon aria-hidden="true" data-icon="inline-start" />
+          <ArrowLeftIcon aria-hidden='true' data-icon='inline-start' />
           Settings
         </Button>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex flex-col gap-1">
-            <h1 className="text-2xl font-semibold tracking-tight text-balance">Agent types</h1>
-            <p className="max-w-2xl text-sm text-pretty text-muted-foreground">
-              Reusable prompts with a default model and effort. Create a conversation from a type with
-              New Agent in the Agents sidebar.
+        <div className='flex flex-wrap items-start justify-between gap-3'>
+          <div className='flex flex-col gap-1'>
+            <h1 className='text-2xl font-semibold tracking-tight text-balance'>
+              Agent types
+            </h1>
+            <p className='max-w-2xl text-sm text-pretty text-muted-foreground'>
+              Reusable prompts with a default model and effort. Create a conversation from
+              a type with New Agent in the Agents sidebar.
             </p>
           </div>
-          <Button type="button" onClick={openNew} disabled={!canCreate}>
-            <PlusIcon aria-hidden="true" data-icon="inline-start" />
+          <Button type='button' onClick={openNew} disabled={!canCreate}>
+            <PlusIcon aria-hidden='true' data-icon='inline-start' />
             New type
           </Button>
         </div>
       </div>
 
-      <Alert variant="warning">
-        <ShieldAlertIcon aria-hidden="true" />
-        <AlertTitle>Custom agent prompts are configuration, not a security boundary</AlertTitle>
+      <Alert variant='warning'>
+        <ShieldAlertIcon aria-hidden='true' />
+        <AlertTitle>
+          Custom agent prompts are configuration, not a security boundary
+        </AlertTitle>
         <AlertDescription>
-          A conversation from a custom type runs at the repository root with the normal shell and file
-          tools. The system prompt can guide the agent, but it cannot restrict what it reads or writes.
+          A conversation from a custom type runs at the repository root with the normal
+          shell and file tools. The system prompt can guide the agent, but it cannot
+          restrict what it reads or writes.
         </AlertDescription>
       </Alert>
 
@@ -127,39 +141,50 @@ export function AgentTypesPage() {
         <Alert>
           <AlertTitle>No enabled models</AlertTitle>
           <AlertDescription>
-            Configure at least one enabled model in Agent Center settings before creating an agent type.
+            Configure at least one enabled model in Agent Center settings before creating
+            an agent type.
           </AlertDescription>
         </Alert>
       ) : null}
 
-      {actionError ? <p role="alert" className="text-sm text-destructive">{actionError}</p> : null}
+      {actionError ? (
+        <p role='alert' className='text-sm text-destructive'>
+          {actionError}
+        </p>
+      ) : null}
 
       {typesResource.error ? (
         <ErrorState message={typesResource.error} onRetry={typesResource.refresh} />
       ) : typesResource.loading && !typesResource.data ? (
-        <div className="flex flex-col gap-3">
-          <Skeleton className="h-32 w-full" />
-          <Skeleton className="h-32 w-full" />
+        <div className='flex flex-col gap-3'>
+          <Skeleton className='h-32 w-full' />
+          <Skeleton className='h-32 w-full' />
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className='flex flex-col gap-3'>
           {builtInTypes.map((type) => (
             <Card key={type.id}>
               <CardHeader>
-                <div className="flex flex-wrap items-center gap-2">
-                  <CardTitle className="text-base">{type.name}</CardTitle>
-                  <Badge tone="info">Built-in</Badge>
-                  {type.requiresFeature ? <Badge tone="neutral">Requires a feature</Badge> : <Badge tone="neutral">No feature needed</Badge>}
+                <div className='flex flex-wrap items-center gap-2'>
+                  <CardTitle className='text-base'>{type.name}</CardTitle>
+                  <Badge tone='info'>Built-in</Badge>
+                  {type.requiresFeature ? (
+                    <Badge tone='neutral'>Requires a feature</Badge>
+                  ) : (
+                    <Badge tone='neutral'>No feature needed</Badge>
+                  )}
                 </div>
-                <p className="text-sm text-pretty text-muted-foreground">{type.description}</p>
+                <p className='text-sm text-pretty text-muted-foreground'>
+                  {type.description}
+                </p>
               </CardHeader>
-              <CardContent className="flex flex-col gap-2">
-                <p className="text-xs text-muted-foreground">
+              <CardContent className='flex flex-col gap-2'>
+                <p className='text-xs text-muted-foreground'>
                   {type.requiresFeature
                     ? 'Feature agents choose their model and effort per agent. Feature Manager keeps its feature briefing, Feature Manager CLI, and approval gates.'
                     : 'Starts a conversation with no feature. It runs at the repository root, does the task, runs the checks, and reports back; it cannot write features/**.'}
                 </p>
-                <p className="text-xs text-muted-foreground">
+                <p className='text-xs text-muted-foreground'>
                   This type cannot be edited, archived, or deleted.
                 </p>
               </CardContent>
@@ -172,40 +197,62 @@ export function AgentTypesPage() {
             return (
               <Card key={type.id}>
                 <CardHeader>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <CardTitle className="text-base">{type.name}</CardTitle>
-                    {type.archivedAt ? <Badge tone="neutral">Archived</Badge> : <Badge tone="good">Active</Badge>}
+                  <div className='flex flex-wrap items-center gap-2'>
+                    <CardTitle className='text-base'>{type.name}</CardTitle>
+                    {type.archivedAt ? (
+                      <Badge tone='neutral'>Archived</Badge>
+                    ) : (
+                      <Badge tone='good'>Active</Badge>
+                    )}
                   </div>
                   {type.description ? (
-                    <p className="text-sm text-pretty text-muted-foreground">{type.description}</p>
+                    <p className='text-sm text-pretty text-muted-foreground'>
+                      {type.description}
+                    </p>
                   ) : null}
                 </CardHeader>
-                <CardContent className="flex flex-col gap-3">
-                  <p className="text-xs text-muted-foreground">
-                    {model?.label ?? type.defaultModelId} · {effortLabel(type.defaultEffort)} effort
+                <CardContent className='flex flex-col gap-3'>
+                  <p className='text-xs text-muted-foreground'>
+                    {model?.label ?? type.defaultModelId} ·{' '}
+                    {effortLabel(type.defaultEffort)} effort
                   </p>
-                  <p className="line-clamp-2 font-mono text-xs text-muted-foreground">{type.systemPrompt}</p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button type="button" variant="outline" size="sm" onClick={() => openEdit(type)} disabled={busy}>
+                  <p className='line-clamp-2 font-mono text-xs text-muted-foreground'>
+                    {type.systemPrompt}
+                  </p>
+                  <div className='flex flex-wrap items-center gap-2'>
+                    <Button
+                      type='button'
+                      variant='outline'
+                      size='sm'
+                      onClick={() => openEdit(type)}
+                      disabled={busy}
+                    >
                       Edit
                     </Button>
-                    <Button type="button" variant="ghost" size="sm" onClick={() => void toggleArchive(type)} disabled={busy}>
+                    <Button
+                      type='button'
+                      variant='ghost'
+                      size='sm'
+                      onClick={() => void toggleArchive(type)}
+                      disabled={busy}
+                    >
                       {type.archivedAt ? 'Restore' : 'Archive'}
                     </Button>
                     <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="text-destructive"
+                      type='button'
+                      variant='ghost'
+                      size='sm'
+                      className='text-destructive'
                       onClick={() => setDeleteTarget(type)}
                       disabled={busy}
                     >
-                      <Trash2Icon aria-hidden="true" data-icon="inline-start" />
+                      <Trash2Icon aria-hidden='true' data-icon='inline-start' />
                       Delete
                     </Button>
                     {type.archivedAt ? (
-                      <span className="text-xs text-muted-foreground">
-                        Archived types cannot start new conversations; existing conversations keep working.
+                      <span className='text-xs text-muted-foreground'>
+                        Archived types cannot start new conversations; existing
+                        conversations keep working.
                       </span>
                     ) : null}
                   </div>
@@ -216,11 +263,11 @@ export function AgentTypesPage() {
 
           {customTypes.length === 0 ? (
             <EmptyState
-              title="No custom agent types yet"
-              body="Create a type with its own prompt, default model, and effort, then start a conversation from it in the sidebar."
+              title='No custom agent types yet'
+              body='Create a type with its own prompt, default model, and effort, then start a conversation from it in the sidebar.'
               action={
-                <Button type="button" size="sm" onClick={openNew} disabled={!canCreate}>
-                  <PlusIcon aria-hidden="true" data-icon="inline-start" />
+                <Button type='button' size='sm' onClick={openNew} disabled={!canCreate}>
+                  <PlusIcon aria-hidden='true' data-icon='inline-start' />
                   New type
                 </Button>
               }
@@ -237,20 +284,28 @@ export function AgentTypesPage() {
         onSaved={typesResource.refresh}
       />
 
-      <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}>
+      <AlertDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {deleteTarget?.name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes the type from the picker. A type referenced by a conversation cannot be deleted;
-              archive it instead so existing conversations keep working.
+              This removes the type from the picker. A type referenced by a conversation
+              cannot be deleted; archive it instead so existing conversations keep
+              working.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-white hover:bg-destructive/90"
-              onClick={() => { if (deleteTarget) void remove(deleteTarget) }}
+              className='bg-destructive text-white hover:bg-destructive/90'
+              onClick={() => {
+                if (deleteTarget) void remove(deleteTarget)
+              }}
             >
               Delete type
             </AlertDialogAction>

@@ -1,7 +1,12 @@
 import { z } from 'zod'
 
 import { decisionSchema } from './decision.schema'
-import { decisionIdSchema, openQuestionIdSchema, requirementIdSchema, taskIdSchema } from './ids'
+import {
+  decisionIdSchema,
+  openQuestionIdSchema,
+  requirementIdSchema,
+  taskIdSchema,
+} from './ids'
 
 /**
  * Who wrote a proposal. Approval stays human-only; authorship is recorded so the

@@ -18,9 +18,14 @@ import { FEATURE_MANAGER_AGENT_TYPE_ID } from '../src/schemas/agentType.schema'
 
 import { createTempRepository } from './helpers/fixtures'
 
-const readStateJson = async (stateFile: string): Promise<any> => JSON.parse(await readFile(stateFile, 'utf8'))
+const readStateJson = async (stateFile: string): Promise<any> =>
+  JSON.parse(await readFile(stateFile, 'utf8'))
 
-const setStoredTypeId = async (props: { fixture: Awaited<ReturnType<typeof createTempRepository>>; agentId: string; typeId?: string }): Promise<void> => {
+const setStoredTypeId = async (props: {
+  fixture: Awaited<ReturnType<typeof createTempRepository>>
+  agentId: string
+  typeId?: string
+}): Promise<void> => {
   await mutateFeatureState({
     featureId: props.fixture.featureId,
     stateFile: props.fixture.stateFile,
@@ -44,13 +49,21 @@ test('feature agents resolve to the built-in Feature Manager type without rewrit
       featureId: fixture.featureId,
       input: { name: 'Planner' },
     })
-    const listed = await listFeatureAgents({ root: fixture.root, featureId: fixture.featureId })
+    const listed = await listFeatureAgents({
+      root: fixture.root,
+      featureId: fixture.featureId,
+    })
     assert.equal(listed.agents[0].typeId, FEATURE_MANAGER_AGENT_TYPE_ID)
 
     const state = await readStateJson(fixture.stateFile)
-    const stored = (state.featureAgents ?? []).find((agent: { id: string }) => agent.id === created.activeAgentId)
+    const stored = (state.featureAgents ?? []).find(
+      (agent: { id: string }) => agent.id === created.activeAgentId,
+    )
     assert.equal('typeId' in stored, false)
-    assert.equal(resolveFeatureAgentTypeId({ agent: { ...stored, typeId: undefined } }), FEATURE_MANAGER_AGENT_TYPE_ID)
+    assert.equal(
+      resolveFeatureAgentTypeId({ agent: { ...stored, typeId: undefined } }),
+      FEATURE_MANAGER_AGENT_TYPE_ID,
+    )
   } finally {
     await fixture.cleanup()
   }
@@ -64,11 +77,20 @@ test('an explicit built-in type id stays readable on a feature agent', async () 
       featureId: fixture.featureId,
       input: { name: 'Planner' },
     })
-    await setStoredTypeId({ fixture, agentId: created.activeAgentId, typeId: FEATURE_MANAGER_AGENT_TYPE_ID })
-    const listed = await listFeatureAgents({ root: fixture.root, featureId: fixture.featureId })
+    await setStoredTypeId({
+      fixture,
+      agentId: created.activeAgentId,
+      typeId: FEATURE_MANAGER_AGENT_TYPE_ID,
+    })
+    const listed = await listFeatureAgents({
+      root: fixture.root,
+      featureId: fixture.featureId,
+    })
     assert.equal(listed.agents[0].typeId, FEATURE_MANAGER_AGENT_TYPE_ID)
     const state = await readStateJson(fixture.stateFile)
-    const stored = (state.featureAgents ?? []).find((agent: { id: string }) => agent.id === created.activeAgentId)
+    const stored = (state.featureAgents ?? []).find(
+      (agent: { id: string }) => agent.id === created.activeAgentId,
+    )
     assert.equal(stored.typeId, FEATURE_MANAGER_AGENT_TYPE_ID)
   } finally {
     await fixture.cleanup()
@@ -95,7 +117,10 @@ test('a custom type id cannot rebind a feature agent away from the built-in type
       input: { name: 'Planner' },
     })
     await setStoredTypeId({ fixture, agentId: created.activeAgentId, typeId: type.id })
-    const listed = await listFeatureAgents({ root: fixture.root, featureId: fixture.featureId })
+    const listed = await listFeatureAgents({
+      root: fixture.root,
+      featureId: fixture.featureId,
+    })
     assert.equal(listed.agents[0].typeId, FEATURE_MANAGER_AGENT_TYPE_ID)
   } finally {
     await fixture.cleanup()
@@ -106,7 +131,9 @@ test('the built-in type is listed as built-in, requires a feature, and cannot be
   const fixture = await createTempRepository()
   try {
     const { types } = await listAgentTypes({ root: fixture.root, includeArchived: true })
-    const builtIn = types.find((candidate) => candidate.id === FEATURE_MANAGER_AGENT_TYPE_ID)
+    const builtIn = types.find(
+      (candidate) => candidate.id === FEATURE_MANAGER_AGENT_TYPE_ID,
+    )
     assert.ok(builtIn)
     assert.equal(builtIn.builtIn, true)
     assert.equal(builtIn.requiresFeature, true)

@@ -23,7 +23,9 @@ test('resolves the default reviewer from git identity', async () => {
   try {
     initGit({ root: fixture.root })
     execFileSync('git', ['config', 'user.name', 'test-handle'], { cwd: fixture.root })
-    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: fixture.root })
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], {
+      cwd: fixture.root,
+    })
     const { identity } = resolveGitIdentity({ root: fixture.root })
     assert.equal(identity.handle, 'test-handle')
   } finally {
@@ -70,7 +72,11 @@ test('completion rejects files outside the task writable scope', async () => {
       root: fixture.root,
     })
     await mkdir(join(fixture.root, 'src'), { recursive: true })
-    await writeFile(join(fixture.root, 'src', 'other.ts'), 'export const other = true\n', 'utf8')
+    await writeFile(
+      join(fixture.root, 'src', 'other.ts'),
+      'export const other = true\n',
+      'utf8',
+    )
 
     await assert.rejects(
       () =>
@@ -104,7 +110,11 @@ test('completion accepts only the declared writable file and verification rechec
       root: fixture.root,
     })
     await mkdir(join(fixture.root, 'src'), { recursive: true })
-    await writeFile(join(fixture.root, 'src', 'workflow.ts'), 'export const workflow = true\n', 'utf8')
+    await writeFile(
+      join(fixture.root, 'src', 'workflow.ts'),
+      'export const workflow = true\n',
+      'utf8',
+    )
 
     const completed = await completeTask({
       feature: fixture.feature,
@@ -132,7 +142,11 @@ test('completion accepts only the declared writable file and verification rechec
       result: 'pass',
       evaluatedBy: 'reviewer',
     })
-    await writeFile(join(fixture.root, 'src', 'other.ts'), 'export const other = true\n', 'utf8')
+    await writeFile(
+      join(fixture.root, 'src', 'other.ts'),
+      'export const other = true\n',
+      'utf8',
+    )
 
     await assert.rejects(
       () =>
@@ -382,7 +396,8 @@ test('self-verification is refused by default and allowed with an explicit flag'
           reviewer: 'codex',
           reviewerModel: 'gpt-test',
         }),
-      (error: unknown) => error instanceof FeatureManagerError && error.code === 'E_CONFLICT',
+      (error: unknown) =>
+        error instanceof FeatureManagerError && error.code === 'E_CONFLICT',
     )
 
     const verified = await verifyTask({

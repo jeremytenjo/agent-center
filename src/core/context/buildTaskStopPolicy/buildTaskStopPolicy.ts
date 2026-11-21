@@ -1,6 +1,9 @@
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
 import type { FeatureState } from '../../../schemas/state.schema'
-import { deriveTaskRisk, type TaskRiskProfile } from '../../tasks/deriveTaskRisk/deriveTaskRisk'
+import {
+  deriveTaskRisk,
+  type TaskRiskProfile,
+} from '../../tasks/deriveTaskRisk/deriveTaskRisk'
 
 export type TaskStopPolicy = {
   planVersion: string

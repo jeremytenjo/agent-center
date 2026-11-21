@@ -28,10 +28,18 @@ test('builds a deterministic context package with what and why', async () => {
     })
     assert.equal(JSON.stringify(first), JSON.stringify(second))
     assert.equal(first.context.feature.problem, fixture.feature.discovery.problem)
-    assert.equal(first.context.feature.desiredOutcome, fixture.feature.discovery.desiredOutcome)
+    assert.equal(
+      first.context.feature.desiredOutcome,
+      fixture.feature.discovery.desiredOutcome,
+    )
     assert.equal(first.context.task.id, 'T-01')
-    assert.deepEqual(first.context.acceptanceCriteria.map((criterion) => criterion.id), ['AC-01'])
-    assert.deepEqual(first.context.files, [{ path: 'src/workflow.ts', operation: 'create', imports: [] }])
+    assert.deepEqual(
+      first.context.acceptanceCriteria.map((criterion) => criterion.id),
+      ['AC-01'],
+    )
+    assert.deepEqual(first.context.files, [
+      { path: 'src/workflow.ts', operation: 'create', imports: [] },
+    ])
     assert.equal(first.context.rubricCriteria[0].criterion.id, 'RC-01')
     assert.equal(first.context.rubricCriteria[0].rubricApproved, true)
     assert.equal(first.context.generatedFor.planApproved, true)

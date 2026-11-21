@@ -106,12 +106,14 @@ export async function promoteEvaluationRun(props: {
         })
       }
 
-      const observedResult = evaluationRun?.result ?? productionRun?.outcomeAssessment ?? 'unknown'
+      const observedResult =
+        evaluationRun?.result ?? productionRun?.outcomeAssessment ?? 'unknown'
       const regressionCase: RegressionCase = {
         caseId,
         sourceRunId: props.runId,
         sourceKind: evaluationRun ? 'pre_release' : 'production',
-        evaluationId: evaluationRun?.evaluationId ?? productionRun?.productionEvaluationId ?? '',
+        evaluationId:
+          evaluationRun?.evaluationId ?? productionRun?.productionEvaluationId ?? '',
         title:
           props.title ??
           `${evaluationRun?.evaluationId ?? productionRun?.productionEvaluationId ?? props.runId} regression: ${observedResult}`,

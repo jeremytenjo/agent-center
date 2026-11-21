@@ -20,7 +20,8 @@ test('creates a loadable draft feature from a title and brief', async () => {
     const created = await createFeatureDraft({
       root,
       title: 'Personal Gmail inbox and iPhone alerts',
-      brief: 'Read the owner Gmail inbox and notify their iPhone about new email. Then deliver a push.',
+      brief:
+        'Read the owner Gmail inbox and notify their iPhone about new email. Then deliver a push.',
     })
     assert.equal(created.featureId, 'personal-gmail-inbox-and-iphone-alerts')
     const bundle = await loadFeatureBundle({ root, featureId: created.featureId })

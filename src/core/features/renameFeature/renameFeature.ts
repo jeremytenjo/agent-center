@@ -3,10 +3,16 @@ import { readFile, rename, writeFile } from 'node:fs/promises'
 import * as ts from 'typescript'
 
 import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
-import { changedPlanSections, computePlanSections } from '../../version/computePlanSections/computePlanSections'
+import {
+  changedPlanSections,
+  computePlanSections,
+} from '../../version/computePlanSections/computePlanSections'
 import { loadFeatureBundle } from '../loadFeatureBundle/loadFeatureBundle'
 
-function titleLiteralRange(props: { path: string; source: string }): { start: number; end: number } {
+function titleLiteralRange(props: { path: string; source: string }): {
+  start: number
+  end: number
+} {
   const sourceFile = ts.createSourceFile(
     props.path,
     props.source,
@@ -18,7 +24,8 @@ function titleLiteralRange(props: { path: string; source: string }): { start: nu
   const visit = (node: ts.Node): void => {
     if (range) return
     if (ts.isPropertyAssignment(node) && ts.isStringLiteral(node.initializer)) {
-      const name = ts.isIdentifier(node.name) || ts.isStringLiteral(node.name) ? node.name.text : ''
+      const name =
+        ts.isIdentifier(node.name) || ts.isStringLiteral(node.name) ? node.name.text : ''
       if (name === 'title') {
         range = {
           start: node.initializer.getStart(sourceFile),
@@ -33,7 +40,8 @@ function titleLiteralRange(props: { path: string; source: string }): { start: nu
   if (!range) {
     throw new FeatureManagerError({
       code: ERROR_CODES.unsupportedDefinition,
-      message: 'The feature title is not a string literal in its definition, so it cannot be renamed automatically.',
+      message:
+        'The feature title is not a string literal in its definition, so it cannot be renamed automatically.',
       details: { path: props.path },
     })
   }

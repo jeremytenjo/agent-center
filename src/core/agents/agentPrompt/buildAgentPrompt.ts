@@ -22,7 +22,11 @@ export type AgentPromptParts = {
  * Compose the stable base instructions with the conversation's prompt snapshot.
  * The snapshot is used as-is so later type edits cannot change this conversation.
  */
-import { GENERAL_AGENT_EXCLUSION, TASK_AGENT_BASE, TASK_AGENT_BOUNDARY } from '../agentProfiles/agentProfiles'
+import {
+  GENERAL_AGENT_EXCLUSION,
+  TASK_AGENT_BASE,
+  TASK_AGENT_BOUNDARY,
+} from '../agentProfiles/agentProfiles'
 
 export function buildAgentPrompt(props: AgentPromptParts): string {
   const typePrompt = props.typePrompt.trim()

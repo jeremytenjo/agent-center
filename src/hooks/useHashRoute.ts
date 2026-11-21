@@ -47,10 +47,14 @@ function parseHash(hash: string): Route {
   if (segments[0] === 'workspace') return { name: 'workspace' }
   if (segments[0] === 'projects') return { name: 'projects' }
   if (segments[0] === 'feature-manager') return { name: 'features' }
-  if (segments[0] === 'agent-center' && segments[1] === 'agent-types') return { name: 'agent-types' }
+  if (segments[0] === 'agent-center' && segments[1] === 'agent-types')
+    return { name: 'agent-types' }
   if (segments[0] === 'agent-center' || segments[0] === 'agents') {
     if (segments[1] === 'settings') {
-      return { name: 'agent-settings', tab: segments[2] === 'ai-providers' ? 'ai-providers' : 'defaults' }
+      return {
+        name: 'agent-settings',
+        tab: segments[2] === 'ai-providers' ? 'ai-providers' : 'defaults',
+      }
     }
     return { name: 'agent-settings', tab: 'defaults' }
   }

@@ -1,35 +1,72 @@
 import { useEffect, useState, type ReactNode, type RefObject } from 'react'
-import { BrainIcon, ChevronDownIcon, FileDiffIcon, GlobeIcon, Loader2Icon, SquareTerminalIcon, WrenchIcon } from 'lucide-react'
+import {
+  BrainIcon,
+  ChevronDownIcon,
+  FileDiffIcon,
+  GlobeIcon,
+  Loader2Icon,
+  SquareTerminalIcon,
+  WrenchIcon,
+} from 'lucide-react'
 
-import { AgentApprovalCard, AgentQuestionCard } from '../AgentInteractionCards/AgentInteractionCards'
+import {
+  AgentApprovalCard,
+  AgentQuestionCard,
+} from '../AgentInteractionCards/AgentInteractionCards'
 import { ConversationFileChanges } from '../ConversationFileChanges/ConversationFileChanges'
-import { ConversationMessage, OptimisticConversationMessage } from '../ConversationMessage/ConversationMessage'
+import {
+  ConversationMessage,
+  OptimisticConversationMessage,
+} from '../ConversationMessage/ConversationMessage'
 import { DiffLines } from '../DiffLines/DiffLines'
 import { cn } from '../../lib/utils'
-import type { ConversationApproval, ConversationItem, ConversationQuestion } from '../../hooks/useConversation'
+import type {
+  ConversationApproval,
+  ConversationItem,
+  ConversationQuestion,
+} from '../../hooks/useConversation'
 import type { OptimisticChatMessage } from '../../hooks/useOptimisticMessages/useOptimisticMessages'
 
-export type ConversationGroup = { activity: ConversationItem[] } | { changes: ConversationItem[] } | { item: ConversationItem }
+export type ConversationGroup =
+  | { activity: ConversationItem[] }
+  | { changes: ConversationItem[] }
+  | { item: ConversationItem }
 
-export const activityItemTypes = ['commandExecution', 'mcpToolCall', 'webSearch', 'reasoning']
+export const activityItemTypes = [
+  'commandExecution',
+  'mcpToolCall',
+  'webSearch',
+  'reasoning',
+]
 
 /**
  * Group tool activity between assistant messages into one collapsible block.
  * File changes get their own group so a turn's edits read as one summary card.
  */
-export const groupConversationItems = (items: ConversationItem[]): ConversationGroup[] => {
+export const groupConversationItems = (
+  items: ConversationItem[],
+): ConversationGroup[] => {
   const groups: ConversationGroup[] = []
   let activity: ConversationItem[] = []
   for (const item of items) {
     if (item.type === 'fileChange') {
-      if (activity.length > 0) { groups.push({ activity }); activity = [] }
+      if (activity.length > 0) {
+        groups.push({ activity })
+        activity = []
+      }
       const last = groups[groups.length - 1]
       if (last && 'changes' in last) last.changes.push(item)
       else groups.push({ changes: [item] })
       continue
     }
-    if (activityItemTypes.includes(item.type)) { activity.push(item); continue }
-    if (activity.length > 0) { groups.push({ activity }); activity = [] }
+    if (activityItemTypes.includes(item.type)) {
+      activity.push(item)
+      continue
+    }
+    if (activity.length > 0) {
+      groups.push({ activity })
+      activity = []
+    }
     groups.push({ item })
   }
   if (activity.length > 0) groups.push({ activity })
@@ -42,7 +79,11 @@ function activityText(value: unknown): string {
   if (value && typeof value === 'object') {
     const record = value as Record<string, unknown>
     if (typeof record.text === 'string') return record.text
-    try { return JSON.stringify(value, null, 2) } catch { return String(value) }
+    try {
+      return JSON.stringify(value, null, 2)
+    } catch {
+      return String(value)
+    }
   }
   return value == null ? '' : String(value)
 }
@@ -52,59 +93,169 @@ function ConversationActivity(props: { item: ConversationItem; compact: boolean 
   const { item } = props
   const activity = item.type
   if (activity === 'imageView' || activity === 'imageGeneration') return null
-  const icon = activity === 'commandExecution' ? <SquareTerminalIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-    : activity === 'fileChange' ? <FileDiffIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-      : activity === 'mcpToolCall' ? <WrenchIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-        : activity === 'webSearch' ? <GlobeIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-          : <BrainIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-  const title = activity === 'commandExecution' ? 'Command'
-    : activity === 'fileChange' ? `${item.changes?.length ?? 0} file change${(item.changes?.length ?? 0) === 1 ? '' : 's'}`
-      : activity === 'mcpToolCall' ? [item.server, item.tool].filter(Boolean).join(' · ') || 'Tool call'
-        : activity === 'webSearch' ? `Web search${item.query ? `: ${item.query}` : ''}`
-          : 'Reasoning'
-  return <div className="rounded-xl border border-border/70 bg-card/40">
-    <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-muted-foreground transition-colors hover:bg-muted/40">
-      {icon}
-      <span className="min-w-0 flex-1 truncate">{title}</span>
-      {item.status ? <span className="shrink-0 text-[10px] uppercase tracking-wide opacity-70">{item.status}</span> : null}
-      <ChevronDownIcon aria-hidden="true" className={cn('size-3.5 shrink-0 transition-transform', open && 'rotate-180')} />
-    </button>
-    {open ? <div className="flex flex-col gap-2 border-t border-border/60 px-3 py-2">
-      {activity === 'commandExecution' ? <>
-        {item.command ? <pre className="overflow-x-auto rounded-lg bg-background/60 p-2 font-mono text-[11px] whitespace-pre-wrap break-words">{item.command}</pre> : null}
-        {item.cwd ? <p className="font-mono text-[10px] text-muted-foreground">In {item.cwd}</p> : null}
-        {item.aggregatedOutput ? <pre className="max-h-72 overflow-auto rounded-lg bg-background/60 p-2 font-mono text-[11px] whitespace-pre-wrap break-words">{item.aggregatedOutput}</pre> : null}
-        <p className="text-[10px] text-muted-foreground">{item.exitCode !== undefined ? `Exit ${item.exitCode}` : item.status ?? ''}{item.durationMs ? ` · ${Math.round(item.durationMs / 100) / 10}s` : ''}</p>
-      </> : null}
-      {activity === 'fileChange' ? (item.changes ?? []).map((change) => <div key={change.path} className="flex flex-col gap-1">
-        <p className="font-mono text-[11px] break-all text-foreground">{change.path}{change.kind ? <span className="ml-2 text-muted-foreground">{change.kind}</span> : null}</p>
-        {change.diff ? <DiffLines diff={change.diff} /> : null}
-      </div>) : null}
-      {activity === 'mcpToolCall' ? <>
-        <p className="text-[11px] text-muted-foreground">Arguments</p>
-        <pre className="max-h-48 overflow-auto rounded-lg bg-background/60 p-2 font-mono text-[11px] whitespace-pre-wrap break-words">{activityText(item.arguments)}</pre>
-        {item.result !== undefined ? <><p className="text-[11px] text-muted-foreground">Result</p><pre className="max-h-72 overflow-auto rounded-lg bg-background/60 p-2 font-mono text-[11px] whitespace-pre-wrap break-words">{activityText(item.result)}</pre></> : null}
-        {item.error ? <p className="text-[11px] text-destructive">{activityText(item.error)}</p> : null}
-      </> : null}
-      {activity === 'webSearch' ? <>{item.query ? <p className="text-[11px]">{item.query}</p> : null}<p className="text-[10px] text-muted-foreground">{item.status ?? ''}</p></> : null}
-      {activity === 'reasoning' ? <pre className="max-h-72 overflow-auto rounded-lg bg-background/60 p-2 text-[11px] whitespace-pre-wrap break-words text-muted-foreground">{activityText(item.summary) || activityText(item.content)}</pre> : null}
-    </div> : null}
-  </div>
+  const icon =
+    activity === 'commandExecution' ? (
+      <SquareTerminalIcon
+        aria-hidden='true'
+        className='size-4 shrink-0 text-muted-foreground'
+      />
+    ) : activity === 'fileChange' ? (
+      <FileDiffIcon
+        aria-hidden='true'
+        className='size-4 shrink-0 text-muted-foreground'
+      />
+    ) : activity === 'mcpToolCall' ? (
+      <WrenchIcon aria-hidden='true' className='size-4 shrink-0 text-muted-foreground' />
+    ) : activity === 'webSearch' ? (
+      <GlobeIcon aria-hidden='true' className='size-4 shrink-0 text-muted-foreground' />
+    ) : (
+      <BrainIcon aria-hidden='true' className='size-4 shrink-0 text-muted-foreground' />
+    )
+  const title =
+    activity === 'commandExecution'
+      ? 'Command'
+      : activity === 'fileChange'
+        ? `${item.changes?.length ?? 0} file change${(item.changes?.length ?? 0) === 1 ? '' : 's'}`
+        : activity === 'mcpToolCall'
+          ? [item.server, item.tool].filter(Boolean).join(' · ') || 'Tool call'
+          : activity === 'webSearch'
+            ? `Web search${item.query ? `: ${item.query}` : ''}`
+            : 'Reasoning'
+  return (
+    <div className='rounded-xl border border-border/70 bg-card/40'>
+      <button
+        type='button'
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        className='flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-muted-foreground transition-colors hover:bg-muted/40'
+      >
+        {icon}
+        <span className='min-w-0 flex-1 truncate'>{title}</span>
+        {item.status ? (
+          <span className='shrink-0 text-[10px] uppercase tracking-wide opacity-70'>
+            {item.status}
+          </span>
+        ) : null}
+        <ChevronDownIcon
+          aria-hidden='true'
+          className={cn('size-3.5 shrink-0 transition-transform', open && 'rotate-180')}
+        />
+      </button>
+      {open ? (
+        <div className='flex flex-col gap-2 border-t border-border/60 px-3 py-2'>
+          {activity === 'commandExecution' ? (
+            <>
+              {item.command ? (
+                <pre className='overflow-x-auto rounded-lg bg-background/60 p-2 font-mono text-[11px] whitespace-pre-wrap break-words'>
+                  {item.command}
+                </pre>
+              ) : null}
+              {item.cwd ? (
+                <p className='font-mono text-[10px] text-muted-foreground'>
+                  In {item.cwd}
+                </p>
+              ) : null}
+              {item.aggregatedOutput ? (
+                <pre className='max-h-72 overflow-auto rounded-lg bg-background/60 p-2 font-mono text-[11px] whitespace-pre-wrap break-words'>
+                  {item.aggregatedOutput}
+                </pre>
+              ) : null}
+              <p className='text-[10px] text-muted-foreground'>
+                {item.exitCode !== undefined
+                  ? `Exit ${item.exitCode}`
+                  : (item.status ?? '')}
+                {item.durationMs ? ` · ${Math.round(item.durationMs / 100) / 10}s` : ''}
+              </p>
+            </>
+          ) : null}
+          {activity === 'fileChange'
+            ? (item.changes ?? []).map((change) => (
+                <div key={change.path} className='flex flex-col gap-1'>
+                  <p className='font-mono text-[11px] break-all text-foreground'>
+                    {change.path}
+                    {change.kind ? (
+                      <span className='ml-2 text-muted-foreground'>{change.kind}</span>
+                    ) : null}
+                  </p>
+                  {change.diff ? <DiffLines diff={change.diff} /> : null}
+                </div>
+              ))
+            : null}
+          {activity === 'mcpToolCall' ? (
+            <>
+              <p className='text-[11px] text-muted-foreground'>Arguments</p>
+              <pre className='max-h-48 overflow-auto rounded-lg bg-background/60 p-2 font-mono text-[11px] whitespace-pre-wrap break-words'>
+                {activityText(item.arguments)}
+              </pre>
+              {item.result !== undefined ? (
+                <>
+                  <p className='text-[11px] text-muted-foreground'>Result</p>
+                  <pre className='max-h-72 overflow-auto rounded-lg bg-background/60 p-2 font-mono text-[11px] whitespace-pre-wrap break-words'>
+                    {activityText(item.result)}
+                  </pre>
+                </>
+              ) : null}
+              {item.error ? (
+                <p className='text-[11px] text-destructive'>{activityText(item.error)}</p>
+              ) : null}
+            </>
+          ) : null}
+          {activity === 'webSearch' ? (
+            <>
+              {item.query ? <p className='text-[11px]'>{item.query}</p> : null}
+              <p className='text-[10px] text-muted-foreground'>{item.status ?? ''}</p>
+            </>
+          ) : null}
+          {activity === 'reasoning' ? (
+            <pre className='max-h-72 overflow-auto rounded-lg bg-background/60 p-2 text-[11px] whitespace-pre-wrap break-words text-muted-foreground'>
+              {activityText(item.summary) || activityText(item.content)}
+            </pre>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  )
 }
 
-function ConversationActivityGroup(props: { items: ConversationItem[]; compact: boolean; working?: boolean; startedAt?: string | null }) {
+function ConversationActivityGroup(props: {
+  items: ConversationItem[]
+  compact: boolean
+  working?: boolean
+  startedAt?: string | null
+}) {
   const [open, setOpen] = useState(false)
-  return <div className="flex flex-col gap-2">
-    {props.working ? <LiveAgentWork startedAt={props.startedAt} /> : null}
-    <div className="rounded-xl border border-border/70 bg-card/40">
-      <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-muted-foreground transition-colors hover:bg-muted/40">
-        <SquareTerminalIcon aria-hidden="true" className="size-4 shrink-0" />
-        <span className="font-medium">{props.items.length} activity {props.items.length === 1 ? 'step' : 'steps'}</span>
-        <ChevronDownIcon aria-hidden="true" className={cn('ml-auto size-3.5 shrink-0 transition-transform', open && 'rotate-180')} />
-      </button>
-      {open ? <div className="flex flex-col gap-2 border-t border-border/60 p-2">{props.items.map((item) => <ConversationActivity key={item.id} item={item} compact={props.compact} />)}</div> : null}
+  return (
+    <div className='flex flex-col gap-2'>
+      {props.working ? <LiveAgentWork startedAt={props.startedAt} /> : null}
+      <div className='rounded-xl border border-border/70 bg-card/40'>
+        <button
+          type='button'
+          onClick={() => setOpen((value) => !value)}
+          aria-expanded={open}
+          className='flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-muted-foreground transition-colors hover:bg-muted/40'
+        >
+          <SquareTerminalIcon aria-hidden='true' className='size-4 shrink-0' />
+          <span className='font-medium'>
+            {props.items.length} activity {props.items.length === 1 ? 'step' : 'steps'}
+          </span>
+          <ChevronDownIcon
+            aria-hidden='true'
+            className={cn(
+              'ml-auto size-3.5 shrink-0 transition-transform',
+              open && 'rotate-180',
+            )}
+          />
+        </button>
+        {open ? (
+          <div className='flex flex-col gap-2 border-t border-border/60 p-2'>
+            {props.items.map((item) => (
+              <ConversationActivity key={item.id} item={item} compact={props.compact} />
+            ))}
+          </div>
+        ) : null}
+      </div>
     </div>
-  </div>
+  )
 }
 
 function formatWorkingSeconds(totalSeconds: number): string {
@@ -124,18 +275,30 @@ export function LiveAgentWork(props: { startedAt?: string | null; progress?: str
     return () => window.clearInterval(timer)
   }, [])
   const started = props.startedAt ? Date.parse(props.startedAt) : Number.NaN
-  const elapsed = Number.isFinite(started) ? Math.max(0, Math.floor((now - started) / 1000)) : null
-  const label = elapsed === null ? 'Working…' : `Working for ${formatWorkingSeconds(elapsed)}`
-  return <div role="status" className="flex items-center gap-2 border-b border-border/60 pt-1 pb-2 text-sm text-muted-foreground tabular-nums">
-    <Loader2Icon aria-hidden="true" className="size-3.5 shrink-0 animate-spin" />
-    <span className="min-w-0 truncate">{props.progress ? `${label} — ${props.progress}` : label}</span>
-  </div>
+  const elapsed = Number.isFinite(started)
+    ? Math.max(0, Math.floor((now - started) / 1000))
+    : null
+  const label =
+    elapsed === null ? 'Working…' : `Working for ${formatWorkingSeconds(elapsed)}`
+  return (
+    <div
+      role='status'
+      className='flex items-center gap-2 border-b border-border/60 pt-1 pb-2 text-sm text-muted-foreground tabular-nums'
+    >
+      <Loader2Icon aria-hidden='true' className='size-3.5 shrink-0 animate-spin' />
+      <span className='min-w-0 truncate'>
+        {props.progress ? `${label} — ${props.progress}` : label}
+      </span>
+    </div>
+  )
 }
 
 export type ConversationThreadActions = {
   featureId: string
   agentId: string | null
-  attachments?: (item: ConversationItem) => { id: string; name: string; src: string }[] | undefined
+  attachments?: (
+    item: ConversationItem,
+  ) => { id: string; name: string; src: string }[] | undefined
   onEditMessage?: (text: string, attachmentNames?: string[]) => void
   onRetryMessage?: (text: string, attachmentNames: string[]) => void
   onRegenerate?: () => void
@@ -151,11 +314,24 @@ export function ConversationThread(props: {
   groups: ConversationGroup[]
   actions: ConversationThreadActions
   optimisticMessages?: OptimisticChatMessage[]
-  optimisticActions?: { onRetry: (message: OptimisticChatMessage) => void; onDelete: (id: string) => void }
+  optimisticActions?: {
+    onRetry: (message: OptimisticChatMessage) => void
+    onDelete: (id: string) => void
+  }
   activityWorking?: { active: boolean; startedAt?: string | null }
   working?: { active: boolean; startedAt?: string | null; progress?: string }
-  question?: { value: ConversationQuestion; busy: boolean; error: string | null; onAnswer: (answer: unknown) => void } | null
-  approval?: { value: ConversationApproval; busy: 'accept' | 'acceptForSession' | 'decline' | null; error: string | null; onRespond: (decision: 'accept' | 'acceptForSession' | 'decline') => void } | null
+  question?: {
+    value: ConversationQuestion
+    busy: boolean
+    error: string | null
+    onAnswer: (answer: unknown) => void
+  } | null
+  approval?: {
+    value: ConversationApproval
+    busy: 'accept' | 'acceptForSession' | 'decline' | null
+    error: string | null
+    onRespond: (decision: 'accept' | 'acceptForSession' | 'decline') => void
+  } | null
   before?: ReactNode
   empty?: ReactNode
   scrollRef?: RefObject<HTMLDivElement | null>
@@ -166,46 +342,78 @@ export function ConversationThread(props: {
 }) {
   const optimistic = props.optimisticMessages ?? []
   const lastGroup = props.groups[props.groups.length - 1]
-  const showEmpty = props.groups.length === 0 && optimistic.length === 0 && Boolean(props.empty)
-  return <div
-    ref={props.scrollRef}
-    onScroll={props.onScroll}
-    aria-label={props.ariaLabel ?? 'Conversation messages'}
-    {...(props.announce ? { 'aria-live': 'polite' as const, 'aria-relevant': 'additions text' as const } : {})}
-    className={cn('flex min-h-0 flex-col gap-3', props.className)}
-  >
-    {props.before}
-    {showEmpty ? props.empty : props.groups.map((entry) => 'changes' in entry
-      ? <ConversationFileChanges key={entry.changes[0].id} items={entry.changes} />
-      : 'activity' in entry
-      ? <ConversationActivityGroup
-          key={entry.activity[0].id}
-          items={entry.activity}
-          compact={props.compact}
-          working={Boolean(props.activityWorking?.active) && entry === lastGroup}
-          startedAt={props.activityWorking?.startedAt}
+  const showEmpty =
+    props.groups.length === 0 && optimistic.length === 0 && Boolean(props.empty)
+  return (
+    <div
+      ref={props.scrollRef}
+      onScroll={props.onScroll}
+      aria-label={props.ariaLabel ?? 'Conversation messages'}
+      {...(props.announce
+        ? { 'aria-live': 'polite' as const, 'aria-relevant': 'additions text' as const }
+        : {})}
+      className={cn('flex min-h-0 flex-col gap-3', props.className)}
+    >
+      {props.before}
+      {showEmpty
+        ? props.empty
+        : props.groups.map((entry) =>
+            'changes' in entry ? (
+              <ConversationFileChanges key={entry.changes[0].id} items={entry.changes} />
+            ) : 'activity' in entry ? (
+              <ConversationActivityGroup
+                key={entry.activity[0].id}
+                items={entry.activity}
+                compact={props.compact}
+                working={Boolean(props.activityWorking?.active) && entry === lastGroup}
+                startedAt={props.activityWorking?.startedAt}
+              />
+            ) : (
+              <ConversationMessage
+                key={entry.item.id}
+                item={entry.item}
+                featureId={props.actions.featureId}
+                agentId={props.actions.agentId}
+                compact={props.compact}
+                attachments={props.actions.attachments?.(entry.item)}
+                onEditMessage={props.actions.onEditMessage}
+                onRetryMessage={props.actions.onRetryMessage}
+                onRegenerate={props.actions.onRegenerate}
+                onDeleteMessage={props.actions.onDeleteMessage}
+              />
+            ),
+          )}
+      {optimistic.map((message) =>
+        props.optimisticActions ? (
+          <OptimisticConversationMessage
+            key={message.id}
+            message={message}
+            compact={props.compact}
+            onRetry={props.optimisticActions.onRetry}
+            onDelete={props.optimisticActions.onDelete}
+          />
+        ) : null,
+      )}
+      {props.question ? (
+        <AgentQuestionCard
+          question={props.question.value}
+          busy={props.question.busy}
+          error={props.question.error}
+          onAnswer={props.question.onAnswer}
         />
-      : <ConversationMessage
-          key={entry.item.id}
-          item={entry.item}
-          featureId={props.actions.featureId}
-          agentId={props.actions.agentId}
-          compact={props.compact}
-          attachments={props.actions.attachments?.(entry.item)}
-          onEditMessage={props.actions.onEditMessage}
-          onRetryMessage={props.actions.onRetryMessage}
-          onRegenerate={props.actions.onRegenerate}
-          onDeleteMessage={props.actions.onDeleteMessage}
-        />)}
-    {optimistic.map((message) => props.optimisticActions
-      ? <OptimisticConversationMessage key={message.id} message={message} compact={props.compact} onRetry={props.optimisticActions.onRetry} onDelete={props.optimisticActions.onDelete} />
-      : null)}
-    {props.question
-      ? <AgentQuestionCard question={props.question.value} busy={props.question.busy} error={props.question.error} onAnswer={props.question.onAnswer} />
-      : props.approval
-        ? <AgentApprovalCard approval={props.approval.value} busy={props.approval.busy} error={props.approval.error} onRespond={props.approval.onRespond} />
-        : props.working?.active
-          ? <LiveAgentWork startedAt={props.working.startedAt} progress={props.working.progress} />
-          : null}
-  </div>
+      ) : props.approval ? (
+        <AgentApprovalCard
+          approval={props.approval.value}
+          busy={props.approval.busy}
+          error={props.approval.error}
+          onRespond={props.approval.onRespond}
+        />
+      ) : props.working?.active ? (
+        <LiveAgentWork
+          startedAt={props.working.startedAt}
+          progress={props.working.progress}
+        />
+      ) : null}
+    </div>
+  )
 }

@@ -8,14 +8,21 @@ export const agentModelAuthSchema = z.discriminatedUnion('type', [
   z
     .object({
       type: z.literal('api-key'),
-      envKey: z.string().trim().regex(/^[A-Z][A-Z0-9_]*$/).max(80),
+      envKey: z
+        .string()
+        .trim()
+        .regex(/^[A-Z][A-Z0-9_]*$/)
+        .max(80),
     })
     .strict(),
 ])
 
 export const agentModelConfigSchema = z
   .object({
-    id: z.string().regex(/^[a-z0-9][a-z0-9.-]*$/).max(64),
+    id: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9.-]*$/)
+      .max(64),
     label: z.string().trim().min(1).max(80),
     shortName: z.string().trim().min(1).max(16),
     description: z.string().trim().max(200),
@@ -49,44 +56,82 @@ export const agentModelSettingsSchema = z
     commitMessageEffort: z.string().trim().min(1).max(40).optional(),
     planningModelId: z.string().min(1).max(64).optional(),
     planningEffort: z.string().trim().min(1).max(40).optional(),
-    providerDefaults: z.record(z.string().trim().min(1).max(40), z.string().min(1)).default({}),
-    typeDefaults: z.record(z.string().trim().min(1).max(64), agentModelTypeDefaultSchema).default({}),
+    providerDefaults: z
+      .record(z.string().trim().min(1).max(40), z.string().min(1))
+      .default({}),
+    typeDefaults: z
+      .record(z.string().trim().min(1).max(64), agentModelTypeDefaultSchema)
+      .default({}),
     models: z.array(agentModelConfigSchema).min(1),
   })
   .strict()
   .superRefine((settings, context) => {
     const ids = new Set<string>()
     for (const model of settings.models) {
-      if (ids.has(model.id)) context.addIssue({ code: 'custom', message: `Duplicate model id ${model.id}.`, path: ['models'] })
+      if (ids.has(model.id))
+        context.addIssue({
+          code: 'custom',
+          message: `Duplicate model id ${model.id}.`,
+          path: ['models'],
+        })
       ids.add(model.id)
     }
-    if (!settings.models.some((model) => model.id === settings.defaultModelId && model.enabled)) {
-      context.addIssue({ code: 'custom', message: 'The default model must exist and be enabled.', path: ['defaultModelId'] })
+    if (
+      !settings.models.some(
+        (model) => model.id === settings.defaultModelId && model.enabled,
+      )
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'The default model must exist and be enabled.',
+        path: ['defaultModelId'],
+      })
     }
     if (!settings.models.some((model) => model.enabled)) {
-      context.addIssue({ code: 'custom', message: 'Keep at least one model enabled.', path: ['models'] })
+      context.addIssue({
+        code: 'custom',
+        message: 'Keep at least one model enabled.',
+        path: ['models'],
+      })
     }
     for (const [typeId, value] of Object.entries(settings.typeDefaults)) {
       const model = settings.models.find((candidate) => candidate.id === value.modelId)
       if (!model || !model.enabled) {
-        context.addIssue({ code: 'custom', message: `The default model for ${typeId} must exist and be enabled.`, path: ['typeDefaults', typeId] })
+        context.addIssue({
+          code: 'custom',
+          message: `The default model for ${typeId} must exist and be enabled.`,
+          path: ['typeDefaults', typeId],
+        })
         continue
       }
       if (model.efforts?.length && !model.efforts.includes(value.effort)) {
-        context.addIssue({ code: 'custom', message: `The default model for ${typeId} supports ${model.efforts.join(', ')} effort.`, path: ['typeDefaults', typeId] })
+        context.addIssue({
+          code: 'custom',
+          message: `The default model for ${typeId} supports ${model.efforts.join(', ')} effort.`,
+          path: ['typeDefaults', typeId],
+        })
       }
     }
     for (const [providerName, modelId] of Object.entries(settings.providerDefaults)) {
       const model = settings.models.find((candidate) => candidate.id === modelId)
       if (!model || !model.enabled || model.providerName !== providerName) {
-        context.addIssue({ code: 'custom', message: `The default for ${providerName} must be an enabled model from that provider.`, path: ['providerDefaults', providerName] })
+        context.addIssue({
+          code: 'custom',
+          message: `The default for ${providerName} must be an enabled model from that provider.`,
+          path: ['providerDefaults', providerName],
+        })
       }
     }
   })
 
 export const agentModelInputSchema = z
   .object({
-    id: z.string().trim().regex(/^[a-z0-9][a-z0-9.-]*$/).max(64).optional(),
+    id: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9][a-z0-9.-]*$/)
+      .max(64)
+      .optional(),
     label: z.string().trim().min(1).max(80),
     description: z.string().trim().max(200).optional(),
     provider: agentModelProviderSchema,

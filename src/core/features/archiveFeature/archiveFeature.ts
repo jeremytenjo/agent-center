@@ -1,5 +1,8 @@
 import type { FeatureState } from '../../../schemas/state.schema'
-import { readFeatureAgents, setFeatureAgentArchived } from '../../agents/featureAgents/featureAgents'
+import {
+  readFeatureAgents,
+  setFeatureAgentArchived,
+} from '../../agents/featureAgents/featureAgents'
 import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
 import { pruneMergedWorktrees } from '../../repositories/pruneMergedWorktrees/pruneMergedWorktrees'
 import { mutateFeatureState } from '../../repositories/stateRepository/stateRepository'
@@ -21,13 +24,29 @@ export async function archiveFeature(props: {
 }): Promise<{ state: FeatureState; status: 'archived' }> {
   const by = props.by.trim()
   const reason = props.reason.trim()
-  if (!by) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'An archiving actor is required.' })
-  if (!reason) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'An archive reason is required.' })
+  if (!by)
+    throw new FeatureManagerError({
+      code: ERROR_CODES.invalidArguments,
+      message: 'An archiving actor is required.',
+    })
+  if (!reason)
+    throw new FeatureManagerError({
+      code: ERROR_CODES.invalidArguments,
+      message: 'An archive reason is required.',
+    })
   const bundle = await loadFeatureBundle({ root: props.root, featureId: props.featureId })
   if (isFeatureArchived(bundle.state)) {
-    throw new FeatureManagerError({ code: ERROR_CODES.invalidTransition, message: `Feature ${props.featureId} is already archived.` })
+    throw new FeatureManagerError({
+      code: ERROR_CODES.invalidTransition,
+      message: `Feature ${props.featureId} is already archived.`,
+    })
   }
-  const gate = inspectMergeGate({ root: props.root, feature: bundle.feature, state: bundle.state, planVersion: bundle.planVersion })
+  const gate = inspectMergeGate({
+    root: props.root,
+    feature: bundle.feature,
+    state: bundle.state,
+    planVersion: bundle.planVersion,
+  })
   if (gate.status !== 'merged') {
     throw new FeatureManagerError({
       code: ERROR_CODES.conflict,
@@ -37,8 +56,19 @@ export async function archiveFeature(props: {
   }
   // Prune while the feature is still listed; archiving removes it from the default list.
   await pruneMergedWorktrees({ root: props.root, featureId: props.featureId })
-  const agents = readFeatureAgents({ state: bundle.state }).agents.filter((agent) => !agent.archivedAt)
-  await Promise.all(agents.map((agent) => setFeatureAgentArchived({ root: props.root, featureId: props.featureId, agentId: agent.id, archived: true })))
+  const agents = readFeatureAgents({ state: bundle.state }).agents.filter(
+    (agent) => !agent.archivedAt,
+  )
+  await Promise.all(
+    agents.map((agent) =>
+      setFeatureAgentArchived({
+        root: props.root,
+        featureId: props.featureId,
+        agentId: agent.id,
+        archived: true,
+      }),
+    ),
+  )
   const at = props.now ?? new Date().toISOString()
   const mutated = await mutateFeatureState({
     featureId: props.featureId,
@@ -50,7 +80,10 @@ export async function archiveFeature(props: {
           archivedAt: at,
           archivedBy: by,
           archivedReason: reason,
-          events: [...(state.archive?.events ?? []), { at, actor: by, action: 'archived' as const, reason }],
+          events: [
+            ...(state.archive?.events ?? []),
+            { at, actor: by, action: 'archived' as const, reason },
+          ],
         },
       },
       result: true,

@@ -1,15 +1,28 @@
 import { approveDecision } from '../../approvals/approveDecision/approveDecision'
 import type { Decision } from '../../../schemas/decision.schema'
-import type { Author, DecisionDraft, DecisionDraftInput } from '../../../schemas/decisionDraft.schema'
+import type {
+  Author,
+  DecisionDraft,
+  DecisionDraftInput,
+} from '../../../schemas/decisionDraft.schema'
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
 import type { FeatureState } from '../../../schemas/state.schema'
 import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
-import { applyFeatureEdit, restoreFeatureSource } from '../../features/applyFeatureEdit/applyFeatureEdit'
+import {
+  applyFeatureEdit,
+  restoreFeatureSource,
+} from '../../features/applyFeatureEdit/applyFeatureEdit'
 import { loadFeatureBundle } from '../../features/loadFeatureBundle/loadFeatureBundle'
 import { mutateFeatureState } from '../../repositories/stateRepository/stateRepository'
 import { validatePlan } from '../../validation/validatePlan/validatePlan'
-import { computePlanVersion, hashContent } from '../../version/computePlanVersion/computePlanVersion'
-import { changedPlanSections, computePlanSections } from '../../version/computePlanSections/computePlanSections'
+import {
+  computePlanVersion,
+  hashContent,
+} from '../../version/computePlanVersion/computePlanVersion'
+import {
+  changedPlanSections,
+  computePlanSections,
+} from '../../version/computePlanSections/computePlanSections'
 
 const decisionNumber = (id: string): number => Number(id.slice(2))
 
@@ -74,7 +87,9 @@ function assertKnownReferences(props: {
   feature: FeatureDefinition
   input: DecisionDraftInput
 }): void {
-  const requirementIds = new Set(props.feature.requirements.map((requirement) => requirement.id))
+  const requirementIds = new Set(
+    props.feature.requirements.map((requirement) => requirement.id),
+  )
   const unknownRequirements = props.input.affectedRequirementIds.filter(
     (id) => !requirementIds.has(id),
   )
@@ -95,7 +110,9 @@ function assertKnownReferences(props: {
     })
   }
   if (!props.input.supersedes) return
-  const target = props.feature.decisions.find((decision) => decision.id === props.input.supersedes)
+  const target = props.feature.decisions.find(
+    (decision) => decision.id === props.input.supersedes,
+  )
   if (!target) {
     throw new FeatureManagerError({
       code: ERROR_CODES.decisionNotFound,
@@ -142,10 +159,16 @@ export function proposeDecisionDraft(props: {
   now?: string
 }): { state: FeatureState; draft: DecisionDraft } {
   assertKnownReferences({ feature: props.feature, input: props.input })
-  const id = draftIdFor({ feature: props.feature, state: props.state, input: props.input })
+  const id = draftIdFor({
+    feature: props.feature,
+    state: props.state,
+    input: props.input,
+  })
   // Reusing an id is a revision of a proposed decision, not a supersession.
   const supersedes =
-    props.input.supersedes && props.input.supersedes !== id ? props.input.supersedes : undefined
+    props.input.supersedes && props.input.supersedes !== id
+      ? props.input.supersedes
+      : undefined
   const draft: DecisionDraft = {
     id,
     content: {
@@ -190,7 +213,9 @@ export function rejectDecisionDraft(props: {
   note?: string
   now?: string
 }): { state: FeatureState; draft: DecisionDraft } {
-  const draft = props.state.decisions.drafts.find((candidate) => candidate.id === props.draftId)
+  const draft = props.state.decisions.drafts.find(
+    (candidate) => candidate.id === props.draftId,
+  )
   if (!draft || draft.status !== 'draft') {
     throw new FeatureManagerError({
       code: ERROR_CODES.decisionNotFound,
@@ -230,7 +255,9 @@ export function withdrawDecisionDraft(props: {
   draftId: string
   authorId: string
 }): FeatureState {
-  const draft = props.state.decisions.drafts.find((candidate) => candidate.id === props.draftId)
+  const draft = props.state.decisions.drafts.find(
+    (candidate) => candidate.id === props.draftId,
+  )
   if (!draft || draft.status !== 'draft') {
     throw new FeatureManagerError({
       code: ERROR_CODES.decisionNotFound,
@@ -247,7 +274,9 @@ export function withdrawDecisionDraft(props: {
     ...props.state,
     decisions: {
       ...props.state.decisions,
-      drafts: props.state.decisions.drafts.filter((candidate) => candidate.id !== draft.id),
+      drafts: props.state.decisions.drafts.filter(
+        (candidate) => candidate.id !== draft.id,
+      ),
     },
   }
 }
@@ -311,7 +340,10 @@ export async function acceptDecisionDraft(props: {
     featureId: props.featureId,
     stateFile: bundle.stateFile,
     mutate: async (state) => {
-      const current = await loadFeatureBundle({ root: props.root, featureId: props.featureId })
+      const current = await loadFeatureBundle({
+        root: props.root,
+        featureId: props.featureId,
+      })
       const draft = state.decisions.drafts.find(
         (candidate) => candidate.id === props.draftId && candidate.status === 'draft',
       )
@@ -328,7 +360,10 @@ export async function acceptDecisionDraft(props: {
         value: decisions,
       })
       try {
-        const reloaded = await loadFeatureBundle({ root: props.root, featureId: props.featureId })
+        const reloaded = await loadFeatureBundle({
+          root: props.root,
+          featureId: props.featureId,
+        })
         const validation = validatePlan({
           feature: reloaded.feature,
           state: reloaded.state,
@@ -354,7 +389,9 @@ export async function acceptDecisionDraft(props: {
           ...state,
           decisions: {
             ...state.decisions,
-            drafts: state.decisions.drafts.filter((candidate) => candidate.id !== draft.id),
+            drafts: state.decisions.drafts.filter(
+              (candidate) => candidate.id !== draft.id,
+            ),
           },
         }
         return {
@@ -375,7 +412,10 @@ export async function acceptDecisionDraft(props: {
 
   let approved = false
   if (props.approve) {
-    const reloaded = await loadFeatureBundle({ root: props.root, featureId: props.featureId })
+    const reloaded = await loadFeatureBundle({
+      root: props.root,
+      featureId: props.featureId,
+    })
     await mutateFeatureState({
       featureId: props.featureId,
       stateFile: reloaded.stateFile,

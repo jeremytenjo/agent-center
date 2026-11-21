@@ -33,7 +33,8 @@ export function toolError(props: { error: unknown }): ToolResult {
           {
             error: {
               code: ERROR_CODES.internal,
-              message: props.error instanceof Error ? props.error.message : String(props.error),
+              message:
+                props.error instanceof Error ? props.error.message : String(props.error),
             },
           },
           null,
@@ -44,7 +45,9 @@ export function toolError(props: { error: unknown }): ToolResult {
   }
 }
 
-export async function safeTool(props: { run: () => Promise<unknown> }): Promise<ToolResult> {
+export async function safeTool(props: {
+  run: () => Promise<unknown>
+}): Promise<ToolResult> {
   try {
     return toolResult({ data: await props.run() })
   } catch (error) {
@@ -53,7 +56,11 @@ export async function safeTool(props: { run: () => Promise<unknown> }): Promise<
   }
 }
 
-export function bounded<T>(props: { items: T[]; limit: number }): { items: T[]; total: number; truncated: boolean } {
+export function bounded<T>(props: { items: T[]; limit: number }): {
+  items: T[]
+  total: number
+  truncated: boolean
+} {
   return {
     items: props.items.slice(0, props.limit),
     total: props.items.length,

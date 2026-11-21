@@ -382,7 +382,17 @@ Pass `--feature <feature-id>` (or set `FM_FEATURE_ID`) to scope a server to one 
 ```toml
 [mcp_servers.feature-manager]
 command = "npm"
-args = ["--prefix", "/absolute/path/to/repo/integrations/agent-center", "run", "mcp", "--", "--root", "/absolute/path/to/repo", "--feature", "agent-center"]
+args = [
+  "--prefix",
+  "/absolute/path/to/repo/integrations/agent-center",
+  "run",
+  "mcp",
+  "--",
+  "--root",
+  "/absolute/path/to/repo",
+  "--feature",
+  "agent-center",
+]
 ```
 
 The repository root is fixed at server startup. Tool inputs never accept a root, so a client cannot expand filesystem access.
@@ -395,9 +405,13 @@ Add to Codex config (use absolute paths):
 [mcp_servers.feature-manager]
 command = "npm"
 args = [
-  "--prefix", "/absolute/path/to/repo/integrations/agent-center",
-  "run", "mcp", "--",
-  "--root", "/absolute/path/to/repo"
+  "--prefix",
+  "/absolute/path/to/repo/integrations/agent-center",
+  "run",
+  "mcp",
+  "--",
+  "--root",
+  "/absolute/path/to/repo",
 ]
 startup_timeout_sec = 20
 tool_timeout_sec = 120

@@ -32,13 +32,25 @@ export type SourceControlStatus = {
 
 type GitResult = { ok: boolean; stdout: string; stderr: string }
 
-const runGit = async (props: { root: string; args: string[]; allowFailure?: boolean }): Promise<GitResult> => {
+const runGit = async (props: {
+  root: string
+  args: string[]
+  allowFailure?: boolean
+}): Promise<GitResult> => {
   try {
-    const result = await execFileAsync('git', props.args, { cwd: props.root, env: process.env, maxBuffer: 12 * 1024 * 1024 })
+    const result = await execFileAsync('git', props.args, {
+      cwd: props.root,
+      env: process.env,
+      maxBuffer: 12 * 1024 * 1024,
+    })
     return { ok: true, stdout: result.stdout, stderr: result.stderr }
   } catch (error) {
     const failure = error as Error & { stdout?: string; stderr?: string; code?: number }
-    const result = { ok: false, stdout: failure.stdout ?? '', stderr: failure.stderr ?? failure.message }
+    const result = {
+      ok: false,
+      stdout: failure.stdout ?? '',
+      stderr: failure.stderr ?? failure.message,
+    }
     if (props.allowFailure) return result
     throw new Error(result.stderr.trim() || result.stdout.trim() || 'Git command failed.')
   }
@@ -75,55 +87,129 @@ const parseFiles = (stdout: string): SourceControlFile[] => {
   return files.sort((left, right) => left.path.localeCompare(right.path))
 }
 
-export async function getSourceControlStatus(props: { root: string }): Promise<SourceControlStatus> {
-  const inside = await runGit({ root: props.root, args: ['rev-parse', '--is-inside-work-tree'], allowFailure: true })
+export async function getSourceControlStatus(props: {
+  root: string
+}): Promise<SourceControlStatus> {
+  const inside = await runGit({
+    root: props.root,
+    args: ['rev-parse', '--is-inside-work-tree'],
+    allowFailure: true,
+  })
   if (!inside.ok || inside.stdout.trim() !== 'true') {
-    return { isRepo: false, branch: '', upstream: null, ahead: 0, behind: 0, files: [], changedFiles: 0, commits: [] }
+    return {
+      isRepo: false,
+      branch: '',
+      upstream: null,
+      ahead: 0,
+      behind: 0,
+      files: [],
+      changedFiles: 0,
+      commits: [],
+    }
   }
-  const branchResult = await runGit({ root: props.root, args: ['rev-parse', '--abbrev-ref', 'HEAD'], allowFailure: true })
+  const branchResult = await runGit({
+    root: props.root,
+    args: ['rev-parse', '--abbrev-ref', 'HEAD'],
+    allowFailure: true,
+  })
   const branch = branchResult.ok ? branchResult.stdout.trim() : ''
-  const upstreamResult = await runGit({ root: props.root, args: ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'], allowFailure: true })
-  const upstream = upstreamResult.ok && upstreamResult.stdout.trim() ? upstreamResult.stdout.trim() : null
+  const upstreamResult = await runGit({
+    root: props.root,
+    args: ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'],
+    allowFailure: true,
+  })
+  const upstream =
+    upstreamResult.ok && upstreamResult.stdout.trim()
+      ? upstreamResult.stdout.trim()
+      : null
   let ahead = 0
   let behind = 0
   if (upstream) {
-    const count = await runGit({ root: props.root, args: ['rev-list', '--left-right', '--count', 'HEAD...@{u}'], allowFailure: true })
+    const count = await runGit({
+      root: props.root,
+      args: ['rev-list', '--left-right', '--count', 'HEAD...@{u}'],
+      allowFailure: true,
+    })
     if (count.ok) {
       const [aheadText, behindText] = count.stdout.trim().split(/\s+/)
       ahead = Number(aheadText) || 0
       behind = Number(behindText) || 0
     }
   }
-  const statusResult = await runGit({ root: props.root, args: ['status', '--porcelain=v1', '-z', '--untracked-files=all'], allowFailure: true })
+  const statusResult = await runGit({
+    root: props.root,
+    args: ['status', '--porcelain=v1', '-z', '--untracked-files=all'],
+    allowFailure: true,
+  })
   const files = statusResult.ok ? parseFiles(statusResult.stdout) : []
   let commits: SourceControlCommit[] = []
   if (upstream) {
-    const log = await runGit({ root: props.root, args: ['log', '--format=%H%x09%h%x09%s%x09%an%x09%at', '@{u}..HEAD'], allowFailure: true })
+    const log = await runGit({
+      root: props.root,
+      args: ['log', '--format=%H%x09%h%x09%s%x09%an%x09%at', '@{u}..HEAD'],
+      allowFailure: true,
+    })
     if (log.ok) {
-      commits = log.stdout.split('\n').filter(Boolean).map((line) => {
-        const [hash, shortHash, subject, author, timestamp] = line.split('\t')
-        return { hash, shortHash, subject, author, timestamp: Number(timestamp) || 0 }
-      })
+      commits = log.stdout
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => {
+          const [hash, shortHash, subject, author, timestamp] = line.split('\t')
+          return { hash, shortHash, subject, author, timestamp: Number(timestamp) || 0 }
+        })
     }
   }
-  return { isRepo: true, branch, upstream, ahead, behind, files, changedFiles: files.length, commits }
+  return {
+    isRepo: true,
+    branch,
+    upstream,
+    ahead,
+    behind,
+    files,
+    changedFiles: files.length,
+    commits,
+  }
 }
 
-export async function readSourceControlDiff(props: { root: string; path: string }): Promise<{ path: string; diff: string }> {
-  if (!props.path || props.path.includes('\0')) throw new Error('Choose a changed file to inspect.')
+export async function readSourceControlDiff(props: {
+  root: string
+  path: string
+}): Promise<{ path: string; diff: string }> {
+  if (!props.path || props.path.includes('\0'))
+    throw new Error('Choose a changed file to inspect.')
   const status = await getSourceControlStatus({ root: props.root })
   const file = status.files.find((candidate) => candidate.path === props.path)
   if (!file) throw new Error('That file is not in the current working-tree changes.')
   const diff = file.untracked
-    ? await runGit({ root: props.root, args: ['diff', '--no-color', '--no-ext-diff', '--no-index', '--', '/dev/null', file.path], allowFailure: true })
-    : await runGit({ root: props.root, args: ['diff', '--no-color', '--no-ext-diff', 'HEAD', '--', file.path], allowFailure: true })
+    ? await runGit({
+        root: props.root,
+        args: [
+          'diff',
+          '--no-color',
+          '--no-ext-diff',
+          '--no-index',
+          '--',
+          '/dev/null',
+          file.path,
+        ],
+        allowFailure: true,
+      })
+    : await runGit({
+        root: props.root,
+        args: ['diff', '--no-color', '--no-ext-diff', 'HEAD', '--', file.path],
+        allowFailure: true,
+      })
   return { path: file.path, diff: diff.stdout.slice(0, 500_000) }
 }
 
-export async function commitSourceControl(props: { root: string; message: string }): Promise<SourceControlStatus> {
+export async function commitSourceControl(props: {
+  root: string
+  message: string
+}): Promise<SourceControlStatus> {
   const message = props.message.trim()
   if (!message) throw new Error('Write a commit message first.')
-  if (message.length > 5000) throw new Error('Keep the commit message under 5000 characters.')
+  if (message.length > 5000)
+    throw new Error('Keep the commit message under 5000 characters.')
   const status = await getSourceControlStatus({ root: props.root })
   if (!status.isRepo) throw new Error('This folder is not a Git repository.')
   if (status.changedFiles === 0) throw new Error('There are no changes to commit.')
@@ -132,7 +218,9 @@ export async function commitSourceControl(props: { root: string; message: string
   return getSourceControlStatus({ root: props.root })
 }
 
-export async function pushSourceControl(props: { root: string }): Promise<SourceControlStatus> {
+export async function pushSourceControl(props: {
+  root: string
+}): Promise<SourceControlStatus> {
   const status = await getSourceControlStatus({ root: props.root })
   if (!status.isRepo) throw new Error('This folder is not a Git repository.')
   if (!status.upstream) throw new Error('Set an upstream branch before pushing.')
@@ -140,23 +228,47 @@ export async function pushSourceControl(props: { root: string }): Promise<Source
   return getSourceControlStatus({ root: props.root })
 }
 
-export async function listSourceControlBranches(props: { root: string }): Promise<{ current: string; branches: string[] }> {
+export async function listSourceControlBranches(props: {
+  root: string
+}): Promise<{ current: string; branches: string[] }> {
   const status = await getSourceControlStatus({ root: props.root })
   if (!status.isRepo) throw new Error('This folder is not a Git repository.')
-  const result = await runGit({ root: props.root, args: ['branch', '--format=%(refname:short)'] })
-  return { current: status.branch, branches: result.stdout.split('\n').map((line) => line.trim()).filter(Boolean) }
+  const result = await runGit({
+    root: props.root,
+    args: ['branch', '--format=%(refname:short)'],
+  })
+  return {
+    current: status.branch,
+    branches: result.stdout
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean),
+  }
 }
 
-const validBranchName = (name: string): boolean => /^[A-Za-z0-9][A-Za-z0-9._/-]{0,100}$/.test(name) && !name.includes('..') && !name.endsWith('/') && !name.endsWith('.lock')
+const validBranchName = (name: string): boolean =>
+  /^[A-Za-z0-9][A-Za-z0-9._/-]{0,100}$/.test(name) &&
+  !name.includes('..') &&
+  !name.endsWith('/') &&
+  !name.endsWith('.lock')
 
-export async function switchSourceControlBranch(props: { root: string; name: string; create?: boolean }): Promise<SourceControlStatus> {
+export async function switchSourceControlBranch(props: {
+  root: string
+  name: string
+  create?: boolean
+}): Promise<SourceControlStatus> {
   const name = props.name.trim()
   if (!validBranchName(name)) throw new Error('Use a valid branch name.')
-  await runGit({ root: props.root, args: props.create ? ['switch', '-c', name] : ['switch', name] })
+  await runGit({
+    root: props.root,
+    args: props.create ? ['switch', '-c', name] : ['switch', name],
+  })
   return getSourceControlStatus({ root: props.root })
 }
 
-export async function discardSourceControlChanges(props: { root: string }): Promise<SourceControlStatus> {
+export async function discardSourceControlChanges(props: {
+  root: string
+}): Promise<SourceControlStatus> {
   const status = await getSourceControlStatus({ root: props.root })
   if (!status.isRepo) throw new Error('This folder is not a Git repository.')
   if (status.changedFiles === 0) return status

@@ -1,5 +1,11 @@
-import { inspectAgentWorktree, removeAgentWorktree } from '../../agents/agentWorktrees/agentWorktrees'
-import { markFeatureAgentWorktreePruned, readFeatureAgents } from '../../agents/featureAgents/featureAgents'
+import {
+  inspectAgentWorktree,
+  removeAgentWorktree,
+} from '../../agents/agentWorktrees/agentWorktrees'
+import {
+  markFeatureAgentWorktreePruned,
+  readFeatureAgents,
+} from '../../agents/featureAgents/featureAgents'
 import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
 import { listFeatures } from '../../features/listFeatures/listFeatures'
 import { loadFeatureBundle } from '../../features/loadFeatureBundle/loadFeatureBundle'
@@ -39,7 +45,9 @@ export async function pruneMergedWorktrees(props: {
   const perFeature = await Promise.all(
     summaries.map(async (summary): Promise<BranchPruneEntry[]> => {
       const bundle = await loadFeatureBundle({ root: props.root, featureId: summary.id })
-      const agents = readFeatureAgents({ state: bundle.state }).agents.filter((agent) => Boolean(agent.worktreeBranch))
+      const agents = readFeatureAgents({ state: bundle.state }).agents.filter((agent) =>
+        Boolean(agent.worktreeBranch),
+      )
       if (agents.length === 0) return []
       if (summary.merge.status !== 'merged') {
         return agents.map((agent) => ({
@@ -55,16 +63,54 @@ export async function pruneMergedWorktrees(props: {
           const branch = agent.worktreeBranch as string
           const base = { featureId: summary.id, agentId: agent.id, branch }
           if (props.dryRun) {
-            const inspection = await inspectAgentWorktree({ root: props.root, featureId: summary.id, agentId: agent.id, branch })
-            if (!inspection.exists) return { ...base, outcome: 'kept', reason: 'No worktree is registered for this agent.' }
-            if (inspection.dirty) return { ...base, outcome: 'kept', reason: 'The worktree has uncommitted changes.' }
-            if (inspection.branchExists && !inspection.branchMerged) return { ...base, outcome: 'kept', reason: `Branch ${branch} is not merged into main.` }
-            return { ...base, outcome: 'would_remove', reason: 'The feature is merged and the worktree is clean.' }
+            const inspection = await inspectAgentWorktree({
+              root: props.root,
+              featureId: summary.id,
+              agentId: agent.id,
+              branch,
+            })
+            if (!inspection.exists)
+              return {
+                ...base,
+                outcome: 'kept',
+                reason: 'No worktree is registered for this agent.',
+              }
+            if (inspection.dirty)
+              return {
+                ...base,
+                outcome: 'kept',
+                reason: 'The worktree has uncommitted changes.',
+              }
+            if (inspection.branchExists && !inspection.branchMerged)
+              return {
+                ...base,
+                outcome: 'kept',
+                reason: `Branch ${branch} is not merged into main.`,
+              }
+            return {
+              ...base,
+              outcome: 'would_remove',
+              reason: 'The feature is merged and the worktree is clean.',
+            }
           }
           try {
-            const result = await removeAgentWorktree({ root: props.root, featureId: summary.id, agentId: agent.id, branch })
-            if (!result.removed) return { ...base, outcome: 'kept', reason: 'No worktree is registered for this agent.' }
-            await markFeatureAgentWorktreePruned({ root: props.root, featureId: summary.id, agentId: agent.id })
+            const result = await removeAgentWorktree({
+              root: props.root,
+              featureId: summary.id,
+              agentId: agent.id,
+              branch,
+            })
+            if (!result.removed)
+              return {
+                ...base,
+                outcome: 'kept',
+                reason: 'No worktree is registered for this agent.',
+              }
+            await markFeatureAgentWorktreePruned({
+              root: props.root,
+              featureId: summary.id,
+              agentId: agent.id,
+            })
             return {
               ...base,
               outcome: 'removed',
@@ -73,7 +119,11 @@ export async function pruneMergedWorktrees(props: {
                 : 'Removed the worktree; the branch was already gone and the workspace is not recreated.',
             }
           } catch (error) {
-            return { ...base, outcome: 'kept', reason: error instanceof Error ? error.message : String(error) }
+            return {
+              ...base,
+              outcome: 'kept',
+              reason: error instanceof Error ? error.message : String(error),
+            }
           }
         }),
       )
@@ -82,6 +132,10 @@ export async function pruneMergedWorktrees(props: {
   return {
     entries: perFeature
       .flat()
-      .sort((left, right) => `${left.featureId}:${left.agentId}`.localeCompare(`${right.featureId}:${right.agentId}`)),
+      .sort((left, right) =>
+        `${left.featureId}:${left.agentId}`.localeCompare(
+          `${right.featureId}:${right.agentId}`,
+        ),
+      ),
   }
 }

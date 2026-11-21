@@ -82,7 +82,9 @@ export const productionEvaluationDefinitionSchema = z
     reviewer: z.string(),
     requirements: z.array(requirementIdSchema).default([]),
     rubricCriteria: z.array(rubricCriterionIdSchema).default([]),
-    status: z.enum(['pending', 'measuring', 'measured', 'inconclusive']).default('pending'),
+    status: z
+      .enum(['pending', 'measuring', 'measured', 'inconclusive'])
+      .default('pending'),
   })
   .strict()
 
@@ -107,7 +109,13 @@ export const evaluationFindingSchema = z
   })
   .strict()
 
-export const evaluationResultSchema = z.enum(['pass', 'fail', 'partial', 'blocked', 'pending'])
+export const evaluationResultSchema = z.enum([
+  'pass',
+  'fail',
+  'partial',
+  'blocked',
+  'pending',
+])
 
 export const evaluationHarnessSchema = z
   .object({
@@ -236,8 +244,12 @@ export type Rubric = z.infer<typeof rubricSchema>
 export type RubricInput = z.input<typeof rubricSchema>
 export type EvaluationDefinition = z.infer<typeof evaluationDefinitionSchema>
 export type EvaluationDefinitionInput = z.input<typeof evaluationDefinitionSchema>
-export type ProductionEvaluationDefinition = z.infer<typeof productionEvaluationDefinitionSchema>
-export type ProductionEvaluationDefinitionInput = z.input<typeof productionEvaluationDefinitionSchema>
+export type ProductionEvaluationDefinition = z.infer<
+  typeof productionEvaluationDefinitionSchema
+>
+export type ProductionEvaluationDefinitionInput = z.input<
+  typeof productionEvaluationDefinitionSchema
+>
 export type EvaluationEvidence = z.infer<typeof evaluationEvidenceSchema>
 export type EvaluationFinding = z.infer<typeof evaluationFindingSchema>
 export type EvaluationRun = z.infer<typeof evaluationRunSchema>

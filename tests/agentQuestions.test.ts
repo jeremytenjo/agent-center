@@ -28,33 +28,73 @@ test('the DSH question bridge forwards a question and returns the answer', async
   const previous = process.env.FM_QUESTION_DIR
   process.env.FM_QUESTION_DIR = directory
   try {
-    type QuestionHandler = (request: { agent?: unknown; signal?: AbortSignal; questions: unknown[] }, next: () => Promise<unknown>) => Promise<unknown>
+    type QuestionHandler = (
+      request: { agent?: unknown; signal?: AbortSignal; questions: unknown[] },
+      next: () => Promise<unknown>,
+    ) => Promise<unknown>
     let listener: QuestionHandler | undefined
     let section: { name: string; text: string } | undefined
-    const previousFeature = { id: process.env.FM_FEATURE_ID, title: process.env.FM_FEATURE_TITLE, goal: process.env.FM_FEATURE_GOAL, agent: process.env.FM_AGENT_NAME }
+    const previousFeature = {
+      id: process.env.FM_FEATURE_ID,
+      title: process.env.FM_FEATURE_TITLE,
+      goal: process.env.FM_FEATURE_GOAL,
+      agent: process.env.FM_AGENT_NAME,
+    }
     process.env.FM_FEATURE_ID = 'sample-feature'
     process.env.FM_FEATURE_TITLE = 'Sample Feature'
     process.env.FM_FEATURE_GOAL = 'Users complete the workflow.'
     process.env.FM_AGENT_NAME = 'Planner'
-    apply({ systemPrompt: { section: (value) => { section = value } }, on: (event: string, handler: QuestionHandler) => { assert.equal(event, 'user-questions/request'); listener = handler } })
+    apply({
+      systemPrompt: {
+        section: (value) => {
+          section = value
+        },
+      },
+      on: (event: string, handler: QuestionHandler) => {
+        assert.equal(event, 'user-questions/request')
+        listener = handler
+      },
+    })
     assert.equal(section?.name, 'feature-manager:feature-context')
     assert.match(section?.text ?? '', /Sample Feature" \(sample-feature\)/)
     assert.match(section?.text ?? '', /Users complete the workflow\./)
     assert.match(section?.text ?? '', /"Planner"/)
-    if (previousFeature.id === undefined) delete process.env.FM_FEATURE_ID; else process.env.FM_FEATURE_ID = previousFeature.id
-    if (previousFeature.title === undefined) delete process.env.FM_FEATURE_TITLE; else process.env.FM_FEATURE_TITLE = previousFeature.title
-    if (previousFeature.goal === undefined) delete process.env.FM_FEATURE_GOAL; else process.env.FM_FEATURE_GOAL = previousFeature.goal
-    if (previousFeature.agent === undefined) delete process.env.FM_AGENT_NAME; else process.env.FM_AGENT_NAME = previousFeature.agent
+    if (previousFeature.id === undefined) delete process.env.FM_FEATURE_ID
+    else process.env.FM_FEATURE_ID = previousFeature.id
+    if (previousFeature.title === undefined) delete process.env.FM_FEATURE_TITLE
+    else process.env.FM_FEATURE_TITLE = previousFeature.title
+    if (previousFeature.goal === undefined) delete process.env.FM_FEATURE_GOAL
+    else process.env.FM_FEATURE_GOAL = previousFeature.goal
+    if (previousFeature.agent === undefined) delete process.env.FM_AGENT_NAME
+    else process.env.FM_AGENT_NAME = previousFeature.agent
     assert.ok(listener)
-    const request = { agent: {}, signal: new AbortController().signal, questions: [{ id: 'choice', question: 'Pick one', options: [{ label: 'A' }, { label: 'B' }] }] }
-    const pending = listener(request, async () => { throw new Error('The bridge should answer.') })
+    const request = {
+      agent: {},
+      signal: new AbortController().signal,
+      questions: [
+        { id: 'choice', question: 'Pick one', options: [{ label: 'A' }, { label: 'B' }] },
+      ],
+    }
+    const pending = listener(request, async () => {
+      throw new Error('The bridge should answer.')
+    })
     let files: string[] = []
-    await waitFor(async () => { files = (await readdir(directory)).filter((name) => name.startsWith('question-')); return files.length === 1 })
+    await waitFor(async () => {
+      files = (await readdir(directory)).filter((name) => name.startsWith('question-'))
+      return files.length === 1
+    })
     assert.equal(files.length, 1)
-    const question = JSON.parse(await readFile(join(directory, files[0]), 'utf8')) as { id: string; questions: unknown[] }
+    const question = JSON.parse(await readFile(join(directory, files[0]), 'utf8')) as {
+      id: string
+      questions: unknown[]
+    }
     assert.equal((question.questions[0] as { question: string }).question, 'Pick one')
-    await writeFile(join(directory, `answer-${question.id}.json`), JSON.stringify({ answers: [{ id: 'choice', selected: ['B'] }] }), 'utf8')
-    const answer = await pending as { answers: { id: string; selected: string[] }[] }
+    await writeFile(
+      join(directory, `answer-${question.id}.json`),
+      JSON.stringify({ answers: [{ id: 'choice', selected: ['B'] }] }),
+      'utf8',
+    )
+    const answer = (await pending) as { answers: { id: string; selected: string[] }[] }
     assert.deepEqual(answer.answers, [{ id: 'choice', selected: ['B'] }])
   } finally {
     if (previous === undefined) delete process.env.FM_QUESTION_DIR
@@ -87,21 +127,57 @@ test('a DeepSeek harness question is exposed and answered through the runner', a
   process.env.DEEPSEEK_API_KEY = 'test-key'
   const runner = createAgentRunner({ root: fixture.root, dshCommand: dsh })
   try {
-    const created = await createFeatureAgent({ root: fixture.root, featureId: fixture.featureId, input: { name: 'Question agent', modelId: 'deepseek-flash' } })
+    const created = await createFeatureAgent({
+      root: fixture.root,
+      featureId: fixture.featureId,
+      input: { name: 'Question agent', modelId: 'deepseek-flash' },
+    })
     const agent = created.agents.find((candidate) => candidate.name === 'Question agent')
     assert.ok(agent)
-    await runner.sendFeature({ featureId: fixture.featureId, agentId: agent.id, message: 'Ask me a question' })
-    await waitFor(async () => Boolean((await runner.inspectFeature({ featureId: fixture.featureId, agentId: agent.id })).question))
-    const conversation = await runner.inspectFeature({ featureId: fixture.featureId, agentId: agent.id })
+    await runner.sendFeature({
+      featureId: fixture.featureId,
+      agentId: agent.id,
+      message: 'Ask me a question',
+    })
+    await waitFor(async () =>
+      Boolean(
+        (await runner.inspectFeature({ featureId: fixture.featureId, agentId: agent.id }))
+          .question,
+      ),
+    )
+    const conversation = await runner.inspectFeature({
+      featureId: fixture.featureId,
+      agentId: agent.id,
+    })
     assert.equal(conversation.question?.id, 'test')
-    assert.equal((conversation.question?.questions[0] as { question: string }).question, 'Pick a color')
-    await runner.answerQuestion({ featureId: fixture.featureId, agentId: agent.id, questionId: 'test', answer: { answers: [{ id: 'choice', selected: ['Blue'] }] } })
+    assert.equal(
+      (conversation.question?.questions[0] as { question: string }).question,
+      'Pick a color',
+    )
+    await runner.answerQuestion({
+      featureId: fixture.featureId,
+      agentId: agent.id,
+      questionId: 'test',
+      answer: { answers: [{ id: 'choice', selected: ['Blue'] }] },
+    })
     let storedAgentMessage = false
     await waitFor(async () => {
-      const current = await runner.inspectFeature({ featureId: fixture.featureId, agentId: agent.id })
-      const state = await readFeatureState({ featureId: fixture.featureId, stateFile: fixture.stateFile })
-      const stored = state.state.featureAgents?.find((candidate) => candidate.id === agent.id)
-      storedAgentMessage = Boolean(stored?.messages?.some((message) => message.role === 'agent' && message.text.includes('Blue')))
+      const current = await runner.inspectFeature({
+        featureId: fixture.featureId,
+        agentId: agent.id,
+      })
+      const state = await readFeatureState({
+        featureId: fixture.featureId,
+        stateFile: fixture.stateFile,
+      })
+      const stored = state.state.featureAgents?.find(
+        (candidate) => candidate.id === agent.id,
+      )
+      storedAgentMessage = Boolean(
+        stored?.messages?.some(
+          (message) => message.role === 'agent' && message.text.includes('Blue'),
+        ),
+      )
       return !current.question && !current.busy && storedAgentMessage
     })
     assert.equal(storedAgentMessage, true)
@@ -113,28 +189,62 @@ test('a DeepSeek harness question is exposed and answered through the runner', a
   }
 })
 
-
 test('a general DeepSeek conversation exposes and answers a question', async () => {
   const fixture = await createTempRepository()
   const dsh = join(fixture.root, 'fake-general-question-dsh')
   const id = 'abcdef12-1234-4234-8234-123456789012'
-  await writeFile(dsh, fakeDshQuestion.replaceAll('test.json', `${id}.json`).replace("id: 'test'", `id: '${id}'`))
+  await writeFile(
+    dsh,
+    fakeDshQuestion
+      .replaceAll('test.json', `${id}.json`)
+      .replace("id: 'test'", `id: '${id}'`),
+  )
   await chmod(dsh, 0o755)
   const previousKey = process.env.DEEPSEEK_API_KEY
   process.env.DEEPSEEK_API_KEY = 'test-key'
   const runner = createConversationRunner({ root: fixture.root, dshCommand: dsh })
   try {
-    const created = await createAgentType({ root: fixture.root, input: { name: 'Questions', systemPrompt: 'Ask.', defaultModelId: 'deepseek-flash', defaultEffort: 'low' } })
-    const conversation = await createAgentConversation({ root: fixture.root, input: { typeId: created.type.id } })
+    const created = await createAgentType({
+      root: fixture.root,
+      input: {
+        name: 'Questions',
+        systemPrompt: 'Ask.',
+        defaultModelId: 'deepseek-flash',
+        defaultEffort: 'low',
+      },
+    })
+    const conversation = await createAgentConversation({
+      root: fixture.root,
+      input: { typeId: created.type.id },
+    })
     await runner.send({ conversationId: conversation.id, message: 'Ask me a question' })
-    await waitFor(async () => Boolean((await runner.inspect({ conversationId: conversation.id })).question))
+    await waitFor(async () =>
+      Boolean((await runner.inspect({ conversationId: conversation.id })).question),
+    )
     const inspected = await runner.inspect({ conversationId: conversation.id })
     assert.equal(inspected.question?.id, id)
-    await assert.rejects(runner.answerQuestion({ conversationId: conversation.id, questionId: '../unsafe', answer: {} }))
-    await runner.answerQuestion({ conversationId: conversation.id, questionId: id, answer: { answers: [{ id: 'choice', selected: ['Blue'] }] } })
-    await waitFor(async () => (await runner.inspect({ conversationId: conversation.id })).conversation.messages.some((message) => message.role === 'agent' && message.text.includes('Blue')))
+    await assert.rejects(
+      runner.answerQuestion({
+        conversationId: conversation.id,
+        questionId: '../unsafe',
+        answer: {},
+      }),
+    )
+    await runner.answerQuestion({
+      conversationId: conversation.id,
+      questionId: id,
+      answer: { answers: [{ id: 'choice', selected: ['Blue'] }] },
+    })
+    await waitFor(async () =>
+      (
+        await runner.inspect({ conversationId: conversation.id })
+      ).conversation.messages.some(
+        (message) => message.role === 'agent' && message.text.includes('Blue'),
+      ),
+    )
   } finally {
-    if (previousKey === undefined) delete process.env.DEEPSEEK_API_KEY; else process.env.DEEPSEEK_API_KEY = previousKey
+    if (previousKey === undefined) delete process.env.DEEPSEEK_API_KEY
+    else process.env.DEEPSEEK_API_KEY = previousKey
     runner.close()
     await fixture.cleanup()
   }

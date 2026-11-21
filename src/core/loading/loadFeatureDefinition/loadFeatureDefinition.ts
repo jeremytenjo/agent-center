@@ -2,7 +2,10 @@ import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
-import { featureDefinitionSchema, type FeatureDefinition } from '../../../schemas/feature.schema'
+import {
+  featureDefinitionSchema,
+  type FeatureDefinition,
+} from '../../../schemas/feature.schema'
 import { resolveFeatureDirectory } from '../../repositories/featureRepository/resolveFeatureDirectory/resolveFeatureDirectory'
 import {
   StaticModuleLoader,
@@ -41,7 +44,8 @@ export async function loadFeatureDefinition(props: {
   if (loaded.exports.default === undefined) {
     loaded.diagnostics.push({
       code: 'FM103',
-      message: 'Feature entry file must have a default export created with defineFeature(...).',
+      message:
+        'Feature entry file must have a default export created with defineFeature(...).',
       file: entryFile,
     })
     return {
@@ -54,12 +58,10 @@ export async function loadFeatureDefinition(props: {
 
   const parsed = featureDefinitionSchema.safeParse(loaded.exports.default)
   if (!parsed.success) {
-    const issues = parsed.error.issues
-      .slice(0, 20)
-      .map((issue) => {
-        const path = issue.path.map((segment) => String(segment)).join('.')
-        return path ? `${path}: ${issue.message}` : issue.message
-      })
+    const issues = parsed.error.issues.slice(0, 20).map((issue) => {
+      const path = issue.path.map((segment) => String(segment)).join('.')
+      return path ? `${path}: ${issue.message}` : issue.message
+    })
     loaded.diagnostics.push({
       code: 'FM105',
       message: `Feature definition failed schema validation: ${issues.join('; ')}`,

@@ -56,10 +56,10 @@ export function WebsiteHeaderActions(props: IDockviewHeaderActionsProps) {
   return (
     <>
       <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label="Add website tab"
-        title="Add website tab"
+        variant='ghost'
+        size='icon-sm'
+        aria-label='Add website tab'
+        title='Add website tab'
         onClick={() => setOpen(true)}
       >
         <PlusIcon />
@@ -68,10 +68,12 @@ export function WebsiteHeaderActions(props: IDockviewHeaderActionsProps) {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Add website</DialogTitle>
-            <DialogDescription>Open a website beside the project preview.</DialogDescription>
+            <DialogDescription>
+              Open a website beside the project preview.
+            </DialogDescription>
           </DialogHeader>
           <form
-            className="flex flex-col gap-4"
+            className='flex flex-col gap-4'
             onSubmit={(event) => {
               event.preventDefault()
               add()
@@ -79,28 +81,34 @@ export function WebsiteHeaderActions(props: IDockviewHeaderActionsProps) {
           >
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="workspace-website-address">Website address</FieldLabel>
+                <FieldLabel htmlFor='workspace-website-address'>
+                  Website address
+                </FieldLabel>
                 <Input
-                  id="workspace-website-address"
+                  id='workspace-website-address'
                   value={address}
                   onChange={(event) => change(event.target.value)}
-                  placeholder="https://example.com"
+                  placeholder='https://example.com'
                   aria-invalid={error ? true : undefined}
                   aria-describedby={error ? 'workspace-website-address-error' : undefined}
                   autoFocus
                 />
                 {error ? (
-                  <p id="workspace-website-address-error" role="alert" className="text-sm text-destructive">
+                  <p
+                    id='workspace-website-address-error'
+                    role='alert'
+                    className='text-sm text-destructive'
+                  >
                     {error}
                   </p>
                 ) : null}
               </Field>
             </FieldGroup>
             <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => changeOpen(false)}>
+              <Button type='button' variant='ghost' onClick={() => changeOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit">Open</Button>
+              <Button type='submit'>Open</Button>
             </DialogFooter>
           </form>
         </DialogContent>

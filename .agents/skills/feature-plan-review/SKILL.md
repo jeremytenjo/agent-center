@@ -84,8 +84,8 @@ Verifying a human's claim: when the human says they approved, approved something
 
    Filter to features whose `status` is exactly `draft`. Show only those:
 
-   | Feature | ID | Blockers |
-   |---|---|---|
+   | Feature                | ID                       | Blockers |
+   | ---------------------- | ------------------------ | -------- |
    | Account Control Center | `account-control-center` | 2 errors |
 
    Ask the human to choose one. Do not auto-select, even when there is only one draft. Never list approved, ready, in-progress, review, verified, or completed features.

@@ -1,4 +1,5 @@
-const usageLimitPattern = /usage limit|rate limit|quota|out of credits|insufficient_quota/i
+const usageLimitPattern =
+  /usage limit|rate limit|quota|out of credits|insufficient_quota/i
 
 const clockTimePattern = /^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap]m)?$/i
 
@@ -16,7 +17,8 @@ function parseResetTime(reset: string, now: Date): Date | undefined {
     return candidate
   }
   const absolute = new Date(reset.trim())
-  if (!Number.isNaN(absolute.getTime()) && absolute.getTime() > now.getTime()) return absolute
+  if (!Number.isNaN(absolute.getTime()) && absolute.getTime() > now.getTime())
+    return absolute
   return undefined
 }
 
@@ -37,7 +39,11 @@ export function formatTimeUntil(target: Date, now: Date): string | undefined {
  * so it reads as an actionable notice with the reset time and the time left
  * instead of the raw provider string, which repeats an upgrade URL.
  */
-export function describeCodexTurnFailure(props: { message?: string; status?: string; now?: Date }): string {
+export function describeCodexTurnFailure(props: {
+  message?: string
+  status?: string
+  now?: Date
+}): string {
   const message = props.message?.trim() ?? ''
   if (usageLimitPattern.test(message)) {
     const reset = message.match(/try again at ([^.)]+)/i)?.[1]?.trim()

@@ -33,7 +33,8 @@ export function resolveRubrics(props: {
       .sort((left, right) => left.approvedAt.localeCompare(right.approvedAt))
     const approval = history.find(
       (candidate) =>
-        candidate.rubricVersion === rubric.version && candidate.contentHash === contentHash,
+        candidate.rubricVersion === rubric.version &&
+        candidate.contentHash === contentHash,
     )
     const hasAnyApproval = history.length > 0
     return {
@@ -55,7 +56,11 @@ export function resolveRubrics(props: {
     criteria: rubrics.flatMap((rubric) => rubric.criteria),
     approvedCriteria: approvedRubrics.flatMap((rubric) => rubric.criteria),
     criticalCriteria: rubrics.flatMap((rubric) => rubric.criticalCriteria),
-    unapprovedRubricIds: rubrics.filter((rubric) => !rubric.approved).map((rubric) => rubric.rubric.id),
-    staleRubricIds: rubrics.filter((rubric) => rubric.stale).map((rubric) => rubric.rubric.id),
+    unapprovedRubricIds: rubrics
+      .filter((rubric) => !rubric.approved)
+      .map((rubric) => rubric.rubric.id),
+    staleRubricIds: rubrics
+      .filter((rubric) => rubric.stale)
+      .map((rubric) => rubric.rubric.id),
   }
 }

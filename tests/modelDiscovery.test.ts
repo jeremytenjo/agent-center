@@ -32,21 +32,43 @@ test('loads model names from the Codex provider API', async () => {
   await writeFile(executable, fakeCodex)
   await chmod(executable, 0o755)
   try {
-    const models = await discoverProviderModels({ root: fixture.root, provider: 'openai', runtime: 'codex', auth: { type: 'cli' }, command: executable })
-    assert.deepEqual(models.map((model) => model.id), ['gpt-6.1-terra', 'gpt-6.1-sol'])
+    const models = await discoverProviderModels({
+      root: fixture.root,
+      provider: 'openai',
+      runtime: 'codex',
+      auth: { type: 'cli' },
+      command: executable,
+    })
+    assert.deepEqual(
+      models.map((model) => model.id),
+      ['gpt-6.1-terra', 'gpt-6.1-sol'],
+    )
     assert.equal(models[0]?.name, 'GPT-6.1 Terra')
     assert.equal(models[0]?.description, 'Terra description')
     assert.deepEqual(models[0]?.efforts, ['low', 'high'])
     assert.equal(models[0]?.defaultEffort, 'high')
-  } finally { await fixture.cleanup() }
+  } finally {
+    await fixture.cleanup()
+  }
 })
 
 test('loads and names DeepSeek models from its models API', async () => {
   const fixture = await createTempRepository()
   const server = createServer((request, response) => {
-    if (request.headers.authorization !== 'Bearer test-key') { response.statusCode = 401; response.end('unauthorized'); return }
+    if (request.headers.authorization !== 'Bearer test-key') {
+      response.statusCode = 401
+      response.end('unauthorized')
+      return
+    }
     response.setHeader('content-type', 'application/json')
-    response.end(JSON.stringify({ data: [{ id: 'deepseek-v4-flash' }, { id: 'deepseek-chat', name: 'DeepSeek Chat' }] }))
+    response.end(
+      JSON.stringify({
+        data: [
+          { id: 'deepseek-v4-flash' },
+          { id: 'deepseek-chat', name: 'DeepSeek Chat' },
+        ],
+      }),
+    )
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   try {
@@ -60,7 +82,10 @@ test('loads and names DeepSeek models from its models API', async () => {
       apiKey: 'test-key',
       baseUrl: `http://127.0.0.1:${port}`,
     })
-    assert.deepEqual(models.map((model) => model.id), ['deepseek-v4-flash', 'deepseek-chat'])
+    assert.deepEqual(
+      models.map((model) => model.id),
+      ['deepseek-v4-flash', 'deepseek-chat'],
+    )
     assert.equal(models[0]?.name, 'DeepSeek V4 Flash')
     assert.equal(models[1]?.name, 'DeepSeek Chat')
   } finally {

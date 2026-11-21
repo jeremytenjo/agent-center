@@ -14,19 +14,25 @@ const base = {
 }
 
 test('one row renders the title, detail, meta, and every supported action', () => {
-  const html = renderToStaticMarkup(createElement(ConversationRow, {
-    ...base,
-    detail: 'Release notes · deepseek-flash · low effort',
-    meta: createElement('span', null, 'Ready · 2m ago'),
-    openLabel: 'Release notes agent, Ready',
-    onDiscardDraft: () => undefined,
-    onDelete: () => undefined,
-  }))
+  const html = renderToStaticMarkup(
+    createElement(ConversationRow, {
+      ...base,
+      detail: 'Release notes · deepseek-flash · low effort',
+      meta: createElement('span', null, 'Ready · 2m ago'),
+      openLabel: 'Release notes agent, Ready',
+      onDiscardDraft: () => undefined,
+      onDelete: () => undefined,
+    }),
+  )
   assert.match(html, /Release notes agent/)
   assert.match(html, /Release notes · deepseek-flash · low effort/)
   assert.match(html, /Ready · 2m ago/)
   assert.match(html, /aria-label="Release notes agent, Ready"/)
-  for (const label of ['Pin conversation', 'Settle conversation', 'Delete conversation']) {
+  for (const label of [
+    'Pin conversation',
+    'Settle conversation',
+    'Delete conversation',
+  ]) {
     assert.match(html, new RegExp(`aria-label="${label}"`))
   }
   // Rename and the read/unread toggle live elsewhere in the UI.
@@ -35,14 +41,18 @@ test('one row renders the title, detail, meta, and every supported action', () =
 })
 
 test('a pinned unread row shows both indicators', () => {
-  const html = renderToStaticMarkup(createElement(ConversationRow, { ...base, pinned: true, unread: true }))
+  const html = renderToStaticMarkup(
+    createElement(ConversationRow, { ...base, pinned: true, unread: true }),
+  )
   assert.match(html, /aria-label="Pinned"/)
   assert.match(html, /title="Unread"/)
   assert.match(html, /aria-label="Unpin conversation"/)
 })
 
 test('a settled row offers only un-settle', () => {
-  const html = renderToStaticMarkup(createElement(ConversationRow, { ...base, settled: true }))
+  const html = renderToStaticMarkup(
+    createElement(ConversationRow, { ...base, settled: true }),
+  )
   assert.match(html, /opacity-60/)
   assert.match(html, /aria-label="Un-settle conversation"/)
   assert.doesNotMatch(html, /aria-label="Pin conversation"/)
@@ -50,21 +60,46 @@ test('a settled row offers only un-settle', () => {
 })
 
 test('a draft previews until a message match replaces it', () => {
-  const draft = renderToStaticMarkup(createElement(ConversationRow, { ...base, draft: 'Half-written   message', onDiscardDraft: () => undefined }))
+  const draft = renderToStaticMarkup(
+    createElement(ConversationRow, {
+      ...base,
+      draft: 'Half-written   message',
+      onDiscardDraft: () => undefined,
+    }),
+  )
   assert.match(draft, /Draft: Half-written message/)
   assert.match(draft, /aria-label="Discard draft"/)
 
-  const matched = renderToStaticMarkup(createElement(ConversationRow, { ...base, draft: 'Half-written   message', messageMatch: 'the reply mentioned this', onDiscardDraft: () => undefined }))
+  const matched = renderToStaticMarkup(
+    createElement(ConversationRow, {
+      ...base,
+      draft: 'Half-written   message',
+      messageMatch: 'the reply mentioned this',
+      onDiscardDraft: () => undefined,
+    }),
+  )
   assert.match(matched, /“the reply mentioned this”/)
   assert.doesNotMatch(matched, /Draft:/)
 })
 
 test('an error only appears when provided and no actions are added', () => {
-  const failed = renderToStaticMarkup(createElement(ConversationRow, { ...base, status: 'failed', error: 'The runtime exited.' }))
+  const failed = renderToStaticMarkup(
+    createElement(ConversationRow, {
+      ...base,
+      status: 'failed',
+      error: 'The runtime exited.',
+    }),
+  )
   assert.match(failed, /The runtime exited\./)
   assert.match(failed, /text-destructive/)
 
-  const readOnly = renderToStaticMarkup(createElement(ConversationRow, { title: 'Read only', status: 'idle', onOpen: () => undefined }))
+  const readOnly = renderToStaticMarkup(
+    createElement(ConversationRow, {
+      title: 'Read only',
+      status: 'idle',
+      onOpen: () => undefined,
+    }),
+  )
   assert.doesNotMatch(readOnly, /aria-label="Rename conversation"/)
   assert.doesNotMatch(readOnly, /aria-label="Settle conversation"/)
 })

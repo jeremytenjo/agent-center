@@ -26,7 +26,10 @@ async function readError(response: Response): Promise<string> {
   }
 }
 
-export async function apiGet<T>(props: { path: string; signal?: AbortSignal }): Promise<T> {
+export async function apiGet<T>(props: {
+  path: string
+  signal?: AbortSignal
+}): Promise<T> {
   const response = await fetch(apiUrl(props.path), {
     method: 'GET',
     headers: { Accept: 'application/json' },

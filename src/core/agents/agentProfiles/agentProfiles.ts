@@ -7,9 +7,16 @@ export type AgentInstructionProfile = 'feature' | 'general' | 'task'
  * custom type can never resolve the feature profile, even if its record says
  * otherwise, so the two kinds stay separate by construction.
  */
-export function resolveAgentInstructionProfile(props: { type: Pick<AgentType, 'builtIn' | 'requiresFeature' | 'instructionProfile'> }): AgentInstructionProfile {
+export function resolveAgentInstructionProfile(props: {
+  type: Pick<AgentType, 'builtIn' | 'requiresFeature' | 'instructionProfile'>
+}): AgentInstructionProfile {
   if (props.type.builtIn && props.type.requiresFeature) return 'feature'
-  if (props.type.builtIn && !props.type.requiresFeature && props.type.instructionProfile === 'task') return 'task'
+  if (
+    props.type.builtIn &&
+    !props.type.requiresFeature &&
+    props.type.instructionProfile === 'task'
+  )
+    return 'task'
   return 'general'
 }
 

@@ -16,4 +16,3 @@
 - Do not destructure the props object in the function, use props.propertyName directly
 - Do not assign props to local variables, use props.propertyName directly throughout the function
 - Always return an object with a key named based on the returned data
-

@@ -1,5 +1,8 @@
 import type { TaskStatus } from '../../../schemas/state.schema'
-import type { TaskBlocker, TaskReadiness } from '../deriveTaskReadiness/deriveTaskReadiness'
+import type {
+  TaskBlocker,
+  TaskReadiness,
+} from '../deriveTaskReadiness/deriveTaskReadiness'
 
 export function calculateTaskProgress(props: {
   readiness: TaskReadiness[]
@@ -47,7 +50,9 @@ export function calculateTaskProgress(props: {
     percentInFlight: total === 0 ? 0 : Math.round(((verified + inFlight) / total) * 100),
     blockers: uniqueBlockers,
     active: props.readiness.filter((task) =>
-      ['in_progress', 'implemented', 'in_review', 'changes_required'].includes(task.effectiveStatus),
+      ['in_progress', 'implemented', 'in_review', 'changes_required'].includes(
+        task.effectiveStatus,
+      ),
     ),
   }
 }

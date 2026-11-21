@@ -16,7 +16,10 @@ test('removes a feature directory and its execution state', async () => {
       featureId: fixture.featureId,
     })
     assert.equal(removed.removedFeatureId, fixture.featureId)
-    assert.equal(await stat(join(fixture.root, 'features', fixture.featureId)).catch(() => null), null)
+    assert.equal(
+      await stat(join(fixture.root, 'features', fixture.featureId)).catch(() => null),
+      null,
+    )
   } finally {
     await fixture.cleanup()
   }

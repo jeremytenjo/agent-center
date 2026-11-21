@@ -22,8 +22,10 @@ import { referencedAgentTypeIds } from '../agentConversations/agentConversations
 
 import type { z } from 'zod'
 
-const settingsDirectory = (props: { root: string }): string => join(props.root, '.feature-manager')
-const typesFile = (props: { root: string }): string => join(settingsDirectory(props), 'agent-types.json')
+const settingsDirectory = (props: { root: string }): string =>
+  join(props.root, '.feature-manager')
+const typesFile = (props: { root: string }): string =>
+  join(settingsDirectory(props), 'agent-types.json')
 
 const builtInTimestamp = '2025-01-01T00:00:00.000Z'
 
@@ -38,7 +40,9 @@ const parseOrThrow = <T>(props: {
 }): T => {
   const result = props.schema.safeParse(props.value)
   if (!result.success) {
-    const message = result.error.issues.map((issue) => issue.message).join('; ') || props.fallbackMessage
+    const message =
+      result.error.issues.map((issue) => issue.message).join('; ') ||
+      props.fallbackMessage
     throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message })
   }
   return result.data
@@ -68,8 +72,10 @@ export function builtInTaskAgentType(): AgentType {
   return agentTypeSchema.parse({
     id: 'task',
     name: 'Task',
-    description: 'One scoped task at the repository root. Tell it what to do; it does the work, runs the checks, and reports back. No plan, no approvals.',
-    systemPrompt: 'Do the one task the user gives you, run the checks that matter, and report what changed and what you verified.',
+    description:
+      'One scoped task at the repository root. Tell it what to do; it does the work, runs the checks, and reports back. No plan, no approvals.',
+    systemPrompt:
+      'Do the one task the user gives you, run the checks that matter, and report what changed and what you verified.',
     defaultModelId: 'gpt-6.1-terra',
     defaultEffort: 'medium',
     builtIn: true,
@@ -101,7 +107,10 @@ const normalizeTypes = (props: { types: AgentType[] }): AgentType[] => {
   return [builtInFeatureManagerAgentType(), builtInTaskAgentType(), ...custom]
 }
 
-const writeTypesFile = async (props: { root: string; types: AgentType[] }): Promise<void> => {
+const writeTypesFile = async (props: {
+  root: string
+  types: AgentType[]
+}): Promise<void> => {
   const parsed = agentTypesFileSchema.parse({ schemaVersion: 1, types: props.types })
   const directory = settingsDirectory(props)
   await mkdir(directory, { recursive: true, mode: 0o700 })
@@ -113,7 +122,9 @@ const writeTypesFile = async (props: { root: string; types: AgentType[] }): Prom
   await rename(temporary, target)
 }
 
-export async function readAgentTypes(props: { root: string }): Promise<{ types: AgentType[]; file: string }> {
+export async function readAgentTypes(props: {
+  root: string
+}): Promise<{ types: AgentType[]; file: string }> {
   const file = typesFile(props)
   let raw: string
   try {
@@ -148,14 +159,20 @@ export async function readAgentTypes(props: { root: string }): Promise<{ types: 
   return { types: normalizeTypes({ types: result.data.types }), file }
 }
 
-export async function listAgentTypes(props: { root: string; includeArchived?: boolean }): Promise<AgentTypesView> {
+export async function listAgentTypes(props: {
+  root: string
+  includeArchived?: boolean
+}): Promise<AgentTypesView> {
   const { types } = await readAgentTypes({ root: props.root })
   return {
     types: props.includeArchived ? types : types.filter((type) => !type.archivedAt),
   }
 }
 
-export async function getAgentType(props: { root: string; id: string }): Promise<AgentType> {
+export async function getAgentType(props: {
+  root: string
+  id: string
+}): Promise<AgentType> {
   const { types } = await readAgentTypes({ root: props.root })
   const type = types.find((candidate) => candidate.id === props.id)
   if (!type) {
@@ -246,7 +263,9 @@ export async function updateAgentType(props: {
     ...(input.name !== undefined ? { name: input.name } : {}),
     ...(input.description !== undefined ? { description: input.description } : {}),
     ...(input.systemPrompt !== undefined ? { systemPrompt: input.systemPrompt } : {}),
-    ...(input.defaultModelId !== undefined ? { defaultModelId: input.defaultModelId } : {}),
+    ...(input.defaultModelId !== undefined
+      ? { defaultModelId: input.defaultModelId }
+      : {}),
     ...(input.defaultEffort !== undefined ? { defaultEffort: input.defaultEffort } : {}),
     updatedAt: new Date().toISOString(),
   })
@@ -306,7 +325,8 @@ export async function deleteAgentType(props: {
   if (referenced.has(props.id)) {
     throw new FeatureManagerError({
       code: ERROR_CODES.conflict,
-      message: 'This agent type is used by existing conversations. Archive it instead of deleting it.',
+      message:
+        'This agent type is used by existing conversations. Archive it instead of deleting it.',
     })
   }
   const next = types.filter((candidate) => candidate.id !== props.id)

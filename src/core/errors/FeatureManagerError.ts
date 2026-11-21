@@ -65,7 +65,9 @@ export class FeatureManagerError extends Error {
     this.exitCode = EXIT_CODES[props.code]
   }
 
-  toJSON(): { error: { code: ErrorCode; message: string; details?: Record<string, unknown> } } {
+  toJSON(): {
+    error: { code: ErrorCode; message: string; details?: Record<string, unknown> }
+  } {
     return {
       error: {
         code: this.code,

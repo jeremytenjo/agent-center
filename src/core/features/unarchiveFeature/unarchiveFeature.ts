@@ -14,11 +14,22 @@ export async function unarchiveFeature(props: {
 }): Promise<{ state: FeatureState; status: 'unarchived' }> {
   const by = props.by.trim()
   const reason = props.reason.trim()
-  if (!by) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'An unarchive actor is required.' })
-  if (!reason) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'An unarchive reason is required.' })
+  if (!by)
+    throw new FeatureManagerError({
+      code: ERROR_CODES.invalidArguments,
+      message: 'An unarchive actor is required.',
+    })
+  if (!reason)
+    throw new FeatureManagerError({
+      code: ERROR_CODES.invalidArguments,
+      message: 'An unarchive reason is required.',
+    })
   const bundle = await loadFeatureBundle({ root: props.root, featureId: props.featureId })
   if (!isFeatureArchived(bundle.state)) {
-    throw new FeatureManagerError({ code: ERROR_CODES.invalidTransition, message: `Feature ${props.featureId} is not archived.` })
+    throw new FeatureManagerError({
+      code: ERROR_CODES.invalidTransition,
+      message: `Feature ${props.featureId} is not archived.`,
+    })
   }
   const at = props.now ?? new Date().toISOString()
   const mutated = await mutateFeatureState({
@@ -28,7 +39,10 @@ export async function unarchiveFeature(props: {
       state: {
         ...state,
         archive: {
-          events: [...(state.archive?.events ?? []), { at, actor: by, action: 'unarchived' as const, reason }],
+          events: [
+            ...(state.archive?.events ?? []),
+            { at, actor: by, action: 'unarchived' as const, reason },
+          ],
         },
       },
       result: true,

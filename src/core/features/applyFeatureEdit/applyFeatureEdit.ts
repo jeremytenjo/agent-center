@@ -56,7 +56,9 @@ function findArray(props: {
     if (found) return
     if (ts.isPropertyAssignment(node) && matchesArray(node.initializer)) {
       const propertyName =
-        ts.isIdentifier(node.name) || ts.isStringLiteral(node.name) ? node.name.text : undefined
+        ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)
+          ? node.name.text
+          : undefined
       if (propertyName === props.property) {
         found = {
           start: node.initializer.getStart(sourceFile),
@@ -85,7 +87,8 @@ function findArray(props: {
 
   const location = found as { start: number; end: number }
   const lineStart = props.source.lastIndexOf('\n', location.start) + 1
-  const indentation = props.source.slice(lineStart, location.start).match(/^\s*/)?.[0] ?? ''
+  const indentation =
+    props.source.slice(lineStart, location.start).match(/^\s*/)?.[0] ?? ''
   return {
     path: props.path,
     source: props.source,
@@ -131,7 +134,10 @@ export async function applyFeatureEdit(props: {
     })
   }
 
-  const serialized = serializeArray({ value: props.value, indentation: location.indentation })
+  const serialized = serializeArray({
+    value: props.value,
+    indentation: location.indentation,
+  })
   const nextSource = `${location.source.slice(0, location.start)}${serialized}${location.source.slice(location.end)}`
   const temporary = `${location.path}.${process.pid}.tmp`
   await writeFile(temporary, nextSource, 'utf8')

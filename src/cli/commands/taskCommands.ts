@@ -56,10 +56,16 @@ async function resolveTaskBundle(props: {
   root: string
   args: ParsedArgs
   taskId: string
-}): Promise<{ bundle: Awaited<ReturnType<typeof loadFeatureBundle>>; featureId: string }> {
+}): Promise<{
+  bundle: Awaited<ReturnType<typeof loadFeatureBundle>>
+  featureId: string
+}> {
   const requestedFeature = getStringFlag({ args: props.args, name: 'feature' })
   if (requestedFeature) {
-    const bundle = await loadBundleForFeature({ root: props.root, featureId: requestedFeature })
+    const bundle = await loadBundleForFeature({
+      root: props.root,
+      featureId: requestedFeature,
+    })
     if (!bundle.feature.tasks.some((task) => task.id === props.taskId)) {
       throw new FeatureManagerError({
         code: ERROR_CODES.taskNotFound,
@@ -91,12 +97,12 @@ async function resolveTaskBundle(props: {
   }
 }
 
-
 export async function runTaskCommand(props: CommandContext): Promise<CommandResult> {
   const action = props.args.positionals[1]
 
   if (action === 'list' || action === 'ready') {
-    const featureId = props.args.positionals[2] ?? getStringFlag({ args: props.args, name: 'feature' })
+    const featureId =
+      props.args.positionals[2] ?? getStringFlag({ args: props.args, name: 'feature' })
     if (!featureId) {
       throw new FeatureManagerError({
         code: ERROR_CODES.invalidArguments,
@@ -169,10 +175,15 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
     if (!taskId) {
       throw new FeatureManagerError({
         code: ERROR_CODES.invalidArguments,
-        message: 'A task id is required. Example: fm task show T-02 --feature user-onboarding',
+        message:
+          'A task id is required. Example: fm task show T-02 --feature user-onboarding',
       })
     }
-    const resolved = await resolveTaskBundle({ root: props.root, args: props.args, taskId })
+    const resolved = await resolveTaskBundle({
+      root: props.root,
+      args: props.args,
+      taskId,
+    })
     const validation = validateFeature({
       feature: resolved.bundle.feature,
       state: resolved.bundle.state,
@@ -211,7 +222,8 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
           title: 'Dependencies',
           body: bulletList({
             items: readiness.dependencies.map(
-              (dependency) => `${dependency.id} (${dependency.status}) ${dependency.title}`,
+              (dependency) =>
+                `${dependency.id} (${dependency.status}) ${dependency.title}`,
             ),
             empty: '(none)',
           }),
@@ -220,7 +232,9 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
         section({
           title: 'Blockers',
           body: bulletList({
-            items: readiness.blockers.map((blocker) => `${blocker.code}: ${blocker.message}`),
+            items: readiness.blockers.map(
+              (blocker) => `${blocker.code}: ${blocker.message}`,
+            ),
             empty: '(none)',
           }),
         }),
@@ -237,16 +251,23 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
   }
 
   if (action === 'recover') {
-    const featureId = props.args.positionals[2] ?? getStringFlag({ args: props.args, name: 'feature' })
+    const featureId =
+      props.args.positionals[2] ?? getStringFlag({ args: props.args, name: 'feature' })
     if (!featureId) {
       throw new FeatureManagerError({
         code: ERROR_CODES.invalidArguments,
-        message: 'A feature id is required. Example: fm task recover user-onboarding --older-than-minutes 60 --agent codex',
+        message:
+          'A feature id is required. Example: fm task recover user-onboarding --older-than-minutes 60 --agent codex',
       })
     }
     const bundle = await loadBundleForFeature({ root: props.root, featureId })
-    const agent = requireString({ args: props.args, name: 'agent', hint: 'Name the recovering agent.' })
-    const minutesRaw = getStringFlag({ args: props.args, name: 'older-than-minutes' }) ?? '60'
+    const agent = requireString({
+      args: props.args,
+      name: 'agent',
+      hint: 'Name the recovering agent.',
+    })
+    const minutesRaw =
+      getStringFlag({ args: props.args, name: 'older-than-minutes' }) ?? '60'
     const olderThanMinutes = Number(minutesRaw)
     if (!Number.isFinite(olderThanMinutes) || olderThanMinutes < 0) {
       throw new FeatureManagerError({
@@ -288,7 +309,11 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
   const worktreeRoot = resolveWorktreeRoot({ root: props.root, cwd: props.cwd })
 
   if (action === 'claim') {
-    const agent = requireString({ args: props.args, name: 'agent', hint: 'Name the claiming agent.' })
+    const agent = requireString({
+      args: props.args,
+      name: 'agent',
+      hint: 'Name the claiming agent.',
+    })
     const session = getStringFlag({ args: props.args, name: 'session' })
     const model = getStringFlag({ args: props.args, name: 'model' })
     const provider = getStringFlag({ args: props.args, name: 'provider' })
@@ -322,7 +347,11 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
   }
 
   if (action === 'complete') {
-    const agent = requireString({ args: props.args, name: 'agent', hint: 'Name the implementing agent.' })
+    const agent = requireString({
+      args: props.args,
+      name: 'agent',
+      hint: 'Name the implementing agent.',
+    })
     const session = requireString({
       args: props.args,
       name: 'session',
@@ -355,8 +384,16 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
   }
 
   if (action === 'release') {
-    const agent = requireString({ args: props.args, name: 'agent', hint: 'Name the agent releasing the claim.' })
-    const session = requireString({ args: props.args, name: 'session', hint: 'Provide the claim session.' })
+    const agent = requireString({
+      args: props.args,
+      name: 'agent',
+      hint: 'Name the agent releasing the claim.',
+    })
+    const session = requireString({
+      args: props.args,
+      name: 'session',
+      hint: 'Provide the claim session.',
+    })
     const result = await releaseTask({
       feature: bundle.feature,
       stateFile: bundle.stateFile,
@@ -372,14 +409,27 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
         : {}),
     })
     return {
-      data: { featureId: resolved.featureId, taskId, status: result.taskState.status, revision: result.state.revision },
+      data: {
+        featureId: resolved.featureId,
+        taskId,
+        status: result.taskState.status,
+        revision: result.state.revision,
+      },
       human: `Released claim on ${taskId}. Status is now ${result.taskState.status}.`,
     }
   }
 
   if (action === 'block') {
-    const agent = requireString({ args: props.args, name: 'agent', hint: 'Name the agent recording the blocker.' })
-    const reason = requireString({ args: props.args, name: 'reason', hint: 'Explain why the task is blocked.' })
+    const agent = requireString({
+      args: props.args,
+      name: 'agent',
+      hint: 'Name the agent recording the blocker.',
+    })
+    const reason = requireString({
+      args: props.args,
+      name: 'reason',
+      hint: 'Explain why the task is blocked.',
+    })
     const result = await blockTask({
       feature: bundle.feature,
       stateFile: bundle.stateFile,
@@ -394,13 +444,23 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
         : {}),
     })
     return {
-      data: { featureId: resolved.featureId, taskId, status: result.taskState.status, reason, revision: result.state.revision },
+      data: {
+        featureId: resolved.featureId,
+        taskId,
+        status: result.taskState.status,
+        reason,
+        revision: result.state.revision,
+      },
       human: `Blocked ${taskId}: ${reason}`,
     }
   }
 
   if (action === 'unblock') {
-    const agent = requireString({ args: props.args, name: 'agent', hint: 'Name the agent unblocking the task.' })
+    const agent = requireString({
+      args: props.args,
+      name: 'agent',
+      hint: 'Name the agent unblocking the task.',
+    })
     const result = await unblockTask({
       feature: bundle.feature,
       stateFile: bundle.stateFile,
@@ -414,13 +474,22 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
         : {}),
     })
     return {
-      data: { featureId: resolved.featureId, taskId, status: result.taskState.status, revision: result.state.revision },
+      data: {
+        featureId: resolved.featureId,
+        taskId,
+        status: result.taskState.status,
+        revision: result.state.revision,
+      },
       human: `Unblocked ${taskId}. Status is now ${result.taskState.status}.`,
     }
   }
 
   if (action === 'start-review') {
-    const reviewer = requireString({ args: props.args, name: 'by', hint: 'Name the reviewer.' })
+    const reviewer = requireString({
+      args: props.args,
+      name: 'by',
+      hint: 'Name the reviewer.',
+    })
     const result = await startReview({
       feature: bundle.feature,
       stateFile: bundle.stateFile,
@@ -434,14 +503,28 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
         : {}),
     })
     return {
-      data: { featureId: resolved.featureId, taskId, status: result.taskState.status, reviewer, revision: result.state.revision },
+      data: {
+        featureId: resolved.featureId,
+        taskId,
+        status: result.taskState.status,
+        reviewer,
+        revision: result.state.revision,
+      },
       human: `Task ${taskId} is in review by ${reviewer}.`,
     }
   }
 
   if (action === 'rework') {
-    const reviewer = requireString({ args: props.args, name: 'by', hint: 'Name the reviewer.' })
-    const reason = requireString({ args: props.args, name: 'reason', hint: 'Explain what must change.' })
+    const reviewer = requireString({
+      args: props.args,
+      name: 'by',
+      hint: 'Name the reviewer.',
+    })
+    const reason = requireString({
+      args: props.args,
+      name: 'reason',
+      hint: 'Explain what must change.',
+    })
     const result = await reworkTask({
       feature: bundle.feature,
       stateFile: bundle.stateFile,
@@ -453,13 +536,23 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
         : {}),
     })
     return {
-      data: { featureId: resolved.featureId, taskId, status: result.taskState.status, reason, revision: result.state.revision },
+      data: {
+        featureId: resolved.featureId,
+        taskId,
+        status: result.taskState.status,
+        reason,
+        revision: result.state.revision,
+      },
       human: `Task ${taskId} returned for changes: ${reason}`,
     }
   }
 
   if (action === 'reopen') {
-    const actor = requireString({ args: props.args, name: 'by', hint: 'Name the person reopening the task.' })
+    const actor = requireString({
+      args: props.args,
+      name: 'by',
+      hint: 'Name the person reopening the task.',
+    })
     const reason = requireString({
       args: props.args,
       name: 'reason',
@@ -488,7 +581,11 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
   }
 
   if (action === 'verify') {
-    const reviewer = requireString({ args: props.args, name: 'by', hint: 'Name the reviewer.' })
+    const reviewer = requireString({
+      args: props.args,
+      name: 'by',
+      hint: 'Name the reviewer.',
+    })
     const note = getStringFlag({ args: props.args, name: 'note' })
     const reviewerModel = getStringFlag({ args: props.args, name: 'model' })
     const reviewerProvider = getStringFlag({ args: props.args, name: 'provider' })
@@ -532,7 +629,8 @@ export async function runContextCommand(props: CommandContext): Promise<CommandR
   if (!taskId) {
     throw new FeatureManagerError({
       code: ERROR_CODES.invalidArguments,
-      message: 'A task id is required. Example: fm context T-02 --feature user-onboarding',
+      message:
+        'A task id is required. Example: fm context T-02 --feature user-onboarding',
     })
   }
   const resolved = await resolveTaskBundle({ root: props.root, args: props.args, taskId })
@@ -585,7 +683,9 @@ export async function runContextCommand(props: CommandContext): Promise<CommandR
       section({
         title: 'Blockers',
         body: bulletList({
-          items: context.task.blockers.map((blocker) => `${blocker.code}: ${blocker.message}`),
+          items: context.task.blockers.map(
+            (blocker) => `${blocker.code}: ${blocker.message}`,
+          ),
           empty: '(none)',
         }),
       }),

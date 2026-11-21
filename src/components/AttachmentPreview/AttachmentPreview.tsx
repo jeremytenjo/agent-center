@@ -1,9 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
-import { CheckIcon, EraserIcon, FileTextIcon, ImageIcon, PlayIcon, Undo2Icon, XIcon } from 'lucide-react'
+import {
+  CheckIcon,
+  EraserIcon,
+  FileTextIcon,
+  ImageIcon,
+  PlayIcon,
+  Undo2Icon,
+  XIcon,
+} from 'lucide-react'
 
 import { Button } from '../ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '../ui/dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '../ui/dialog'
 import { cn } from '../../lib/utils'
 
 type AttachmentPreviewProps = {
@@ -15,9 +30,20 @@ type AttachmentPreviewProps = {
 
 type Stroke = { color: string; width: number; points: { x: number; y: number }[] }
 
-const annotationColors = ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#ffffff', '#111111']
+const annotationColors = [
+  '#ef4444',
+  '#f59e0b',
+  '#22c55e',
+  '#3b82f6',
+  '#ffffff',
+  '#111111',
+]
 
-function ImageAnnotator(props: { src: string; fileName: string; onSave?: (file: File) => void }) {
+function ImageAnnotator(props: {
+  src: string
+  fileName: string
+  onSave?: (file: File) => void
+}) {
   const imageRef = useRef<HTMLImageElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const strokesRef = useRef<Stroke[]>([])
@@ -43,7 +69,8 @@ function ImageAnnotator(props: { src: string; fileName: string; onSave?: (file: 
       context.beginPath()
       context.moveTo(stroke.points[0].x, stroke.points[0].y)
       for (const point of stroke.points.slice(1)) context.lineTo(point.x, point.y)
-      if (stroke.points.length === 1) context.lineTo(stroke.points[0].x + 0.1, stroke.points[0].y + 0.1)
+      if (stroke.points.length === 1)
+        context.lineTo(stroke.points[0].x + 0.1, stroke.points[0].y + 0.1)
       context.stroke()
     }
   }, [])
@@ -71,9 +98,13 @@ function ImageAnnotator(props: { src: string; fileName: string; onSave?: (file: 
     return () => observer.disconnect()
   }, [fit])
 
-  useEffect(() => { draw() }, [draw, version])
+  useEffect(() => {
+    draw()
+  }, [draw, version])
 
-  const pointFor = (event: ReactPointerEvent<HTMLCanvasElement>): { x: number; y: number } => {
+  const pointFor = (
+    event: ReactPointerEvent<HTMLCanvasElement>,
+  ): { x: number; y: number } => {
     const bounds = event.currentTarget.getBoundingClientRect()
     return { x: event.clientX - bounds.left, y: event.clientY - bounds.top }
   }
@@ -132,7 +163,8 @@ function ImageAnnotator(props: { src: string; fileName: string; onSave?: (file: 
       context.lineWidth = stroke.width * ((scaleX + scaleY) / 2)
       context.beginPath()
       context.moveTo(stroke.points[0].x * scaleX, stroke.points[0].y * scaleY)
-      for (const point of stroke.points.slice(1)) context.lineTo(point.x * scaleX, point.y * scaleY)
+      for (const point of stroke.points.slice(1))
+        context.lineTo(point.x * scaleX, point.y * scaleY)
       context.stroke()
     }
     output.toBlob((blob) => {
@@ -142,21 +174,95 @@ function ImageAnnotator(props: { src: string; fileName: string; onSave?: (file: 
     }, 'image/png')
   }
 
-  return <div className="flex min-h-0 flex-col gap-2">
-    <div className="flex flex-wrap items-center gap-2">
-      <Button type="button" size="icon-sm" variant="outline" aria-label="Undo stroke" title="Undo stroke" onClick={undo} disabled={strokesRef.current.length === 0}><Undo2Icon /></Button>
-      <Button type="button" size="icon-sm" variant="outline" aria-label="Clear drawing" title="Clear drawing" onClick={clear} disabled={strokesRef.current.length === 0}><EraserIcon /></Button>
-      <div className="flex items-center gap-1">{annotationColors.map((value) => <button key={value} type="button" aria-label={`Draw with ${value}`} title={`Draw with ${value}`} onClick={() => setColor(value)} className={cn('size-5 rounded-full border border-border transition-transform hover:scale-110', color === value && 'ring-2 ring-ring ring-offset-1 ring-offset-background')} style={{ background: value }} />)}</div>
-      <label className="flex items-center gap-1.5 text-xs text-muted-foreground">Size<input type="range" min={1} max={12} value={width} onChange={(event) => setWidth(Number(event.target.value))} className="w-20 accent-foreground" aria-label="Stroke size" /></label>
-      {props.onSave ? <Button type="button" size="sm" className="ml-auto gap-1" onClick={save} disabled={!ready}><CheckIcon className="size-3.5" />Save annotated image</Button> : null}
-    </div>
-    <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-lg bg-muted/20 p-1">
-      <div className="relative inline-block max-h-[68vh] max-w-full">
-        <img ref={imageRef} src={props.src} alt={props.fileName} onLoad={fit} className="block max-h-[68vh] max-w-full rounded-md object-contain" />
-        <canvas ref={canvasRef} aria-label="Draw on image" className="absolute inset-0 touch-none cursor-crosshair rounded-md" onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerLeave={end} />
+  return (
+    <div className='flex min-h-0 flex-col gap-2'>
+      <div className='flex flex-wrap items-center gap-2'>
+        <Button
+          type='button'
+          size='icon-sm'
+          variant='outline'
+          aria-label='Undo stroke'
+          title='Undo stroke'
+          onClick={undo}
+          disabled={strokesRef.current.length === 0}
+        >
+          <Undo2Icon />
+        </Button>
+        <Button
+          type='button'
+          size='icon-sm'
+          variant='outline'
+          aria-label='Clear drawing'
+          title='Clear drawing'
+          onClick={clear}
+          disabled={strokesRef.current.length === 0}
+        >
+          <EraserIcon />
+        </Button>
+        <div className='flex items-center gap-1'>
+          {annotationColors.map((value) => (
+            <button
+              key={value}
+              type='button'
+              aria-label={`Draw with ${value}`}
+              title={`Draw with ${value}`}
+              onClick={() => setColor(value)}
+              className={cn(
+                'size-5 rounded-full border border-border transition-transform hover:scale-110',
+                color === value &&
+                  'ring-2 ring-ring ring-offset-1 ring-offset-background',
+              )}
+              style={{ background: value }}
+            />
+          ))}
+        </div>
+        <label className='flex items-center gap-1.5 text-xs text-muted-foreground'>
+          Size
+          <input
+            type='range'
+            min={1}
+            max={12}
+            value={width}
+            onChange={(event) => setWidth(Number(event.target.value))}
+            className='w-20 accent-foreground'
+            aria-label='Stroke size'
+          />
+        </label>
+        {props.onSave ? (
+          <Button
+            type='button'
+            size='sm'
+            className='ml-auto gap-1'
+            onClick={save}
+            disabled={!ready}
+          >
+            <CheckIcon className='size-3.5' />
+            Save annotated image
+          </Button>
+        ) : null}
+      </div>
+      <div className='flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-lg bg-muted/20 p-1'>
+        <div className='relative inline-block max-h-[68vh] max-w-full'>
+          <img
+            ref={imageRef}
+            src={props.src}
+            alt={props.fileName}
+            onLoad={fit}
+            className='block max-h-[68vh] max-w-full rounded-md object-contain'
+          />
+          <canvas
+            ref={canvasRef}
+            aria-label='Draw on image'
+            className='absolute inset-0 touch-none cursor-crosshair rounded-md'
+            onPointerDown={start}
+            onPointerMove={move}
+            onPointerUp={end}
+            onPointerLeave={end}
+          />
+        </div>
       </div>
     </div>
-  </div>
+  )
 }
 
 export function AttachmentPreview(props: AttachmentPreviewProps) {
@@ -166,44 +272,129 @@ export function AttachmentPreview(props: AttachmentPreviewProps) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [previewOpen, setPreviewOpen] = useState(false)
   useEffect(() => {
-    if (!isMedia) { setPreviewUrl(null); return }
+    if (!isMedia) {
+      setPreviewUrl(null)
+      return
+    }
     const url = URL.createObjectURL(props.file)
     setPreviewUrl(url)
     return () => URL.revokeObjectURL(url)
   }, [isMedia, props.file])
 
-  const thumbnail = isMedia
-    ? previewUrl
-      ? isVideo
-        ? <><video src={previewUrl} muted playsInline preload="metadata" className="size-full object-cover" /><span className="absolute inset-0 flex items-center justify-center bg-black/25"><PlayIcon aria-hidden="true" className="size-5 text-white" /></span></>
-        : <img src={previewUrl} alt="" className="size-full object-cover" />
-      : <span className="flex size-full items-center justify-center text-muted-foreground"><ImageIcon aria-hidden="true" className="size-5" /></span>
-    : null
+  const thumbnail = isMedia ? (
+    previewUrl ? (
+      isVideo ? (
+        <>
+          <video
+            src={previewUrl}
+            muted
+            playsInline
+            preload='metadata'
+            className='size-full object-cover'
+          />
+          <span className='absolute inset-0 flex items-center justify-center bg-black/25'>
+            <PlayIcon aria-hidden='true' className='size-5 text-white' />
+          </span>
+        </>
+      ) : (
+        <img src={previewUrl} alt='' className='size-full object-cover' />
+      )
+    ) : (
+      <span className='flex size-full items-center justify-center text-muted-foreground'>
+        <ImageIcon aria-hidden='true' className='size-5' />
+      </span>
+    )
+  ) : null
 
   if (isMedia) {
-    return <div className={cn('relative size-16 shrink-0 overflow-hidden rounded-lg border border-border/80 bg-background', props.className)}>
-      {previewUrl ? (
-        <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-          <DialogTrigger asChild>
-            <button type="button" className="group relative block size-full cursor-zoom-in overflow-hidden rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Preview ${props.file.name}`}>
-              {thumbnail}
-            </button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-4xl">
-            <DialogHeader><DialogTitle className="sr-only">{props.file.name}</DialogTitle><DialogDescription className="sr-only">Attachment preview</DialogDescription></DialogHeader>
-            {isImage ? <ImageAnnotator src={previewUrl} fileName={props.file.name} onSave={props.onReplace ? (next) => { props.onReplace?.(next); setPreviewOpen(false) } : undefined} /> : <video src={previewUrl} controls autoPlay className="max-h-[70vh] w-full rounded-md" />}
-          </DialogContent>
-        </Dialog>
-      ) : <span className="flex size-full items-center justify-center text-muted-foreground"><ImageIcon aria-hidden="true" className="size-5" /></span>}
-      <button type="button" aria-label={`Remove ${props.file.name}`} title={`Remove ${props.file.name}`} onClick={props.onRemove} className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-background/85 text-foreground shadow-sm backdrop-blur transition-colors hover:bg-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"><XIcon aria-hidden="true" className="size-3" /></button>
-    </div>
+    return (
+      <div
+        className={cn(
+          'relative size-16 shrink-0 overflow-hidden rounded-lg border border-border/80 bg-background',
+          props.className,
+        )}
+      >
+        {previewUrl ? (
+          <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+            <DialogTrigger asChild>
+              <button
+                type='button'
+                className='group relative block size-full cursor-zoom-in overflow-hidden rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                aria-label={`Preview ${props.file.name}`}
+              >
+                {thumbnail}
+              </button>
+            </DialogTrigger>
+            <DialogContent className='sm:max-w-4xl'>
+              <DialogHeader>
+                <DialogTitle className='sr-only'>{props.file.name}</DialogTitle>
+                <DialogDescription className='sr-only'>
+                  Attachment preview
+                </DialogDescription>
+              </DialogHeader>
+              {isImage ? (
+                <ImageAnnotator
+                  src={previewUrl}
+                  fileName={props.file.name}
+                  onSave={
+                    props.onReplace
+                      ? (next) => {
+                          props.onReplace?.(next)
+                          setPreviewOpen(false)
+                        }
+                      : undefined
+                  }
+                />
+              ) : (
+                <video
+                  src={previewUrl}
+                  controls
+                  autoPlay
+                  className='max-h-[70vh] w-full rounded-md'
+                />
+              )}
+            </DialogContent>
+          </Dialog>
+        ) : (
+          <span className='flex size-full items-center justify-center text-muted-foreground'>
+            <ImageIcon aria-hidden='true' className='size-5' />
+          </span>
+        )}
+        <button
+          type='button'
+          aria-label={`Remove ${props.file.name}`}
+          title={`Remove ${props.file.name}`}
+          onClick={props.onRemove}
+          className='absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-background/85 text-foreground shadow-sm backdrop-blur transition-colors hover:bg-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+        >
+          <XIcon aria-hidden='true' className='size-3' />
+        </button>
+      </div>
+    )
   }
 
   return (
-    <div className={cn('flex min-w-0 max-w-full items-center gap-1.5 rounded-md border border-border/70 bg-card/60 py-1 pl-2 pr-1 text-xs text-foreground', props.className)}>
-      <FileTextIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 max-w-52 truncate">{props.file.name}</span>
-      <Button type="button" size="icon-xs" variant="ghost" className="size-6 shrink-0" aria-label={`Remove ${props.file.name}`} onClick={props.onRemove}><XIcon className="size-3" /></Button>
+    <div
+      className={cn(
+        'flex min-w-0 max-w-full items-center gap-1.5 rounded-md border border-border/70 bg-card/60 py-1 pl-2 pr-1 text-xs text-foreground',
+        props.className,
+      )}
+    >
+      <FileTextIcon
+        aria-hidden='true'
+        className='size-3.5 shrink-0 text-muted-foreground'
+      />
+      <span className='min-w-0 max-w-52 truncate'>{props.file.name}</span>
+      <Button
+        type='button'
+        size='icon-xs'
+        variant='ghost'
+        className='size-6 shrink-0'
+        aria-label={`Remove ${props.file.name}`}
+        onClick={props.onRemove}
+      >
+        <XIcon className='size-3' />
+      </Button>
     </div>
   )
 }

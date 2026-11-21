@@ -12,7 +12,10 @@ import { deriveTaskRisk } from '../deriveTaskRisk/deriveTaskRisk'
 import { inspectTaskScope } from '../inspectTaskScope/inspectTaskScope'
 import { integrateMainIntoWorktree } from '../../features/integrateMainIntoWorktree/integrateMainIntoWorktree'
 import { getTaskState } from '../getTaskState/getTaskState'
-import { captureVerifiedRevision, isGitWorktree } from '../../features/mergeGate/mergeGate'
+import {
+  captureVerifiedRevision,
+  isGitWorktree,
+} from '../../features/mergeGate/mergeGate'
 import { assertFeatureWritable } from '../../features/assertFeatureWritable/assertFeatureWritable'
 
 export const ALLOWED_TASK_TRANSITIONS: Record<TaskStatus, TaskStatus[]> = {
@@ -112,7 +115,10 @@ function assertClaimOwner(props: {
   force?: boolean
 }): void {
   if (props.force) return
-  if (props.taskState.claimedBy !== props.agent || props.taskState.claimSession !== props.session) {
+  if (
+    props.taskState.claimedBy !== props.agent ||
+    props.taskState.claimSession !== props.session
+  ) {
     throw new FeatureManagerError({
       code: ERROR_CODES.conflict,
       message: `Task ${props.taskId} is claimed by ${props.taskState.claimedBy ?? 'nobody'} (${props.taskState.claimSession ?? 'no session'}), not ${props.agent} (${props.session}).`,
@@ -142,7 +148,11 @@ export async function claimTask(props: {
   const task = requireTask({ feature: props.feature, taskId: props.taskId })
   const worktreeRoot = props.worktreeRoot ?? props.root
   if (worktreeRoot) {
-    await assertTaskFilesAvailable({ root: worktreeRoot, taskId: task.id, files: task.files })
+    await assertTaskFilesAvailable({
+      root: worktreeRoot,
+      taskId: task.id,
+      files: task.files,
+    })
   }
   const baseline = worktreeRoot
     ? inspectTaskScope({ root: worktreeRoot, files: task.files })
@@ -162,7 +172,11 @@ export async function claimTask(props: {
     stateFile: props.stateFile,
     expectedRevision: props.expectedRevision,
     mutate: (state) => {
-      requireCurrentPlan({ feature: props.feature, state, planVersion: props.planVersion })
+      requireCurrentPlan({
+        feature: props.feature,
+        state,
+        planVersion: props.planVersion,
+      })
       assertFeatureWritable({ state, featureId: props.feature.id })
       const current = getTaskState({ feature: props.feature, state, taskId: task.id })
       if (
@@ -194,7 +208,9 @@ export async function claimTask(props: {
         planVersion: props.planVersion,
         planApproved: true,
       })
-      const taskReadiness = readiness.tasks.find((candidate) => candidate.task.id === task.id)
+      const taskReadiness = readiness.tasks.find(
+        (candidate) => candidate.task.id === task.id,
+      )
       if (!taskReadiness?.ready) {
         throw new FeatureManagerError({
           code: ERROR_CODES.taskNotReady,
@@ -210,8 +226,10 @@ export async function claimTask(props: {
         claimSession: session,
         claimedAt: at,
         planVersion: props.planVersion,
-        implementationBaseRevision: current.history.some((event) => event.to === 'verified')
-          ? current.implementationBaseRevision ?? current.baseRevision
+        implementationBaseRevision: current.history.some(
+          (event) => event.to === 'verified',
+        )
+          ? (current.implementationBaseRevision ?? current.baseRevision)
           : undefined,
         ...(baseline?.baseRevision ? { baseRevision: baseline.baseRevision } : {}),
         ...(baseline ? { claimChangedFiles: baseline.changedFiles } : {}),
@@ -270,7 +288,11 @@ export async function completeTask(props: {
     stateFile: props.stateFile,
     expectedRevision: props.expectedRevision,
     mutate: (state) => {
-      requireCurrentPlan({ feature: props.feature, state, planVersion: props.planVersion })
+      requireCurrentPlan({
+        feature: props.feature,
+        state,
+        planVersion: props.planVersion,
+      })
       assertFeatureWritable({ state, featureId: props.feature.id })
       const current = getTaskState({ feature: props.feature, state, taskId: task.id })
       assertClaimOwner({
@@ -297,7 +319,9 @@ export async function completeTask(props: {
             root: scopeRoot,
             files: task.files,
             ...(current.baseRevision ? { baseRevision: current.baseRevision } : {}),
-            ...(current.claimChangedFiles ? { claimChangedFiles: current.claimChangedFiles } : {}),
+            ...(current.claimChangedFiles
+              ? { claimChangedFiles: current.claimChangedFiles }
+              : {}),
           })
         : undefined
       lastScope = scope
@@ -713,7 +737,11 @@ export async function verifyTask(props: {
     stateFile: props.stateFile,
     expectedRevision: props.expectedRevision,
     mutate: async (state) => {
-      requireCurrentPlan({ feature: props.feature, state, planVersion: props.planVersion })
+      requireCurrentPlan({
+        feature: props.feature,
+        state,
+        planVersion: props.planVersion,
+      })
       assertFeatureWritable({ state, featureId: props.feature.id })
       const current = getTaskState({ feature: props.feature, state, taskId: task.id })
       if (current.status !== 'in_review') {
@@ -723,8 +751,8 @@ export async function verifyTask(props: {
         })
       }
       const implementer =
-        [...current.history].reverse().find((entry) => entry.to === 'implemented')?.actor ??
-        current.claimedBy
+        [...current.history].reverse().find((entry) => entry.to === 'implemented')
+          ?.actor ?? current.claimedBy
       const selfReview = Boolean(implementer && implementer === props.reviewer)
       if (!props.allowSelfReview && selfReview) {
         throw new FeatureManagerError({
@@ -739,7 +767,9 @@ export async function verifyTask(props: {
             root: scopeRoot,
             files: task.files,
             ...(current.baseRevision ? { baseRevision: current.baseRevision } : {}),
-            ...(current.claimChangedFiles ? { claimChangedFiles: current.claimChangedFiles } : {}),
+            ...(current.claimChangedFiles
+              ? { claimChangedFiles: current.claimChangedFiles }
+              : {}),
           })
         : undefined
       lastScope = scope
@@ -796,7 +826,10 @@ export async function verifyTask(props: {
           })
         }
         const selfReviewAccepted = selfReview && props.allowSelfReview === true
-        if (!selfReviewAccepted && (!current.implementationModel || !props.reviewerModel)) {
+        if (
+          !selfReviewAccepted &&
+          (!current.implementationModel || !props.reviewerModel)
+        ) {
           throw new FeatureManagerError({
             code: ERROR_CODES.verificationProfile,
             message: `High-risk task ${task.id} requires implementation and reviewer model metadata for model inversion.`,
@@ -860,24 +893,41 @@ export async function verifyTask(props: {
       }
 
       if (scopeRoot && scopeRoot !== props.root) {
-        const integration = await integrateMainIntoWorktree({ root: props.root ?? scopeRoot, worktree: scopeRoot })
+        const integration = await integrateMainIntoWorktree({
+          root: props.root ?? scopeRoot,
+          worktree: scopeRoot,
+        })
         if (integration.blocked) {
           throw new FeatureManagerError({
             code: ERROR_CODES.conflict,
             message: `Task ${task.id} cannot be verified: ${integration.reason}`,
-            details: { taskId: task.id, worktree: scopeRoot, integration: integration.reason },
+            details: {
+              taskId: task.id,
+              worktree: scopeRoot,
+              integration: integration.reason,
+            },
           })
         }
       }
-      const revisionRoot = scopeRoot && isGitWorktree({ root: scopeRoot }) ? scopeRoot : undefined
+      const revisionRoot =
+        scopeRoot && isGitWorktree({ root: scopeRoot }) ? scopeRoot : undefined
       const verifiedRevision = revisionRoot
-        ? captureVerifiedRevision({ root: revisionRoot, task, baseRevision: current.implementationBaseRevision ?? current.baseRevision }).revision
+        ? captureVerifiedRevision({
+            root: revisionRoot,
+            task,
+            baseRevision: current.implementationBaseRevision ?? current.baseRevision,
+          }).revision
         : undefined
       if (revisionRoot && !verifiedRevision) {
         throw new FeatureManagerError({
           code: ERROR_CODES.missingEvidence,
           message: `Task ${task.id} cannot be verified: ${scopeRoot} has no committed change to the task's files since its baseline, so no mergeable revision can be recorded. Commit the work and retry.`,
-          details: { taskId: task.id, worktree: revisionRoot, baseRevision: current.implementationBaseRevision ?? current.baseRevision ?? null },
+          details: {
+            taskId: task.id,
+            worktree: revisionRoot,
+            baseRevision:
+              current.implementationBaseRevision ?? current.baseRevision ?? null,
+          },
         })
       }
       const nextTaskState: TaskState = {
@@ -933,8 +983,10 @@ export async function recoverStaleClaims(props: {
       for (const task of props.feature.tasks) {
         const current = state.tasks[task.id]
         if (!current?.claimedAt) continue
-        if (!['in_progress', 'implemented', 'in_review'].includes(current.status)) continue
-        const ageMinutes = (now.getTime() - new Date(current.claimedAt).getTime()) / 60_000
+        if (!['in_progress', 'implemented', 'in_review'].includes(current.status))
+          continue
+        const ageMinutes =
+          (now.getTime() - new Date(current.claimedAt).getTime()) / 60_000
         if (ageMinutes < props.olderThanMinutes) continue
         const nextTaskState: TaskState = {
           ...current,

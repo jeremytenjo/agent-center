@@ -10,9 +10,16 @@ import { createTempRepository } from './helpers/fixtures'
 test('pins a feature, sorts it first, and clears the pin', async () => {
   const fixture = await createTempRepository()
   try {
-    const pinned = await setFeaturePinned({ root: fixture.root, featureId: fixture.featureId, pinned: true })
+    const pinned = await setFeaturePinned({
+      root: fixture.root,
+      featureId: fixture.featureId,
+      pinned: true,
+    })
     assert.ok(pinned.pinnedAt)
-    const state = await readFeatureState({ featureId: fixture.featureId, stateFile: fixture.stateFile })
+    const state = await readFeatureState({
+      featureId: fixture.featureId,
+      stateFile: fixture.stateFile,
+    })
     assert.equal(state.state.pinnedAt, pinned.pinnedAt)
     const sorted = sortFeaturesByStatus([
       { id: 'ready', status: 'ready' },
@@ -20,8 +27,17 @@ test('pins a feature, sorts it first, and clears the pin', async () => {
       { id: 'pinned', status: 'draft', pinnedAt: pinned.pinnedAt },
     ])
     assert.equal(sorted[0].id, 'pinned')
-    await setFeaturePinned({ root: fixture.root, featureId: fixture.featureId, pinned: false })
-    const cleared = await readFeatureState({ featureId: fixture.featureId, stateFile: fixture.stateFile })
+    await setFeaturePinned({
+      root: fixture.root,
+      featureId: fixture.featureId,
+      pinned: false,
+    })
+    const cleared = await readFeatureState({
+      featureId: fixture.featureId,
+      stateFile: fixture.stateFile,
+    })
     assert.equal(cleared.state.pinnedAt, undefined)
-  } finally { await fixture.cleanup() }
+  } finally {
+    await fixture.cleanup()
+  }
 })

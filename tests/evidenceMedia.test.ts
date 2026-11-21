@@ -19,17 +19,47 @@ test('serves recorded media within the repository and supports video ranges', as
   await writeFile(join(outside, 'private.png'), 'private')
   await symlink(join(outside, 'private.png'), join(directory, 'escape.png'))
   await recordEvaluation({
-    feature: fixture.feature, stateFile: fixture.stateFile, planVersion: fixture.planVersion,
-    evaluationId: 'E-01', evaluatedBy: 'test', result: 'pass', runId: 'RUN-test',
+    feature: fixture.feature,
+    stateFile: fixture.stateFile,
+    planVersion: fixture.planVersion,
+    evaluationId: 'E-01',
+    evaluatedBy: 'test',
+    result: 'pass',
+    runId: 'RUN-test',
     evidence: [
-      { id: 'EV-01', type: 'screenshot', description: 'Image', path: 'artifacts/image.png' },
-      { id: 'EV-02', type: 'recording', description: 'Video', path: join(directory, 'video.mp4') },
-      { id: 'EV-03', type: 'screenshot', description: 'Outside', path: join(outside, 'private.png') },
-      { id: 'EV-04', type: 'screenshot', description: 'Symlink', path: 'artifacts/escape.png' },
+      {
+        id: 'EV-01',
+        type: 'screenshot',
+        description: 'Image',
+        path: 'artifacts/image.png',
+      },
+      {
+        id: 'EV-02',
+        type: 'recording',
+        description: 'Video',
+        path: join(directory, 'video.mp4'),
+      },
+      {
+        id: 'EV-03',
+        type: 'screenshot',
+        description: 'Outside',
+        path: join(outside, 'private.png'),
+      },
+      {
+        id: 'EV-04',
+        type: 'screenshot',
+        description: 'Symlink',
+        path: 'artifacts/escape.png',
+      },
       { id: 'EV-05', type: 'log', description: 'Not media', path: 'artifacts/image.png' },
     ],
   })
-  const server = await createServer({ configFile: false, root: fixture.root, plugins: [agentCenterApiPlugin({ root: fixture.root })], server: { host: '127.0.0.1', port: 0 } })
+  const server = await createServer({
+    configFile: false,
+    root: fixture.root,
+    plugins: [agentCenterApiPlugin({ root: fixture.root })],
+    server: { host: '127.0.0.1', port: 0 },
+  })
   try {
     await server.listen()
     const address = server.httpServer!.address()
@@ -43,8 +73,12 @@ test('serves recorded media within the repository and supports video ranges', as
     assert.equal(video.status, 206)
     assert.equal(video.headers.get('content-range'), 'bytes 2-5/10')
     assert.equal(await video.text(), '2345')
-    assert.equal((await fetch(`${base}/EV-02`, { headers: { Range: 'bytes=20-30' } })).status, 416)
-    for (const id of ['EV-03', 'EV-04', 'EV-05', 'EV-99']) assert.equal((await fetch(`${base}/${id}`)).status, 404)
+    assert.equal(
+      (await fetch(`${base}/EV-02`, { headers: { Range: 'bytes=20-30' } })).status,
+      416,
+    )
+    for (const id of ['EV-03', 'EV-04', 'EV-05', 'EV-99'])
+      assert.equal((await fetch(`${base}/${id}`)).status, 404)
   } finally {
     await server.close()
     await fixture.cleanup()

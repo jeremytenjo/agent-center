@@ -95,7 +95,8 @@ export function withAgentCenterParams(to: string): string {
   const search = new URLSearchParams(queryFor(to))
   if (featureId && !search.has('agentFeature')) search.set('agentFeature', featureId)
   if (agentId && !search.has('agent')) search.set('agent', agentId)
-  if (conversationId && !search.has('conversation')) search.set('conversation', conversationId)
+  if (conversationId && !search.has('conversation'))
+    search.set('conversation', conversationId)
   return `${path}${search.size ? `?${search.toString()}` : ''}`
 }
 
@@ -112,7 +113,10 @@ export function readFeatureListFilters(): FeatureListFilters {
   }
 }
 
-export function writeFeatureListFilters(props: { filters: FeatureListFilters; replace?: boolean }): void {
+export function writeFeatureListFilters(props: {
+  filters: FeatureListFilters
+  replace?: boolean
+}): void {
   if (typeof window === 'undefined') return
   const hash = window.location.hash || '#/features'
   const [path] = hash.split('?')

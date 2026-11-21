@@ -51,18 +51,18 @@ A page is not just a layout. Before calling the brief ready, identify what data 
 
 For every page or action with state, auth, money, notifications, files, search, analytics, or external content, complete this table:
 
-| Decision | Question |
-|---|---|
-| Source of truth | Supabase table, local storage, or an external service? |
-| Records | What is stored, for whom, and for how long? |
-| Schema sketch | What are the core fields, ids, relationships, and indexes? |
-| Read path | Which query or API loads it, and what are the loading/empty/error states? |
-| Write path | Which mutation or endpoint changes it, and what validates it? |
-| Permissions | Who can read or write each record? What RLS or server checks apply? |
-| Service | Which vendor or platform supplies the capability? |
-| Server work | Are webhooks, secrets, background jobs, or server endpoints required? |
-| Fallback | What happens when the service is absent, fails, or is rate-limited? |
-| Decision status | Chosen, recommending, or explicitly deferred? |
+| Decision        | Question                                                                  |
+| --------------- | ------------------------------------------------------------------------- |
+| Source of truth | Supabase table, local storage, or an external service?                    |
+| Records         | What is stored, for whom, and for how long?                               |
+| Schema sketch   | What are the core fields, ids, relationships, and indexes?                |
+| Read path       | Which query or API loads it, and what are the loading/empty/error states? |
+| Write path      | Which mutation or endpoint changes it, and what validates it?             |
+| Permissions     | Who can read or write each record? What RLS or server checks apply?       |
+| Service         | Which vendor or platform supplies the capability?                         |
+| Server work     | Are webhooks, secrets, background jobs, or server endpoints required?     |
+| Fallback        | What happens when the service is absent, fails, or is rate-limited?       |
+| Decision status | Chosen, recommending, or explicitly deferred?                             |
 
 Ask **3–5 additional targeted questions** for this table. Do not create a provider-neutral shell or a `data/` folder merely to avoid choosing a service.
 
@@ -112,32 +112,39 @@ Use this structure. Keep it to roughly one page unless the user asks for more.
 # <Feature name>
 
 ## Problem
+
 <specific user, situation, and failure today>
 
 ## Users and moment
+
 - Primary:
 - Secondary:
 - Trigger:
 
 ## Desired outcome
+
 <observable user outcome>
 
 ## Evidence and assumptions
+
 - Evidence:
 - Assumptions:
 - Unknowns:
 
 ## Scope
+
 - Must:
 - Should:
 - Won't:
 
 ## Success signals
+
 - User signal:
 - Quality signal:
 - Guardrail metric:
 
 ## Data and service decisions
+
 - Source of truth:
 - Records and schema sketch:
 - Read path:
@@ -149,15 +156,18 @@ Use this structure. Keep it to roughly one page unless the user asks for more.
 - Undecided/blocking:
 
 ## Constraints and risks
+
 - Technical:
 - Data/security:
 - Product/approval:
 - Reversibility:
 
 ## Recommended slice
+
 <the recommended option and why>
 
 ## Open questions
+
 <ask these now; a Feature Manager draft must not contain unresolved open questions>
 ```
 

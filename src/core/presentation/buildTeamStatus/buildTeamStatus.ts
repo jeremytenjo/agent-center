@@ -91,7 +91,9 @@ function deriveReasons(props: { feature: FeatureSummaryView }): TeamStatusReason
         singular: 'task blocker',
         plural: 'task blockers',
       })}: ${taskBlockers.map((blocker) => blocker.message).join(' ')}`,
-      entityIds: collectEntityIds({ entityIds: taskBlockers.map((blocker) => blocker.entityId) }),
+      entityIds: collectEntityIds({
+        entityIds: taskBlockers.map((blocker) => blocker.entityId),
+      }),
     })
   }
 
@@ -153,8 +155,10 @@ export function buildTeamStatus(props: {
 }): { status: TeamStatus } {
   const features = props.features
     .map((feature) => buildTeamStatusFeature({ feature }))
-    .sort((left, right) =>
-      right.reasons.length - left.reasons.length || left.title.localeCompare(right.title),
+    .sort(
+      (left, right) =>
+        right.reasons.length - left.reasons.length ||
+        left.title.localeCompare(right.title),
     )
   const needsAttention = features.filter((feature) => feature.reasons.length > 0)
   const clear = features.filter((feature) => feature.reasons.length === 0)

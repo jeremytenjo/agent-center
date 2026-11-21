@@ -95,7 +95,11 @@ export function useConversation(props: {
   })
   return {
     conversation: data,
-    conversationError: error ? error instanceof Error ? error.message : String(error) : null,
+    conversationError: error
+      ? error instanceof Error
+        ? error.message
+        : String(error)
+      : null,
     mutateConversation: mutate,
   }
 }

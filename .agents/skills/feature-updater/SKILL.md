@@ -76,7 +76,7 @@ Use `.agents/skills/feature-planner/SKILL.md` to clarify ambiguous product inten
      - `fm decision propose <feature-id> --input -` for a new decision;
      - `fm decision supersede <feature-id> --from D-02 --input -` for a replacement;
      - `fm decision withdraw <feature-id> --draft D-05` for your own stale proposal.
-     A draft does not change the plan version. The human accepts it with `fm decision accept ... --by <human> --confirm-human`, then approves it. Never accept or approve a draft yourself.
+       A draft does not change the plan version. The human accepts it with `fm decision accept ... --by <human> --confirm-human`, then approves it. Never accept or approve a draft yourself.
    - Record open questions with `fm question open <feature-id> --input -`; do not answer them for the human.
    - Update task file scope and dependencies when files move.
    - Remove orphaned references and add missing coverage.
@@ -141,15 +141,15 @@ Use `.agents/skills/feature-planner/SKILL.md` to clarify ambiguous product inten
 
 Include this in the response:
 
-| Area | Change | IDs affected | Follow-up |
-|---|---|---|---|
-| Discovery | | | |
-| Requirements / criteria | | | |
-| Screens / flows | | | |
-| Tasks / files | | | |
-| Rubrics | | | |
-| Evaluations | | | |
-| Decisions | | | |
+| Area                    | Change | IDs affected | Follow-up |
+| ----------------------- | ------ | ------------ | --------- |
+| Discovery               |        |              |           |
+| Requirements / criteria |        |              |           |
+| Screens / flows         |        |              |           |
+| Tasks / files           |        |              |           |
+| Rubrics                 |        |              |           |
+| Evaluations             |        |              |           |
+| Decisions               |        |              |           |
 
 ## Guardrails
 

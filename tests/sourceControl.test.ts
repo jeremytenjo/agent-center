@@ -26,7 +26,9 @@ test('inspects, diffs, commits, branches, pushes, and discards working-tree chan
     await exec('git', ['config', 'user.email', 'test@example.com'], { cwd: fixture.root })
     await exec('git', ['config', 'user.name', 'Test user'], { cwd: fixture.root })
     await exec('git', ['add', '-A'], { cwd: fixture.root })
-    await exec('git', ['commit', '-m', 'test: initialize repository'], { cwd: fixture.root })
+    await exec('git', ['commit', '-m', 'test: initialize repository'], {
+      cwd: fixture.root,
+    })
     const file = join(fixture.root, 'source-control-test.txt')
     await writeFile(file, 'hello from source control\n')
     const status = await getSourceControlStatus({ root: fixture.root })
@@ -34,19 +36,31 @@ test('inspects, diffs, commits, branches, pushes, and discards working-tree chan
     assert.equal(status.changedFiles, 1)
     assert.equal(status.files[0]?.path, 'source-control-test.txt')
     assert.equal(status.files[0]?.untracked, true)
-    const diff = await readSourceControlDiff({ root: fixture.root, path: 'source-control-test.txt' })
+    const diff = await readSourceControlDiff({
+      root: fixture.root,
+      path: 'source-control-test.txt',
+    })
     assert.match(diff.diff, /hello from source control/)
-    const committed = await commitSourceControl({ root: fixture.root, message: 'test: add source control file' })
+    const committed = await commitSourceControl({
+      root: fixture.root,
+      message: 'test: add source control file',
+    })
     assert.equal(committed.changedFiles, 0)
     const branches = await listSourceControlBranches({ root: fixture.root })
     assert.ok(branches.current)
     assert.ok(branches.branches.includes(branches.current))
-    const created = await switchSourceControlBranch({ root: fixture.root, name: 'source-control-test-branch', create: true })
+    const created = await switchSourceControlBranch({
+      root: fixture.root,
+      name: 'source-control-test-branch',
+      create: true,
+    })
     assert.equal(created.branch, 'source-control-test-branch')
     await switchSourceControlBranch({ root: fixture.root, name: branches.current })
     await writeFile(join(fixture.root, 'source-control-untracked.txt'), 'discard me\n')
     const discarded = await discardSourceControlChanges({ root: fixture.root })
     assert.equal(discarded.changedFiles, 0)
     await assert.rejects(pushSourceControl({ root: fixture.root }), /upstream/i)
-  } finally { await fixture.cleanup() }
+  } finally {
+    await fixture.cleanup()
+  }
 })

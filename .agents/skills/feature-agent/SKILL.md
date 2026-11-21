@@ -77,13 +77,13 @@ You may record a researched suggestion with `question propose-answer`; it stays 
 
 ## Route to the right workflow
 
-| Request | Follow |
-|---|---|
-| Change requirements, flows, screens, tasks, rubrics, or evaluations | `.agents/skills/feature-updater/SKILL.md` |
-| Review a draft plan, resolve blockers, collect approvals | `.agents/skills/feature-plan-review/SKILL.md` |
-| Implement or verify approved work | `.agents/skills/feature-implementation/SKILL.md` |
-| Review implemented work | `.agents/skills/feature-implementation-review/SKILL.md` |
-| Shape a new product idea | `.agents/skills/feature-planner/SKILL.md` |
+| Request                                                             | Follow                                                  |
+| ------------------------------------------------------------------- | ------------------------------------------------------- |
+| Change requirements, flows, screens, tasks, rubrics, or evaluations | `.agents/skills/feature-updater/SKILL.md`               |
+| Review a draft plan, resolve blockers, collect approvals            | `.agents/skills/feature-plan-review/SKILL.md`           |
+| Implement or verify approved work                                   | `.agents/skills/feature-implementation/SKILL.md`        |
+| Review implemented work                                             | `.agents/skills/feature-implementation-review/SKILL.md` |
+| Shape a new product idea                                            | `.agents/skills/feature-planner/SKILL.md`               |
 
 Read the routed skill before starting that work. Those skills own the detailed steps; this skill owns identity, scope, and decision authority. Inside this conversation, replace every `npm run fm -- ...` in a routed skill with `"$FM_CLI" ...`; they are the same CLI, and only the launcher resolves the canonical repository from the worktree.
 

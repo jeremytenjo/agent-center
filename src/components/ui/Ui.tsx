@@ -1,8 +1,16 @@
 import type { ReactNode } from 'react'
 import { cn } from 'cn'
 import {
-  BanIcon, CheckIcon, CircleAlertIcon, CircleCheckIcon, CircleDashedIcon,
-  ClockIcon, EyeIcon, InboxIcon, PlayIcon, RotateCcwIcon,
+  BanIcon,
+  CheckIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  CircleDashedIcon,
+  ClockIcon,
+  EyeIcon,
+  InboxIcon,
+  PlayIcon,
+  RotateCcwIcon,
 } from 'lucide-react'
 
 import type { Finding } from '../../schemas/finding.schema'
@@ -11,7 +19,14 @@ import { Alert, AlertDescription, AlertTitle } from './alert'
 import { Badge as ShadcnBadge } from './badge'
 import { Button } from './button'
 import { Card, CardAction, CardContent, CardHeader } from './card'
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from './empty'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from './empty'
 import { Progress } from './progress'
 
 type BadgeVariant =
@@ -72,8 +87,18 @@ export function formatStatusLabel(status: string): string {
 
 export function StatusBadge(props: { status: string; className?: string }) {
   return (
-    <Badge tone={featureStatusTone(props.status)} className={props.className} title={props.status === 'verified' ? 'Commit and verify the implementation, then merge its verified revision into local main. Check feature status for details.' : undefined}>
-      {props.status === 'verified' ? 'Verified, awaiting merge' : formatStatusLabel(props.status)}
+    <Badge
+      tone={featureStatusTone(props.status)}
+      className={props.className}
+      title={
+        props.status === 'verified'
+          ? 'Commit and verify the implementation, then merge its verified revision into local main. Check feature status for details.'
+          : undefined
+      }
+    >
+      {props.status === 'verified'
+        ? 'Verified, awaiting merge'
+        : formatStatusLabel(props.status)}
     </Badge>
   )
 }
@@ -84,15 +109,15 @@ export function TaskStatusBadge(props: { status: string }) {
       ? 'good'
       : props.status === 'implemented'
         ? 'review'
-      : props.status === 'ready'
-        ? 'accent'
-        : props.status === 'blocked'
-          ? 'bad'
-          : props.status === 'changes_required'
-            ? 'warn'
-            : props.status === 'in_progress' || props.status === 'in_review'
-              ? 'info'
-              : 'neutral'
+        : props.status === 'ready'
+          ? 'accent'
+          : props.status === 'blocked'
+            ? 'bad'
+            : props.status === 'changes_required'
+              ? 'warn'
+              : props.status === 'in_progress' || props.status === 'in_review'
+                ? 'info'
+                : 'neutral'
   const icons: Record<string, typeof CheckIcon> = {
     todo: CircleDashedIcon,
     ready: ClockIcon,
@@ -104,7 +129,14 @@ export function TaskStatusBadge(props: { status: string }) {
     changes_required: RotateCcwIcon,
   }
   const Icon = icons[props.status] ?? CircleDashedIcon
-  return <Badge tone={tone}><Icon aria-hidden="true" data-icon="inline-start" />{props.status === 'implemented' ? 'Implemented, ready for review' : formatStatusLabel(props.status)}</Badge>
+  return (
+    <Badge tone={tone}>
+      <Icon aria-hidden='true' data-icon='inline-start' />
+      {props.status === 'implemented'
+        ? 'Implemented, ready for review'
+        : formatStatusLabel(props.status)}
+    </Badge>
+  )
 }
 
 export function EvaluationStatusBadge(props: { status: string }) {
@@ -130,15 +162,15 @@ export function ProgressBar(props: {
   return (
     <div className={cn('flex flex-col gap-1.5', props.className)}>
       {props.label ? (
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
+        <div className='flex items-center justify-between text-xs text-muted-foreground'>
           <span>{props.label}</span>
-          <span className="tabular-nums">{props.value}%</span>
+          <span className='tabular-nums'>{props.value}%</span>
         </div>
       ) : null}
       <Progress
         value={props.value}
         aria-label={props.ariaLabel ?? props.label ?? 'Progress'}
-        className="h-2"
+        className='h-2'
       />
     </div>
   )
@@ -146,11 +178,15 @@ export function ProgressBar(props: {
 
 export function Metric(props: { label: string; value: ReactNode; hint?: string }) {
   return (
-    <Card size="sm" className="bg-card/70">
-      <CardContent className="flex flex-col gap-1">
-        <div className="text-2xl font-medium tracking-tight tabular-nums">{props.value}</div>
-        <div className="text-xs text-muted-foreground">{props.label}</div>
-        {props.hint ? <div className="text-xs text-muted-foreground">{props.hint}</div> : null}
+    <Card size='sm' className='bg-card/70'>
+      <CardContent className='flex flex-col gap-1'>
+        <div className='text-2xl font-medium tracking-tight tabular-nums'>
+          {props.value}
+        </div>
+        <div className='text-xs text-muted-foreground'>{props.label}</div>
+        {props.hint ? (
+          <div className='text-xs text-muted-foreground'>{props.hint}</div>
+        ) : null}
       </CardContent>
     </Card>
   )
@@ -158,13 +194,17 @@ export function Metric(props: { label: string; value: ReactNode; hint?: string }
 
 export function Stat(props: { label: string; value: ReactNode; hint?: string }) {
   return (
-    <div className="flex h-8 min-w-0 flex-col justify-center">
-      <div className="text-sm font-medium leading-none tracking-tight tabular-nums">
+    <div className='flex h-8 min-w-0 flex-col justify-center'>
+      <div className='text-sm font-medium leading-none tracking-tight tabular-nums'>
         {props.value}
       </div>
-      <div className="mt-1 text-[10px] leading-none text-muted-foreground">{props.label}</div>
+      <div className='mt-1 text-[10px] leading-none text-muted-foreground'>
+        {props.label}
+      </div>
       {props.hint ? (
-        <div className="mt-1 text-[10px] leading-none text-muted-foreground/70">{props.hint}</div>
+        <div className='mt-1 text-[10px] leading-none text-muted-foreground/70'>
+          {props.hint}
+        </div>
       ) : null}
     </div>
   )
@@ -179,10 +219,10 @@ export function Section(props: {
 }) {
   return (
     <Card id={props.id} className={cn('gap-0', props.className)}>
-      <CardHeader className="pb-3">
+      <CardHeader className='pb-3'>
         <h2
-          data-slot="card-title"
-          className="font-heading text-sm leading-snug font-medium tracking-tight text-balance"
+          data-slot='card-title'
+          className='font-heading text-sm leading-snug font-medium tracking-tight text-balance'
         >
           {props.title}
         </h2>
@@ -195,9 +235,9 @@ export function Section(props: {
 
 export function EmptyState(props: { title: string; body?: string; action?: ReactNode }) {
   return (
-    <Empty className="min-h-72 border border-border bg-card/40">
+    <Empty className='min-h-72 border border-border bg-card/40'>
       <EmptyHeader>
-        <EmptyMedia variant="icon">
+        <EmptyMedia variant='icon'>
           <InboxIcon />
         </EmptyMedia>
         <EmptyTitle>{props.title}</EmptyTitle>
@@ -210,14 +250,14 @@ export function EmptyState(props: { title: string; body?: string; action?: React
 
 export function ErrorState(props: { message: string; onRetry?: () => void }) {
   return (
-    <Alert variant="destructive" className="my-6">
+    <Alert variant='destructive' className='my-6'>
       <CircleAlertIcon />
       <AlertTitle>Could not load Feature Manager data</AlertTitle>
       <AlertDescription>
-        <div className="flex flex-col gap-3">
+        <div className='flex flex-col gap-3'>
           <span>{props.message}</span>
           {props.onRetry ? (
-            <Button variant="outline" size="sm" className="w-fit" onClick={props.onRetry}>
+            <Button variant='outline' size='sm' className='w-fit' onClick={props.onRetry}>
               Retry
             </Button>
           ) : null}
@@ -227,13 +267,19 @@ export function ErrorState(props: { message: string; onRetry?: () => void }) {
   )
 }
 
-export function FindingsList(props: { findings: Finding[]; limit?: number; empty?: string }) {
+export function FindingsList(props: {
+  findings: Finding[]
+  limit?: number
+  empty?: string
+}) {
   const findings = props.limit ? props.findings.slice(0, props.limit) : props.findings
   if (findings.length === 0) {
-    return <p className="text-sm text-muted-foreground">{props.empty ?? 'No findings.'}</p>
+    return (
+      <p className='text-sm text-muted-foreground'>{props.empty ?? 'No findings.'}</p>
+    )
   }
   return (
-    <div className="flex flex-col gap-2">
+    <div className='flex flex-col gap-2'>
       {findings.map((finding, index) => (
         <Alert
           key={`${finding.code}-${finding.entityId ?? ''}-${index}`}
@@ -244,18 +290,20 @@ export function FindingsList(props: { findings: Finding[]; limit?: number; empty
             finding.severity === 'info' && 'border-info/25 bg-info/5',
           )}
         >
-          <AlertTitle className="flex flex-wrap items-center gap-2 text-xs font-medium">
+          <AlertTitle className='flex flex-wrap items-center gap-2 text-xs font-medium'>
             <span>
               {finding.severity.toUpperCase()} · {finding.code}
             </span>
             {finding.entityId ? (
-              <ShadcnBadge variant="outline">{finding.entityId}</ShadcnBadge>
+              <ShadcnBadge variant='outline'>{finding.entityId}</ShadcnBadge>
             ) : null}
           </AlertTitle>
-          <AlertDescription className="text-foreground">
+          <AlertDescription className='text-foreground'>
             {finding.message}
             {finding.hint ? (
-              <span className="mt-1 block text-xs text-muted-foreground">{finding.hint}</span>
+              <span className='mt-1 block text-xs text-muted-foreground'>
+                {finding.hint}
+              </span>
             ) : null}
           </AlertDescription>
         </Alert>

@@ -22,7 +22,9 @@ export function FeaturePlanNotice(props: { featureId: string }) {
 
   useEffect(() => {
     let active = true
-    apiGet<ApprovalNotice>({ path: `/api/features/${encodeURIComponent(props.featureId)}/approval` })
+    apiGet<ApprovalNotice>({
+      path: `/api/features/${encodeURIComponent(props.featureId)}/approval`,
+    })
       .then((data) => {
         if (active) setNotice(data)
       })
@@ -53,9 +55,16 @@ export function FeaturePlanNotice(props: { featureId: string }) {
             {notice.stale && notice.changedSections.length > 0
               ? `Changed: ${notice.changedSections.join(', ')}. `
               : ''}
-            The agent can keep proposing drafts, but it must not claim implementation work until a
-            human approves the plan.{' '}
-            <a className="underline underline-offset-2" href={withAgentCenterParams(`#/features/${encodeURIComponent(props.featureId)}/summary`)} target={isEmbedded() ? '_blank' : undefined} rel={isEmbedded() ? 'noreferrer' : undefined}>
+            The agent can keep proposing drafts, but it must not claim implementation work
+            until a human approves the plan.{' '}
+            <a
+              className='underline underline-offset-2'
+              href={withAgentCenterParams(
+                `#/features/${encodeURIComponent(props.featureId)}/summary`,
+              )}
+              target={isEmbedded() ? '_blank' : undefined}
+              rel={isEmbedded() ? 'noreferrer' : undefined}
+            >
               Review the plan changes
             </a>
             .
@@ -63,7 +72,14 @@ export function FeaturePlanNotice(props: { featureId: string }) {
         ) : (
           <span>
             The plan is approved. A human can accept or reject the drafts.{' '}
-            <a className="underline underline-offset-2" href={withAgentCenterParams(`#/features/${encodeURIComponent(props.featureId)}/decisions`)} target={isEmbedded() ? '_blank' : undefined} rel={isEmbedded() ? 'noreferrer' : undefined}>
+            <a
+              className='underline underline-offset-2'
+              href={withAgentCenterParams(
+                `#/features/${encodeURIComponent(props.featureId)}/decisions`,
+              )}
+              target={isEmbedded() ? '_blank' : undefined}
+              rel={isEmbedded() ? 'noreferrer' : undefined}
+            >
               Open decisions
             </a>
             .

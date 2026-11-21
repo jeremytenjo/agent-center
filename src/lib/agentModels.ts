@@ -69,21 +69,48 @@ export function agentModelShortName(props: { label: string }): string {
   return (words.at(-1) ?? 'Model').slice(0, 16)
 }
 
-export function groupAgentModels(props: { models: AgentModelSummary[] }): { provider: AgentModelSummary['provider']; label: string; models: AgentModelSummary[] }[] {
-  const groups = new Map<string, { provider: AgentModelSummary['provider']; label: string; models: AgentModelSummary[] }>()
+export function groupAgentModels(props: { models: AgentModelSummary[] }): {
+  provider: AgentModelSummary['provider']
+  label: string
+  models: AgentModelSummary[]
+}[] {
+  const groups = new Map<
+    string,
+    {
+      provider: AgentModelSummary['provider']
+      label: string
+      models: AgentModelSummary[]
+    }
+  >()
   props.models.forEach((model) => {
     const group = groups.get(model.providerName)
     if (group) group.models.push(model)
-    else groups.set(model.providerName, { provider: model.provider, label: model.providerName, models: [model] })
+    else
+      groups.set(model.providerName, {
+        provider: model.provider,
+        label: model.providerName,
+        models: [model],
+      })
   })
   return [...groups.values()]
 }
 
-export function findAgentModel(props: { models: AgentModelSummary[]; id: string | undefined }): AgentModelSummary | undefined {
+export function findAgentModel(props: {
+  models: AgentModelSummary[]
+  id: string | undefined
+}): AgentModelSummary | undefined {
   return props.models.find((model) => model.id === props.id)
 }
 
-export function resolveAgentModel(props: { models: AgentModelSummary[]; defaultModelId: string; id?: string }): AgentModelSummary | undefined {
+export function resolveAgentModel(props: {
+  models: AgentModelSummary[]
+  defaultModelId: string
+  id?: string
+}): AgentModelSummary | undefined {
   const enabled = props.models.filter((model) => model.enabled)
-  return enabled.find((model) => model.id === props.id) ?? enabled.find((model) => model.id === props.defaultModelId) ?? enabled[0]
+  return (
+    enabled.find((model) => model.id === props.id) ??
+    enabled.find((model) => model.id === props.defaultModelId) ??
+    enabled[0]
+  )
 }

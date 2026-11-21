@@ -78,9 +78,15 @@ export function deriveTaskReadiness(props: {
     }
 
     const dependencies = task.dependsOn.map((dependencyId) => {
-      const dependencyTask = props.feature.tasks.find((candidate) => candidate.id === dependencyId)
+      const dependencyTask = props.feature.tasks.find(
+        (candidate) => candidate.id === dependencyId,
+      )
       const dependencyState = dependencyTask
-        ? getTaskState({ feature: props.feature, state: props.state, taskId: dependencyId })
+        ? getTaskState({
+            feature: props.feature,
+            state: props.state,
+            taskId: dependencyId,
+          })
         : null
       const status: EffectiveTaskStatus = dependencyState?.status ?? 'todo'
       if (!dependencyTask) {
@@ -125,7 +131,11 @@ export function deriveTaskReadiness(props: {
       ready,
       claimed: Boolean(state.claimedBy && state.claimSession),
       staleClaim,
-      planConflict: Boolean(state.status !== 'todo' && state.planVersion && state.planVersion !== props.planVersion),
+      planConflict: Boolean(
+        state.status !== 'todo' &&
+        state.planVersion &&
+        state.planVersion !== props.planVersion,
+      ),
       blockers,
       dependencies,
       parallelizable: false,
@@ -141,7 +151,9 @@ export function deriveTaskReadiness(props: {
     }
   }
   const conflictPaths = new Set(
-    [...ownedPaths.entries()].filter(([, owners]) => owners.length > 1).map(([path]) => path),
+    [...ownedPaths.entries()]
+      .filter(([, owners]) => owners.length > 1)
+      .map(([path]) => path),
   )
   for (const task of tasks) {
     const hasConflict = task.task.files.some(

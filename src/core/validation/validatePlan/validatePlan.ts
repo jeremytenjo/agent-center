@@ -64,7 +64,9 @@ export function validatePlan(props: {
   feature.discovery.assumptions.forEach((item) => register('assumption', item.id))
   feature.discovery.openQuestions.forEach((item) => register('open_question', item.id))
   feature.discovery.successMetrics.forEach((item) => register('success_metric', item.id))
-  feature.discovery.businessOutcomes.forEach((item) => register('business_outcome', item.id))
+  feature.discovery.businessOutcomes.forEach((item) =>
+    register('business_outcome', item.id),
+  )
   feature.requirements.forEach((item) => register('requirement', item.id))
   feature.acceptanceCriteria.forEach((item) => register('acceptance_criterion', item.id))
   feature.screens.forEach((item) => register('screen', item.id))
@@ -76,7 +78,9 @@ export function validatePlan(props: {
     rubric.criteria.forEach((criterion) => register('rubric_criterion', criterion.id)),
   )
   feature.evaluations.forEach((item) => register('evaluation', item.id))
-  feature.productionEvaluations.forEach((item) => register('production_evaluation', item.id))
+  feature.productionEvaluations.forEach((item) =>
+    register('production_evaluation', item.id),
+  )
   for (const [id, owners] of idOwners) {
     if (owners.length > 1) {
       add({
@@ -92,8 +96,12 @@ export function validatePlan(props: {
   }
 
   const taskIds = new Set(feature.tasks.map((task) => task.id))
-  const requirementIds = new Set(feature.requirements.map((requirement) => requirement.id))
-  const criterionIds = new Set(feature.acceptanceCriteria.map((criterion) => criterion.id))
+  const requirementIds = new Set(
+    feature.requirements.map((requirement) => requirement.id),
+  )
+  const criterionIds = new Set(
+    feature.acceptanceCriteria.map((criterion) => criterion.id),
+  )
   const screenIds = new Set(feature.screens.map((screen) => screen.id))
   const decisionIds = new Set(feature.decisions.map((decision) => decision.id))
   const rubricCriterionIds = new Set(
@@ -104,7 +112,9 @@ export function validatePlan(props: {
     feature.productionEvaluations.map((evaluation) => evaluation.id),
   )
   const userNeedIds = new Set(feature.discovery.userNeeds.map((need) => need.id))
-  const successMetricIds = new Set(feature.discovery.successMetrics.map((metric) => metric.id))
+  const successMetricIds = new Set(
+    feature.discovery.successMetrics.map((metric) => metric.id),
+  )
   const businessOutcomeIds = new Set(
     feature.discovery.businessOutcomes.map((outcome) => outcome.id),
   )
@@ -211,7 +221,10 @@ export function validatePlan(props: {
           message: `Flow ${flow.id} transition ${step.from} → ${step.to} references missing screens: ${invalid.join(', ')}.`,
           hint: 'Every transition must connect authored screens.',
         })
-      } else if (!flow.screenIds.includes(step.from) || !flow.screenIds.includes(step.to)) {
+      } else if (
+        !flow.screenIds.includes(step.from) ||
+        !flow.screenIds.includes(step.to)
+      ) {
         add({
           code: FINDING_CODES.invalidScreenTransition,
           severity: 'warning',
@@ -335,7 +348,9 @@ export function validatePlan(props: {
   }
 
   // Planned file dependency cycles and ownership.
-  const plannedPaths = new Set(feature.tasks.flatMap((task) => task.files.map((file) => file.path)))
+  const plannedPaths = new Set(
+    feature.tasks.flatMap((task) => task.files.map((file) => file.path)),
+  )
   const fileEdges = feature.tasks.flatMap((task) =>
     task.files.flatMap((file) =>
       file.imports
@@ -527,8 +542,8 @@ export function validatePlan(props: {
   for (const requirement of feature.requirements.filter(
     (candidate) => candidate.priority === 'must',
   )) {
-    const covered = [...feature.evaluations, ...feature.productionEvaluations].some((evaluation) =>
-      evaluation.requirements.includes(requirement.id),
+    const covered = [...feature.evaluations, ...feature.productionEvaluations].some(
+      (evaluation) => evaluation.requirements.includes(requirement.id),
     )
     if (!covered) {
       add({
@@ -700,7 +715,8 @@ export function validatePlan(props: {
     if (decision.effectiveStatus === 'proposed') {
       const affectsMustRequirement = decision.decision.affectedRequirementIds.some(
         (id) =>
-          feature.requirements.find((requirement) => requirement.id === id)?.priority === 'must',
+          feature.requirements.find((requirement) => requirement.id === id)?.priority ===
+          'must',
       )
       if (requiresApproval) {
         add({
@@ -726,7 +742,9 @@ export function validatePlan(props: {
   }
   for (const task of feature.tasks) {
     for (const decisionId of task.decisionIds) {
-      const resolved = decisions.decisions.find((decision) => decision.decision.id === decisionId)
+      const resolved = decisions.decisions.find(
+        (decision) => decision.decision.id === decisionId,
+      )
       if (resolved?.effectiveStatus === 'superseded') {
         add({
           code: FINDING_CODES.decisionContradiction,
@@ -758,8 +776,16 @@ export function validatePlan(props: {
       type: 'screen' as const,
       figma: screen.figma,
     })),
-    ...feature.tasks.map((task) => ({ id: task.id, type: 'task' as const, figma: task.figma })),
-    ...feature.flows.map((flow) => ({ id: flow.id, type: 'feature' as const, figma: flow.figma })),
+    ...feature.tasks.map((task) => ({
+      id: task.id,
+      type: 'task' as const,
+      figma: task.figma,
+    })),
+    ...feature.flows.map((flow) => ({
+      id: flow.id,
+      type: 'feature' as const,
+      figma: flow.figma,
+    })),
   ]
   for (const ref of figmaRefs) {
     if (!ref.figma) continue
@@ -840,7 +866,8 @@ export function validatePlan(props: {
     }
     if (state.status === 'verified') {
       const applicable = feature.evaluations.filter(
-        (evaluation) => evaluation.taskIds.length === 0 || evaluation.taskIds.includes(taskId),
+        (evaluation) =>
+          evaluation.taskIds.length === 0 || evaluation.taskIds.includes(taskId),
       )
       const latestRuns = applicable.map((evaluation) =>
         [...props.state.evaluationRuns]
@@ -848,7 +875,10 @@ export function validatePlan(props: {
           .sort((left, right) => left.recordedAt.localeCompare(right.recordedAt))
           .at(-1),
       )
-      if (applicable.length === 0 || latestRuns.some((run) => !run || run.result !== 'pass')) {
+      if (
+        applicable.length === 0 ||
+        latestRuns.some((run) => !run || run.result !== 'pass')
+      ) {
         add({
           code: FINDING_CODES.verifiedWithoutPassingEvaluation,
           severity: 'warning',

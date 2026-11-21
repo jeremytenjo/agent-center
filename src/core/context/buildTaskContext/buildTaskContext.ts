@@ -116,7 +116,9 @@ export function buildTaskContext(props: {
     planVersion: props.planVersion,
     planApproved: planApproval.approved,
   })
-  const taskReadiness = readiness.tasks.find((candidate) => candidate.task.id === props.taskId)
+  const taskReadiness = readiness.tasks.find(
+    (candidate) => candidate.task.id === props.taskId,
+  )
   const taskState = taskReadiness?.state ?? {
     status: 'todo' as const,
     updatedAt: '1970-01-01T00:00:00.000Z',
@@ -140,7 +142,10 @@ export function buildTaskContext(props: {
   if (applicableCriterionIds.size === 0) {
     for (const rubric of rubrics.rubrics) {
       for (const criterion of rubric.criteria) {
-        if (criterion.critical || criterion.requirementIds.some((id) => requirementIds.has(id))) {
+        if (
+          criterion.critical ||
+          criterion.requirementIds.some((id) => requirementIds.has(id))
+        ) {
           applicableCriterionIds.add(criterion.id)
         }
       }
@@ -170,7 +175,10 @@ export function buildTaskContext(props: {
       decision: resolved.decision,
       effectiveStatus: resolved.effectiveStatus,
       ...(resolved.approval
-        ? { approvedBy: resolved.approval.approvedBy, approvedAt: resolved.approval.approvedAt }
+        ? {
+            approvedBy: resolved.approval.approvedBy,
+            approvedAt: resolved.approval.approvedAt,
+          }
         : {}),
     }))
 
@@ -184,7 +192,9 @@ export function buildTaskContext(props: {
 
   const dependencies = task.dependsOn
     .map((dependencyId) => {
-      const dependency = props.feature.tasks.find((candidate) => candidate.id === dependencyId)
+      const dependency = props.feature.tasks.find(
+        (candidate) => candidate.id === dependencyId,
+      )
       const dependencyState = props.state.tasks[dependencyId]
       return {
         id: dependencyId,
@@ -199,7 +209,9 @@ export function buildTaskContext(props: {
     .filter(
       (screen) =>
         task.screenIds.includes(screen.id) ||
-        evaluations.some((evaluation) => evaluation.figma?.nodeId === screen.figma?.nodeId),
+        evaluations.some(
+          (evaluation) => evaluation.figma?.nodeId === screen.figma?.nodeId,
+        ),
     )
     .sort((left, right) => left.id.localeCompare(right.id))
 
@@ -268,7 +280,9 @@ export function buildTaskContext(props: {
     repositoryFiles: {
       planned: task.files,
     },
-    ...(planApproval.currentApproval?.note ? { planNotes: planApproval.currentApproval.note } : {}),
+    ...(planApproval.currentApproval?.note
+      ? { planNotes: planApproval.currentApproval.note }
+      : {}),
     stopPolicy,
   }
 

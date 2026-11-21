@@ -23,7 +23,10 @@ export const agentTypeIdSchema = z
 export const agentConversationIdSchema = z
   .string()
   .trim()
-  .regex(/^[A-Za-z0-9][A-Za-z0-9-]*$/, 'Conversation ids are letters, numbers, and dashes.')
+  .regex(
+    /^[A-Za-z0-9][A-Za-z0-9-]*$/,
+    'Conversation ids are letters, numbers, and dashes.',
+  )
   .max(80)
 
 export const agentTypeNameSchema = z
@@ -113,7 +116,12 @@ export const agentConversationMessageSchema = z
     id: z.string().min(1).max(80),
     role: agentConversationMessageRoleSchema,
     text: z.string().max(40_000),
-    attachments: z.array(z.object({ id: z.string().uuid(), name: z.string().min(1).max(255) }).strict()).max(5).optional(),
+    attachments: z
+      .array(
+        z.object({ id: z.string().uuid(), name: z.string().min(1).max(255) }).strict(),
+      )
+      .max(5)
+      .optional(),
     createdAt: z.string(),
   })
   .strict()
@@ -173,6 +181,10 @@ export type AgentTypeUpdateInput = z.infer<typeof agentTypeUpdateInputSchema>
 export type AgentTypesFile = z.infer<typeof agentTypesFileSchema>
 export type AgentConversation = z.infer<typeof agentConversationSchema>
 export type AgentConversationInput = z.infer<typeof agentConversationInputSchema>
-export type AgentConversationUpdateInput = z.infer<typeof agentConversationUpdateInputSchema>
+export type AgentConversationUpdateInput = z.infer<
+  typeof agentConversationUpdateInputSchema
+>
 export type AgentConversationMessage = z.infer<typeof agentConversationMessageSchema>
-export type AgentConversationMessageRole = z.infer<typeof agentConversationMessageRoleSchema>
+export type AgentConversationMessageRole = z.infer<
+  typeof agentConversationMessageRoleSchema
+>

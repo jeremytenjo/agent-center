@@ -45,7 +45,9 @@ function formatTeamStatus(props: { status: TeamStatus }): string {
     '',
     'No attention needed',
     clear.length > 0 ? bulletList({ items: clear }) : '(none)',
-    ...(invalid.length > 0 ? ['', 'Invalid definitions', bulletList({ items: invalid })] : []),
+    ...(invalid.length > 0
+      ? ['', 'Invalid definitions', bulletList({ items: invalid })]
+      : []),
   ].join('\n')
 }
 

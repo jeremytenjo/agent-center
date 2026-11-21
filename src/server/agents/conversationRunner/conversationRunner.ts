@@ -1,4 +1,8 @@
-import { ensureAgentWorktree, removeAgentWorktree, featureAgentWorktreeBranch } from '../../../core/agents/agentWorktrees/agentWorktrees'
+import {
+  ensureAgentWorktree,
+  removeAgentWorktree,
+  featureAgentWorktreeBranch,
+} from '../../../core/agents/agentWorktrees/agentWorktrees'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
@@ -19,7 +23,12 @@ import {
 import { buildAgentPrompt } from '../../../core/agents/agentPrompt/buildAgentPrompt'
 import { deriveConversationTitle } from '../../../lib/conversationTitle/conversationTitle'
 import { decodeAttachments } from '../attachments/attachments'
-import { changedFeaturePaths, restoreFeatureTree, snapshotFeatureTree, type FeatureTreeSnapshot } from '../featureWriteGuard/featureWriteGuard'
+import {
+  changedFeaturePaths,
+  restoreFeatureTree,
+  snapshotFeatureTree,
+  type FeatureTreeSnapshot,
+} from '../featureWriteGuard/featureWriteGuard'
 import { describeCodexTurnFailure } from '../runtimeFailures/runtimeFailures'
 import {
   agentModelRuntimeError,
@@ -58,7 +67,16 @@ type DshJob = {
   featureSnapshot: FeatureTreeSnapshot
 }
 
-type PendingApproval = { id: string; requestId: number | string; kind: 'command' | 'file' | 'permissions' | 'other'; title: string; command?: string; cwd?: string; reason?: string; permissions?: Record<string, unknown> }
+type PendingApproval = {
+  id: string
+  requestId: number | string
+  kind: 'command' | 'file' | 'permissions' | 'other'
+  title: string
+  command?: string
+  cwd?: string
+  reason?: string
+  permissions?: Record<string, unknown>
+}
 type PendingQuestion = { id: string; questions: unknown[]; createdAt?: string }
 
 type CodexClient = {
@@ -88,14 +106,19 @@ export type ConversationInspection = {
   runtime: AgentModelConfig['runtime'] | null
 }
 
-const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+const errorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error)
 
 /**
  * Runs a generic agent conversation at the repository root with the snapshot
  * prompt, model, and effort. It has no feature briefing, Feature Manager CLI, or
  * approval surface: a custom prompt is configuration, not a permission boundary.
  */
-export function createConversationRunner(props: { root: string; command?: string; dshCommand?: string }) {
+export function createConversationRunner(props: {
+  root: string
+  command?: string
+  dshCommand?: string
+}) {
   const dshJobs = new Map<string, DshJob>()
   const codexClients = new Map<string, CodexClient>()
 
@@ -105,14 +128,24 @@ export function createConversationRunner(props: { root: string; command?: string
   let settleQueue: Promise<unknown> = Promise.resolve()
   const enqueueSettle = <T>(operation: () => Promise<T>): Promise<T> => {
     const run = settleQueue.then(operation, operation)
-    settleQueue = run.then(() => undefined, () => undefined)
+    settleQueue = run.then(
+      () => undefined,
+      () => undefined,
+    )
     return run
   }
 
-  const resolveConversation = async (conversationId: string): Promise<ResolvedConversation> => {
-    const conversation = await getAgentConversation({ root: props.root, id: conversationId })
+  const resolveConversation = async (
+    conversationId: string,
+  ): Promise<ResolvedConversation> => {
+    const conversation = await getAgentConversation({
+      root: props.root,
+      id: conversationId,
+    })
     const { settings } = await readAgentModelSettings({ root: props.root })
-    const model = settings.models.find((candidate) => candidate.id === conversation.modelId && candidate.enabled)
+    const model = settings.models.find(
+      (candidate) => candidate.id === conversation.modelId && candidate.enabled,
+    )
     if (!model) {
       throw new Error(
         `The model "${conversation.modelId}" is not enabled in Agent Center model settings. Choose an enabled model before sending.`,
@@ -126,7 +159,11 @@ export function createConversationRunner(props: { root: string; command?: string
   }
 
   const readinessFor = (model: AgentModelConfig): string | null =>
-    agentModelRuntimeError({ model, commandOverride: props.command, dshCommandOverride: props.dshCommand })
+    agentModelRuntimeError({
+      model,
+      commandOverride: props.command,
+      dshCommandOverride: props.dshCommand,
+    })
 
   const promptFor = (conversation: ResolvedConversation['conversation']): string =>
     buildAgentPrompt({
@@ -136,10 +173,22 @@ export function createConversationRunner(props: { root: string; command?: string
       ...(conversation.title ? { conversationTitle: conversation.title } : {}),
     })
 
-  const writeDshPatch = async (model: AgentModelConfig, effort: string): Promise<{ directory: string; file: string }> => {
+  const writeDshPatch = async (
+    model: AgentModelConfig,
+    effort: string,
+  ): Promise<{ directory: string; file: string }> => {
     const directory = await mkdtemp(join(tmpdir(), 'fm-conversation-dsh-'))
     const file = join(directory, 'model.yml')
-    const bridgeUrl = pathToFileURL(join(props.root, 'integrations', 'agent-center', 'dsh-plugins', 'agent-context', 'index.js')).href
+    const bridgeUrl = pathToFileURL(
+      join(
+        props.root,
+        'integrations',
+        'agent-center',
+        'dsh-plugins',
+        'agent-context',
+        'index.js',
+      ),
+    ).href
     await writeFile(
       file,
       [
@@ -159,7 +208,10 @@ export function createConversationRunner(props: { root: string; command?: string
     return { directory, file }
   }
 
-  const finishDsh = (job: DshJob, props2: { conversationId: string; text?: string; error?: string }): void => {
+  const finishDsh = (
+    job: DshJob,
+    props2: { conversationId: string; text?: string; error?: string },
+  ): void => {
     if (job.finished) return
     job.finished = true
     job.progress = ''
@@ -167,17 +219,33 @@ export function createConversationRunner(props: { root: string; command?: string
       try {
         // A general conversation may change the repository, never its features.
         if (!job.stopped) {
-          const featureWrites = await changedFeaturePaths({ root: props.root, snapshot: job.featureSnapshot })
+          const featureWrites = await changedFeaturePaths({
+            root: props.root,
+            snapshot: job.featureSnapshot,
+          })
           if (featureWrites.length > 0) {
             await restoreFeatureTree({ root: props.root, snapshot: job.featureSnapshot })
-            props2 = { ...props2, error: `This agent changed features/** (${featureWrites.join(', ')}). Those changes were reverted; features belong to Feature Manager.` }
+            props2 = {
+              ...props2,
+              error: `This agent changed features/** (${featureWrites.join(', ')}). Those changes were reverted; features belong to Feature Manager.`,
+            }
           }
         }
-        await rm(job.patchDirectory, { recursive: true, force: true }).catch(() => undefined)
-        await rm(job.promptDirectory, { recursive: true, force: true }).catch(() => undefined)
-        await rm(job.questionDirectory, { recursive: true, force: true }).catch(() => undefined)
+        await rm(job.patchDirectory, { recursive: true, force: true }).catch(
+          () => undefined,
+        )
+        await rm(job.promptDirectory, { recursive: true, force: true }).catch(
+          () => undefined,
+        )
+        await rm(job.questionDirectory, { recursive: true, force: true }).catch(
+          () => undefined,
+        )
         if (job.stopped) {
-          await updateAgentConversationRuntime({ root: props.root, id: props2.conversationId, patch: { workingSince: null } }).catch(() => undefined)
+          await updateAgentConversationRuntime({
+            root: props.root,
+            id: props2.conversationId,
+            patch: { workingSince: null },
+          }).catch(() => undefined)
           return
         }
         if (props2.error) {
@@ -197,7 +265,11 @@ export function createConversationRunner(props: { root: string; command?: string
           }).catch(() => undefined)
           return
         }
-        await updateAgentConversationRuntime({ root: props.root, id: props2.conversationId, patch: { workingSince: null } }).catch(() => undefined)
+        await updateAgentConversationRuntime({
+          root: props.root,
+          id: props2.conversationId,
+          patch: { workingSince: null },
+        }).catch(() => undefined)
       } finally {
         // Keep the turn busy until every write settles so an observer never sees
         // idle while the final message is still being persisted.
@@ -212,7 +284,16 @@ export function createConversationRunner(props: { root: string; command?: string
     message: string
     connection: AgentModelConnection
   }): Promise<{ delivered: boolean }> => {
-    const runtimeRoot = args.conversation.agentWorktree !== false ? (await ensureAgentWorktree({ root: props.root, featureId: 'conversations', agentId: args.conversation.id })).path : props.root
+    const runtimeRoot =
+      args.conversation.agentWorktree !== false
+        ? (
+            await ensureAgentWorktree({
+              root: props.root,
+              featureId: 'conversations',
+              agentId: args.conversation.id,
+            })
+          ).path
+        : props.root
     const featureSnapshot = await snapshotFeatureTree({ root: props.root })
     const promptDirectory = await mkdtemp(join(tmpdir(), 'fm-conversation-prompt-'))
     const questionDirectory = await mkdtemp(join(tmpdir(), 'fm-conversation-questions-'))
@@ -231,7 +312,9 @@ export function createConversationRunner(props: { root: string; command?: string
         'workspace-write',
         '--approval-policy',
         'never',
-        ...(args.conversation.dshSessionId ? ['--session-id', args.conversation.dshSessionId] : []),
+        ...(args.conversation.dshSessionId
+          ? ['--session-id', args.conversation.dshSessionId]
+          : []),
         '-',
       ],
       {
@@ -267,11 +350,13 @@ export function createConversationRunner(props: { root: string; command?: string
         return
       }
       if (event.type === 'session' && typeof event.sessionId === 'string') {
-        void enqueueSettle(() => updateAgentConversationRuntime({
-          root: props.root,
-          id: args.conversation.id,
-          patch: { dshSessionId: event.sessionId },
-        })).catch(() => undefined)
+        void enqueueSettle(() =>
+          updateAgentConversationRuntime({
+            root: props.root,
+            id: args.conversation.id,
+            patch: { dshSessionId: event.sessionId },
+          }),
+        ).catch(() => undefined)
         return
       }
       if (event.type === 'status') {
@@ -281,11 +366,15 @@ export function createConversationRunner(props: { root: string; command?: string
       if (event.type === 'final') {
         const error =
           event.reason?.kind === 'error'
-            ? event.reason.error?.message ?? 'The DeepSeek harness failed.'
+            ? (event.reason.error?.message ?? 'The DeepSeek harness failed.')
             : event.reason?.kind && event.reason.kind !== 'completed'
               ? `The DeepSeek harness finished with ${event.reason.kind}.`
               : undefined
-        void finishDsh(job, { conversationId: args.conversation.id, text: event.text ?? '', ...(error ? { error } : {}) })
+        void finishDsh(job, {
+          conversationId: args.conversation.id,
+          text: event.text ?? '',
+          ...(error ? { error } : {}),
+        })
       }
     })
     child.stderr.on('data', (chunk: Buffer) => {
@@ -296,8 +385,13 @@ export function createConversationRunner(props: { root: string; command?: string
     })
     child.on('close', (code) => {
       if (job.finished) return
-      const error = job.stopped ? undefined : stderr.trim() || `The DeepSeek harness exited with code ${String(code)}.`
-      void finishDsh(job, { conversationId: args.conversation.id, ...(error ? { error } : {}) })
+      const error = job.stopped
+        ? undefined
+        : stderr.trim() || `The DeepSeek harness exited with code ${String(code)}.`
+      void finishDsh(job, {
+        conversationId: args.conversation.id,
+        ...(error ? { error } : {}),
+      })
     })
     child.stdin.write(`${args.message}\n`)
     child.stdin.end()
@@ -323,7 +417,14 @@ export function createConversationRunner(props: { root: string; command?: string
     })
     let sequence = 0
     let exited = false
-    const pending = new Map<number, { resolve: (result: any) => void; reject: (error: Error) => void; timer: NodeJS.Timeout }>()
+    const pending = new Map<
+      number,
+      {
+        resolve: (result: any) => void
+        reject: (error: Error) => void
+        timer: NodeJS.Timeout
+      }
+    >()
     const client: CodexClient = {
       child,
       busy: false,
@@ -357,18 +458,29 @@ export function createConversationRunner(props: { root: string; command?: string
         entry.reject(error)
       })
       pending.clear()
-      if (codexClients.get(args.conversationId) === client) codexClients.delete(args.conversationId)
+      if (codexClients.get(args.conversationId) === client)
+        codexClients.delete(args.conversationId)
       if (!client.busy) return
-      void enqueueSettle(() => appendAgentConversationMessages({
-        root: props.root,
-        id: args.conversationId,
-        messages: [{ role: 'error', text: error.message }],
-      })).catch(() => undefined).finally(() => {
-        client.busy = false
-      })
+      void enqueueSettle(() =>
+        appendAgentConversationMessages({
+          root: props.root,
+          id: args.conversationId,
+          messages: [{ role: 'error', text: error.message }],
+        }),
+      )
+        .catch(() => undefined)
+        .finally(() => {
+          client.busy = false
+        })
     }
     child.on('error', fail)
-    child.on('exit', () => fail(new Error('Codex app-server exited. Check that Codex is installed and signed in.')))
+    child.on('exit', () =>
+      fail(
+        new Error(
+          'Codex app-server exited. Check that Codex is installed and signed in.',
+        ),
+      ),
+    )
     child.stderr.resume()
     createInterface({ input: child.stdout }).on('line', (line) => {
       let message: RpcMessage
@@ -382,31 +494,72 @@ export function createConversationRunner(props: { root: string; command?: string
         if (!entry) return
         clearTimeout(entry.timer)
         pending.delete(message.id)
-        if (message.error) entry.reject(new Error(message.error.message ?? 'Codex request failed.'))
+        if (message.error)
+          entry.reject(new Error(message.error.message ?? 'Codex request failed.'))
         else entry.resolve(message.result)
         return
       }
       if (message.id !== undefined && message.method) {
         if (message.method.endsWith('/requestApproval')) {
           const params = message.params ?? {}
-          const kind: PendingApproval['kind'] = message.method.includes('commandExecution') ? 'command' : message.method.includes('fileChange') ? 'file' : message.method.includes('permissions') ? 'permissions' : 'other'
-          const reason = typeof params.reason === 'string' && params.reason.trim() ? params.reason.trim() : undefined
-          client.approvals.push({ id: String(message.id), requestId: message.id, kind, title: reason ?? (kind === 'command' ? 'Run a command' : kind === 'file' ? 'Approve file changes' : 'Approval needed'), ...(typeof params.command === 'string' && params.command ? { command: params.command } : {}), ...(typeof params.cwd === 'string' && params.cwd ? { cwd: params.cwd } : {}), ...(params.permissions && typeof params.permissions === 'object' ? { permissions: params.permissions as Record<string, unknown> } : {}), ...(reason ? { reason } : {}) })
+          const kind: PendingApproval['kind'] = message.method.includes(
+            'commandExecution',
+          )
+            ? 'command'
+            : message.method.includes('fileChange')
+              ? 'file'
+              : message.method.includes('permissions')
+                ? 'permissions'
+                : 'other'
+          const reason =
+            typeof params.reason === 'string' && params.reason.trim()
+              ? params.reason.trim()
+              : undefined
+          client.approvals.push({
+            id: String(message.id),
+            requestId: message.id,
+            kind,
+            title:
+              reason ??
+              (kind === 'command'
+                ? 'Run a command'
+                : kind === 'file'
+                  ? 'Approve file changes'
+                  : 'Approval needed'),
+            ...(typeof params.command === 'string' && params.command
+              ? { command: params.command }
+              : {}),
+            ...(typeof params.cwd === 'string' && params.cwd ? { cwd: params.cwd } : {}),
+            ...(params.permissions && typeof params.permissions === 'object'
+              ? { permissions: params.permissions as Record<string, unknown> }
+              : {}),
+            ...(reason ? { reason } : {}),
+          })
           return
         }
-        child.stdin.write(`${JSON.stringify({ id: message.id, error: { code: -32601, message: 'This client cannot approve this request.' } })}\n`)
+        child.stdin.write(
+          `${JSON.stringify({ id: message.id, error: { code: -32601, message: 'This client cannot approve this request.' } })}\n`,
+        )
         return
       }
       if (message.method === 'item/agentMessage/delta') {
-        client.progress = (client.progress + String(message.params?.delta ?? '')).slice(-30_000)
+        client.progress = (client.progress + String(message.params?.delta ?? '')).slice(
+          -30_000,
+        )
         return
       }
       if (message.method === 'turn/completed') {
-        const turn = message.params?.turn as { status?: string; error?: { message?: string } } | undefined
+        const turn = message.params?.turn as
+          | { status?: string; error?: { message?: string } }
+          | undefined
         const status = turn?.status
         // Codex reports the reason a turn failed; keep it instead of a generic status.
         const failure = describeCodexTurnFailure({
-          message: turn?.error?.message ?? (typeof message.params?.error?.message === 'string' ? message.params.error.message : ''),
+          message:
+            turn?.error?.message ??
+            (typeof message.params?.error?.message === 'string'
+              ? message.params.error.message
+              : ''),
           status,
         })
         client.approvals = []
@@ -416,7 +569,11 @@ export function createConversationRunner(props: { root: string; command?: string
         void enqueueSettle(async () => {
           try {
             if (stopped) {
-              await updateAgentConversationRuntime({ root: props.root, id: args.conversationId, patch: { workingSince: null } }).catch(() => undefined)
+              await updateAgentConversationRuntime({
+                root: props.root,
+                id: args.conversationId,
+                patch: { workingSince: null },
+              }).catch(() => undefined)
               return
             }
             if (status === 'completed') {
@@ -428,7 +585,11 @@ export function createConversationRunner(props: { root: string; command?: string
                   messages: [{ role: 'agent', text }],
                 }).catch(() => undefined)
               } else {
-                await updateAgentConversationRuntime({ root: props.root, id: args.conversationId, patch: { workingSince: null } }).catch(() => undefined)
+                await updateAgentConversationRuntime({
+                  root: props.root,
+                  id: args.conversationId,
+                  patch: { workingSince: null },
+                }).catch(() => undefined)
               }
               return
             }
@@ -450,7 +611,8 @@ export function createConversationRunner(props: { root: string; command?: string
       })
       client.notify('initialized')
       const account = await client.call('account/read', { refreshToken: false })
-      if (account?.requiresOpenaiAuth && !account.account) throw new Error('Codex is not signed in. Run codex login, then retry.')
+      if (account?.requiresOpenaiAuth && !account.account)
+        throw new Error('Codex is not signed in. Run codex login, then retry.')
       if (exited) throw new Error('Codex app-server exited during startup.')
       codexClients.set(args.conversationId, client)
       return client
@@ -466,14 +628,25 @@ export function createConversationRunner(props: { root: string; command?: string
     message: string
     connection: AgentModelConnection
   }): Promise<{ delivered: boolean }> => {
-    const runtimeRoot = args.conversation.agentWorktree !== false ? (await ensureAgentWorktree({ root: props.root, featureId: 'conversations', agentId: args.conversation.id })).path : props.root
+    const runtimeRoot =
+      args.conversation.agentWorktree !== false
+        ? (
+            await ensureAgentWorktree({
+              root: props.root,
+              featureId: 'conversations',
+              agentId: args.conversation.id,
+            })
+          ).path
+        : props.root
     const existing = codexClients.get(args.conversation.id)
-    const client = existing ?? (await startCodexClient({
-      conversationId: args.conversation.id,
-      typeName: args.conversation.typeName,
-      connection: args.connection,
-      runtimeRoot,
-    }))
+    const client =
+      existing ??
+      (await startCodexClient({
+        conversationId: args.conversation.id,
+        typeName: args.conversation.typeName,
+        connection: args.connection,
+        runtimeRoot,
+      }))
     try {
       if (args.conversation.threadId) {
         await client.call('thread/resume', {
@@ -490,8 +663,15 @@ export function createConversationRunner(props: { root: string; command?: string
           developerInstructions: promptFor(args.conversation),
         })
         const threadId = result?.thread?.id
-        if (typeof threadId !== 'string' || !threadId) throw new Error('Codex did not return a thread ID.')
-        await enqueueSettle(() => updateAgentConversationRuntime({ root: props.root, id: args.conversation.id, patch: { threadId } }))
+        if (typeof threadId !== 'string' || !threadId)
+          throw new Error('Codex did not return a thread ID.')
+        await enqueueSettle(() =>
+          updateAgentConversationRuntime({
+            root: props.root,
+            id: args.conversation.id,
+            patch: { threadId },
+          }),
+        )
         client.threadId = threadId
       }
       client.busy = true
@@ -510,39 +690,81 @@ export function createConversationRunner(props: { root: string; command?: string
     }
   }
 
-  const readQuestion = async (props2: { directory?: string }): Promise<PendingQuestion | null> => {
+  const readQuestion = async (props2: {
+    directory?: string
+  }): Promise<PendingQuestion | null> => {
     if (!props2.directory) return null
     const names = await readdir(props2.directory).catch(() => [])
-    for (const name of names.filter((item) => /^question-[a-f0-9-]+\.json$/.test(item)).sort()) {
+    for (const name of names
+      .filter((item) => /^question-[a-f0-9-]+\.json$/.test(item))
+      .sort()) {
       try {
-        const question = JSON.parse(await readFile(join(props2.directory, name), 'utf8')) as PendingQuestion
+        const question = JSON.parse(
+          await readFile(join(props2.directory, name), 'utf8'),
+        ) as PendingQuestion
         if (question?.id && Array.isArray(question.questions)) return question
-      } catch { /* A question may still be written. */ }
+      } catch {
+        /* A question may still be written. */
+      }
     }
     return null
   }
 
   return {
     rename: async (args: { conversationId: string; title: string }) => {
-      const conversation = await enqueueSettle(() => updateAgentConversation({ root: props.root, id: args.conversationId, input: { title: args.title } }))
+      const conversation = await enqueueSettle(() =>
+        updateAgentConversation({
+          root: props.root,
+          id: args.conversationId,
+          input: { title: args.title },
+        }),
+      )
       return { conversation }
     },
-    inbox: async (args: { conversationId: string; action: AgentConversationInboxAction }) => {
-      const conversation = await enqueueSettle(() => updateAgentConversationInbox({ root: props.root, id: args.conversationId, action: args.action }))
+    inbox: async (args: {
+      conversationId: string
+      action: AgentConversationInboxAction
+    }) => {
+      const conversation = await enqueueSettle(() =>
+        updateAgentConversationInbox({
+          root: props.root,
+          id: args.conversationId,
+          action: args.action,
+        }),
+      )
       return { conversation }
     },
     remove: async (args: { conversationId: string }) => {
-      if (dshJobs.get(args.conversationId)?.busy || codexClients.get(args.conversationId)?.busy) {
+      if (
+        dshJobs.get(args.conversationId)?.busy ||
+        codexClients.get(args.conversationId)?.busy
+      ) {
         throw new Error('This conversation is still responding. Stop it before deleting.')
       }
-      const removed = await enqueueSettle(() => deleteAgentConversation({ root: props.root, id: args.conversationId }))
-      await removeAgentWorktree({ root: props.root, featureId: 'conversations', agentId: args.conversationId, branch: featureAgentWorktreeBranch({ featureId: 'conversations', agentId: args.conversationId }), force: true })
+      const removed = await enqueueSettle(() =>
+        deleteAgentConversation({ root: props.root, id: args.conversationId }),
+      )
+      await removeAgentWorktree({
+        root: props.root,
+        featureId: 'conversations',
+        agentId: args.conversationId,
+        branch: featureAgentWorktreeBranch({
+          featureId: 'conversations',
+          agentId: args.conversationId,
+        }),
+        force: true,
+      })
       dshJobs.delete(args.conversationId)
       codexClients.delete(args.conversationId)
       return removed
     },
-    inspect: async (args: { conversationId: string }): Promise<ConversationInspection> => {
-      let conversation = await getAgentConversation({ root: props.root, id: args.conversationId })
+    inspect: async (args: {
+      conversationId: string
+    }): Promise<ConversationInspection> => {
+      let conversation = await getAgentConversation({
+        root: props.root,
+        id: args.conversationId,
+      })
       const job = dshJobs.get(args.conversationId)
       const client = codexClients.get(args.conversationId)
       const busy = Boolean(job?.busy || client?.busy)
@@ -559,11 +781,13 @@ export function createConversationRunner(props: { root: string; command?: string
       // A working state with no live job means the previous server stopped
       // mid-turn. Surface it as idle instead of leaving the UI spinning.
       if (!busy && conversation.workingSince) {
-        conversation = await enqueueSettle(() => updateAgentConversationRuntime({
-          root: props.root,
-          id: args.conversationId,
-          patch: { workingSince: null },
-        }))
+        conversation = await enqueueSettle(() =>
+          updateAgentConversationRuntime({
+            root: props.root,
+            id: args.conversationId,
+            patch: { workingSince: null },
+          }),
+        )
       }
       return {
         conversation,
@@ -577,20 +801,41 @@ export function createConversationRunner(props: { root: string; command?: string
       }
     },
 
-    send: async (args: { conversationId: string; message: string; attachments?: { name: string; data: string }[] }): Promise<{ delivered: boolean }> => {
+    send: async (args: {
+      conversationId: string
+      message: string
+      attachments?: { name: string; data: string }[]
+    }): Promise<{ delivered: boolean }> => {
       const message = args.message.trim()
-      if (!message && !args.attachments?.length) throw new Error('Write a message or attach a file before sending.')
+      if (!message && !args.attachments?.length)
+        throw new Error('Write a message or attach a file before sending.')
       const resolved = await resolveConversation(args.conversationId)
       const readiness = readinessFor(resolved.model)
       if (readiness) throw new Error(readiness)
-      const firstUserMessage = !resolved.conversation.title && !resolved.conversation.messages.some((item) => item.role === 'user')
-      const derivedTitle = firstUserMessage ? deriveConversationTitle({ message, attachments: args.attachments }) : undefined
-      if (dshJobs.get(args.conversationId)?.busy || codexClients.get(args.conversationId)?.busy) {
-        throw new Error('This conversation is still responding. Try again when it finishes.')
+      const firstUserMessage =
+        !resolved.conversation.title &&
+        !resolved.conversation.messages.some((item) => item.role === 'user')
+      const derivedTitle = firstUserMessage
+        ? deriveConversationTitle({ message, attachments: args.attachments })
+        : undefined
+      if (
+        dshJobs.get(args.conversationId)?.busy ||
+        codexClients.get(args.conversationId)?.busy
+      ) {
+        throw new Error(
+          'This conversation is still responding. Try again when it finishes.',
+        )
       }
       const attachments: { id: string; name: string; path: string }[] = []
-      const { files: decoded } = decodeAttachments({ attachments: args.attachments ?? [] })
-      const directory = join(props.root, '.feature-manager', 'conversation-attachments', args.conversationId)
+      const { files: decoded } = decodeAttachments({
+        attachments: args.attachments ?? [],
+      })
+      const directory = join(
+        props.root,
+        '.feature-manager',
+        'conversation-attachments',
+        args.conversationId,
+      )
       try {
         if (decoded.length) await mkdir(directory, { recursive: true, mode: 0o700 })
         for (const file of decoded) {
@@ -600,18 +845,34 @@ export function createConversationRunner(props: { root: string; command?: string
           attachments.push({ id, name: file.name, path })
         }
         await enqueueSettle(async () => {
-          if (derivedTitle) await updateAgentConversation({ root: props.root, id: args.conversationId, input: { title: derivedTitle } })
+          if (derivedTitle)
+            await updateAgentConversation({
+              root: props.root,
+              id: args.conversationId,
+              input: { title: derivedTitle },
+            })
           await appendAgentConversationMessages({
             root: props.root,
             id: args.conversationId,
-            messages: [{ role: 'user', text: message, attachments: attachments.map(({ id, name }) => ({ id, name })) }],
+            messages: [
+              {
+                role: 'user',
+                text: message,
+                attachments: attachments.map(({ id, name }) => ({ id, name })),
+              },
+            ],
           })
         })
       } catch (error) {
         await Promise.all(attachments.map((file) => rm(file.path, { force: true })))
         throw error
       }
-      const agentMessage = [message, ...attachments.map((file) => `Attached file ${file.name}: ${file.path}`)].filter(Boolean).join('\n')
+      const agentMessage = [
+        message,
+        ...attachments.map((file) => `Attached file ${file.name}: ${file.path}`),
+      ]
+        .filter(Boolean)
+        .join('\n')
       try {
         const connection = createAgentModelConnection({
           model: resolved.model,
@@ -633,29 +894,57 @@ export function createConversationRunner(props: { root: string; command?: string
           connection,
         })
       } catch (error) {
-        await enqueueSettle(() => appendAgentConversationMessages({
-          root: props.root,
-          id: args.conversationId,
-          messages: [{ role: 'error', text: errorMessage(error) }],
-        })).catch(() => undefined)
+        await enqueueSettle(() =>
+          appendAgentConversationMessages({
+            root: props.root,
+            id: args.conversationId,
+            messages: [{ role: 'error', text: errorMessage(error) }],
+          }),
+        ).catch(() => undefined)
         throw error
       }
     },
 
-    respondToApproval: async (args: { conversationId: string; approvalId: string; decision: 'accept' | 'acceptForSession' | 'decline' }) => {
+    respondToApproval: async (args: {
+      conversationId: string
+      approvalId: string
+      decision: 'accept' | 'acceptForSession' | 'decline'
+    }) => {
       const client = codexClients.get(args.conversationId)
       const approval = client?.approvals.find((item) => item.id === args.approvalId)
       if (!client || !approval) throw new Error('This approval is no longer pending.')
-      const result = approval.kind === 'permissions' ? args.decision === 'decline' ? { permissions: {}, scope: 'turn' } : { permissions: approval.permissions ?? {}, scope: args.decision === 'acceptForSession' ? 'session' : 'turn' } : { decision: args.decision }
+      const result =
+        approval.kind === 'permissions'
+          ? args.decision === 'decline'
+            ? { permissions: {}, scope: 'turn' }
+            : {
+                permissions: approval.permissions ?? {},
+                scope: args.decision === 'acceptForSession' ? 'session' : 'turn',
+              }
+          : { decision: args.decision }
       client.child.stdin.write(`${JSON.stringify({ id: approval.requestId, result })}\n`)
       client.approvals = client.approvals.filter((item) => item.id !== args.approvalId)
       return { ok: true }
     },
-    answerQuestion: async (args: { conversationId: string; questionId: string; answer: unknown }) => {
+    answerQuestion: async (args: {
+      conversationId: string
+      questionId: string
+      answer: unknown
+    }) => {
       const directory = dshJobs.get(args.conversationId)?.questionDirectory
       const question = await readQuestion({ directory })
-      if (!directory || !question || question.id !== args.questionId || !/^[a-f0-9-]+$/.test(args.questionId)) throw new Error('This question is no longer pending.')
-      await writeFile(join(directory, `answer-${args.questionId}.json`), JSON.stringify(args.answer), 'utf8')
+      if (
+        !directory ||
+        !question ||
+        question.id !== args.questionId ||
+        !/^[a-f0-9-]+$/.test(args.questionId)
+      )
+        throw new Error('This question is no longer pending.')
+      await writeFile(
+        join(directory, `answer-${args.questionId}.json`),
+        JSON.stringify(args.answer),
+        'utf8',
+      )
       return { ok: true }
     },
 
@@ -664,16 +953,19 @@ export function createConversationRunner(props: { root: string; command?: string
       if (job?.busy) {
         job.stopped = true
         job.child.kill()
-        await enqueueSettle(() => updateAgentConversationRuntime({
-          root: props.root,
-          id: args.conversationId,
-          patch: { workingSince: null },
-        }))
+        await enqueueSettle(() =>
+          updateAgentConversationRuntime({
+            root: props.root,
+            id: args.conversationId,
+            patch: { workingSince: null },
+          }),
+        )
         return { stopped: true }
       }
       const client = codexClients.get(args.conversationId)
       if (!client?.busy) throw new Error('This conversation is not running.')
-      if (!client.threadId) throw new Error('The conversation is still starting; try again in a moment.')
+      if (!client.threadId)
+        throw new Error('The conversation is still starting; try again in a moment.')
       client.stopped = true
       try {
         await client.call('turn/interrupt', { threadId: client.threadId })
@@ -681,23 +973,34 @@ export function createConversationRunner(props: { root: string; command?: string
         client.stopped = false
         throw error
       }
-      await enqueueSettle(() => updateAgentConversationRuntime({
-        root: props.root,
-        id: args.conversationId,
-        patch: { workingSince: null },
-      }))
+      await enqueueSettle(() =>
+        updateAgentConversationRuntime({
+          root: props.root,
+          id: args.conversationId,
+          patch: { workingSince: null },
+        }),
+      )
       return { stopped: true }
     },
 
     busy: (args: { conversationId: string }): boolean =>
-      Boolean(dshJobs.get(args.conversationId)?.busy || codexClients.get(args.conversationId)?.busy),
+      Boolean(
+        dshJobs.get(args.conversationId)?.busy ||
+        codexClients.get(args.conversationId)?.busy,
+      ),
 
     close: (): void => {
       dshJobs.forEach((job) => {
         job.child.kill()
-        void rm(job.patchDirectory, { recursive: true, force: true }).catch(() => undefined)
-        void rm(job.promptDirectory, { recursive: true, force: true }).catch(() => undefined)
-        void rm(job.questionDirectory, { recursive: true, force: true }).catch(() => undefined)
+        void rm(job.patchDirectory, { recursive: true, force: true }).catch(
+          () => undefined,
+        )
+        void rm(job.promptDirectory, { recursive: true, force: true }).catch(
+          () => undefined,
+        )
+        void rm(job.questionDirectory, { recursive: true, force: true }).catch(
+          () => undefined,
+        )
       })
       dshJobs.clear()
       codexClients.forEach((client) => client.child.kill())

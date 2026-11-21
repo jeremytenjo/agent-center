@@ -2,7 +2,11 @@ import { readFileSync } from 'node:fs'
 import { installQuestionBridge } from '../question-bridge/index.js'
 
 const readBriefing = (path) => {
-  try { return readFileSync(path, 'utf8').trim() } catch { return '' }
+  try {
+    return readFileSync(path, 'utf8').trim()
+  } catch {
+    return ''
+  }
 }
 
 /**
@@ -30,7 +34,12 @@ export function apply(ctx) {
       'When you create or save an image, show it inline in your reply using markdown image syntax: ![short description](path-or-url).',
       briefing ? `\n${briefing}` : '',
     ].filter(Boolean)
-    ctx.systemPrompt.section({ name: 'feature-manager:feature-context', order: 20, text: lines.join('\n'), interpolate: false })
+    ctx.systemPrompt.section({
+      name: 'feature-manager:feature-context',
+      order: 20,
+      text: lines.join('\n'),
+      interpolate: false,
+    })
   }
   installQuestionBridge(ctx)
 }

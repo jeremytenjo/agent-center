@@ -5,7 +5,17 @@ import type { FeatureDetailView } from '../../core/presentation/buildFeatureView
 import type { FeatureSection } from '../../schemas/state.schema'
 import { Button } from '../ui/button'
 import { apiPost } from '../../utils/api'
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '../ui/alert-dialog'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '../ui/alert-dialog'
 import { Separator } from '../ui/separator'
 import { Badge } from '../ui/Ui'
 import { SectionApprovalButton } from '../SectionApprovalButton/SectionApprovalButton'
@@ -20,7 +30,12 @@ export function SectionApprovalBar(props: {
   onRefresh: () => void
   onNext?: () => void
   onPrevious?: () => void
-  approveAll?: { label: string; onClick: () => void; disabled?: boolean; undoRubrics?: boolean }
+  approveAll?: {
+    label: string
+    onClick: () => void
+    disabled?: boolean
+    undoRubrics?: boolean
+  }
 }) {
   const [undoOpen, setUndoOpen] = useState(false)
   const [undoing, setUndoing] = useState(false)
@@ -44,58 +59,68 @@ export function SectionApprovalBar(props: {
   }
 
   return (
-    <div className={`pointer-events-none fixed bottom-4 z-30 flex justify-center px-4 ${props.sidebarOpen ? 'left-[var(--agent-sidebar-width,24rem)] right-0' : 'left-0 right-0'}`}>
-      <div className="pointer-events-auto flex w-full max-w-3xl items-center justify-between gap-3 overflow-x-auto rounded-xl border border-border bg-card/95 px-3 py-2 shadow-lg backdrop-blur-sm">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">{props.status ?? props.prompt}</span>
-
+    <div
+      className={`pointer-events-none fixed bottom-4 z-30 flex justify-center px-4 ${props.sidebarOpen ? 'left-[var(--agent-sidebar-width,24rem)] right-0' : 'left-0 right-0'}`}
+    >
+      <div className='pointer-events-auto flex w-full max-w-3xl items-center justify-between gap-3 overflow-x-auto rounded-xl border border-border bg-card/95 px-3 py-2 shadow-lg backdrop-blur-sm'>
+        <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+          <span className='flex items-center gap-2'>
+            <span className='text-xs text-muted-foreground'>
+              {props.status ?? props.prompt}
+            </span>
           </span>
           {props.status && props.prompt ? (
-            <span className="text-xs leading-snug text-muted-foreground">{props.prompt}</span>
+            <span className='text-xs leading-snug text-muted-foreground'>
+              {props.prompt}
+            </span>
           ) : null}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className='flex shrink-0 items-center gap-2'>
           {props.onPrevious ? (
             <Button
-              variant="outline"
-              size="sm"
-              title="Go to the previous section"
+              variant='outline'
+              size='sm'
+              title='Go to the previous section'
               onClick={() => props.onPrevious?.()}
             >
-              <ChevronLeftIcon data-icon="inline-start" />
+              <ChevronLeftIcon data-icon='inline-start' />
               Previous
             </Button>
           ) : null}
           <Button
-            variant="default"
-            size="sm"
-            className="border-white bg-white text-black hover:bg-white/90 hover:text-black"
+            variant='default'
+            size='sm'
+            className='border-white bg-white text-black hover:bg-white/90 hover:text-black'
             disabled={!props.onNext}
             title={props.onNext ? 'Continue to the next section' : 'Last section'}
             onClick={() => props.onNext?.()}
           >
             Next
-            <ChevronRightIcon data-icon="inline-end" />
+            <ChevronRightIcon data-icon='inline-end' />
           </Button>
           {props.approveAll || (props.section && props.label) ? (
-            <Separator orientation="vertical" className="mx-1" />
+            <Separator orientation='vertical' className='mx-1' />
           ) : null}
           {props.approveAll?.disabled ? (
-            <Badge tone="good" className="h-7 px-2.5 text-sm">
-              <CheckIcon data-icon="inline-start" />
+            <Badge tone='good' className='h-7 px-2.5 text-sm'>
+              <CheckIcon data-icon='inline-start' />
               {props.approveAll.label}
             </Badge>
           ) : props.approveAll ? (
-            <Button variant="success" size="sm" onClick={props.approveAll.onClick}>
-              <CheckIcon data-icon="inline-start" />
+            <Button variant='success' size='sm' onClick={props.approveAll.onClick}>
+              <CheckIcon data-icon='inline-start' />
               {props.approveAll.label}
             </Button>
           ) : null}
           {props.approveAll?.disabled && props.approveAll.undoRubrics ? (
             <AlertDialog open={undoOpen} onOpenChange={setUndoOpen}>
               <AlertDialogTrigger asChild>
-                <Button variant="outline" size="icon-sm" aria-label="Undo rubric approvals" title="Undo rubric approvals">
+                <Button
+                  variant='outline'
+                  size='icon-sm'
+                  aria-label='Undo rubric approvals'
+                  title='Undo rubric approvals'
+                >
                   <Undo2Icon />
                 </Button>
               </AlertDialogTrigger>
@@ -103,13 +128,23 @@ export function SectionApprovalBar(props: {
                 <AlertDialogHeader>
                   <AlertDialogTitle>Undo rubric approvals?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    This removes approvals for the current rubric versions. They will need human approval again.
+                    This removes approvals for the current rubric versions. They will need
+                    human approval again.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
-                {undoError ? <p className="text-sm text-destructive">{undoError}</p> : null}
+                {undoError ? (
+                  <p className='text-sm text-destructive'>{undoError}</p>
+                ) : null}
                 <AlertDialogFooter>
                   <AlertDialogCancel disabled={undoing}>Cancel</AlertDialogCancel>
-                  <AlertDialogAction variant="destructive" disabled={undoing} onClick={(event) => { event.preventDefault(); void undoRubrics() }}>
+                  <AlertDialogAction
+                    variant='destructive'
+                    disabled={undoing}
+                    onClick={(event) => {
+                      event.preventDefault()
+                      void undoRubrics()
+                    }}
+                  >
                     {undoing ? 'Undoing…' : 'Undo approvals'}
                   </AlertDialogAction>
                 </AlertDialogFooter>

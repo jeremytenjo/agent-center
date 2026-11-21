@@ -7,11 +7,17 @@ import test from 'node:test'
 import { archiveFeature } from '../src/core/features/archiveFeature/archiveFeature'
 import { unarchiveFeature } from '../src/core/features/unarchiveFeature/unarchiveFeature'
 import { mutateFeatureState } from '../src/core/repositories/stateRepository/stateRepository'
-import { claimTask, reopenTask, verifyTask } from '../src/core/tasks/taskLifecycle/taskLifecycle'
+import {
+  claimTask,
+  reopenTask,
+  verifyTask,
+} from '../src/core/tasks/taskLifecycle/taskLifecycle'
 import { createTempRepository } from './helpers/fixtures'
 
 function git(props: { root: string; args: string[] }): string {
-  return execFileSync('git', ['-C', props.root, ...props.args], { encoding: 'utf8' }).trim()
+  return execFileSync('git', ['-C', props.root, ...props.args], {
+    encoding: 'utf8',
+  }).trim()
 }
 
 const setup = async () => {
@@ -33,7 +39,9 @@ const setup = async () => {
     mutate: (state) => ({
       state: {
         ...state,
-        sectionApprovals: (['summary', 'flow', 'architecture', 'tasks', 'evals'] as const).map((section) => ({
+        sectionApprovals: (
+          ['summary', 'flow', 'architecture', 'tasks', 'evals'] as const
+        ).map((section) => ({
           section,
           planVersion: fixture.planVersion,
           approvedBy: 'tester',
@@ -56,22 +64,73 @@ const setup = async () => {
       result: true,
     }),
   })
-  await archiveFeature({ root, featureId: fixture.featureId, by: 'owner', reason: 'Ship it.' })
+  await archiveFeature({
+    root,
+    featureId: fixture.featureId,
+    by: 'owner',
+    reason: 'Ship it.',
+  })
   return { fixture, root }
 }
 
-const isArchivedRefusal = (error: unknown): boolean => /archived and read-only/.test((error as Error).message)
+const isArchivedRefusal = (error: unknown): boolean =>
+  /archived and read-only/.test((error as Error).message)
 
 test('every task mutation refuses an archived feature and changes nothing', async () => {
   const setupFixture = await setup()
   try {
-    const before = (await import('../src/core/repositories/stateRepository/stateRepository')).readFeatureState
-    const { state: beforeState } = await before({ featureId: setupFixture.fixture.featureId, stateFile: setupFixture.fixture.stateFile })
-    await assert.rejects(() => claimTask({ feature: setupFixture.fixture.feature, stateFile: setupFixture.fixture.stateFile, planVersion: setupFixture.fixture.planVersion, taskId: 'T-01', agent: 'implementer', session: 's1', root: setupFixture.root }), isArchivedRefusal)
-    await assert.rejects(() => reopenTask({ feature: setupFixture.fixture.feature, stateFile: setupFixture.fixture.stateFile, taskId: 'T-01', actor: 'owner', reason: 'More work.' }), isArchivedRefusal)
-    await assert.rejects(() => verifyTask({ feature: setupFixture.fixture.feature, stateFile: setupFixture.fixture.stateFile, planVersion: setupFixture.fixture.planVersion, taskId: 'T-01', reviewer: 'reviewer', root: setupFixture.root }), isArchivedRefusal)
-    const { state: afterState } = await before({ featureId: setupFixture.fixture.featureId, stateFile: setupFixture.fixture.stateFile })
-    assert.deepEqual(afterState.tasks['T-01'], beforeState.tasks['T-01'], 'no mutation changed the task')
+    const before = (
+      await import('../src/core/repositories/stateRepository/stateRepository')
+    ).readFeatureState
+    const { state: beforeState } = await before({
+      featureId: setupFixture.fixture.featureId,
+      stateFile: setupFixture.fixture.stateFile,
+    })
+    await assert.rejects(
+      () =>
+        claimTask({
+          feature: setupFixture.fixture.feature,
+          stateFile: setupFixture.fixture.stateFile,
+          planVersion: setupFixture.fixture.planVersion,
+          taskId: 'T-01',
+          agent: 'implementer',
+          session: 's1',
+          root: setupFixture.root,
+        }),
+      isArchivedRefusal,
+    )
+    await assert.rejects(
+      () =>
+        reopenTask({
+          feature: setupFixture.fixture.feature,
+          stateFile: setupFixture.fixture.stateFile,
+          taskId: 'T-01',
+          actor: 'owner',
+          reason: 'More work.',
+        }),
+      isArchivedRefusal,
+    )
+    await assert.rejects(
+      () =>
+        verifyTask({
+          feature: setupFixture.fixture.feature,
+          stateFile: setupFixture.fixture.stateFile,
+          planVersion: setupFixture.fixture.planVersion,
+          taskId: 'T-01',
+          reviewer: 'reviewer',
+          root: setupFixture.root,
+        }),
+      isArchivedRefusal,
+    )
+    const { state: afterState } = await before({
+      featureId: setupFixture.fixture.featureId,
+      stateFile: setupFixture.fixture.stateFile,
+    })
+    assert.deepEqual(
+      afterState.tasks['T-01'],
+      beforeState.tasks['T-01'],
+      'no mutation changed the task',
+    )
     assert.equal(afterState.archive?.archivedAt, beforeState.archive?.archivedAt)
   } finally {
     await setupFixture.fixture.cleanup()
@@ -81,8 +140,19 @@ test('every task mutation refuses an archived feature and changes nothing', asyn
 test('unarchive is the only mutation that succeeds and it restores writability', async () => {
   const setupFixture = await setup()
   try {
-    await unarchiveFeature({ root: setupFixture.root, featureId: setupFixture.fixture.featureId, by: 'owner', reason: 'Follow-up bug.' })
-    const reopened = await reopenTask({ feature: setupFixture.fixture.feature, stateFile: setupFixture.fixture.stateFile, taskId: 'T-01', actor: 'owner', reason: 'Follow-up bug.' })
+    await unarchiveFeature({
+      root: setupFixture.root,
+      featureId: setupFixture.fixture.featureId,
+      by: 'owner',
+      reason: 'Follow-up bug.',
+    })
+    const reopened = await reopenTask({
+      feature: setupFixture.fixture.feature,
+      stateFile: setupFixture.fixture.stateFile,
+      taskId: 'T-01',
+      actor: 'owner',
+      reason: 'Follow-up bug.',
+    })
     assert.equal(reopened.taskState.status, 'changes_required')
   } finally {
     await setupFixture.fixture.cleanup()

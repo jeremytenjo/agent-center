@@ -16,12 +16,19 @@ test('lists composer skills and workspace files', async () => {
   try {
     const skillDirectory = join(fixture.root, '.agents', 'skills', 'demo-skill')
     await mkdir(skillDirectory, { recursive: true })
-    await writeFile(join(skillDirectory, 'SKILL.md'), '---\nname: demo-skill\ndescription: A demo skill for composer suggestions.\n---\n\n# Demo\n')
+    await writeFile(
+      join(skillDirectory, 'SKILL.md'),
+      '---\nname: demo-skill\ndescription: A demo skill for composer suggestions.\n---\n\n# Demo\n',
+    )
     const skills = await listComposerSkills({ root: fixture.root })
-    assert.deepEqual(skills, [{ name: 'demo-skill', description: 'A demo skill for composer suggestions.' }])
+    assert.deepEqual(skills, [
+      { name: 'demo-skill', description: 'A demo skill for composer suggestions.' },
+    ])
     await exec('git', ['init'], { cwd: fixture.root })
     await writeFile(join(fixture.root, 'composer-file.ts'), 'export const value = 1\n')
     const files = await listComposerFiles({ root: fixture.root, query: 'composer-file' })
     assert.deepEqual(files, [{ path: 'composer-file.ts' }])
-  } finally { await fixture.cleanup() }
+  } finally {
+    await fixture.cleanup()
+  }
 })

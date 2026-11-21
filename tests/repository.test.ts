@@ -120,7 +120,9 @@ test('compares planned create, modify, reuse, and unplanned dependency signals',
       paths: feature.tasks.flatMap((task) => task.files.map((file) => file.path)),
     })
     const result = comparePlanToRepository({ feature, scan })
-    const statuses = new Map(result.comparison.plannedFiles.map((file) => [file.path, file.status]))
+    const statuses = new Map(
+      result.comparison.plannedFiles.map((file) => [file.path, file.status]),
+    )
     assert.equal(statuses.get('src/new.ts'), 'expected')
     assert.equal(statuses.get('src/existing.ts'), 'unexpected_present')
     assert.equal(statuses.get('src/missing.ts'), 'missing')
@@ -194,7 +196,10 @@ test('missing reused files block plan approval through repository findings', asy
         },
       ],
     } as typeof fixture.feature
-    const scan = await scanRepository({ root: fixture.root, paths: ['components/Missing.tsx'] })
+    const scan = await scanRepository({
+      root: fixture.root,
+      paths: ['components/Missing.tsx'],
+    })
     const comparison = comparePlanToRepository({ feature, scan })
     assert.throws(
       () =>
@@ -207,7 +212,7 @@ test('missing reused files block plan approval through repository findings', asy
             plan: { approvedPlanVersion: null, approvals: [] },
             rubrics: { approvals: [] },
             decisions: { approvals: [], drafts: [] },
-      questions: { proposals: [] },
+            questions: { proposals: [] },
             sectionApprovals: [],
             tasks: {},
             evaluationRuns: [],

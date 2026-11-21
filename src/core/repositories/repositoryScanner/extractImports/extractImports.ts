@@ -6,10 +6,10 @@ export type ExtractedImport = {
   importedNames: string[]
 }
 
-export function extractImports(props: {
-  filePath: string
-  source: string
-}): { imports: ExtractedImport[]; exportedNames: string[] } {
+export function extractImports(props: { filePath: string; source: string }): {
+  imports: ExtractedImport[]
+  exportedNames: string[]
+} {
   const sourceFile = ts.createSourceFile(
     props.filePath,
     props.source,
@@ -44,7 +44,10 @@ export function extractImports(props: {
   const visit = (node: ts.Node): void => {
     if (ts.isImportDeclaration(node)) addImport(node)
     if (ts.isExportDeclaration(node) && node.moduleSpecifier) addImport(node)
-    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+    if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword
+    ) {
       const argument = node.arguments[0]
       if (argument && ts.isStringLiteral(argument)) {
         const kind = argument.text.startsWith('.')
@@ -78,8 +81,13 @@ export function extractImports(props: {
         }
       }
     }
-    if (ts.isExportDeclaration(node) && node.exportClause && ts.isNamedExports(node.exportClause)) {
-      for (const element of node.exportClause.elements) exportedNames.add(element.name.text)
+    if (
+      ts.isExportDeclaration(node) &&
+      node.exportClause &&
+      ts.isNamedExports(node.exportClause)
+    ) {
+      for (const element of node.exportClause.elements)
+        exportedNames.add(element.name.text)
     }
 
     ts.forEachChild(node, visit)

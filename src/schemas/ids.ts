@@ -15,8 +15,12 @@ export const requirementIdSchema = z
 export const acceptanceCriterionIdSchema = z
   .string()
   .regex(/^AC-\d{2,}$/, 'Acceptance criterion ids look like AC-01.')
-export const screenIdSchema = z.string().regex(/^SCR-\d{2,}$/, 'Screen ids look like SCR-01.')
-export const flowIdSchema = z.string().regex(/^FLOW-\d{2,}$/, 'Flow ids look like FLOW-01.')
+export const screenIdSchema = z
+  .string()
+  .regex(/^SCR-\d{2,}$/, 'Screen ids look like SCR-01.')
+export const flowIdSchema = z
+  .string()
+  .regex(/^FLOW-\d{2,}$/, 'Flow ids look like FLOW-01.')
 export const assumptionIdSchema = z
   .string()
   .regex(/^AS-\d{2,}$/, 'Assumption ids look like AS-01.')
@@ -32,9 +36,15 @@ export const successMetricIdSchema = z
 export const businessOutcomeIdSchema = z
   .string()
   .regex(/^BO-\d{2,}$/, 'Business outcome ids look like BO-01.')
-export const evidenceIdSchema = z.string().regex(/^EV-\d{2,}$/, 'Evidence ids look like EV-01.')
-export const decisionIdSchema = z.string().regex(/^D-\d{2,}$/, 'Decision ids look like D-01.')
-export const rubricIdSchema = z.string().regex(/^RUB-\d{2,}$/, 'Rubric ids look like RUB-01.')
+export const evidenceIdSchema = z
+  .string()
+  .regex(/^EV-\d{2,}$/, 'Evidence ids look like EV-01.')
+export const decisionIdSchema = z
+  .string()
+  .regex(/^D-\d{2,}$/, 'Decision ids look like D-01.')
+export const rubricIdSchema = z
+  .string()
+  .regex(/^RUB-\d{2,}$/, 'Rubric ids look like RUB-01.')
 export const rubricCriterionIdSchema = z
   .string()
   .regex(/^RC-\d{2,}$/, 'Rubric criterion ids look like RC-01.')
@@ -44,11 +54,18 @@ export const evaluationIdSchema = z
 export const productionEvaluationIdSchema = z
   .string()
   .regex(/^PE-\d{2,}$/, 'Production evaluation ids look like PE-01.')
-export const runIdSchema = z.string().regex(/^RUN-[A-Za-z0-9-]+$/, 'Run ids look like RUN-2026-01-01T00-00-00Z.')
+export const runIdSchema = z
+  .string()
+  .regex(/^RUN-[A-Za-z0-9-]+$/, 'Run ids look like RUN-2026-01-01T00-00-00Z.')
 export const regressionCaseIdSchema = z
   .string()
   .regex(/^RG-\d{2,}$/, 'Regression case ids look like RG-01.')
-export const findingIdSchema = z.string().regex(/^F-\d{2,}$/, 'Finding ids look like F-01.')
+export const findingIdSchema = z
+  .string()
+  .regex(/^F-\d{2,}$/, 'Finding ids look like F-01.')
 export const productionRunIdSchema = z
   .string()
-  .regex(/^PRUN-[A-Za-z0-9-]+$/, 'Production run ids look like PRUN-2026-01-01T00-00-00Z.')
+  .regex(
+    /^PRUN-[A-Za-z0-9-]+$/,
+    'Production run ids look like PRUN-2026-01-01T00-00-00Z.',
+  )

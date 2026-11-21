@@ -1,19 +1,47 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "agent-center",
-  "title": "Agent Center",
   "description": "Open Agent Center and its projects.",
-  "icon": "icon.png",
-  "author": "agent-center",
   "license": "MIT",
+  "author": "agent-center",
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint"
+  },
+  "dependencies": {
+    "@raycast/api": "^1.104.0",
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.0.0"
+  },
+  "icon": "icon.png",
   "commands": [
-    { "name": "open-agent-center", "title": "Open Agent Center", "description": "Open the development app.", "mode": "no-view" },
-    { "name": "projects", "title": "Agent Center Projects", "description": "Find and open a registered project.", "mode": "view" }
+    {
+      "name": "open-agent-center",
+      "title": "Open Agent Center",
+      "description": "Open the development app.",
+      "mode": "no-view"
+    },
+    {
+      "name": "projects",
+      "title": "Agent Center Projects",
+      "description": "Find and open a registered project.",
+      "mode": "view"
+    }
   ],
   "preferences": [
-    { "name": "repository", "type": "textfield", "required": true, "title": "Agent Center repository", "description": "Absolute path to the Agent Center development repository.", "default": "~/Dev/agent-center" }
+    {
+      "name": "repository",
+      "type": "textfield",
+      "required": true,
+      "title": "Agent Center repository",
+      "description": "Absolute path to the Agent Center development repository.",
+      "default": "~/Dev/agent-center"
+    }
   ],
-  "scripts": { "build": "ray build", "dev": "ray develop", "lint": "ray lint" },
-  "dependencies": { "@raycast/api": "^1.104.0", "react": "^19.0.0" },
-  "devDependencies": { "@types/node": "^22.0.0", "@types/react": "^19.0.0", "typescript": "^5.0.0" }
+  "title": "Agent Center"
 }

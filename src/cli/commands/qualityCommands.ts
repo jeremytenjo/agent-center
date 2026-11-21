@@ -22,7 +22,8 @@ import {
 import type { CommandContext, CommandResult } from './types'
 
 function requireFeatureId(props: { args: ParsedArgs }): string {
-  const id = props.args.positionals[2] ?? getStringFlag({ args: props.args, name: 'feature' })
+  const id =
+    props.args.positionals[2] ?? getStringFlag({ args: props.args, name: 'feature' })
   if (!id) {
     throw new FeatureManagerError({
       code: ERROR_CODES.invalidArguments,
@@ -48,7 +49,8 @@ async function readJsonInput(props: { args: ParsedArgs }): Promise<unknown> {
   if (!input) {
     throw new FeatureManagerError({
       code: ERROR_CODES.invalidArguments,
-      message: 'Missing --input <file|->. Provide a JSON object matching the documented schema.',
+      message:
+        'Missing --input <file|->. Provide a JSON object matching the documented schema.',
     })
   }
   const raw =
@@ -79,7 +81,7 @@ export async function runRubricCommand(props: CommandContext): Promise<CommandRe
   const action = props.args.positionals[1]
   const featureId = requireFeatureId({ args: props.args })
   const bundle = await loadFeatureBundle({ root: props.root, featureId })
-    assertFeatureWritable({ state: bundle.state, featureId: bundle.feature.id })
+  assertFeatureWritable({ state: bundle.state, featureId: bundle.feature.id })
 
   if (action === 'list') {
     const rubrics = resolveRubrics({ feature: bundle.feature, state: bundle.state })
@@ -124,11 +126,20 @@ export async function runRubricCommand(props: CommandContext): Promise<CommandRe
     if (!getBooleanFlag({ args: props.args, name: 'confirm-human' })) {
       throw new FeatureManagerError({
         code: ERROR_CODES.invalidArguments,
-        message: 'Rubric approval requires --confirm-human. Agents must not self-approve success criteria.',
+        message:
+          'Rubric approval requires --confirm-human. Agents must not self-approve success criteria.',
       })
     }
-    const rubricId = requireFlag({ args: props.args, name: 'rubric', hint: 'Provide the rubric id, for example RUB-01.' })
-    const approvedBy = requireFlag({ args: props.args, name: 'by', hint: 'Provide the human reviewer name.' })
+    const rubricId = requireFlag({
+      args: props.args,
+      name: 'rubric',
+      hint: 'Provide the rubric id, for example RUB-01.',
+    })
+    const approvedBy = requireFlag({
+      args: props.args,
+      name: 'by',
+      hint: 'Provide the human reviewer name.',
+    })
     const note = getStringFlag({ args: props.args, name: 'note' })
     const mutated = await mutateFeatureState({
       featureId,
@@ -140,7 +151,9 @@ export async function runRubricCommand(props: CommandContext): Promise<CommandRe
           planVersion: bundle.planVersion,
           rubricId,
           approvedBy,
-          actor: getBooleanFlag({ args: props.args, name: 'agent-approved' }) ? 'agent' : 'human',
+          actor: getBooleanFlag({ args: props.args, name: 'agent-approved' })
+            ? 'agent'
+            : 'human',
           ...(note ? { note } : {}),
         })
         return { state: result.state, result: result.approval }
@@ -163,14 +176,19 @@ export async function runRubricCommand(props: CommandContext): Promise<CommandRe
   })
 }
 
-export async function runEvaluationCommand(props: CommandContext): Promise<CommandResult> {
+export async function runEvaluationCommand(
+  props: CommandContext,
+): Promise<CommandResult> {
   const action = props.args.positionals[1]
   const featureId = requireFeatureId({ args: props.args })
   const bundle = await loadFeatureBundle({ root: props.root, featureId })
-    assertFeatureWritable({ state: bundle.state, featureId: bundle.feature.id })
+  assertFeatureWritable({ state: bundle.state, featureId: bundle.feature.id })
 
   if (action === 'list') {
-    const resolved = resolveEvaluationStatus({ feature: bundle.feature, state: bundle.state })
+    const resolved = resolveEvaluationStatus({
+      feature: bundle.feature,
+      state: bundle.state,
+    })
     return {
       data: {
         featureId,
@@ -204,7 +222,9 @@ export async function runEvaluationCommand(props: CommandContext): Promise<Comma
   }
 
   if (action === 'show') {
-    const runId = props.args.positionals[2] ?? requireFlag({ args: props.args, name: 'run', hint: 'Provide a run id.' })
+    const runId =
+      props.args.positionals[2] ??
+      requireFlag({ args: props.args, name: 'run', hint: 'Provide a run id.' })
     const run =
       bundle.state.evaluationRuns.find((candidate) => candidate.runId === runId) ??
       bundle.state.productionRuns.find((candidate) => candidate.runId === runId)
@@ -221,7 +241,9 @@ export async function runEvaluationCommand(props: CommandContext): Promise<Comma
   }
 
   if (action === 'promote') {
-    const runId = props.args.positionals[3] ?? requireFlag({ args: props.args, name: 'run', hint: 'Provide a run id.' })
+    const runId =
+      props.args.positionals[3] ??
+      requireFlag({ args: props.args, name: 'run', hint: 'Provide a run id.' })
     const promotedBy = requireFlag({
       args: props.args,
       name: 'by',
@@ -235,7 +257,10 @@ export async function runEvaluationCommand(props: CommandContext): Promise<Comma
     const caseId = getStringFlag({ args: props.args, name: 'case-id' })
     const title = getStringFlag({ args: props.args, name: 'title' })
     const note = getStringFlag({ args: props.args, name: 'note' })
-    const expectedExitCodeRaw = getStringFlag({ args: props.args, name: 'expected-exit-code' })
+    const expectedExitCodeRaw = getStringFlag({
+      args: props.args,
+      name: 'expected-exit-code',
+    })
     const timeoutRaw = getStringFlag({ args: props.args, name: 'timeout-ms' })
     const expectedExitCode = expectedExitCodeRaw ? Number(expectedExitCodeRaw) : undefined
     const timeoutMs = timeoutRaw ? Number(timeoutRaw) : undefined
@@ -320,14 +345,19 @@ export async function runEvaluationCommand(props: CommandContext): Promise<Comma
   })
 }
 
-export async function runProductionCommand(props: CommandContext): Promise<CommandResult> {
+export async function runProductionCommand(
+  props: CommandContext,
+): Promise<CommandResult> {
   const action = props.args.positionals[1]
   const featureId = requireFeatureId({ args: props.args })
   const bundle = await loadFeatureBundle({ root: props.root, featureId })
-    assertFeatureWritable({ state: bundle.state, featureId: bundle.feature.id })
+  assertFeatureWritable({ state: bundle.state, featureId: bundle.feature.id })
 
   if (action === 'list') {
-    const resolved = resolveEvaluationStatus({ feature: bundle.feature, state: bundle.state })
+    const resolved = resolveEvaluationStatus({
+      feature: bundle.feature,
+      state: bundle.state,
+    })
     return {
       data: {
         featureId,
@@ -347,7 +377,9 @@ export async function runProductionCommand(props: CommandContext): Promise<Comma
   }
 
   if (action === 'promote') {
-    const runId = props.args.positionals[3] ?? requireFlag({ args: props.args, name: 'run', hint: 'Provide a run id.' })
+    const runId =
+      props.args.positionals[3] ??
+      requireFlag({ args: props.args, name: 'run', hint: 'Provide a run id.' })
     const promotedBy = requireFlag({
       args: props.args,
       name: 'by',
@@ -361,7 +393,10 @@ export async function runProductionCommand(props: CommandContext): Promise<Comma
     const caseId = getStringFlag({ args: props.args, name: 'case-id' })
     const title = getStringFlag({ args: props.args, name: 'title' })
     const note = getStringFlag({ args: props.args, name: 'note' })
-    const expectedExitCodeRaw = getStringFlag({ args: props.args, name: 'expected-exit-code' })
+    const expectedExitCodeRaw = getStringFlag({
+      args: props.args,
+      name: 'expected-exit-code',
+    })
     const timeoutRaw = getStringFlag({ args: props.args, name: 'timeout-ms' })
     const expectedExitCode = expectedExitCodeRaw ? Number(expectedExitCodeRaw) : undefined
     const timeoutMs = timeoutRaw ? Number(timeoutRaw) : undefined
@@ -422,9 +457,13 @@ export async function runProductionCommand(props: CommandContext): Promise<Comma
       outcomeAssessment: parsed.data.outcomeAssessment,
       findings: parsed.data.findings,
       evidence: parsed.data.evidence,
-      ...(parsed.data.followUpDecision ? { followUpDecision: parsed.data.followUpDecision } : {}),
+      ...(parsed.data.followUpDecision
+        ? { followUpDecision: parsed.data.followUpDecision }
+        : {}),
       ...(parsed.data.notes ? { notes: parsed.data.notes } : {}),
-      ...(parsed.data.featureVersion ? { featureVersion: parsed.data.featureVersion } : {}),
+      ...(parsed.data.featureVersion
+        ? { featureVersion: parsed.data.featureVersion }
+        : {}),
       ...(parsed.data.deploymentRevision
         ? { deploymentRevision: parsed.data.deploymentRevision }
         : {}),

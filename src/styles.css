@@ -194,7 +194,6 @@
   }
 }
 
-
 .chat-markdown {
   @apply flex flex-col gap-2;
 }

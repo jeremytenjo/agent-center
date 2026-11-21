@@ -23,9 +23,17 @@ export type FeatureTreeSnapshot = {
 
 const maxSnapshotFileBytes = 2 * 1024 * 1024
 
-async function walk(props: { root: string; directory: string; snapshot: FeatureTreeSnapshot }): Promise<void> {
+async function walk(props: {
+  root: string
+  directory: string
+  snapshot: FeatureTreeSnapshot
+}): Promise<void> {
   let entries
-  try { entries = await readdir(props.directory, { withFileTypes: true }) } catch { return }
+  try {
+    entries = await readdir(props.directory, { withFileTypes: true })
+  } catch {
+    return
+  }
   for (const entry of entries) {
     const absolute = join(props.directory, entry.name)
     const path = relativePath({ root: props.root, absolute })
@@ -42,13 +50,18 @@ async function walk(props: { root: string; directory: string; snapshot: FeatureT
 }
 
 /** Capture the features tree as it is before a general agent turn starts. */
-export async function snapshotFeatureTree(props: { root: string }): Promise<FeatureTreeSnapshot> {
+export async function snapshotFeatureTree(props: {
+  root: string
+}): Promise<FeatureTreeSnapshot> {
   const snapshot: FeatureTreeSnapshot = { files: new Map(), directories: new Set() }
   await walk({ root: props.root, directory: join(props.root, 'features'), snapshot })
   return snapshot
 }
 
-const diffFeatureTree = async (props: { root: string; snapshot: FeatureTreeSnapshot }) => {
+const diffFeatureTree = async (props: {
+  root: string
+  snapshot: FeatureTreeSnapshot
+}) => {
   const current = await snapshotFeatureTree({ root: props.root })
   const created: string[] = []
   const modified: string[] = []
@@ -57,19 +70,29 @@ const diffFeatureTree = async (props: { root: string; snapshot: FeatureTreeSnaps
     if (!before) created.push(path)
     else if (!before.equals(contents)) modified.push(path)
   }
-  const deleted = [...props.snapshot.files.keys()].filter((path) => !current.files.has(path))
-  const createdDirectories = [...current.directories].filter((path) => !props.snapshot.directories.has(path))
+  const deleted = [...props.snapshot.files.keys()].filter(
+    (path) => !current.files.has(path),
+  )
+  const createdDirectories = [...current.directories].filter(
+    (path) => !props.snapshot.directories.has(path),
+  )
   return { created, modified, deleted, createdDirectories }
 }
 
 /** Paths under features/ this turn created, changed, or deleted. */
-export async function changedFeaturePaths(props: { root: string; snapshot: FeatureTreeSnapshot }): Promise<string[]> {
+export async function changedFeaturePaths(props: {
+  root: string
+  snapshot: FeatureTreeSnapshot
+}): Promise<string[]> {
   const diff = await diffFeatureTree(props)
   return [...diff.created, ...diff.modified, ...diff.deleted].sort()
 }
 
 /** Restore the features tree to the snapshot taken before the turn. */
-export async function restoreFeatureTree(props: { root: string; snapshot: FeatureTreeSnapshot }): Promise<void> {
+export async function restoreFeatureTree(props: {
+  root: string
+  snapshot: FeatureTreeSnapshot
+}): Promise<void> {
   const diff = await diffFeatureTree(props)
   for (const path of diff.created) await rm(join(props.root, path), { force: true })
   for (const path of [...diff.modified, ...diff.deleted]) {
@@ -80,7 +103,9 @@ export async function restoreFeatureTree(props: { root: string; snapshot: Featur
     await writeFile(target, contents)
   }
   // Remove only directories this turn added, deepest first.
-  for (const path of diff.createdDirectories.sort((left, right) => right.length - left.length)) {
+  for (const path of diff.createdDirectories.sort(
+    (left, right) => right.length - left.length,
+  )) {
     await rmdir(join(props.root, path)).catch(() => undefined)
   }
 }

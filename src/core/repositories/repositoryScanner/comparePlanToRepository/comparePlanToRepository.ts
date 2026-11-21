@@ -223,12 +223,15 @@ export function comparePlanToRepository(props: {
   }
 
   const uniqueEdges = edges.filter(
-    (edge, index, all) => all.findIndex((candidate) => candidate.id === edge.id) === index,
+    (edge, index, all) =>
+      all.findIndex((candidate) => candidate.id === edge.id) === index,
   )
 
   return {
     comparison: {
-      plannedFiles: [...plannedByPath.values()].sort((left, right) => left.path.localeCompare(right.path)),
+      plannedFiles: [...plannedByPath.values()].sort((left, right) =>
+        left.path.localeCompare(right.path),
+      ),
       unplannedFiles: [...unplannedFiles].sort(),
       missingPaths: props.scan.missingPaths,
       directories: props.scan.directories,

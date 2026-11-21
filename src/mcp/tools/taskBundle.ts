@@ -6,9 +6,15 @@ export async function resolveTaskBundleForTool(props: {
   root: string
   taskId: string
   featureId?: string
-}): Promise<{ bundle: Awaited<ReturnType<typeof loadFeatureBundle>>; featureId: string }> {
+}): Promise<{
+  bundle: Awaited<ReturnType<typeof loadFeatureBundle>>
+  featureId: string
+}> {
   if (props.featureId) {
-    const bundle = await loadFeatureBundle({ root: props.root, featureId: props.featureId })
+    const bundle = await loadFeatureBundle({
+      root: props.root,
+      featureId: props.featureId,
+    })
     if (!bundle.feature.tasks.some((task) => task.id === props.taskId)) {
       throw new FeatureManagerError({
         code: ERROR_CODES.taskNotFound,

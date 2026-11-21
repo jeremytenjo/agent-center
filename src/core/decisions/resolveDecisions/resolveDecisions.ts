@@ -35,11 +35,7 @@ export function resolveDecisions(props: {
     const staleApproval = history.length > 0 && !approval
 
     const effectiveStatus: ResolvedDecision['effectiveStatus'] =
-      decision.status === 'superseded'
-        ? 'superseded'
-        : approval
-          ? 'approved'
-          : 'proposed'
+      decision.status === 'superseded' ? 'superseded' : approval ? 'approved' : 'proposed'
 
     return {
       decision,
@@ -54,9 +50,15 @@ export function resolveDecisions(props: {
 
   return {
     decisions,
-    approvedDecisions: decisions.filter((decision) => decision.effectiveStatus === 'approved'),
-    proposedDecisions: decisions.filter((decision) => decision.effectiveStatus === 'proposed'),
-    supersededDecisions: decisions.filter((decision) => decision.effectiveStatus === 'superseded'),
+    approvedDecisions: decisions.filter(
+      (decision) => decision.effectiveStatus === 'approved',
+    ),
+    proposedDecisions: decisions.filter(
+      (decision) => decision.effectiveStatus === 'proposed',
+    ),
+    supersededDecisions: decisions.filter(
+      (decision) => decision.effectiveStatus === 'superseded',
+    ),
     unapprovedDecisionIds: decisions
       .filter((decision) => decision.effectiveStatus === 'proposed')
       .map((decision) => decision.decision.id),

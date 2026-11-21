@@ -8,11 +8,20 @@ import { createAgentPreviews } from '../src/server/agents/agentPreviews/agentPre
 
 test('agent previews share a server per agent and stop independently', async () => {
   const root = await mkdtemp(join(tmpdir(), 'agent-preview-'))
-  await writeFile(join(root, 'package.json'), JSON.stringify({ scripts: { dev: 'node server.cjs' } }))
-  await writeFile(join(root, 'server.cjs'), `const http = require('node:http'); const port = Number(process.argv[process.argv.indexOf('--port') + 1]); http.createServer((req, res) => res.end('ok')).listen(port, '127.0.0.1');`)
+  await writeFile(
+    join(root, 'package.json'),
+    JSON.stringify({ scripts: { dev: 'node server.cjs' } }),
+  )
+  await writeFile(
+    join(root, 'server.cjs'),
+    `const http = require('node:http'); const port = Number(process.argv[process.argv.indexOf('--port') + 1]); http.createServer((req, res) => res.end('ok')).listen(port, '127.0.0.1');`,
+  )
   const previews = createAgentPreviews()
   try {
-    const [first, same] = await Promise.all([previews.start({ key: 'first', root }), previews.start({ key: 'first', root })])
+    const [first, same] = await Promise.all([
+      previews.start({ key: 'first', root }),
+      previews.start({ key: 'first', root }),
+    ])
     const second = await previews.start({ key: 'second', root })
     assert.equal(first.port, same.port)
     assert.notEqual(first.port, second.port)
@@ -24,14 +33,23 @@ test('agent previews share a server per agent and stop independently', async () 
     assert.equal(status.state, 'running')
     await previews.pause({ key: 'first' })
     assert.equal((await previews.status({ key: 'first' })).state, 'stopped')
-    assert.equal((await previews.list()).previews.find((item) => item.key === 'first')?.port, first.port)
-    await assert.rejects(new Promise<void>((resolve, reject) => {
-      const contender = createServer()
-      contender.once('error', reject)
-      contender.listen(first.port, '127.0.0.1', () => contender.close(() => resolve()))
-    }), /EADDRINUSE/)
+    assert.equal(
+      (await previews.list()).previews.find((item) => item.key === 'first')?.port,
+      first.port,
+    )
+    await assert.rejects(
+      new Promise<void>((resolve, reject) => {
+        const contender = createServer()
+        contender.once('error', reject)
+        contender.listen(first.port, '127.0.0.1', () => contender.close(() => resolve()))
+      }),
+      /EADDRINUSE/,
+    )
     await previews.resume({ key: 'first' })
-    assert.equal((await previews.list()).previews.find((item) => item.key === 'first')?.port, first.port)
+    assert.equal(
+      (await previews.list()).previews.find((item) => item.key === 'first')?.port,
+      first.port,
+    )
     status = await previews.status({ key: 'first' })
     for (let attempt = 0; attempt < 30 && status.state === 'starting'; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 50))
@@ -50,10 +68,24 @@ test('agent previews share a server per agent and stop independently', async () 
 test('loads the canonical project environment for a worktree preview', async () => {
   const projectRoot = await mkdtemp(join(tmpdir(), 'agent-preview-config-'))
   const root = await mkdtemp(join(tmpdir(), 'agent-preview-tree-'))
-  await writeFile(join(root, 'package.json'), JSON.stringify({ scripts: { dev: 'node server.cjs' } }))
-  await writeFile(join(root, 'server.cjs'), `const http = require('node:http'); const port = Number(process.argv[process.argv.indexOf('--port') + 1]); http.createServer((req, res) => res.end(process.env.PREVIEW_VALUE + ':' + process.env.PREVIEW_OVERRIDE)).listen(port, '127.0.0.1');`)
-  await writeFile(join(projectRoot, '.env.local'), 'PREVIEW_VALUE=from-file\nPREVIEW_OVERRIDE=file\n')
-  await writeFile(join(projectRoot, '.agent-center.local.json'), JSON.stringify({ preview: { envFile: '.env.local', env: { PREVIEW_OVERRIDE: 'configured' } } }))
+  await writeFile(
+    join(root, 'package.json'),
+    JSON.stringify({ scripts: { dev: 'node server.cjs' } }),
+  )
+  await writeFile(
+    join(root, 'server.cjs'),
+    `const http = require('node:http'); const port = Number(process.argv[process.argv.indexOf('--port') + 1]); http.createServer((req, res) => res.end(process.env.PREVIEW_VALUE + ':' + process.env.PREVIEW_OVERRIDE)).listen(port, '127.0.0.1');`,
+  )
+  await writeFile(
+    join(projectRoot, '.env.local'),
+    'PREVIEW_VALUE=from-file\nPREVIEW_OVERRIDE=file\n',
+  )
+  await writeFile(
+    join(projectRoot, '.agent-center.local.json'),
+    JSON.stringify({
+      preview: { envFile: '.env.local', env: { PREVIEW_OVERRIDE: 'configured' } },
+    }),
+  )
   const previews = createAgentPreviews()
   try {
     const started = await previews.start({ key: 'agent', root, projectRoot })
@@ -63,7 +95,10 @@ test('loads the canonical project environment for a worktree preview', async () 
       status = await previews.status({ key: 'agent' })
     }
     assert.equal(status.state, 'running')
-    assert.equal(await (await fetch(`http://127.0.0.1:${started.port}`)).text(), 'from-file:configured')
+    assert.equal(
+      await (await fetch(`http://127.0.0.1:${started.port}`)).text(),
+      'from-file:configured',
+    )
   } finally {
     previews.close()
     await rm(root, { recursive: true, force: true })
@@ -75,12 +110,21 @@ test('rejects environment files outside the canonical project', async () => {
   const projectRoot = await mkdtemp(join(tmpdir(), 'agent-preview-escape-'))
   const root = await mkdtemp(join(tmpdir(), 'agent-preview-worktree-'))
   const outside = join(dirname(projectRoot), `${basename(projectRoot)}-outside.env`)
-  await writeFile(join(root, 'package.json'), JSON.stringify({ scripts: { dev: 'node server.cjs' } }))
+  await writeFile(
+    join(root, 'package.json'),
+    JSON.stringify({ scripts: { dev: 'node server.cjs' } }),
+  )
   await writeFile(outside, 'SECRET=value')
-  await writeFile(join(projectRoot, '.agent-center.local.json'), JSON.stringify({ preview: { envFile: `../${basename(outside)}` } }))
+  await writeFile(
+    join(projectRoot, '.agent-center.local.json'),
+    JSON.stringify({ preview: { envFile: `../${basename(outside)}` } }),
+  )
   const previews = createAgentPreviews()
   try {
-    await assert.rejects(() => previews.start({ key: 'agent', root, projectRoot }), /inside the project/)
+    await assert.rejects(
+      () => previews.start({ key: 'agent', root, projectRoot }),
+      /inside the project/,
+    )
   } finally {
     previews.close()
     await rm(root, { recursive: true, force: true })

@@ -11,15 +11,28 @@ type ApiResourceState<T> = {
   refresh: () => void
 }
 
-export function useApiResource<T>(props: { path: string; refreshKey?: number }): ApiResourceState<T> {
-  const { data, error, isLoading, mutate } = useSWR<T>([props.path, props.refreshKey], ([path]) => apiGet<T>({ path }), { revalidateOnFocus: false, keepPreviousData: true })
-  const refresh = useCallback(() => { void mutate() }, [mutate])
+export function useApiResource<T>(props: {
+  path: string
+  refreshKey?: number
+}): ApiResourceState<T> {
+  const { data, error, isLoading, mutate } = useSWR<T>(
+    [props.path, props.refreshKey],
+    ([path]) => apiGet<T>({ path }),
+    { revalidateOnFocus: false, keepPreviousData: true },
+  )
+  const refresh = useCallback(() => {
+    void mutate()
+  }, [mutate])
 
   useEffect(() => {
     const source = new EventSource('/api/events')
-    const onChange = (): void => { void mutate() }
+    const onChange = (): void => {
+      void mutate()
+    }
     source.addEventListener('message', onChange)
-    const interval = window.setInterval(() => { void mutate() }, 20_000)
+    const interval = window.setInterval(() => {
+      void mutate()
+    }, 20_000)
     return () => {
       source.removeEventListener('message', onChange)
       source.close()
@@ -27,5 +40,11 @@ export function useApiResource<T>(props: { path: string; refreshKey?: number }):
     }
   }, [mutate])
 
-  return { data: data ?? null, error: error ? (error instanceof Error ? error.message : String(error)) : null, loading: isLoading, lastUpdated: null, refresh }
+  return {
+    data: data ?? null,
+    error: error ? (error instanceof Error ? error.message : String(error)) : null,
+    loading: isLoading,
+    lastUpdated: null,
+    refresh,
+  }
 }

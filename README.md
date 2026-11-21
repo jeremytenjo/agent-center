@@ -35,4 +35,4 @@ Existing agent sessions retain their session identifiers when assigned a worktre
 
 `npm run typecheck` checks types, `npm test` runs the integration tests, and `npm run build` builds the React UI. The earlier Feature Manager reference is in [docs/feature-manager-reference.md](docs/feature-manager-reference.md).
 
-Run `npm run lint` to check code with Oxlint, or `npm run lint:fix` to apply its safe fixes. Run `npm run format:check` to check formatting with Oxfmt, or `npm run format` to write formatting changes. The formatter excludes `features/` to avoid changing authored feature plans during a repository-wide format. Existing lint warnings and formatting differences can be addressed incrementally.
+Run `npm run lint` to check code with Oxlint, or `npm run lint:fix` to apply its safe fixes. Run `npm run format:check` to check formatting with Oxfmt, or `npm run prettify` (also available as `npm run format`) to write formatting changes. The formatter excludes `features/` to avoid changing authored feature plans during a repository-wide format. Existing lint warnings and formatting differences can be addressed incrementally.

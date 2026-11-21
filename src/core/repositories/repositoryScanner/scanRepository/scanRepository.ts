@@ -88,7 +88,10 @@ export async function resolveRepositoryPath(props: {
         details: { path: props.path },
       })
     }
-    return { absolutePath: existing, relativePath: toPosix(relative(props.root, existing)) }
+    return {
+      absolutePath: existing,
+      relativePath: toPosix(relative(props.root, existing)),
+    }
   }
 
   return { absolutePath, relativePath: toPosix(relative(props.root, absolutePath)) }
@@ -111,7 +114,8 @@ async function resolveImportFile(props: {
     const info = await stat(candidate).catch(() => null)
     if (!info?.isFile()) continue
     const existing = await realpath(candidate).catch(() => null)
-    if (!existing || (!isWithin(props.root, existing) && existing !== props.root)) return null
+    if (!existing || (!isWithin(props.root, existing) && existing !== props.root))
+      return null
     return existing
   }
   return null
@@ -140,7 +144,12 @@ export async function scanRepository(props: {
   }
 
   const files = new Map<string, ScannedFile>()
-  const queue: { relativePath: string; absolutePath: string; depth: number; role: 'planned' | 'dependency' }[] = []
+  const queue: {
+    relativePath: string
+    absolutePath: string
+    depth: number
+    role: 'planned' | 'dependency'
+  }[] = []
   const unplanned = new Set<string>()
   const boundaryViolations: string[] = []
 
@@ -228,11 +237,18 @@ export async function scanRepository(props: {
 
   const rootEntries = await readdir(root, { withFileTypes: true }).catch(() => [])
   const directories = rootEntries
-    .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.') && entry.name !== 'node_modules')
+    .filter(
+      (entry) =>
+        entry.isDirectory() &&
+        !entry.name.startsWith('.') &&
+        entry.name !== 'node_modules',
+    )
     .map((entry) => entry.name)
     .sort()
 
-  const missingPaths = [...files.values()].filter((file) => !file.exists).map((file) => file.path)
+  const missingPaths = [...files.values()]
+    .filter((file) => !file.exists)
+    .map((file) => file.path)
   return {
     files: [...files.values()].sort((left, right) => left.path.localeCompare(right.path)),
     missingPaths,
@@ -261,7 +277,9 @@ export async function scanRepositoryDirectories(props: {
   ]
   const found: string[] = []
   for (const directory of directories) {
-    const resolved = await resolveRepositoryPath({ root, path: directory }).catch(() => null)
+    const resolved = await resolveRepositoryPath({ root, path: directory }).catch(
+      () => null,
+    )
     if (!resolved) continue
     const info = await stat(resolved.absolutePath).catch(() => null)
     if (info?.isDirectory()) found.push(resolved.relativePath)

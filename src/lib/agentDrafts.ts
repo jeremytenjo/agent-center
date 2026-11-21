@@ -6,7 +6,11 @@ export function agentDraftKey(featureId: string, agentId: string): string {
 
 export function readAgentDraft(featureId: string, agentId: string): string {
   if (typeof window === 'undefined') return ''
-  try { return window.localStorage.getItem(agentDraftKey(featureId, agentId)) ?? '' } catch { return '' }
+  try {
+    return window.localStorage.getItem(agentDraftKey(featureId, agentId)) ?? ''
+  } catch {
+    return ''
+  }
 }
 
 export function writeAgentDraft(featureId: string, agentId: string, text: string): void {
@@ -15,7 +19,9 @@ export function writeAgentDraft(featureId: string, agentId: string, text: string
     if (text.trim()) window.localStorage.setItem(agentDraftKey(featureId, agentId), text)
     else window.localStorage.removeItem(agentDraftKey(featureId, agentId))
     window.dispatchEvent(new Event('agent-drafts-changed'))
-  } catch { /* Storage can be unavailable; drafts are a convenience. */ }
+  } catch {
+    /* Storage can be unavailable; drafts are a convenience. */
+  }
 }
 
 export function clearAgentDraft(featureId: string, agentId: string): void {
@@ -23,5 +29,7 @@ export function clearAgentDraft(featureId: string, agentId: string): void {
   try {
     window.localStorage.removeItem(agentDraftKey(featureId, agentId))
     window.dispatchEvent(new Event('agent-drafts-changed'))
-  } catch { /* Storage can be unavailable; drafts are a convenience. */ }
+  } catch {
+    /* Storage can be unavailable; drafts are a convenience. */
+  }
 }

@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict'
-import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -18,7 +26,10 @@ import { createConversationRunner } from '../src/server/agents/conversationRunne
 // CLI, so a placeholder key only satisfies the readiness check.
 process.env.DEEPSEEK_API_KEY ??= 'test-key'
 
-const createTempRoot = async (): Promise<{ root: string; cleanup: () => Promise<void> }> => {
+const createTempRoot = async (): Promise<{
+  root: string
+  cleanup: () => Promise<void>
+}> => {
   const root = await mkdtemp(join(tmpdir(), 'agent-conversation-runner-test-'))
   return { root, cleanup: async () => rm(root, { recursive: true, force: true }) }
 }
@@ -116,16 +127,24 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
 })
 `
 
-const writeExecutable = async (props: { root: string; name: string; source: string }): Promise<string> => {
+const writeExecutable = async (props: {
+  root: string
+  name: string
+  source: string
+}): Promise<string> => {
   const path = join(props.root, props.name)
   await writeFile(path, props.source, 'utf8')
   await chmod(path, 0o755)
   return path
 }
 
-const readJson = async (path: string): Promise<any> => JSON.parse(await readFile(path, 'utf8'))
+const readJson = async (path: string): Promise<any> =>
+  JSON.parse(await readFile(path, 'utf8'))
 
-const waitFor = async (props: { check: () => Promise<boolean>; label: string }): Promise<void> => {
+const waitFor = async (props: {
+  check: () => Promise<boolean>
+  label: string
+}): Promise<void> => {
   const deadline = Date.now() + 8000
   while (Date.now() < deadline) {
     if (await props.check()) return
@@ -165,13 +184,23 @@ test('runs a DeepSeek conversation at the repo root with the snapshot prompt, mo
   const fixture = await createTempRoot()
   const recordPath = join(fixture.root, 'dsh-record.json')
   process.env.FAKE_DSH_RECORD = recordPath
-  const dsh = await writeExecutable({ root: fixture.root, name: 'fake-dsh', source: fakeDsh })
+  const dsh = await writeExecutable({
+    root: fixture.root,
+    name: 'fake-dsh',
+    source: fakeDsh,
+  })
   const runner = createConversationRunner({ root: fixture.root, dshCommand: dsh })
   try {
-    const { conversation } = await createConversationFixture({ root: fixture.root, effort: 'high' })
+    const { conversation } = await createConversationFixture({
+      root: fixture.root,
+      effort: 'high',
+    })
     await runner.send({ conversationId: conversation.id, message: 'Write the notes.' })
     await waitFor({
-      check: async () => (await getAgentConversation({ root: fixture.root, id: conversation.id })).messages.some((message) => message.role === 'agent'),
+      check: async () =>
+        (
+          await getAgentConversation({ root: fixture.root, id: conversation.id })
+        ).messages.some((message) => message.role === 'agent'),
       label: 'the final agent message',
     })
 
@@ -200,7 +229,11 @@ test('runs a DeepSeek conversation at the repo root with the snapshot prompt, mo
 
 test('streams a working state and records the final DeepSeek reply', async () => {
   const fixture = await createTempRoot()
-  const dsh = await writeExecutable({ root: fixture.root, name: 'fake-dsh', source: fakeDsh })
+  const dsh = await writeExecutable({
+    root: fixture.root,
+    name: 'fake-dsh',
+    source: fakeDsh,
+  })
   const runner = createConversationRunner({ root: fixture.root, dshCommand: dsh })
   try {
     const { conversation } = await createConversationFixture({ root: fixture.root })
@@ -211,7 +244,9 @@ test('streams a working state and records the final DeepSeek reply', async () =>
 
     await waitFor({
       check: async () => {
-        const { conversation: current } = await runner.inspect({ conversationId: conversation.id })
+        const { conversation: current } = await runner.inspect({
+          conversationId: conversation.id,
+        })
         return current.messages.some((message) => message.role === 'agent')
       },
       label: 'the final reply',
@@ -220,7 +255,10 @@ test('streams a working state and records the final DeepSeek reply', async () =>
     assert.equal(done.busy, false)
     assert.equal(done.progress, '')
     assert.equal(done.runtimeError, null)
-    assert.deepEqual(done.conversation.messages.map((message) => message.role), ['user', 'agent'])
+    assert.deepEqual(
+      done.conversation.messages.map((message) => message.role),
+      ['user', 'agent'],
+    )
     assert.equal(done.conversation.messages[1].text, 'Fake agent reply.')
     assert.equal(done.conversation.dshSessionId, 'fake-dsh-session')
     assert.equal(done.conversation.workingSince, undefined)
@@ -233,17 +271,30 @@ test('streams a working state and records the final DeepSeek reply', async () =>
 test('records a truthful runtime error instead of a reply', async () => {
   const fixture = await createTempRoot()
   process.env.FAKE_DSH_ERROR = '1'
-  const dsh = await writeExecutable({ root: fixture.root, name: 'fake-dsh', source: fakeDsh })
+  const dsh = await writeExecutable({
+    root: fixture.root,
+    name: 'fake-dsh',
+    source: fakeDsh,
+  })
   const runner = createConversationRunner({ root: fixture.root, dshCommand: dsh })
   try {
     const { conversation } = await createConversationFixture({ root: fixture.root })
     await runner.send({ conversationId: conversation.id, message: 'Hello.' })
     await waitFor({
-      check: async () => (await getAgentConversation({ root: fixture.root, id: conversation.id })).messages.some((message) => message.role === 'error'),
+      check: async () =>
+        (
+          await getAgentConversation({ root: fixture.root, id: conversation.id })
+        ).messages.some((message) => message.role === 'error'),
       label: 'the runtime error message',
     })
-    const current = await getAgentConversation({ root: fixture.root, id: conversation.id })
-    assert.equal(current.messages.some((message) => message.role === 'agent'), false)
+    const current = await getAgentConversation({
+      root: fixture.root,
+      id: conversation.id,
+    })
+    assert.equal(
+      current.messages.some((message) => message.role === 'agent'),
+      false,
+    )
     assert.equal(current.messages.at(-1)?.text, 'Fake runtime failed.')
     assert.equal(current.lastError, 'Fake runtime failed.')
     assert.equal(current.workingSince, undefined)
@@ -257,7 +308,11 @@ test('records a truthful runtime error instead of a reply', async () => {
 test('stops an active DeepSeek turn without recording a reply', async () => {
   const fixture = await createTempRoot()
   process.env.FAKE_DSH_HANG = '1'
-  const dsh = await writeExecutable({ root: fixture.root, name: 'fake-dsh', source: fakeDsh })
+  const dsh = await writeExecutable({
+    root: fixture.root,
+    name: 'fake-dsh',
+    source: fakeDsh,
+  })
   const runner = createConversationRunner({ root: fixture.root, dshCommand: dsh })
   try {
     const { conversation } = await createConversationFixture({ root: fixture.root })
@@ -269,11 +324,18 @@ test('stops an active DeepSeek turn without recording a reply', async () => {
     const stopped = await runner.stop({ conversationId: conversation.id })
     assert.deepEqual(stopped, { stopped: true })
     await waitFor({
-      check: async () => !(await runner.inspect({ conversationId: conversation.id })).busy,
+      check: async () =>
+        !(await runner.inspect({ conversationId: conversation.id })).busy,
       label: 'the turn to stop',
     })
-    const current = await getAgentConversation({ root: fixture.root, id: conversation.id })
-    assert.deepEqual(current.messages.map((message) => message.role), ['user'])
+    const current = await getAgentConversation({
+      root: fixture.root,
+      id: conversation.id,
+    })
+    assert.deepEqual(
+      current.messages.map((message) => message.role),
+      ['user'],
+    )
     assert.equal(current.workingSince, undefined)
   } finally {
     runner.close()
@@ -284,14 +346,20 @@ test('stops an active DeepSeek turn without recording a reply', async () => {
 
 test('rejects an unavailable runtime before delivering the message', async () => {
   const fixture = await createTempRoot()
-  const runner = createConversationRunner({ root: fixture.root, dshCommand: join(fixture.root, 'missing-dsh') })
+  const runner = createConversationRunner({
+    root: fixture.root,
+    dshCommand: join(fixture.root, 'missing-dsh'),
+  })
   try {
     const { conversation } = await createConversationFixture({ root: fixture.root })
     await assert.rejects(
       runner.send({ conversationId: conversation.id, message: 'Hello.' }),
       /CLI was not found/,
     )
-    const current = await getAgentConversation({ root: fixture.root, id: conversation.id })
+    const current = await getAgentConversation({
+      root: fixture.root,
+      id: conversation.id,
+    })
     assert.deepEqual(current.messages, [])
     assert.equal(current.workingSince, undefined)
   } finally {
@@ -302,7 +370,11 @@ test('rejects an unavailable runtime before delivering the message', async () =>
 
 test('rejects a disabled model or unsupported effort and keeps the conversation settings', async () => {
   const fixture = await createTempRoot()
-  const dsh = await writeExecutable({ root: fixture.root, name: 'fake-dsh', source: fakeDsh })
+  const dsh = await writeExecutable({
+    root: fixture.root,
+    name: 'fake-dsh',
+    source: fakeDsh,
+  })
   const runner = createConversationRunner({ root: fixture.root, dshCommand: dsh })
   try {
     const { conversation } = await createConversationFixture({ root: fixture.root })
@@ -316,7 +388,10 @@ test('rejects a disabled model or unsupported effort and keeps the conversation 
       runner.send({ conversationId: conversation.id, message: 'Hello.' }),
       /is not enabled/,
     )
-    const afterModel = await getAgentConversation({ root: fixture.root, id: conversation.id })
+    const afterModel = await getAgentConversation({
+      root: fixture.root,
+      id: conversation.id,
+    })
     assert.equal(afterModel.modelId, 'model-that-is-not-enabled')
     assert.equal(afterModel.messages.length, 0)
 
@@ -329,7 +404,10 @@ test('rejects a disabled model or unsupported effort and keeps the conversation 
       runner.send({ conversationId: conversation.id, message: 'Hello.' }),
       /supports .* effort/,
     )
-    const afterEffort = await getAgentConversation({ root: fixture.root, id: conversation.id })
+    const afterEffort = await getAgentConversation({
+      root: fixture.root,
+      id: conversation.id,
+    })
     assert.equal(afterEffort.effort, 'ultra')
     assert.equal(afterEffort.messages.length, 0)
   } finally {
@@ -343,7 +421,11 @@ test('starts a Codex thread with the composed prompt, model, effort, and repo-ro
   const recordDir = join(fixture.root, 'codex-records')
   await mkdir(recordDir, { recursive: true })
   process.env.FAKE_CODEX_RECORD_DIR = recordDir
-  const codex = await writeExecutable({ root: fixture.root, name: 'fake-codex', source: fakeCodex })
+  const codex = await writeExecutable({
+    root: fixture.root,
+    name: 'fake-codex',
+    source: fakeCodex,
+  })
   const runner = createConversationRunner({ root: fixture.root, command: codex })
   try {
     const { conversation } = await createConversationFixture({
@@ -353,7 +435,10 @@ test('starts a Codex thread with the composed prompt, model, effort, and repo-ro
     })
     await runner.send({ conversationId: conversation.id, message: 'Write the notes.' })
     await waitFor({
-      check: async () => (await getAgentConversation({ root: fixture.root, id: conversation.id })).messages.some((message) => message.role === 'agent'),
+      check: async () =>
+        (
+          await getAgentConversation({ root: fixture.root, id: conversation.id })
+        ).messages.some((message) => message.role === 'agent'),
       label: 'the Codex reply',
     })
 
@@ -372,7 +457,10 @@ test('starts a Codex thread with the composed prompt, model, effort, and repo-ro
     assert.equal(turn.params.effort, 'high')
     assert.equal(turn.params.input[0].text, 'Write the notes.')
 
-    const current = await getAgentConversation({ root: fixture.root, id: conversation.id })
+    const current = await getAgentConversation({
+      root: fixture.root,
+      id: conversation.id,
+    })
     assert.equal(current.threadId, 'thread-fake')
     assert.equal(current.messages.at(-1)?.text, 'Fake codex reply.')
 
@@ -381,7 +469,9 @@ test('starts a Codex thread with the composed prompt, model, effort, and repo-ro
     await mkdir(recordDir, { recursive: true })
     await runner.send({ conversationId: conversation.id, message: 'Again.' })
     await waitFor({
-      check: async () => (await getAgentConversation({ root: fixture.root, id: conversation.id })).messages.length === 4,
+      check: async () =>
+        (await getAgentConversation({ root: fixture.root, id: conversation.id })).messages
+          .length === 4,
       label: 'the second Codex reply',
     })
     const resumed = await readJson(join(recordDir, 'thread-resume.json'))
@@ -396,7 +486,11 @@ test('starts a Codex thread with the composed prompt, model, effort, and repo-ro
 
 test('records the Codex failure reason instead of a generic turn status', async () => {
   const fixture = await createTempRoot()
-  const codex = await writeExecutable({ root: fixture.root, name: 'fake-codex', source: fakeCodex })
+  const codex = await writeExecutable({
+    root: fixture.root,
+    name: 'fake-codex',
+    source: fakeCodex,
+  })
   const runner = createConversationRunner({ root: fixture.root, command: codex })
   process.env.FAKE_CODEX_ERROR = '1'
   try {
@@ -407,11 +501,17 @@ test('records the Codex failure reason instead of a generic turn status', async 
     })
     await runner.send({ conversationId: conversation.id, message: 'Write the notes.' })
     await waitFor({
-      check: async () => (await getAgentConversation({ root: fixture.root, id: conversation.id })).messages.some((message) => message.role === 'error'),
+      check: async () =>
+        (
+          await getAgentConversation({ root: fixture.root, id: conversation.id })
+        ).messages.some((message) => message.role === 'error'),
       label: 'the recorded Codex failure',
     })
 
-    const current = await getAgentConversation({ root: fixture.root, id: conversation.id })
+    const current = await getAgentConversation({
+      root: fixture.root,
+      id: conversation.id,
+    })
     assert.equal(current.messages.at(-1)?.role, 'error')
     assert.match(String(current.messages.at(-1)?.text), /^Codex usage limit reached\./)
     assert.equal(current.lastError, current.messages.at(-1)?.text)
@@ -428,7 +528,11 @@ test('stops an active Codex turn through turn/interrupt', async () => {
   await mkdir(recordDir, { recursive: true })
   process.env.FAKE_CODEX_RECORD_DIR = recordDir
   process.env.FAKE_CODEX_HANG = '1'
-  const codex = await writeExecutable({ root: fixture.root, name: 'fake-codex', source: fakeCodex })
+  const codex = await writeExecutable({
+    root: fixture.root,
+    name: 'fake-codex',
+    source: fakeCodex,
+  })
   const runner = createConversationRunner({ root: fixture.root, command: codex })
   try {
     const { conversation } = await createConversationFixture({
@@ -443,13 +547,20 @@ test('stops an active Codex turn through turn/interrupt', async () => {
     const stopped = await runner.stop({ conversationId: conversation.id })
     assert.deepEqual(stopped, { stopped: true })
     await waitFor({
-      check: async () => !(await runner.inspect({ conversationId: conversation.id })).busy,
+      check: async () =>
+        !(await runner.inspect({ conversationId: conversation.id })).busy,
       label: 'the Codex turn to stop',
     })
     const interrupt = await readJson(join(recordDir, 'turn-interrupt.json'))
     assert.equal(interrupt.params.threadId, 'thread-fake')
-    const current = await getAgentConversation({ root: fixture.root, id: conversation.id })
-    assert.deepEqual(current.messages.map((message) => message.role), ['user'])
+    const current = await getAgentConversation({
+      root: fixture.root,
+      id: conversation.id,
+    })
+    assert.deepEqual(
+      current.messages.map((message) => message.role),
+      ['user'],
+    )
     assert.equal(current.workingSince, undefined)
   } finally {
     runner.close()
@@ -486,14 +597,23 @@ test('the DSH agent-context plugin injects the conversation prompt', async () =>
   process.env.FM_AGENT_TYPE_NAME = 'Release notes'
   process.env.FM_CONVERSATION_ID = 'conversation-1'
   try {
-    const pluginUrl = new URL('../dsh-plugins/agent-context/index.js', import.meta.url).href
+    const pluginUrl = new URL('../dsh-plugins/agent-context/index.js', import.meta.url)
+      .href
     const plugin = (await import(pluginUrl)) as {
       inject: string[]
-      apply: (ctx: { systemPrompt: { section: (section: { name: string; order: number; text: string }) => void }; on: () => void }) => void
+      apply: (ctx: {
+        systemPrompt: {
+          section: (section: { name: string; order: number; text: string }) => void
+        }
+        on: () => void
+      }) => void
     }
     assert.deepEqual(plugin.inject, ['systemPrompt'])
     const sections: { name: string; order: number; text: string }[] = []
-    plugin.apply({ systemPrompt: { section: (section) => sections.push(section) }, on: () => undefined })
+    plugin.apply({
+      systemPrompt: { section: (section) => sections.push(section) },
+      on: () => undefined,
+    })
     assert.equal(sections.length, 1)
     assert.equal(sections[0].name, 'agent-center:agent-context')
     assert.equal(sections[0].order, 20)
@@ -508,7 +628,6 @@ test('the DSH agent-context plugin injects the conversation prompt', async () =>
   }
 })
 
-
 for (const provider of ['dsh', 'codex'] as const) {
   test(`${provider} receives attachment paths and preserves the exact files`, async () => {
     const fixture = await createTempRoot()
@@ -517,23 +636,72 @@ for (const provider of ['dsh', 'codex'] as const) {
     await mkdir(recordDir)
     process.env.FAKE_DSH_RECORD = recordPath
     process.env.FAKE_CODEX_RECORD_DIR = recordDir
-    const executable = await writeExecutable({ root: fixture.root, name: `fake-${provider}`, source: provider === 'dsh' ? fakeDsh : fakeCodex })
-    const runner = createConversationRunner({ root: fixture.root, ...(provider === 'dsh' ? { dshCommand: executable } : { command: executable }) })
+    const executable = await writeExecutable({
+      root: fixture.root,
+      name: `fake-${provider}`,
+      source: provider === 'dsh' ? fakeDsh : fakeCodex,
+    })
+    const runner = createConversationRunner({
+      root: fixture.root,
+      ...(provider === 'dsh' ? { dshCommand: executable } : { command: executable }),
+    })
     try {
-      const { conversation } = await createConversationFixture({ root: fixture.root, ...(provider === 'codex' ? { modelId: 'gpt-6.1-terra' } : {}) })
-      await runner.send({ conversationId: conversation.id, message: '', attachments: [{ name: 'notes.txt', data: Buffer.from('file contents').toString('base64') }] })
-      await waitFor({ check: async () => (await getAgentConversation({ root: fixture.root, id: conversation.id })).messages.some((message) => message.role === 'agent'), label: 'attachment response' })
-      const saved = await getAgentConversation({ root: fixture.root, id: conversation.id })
+      const { conversation } = await createConversationFixture({
+        root: fixture.root,
+        ...(provider === 'codex' ? { modelId: 'gpt-6.1-terra' } : {}),
+      })
+      await runner.send({
+        conversationId: conversation.id,
+        message: '',
+        attachments: [
+          { name: 'notes.txt', data: Buffer.from('file contents').toString('base64') },
+        ],
+      })
+      await waitFor({
+        check: async () =>
+          (
+            await getAgentConversation({ root: fixture.root, id: conversation.id })
+          ).messages.some((message) => message.role === 'agent'),
+        label: 'attachment response',
+      })
+      const saved = await getAgentConversation({
+        root: fixture.root,
+        id: conversation.id,
+      })
       const attachment = saved.messages[0].attachments?.[0]
       assert.ok(attachment)
-      const path = join(fixture.root, '.feature-manager', 'conversation-attachments', conversation.id, attachment.id)
+      const path = join(
+        fixture.root,
+        '.feature-manager',
+        'conversation-attachments',
+        conversation.id,
+        attachment.id,
+      )
       assert.equal(await readFile(path, 'utf8'), 'file contents')
-      const record = await readJson(provider === 'dsh' ? recordPath : join(recordDir, 'turn-start.json'))
+      const record = await readJson(
+        provider === 'dsh' ? recordPath : join(recordDir, 'turn-start.json'),
+      )
       const input = provider === 'dsh' ? record.stdin : record.params.input[0].text
       assert.ok(input.includes(path))
       assert.ok(input.includes('notes.txt'))
-      await assert.rejects(runner.send({ conversationId: conversation.id, message: 'bad', attachments: [{ name: 'bad', data: '!!!!' }] }), /Invalid attachment/)
-      await assert.rejects(runner.send({ conversationId: conversation.id, message: 'large', attachments: [{ name: 'large', data: Buffer.alloc(4 * 1024 * 1024 + 1).toString('base64') }] }), /4 MB/)
+      await assert.rejects(
+        runner.send({
+          conversationId: conversation.id,
+          message: 'bad',
+          attachments: [{ name: 'bad', data: '!!!!' }],
+        }),
+        /Invalid attachment/,
+      )
+      await assert.rejects(
+        runner.send({
+          conversationId: conversation.id,
+          message: 'large',
+          attachments: [
+            { name: 'large', data: Buffer.alloc(4 * 1024 * 1024 + 1).toString('base64') },
+          ],
+        }),
+        /4 MB/,
+      )
     } finally {
       runner.close()
       delete process.env.FAKE_DSH_RECORD
@@ -545,7 +713,10 @@ for (const provider of ['dsh', 'codex'] as const) {
 
 test('general Codex approval is surfaced and delivered to the runtime', async () => {
   const fixture = await createTempRoot()
-  const executable = await writeExecutable({ root: fixture.root, name: 'fake-approval-codex', source: `#!/usr/bin/env node
+  const executable = await writeExecutable({
+    root: fixture.root,
+    name: 'fake-approval-codex',
+    source: `#!/usr/bin/env node
 const readline = require('node:readline')
 readline.createInterface({ input: process.stdin }).on('line', (line) => {
   const message = JSON.parse(line)
@@ -562,17 +733,38 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
   else if (message.method === 'turn/start') { reply({turn:{id:'turn-1'}}); console.log(JSON.stringify({id:999,method:'item/commandExecution/requestApproval',params:{command:'pwd',reason:'Run pwd?'}})) }
   else reply({})
 })
-` })
+`,
+  })
   const runner = createConversationRunner({ root: fixture.root, command: executable })
   try {
-    const { conversation } = await createConversationFixture({ root: fixture.root, modelId: 'gpt-6.1-terra' })
+    const { conversation } = await createConversationFixture({
+      root: fixture.root,
+      modelId: 'gpt-6.1-terra',
+    })
     await runner.send({ conversationId: conversation.id, message: 'Show the directory.' })
-    await waitFor({ check: async () => Boolean((await runner.inspect({ conversationId: conversation.id })).approval), label: 'the approval' })
+    await waitFor({
+      check: async () =>
+        Boolean((await runner.inspect({ conversationId: conversation.id })).approval),
+      label: 'the approval',
+    })
     const approval = (await runner.inspect({ conversationId: conversation.id })).approval
     assert.equal(approval?.command, 'pwd')
-    await runner.respondToApproval({ conversationId: conversation.id, approvalId: approval!.id, decision: 'decline' })
-    await waitFor({ check: async () => (await runner.inspect({ conversationId: conversation.id })).conversation.messages.some((message) => message.text === 'Decision: decline'), label: 'the approval result' })
-  } finally { runner.close(); await fixture.cleanup() }
+    await runner.respondToApproval({
+      conversationId: conversation.id,
+      approvalId: approval!.id,
+      decision: 'decline',
+    })
+    await waitFor({
+      check: async () =>
+        (
+          await runner.inspect({ conversationId: conversation.id })
+        ).conversation.messages.some((message) => message.text === 'Decision: decline'),
+      label: 'the approval result',
+    })
+  } finally {
+    runner.close()
+    await fixture.cleanup()
+  }
 })
 
 test('runs a new Main conversation in the project checkout without creating a worktree', async () => {
@@ -580,21 +772,58 @@ test('runs a new Main conversation in the project checkout without creating a wo
   const recordDir = join(fixture.root, 'codex-records')
   await mkdir(recordDir, { recursive: true })
   process.env.FAKE_CODEX_RECORD_DIR = recordDir
-  const codex = await writeExecutable({ root: fixture.root, name: 'fake-codex', source: fakeCodex })
+  const codex = await writeExecutable({
+    root: fixture.root,
+    name: 'fake-codex',
+    source: fakeCodex,
+  })
   const { execFileSync } = await import('node:child_process')
   execFileSync('git', ['init', '-q', fixture.root])
-  execFileSync('git', ['-C', fixture.root, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'initial'])
+  execFileSync('git', [
+    '-C',
+    fixture.root,
+    '-c',
+    'user.name=Test',
+    '-c',
+    'user.email=test@example.invalid',
+    'commit',
+    '--allow-empty',
+    '-qm',
+    'initial',
+  ])
   const runner = createConversationRunner({ root: fixture.root, command: codex })
   try {
-    const { conversation } = await createConversationFixture({ root: fixture.root, modelId: 'gpt-6.1-terra' })
+    const { conversation } = await createConversationFixture({
+      root: fixture.root,
+      modelId: 'gpt-6.1-terra',
+    })
     await runner.send({ conversationId: conversation.id, message: 'Work here.' })
-    await waitFor({ check: async () => (await getAgentConversation({ root: fixture.root, id: conversation.id })).messages.some((message) => message.role === 'agent'), label: 'the reply' })
+    await waitFor({
+      check: async () =>
+        (
+          await getAgentConversation({ root: fixture.root, id: conversation.id })
+        ).messages.some((message) => message.role === 'agent'),
+      label: 'the reply',
+    })
     const started = await readJson(join(recordDir, 'thread-start.json'))
     assert.equal(started.params.cwd, fixture.root)
     assert.equal(await realpath(started.cwd), await realpath(fixture.root))
-    const worktrees = execFileSync('git', ['-C', fixture.root, 'worktree', 'list', '--porcelain'], { encoding: 'utf8' })
-    assert.equal(worktrees.split('\n').filter((line) => line.startsWith('worktree ')).length, 1)
-  } finally { runner.close(); delete process.env.FAKE_CODEX_RECORD_DIR; await fixture.cleanup() }
+    const worktrees = execFileSync(
+      'git',
+      ['-C', fixture.root, 'worktree', 'list', '--porcelain'],
+      {
+        encoding: 'utf8',
+      },
+    )
+    assert.equal(
+      worktrees.split('\n').filter((line) => line.startsWith('worktree ')).length,
+      1,
+    )
+  } finally {
+    runner.close()
+    delete process.env.FAKE_CODEX_RECORD_DIR
+    await fixture.cleanup()
+  }
 })
 
 test('a conversation saved before the worktree setting keeps its isolated worktree', async () => {
@@ -602,22 +831,67 @@ test('a conversation saved before the worktree setting keeps its isolated worktr
   const recordDir = join(fixture.root, 'codex-records')
   await mkdir(recordDir, { recursive: true })
   process.env.FAKE_CODEX_RECORD_DIR = recordDir
-  const codex = await writeExecutable({ root: fixture.root, name: 'fake-codex', source: fakeCodex })
+  const codex = await writeExecutable({
+    root: fixture.root,
+    name: 'fake-codex',
+    source: fakeCodex,
+  })
   const { execFileSync } = await import('node:child_process')
   execFileSync('git', ['init', '-q', fixture.root])
-  execFileSync('git', ['-C', fixture.root, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'initial'])
+  execFileSync('git', [
+    '-C',
+    fixture.root,
+    '-c',
+    'user.name=Test',
+    '-c',
+    'user.email=test@example.invalid',
+    'commit',
+    '--allow-empty',
+    '-qm',
+    'initial',
+  ])
   const runner = createConversationRunner({ root: fixture.root, command: codex })
   try {
-    const { conversation } = await createConversationFixture({ root: fixture.root, modelId: 'gpt-6.1-terra' })
-    const file = join(fixture.root, '.feature-manager', 'conversations', `${conversation.id}.json`)
+    const { conversation } = await createConversationFixture({
+      root: fixture.root,
+      modelId: 'gpt-6.1-terra',
+    })
+    const file = join(
+      fixture.root,
+      '.feature-manager',
+      'conversations',
+      `${conversation.id}.json`,
+    )
     const saved = await readJson(file)
     delete saved.agentWorktree
     await writeFile(file, JSON.stringify(saved), 'utf8')
-    await runner.send({ conversationId: conversation.id, message: 'Continue the previous work.' })
-    await waitFor({ check: async () => (await getAgentConversation({ root: fixture.root, id: conversation.id })).messages.some((message) => message.role === 'agent'), label: 'the reply' })
+    await runner.send({
+      conversationId: conversation.id,
+      message: 'Continue the previous work.',
+    })
+    await waitFor({
+      check: async () =>
+        (
+          await getAgentConversation({ root: fixture.root, id: conversation.id })
+        ).messages.some((message) => message.role === 'agent'),
+      label: 'the reply',
+    })
     const started = await readJson(join(recordDir, 'thread-start.json'))
-    assert.equal(started.params.cwd, join(fixture.root, '.feature-manager', 'worktrees', 'conversations', conversation.id))
-  } finally { runner.close(); delete process.env.FAKE_CODEX_RECORD_DIR; await fixture.cleanup() }
+    assert.equal(
+      started.params.cwd,
+      join(
+        fixture.root,
+        '.feature-manager',
+        'worktrees',
+        'conversations',
+        conversation.id,
+      ),
+    )
+  } finally {
+    runner.close()
+    delete process.env.FAKE_CODEX_RECORD_DIR
+    await fixture.cleanup()
+  }
 })
 
 test('resumes an existing Codex conversation in its new isolated Git worktree', async () => {
@@ -626,22 +900,63 @@ test('resumes an existing Codex conversation in its new isolated Git worktree', 
   const recordDir = join(fixture.root, 'codex-records')
   await mkdir(recordDir, { recursive: true })
   process.env.FAKE_CODEX_RECORD_DIR = recordDir
-  const codex = await writeExecutable({ root: fixture.root, name: 'fake-codex', source: fakeCodex })
+  const codex = await writeExecutable({
+    root: fixture.root,
+    name: 'fake-codex',
+    source: fakeCodex,
+  })
   const { execFileSync } = await import('node:child_process')
   execFileSync('git', ['init', '-q', fixture.root])
-  execFileSync('git', ['-C', fixture.root, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'initial'])
+  execFileSync('git', [
+    '-C',
+    fixture.root,
+    '-c',
+    'user.name=Test',
+    '-c',
+    'user.email=test@example.invalid',
+    'commit',
+    '--allow-empty',
+    '-qm',
+    'initial',
+  ])
   const runner = createConversationRunner({ root: fixture.root, command: codex })
   try {
-    const { conversation } = await createConversationFixture({ root: fixture.root, modelId: 'gpt-6.1-terra', effort: 'high' })
-    await updateAgentConversationRuntime({ root: fixture.root, id: conversation.id, patch: { threadId: 'legacy-thread' } })
-    await runner.send({ conversationId: conversation.id, message: 'Continue the previous work.' })
-    await waitFor({ check: async () => (await getAgentConversation({ root: fixture.root, id: conversation.id })).messages.some((message) => message.role === 'agent'), label: 'the resumed reply' })
+    const { conversation } = await createConversationFixture({
+      root: fixture.root,
+      modelId: 'gpt-6.1-terra',
+      effort: 'high',
+    })
+    await updateAgentConversationRuntime({
+      root: fixture.root,
+      id: conversation.id,
+      patch: { threadId: 'legacy-thread' },
+    })
+    await runner.send({
+      conversationId: conversation.id,
+      message: 'Continue the previous work.',
+    })
+    await waitFor({
+      check: async () =>
+        (
+          await getAgentConversation({ root: fixture.root, id: conversation.id })
+        ).messages.some((message) => message.role === 'agent'),
+      label: 'the resumed reply',
+    })
     const resumed = await readJson(join(recordDir, 'thread-resume.json'))
-    const worktree = join(fixture.root, '.feature-manager', 'worktrees', 'conversations', conversation.id)
+    const worktree = join(
+      fixture.root,
+      '.feature-manager',
+      'worktrees',
+      'conversations',
+      conversation.id,
+    )
     assert.equal(resumed.params.threadId, 'legacy-thread')
     assert.equal(resumed.params.cwd, worktree)
     assert.equal(await realpath(resumed.cwd), await realpath(worktree))
-    assert.equal((await getAgentConversation({ root: fixture.root, id: conversation.id })).threadId, 'legacy-thread')
+    assert.equal(
+      (await getAgentConversation({ root: fixture.root, id: conversation.id })).threadId,
+      'legacy-thread',
+    )
   } finally {
     runner.close()
     delete process.env.FAKE_CODEX_RECORD_DIR
@@ -654,18 +969,52 @@ test('resumes an existing DeepSeek session from its new Git worktree', async () 
   await writeWorkspaceSettings({ root: fixture.root, agentWorktrees: true })
   const recordPath = join(fixture.root, 'dsh-record.json')
   process.env.FAKE_DSH_RECORD = recordPath
-  const dsh = await writeExecutable({ root: fixture.root, name: 'fake-dsh', source: fakeDsh })
+  const dsh = await writeExecutable({
+    root: fixture.root,
+    name: 'fake-dsh',
+    source: fakeDsh,
+  })
   const { execFileSync } = await import('node:child_process')
   execFileSync('git', ['init', '-q', fixture.root])
-  execFileSync('git', ['-C', fixture.root, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'initial'])
+  execFileSync('git', [
+    '-C',
+    fixture.root,
+    '-c',
+    'user.name=Test',
+    '-c',
+    'user.email=test@example.invalid',
+    'commit',
+    '--allow-empty',
+    '-qm',
+    'initial',
+  ])
   const runner = createConversationRunner({ root: fixture.root, dshCommand: dsh })
   try {
     const { conversation } = await createConversationFixture({ root: fixture.root })
-    await updateAgentConversationRuntime({ root: fixture.root, id: conversation.id, patch: { dshSessionId: 'legacy-session' } })
-    await runner.send({ conversationId: conversation.id, message: 'Continue the previous work.' })
-    await waitFor({ check: async () => (await getAgentConversation({ root: fixture.root, id: conversation.id })).messages.some((message) => message.role === 'agent'), label: 'the resumed reply' })
+    await updateAgentConversationRuntime({
+      root: fixture.root,
+      id: conversation.id,
+      patch: { dshSessionId: 'legacy-session' },
+    })
+    await runner.send({
+      conversationId: conversation.id,
+      message: 'Continue the previous work.',
+    })
+    await waitFor({
+      check: async () =>
+        (
+          await getAgentConversation({ root: fixture.root, id: conversation.id })
+        ).messages.some((message) => message.role === 'agent'),
+      label: 'the resumed reply',
+    })
     const record = await readJson(recordPath)
-    const worktree = join(fixture.root, '.feature-manager', 'worktrees', 'conversations', conversation.id)
+    const worktree = join(
+      fixture.root,
+      '.feature-manager',
+      'worktrees',
+      'conversations',
+      conversation.id,
+    )
     assert.equal(await realpath(record.cwd), await realpath(worktree))
     assert.equal(record.args[record.args.indexOf('--session-id') + 1], 'legacy-session')
   } finally {

@@ -6,7 +6,8 @@ export function revokeSection(props: {
   section: FeatureSection
 }): { state: FeatureState; revoked: boolean } {
   const next = props.state.sectionApprovals.filter(
-    (approval) => approval.section !== props.section || approval.planVersion !== props.planVersion,
+    (approval) =>
+      approval.section !== props.section || approval.planVersion !== props.planVersion,
   )
   return {
     state: { ...props.state, sectionApprovals: next },

@@ -10,7 +10,10 @@ export async function listFeatures(props: {
   includeArchived?: boolean
 }): Promise<{
   features: FeatureSummaryView[]
-  invalid: { featureId: string; diagnostics: { code: string; message: string; file: string }[] }[]
+  invalid: {
+    featureId: string
+    diagnostics: { code: string; message: string; file: string }[]
+  }[]
   diagnostics: { code: string; message: string; file: string }[]
 }> {
   const discovery = await discoverFeatures({ root: props.root })
@@ -25,7 +28,10 @@ export async function listFeatures(props: {
   const summaries = await Promise.all(
     features.map(async (feature) => {
       try {
-        const bundle = await loadFeatureBundle({ root: props.root, featureId: feature.id })
+        const bundle = await loadFeatureBundle({
+          root: props.root,
+          featureId: feature.id,
+        })
         if (props.includeArchived !== true && isFeatureArchived(bundle.state)) return null
         // The list needs status, not the planned-versus-actual file comparison;
         // skipping it keeps a refresh from scanning every feature's file graph.
@@ -55,7 +61,9 @@ export async function listFeatures(props: {
   return {
     features: summaries
       .filter((summary): summary is FeatureSummaryView => summary !== null)
-      .filter((summary) => props.includeArchived === true || summary.status !== 'archived')
+      .filter(
+        (summary) => props.includeArchived === true || summary.status !== 'archived',
+      )
       .sort((left, right) => left.title.localeCompare(right.title)),
     invalid,
     diagnostics: discovery.diagnostics,

@@ -1,9 +1,6 @@
 import type { FeatureSummaryView } from '../../core/presentation/buildFeatureViews/buildFeatureViews'
 
-export function formatTable(props: {
-  headers: string[]
-  rows: string[][]
-}): string {
+export function formatTable(props: { headers: string[]; rows: string[][] }): string {
   const widths = props.headers.map((header, index) =>
     Math.max(header.length, ...props.rows.map((row) => (row[index] ?? '').length)),
   )
@@ -12,12 +9,17 @@ export function formatTable(props: {
       .map((cell, index) => cell.padEnd(widths[index] ?? cell.length))
       .join('  ')
       .trimEnd()
-  return [line(props.headers), line(widths.map((width) => '-'.repeat(width))), ...props.rows.map(line)].join(
-    '\n',
-  )
+  return [
+    line(props.headers),
+    line(widths.map((width) => '-'.repeat(width))),
+    ...props.rows.map(line),
+  ].join('\n')
 }
 
-export function formatFeatureList(props: { features: FeatureSummaryView[]; root: string }): string {
+export function formatFeatureList(props: {
+  features: FeatureSummaryView[]
+  root: string
+}): string {
   if (props.features.length === 0) {
     return `No features found under ${props.root}/features.`
   }

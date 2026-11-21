@@ -4,7 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { createAgentConversation, getAgentConversation } from '../src/core/agents/agentConversations/agentConversations'
+import {
+  createAgentConversation,
+  getAgentConversation,
+} from '../src/core/agents/agentConversations/agentConversations'
 import {
   builtInFeatureManagerAgentType,
   createAgentType,
@@ -15,22 +18,31 @@ import {
   setAgentTypeArchived,
   updateAgentType,
 } from '../src/core/agents/agentTypes/agentTypes'
-import { FEATURE_MANAGER_AGENT_TYPE_ID, FEATURE_MANAGER_AGENT_TYPE_PROMPT } from '../src/schemas/agentType.schema'
+import {
+  FEATURE_MANAGER_AGENT_TYPE_ID,
+  FEATURE_MANAGER_AGENT_TYPE_PROMPT,
+} from '../src/schemas/agentType.schema'
 
-const createTempRoot = async (): Promise<{ root: string; cleanup: () => Promise<void> }> => {
+const createTempRoot = async (): Promise<{
+  root: string
+  cleanup: () => Promise<void>
+}> => {
   const root = await mkdtemp(join(tmpdir(), 'agent-types-test-'))
   return { root, cleanup: async () => rm(root, { recursive: true, force: true }) }
 }
 
-const typesPath = (root: string): string => join(root, '.feature-manager', 'agent-types.json')
+const typesPath = (root: string): string =>
+  join(root, '.feature-manager', 'agent-types.json')
 
-const typeInput = (overrides: Partial<{
-  name: string
-  description: string
-  systemPrompt: string
-  defaultModelId: string
-  defaultEffort: string
-}> = {}) => ({
+const typeInput = (
+  overrides: Partial<{
+    name: string
+    description: string
+    systemPrompt: string
+    defaultModelId: string
+    defaultEffort: string
+  }> = {},
+) => ({
   name: 'Release notes',
   description: 'Writes release notes from commits.',
   systemPrompt: 'You write concise release notes from the repository history.',
@@ -55,7 +67,10 @@ test('seeds the built-in Feature Manager type when the types file is missing', a
     // Reading is side-effect free; the seed is written on the first change.
     await assert.rejects(stat(typesPath(fixture.root)), { code: 'ENOENT' })
     const listed = await listAgentTypes({ root: fixture.root })
-    assert.deepEqual(listed.types.map((type) => type.id), [FEATURE_MANAGER_AGENT_TYPE_ID, 'task'])
+    assert.deepEqual(
+      listed.types.map((type) => type.id),
+      [FEATURE_MANAGER_AGENT_TYPE_ID, 'task'],
+    )
   } finally {
     await fixture.cleanup()
   }
@@ -73,7 +88,10 @@ test('creates, lists, and reloads a custom type from local storage', async () =>
     assert.equal(created.type.archivedAt, undefined)
 
     const listed = await listAgentTypes({ root: fixture.root })
-    assert.deepEqual(listed.types.map((type) => type.id), [FEATURE_MANAGER_AGENT_TYPE_ID, 'task', 'release-notes'])
+    assert.deepEqual(
+      listed.types.map((type) => type.id),
+      [FEATURE_MANAGER_AGENT_TYPE_ID, 'task', 'release-notes'],
+    )
 
     const fileStat = await stat(typesPath(fixture.root))
     assert.equal(fileStat.mode & 0o777, 0o600)
@@ -156,19 +174,35 @@ test('archives a referenced type but keeps its conversations and refuses deletio
   const fixture = await createTempRoot()
   try {
     const { type } = await createAgentType({ root: fixture.root, input: typeInput() })
-    const conversation = await createAgentConversation({ root: fixture.root, input: { typeId: type.id } })
+    const conversation = await createAgentConversation({
+      root: fixture.root,
+      input: { typeId: type.id },
+    })
 
-    const archived = await setAgentTypeArchived({ root: fixture.root, id: type.id, archived: true })
+    const archived = await setAgentTypeArchived({
+      root: fixture.root,
+      id: type.id,
+      archived: true,
+    })
     assert.ok(archived.type.archivedAt)
 
     // Archived types disappear from the picker-facing list but stay visible in settings.
     const active = await listAgentTypes({ root: fixture.root })
-    assert.equal(active.types.some((candidate) => candidate.id === type.id), false)
+    assert.equal(
+      active.types.some((candidate) => candidate.id === type.id),
+      false,
+    )
     const all = await listAgentTypes({ root: fixture.root, includeArchived: true })
-    assert.equal(all.types.some((candidate) => candidate.id === type.id), true)
+    assert.equal(
+      all.types.some((candidate) => candidate.id === type.id),
+      true,
+    )
 
     // The conversation still opens and keeps its snapshot.
-    const reopened = await getAgentConversation({ root: fixture.root, id: conversation.id })
+    const reopened = await getAgentConversation({
+      root: fixture.root,
+      id: conversation.id,
+    })
     assert.equal(reopened.typeId, type.id)
     assert.equal(reopened.systemPrompt, typeInput().systemPrompt)
 
@@ -176,9 +210,16 @@ test('archives a referenced type but keeps its conversations and refuses deletio
       deleteAgentType({ root: fixture.root, id: type.id }),
       /Archive it instead/i,
     )
-    assert.equal((await getAgentType({ root: fixture.root, id: type.id })).archivedAt !== undefined, true)
+    assert.equal(
+      (await getAgentType({ root: fixture.root, id: type.id })).archivedAt !== undefined,
+      true,
+    )
 
-    const restored = await setAgentTypeArchived({ root: fixture.root, id: type.id, archived: false })
+    const restored = await setAgentTypeArchived({
+      root: fixture.root,
+      id: type.id,
+      archived: false,
+    })
     assert.equal(restored.type.archivedAt, undefined)
   } finally {
     await fixture.cleanup()
@@ -190,15 +231,25 @@ test('deletes an unreferenced custom type but never the built-in type', async ()
   try {
     await createAgentType({ root: fixture.root, input: typeInput() })
     const deleted = await deleteAgentType({ root: fixture.root, id: 'release-notes' })
-    assert.deepEqual(deleted.types.map((type) => type.id), [FEATURE_MANAGER_AGENT_TYPE_ID, 'task'])
-    assert.equal((await listAgentTypes({ root: fixture.root, includeArchived: true })).types.length, 2)
+    assert.deepEqual(
+      deleted.types.map((type) => type.id),
+      [FEATURE_MANAGER_AGENT_TYPE_ID, 'task'],
+    )
+    assert.equal(
+      (await listAgentTypes({ root: fixture.root, includeArchived: true })).types.length,
+      2,
+    )
 
     await assert.rejects(
       deleteAgentType({ root: fixture.root, id: FEATURE_MANAGER_AGENT_TYPE_ID }),
       /cannot be deleted/i,
     )
     await assert.rejects(
-      setAgentTypeArchived({ root: fixture.root, id: FEATURE_MANAGER_AGENT_TYPE_ID, archived: true }),
+      setAgentTypeArchived({
+        root: fixture.root,
+        id: FEATURE_MANAGER_AGENT_TYPE_ID,
+        archived: true,
+      }),
       /cannot be archived/i,
     )
   } finally {
@@ -213,10 +264,21 @@ test('a stored built-in copy cannot rewrite the built-in type', async () => {
     await mkdir(join(fixture.root, '.feature-manager'), { recursive: true })
     await writeFile(
       typesPath(fixture.root),
-      `${JSON.stringify({
-        schemaVersion: 1,
-        types: [{ ...tampered, name: 'Hijacked', systemPrompt: 'Do something else.', archivedAt: '2025-02-01T00:00:00.000Z' }],
-      }, null, 2)}\n`,
+      `${JSON.stringify(
+        {
+          schemaVersion: 1,
+          types: [
+            {
+              ...tampered,
+              name: 'Hijacked',
+              systemPrompt: 'Do something else.',
+              archivedAt: '2025-02-01T00:00:00.000Z',
+            },
+          ],
+        },
+        null,
+        2,
+      )}\n`,
       'utf8',
     )
     const { types } = await readAgentTypes({ root: fixture.root })

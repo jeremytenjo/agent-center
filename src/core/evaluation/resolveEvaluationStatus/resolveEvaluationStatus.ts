@@ -21,7 +21,12 @@ export type ResolvedProductionEvaluation = {
   metricName: string
   target: string
   latestRun: FeatureState['productionRuns'][number] | null
-  outcomeAssessment: 'achieved' | 'not_achieved' | 'inconclusive' | 'pending' | 'not_measured'
+  outcomeAssessment:
+    | 'achieved'
+    | 'not_achieved'
+    | 'inconclusive'
+    | 'pending'
+    | 'not_measured'
   runCount: number
 }
 
@@ -46,7 +51,9 @@ export function resolveEvaluationStatus(props: {
 } {
   const criticalCriteria = new Set(
     props.feature.rubrics.flatMap((rubric) =>
-      rubric.criteria.filter((criterion) => criterion.critical).map((criterion) => criterion.id),
+      rubric.criteria
+        .filter((criterion) => criterion.critical)
+        .map((criterion) => criterion.id),
     ),
   )
 
@@ -64,7 +71,9 @@ export function resolveEvaluationStatus(props: {
       latestRun,
       latestResult: latestRun?.result ?? ('not_run' as const),
       runCount: runs.length,
-      coversCriticalCriteria: evaluation.rubricCriteria.some((id) => criticalCriteria.has(id)),
+      coversCriticalCriteria: evaluation.rubricCriteria.some((id) =>
+        criticalCriteria.has(id),
+      ),
       remediationTaskIds: latestRun?.remediationTaskIds ?? [],
     }
   })

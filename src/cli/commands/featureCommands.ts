@@ -42,7 +42,13 @@ function requireFlag(props: { args: ParsedArgs; name: string; hint: string }): s
   return value
 }
 
-const SECTION_VALUES: FeatureSection[] = ['summary', 'flow', 'architecture', 'tasks', 'evals']
+const SECTION_VALUES: FeatureSection[] = [
+  'summary',
+  'flow',
+  'architecture',
+  'tasks',
+  'evals',
+]
 
 function resolveSections(props: { args: ParsedArgs }): FeatureSection[] {
   const requested = getStringFlags({ args: props.args, name: 'section' })
@@ -57,7 +63,9 @@ function resolveSections(props: { args: ParsedArgs }): FeatureSection[] {
   }
   if (requested.includes('all')) return [...SECTION_VALUES]
   const sections = [...new Set(requested)]
-  const unknown = sections.filter((section) => !SECTION_VALUES.includes(section as FeatureSection))
+  const unknown = sections.filter(
+    (section) => !SECTION_VALUES.includes(section as FeatureSection),
+  )
   if (unknown.length > 0) {
     throw new FeatureManagerError({
       code: ERROR_CODES.invalidArguments,
@@ -105,18 +113,27 @@ export async function runFeatureCommand(props: CommandContext): Promise<CommandR
       human: [
         `${summary.title} (${summary.id})`,
         `Status: ${summary.status}  Approval: ${
-          summary.approval.approved ? 'approved' : summary.approval.stale ? 'stale' : 'pending'
+          summary.approval.approved
+            ? 'approved'
+            : summary.approval.stale
+              ? 'stale'
+              : 'pending'
         }  Plan: ${summary.planVersion}`,
         `Tasks: ${summary.taskProgress.verified}/${summary.taskProgress.total} verified  Evaluation: ${summary.latestEvaluation.overall}`,
         '',
         section({ title: 'Problem', body: detail.feature.discovery.problem }),
         '',
-        section({ title: 'Desired outcome', body: detail.feature.discovery.desiredOutcome }),
+        section({
+          title: 'Desired outcome',
+          body: detail.feature.discovery.desiredOutcome,
+        }),
         '',
         section({
           title: 'Blockers',
           body: bulletList({
-            items: summary.blockers.map((blocker) => `${blocker.code}: ${blocker.message}`),
+            items: summary.blockers.map(
+              (blocker) => `${blocker.code}: ${blocker.message}`,
+            ),
             empty: '(none)',
           }),
         }),
@@ -207,7 +224,11 @@ export async function runFeatureCommand(props: CommandContext): Promise<CommandR
             items: detail.rubrics.map(
               (rubric) =>
                 `${rubric.rubric.id} v${rubric.rubric.version}: ${
-                  rubric.approved ? 'approved' : rubric.stale ? 'stale approval' : 'pending'
+                  rubric.approved
+                    ? 'approved'
+                    : rubric.stale
+                      ? 'stale approval'
+                      : 'pending'
                 }`,
             ),
           }),
@@ -269,7 +290,9 @@ export async function runFeatureCommand(props: CommandContext): Promise<CommandR
           state,
           planVersion: bundle.planVersion,
           approvedBy,
-          actor: getBooleanFlag({ args: props.args, name: 'agent-approved' }) ? 'agent' : 'human',
+          actor: getBooleanFlag({ args: props.args, name: 'agent-approved' })
+            ? 'agent'
+            : 'human',
           ...(note ? { note } : {}),
           acknowledgedAssumptionIds: acknowledged,
           checklist,
@@ -320,7 +343,9 @@ export async function runFeatureCommand(props: CommandContext): Promise<CommandR
             planVersion: bundle.planVersion,
             section,
             approvedBy,
-          actor: getBooleanFlag({ args: props.args, name: 'agent-approved' }) ? 'agent' : 'human',
+            actor: getBooleanFlag({ args: props.args, name: 'agent-approved' })
+              ? 'agent'
+              : 'human',
             ...(note ? { note } : {}),
           })
           next = result.state
@@ -342,22 +367,36 @@ export async function runFeatureCommand(props: CommandContext): Promise<CommandR
 
   if (action === 'archive' || action === 'unarchive') {
     const featureId = requireFeatureId({ args: props.args })
-    const by = requireFlag({ args: props.args, name: 'by', hint: 'Provide the human who owns the archive decision.' })
-    const reason = requireFlag({ args: props.args, name: 'reason', hint: 'Explain why the feature is archived or resumed.' })
-    const result = action === 'archive'
-      ? await archiveFeature({ root: props.root, featureId, by, reason })
-      : await unarchiveFeature({ root: props.root, featureId, by, reason })
+    const by = requireFlag({
+      args: props.args,
+      name: 'by',
+      hint: 'Provide the human who owns the archive decision.',
+    })
+    const reason = requireFlag({
+      args: props.args,
+      name: 'reason',
+      hint: 'Explain why the feature is archived or resumed.',
+    })
+    const result =
+      action === 'archive'
+        ? await archiveFeature({ root: props.root, featureId, by, reason })
+        : await unarchiveFeature({ root: props.root, featureId, by, reason })
     return {
       data: { featureId, status: result.status, revision: result.state.revision },
-      human: action === 'archive'
-        ? `Archived ${featureId} by ${by}. It is read-only until a human unarchives it. State revision ${result.state.revision}.`
-        : `Unarchived ${featureId} by ${by}. State revision ${result.state.revision}.`,
+      human:
+        action === 'archive'
+          ? `Archived ${featureId} by ${by}. It is read-only until a human unarchives it. State revision ${result.state.revision}.`
+          : `Unarchived ${featureId} by ${by}. State revision ${result.state.revision}.`,
     }
   }
 
   if (action === 'rename') {
     const featureId = requireFeatureId({ args: props.args })
-    const title = requireFlag({ args: props.args, name: 'title', hint: 'Provide the new feature title.' })
+    const title = requireFlag({
+      args: props.args,
+      name: 'title',
+      hint: 'Provide the new feature title.',
+    })
     const result = await renameFeature({ root: props.root, featureId, title })
     return {
       data: result,

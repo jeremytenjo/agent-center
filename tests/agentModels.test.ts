@@ -5,8 +5,33 @@ import { join } from 'node:path'
 import test from 'node:test'
 
 import { readFeatureState } from '../src/core/repositories/stateRepository/stateRepository'
-import { defaultAgentModelSettings, findAgentModel, resolveAgentModel } from '../src/lib/agentModels'
-import { clearAgentTypeDefault, createAgentModel, deleteAgentModel, importProviderModel, listAgentModelSettings, resolveDshHome, setAgentModelDefaultEffort, setAgentTypeDefault, setCommitMessageEffort, setCommitMessageModel, setDefaultAgentEffort, setDefaultAgentModel, setPlanningEffort, setPlanningModel, setProviderApiKey, setProviderDefaultAgentModel, syncAgentModelEfforts, summarizeAgentModel, updateAgentModel, updateProviderConnection } from '../src/core/agents/agentModelSettings/agentModelSettings'
+import {
+  defaultAgentModelSettings,
+  findAgentModel,
+  resolveAgentModel,
+} from '../src/lib/agentModels'
+import {
+  clearAgentTypeDefault,
+  createAgentModel,
+  deleteAgentModel,
+  importProviderModel,
+  listAgentModelSettings,
+  resolveDshHome,
+  setAgentModelDefaultEffort,
+  setAgentTypeDefault,
+  setCommitMessageEffort,
+  setCommitMessageModel,
+  setDefaultAgentEffort,
+  setDefaultAgentModel,
+  setPlanningEffort,
+  setPlanningModel,
+  setProviderApiKey,
+  setProviderDefaultAgentModel,
+  syncAgentModelEfforts,
+  summarizeAgentModel,
+  updateAgentModel,
+  updateProviderConnection,
+} from '../src/core/agents/agentModelSettings/agentModelSettings'
 import { createAgentRunner } from '../src/server/agents/agentRunner/agentRunner'
 
 import { createTempRepository } from './helpers/fixtures'
@@ -39,18 +64,40 @@ const waitFor = async (props: { check: () => Promise<boolean> }): Promise<void> 
 test('stores a model and effort default per agent type, and clamps them', async () => {
   const fixture = await createTempRepository()
   try {
-    const stored = await setAgentTypeDefault({ root: fixture.root, typeId: 'task', modelId: 'gpt-6.1-terra', effort: 'high' })
-    assert.deepEqual(stored.typeDefaults.task, { modelId: 'gpt-6.1-terra', effort: 'high' })
+    const stored = await setAgentTypeDefault({
+      root: fixture.root,
+      typeId: 'task',
+      modelId: 'gpt-6.1-terra',
+      effort: 'high',
+    })
+    assert.deepEqual(stored.typeDefaults.task, {
+      modelId: 'gpt-6.1-terra',
+      effort: 'high',
+    })
 
     // Unsupported effort falls back to the model default instead of persisting.
-    const clamped = await setAgentTypeDefault({ root: fixture.root, typeId: 'task', effort: 'extreme' })
-    const taskModel = clamped.models.find((model) => model.id === clamped.typeDefaults.task.modelId)
+    const clamped = await setAgentTypeDefault({
+      root: fixture.root,
+      typeId: 'task',
+      effort: 'extreme',
+    })
+    const taskModel = clamped.models.find(
+      (model) => model.id === clamped.typeDefaults.task.modelId,
+    )
     assert.equal(taskModel?.efforts?.includes(clamped.typeDefaults.task.effort), true)
 
     const reloaded = await listAgentModelSettings({ root: fixture.root })
     assert.deepEqual(reloaded.typeDefaults.task, clamped.typeDefaults.task)
 
-    await assert.rejects(() => setAgentTypeDefault({ root: fixture.root, typeId: 'task', modelId: 'missing-model' }), /enabled model/i)
+    await assert.rejects(
+      () =>
+        setAgentTypeDefault({
+          root: fixture.root,
+          typeId: 'task',
+          modelId: 'missing-model',
+        }),
+      /enabled model/i,
+    )
 
     const cleared = await clearAgentTypeDefault({ root: fixture.root, typeId: 'task' })
     assert.equal(cleared.typeDefaults.task, undefined)
@@ -72,7 +119,12 @@ test('a dsh home falls back into the repository when the configured home is read
     const writable = join(root, 'writable-home')
     process.env.DSH_HOME = writable
     assert.equal(resolveDshHome({ root }), writable)
-    assert.equal(await stat(writable).then((info) => info.isDirectory()).catch(() => false), true)
+    assert.equal(
+      await stat(writable)
+        .then((info) => info.isDirectory())
+        .catch(() => false),
+      true,
+    )
   } finally {
     if (previous === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = previous
@@ -81,86 +133,219 @@ test('a dsh home falls back into the repository when the configured home is read
 })
 
 test('resolves the configured agent models and falls back to the default', () => {
-  const models = defaultAgentModelSettings.models.map((model) => summarizeAgentModel({ model }))
-  const resolve = (id?: string) => resolveAgentModel({ models, defaultModelId: defaultAgentModelSettings.defaultModelId, id })
-  const luna = resolve('gpt-5.6-luna'); assert.ok(luna); assert.equal(luna.runtime, 'codex')
-  const flash = resolve('deepseek-flash'); assert.ok(flash); assert.equal(flash.runtime, 'dsh')
-  const fallback = resolve('unknown-model'); assert.ok(fallback); assert.equal(fallback.id, defaultAgentModelSettings.defaultModelId)
+  const models = defaultAgentModelSettings.models.map((model) =>
+    summarizeAgentModel({ model }),
+  )
+  const resolve = (id?: string) =>
+    resolveAgentModel({
+      models,
+      defaultModelId: defaultAgentModelSettings.defaultModelId,
+      id,
+    })
+  const luna = resolve('gpt-5.6-luna')
+  assert.ok(luna)
+  assert.equal(luna.runtime, 'codex')
+  const flash = resolve('deepseek-flash')
+  assert.ok(flash)
+  assert.equal(flash.runtime, 'dsh')
+  const fallback = resolve('unknown-model')
+  assert.ok(fallback)
+  assert.equal(fallback.id, defaultAgentModelSettings.defaultModelId)
   assert.equal(findAgentModel({ models, id: 'unknown-model' }), undefined)
 })
 
 test('stores model settings locally, keeps saved keys, and never returns them', async () => {
   const fixture = await createTempRepository()
   try {
-    const created = await createAgentModel({ root: fixture.root, input: {
-      label: 'DeepSeek Test', provider: 'deepseek', providerName: 'DeepSeek', model: 'deepseek-flash', runtime: 'dsh',
-      auth: { type: 'api-key', envKey: 'DEEPSEEK_TEST_KEY' }, apiKey: 'sk-test', enabled: true,
-    } })
+    const created = await createAgentModel({
+      root: fixture.root,
+      input: {
+        label: 'DeepSeek Test',
+        provider: 'deepseek',
+        providerName: 'DeepSeek',
+        model: 'deepseek-flash',
+        runtime: 'dsh',
+        auth: { type: 'api-key', envKey: 'DEEPSEEK_TEST_KEY' },
+        apiKey: 'sk-test',
+        enabled: true,
+      },
+    })
     const model = created.models.find((candidate) => candidate.label === 'DeepSeek Test')
     assert.ok(model)
     assert.equal(model.hasApiKey, true)
     assert.equal('apiKey' in model, false)
-    const file = JSON.parse(await readFile(join(fixture.root, '.feature-manager', 'agent-models.json'), 'utf8')) as { models: { id: string; apiKey: string | null }[] }
-    assert.equal(file.models.find((candidate) => candidate.id === model.id)?.apiKey, 'sk-test')
-    assert.equal((await stat(join(fixture.root, '.feature-manager', 'agent-models.json'))).mode & 0o777, 0o600)
-    const updated = await updateAgentModel({ root: fixture.root, id: model.id, input: {
-      label: 'DeepSeek Test', provider: 'deepseek', providerName: 'DeepSeek', model: 'deepseek-flash', runtime: 'dsh',
-      auth: { type: 'api-key', envKey: 'DEEPSEEK_TEST_KEY' }, enabled: true,
-    } })
-    assert.equal(updated.models.find((candidate) => candidate.id === model.id)?.hasApiKey, true)
-    const cleared = await updateAgentModel({ root: fixture.root, id: model.id, input: {
-      label: 'DeepSeek Test', provider: 'deepseek', providerName: 'DeepSeek', model: 'deepseek-flash', runtime: 'dsh',
-      auth: { type: 'api-key', envKey: 'DEEPSEEK_TEST_KEY' }, clearApiKey: true, enabled: true,
-    } })
-    assert.equal(cleared.models.find((candidate) => candidate.id === model.id)?.hasApiKey, false)
+    const file = JSON.parse(
+      await readFile(join(fixture.root, '.feature-manager', 'agent-models.json'), 'utf8'),
+    ) as { models: { id: string; apiKey: string | null }[] }
+    assert.equal(
+      file.models.find((candidate) => candidate.id === model.id)?.apiKey,
+      'sk-test',
+    )
+    assert.equal(
+      (await stat(join(fixture.root, '.feature-manager', 'agent-models.json'))).mode &
+        0o777,
+      0o600,
+    )
+    const updated = await updateAgentModel({
+      root: fixture.root,
+      id: model.id,
+      input: {
+        label: 'DeepSeek Test',
+        provider: 'deepseek',
+        providerName: 'DeepSeek',
+        model: 'deepseek-flash',
+        runtime: 'dsh',
+        auth: { type: 'api-key', envKey: 'DEEPSEEK_TEST_KEY' },
+        enabled: true,
+      },
+    })
+    assert.equal(
+      updated.models.find((candidate) => candidate.id === model.id)?.hasApiKey,
+      true,
+    )
+    const cleared = await updateAgentModel({
+      root: fixture.root,
+      id: model.id,
+      input: {
+        label: 'DeepSeek Test',
+        provider: 'deepseek',
+        providerName: 'DeepSeek',
+        model: 'deepseek-flash',
+        runtime: 'dsh',
+        auth: { type: 'api-key', envKey: 'DEEPSEEK_TEST_KEY' },
+        clearApiKey: true,
+        enabled: true,
+      },
+    })
+    assert.equal(
+      cleared.models.find((candidate) => candidate.id === model.id)?.hasApiKey,
+      false,
+    )
     const defaults = await setDefaultAgentModel({ root: fixture.root, id: model.id })
     assert.equal(defaults.defaultModelId, model.id)
     const deleted = await deleteAgentModel({ root: fixture.root, id: model.id })
-    assert.equal(deleted.models.some((candidate) => candidate.id === model.id), false)
+    assert.equal(
+      deleted.models.some((candidate) => candidate.id === model.id),
+      false,
+    )
     const listed = await listAgentModelSettings({ root: fixture.root })
     assert.equal(listed.models.length, 3)
-  } finally { await fixture.cleanup() }
+  } finally {
+    await fixture.cleanup()
+  }
 })
 
 test('saves a provider API key for all of its API-key models without exposing it', async () => {
   const fixture = await createTempRepository()
   try {
-    const saved = await setProviderApiKey({ root: fixture.root, providerName: 'DeepSeek', apiKey: 'sk-deepseek-test' })
+    const saved = await setProviderApiKey({
+      root: fixture.root,
+      providerName: 'DeepSeek',
+      apiKey: 'sk-deepseek-test',
+    })
     const flash = saved.models.find((model) => model.id === 'deepseek-flash')
     assert.ok(flash)
     assert.equal(flash.hasApiKey, true)
     assert.equal(JSON.stringify(saved).includes('sk-deepseek-test'), false)
-    const raw = await readFile(join(fixture.root, '.feature-manager/agent-models.json'), 'utf8')
+    const raw = await readFile(
+      join(fixture.root, '.feature-manager/agent-models.json'),
+      'utf8',
+    )
     assert.match(raw, /sk-deepseek-test/)
-  } finally { await fixture.cleanup() }
+  } finally {
+    await fixture.cleanup()
+  }
 })
 
 test('updates provider connection across its models without changing model identities', async () => {
   const fixture = await createTempRepository()
   try {
-    await createAgentModel({ root: fixture.root, input: { id: 'deepseek-second', label: 'Second', provider: 'deepseek', providerName: 'DeepSeek', model: 'second-model', runtime: 'dsh', auth: { type: 'api-key', envKey: 'DEEPSEEK_API_KEY' }, apiKey: 'old-key', enabled: true } })
-    const updated = await updateProviderConnection({ root: fixture.root, providerName: 'DeepSeek', runtime: 'dsh', auth: { type: 'api-key', envKey: 'NEW_KEY' }, command: '/path/to/dsh', apiKey: 'new-key' })
+    await createAgentModel({
+      root: fixture.root,
+      input: {
+        id: 'deepseek-second',
+        label: 'Second',
+        provider: 'deepseek',
+        providerName: 'DeepSeek',
+        model: 'second-model',
+        runtime: 'dsh',
+        auth: { type: 'api-key', envKey: 'DEEPSEEK_API_KEY' },
+        apiKey: 'old-key',
+        enabled: true,
+      },
+    })
+    const updated = await updateProviderConnection({
+      root: fixture.root,
+      providerName: 'DeepSeek',
+      runtime: 'dsh',
+      auth: { type: 'api-key', envKey: 'NEW_KEY' },
+      command: '/path/to/dsh',
+      apiKey: 'new-key',
+    })
     const models = updated.models.filter((model) => model.providerName === 'DeepSeek')
     assert.equal(models.length, 2)
-    assert.deepEqual(models.map((model) => model.model), ['deepseek-flash', 'second-model'])
-    assert.ok(models.every((model) => model.auth.type === 'api-key' && model.auth.envKey === 'NEW_KEY' && model.command === '/path/to/dsh'))
+    assert.deepEqual(
+      models.map((model) => model.model),
+      ['deepseek-flash', 'second-model'],
+    )
+    assert.ok(
+      models.every(
+        (model) =>
+          model.auth.type === 'api-key' &&
+          model.auth.envKey === 'NEW_KEY' &&
+          model.command === '/path/to/dsh',
+      ),
+    )
     assert.doesNotMatch(JSON.stringify(updated), /new-key/)
-    const stored = JSON.parse(await readFile(join(fixture.root, '.feature-manager/agent-models.json'), 'utf8')) as { models: { providerName: string; apiKey: string | null }[] }
-    assert.ok(stored.models.filter((model) => model.providerName === 'DeepSeek').every((model) => model.apiKey === 'new-key'))
-    await updateProviderConnection({ root: fixture.root, providerName: 'DeepSeek', runtime: 'dsh', auth: { type: 'api-key', envKey: 'NEW_KEY' }, command: null, clearApiKey: true })
-    const cleared = JSON.parse(await readFile(join(fixture.root, '.feature-manager/agent-models.json'), 'utf8')) as { models: { providerName: string; apiKey: string | null }[] }
-    assert.ok(cleared.models.filter((model) => model.providerName === 'DeepSeek').every((model) => model.apiKey === null))
-  } finally { await fixture.cleanup() }
+    const stored = JSON.parse(
+      await readFile(join(fixture.root, '.feature-manager/agent-models.json'), 'utf8'),
+    ) as { models: { providerName: string; apiKey: string | null }[] }
+    assert.ok(
+      stored.models
+        .filter((model) => model.providerName === 'DeepSeek')
+        .every((model) => model.apiKey === 'new-key'),
+    )
+    await updateProviderConnection({
+      root: fixture.root,
+      providerName: 'DeepSeek',
+      runtime: 'dsh',
+      auth: { type: 'api-key', envKey: 'NEW_KEY' },
+      command: null,
+      clearApiKey: true,
+    })
+    const cleared = JSON.parse(
+      await readFile(join(fixture.root, '.feature-manager/agent-models.json'), 'utf8'),
+    ) as { models: { providerName: string; apiKey: string | null }[] }
+    assert.ok(
+      cleared.models
+        .filter((model) => model.providerName === 'DeepSeek')
+        .every((model) => model.apiKey === null),
+    )
+  } finally {
+    await fixture.cleanup()
+  }
 })
 
 test('sets a model default effort', async () => {
   const fixture = await createTempRepository()
   try {
-    const view = await setAgentModelDefaultEffort({ root: fixture.root, id: 'gpt-6.1-terra', effort: 'high' })
-    assert.equal(view.models.find((model) => model.id === 'gpt-6.1-terra')?.defaultEffort, 'high')
+    const view = await setAgentModelDefaultEffort({
+      root: fixture.root,
+      id: 'gpt-6.1-terra',
+      effort: 'high',
+    })
+    assert.equal(
+      view.models.find((model) => model.id === 'gpt-6.1-terra')?.defaultEffort,
+      'high',
+    )
     const listed = await listAgentModelSettings({ root: fixture.root })
-    assert.equal(listed.models.find((model) => model.id === 'gpt-6.1-terra')?.defaultEffort, 'high')
-  } finally { await fixture.cleanup() }
+    assert.equal(
+      listed.models.find((model) => model.id === 'gpt-6.1-terra')?.defaultEffort,
+      'high',
+    )
+  } finally {
+    await fixture.cleanup()
+  }
 })
 
 test('sets the commit message effort', async () => {
@@ -170,7 +355,9 @@ test('sets the commit message effort', async () => {
     assert.equal(view.commitMessageEffort, 'high')
     const listed = await listAgentModelSettings({ root: fixture.root })
     assert.equal(listed.commitMessageEffort, 'high')
-  } finally { await fixture.cleanup() }
+  } finally {
+    await fixture.cleanup()
+  }
 })
 
 test('sets the commit message model', async () => {
@@ -180,17 +367,26 @@ test('sets the commit message model', async () => {
     assert.equal(view.commitMessageModelId, 'gpt-5.6-luna')
     const listed = await listAgentModelSettings({ root: fixture.root })
     assert.equal(listed.commitMessageModelId, 'gpt-5.6-luna')
-  } finally { await fixture.cleanup() }
+  } finally {
+    await fixture.cleanup()
+  }
 })
 
 test('syncs provider effort levels onto configured models', async () => {
   const fixture = await createTempRepository()
   try {
-    const view = await syncAgentModelEfforts({ root: fixture.root, models: [{ id: 'gpt-6.1-terra', efforts: ['low', 'high', 'xhigh'], defaultEffort: 'high' }] })
+    const view = await syncAgentModelEfforts({
+      root: fixture.root,
+      models: [
+        { id: 'gpt-6.1-terra', efforts: ['low', 'high', 'xhigh'], defaultEffort: 'high' },
+      ],
+    })
     const model = view.models.find((candidate) => candidate.id === 'gpt-6.1-terra')
     assert.deepEqual(model?.efforts, ['low', 'high', 'xhigh'])
     assert.equal(model?.defaultEffort, 'high')
-  } finally { await fixture.cleanup() }
+  } finally {
+    await fixture.cleanup()
+  }
 })
 
 test('sets a global default effort', async () => {
@@ -200,7 +396,9 @@ test('sets a global default effort', async () => {
     assert.equal(view.defaultEffort, 'high')
     const listed = await listAgentModelSettings({ root: fixture.root })
     assert.equal(listed.defaultEffort, 'high')
-  } finally { await fixture.cleanup() }
+  } finally {
+    await fixture.cleanup()
+  }
 })
 
 test('sets a default model for each provider and repairs it when a model is hidden', async () => {
@@ -209,29 +407,65 @@ test('sets a default model for each provider and repairs it when a model is hidd
     const initial = await listAgentModelSettings({ root: fixture.root })
     assert.equal(initial.providerDefaults.OpenAI, 'gpt-6.1-terra')
     assert.equal(initial.providerDefaults.DeepSeek, 'deepseek-flash')
-    const changed = await setProviderDefaultAgentModel({ root: fixture.root, id: 'gpt-5.6-luna' })
+    const changed = await setProviderDefaultAgentModel({
+      root: fixture.root,
+      id: 'gpt-5.6-luna',
+    })
     assert.equal(changed.providerDefaults.OpenAI, 'gpt-5.6-luna')
     const luna = changed.models.find((model) => model.id === 'gpt-5.6-luna')
     assert.ok(luna)
-    const hidden = await updateAgentModel({ root: fixture.root, id: 'gpt-5.6-luna', input: {
-      label: luna.label, description: luna.description, provider: luna.provider, providerName: luna.providerName, model: luna.model,
-      runtime: luna.runtime, auth: luna.auth, command: luna.command, enabled: false,
-    } })
-    assert.equal(hidden.models.find((model) => model.id === 'gpt-5.6-luna')?.enabled, false)
+    const hidden = await updateAgentModel({
+      root: fixture.root,
+      id: 'gpt-5.6-luna',
+      input: {
+        label: luna.label,
+        description: luna.description,
+        provider: luna.provider,
+        providerName: luna.providerName,
+        model: luna.model,
+        runtime: luna.runtime,
+        auth: luna.auth,
+        command: luna.command,
+        enabled: false,
+      },
+    })
+    assert.equal(
+      hidden.models.find((model) => model.id === 'gpt-5.6-luna')?.enabled,
+      false,
+    )
     assert.equal(hidden.providerDefaults.OpenAI, 'gpt-6.1-terra')
     assert.equal(hidden.providerDefaults.DeepSeek, 'deepseek-flash')
-    const file = JSON.parse(await readFile(join(fixture.root, '.feature-manager', 'agent-models.json'), 'utf8')) as { providerDefaults: Record<string, string> }
-    assert.deepEqual(file.providerDefaults, { OpenAI: 'gpt-6.1-terra', DeepSeek: 'deepseek-flash' })
-    const restored = await setProviderDefaultAgentModel({ root: fixture.root, id: 'gpt-5.6-luna' })
+    const file = JSON.parse(
+      await readFile(join(fixture.root, '.feature-manager', 'agent-models.json'), 'utf8'),
+    ) as { providerDefaults: Record<string, string> }
+    assert.deepEqual(file.providerDefaults, {
+      OpenAI: 'gpt-6.1-terra',
+      DeepSeek: 'deepseek-flash',
+    })
+    const restored = await setProviderDefaultAgentModel({
+      root: fixture.root,
+      id: 'gpt-5.6-luna',
+    })
     assert.equal(restored.providerDefaults.OpenAI, 'gpt-5.6-luna')
-    assert.equal(restored.models.find((model) => model.id === 'gpt-5.6-luna')?.enabled, true)
-  } finally { await fixture.cleanup() }
+    assert.equal(
+      restored.models.find((model) => model.id === 'gpt-5.6-luna')?.enabled,
+      true,
+    )
+  } finally {
+    await fixture.cleanup()
+  }
 })
 
 test('imports an offered provider model using the provider configuration', async () => {
   const fixture = await createTempRepository()
   try {
-    const added = await importProviderModel({ root: fixture.root, providerName: 'OpenAI', modelId: 'gpt-6.1-sol', label: 'GPT-6.1-Sol', description: 'Latest workhorse model.' })
+    const added = await importProviderModel({
+      root: fixture.root,
+      providerName: 'OpenAI',
+      modelId: 'gpt-6.1-sol',
+      label: 'GPT-6.1-Sol',
+      description: 'Latest workhorse model.',
+    })
     const model = added.models.find((candidate) => candidate.model === 'gpt-6.1-sol')
     assert.ok(model)
     assert.equal(model.providerName, 'OpenAI')
@@ -239,12 +473,20 @@ test('imports an offered provider model using the provider configuration', async
     assert.equal(model.auth.type, 'cli')
     assert.equal(model.enabled, true)
     assert.equal(added.providerDefaults.OpenAI, 'gpt-6.1-terra')
-    const defaulted = await importProviderModel({ root: fixture.root, providerName: 'OpenAI', modelId: 'gpt-6-astra', label: 'GPT-6-Astra', makeDefault: true })
+    const defaulted = await importProviderModel({
+      root: fixture.root,
+      providerName: 'OpenAI',
+      modelId: 'gpt-6-astra',
+      label: 'GPT-6-Astra',
+      makeDefault: true,
+    })
     const astra = defaulted.models.find((candidate) => candidate.model === 'gpt-6-astra')
     assert.ok(astra)
     assert.equal(astra.enabled, true)
     assert.equal(defaulted.providerDefaults.OpenAI, astra.id)
-  } finally { await fixture.cleanup() }
+  } finally {
+    await fixture.cleanup()
+  }
 })
 
 test('routes DeepSeek messages through the harness and persists the conversation', async () => {
@@ -262,28 +504,73 @@ test('routes DeepSeek messages through the harness and persists the conversation
   delete process.env.DEEPSEEK_API_KEY
   const runner = createAgentRunner({ root: fixture.root, dshCommand: executable })
   try {
-    await assert.rejects(runner.sendFeature({ featureId: fixture.featureId, message: 'Hi', model: 'deepseek-flash' }), /DEEPSEEK_API_KEY/)
+    await assert.rejects(
+      runner.sendFeature({
+        featureId: fixture.featureId,
+        message: 'Hi',
+        model: 'deepseek-flash',
+      }),
+      /DEEPSEEK_API_KEY/,
+    )
     process.env.DEEPSEEK_API_KEY = 'test-key'
-    await runner.sendFeature({ featureId: fixture.featureId, message: 'Hi', attachments: [{ name: 'notes.txt', data: Buffer.from('DeepSeek notes').toString('base64') }], model: 'deepseek-flash' })
-    await waitFor({ check: async () => {
-      const conversation = await runner.inspectFeature({ featureId: fixture.featureId })
-      return !conversation.busy && Boolean(conversation.history?.turns?.some((turn: { items: { type: string; text?: string }[] }) => turn.items.some((item: { type: string; text?: string }) => item.type === 'agentMessage' && item.text === 'DeepSeek says hi')))
-    } })
+    await runner.sendFeature({
+      featureId: fixture.featureId,
+      message: 'Hi',
+      attachments: [
+        { name: 'notes.txt', data: Buffer.from('DeepSeek notes').toString('base64') },
+      ],
+      model: 'deepseek-flash',
+    })
+    await waitFor({
+      check: async () => {
+        const conversation = await runner.inspectFeature({ featureId: fixture.featureId })
+        return (
+          !conversation.busy &&
+          Boolean(
+            conversation.history?.turns?.some(
+              (turn: { items: { type: string; text?: string }[] }) =>
+                turn.items.some(
+                  (item: { type: string; text?: string }) =>
+                    item.type === 'agentMessage' && item.text === 'DeepSeek says hi',
+                ),
+            ),
+          )
+        )
+      },
+    })
     const conversation = await runner.inspectFeature({ featureId: fixture.featureId })
     assert.equal(conversation.model, 'deepseek-flash')
-    const state = await readFeatureState({ featureId: fixture.featureId, stateFile: fixture.stateFile })
+    const state = await readFeatureState({
+      featureId: fixture.featureId,
+      stateFile: fixture.stateFile,
+    })
     assert.equal(state.state.featureAgentModel, 'deepseek-flash')
     assert.equal(state.state.featureAgentDshSessionId, 'session-test')
     assert.equal(state.state.featureAgentMessages?.length, 2)
     assert.equal(state.state.featureAgentMessages?.[1].role, 'agent')
-    const attachmentPath = (await readFile(inputFile, 'utf8')).split('Attached file notes.txt: ')[1]?.trim()
+    const attachmentPath = (await readFile(inputFile, 'utf8'))
+      .split('Attached file notes.txt: ')[1]
+      ?.trim()
     assert.ok(attachmentPath)
     assert.equal(await readFile(attachmentPath, 'utf8'), 'DeepSeek notes')
-    await runner.sendFeature({ featureId: fixture.featureId, message: 'Continue', model: 'deepseek-flash' })
-    await waitFor({ check: async () => {
-      const next = await runner.inspectFeature({ featureId: fixture.featureId })
-      return !next.busy && (next.history?.turns?.flatMap((turn: { items: { type: string; text?: string }[] }) => turn.items).filter((item: { type: string; text?: string }) => item.type === 'agentMessage').length ?? 0) >= 2
-    } })
+    await runner.sendFeature({
+      featureId: fixture.featureId,
+      message: 'Continue',
+      model: 'deepseek-flash',
+    })
+    await waitFor({
+      check: async () => {
+        const next = await runner.inspectFeature({ featureId: fixture.featureId })
+        return (
+          !next.busy &&
+          (next.history?.turns
+            ?.flatMap((turn: { items: { type: string; text?: string }[] }) => turn.items)
+            .filter(
+              (item: { type: string; text?: string }) => item.type === 'agentMessage',
+            ).length ?? 0) >= 2
+        )
+      },
+    })
     const args = JSON.parse(await readFile(argsFile, 'utf8')) as string[]
     assert.ok(args.includes('--session-id'))
     assert.ok(args.includes('session-test'))
@@ -302,20 +589,38 @@ test('routes DeepSeek messages through the harness and persists the conversation
 test('reports a DeepSeek turn that finishes without a response', async () => {
   const fixture = await createTempRepository()
   const executable = join(fixture.root, 'fake-empty-dsh')
-  await writeFile(executable, `#!/usr/bin/env node
+  await writeFile(
+    executable,
+    `#!/usr/bin/env node
 process.stdin.resume()
 process.stdin.on('end', () => console.log(JSON.stringify({ type: 'final', reason: { kind: 'completed' }, text: '' })))
-`)
+`,
+  )
   await chmod(executable, 0o755)
   const previousKey = process.env.DEEPSEEK_API_KEY
   process.env.DEEPSEEK_API_KEY = 'test-key'
   const runner = createAgentRunner({ root: fixture.root, dshCommand: executable })
   try {
-    await runner.sendFeature({ featureId: fixture.featureId, message: 'Approve', model: 'deepseek-flash' })
-    await waitFor({ check: async () => {
-      const conversation = await runner.inspectFeature({ featureId: fixture.featureId })
-      return Boolean(conversation.history?.turns?.some((turn: { items: { type: string; text?: string }[] }) => turn.items.some((item) => item.type === 'errorMessage' && item.text?.includes('finished without a response'))))
-    } })
+    await runner.sendFeature({
+      featureId: fixture.featureId,
+      message: 'Approve',
+      model: 'deepseek-flash',
+    })
+    await waitFor({
+      check: async () => {
+        const conversation = await runner.inspectFeature({ featureId: fixture.featureId })
+        return Boolean(
+          conversation.history?.turns?.some(
+            (turn: { items: { type: string; text?: string }[] }) =>
+              turn.items.some(
+                (item) =>
+                  item.type === 'errorMessage' &&
+                  item.text?.includes('finished without a response'),
+              ),
+          ),
+        )
+      },
+    })
   } finally {
     runner.close()
     if (previousKey === undefined) delete process.env.DEEPSEEK_API_KEY
@@ -328,7 +633,9 @@ test('retries a closed DeepSeek session with the conversation transcript', async
   const fixture = await createTempRepository()
   const executable = join(fixture.root, 'fake-closed-dsh')
   const inputFile = join(fixture.root, 'retry-input.txt')
-  await writeFile(executable, `#!/usr/bin/env node
+  await writeFile(
+    executable,
+    `#!/usr/bin/env node
 const fs = require('node:fs')
 let input = ''
 process.stdin.on('data', chunk => input += chunk)
@@ -341,21 +648,55 @@ process.stdin.on('end', () => {
     console.log(JSON.stringify({ type: 'session', sessionId: 'fresh-session' }))
     console.log(JSON.stringify({ type: 'final', reason: { kind: 'completed' }, text: 'Recovered' }))
   }
-})`)
+})`,
+  )
   await chmod(executable, 0o755)
   const previousKey = process.env.DEEPSEEK_API_KEY
   process.env.DEEPSEEK_API_KEY = 'test-key'
   const runner = createAgentRunner({ root: fixture.root, dshCommand: executable })
   try {
-    await runner.sendFeature({ featureId: fixture.featureId, message: 'First', model: 'deepseek-flash' })
-    await waitFor({ check: async () => (await readFeatureState({ featureId: fixture.featureId, stateFile: fixture.stateFile })).state.featureAgentMessages?.some((message) => message.text === 'Recovered') ?? false })
-    await runner.sendFeature({ featureId: fixture.featureId, message: 'Continue', model: 'deepseek-flash' })
-    await waitFor({ check: async () => (await readFeatureState({ featureId: fixture.featureId, stateFile: fixture.stateFile })).state.featureAgentMessages?.filter((message) => message.text === 'Recovered').length === 2 })
+    await runner.sendFeature({
+      featureId: fixture.featureId,
+      message: 'First',
+      model: 'deepseek-flash',
+    })
+    await waitFor({
+      check: async () =>
+        (
+          await readFeatureState({
+            featureId: fixture.featureId,
+            stateFile: fixture.stateFile,
+          })
+        ).state.featureAgentMessages?.some((message) => message.text === 'Recovered') ??
+        false,
+    })
+    await runner.sendFeature({
+      featureId: fixture.featureId,
+      message: 'Continue',
+      model: 'deepseek-flash',
+    })
+    await waitFor({
+      check: async () =>
+        (
+          await readFeatureState({
+            featureId: fixture.featureId,
+            stateFile: fixture.stateFile,
+          })
+        ).state.featureAgentMessages?.filter((message) => message.text === 'Recovered')
+          .length === 2,
+    })
     const input = await readFile(inputFile, 'utf8')
     assert.match(input, /First/)
     assert.match(input, /Continue/)
-    const state = await readFeatureState({ featureId: fixture.featureId, stateFile: fixture.stateFile })
-    assert.equal(state.state.featureAgentMessages?.filter((message) => message.text === 'Continue').length, 1)
+    const state = await readFeatureState({
+      featureId: fixture.featureId,
+      stateFile: fixture.stateFile,
+    })
+    assert.equal(
+      state.state.featureAgentMessages?.filter((message) => message.text === 'Continue')
+        .length,
+      1,
+    )
     assert.equal(state.state.featureAgentDshSessionId, 'fresh-session')
   } finally {
     runner.close()
@@ -375,22 +716,38 @@ test('passes a saved API key from model settings to the harness', async () => {
   process.env.FAKE_DSH_ENV = envFile
   const runner = createAgentRunner({ root: fixture.root, dshCommand: executable })
   try {
-    await createAgentModel({ root: fixture.root, input: {
-      id: 'keyed-dsh',
-      label: 'Keyed DSH',
-      provider: 'deepseek',
-      providerName: 'DeepSeek',
-      model: 'deepseek-flash',
-      runtime: 'dsh',
-      auth: { type: 'api-key', envKey: 'FAKE_DSH_KEY' },
-      apiKey: 'sk-from-config',
-      enabled: true,
-    } })
-    await runner.sendFeature({ featureId: fixture.featureId, message: 'Use the configured key', model: 'keyed-dsh' })
-    await waitFor({ check: async () => {
-      const conversation = await runner.inspectFeature({ featureId: fixture.featureId })
-      return !conversation.busy && Boolean(conversation.history?.turns?.some((turn: { items: { type: string }[] }) => turn.items.some((item: { type: string }) => item.type === 'agentMessage')))
-    } })
+    await createAgentModel({
+      root: fixture.root,
+      input: {
+        id: 'keyed-dsh',
+        label: 'Keyed DSH',
+        provider: 'deepseek',
+        providerName: 'DeepSeek',
+        model: 'deepseek-flash',
+        runtime: 'dsh',
+        auth: { type: 'api-key', envKey: 'FAKE_DSH_KEY' },
+        apiKey: 'sk-from-config',
+        enabled: true,
+      },
+    })
+    await runner.sendFeature({
+      featureId: fixture.featureId,
+      message: 'Use the configured key',
+      model: 'keyed-dsh',
+    })
+    await waitFor({
+      check: async () => {
+        const conversation = await runner.inspectFeature({ featureId: fixture.featureId })
+        return (
+          !conversation.busy &&
+          Boolean(
+            conversation.history?.turns?.some((turn: { items: { type: string }[] }) =>
+              turn.items.some((item: { type: string }) => item.type === 'agentMessage'),
+            ),
+          )
+        )
+      },
+    })
     assert.equal(await readFile(envFile, 'utf8'), 'sk-from-config')
   } finally {
     runner.close()

@@ -17,7 +17,10 @@ import {
   recordProductionRun,
 } from '../../core/evaluation/recordEvaluation/recordEvaluation'
 import { promoteEvaluationRun } from '../../core/evaluation/promoteEvaluationRun/promoteEvaluationRun'
-import { evaluationRecordInputSchema, productionRecordInputSchema } from '../../cli/commands/qualityInput.schema'
+import {
+  evaluationRecordInputSchema,
+  productionRecordInputSchema,
+} from '../../cli/commands/qualityInput.schema'
 
 import { safeTool } from './helpers'
 import { resolveTaskBundleForTool } from './taskBundle'
@@ -27,7 +30,11 @@ const taskRef = {
   featureId: z.string().optional(),
 }
 
-export function registerMutationTools(props: { server: McpServer; root: string; worktreeRoot?: string }): void {
+export function registerMutationTools(props: {
+  server: McpServer
+  root: string
+  worktreeRoot?: string
+}): void {
   props.server.registerTool(
     'task_claim',
     {
@@ -175,7 +182,8 @@ export function registerMutationTools(props: { server: McpServer; root: string; 
     'task_block',
     {
       title: 'Block task',
-      description: 'Record a blocker and reason on a task. Blocked tasks are not ready for claiming.',
+      description:
+        'Record a blocker and reason on a task. Blocked tasks are not ready for claiming.',
       inputSchema: {
         ...taskRef,
         agent: z.string(),
@@ -218,7 +226,8 @@ export function registerMutationTools(props: { server: McpServer; root: string; 
     'task_unblock',
     {
       title: 'Unblock task',
-      description: 'Remove a blocker and return the task to todo. It must be claimed again.',
+      description:
+        'Remove a blocker and return the task to todo. It must be claimed again.',
       inputSchema: {
         ...taskRef,
         agent: z.string(),
@@ -452,7 +461,10 @@ export function registerMutationTools(props: { server: McpServer; root: string; 
     async (args) =>
       safeTool({
         run: async () => {
-          const bundle = await loadFeatureBundle({ root: props.root, featureId: args.featureId })
+          const bundle = await loadFeatureBundle({
+            root: props.root,
+            featureId: args.featureId,
+          })
           const result = await promoteEvaluationRun({
             feature: bundle.feature,
             stateFile: bundle.stateFile,

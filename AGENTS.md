@@ -69,6 +69,7 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center; Feature Ma
 - Feature conversations and custom agent conversations share one sidebar conversation list (`D-06`): feature rows open their agents, agent rows open their chat, and the New conversation action belongs to the list header. Do not reintroduce a separate Agent conversations section.
 
 ## UI
+
 - Use Tailwind CSS v4 utilities and the shadcn/ui components in `src/components/ui/`. Do not add a second styling system or hand-written CSS for component visuals.
 - Use semantic tokens (`bg-background`, `text-muted-foreground`, `bg-success/15`) instead of raw colors.
 - Compose shadcn primitives (`Button`, `Card`, `Badge`, `Table`, `Tabs`, `Field`, `Select`, `Alert`, `Empty`) instead of recreating their markup.
