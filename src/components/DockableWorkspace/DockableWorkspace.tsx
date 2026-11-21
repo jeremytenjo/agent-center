@@ -5,6 +5,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   type ReactNode,
 } from 'react'
 import {
@@ -39,9 +40,18 @@ export type DockableWorkspaceProps = {
 const PanelContext = createContext<Record<string, DockableWorkspacePanel>>({})
 function DockableWorkspacePanelContent(props: IDockviewPanelProps) {
   const panels = useContext(PanelContext)
+  const [visible, setVisible] = useState(props.api.isVisible)
+  useEffect(() => {
+    setVisible(props.api.isVisible)
+    const subscription = props.api.onDidVisibilityChange((event) =>
+      setVisible(event.isVisible),
+    )
+    return () => subscription.dispose()
+  }, [props.api])
   return (
     <div
       data-id='DockableWorkspacePanelContent'
+      hidden={!visible}
       className='@container h-full min-h-0 min-w-0 overflow-auto'
     >
       {panels[props.api.id]?.content}
