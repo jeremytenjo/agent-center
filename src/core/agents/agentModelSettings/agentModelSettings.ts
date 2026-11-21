@@ -1,0 +1,572 @@
+import { createHash } from 'node:crypto'
+import { accessSync, constants, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { delimiter, join } from 'node:path'
+
+import { agentModelShortName, defaultAgentModelSettings, knownModelEfforts } from '../../../lib/agentModels'
+import {
+  agentModelConfigSchema,
+  agentModelInputSchema,
+  agentModelSettingsSchema,
+  type AgentModelConfig,
+  type AgentModelSettings,
+  type AgentModelSettingsView,
+  type AgentModelSummary,
+} from '../../../schemas/agentModel.schema'
+
+export type AgentModelConnection = {
+  command: string
+  env: NodeJS.ProcessEnv
+  signature: string
+}
+
+const configDirectory = (props: { root: string }): string => join(props.root, '.feature-manager')
+const configFile = (props: { root: string }): string => join(configDirectory(props), 'agent-models.json')
+
+export function resolveCodexCommand(props: { override?: string | null } = {}): string {
+  if (props.override) return props.override
+  if (process.env.FM_CODEX_COMMAND) return process.env.FM_CODEX_COMMAND
+  if (process.platform === 'darwin') {
+    const codexHome = process.env.CODEX_HOME ?? join(homedir(), '.codex')
+    const bundled = join(codexHome, 'plugins', '.plugin-appserver', 'codex-cli', 'CodexCLI.app', 'Contents', 'MacOS', 'codex')
+    if (existsSync(bundled)) return bundled
+  }
+  return 'codex'
+}
+
+export function resolveDshCommand(props: { override?: string | null } = {}): string {
+  if (props.override) return props.override
+  if (process.env.FM_DSH_COMMAND) return process.env.FM_DSH_COMMAND
+  const bundled = '/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh'
+  if (process.platform === 'darwin' && existsSync(bundled)) return bundled
+  return 'dsh'
+}
+
+let dshHomeProbe: { configured: string; writable: boolean } | null = null
+
+const canWriteDirectory = (directory: string): boolean => {
+  try {
+    mkdirSync(directory, { recursive: true })
+    const probe = join(directory, `.agent-center-probe-${process.pid}`)
+    writeFileSync(probe, '')
+    rmSync(probe, { force: true })
+    return true
+  } catch { return false }
+}
+
+/**
+ * The home a spawned dsh writes to. Agent Center can run inside a sandbox that
+ * makes the user's home read-only, which stops dsh from writing its profile, so
+ * fall back to a repository-local home; dsh bootstraps its profiles there.
+ */
+export function resolveDshHome(props: { root: string }): string {
+  const configured = (process.env.DSH_HOME ?? '').trim() || join(homedir(), '.dsh')
+  if (!dshHomeProbe || dshHomeProbe.configured !== configured) {
+    dshHomeProbe = { configured, writable: canWriteDirectory(configured) }
+  }
+  return dshHomeProbe.writable ? configured : join(props.root, '.feature-manager', 'dsh-home')
+}
+
+export function isCommandAvailable(props: { command: string }): boolean {
+  if (props.command.includes('/')) {
+    try { accessSync(props.command, constants.X_OK); return true } catch { return false }
+  }
+  return (process.env.PATH ?? '').split(delimiter).some((directory) => {
+    if (!directory) return false
+    try { accessSync(join(directory, props.command), constants.X_OK); return true } catch { return false }
+  })
+}
+
+export function agentModelCommand(props: { model: AgentModelConfig; commandOverride?: string; dshCommandOverride?: string }): string {
+  if (props.model.runtime === 'codex') return resolveCodexCommand({ override: props.commandOverride ?? props.model.command })
+  return resolveDshCommand({ override: props.dshCommandOverride ?? props.model.command })
+}
+
+export function summarizeAgentModel(props: { model: AgentModelConfig }): AgentModelSummary {
+  const { apiKey: _apiKey, ...model } = props.model
+  const envKey = props.model.auth.type === 'api-key' ? props.model.auth.envKey : null
+  const hasApiKey = envKey ? Boolean(props.model.apiKey || process.env[envKey]) : false
+  const command = agentModelCommand({ model: props.model })
+  const commandAvailable = isCommandAvailable({ command })
+  return {
+    ...model,
+    hasApiKey,
+    commandAvailable,
+    resolvedCommand: command,
+    ready: commandAvailable && (props.model.auth.type === 'cli' || hasApiKey),
+  }
+}
+
+export function agentModelRuntimeError(props: { model: AgentModelConfig; commandOverride?: string; dshCommandOverride?: string }): string | null {
+  if (props.model.auth.type === 'api-key') {
+    const key = props.model.apiKey ?? process.env[props.model.auth.envKey]
+    if (!key) return `${props.model.label} needs an API key. Add one in Agent Center model settings or set ${props.model.auth.envKey}.`
+  }
+  const command = agentModelCommand({ model: props.model, commandOverride: props.commandOverride, dshCommandOverride: props.dshCommandOverride })
+  if (!isCommandAvailable({ command })) return `The ${props.model.runtime === 'codex' ? 'Codex' : 'DeepSeek harness'} CLI was not found at ${command}. Set a command in Agent Center model settings.`
+  return null
+}
+
+export function createAgentModelConnection(props: {
+  model: AgentModelConfig
+  commandOverride?: string
+  dshCommandOverride?: string
+}): AgentModelConnection {
+  const command = props.model.runtime === 'codex'
+    ? resolveCodexCommand({ override: props.commandOverride ?? props.model.command })
+    : resolveDshCommand({ override: props.dshCommandOverride ?? props.model.command })
+  const env: NodeJS.ProcessEnv = { ...process.env }
+  let secret = ''
+  if (props.model.auth.type === 'api-key') {
+    const key = props.model.apiKey ?? process.env[props.model.auth.envKey]
+    if (!key) throw new Error(`${props.model.label} needs an API key. Add one in Agent Center model settings or set ${props.model.auth.envKey}.`)
+    env[props.model.auth.envKey] = key
+    secret = key
+  }
+  const signature = [props.model.runtime, command, props.model.auth.type, secret ? createHash('sha256').update(secret).digest('hex') : ''].join('|')
+  return { command, env, signature }
+}
+
+function normalizeSettings(props: { settings: AgentModelSettings }): AgentModelSettings {
+  const models = props.settings.models.map((model) => {
+    const known = knownModelEfforts[model.model] ?? knownModelEfforts[model.id]
+    const efforts = known ?? (model.efforts?.length ? [...new Set(model.efforts)] : ['low', 'medium', 'high'])
+    const defaultEffort = model.defaultEffort && efforts.includes(model.defaultEffort)
+      ? model.defaultEffort
+      : efforts.includes('high') ? 'high' : efforts.includes('medium') ? 'medium' : efforts[0]
+    return { ...model, efforts, defaultEffort }
+  })
+  const enabled = models.filter((model) => model.enabled)
+  if (enabled.length === 0) throw new Error('Keep at least one model enabled.')
+  const providerDefaults: Record<string, string> = {}
+  for (const model of enabled) {
+    const current = props.settings.providerDefaults[model.providerName]
+    const candidates = enabled.filter((candidate) => candidate.providerName === model.providerName)
+    if (!(model.providerName in providerDefaults)) providerDefaults[model.providerName] = candidates.some((candidate) => candidate.id === current) ? current : candidates[0].id
+  }
+  const defaultModelId = enabled.some((model) => model.id === props.settings.defaultModelId)
+    ? props.settings.defaultModelId
+    : Object.values(providerDefaults)[0] ?? enabled[0].id
+  const defaultModel = models.find((model) => model.id === defaultModelId)
+  const defaultEfforts = defaultModel?.efforts?.length ? defaultModel.efforts : ['low', 'medium', 'high']
+  const requestedEffort = props.settings.defaultEffort ?? ''
+  const defaultEffort = defaultEfforts.includes(requestedEffort)
+    ? requestedEffort
+    : defaultModel?.defaultEffort && defaultEfforts.includes(defaultModel.defaultEffort)
+      ? defaultModel.defaultEffort
+      : defaultEfforts.includes('medium') ? 'medium' : defaultEfforts[0]
+  const enabledModelIds = new Set(enabled.map((model) => model.id))
+  const commitMessageModelId = props.settings.commitMessageModelId && enabledModelIds.has(props.settings.commitMessageModelId)
+    ? props.settings.commitMessageModelId
+    : defaultModelId
+  const commitModel = models.find((model) => model.id === commitMessageModelId)
+  const commitEfforts = commitModel?.efforts?.length ? commitModel.efforts : ['low', 'medium', 'high']
+  const requestedCommitEffort = props.settings.commitMessageEffort ?? ''
+  const commitMessageEffort = commitEfforts.includes(requestedCommitEffort)
+    ? requestedCommitEffort
+    : commitModel?.defaultEffort && commitEfforts.includes(commitModel.defaultEffort)
+      ? commitModel.defaultEffort
+      : commitEfforts.includes('medium') ? 'medium' : commitEfforts[0]
+  const planningModelId =
+    props.settings.planningModelId && enabledModelIds.has(props.settings.planningModelId)
+      ? props.settings.planningModelId
+      : defaultModelId
+  const planningModel = models.find((model) => model.id === planningModelId)
+  const planningEfforts = planningModel?.efforts?.length ? planningModel.efforts : ['low', 'medium', 'high']
+  const requestedPlanningEffort =
+    props.settings.planningEffort ?? (planningModelId === defaultModelId ? defaultEffort : '')
+  const planningEffort = planningEfforts.includes(requestedPlanningEffort)
+    ? requestedPlanningEffort
+    : planningModel?.defaultEffort && planningEfforts.includes(planningModel.defaultEffort)
+      ? planningModel.defaultEffort
+      : planningEfforts.includes('medium') ? 'medium' : planningEfforts[0]
+  const typeDefaults: Record<string, { modelId: string; effort: string }> = {}
+  for (const [typeId, value] of Object.entries(props.settings.typeDefaults ?? {})) {
+    const model = models.find((candidate) => candidate.id === value.modelId && candidate.enabled)
+    if (!model) continue
+    const efforts = model.efforts?.length ? model.efforts : ['low', 'medium', 'high']
+    const effort = efforts.includes(value.effort)
+      ? value.effort
+      : model.defaultEffort && efforts.includes(model.defaultEffort)
+        ? model.defaultEffort
+        : efforts[0]
+    typeDefaults[typeId] = { modelId: model.id, effort }
+  }
+  return { ...props.settings, models, providerDefaults, typeDefaults, defaultModelId, defaultEffort, commitMessageModelId, commitMessageEffort, planningModelId, planningEffort }
+}
+
+function settingsView(props: { settings: AgentModelSettings }): AgentModelSettingsView {
+  const settings = normalizeSettings({ settings: props.settings })
+  return {
+    defaultModelId: settings.defaultModelId,
+    defaultEffort: settings.defaultEffort,
+    commitMessageModelId: settings.commitMessageModelId ?? settings.defaultModelId,
+    commitMessageEffort: settings.commitMessageEffort ?? settings.models.find((model) => model.id === settings.commitMessageModelId)?.defaultEffort ?? 'medium',
+    planningModelId: settings.planningModelId ?? settings.defaultModelId,
+    planningEffort: settings.planningEffort ?? settings.defaultEffort,
+    providerDefaults: settings.providerDefaults,
+    typeDefaults: settings.typeDefaults,
+    models: settings.models.map((model) => summarizeAgentModel({ model })),
+  }
+}
+
+export async function readAgentModelSettings(props: { root: string }): Promise<{ settings: AgentModelSettings; file: string }> {
+  const file = configFile(props)
+  let raw: string
+  try {
+    raw = await readFile(file, 'utf8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { settings: defaultAgentModelSettings, file }
+    throw error
+  }
+  let parsed: unknown
+  try { parsed = JSON.parse(raw) } catch { throw new Error('Agent model settings are not valid JSON. Fix or remove .feature-manager/agent-models.json.') }
+  const result = agentModelSettingsSchema.safeParse(parsed)
+  if (!result.success) throw new Error(`Agent model settings are invalid: ${result.error.issues.map((issue) => issue.message).join('; ')}`)
+  return { settings: result.data, file }
+}
+
+export async function writeAgentModelSettings(props: { root: string; settings: AgentModelSettings }): Promise<void> {
+  const settings = normalizeSettings({ settings: props.settings })
+  const parsed = agentModelSettingsSchema.parse(settings)
+  const directory = configDirectory(props)
+  await mkdir(directory, { recursive: true, mode: 0o700 })
+  await chmod(directory, 0o700).catch(() => undefined)
+  const file = configFile(props)
+  const temporary = `${file}.${process.pid}.tmp`
+  await writeFile(temporary, `${JSON.stringify(parsed, null, 2)}\n`, { mode: 0o600 })
+  await chmod(temporary, 0o600)
+  await rename(temporary, file)
+}
+
+export async function listAgentModelSettings(props: { root: string }): Promise<AgentModelSettingsView> {
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  return settingsView({ settings })
+}
+
+export async function resolveAgentModelConfig(props: { root: string; id: string | undefined }): Promise<AgentModelConfig> {
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  const normalized = normalizeSettings({ settings })
+  const enabled = normalized.models.filter((model) => model.enabled)
+  const model = enabled.find((candidate) => candidate.id === props.id) ?? enabled.find((candidate) => candidate.id === normalized.defaultModelId) ?? enabled[0]
+  if (!model) throw new Error('No agent models are enabled.')
+  return model
+}
+
+const slugify = (props: { value: string }): string => props.value
+  .toLowerCase()
+  .replace(/[^a-z0-9]+/g, '-')
+  .replace(/^-+|-+$/g, '')
+  .slice(0, 48) || 'model'
+
+const uniqueId = (props: { models: AgentModelConfig[]; candidate: string }): string => {
+  let id = props.candidate
+  let suffix = 2
+  while (props.models.some((model) => model.id === id)) { id = `${props.candidate}-${suffix}`; suffix += 1 }
+  return id
+}
+
+export async function createAgentModel(props: { root: string; input: unknown }): Promise<AgentModelSettingsView> {
+  const input = agentModelInputSchema.parse(props.input)
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  const id = uniqueId({ models: settings.models, candidate: input.id ?? slugify({ value: input.label }) })
+  const model = agentModelConfigSchema.parse({
+    id,
+    label: input.label,
+    shortName: agentModelShortName({ label: input.label }),
+    description: input.description ?? '',
+    provider: input.provider,
+    providerName: input.providerName,
+    model: input.model,
+    runtime: input.runtime,
+    auth: input.auth,
+    command: input.command?.trim() || null,
+    apiKey: input.auth.type === 'api-key' ? input.apiKey?.trim() || null : null,
+    efforts: input.efforts,
+    defaultEffort: input.defaultEffort,
+    enabled: input.enabled ?? true,
+  })
+  const next = normalizeSettings({ settings: { ...settings, models: [...settings.models, model] } })
+  await writeAgentModelSettings({ root: props.root, settings: next })
+  return settingsView({ settings: next })
+}
+
+export async function updateAgentModel(props: { root: string; id: string; input: unknown }): Promise<AgentModelSettingsView> {
+  const input = agentModelInputSchema.parse(props.input)
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  const existing = settings.models.find((model) => model.id === props.id)
+  if (!existing) throw new Error('The selected model no longer exists.')
+  const apiKey = input.auth.type === 'api-key'
+    ? input.clearApiKey
+      ? null
+      : input.apiKey?.trim() || existing.apiKey
+    : null
+  const model = agentModelConfigSchema.parse({
+    ...existing,
+    label: input.label,
+    shortName: agentModelShortName({ label: input.label }),
+    description: input.description ?? existing.description,
+    provider: input.provider,
+    providerName: input.providerName,
+    model: input.model,
+    runtime: input.runtime,
+    auth: input.auth,
+    command: input.command === undefined ? existing.command : input.command?.trim() || null,
+    apiKey,
+    efforts: input.efforts ?? existing.efforts,
+    defaultEffort: input.defaultEffort ?? existing.defaultEffort,
+    enabled: input.enabled ?? existing.enabled,
+  })
+  const next = normalizeSettings({ settings: { ...settings, models: settings.models.map((candidate) => candidate.id === props.id ? model : candidate) } })
+  await writeAgentModelSettings({ root: props.root, settings: next })
+  return settingsView({ settings: next })
+}
+
+export async function updateProviderConnection(props: { root: string; providerName: string; runtime: AgentModelConfig['runtime']; auth: AgentModelConfig['auth']; command: string | null; apiKey?: string; clearApiKey?: boolean }): Promise<AgentModelSettingsView> {
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  if (!settings.models.some((model) => model.providerName === props.providerName)) throw new Error('The selected provider no longer exists.')
+  const models = settings.models.map((model) => {
+    if (model.providerName !== props.providerName) return model
+    const apiKey = props.auth.type === 'api-key' ? (props.clearApiKey ? null : props.apiKey?.trim() || model.apiKey) : null
+    return agentModelConfigSchema.parse({ ...model, runtime: props.runtime, auth: props.auth, command: props.command?.trim() || null, apiKey })
+  })
+  const next = normalizeSettings({ settings: { ...settings, models } })
+  await writeAgentModelSettings({ root: props.root, settings: next })
+  return settingsView({ settings: next })
+}
+
+export async function setProviderApiKey(props: { root: string; providerName: string; apiKey: string }): Promise<AgentModelSettingsView> {
+  const providerName = props.providerName.trim()
+  const apiKey = props.apiKey.trim()
+  if (!providerName) throw new Error('Choose a provider.')
+  if (!apiKey) throw new Error('Enter an API key.')
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  const targets = settings.models.filter((model) => model.providerName === providerName && model.auth.type === 'api-key')
+  if (targets.length === 0) throw new Error('This provider does not use an API key.')
+  const targetIds = new Set(targets.map((model) => model.id))
+  const next = normalizeSettings({
+    settings: {
+      ...settings,
+      models: settings.models.map((model) => targetIds.has(model.id) ? { ...model, apiKey } : model),
+    },
+  })
+  await writeAgentModelSettings({ root: props.root, settings: next })
+  return settingsView({ settings: next })
+}
+
+export async function deleteAgentModel(props: { root: string; id: string }): Promise<AgentModelSettingsView> {
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  if (settings.models.length <= 1) throw new Error('Keep at least one model.')
+  const models = settings.models.filter((model) => model.id !== props.id)
+  if (models.length === settings.models.length) throw new Error('The selected model no longer exists.')
+  const next = normalizeSettings({
+    settings: {
+      ...settings,
+      models,
+      defaultModelId: settings.defaultModelId === props.id ? models.find((model) => model.enabled)?.id ?? models[0].id : settings.defaultModelId,
+    },
+  })
+  await writeAgentModelSettings({ root: props.root, settings: next })
+  return settingsView({ settings: next })
+}
+
+export async function setAgentModelDefaultEffort(props: { root: string; id: string; effort: string }): Promise<AgentModelSettingsView> {
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  const model = settings.models.find((candidate) => candidate.id === props.id)
+  if (!model) throw new Error('The selected model no longer exists.')
+  const efforts = model.efforts?.length ? model.efforts : ['low', 'medium', 'high']
+  if (!efforts.includes(props.effort)) throw new Error(`This model supports ${efforts.join(', ')} effort.`)
+  const next = normalizeSettings({ settings: { ...settings, models: settings.models.map((candidate) => candidate.id === props.id ? { ...candidate, defaultEffort: props.effort } : candidate) } })
+  await writeAgentModelSettings({ root: props.root, settings: next })
+  return settingsView({ settings: next })
+}
+
+export async function setProviderDefaultAgentModel(props: { root: string; id: string }): Promise<AgentModelSettingsView> {
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  const model = settings.models.find((candidate) => candidate.id === props.id)
+  if (!model) throw new Error('The selected model no longer exists.')
+  const next = normalizeSettings({
+    settings: {
+      ...settings,
+      models: settings.models.map((candidate) => candidate.id === props.id ? { ...candidate, enabled: true } : candidate),
+      providerDefaults: { ...settings.providerDefaults, [model.providerName]: model.id },
+    },
+  })
+  await writeAgentModelSettings({ root: props.root, settings: next })
+  return settingsView({ settings: next })
+}
+
+export async function importProviderModel(props: {
+  root: string
+  providerName: string
+  modelId: string
+  label: string
+  description?: string
+  efforts?: string[]
+  defaultEffort?: string
+  makeDefault?: boolean
+}): Promise<AgentModelSettingsView> {
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  const source = settings.models.find((model) => model.providerName === props.providerName && model.id === settings.providerDefaults[props.providerName])
+    ?? settings.models.find((model) => model.providerName === props.providerName && model.enabled)
+    ?? settings.models.find((model) => model.providerName === props.providerName)
+  if (!source) throw new Error('Configure a model for this provider first.')
+  const existing = settings.models.find((model) => model.providerName === props.providerName && (model.model === props.modelId || model.id === props.modelId))
+  if (existing) {
+    if (!props.makeDefault) return settingsView({ settings })
+    const next = normalizeSettings({
+      settings: {
+        ...settings,
+        models: settings.models.map((model) => model.id === existing.id ? { ...model, enabled: true } : model),
+        providerDefaults: { ...settings.providerDefaults, [source.providerName]: existing.id },
+      },
+    })
+    await writeAgentModelSettings({ root: props.root, settings: next })
+    return settingsView({ settings: next })
+  }
+  const id = uniqueId({ models: settings.models, candidate: /^[a-z0-9][a-z0-9.-]*$/.test(props.modelId) ? props.modelId : slugify({ value: props.label }) })
+  const model = agentModelConfigSchema.parse({
+    id,
+    label: props.label,
+    shortName: agentModelShortName({ label: props.label }),
+    description: props.description ?? '',
+    provider: source.provider,
+    providerName: source.providerName,
+    model: props.modelId,
+    runtime: source.runtime,
+    auth: source.auth,
+    command: source.command,
+    apiKey: source.auth.type === 'api-key' ? source.apiKey : null,
+    efforts: props.efforts ?? source.efforts,
+    defaultEffort: props.defaultEffort ?? source.defaultEffort,
+    enabled: true,
+  })
+  let next = normalizeSettings({ settings: { ...settings, models: [...settings.models, model] } })
+  if (props.makeDefault) next = normalizeSettings({ settings: { ...next, providerDefaults: { ...next.providerDefaults, [source.providerName]: id } } })
+  await writeAgentModelSettings({ root: props.root, settings: next })
+  return settingsView({ settings: next })
+}
+
+export async function syncAgentModelEfforts(props: { root: string; models: { id: string; efforts: string[]; defaultEffort?: string }[] }): Promise<AgentModelSettingsView> {
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  const byId = new Map(props.models.map((model) => [model.id, model]))
+  const next = normalizeSettings({
+    settings: {
+      ...settings,
+      models: settings.models.map((model) => {
+        const update = byId.get(model.id)
+        if (!update) return model
+        return { ...model, efforts: update.efforts, defaultEffort: update.defaultEffort }
+      }),
+    },
+  })
+  await writeAgentModelSettings({ root: props.root, settings: next })
+  return settingsView({ settings: next })
+}
+
+export async function setPlanningModel(props: { root: string; id: string }): Promise<AgentModelSettingsView> {
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  const model = settings.models.find((candidate) => candidate.id === props.id && candidate.enabled)
+  if (!model) throw new Error('Choose an enabled model for feature planning.')
+  const next = normalizeSettings({ settings: { ...settings, planningModelId: props.id } })
+  await writeAgentModelSettings({ root: props.root, settings: next })
+  return settingsView({ settings: next })
+}
+
+export async function setPlanningEffort(props: { root: string; effort: string }): Promise<AgentModelSettingsView> {
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  const model = settings.models.find((candidate) => candidate.id === settings.planningModelId)
+  const efforts = model?.efforts?.length ? model.efforts : ['low', 'medium', 'high']
+  if (!efforts.includes(props.effort)) throw new Error(`The create feature model supports ${efforts.join(', ')} effort.`)
+  const next = normalizeSettings({ settings: { ...settings, planningEffort: props.effort } })
+  await writeAgentModelSettings({ root: props.root, settings: next })
+  return settingsView({ settings: next })
+}
+
+/** The effective default for a type: the settings override, then the type's own. */
+export async function resolveAgentTypeModelDefault(props: {
+  root: string
+  typeId: string
+  typeModelId: string
+  typeEffort: string
+}): Promise<{ modelId: string; effort: string }> {
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  const override = settingsView({ settings }).typeDefaults[props.typeId]
+  return { modelId: override?.modelId ?? props.typeModelId, effort: override?.effort ?? props.typeEffort }
+}
+
+/**
+ * Set the model and effort a new conversation starts with for one agent type.
+ * The type definition keeps its own defaults; this overrides them per machine.
+ */
+export async function setAgentTypeDefault(props: {
+  root: string
+  typeId: string
+  modelId?: string
+  effort?: string
+}): Promise<AgentModelSettingsView> {
+  const typeId = props.typeId.trim()
+  if (!typeId) throw new Error('Choose an agent type.')
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  const view = settingsView({ settings })
+  const current = view.typeDefaults[typeId]
+  const modelId = props.modelId ?? current?.modelId ?? view.defaultModelId
+  const model = view.models.find((candidate) => candidate.id === modelId && candidate.enabled)
+  if (!model) throw new Error('Choose an enabled model for this agent type.')
+  const efforts = model.efforts?.length ? model.efforts : ['low', 'medium', 'high']
+  const requested = props.effort ?? current?.effort ?? model.defaultEffort ?? efforts[0]
+  const effort = efforts.includes(requested) ? requested : model.defaultEffort && efforts.includes(model.defaultEffort) ? model.defaultEffort : efforts[0]
+  const next = normalizeSettings({
+    settings: { ...settings, typeDefaults: { ...settings.typeDefaults, [typeId]: { modelId, effort } } },
+  })
+  await writeAgentModelSettings({ root: props.root, settings: next })
+  return settingsView({ settings: next })
+}
+
+export async function clearAgentTypeDefault(props: { root: string; typeId: string }): Promise<AgentModelSettingsView> {
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  const typeDefaults = { ...settings.typeDefaults }
+  delete typeDefaults[props.typeId]
+  const next = normalizeSettings({ settings: { ...settings, typeDefaults } })
+  await writeAgentModelSettings({ root: props.root, settings: next })
+  return settingsView({ settings: next })
+}
+
+export async function setCommitMessageModel(props: { root: string; id: string }): Promise<AgentModelSettingsView> {
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  const model = settings.models.find((candidate) => candidate.id === props.id && candidate.enabled)
+  if (!model) throw new Error('Choose an enabled model for commit messages.')
+  const next = normalizeSettings({ settings: { ...settings, commitMessageModelId: props.id } })
+  await writeAgentModelSettings({ root: props.root, settings: next })
+  return settingsView({ settings: next })
+}
+
+export async function setCommitMessageEffort(props: { root: string; effort: string }): Promise<AgentModelSettingsView> {
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  const model = settings.models.find((candidate) => candidate.id === settings.commitMessageModelId)
+  const efforts = model?.efforts?.length ? model.efforts : ['low', 'medium', 'high']
+  if (!efforts.includes(props.effort)) throw new Error(`The commit message model supports ${efforts.join(', ')} effort.`)
+  const next = normalizeSettings({ settings: { ...settings, commitMessageEffort: props.effort } })
+  await writeAgentModelSettings({ root: props.root, settings: next })
+  return settingsView({ settings: next })
+}
+
+export async function setDefaultAgentEffort(props: { root: string; effort: string }): Promise<AgentModelSettingsView> {
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  const model = settings.models.find((candidate) => candidate.id === settings.defaultModelId)
+  const efforts = model?.efforts?.length ? model.efforts : ['low', 'medium', 'high']
+  if (!efforts.includes(props.effort)) throw new Error(`The global default model supports ${efforts.join(', ')} effort.`)
+  const next = normalizeSettings({ settings: { ...settings, defaultEffort: props.effort } })
+  await writeAgentModelSettings({ root: props.root, settings: next })
+  return settingsView({ settings: next })
+}
+
+export async function setDefaultAgentModel(props: { root: string; id: string }): Promise<AgentModelSettingsView> {
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  const model = settings.models.find((candidate) => candidate.id === props.id)
+  if (!model || !model.enabled) throw new Error('Choose an enabled model as the default.')
+  const next = { ...settings, defaultModelId: props.id }
+  await writeAgentModelSettings({ root: props.root, settings: next })
+  return settingsView({ settings: next })
+}

@@ -1,0 +1,106 @@
+import { useCallback, useEffect, useState } from 'react'
+
+import { withAgentCenterParams } from '../lib/agentFeatureUrl'
+
+export type FeatureTab =
+  | 'summary'
+  | 'flow'
+  | 'architecture'
+  | 'tasks'
+  | 'rubrics'
+  | 'evals'
+  | 'decisions'
+  | 'implement'
+
+export const FEATURE_TABS: { id: FeatureTab; label: string }[] = [
+  { id: 'summary', label: 'Summary' },
+  { id: 'flow', label: 'Flow' },
+  { id: 'architecture', label: 'Architecture' },
+  { id: 'tasks', label: 'Tasks' },
+  { id: 'rubrics', label: 'Rubrics' },
+  { id: 'evals', label: 'Evals' },
+  { id: 'decisions', label: 'Decisions' },
+  { id: 'implement', label: 'Review' },
+]
+
+export type Route =
+  | { name: 'projects' }
+  | { name: 'home' }
+  | { name: 'features' }
+  | { name: 'agent-settings'; tab: 'ai-providers' | 'defaults' }
+  | { name: 'agent-types' }
+  | {
+      name: 'feature'
+      featureId: string
+      tab: FeatureTab
+      taskFilter?: 'ready' | 'blocked'
+      taskId?: string
+    }
+  | { name: 'feature-history'; featureId: string; from?: FeatureTab }
+
+function parseHash(hash: string): Route {
+  const [path, query = ''] = hash.replace(/^#\/?/, '').split('?')
+  const clean = path
+  const segments = clean.split('/').filter(Boolean)
+  if (segments.length === 0) return { name: 'home' }
+  if (segments[0] === 'projects') return { name: 'projects' }
+  if (segments[0] === 'feature-manager') return { name: 'features' }
+  if (segments[0] === 'agent-center' && segments[1] === 'agent-types') return { name: 'agent-types' }
+  if (segments[0] === 'agent-center' || segments[0] === 'agents') {
+    if (segments[1] === 'settings') {
+      return { name: 'agent-settings', tab: segments[2] === 'ai-providers' ? 'ai-providers' : 'defaults' }
+    }
+    return { name: 'agent-settings', tab: 'defaults' }
+  }
+  if (segments[0] === 'features' && segments[1] && segments[2] === 'history') {
+    const params = new URLSearchParams(query)
+    const from = params.get('from')
+    return {
+      name: 'feature-history',
+      featureId: segments[1],
+      ...(FEATURE_TABS.some((candidate) => candidate.id === from)
+        ? { from: from as FeatureTab }
+        : {}),
+    }
+  }
+  if (segments[0] === 'features' && segments[1]) {
+    const tab = FEATURE_TABS.some((candidate) => candidate.id === segments[2])
+      ? (segments[2] as FeatureTab)
+      : 'summary'
+    const params = new URLSearchParams(query)
+    const filter = params.get('status')
+    const taskId = params.get('task')
+    return {
+      name: 'feature',
+      featureId: segments[1],
+      tab,
+      ...(tab === 'tasks' && (filter === 'ready' || filter === 'blocked')
+        ? { taskFilter: filter }
+        : {}),
+      ...((tab === 'tasks' || tab === 'implement') && taskId ? { taskId } : {}),
+    }
+  }
+  if (segments[0] === 'features') return { name: 'features' }
+  return { name: 'home' }
+}
+
+export function useHashRoute(): {
+  route: Route
+  navigate: (props: { to: string }) => void
+} {
+  const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash))
+
+  useEffect(() => {
+    const onChange = (): void => setRoute(parseHash(window.location.hash))
+    window.addEventListener('hashchange', onChange)
+    return () => window.removeEventListener('hashchange', onChange)
+  }, [])
+
+  const navigate = useCallback((props: { to: string }) => {
+    const to = withAgentCenterParams(props.to)
+    if (window.location.hash === to) return
+    window.location.hash = to
+  }, [])
+
+  return { route, navigate }
+}

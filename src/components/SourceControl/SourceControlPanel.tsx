@@ -1,0 +1,250 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  GitBranchIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  SparklesIcon,
+  Undo2Icon,
+  UploadIcon,
+} from 'lucide-react'
+
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../ui/alert-dialog'
+import { Button } from '../ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog'
+import { Input } from '../ui/input'
+import { apiGet, apiPost } from '../../utils/api'
+import { cn } from '../../lib/utils'
+
+type SourceControlFile = {
+  path: string
+  status: string
+  untracked: boolean
+  staged: boolean
+  unstaged: boolean
+}
+
+type SourceControlStatus = {
+  isRepo: boolean
+  branch: string
+  upstream: string | null
+  ahead: number
+  behind: number
+  files: SourceControlFile[]
+  changedFiles: number
+  commits: { hash: string; shortHash: string; subject: string; author: string; timestamp: number }[]
+}
+
+type Feedback = { kind: 'success' | 'error' | 'info'; text: string }
+type Busy = 'status' | 'generate' | 'commit' | 'push' | 'discard' | 'branch' | null
+
+const statusTone = (letter: string): string => {
+  if (letter === 'D') return 'text-destructive'
+  if (letter === 'A' || letter === 'U') return 'text-success'
+  return 'text-foreground'
+}
+
+function DiffText(props: { diff: string }) {
+  return <pre className="min-h-0 flex-1 overflow-auto rounded-lg border border-border bg-muted/20 p-3 font-mono text-[11px] leading-relaxed">{props.diff.split('\n').map((line, index) => {
+    const tone = line.startsWith('+++') || line.startsWith('---') ? 'text-muted-foreground' : line.startsWith('+') ? 'text-success' : line.startsWith('-') ? 'text-destructive' : line.startsWith('@@') ? 'text-info' : 'text-foreground/80'
+    return <div key={`${index}-${line.slice(0, 20)}`} className={cn('whitespace-pre-wrap break-words', tone)}>{line || ' '}</div>
+  })}</pre>
+}
+
+export function SourceControlPanel(props: { open: boolean; onOpenChange: (open: boolean) => void; basePath?: string }) {
+  const [status, setStatus] = useState<SourceControlStatus | null>(null)
+  const [message, setMessage] = useState('')
+  const [feedback, setFeedback] = useState<Feedback | null>(null)
+  const [busy, setBusy] = useState<Busy>(null)
+  const basePath = props.basePath ?? '/api/source-control'
+  const [diff, setDiff] = useState<{ path: string; diff: string } | null>(null)
+  const [branchOpen, setBranchOpen] = useState(false)
+  const [branches, setBranches] = useState<{ current: string; branches: string[] } | null>(null)
+  const [branchQuery, setBranchQuery] = useState('')
+  const branchSearchRef = useRef<HTMLInputElement>(null)
+  const branchListRef = useRef<HTMLDivElement>(null)
+  const [newBranch, setNewBranch] = useState('')
+  const [newBranchOpen, setNewBranchOpen] = useState(false)
+  const [discardOpen, setDiscardOpen] = useState(false)
+
+  const loadStatus = useCallback(async (): Promise<void> => {
+    setBusy((current) => current ?? 'status')
+    try {
+      setStatus(await apiGet<SourceControlStatus>({ path: `${basePath}/status` }))
+      setFeedback(null)
+    } catch (failure) { setFeedback({ kind: 'error', text: failure instanceof Error ? failure.message : String(failure) }) }
+    finally { setBusy((current) => current === 'status' ? null : current) }
+  }, [])
+
+  useEffect(() => {
+    if (!props.open) return
+    setDiff(null)
+    setBranchOpen(false)
+    setBranches(null)
+    void loadStatus()
+  }, [loadStatus, props.open])
+
+  const loadBranches = async (): Promise<void> => {
+    setBranchOpen((current) => !current)
+    if (branches) return
+    try { setBranches(await apiGet<{ current: string; branches: string[] }>({ path: `${basePath}/branches` })) }
+    catch (failure) { setFeedback({ kind: 'error', text: failure instanceof Error ? failure.message : String(failure) }) }
+  }
+
+  const openDiff = async (file: SourceControlFile): Promise<void> => {
+    setDiff(null)
+    setFeedback(null)
+    try { setDiff(await apiGet<{ path: string; diff: string }>({ path: `${basePath}/diff?path=${encodeURIComponent(file.path)}` })) }
+    catch (failure) { setFeedback({ kind: 'error', text: failure instanceof Error ? failure.message : String(failure) }) }
+  }
+
+  const generate = async (): Promise<void> => {
+    setBusy('generate'); setFeedback(null)
+    try {
+      const result = await apiPost<{ message: string }>({ path: `${basePath}/generate-message`, body: {} })
+      setMessage(result.message)
+      setFeedback({ kind: 'success', text: 'Generated a commit message.' })
+    } catch (failure) { setFeedback({ kind: 'error', text: failure instanceof Error ? failure.message : String(failure) }) }
+    finally { setBusy(null) }
+  }
+
+  const commit = async (): Promise<void> => {
+    if (!message.trim()) { setFeedback({ kind: 'error', text: 'Write a commit message first.' }); return }
+    setBusy('commit'); setFeedback(null)
+    try {
+      setStatus(await apiPost<SourceControlStatus>({ path: `${basePath}/commit`, body: { message: message.trim() } }))
+      setMessage('')
+      notifySourceControlChanged()
+      setFeedback({ kind: 'success', text: 'Changes committed.' })
+    } catch (failure) { setFeedback({ kind: 'error', text: failure instanceof Error ? failure.message : String(failure) }) }
+    finally { setBusy(null) }
+  }
+
+  const push = async (): Promise<void> => {
+    setBusy('push'); setFeedback(null)
+    try {
+      setStatus(await apiPost<SourceControlStatus>({ path: `${basePath}/push`, body: {} }))
+      notifySourceControlChanged()
+      setFeedback({ kind: 'success', text: 'Pushed to the upstream branch.' })
+    } catch (failure) { setFeedback({ kind: 'error', text: failure instanceof Error ? failure.message : String(failure) }) }
+    finally { setBusy(null) }
+  }
+
+  const discard = async (): Promise<void> => {
+    setDiscardOpen(false); setBusy('discard'); setFeedback(null)
+    try {
+      setStatus(await apiPost<SourceControlStatus>({ path: `${basePath}/discard`, body: {} }))
+      notifySourceControlChanged()
+      setFeedback({ kind: 'success', text: 'Working-tree changes discarded.' })
+    } catch (failure) { setFeedback({ kind: 'error', text: failure instanceof Error ? failure.message : String(failure) }) }
+    finally { setBusy(null) }
+  }
+
+  const focusBranch = (direction: 1 | -1): void => {
+    const buttons = Array.from(branchListRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])
+    if (buttons.length === 0) return
+    const index = buttons.indexOf(document.activeElement as HTMLButtonElement)
+    const next = index === -1 ? (direction > 0 ? 0 : buttons.length - 1) : (index + direction + buttons.length) % buttons.length
+    buttons[next]?.focus()
+  }
+  const switchBranch = async (name: string, create = false): Promise<void> => {
+    setBusy('branch'); setFeedback(null)
+    try {
+      setStatus(await apiPost<SourceControlStatus>({ path: `${basePath}/branch`, body: { name, create } }))
+      setBranches(null); setBranchOpen(false); setNewBranch('')
+      notifySourceControlChanged()
+      setFeedback({ kind: 'success', text: create ? `Created and checked out ${name}.` : `Switched to ${name}.` })
+    } catch (failure) { setFeedback({ kind: 'error', text: failure instanceof Error ? failure.message : String(failure) }) }
+    finally { setBusy(null) }
+  }
+
+  const notifySourceControlChanged = (): void => { window.dispatchEvent(new Event('source-control-changed')) }
+  const disabled = Boolean(busy)
+  const canCommit = Boolean(status?.isRepo && status.changedFiles > 0 && message.trim() && !busy)
+  const canPush = Boolean(status?.isRepo && status.upstream && status.ahead > 0 && !busy)
+
+  return <>
+    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+      <DialogContent showCloseButton={false} className="top-0 left-auto right-0 h-dvh w-full max-w-xl translate-x-0 translate-y-0 grid-rows-[auto_minmax(0,1fr)] gap-0 rounded-none rounded-l-xl p-0 sm:max-w-xl">
+        <DialogHeader className="border-b border-border px-4 py-3">
+          <div className="flex items-center gap-2">
+            <GitBranchIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+            <DialogTitle>Source control</DialogTitle>
+            <div className="ml-auto flex min-w-0 items-center gap-1">
+              {status?.isRepo ? <button type="button" onClick={() => void loadBranches()} disabled={disabled} className="flex min-h-7 min-w-0 items-center gap-1 rounded-md bg-muted/50 px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50" title="Switch branch">
+                <GitBranchIcon aria-hidden="true" className="size-3 shrink-0" />
+                <span className="min-w-0 break-all text-left font-medium text-foreground">{status.branch || 'HEAD'}</span>
+                {status.upstream ? <><span aria-hidden="true">→</span><span className="min-w-0 break-all text-left">{status.upstream}</span>{status.ahead > 0 ? <span className="flex items-center gap-0.5"><ArrowUpIcon className="size-3" />{status.ahead}</span> : null}{status.behind > 0 ? <span className="flex items-center gap-0.5"><ArrowDownIcon className="size-3" />{status.behind}</span> : null}</> : null}
+                <ChevronDownIcon aria-hidden="true" className="size-3 shrink-0" />
+              </button> : null}
+              <Button type="button" variant="ghost" size="icon-sm" aria-label="Refresh source control" title="Refresh" onClick={() => void loadStatus()} disabled={disabled}><RefreshCwIcon className={cn(busy === 'status' && 'animate-spin')} /></Button>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label="Close source control" title="Close" onClick={() => props.onOpenChange(false)}><ChevronLeftIcon /></Button>
+            </div>
+          </div>
+          <DialogDescription className="sr-only">Review, commit, push, and branch the repository changes.</DialogDescription>
+        </DialogHeader>
+
+        <div className="flex min-h-0 flex-col gap-3 overflow-y-auto p-4">
+          {branchOpen ? <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/20 p-3">
+            <p className="text-xs font-medium">Branches</p>
+            <div className="flex items-center gap-2"><Input ref={branchSearchRef} value={branchQuery} onChange={(event) => setBranchQuery(event.target.value)} placeholder="Search branches" className="h-8 min-w-0 flex-1 text-xs" disabled={disabled} aria-label="Search branches" onKeyDown={(event) => { if (event.key === 'ArrowDown') { event.preventDefault(); focusBranch(1) } else if (event.key === 'Escape') { setBranchQuery('') } }} /><Button type="button" size="icon" variant="outline" className="size-8 shrink-0" aria-label="New branch" title="New branch" disabled={disabled} onClick={() => setNewBranchOpen(true)}><PlusIcon className="size-3.5" /></Button></div>
+            <div ref={branchListRef} role="listbox" aria-label="Branches" onKeyDown={(event) => { if (event.key === 'ArrowDown') { event.preventDefault(); focusBranch(1) } else if (event.key === 'ArrowUp') { event.preventDefault(); focusBranch(-1) } else if (event.key === 'Escape') { event.preventDefault(); branchSearchRef.current?.focus() } }} className="flex max-h-40 flex-col gap-0.5 overflow-y-auto">{branches?.branches.filter((branch) => branch.toLowerCase().includes(branchQuery.trim().toLowerCase())).map((branch) => <button key={branch} type="button" disabled={disabled || branch === status?.branch} onClick={() => void switchBranch(branch)} className={cn('flex items-center justify-between rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted disabled:opacity-50', branch === status?.branch && 'bg-muted text-foreground')}><span className="truncate">{branch}</span>{branch === status?.branch ? <CheckIcon aria-label="Current branch" className="size-3" /> : null}</button>)}</div>
+          </div> : null}
+
+          {feedback ? <p role="status" className={cn('text-xs', feedback.kind === 'error' ? 'text-destructive' : feedback.kind === 'success' ? 'text-success' : 'text-muted-foreground')}>{feedback.text}</p> : null}
+          {!status && busy === 'status' ? <p className="text-xs text-muted-foreground">Checking the working tree…</p> : null}
+          {status && !status.isRepo ? <div className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">This folder is not a Git repository.</div> : null}
+
+          {status?.isRepo && diff ? <>
+            <button type="button" onClick={() => setDiff(null)} className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><ChevronLeftIcon className="size-3" />All changes</button>
+            <p className="truncate font-mono text-xs text-foreground">{diff.path}</p>
+            <DiffText diff={diff.diff || 'No textual diff for this file.'} />
+          </> : null}
+
+          {status?.isRepo && !diff ? <>
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2"><label htmlFor="source-control-message" className="text-xs font-medium text-muted-foreground">Commit message</label><Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-1.5 text-xs" disabled={disabled || status.changedFiles === 0} onClick={() => void generate()}>{busy === 'generate' ? <><RefreshCwIcon className="size-3 animate-spin" />Generating…</> : <><SparklesIcon className="size-3" />Generate</>}</Button></div>
+              <textarea id="source-control-message" value={message} onChange={(event) => setMessage(event.target.value)} disabled={disabled} rows={3} placeholder="Describe the changes…" onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { event.preventDefault(); void commit() } }} className="min-h-20 w-full resize-y rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50" />
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button type="button" className="flex-1 gap-1" disabled={!canCommit} onClick={() => void commit()}>{busy === 'commit' ? <><RefreshCwIcon className="size-3 animate-spin" />Committing…</> : <><CheckIcon className="size-3" />Commit {status.changedFiles > 0 ? `${status.changedFiles} ${status.changedFiles === 1 ? 'file' : 'files'}` : ''}</>}</Button>
+                {status.upstream && status.ahead > 0 ? <Button type="button" variant="outline" className="flex-1 gap-1" disabled={!canPush} onClick={() => void push()}>{busy === 'push' ? <><RefreshCwIcon className="size-3 animate-spin" />Pushing…</> : <><UploadIcon className="size-3" />Push {status.ahead}</>}</Button> : null}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1 border-t border-border pt-2.5">
+              <button type="button" onClick={() => { setDiff(null); setBranchOpen(false) }} className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 py-1 text-left text-xs font-semibold hover:bg-muted" aria-expanded><ChevronDownIcon className="size-3.5 text-muted-foreground" />Changes<span className="ml-auto tabular-nums text-muted-foreground">{status.changedFiles}</span></button>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label="Discard all changes" title="Discard all changes" disabled={disabled || status.changedFiles === 0} onClick={() => setDiscardOpen(true)}><Undo2Icon className="size-3.5" /></Button>
+            </div>
+            {status.files.length === 0 ? <p className="rounded-md border border-dashed border-border px-2.5 py-2 text-xs text-muted-foreground">No uncommitted changes.</p> : <ul className="flex flex-col gap-0.5">{status.files.map((file) => {
+              const parts = file.path.split('/')
+              const name = parts.pop() ?? file.path
+              const directory = parts.join('/')
+              return <li key={file.path}><button type="button" onClick={() => void openDiff(file)} title={`View ${file.path}`} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted"><span className="flex min-w-0 flex-1 items-baseline gap-1.5"><span className="max-w-[62%] truncate text-xs font-medium">{name}</span>{directory ? <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">{directory}</span> : null}</span><span className={cn('flex h-[18px] min-w-[18px] items-center justify-center rounded bg-muted px-1 text-[11px] font-semibold', statusTone(file.status))}>{file.status}</span></button></li>
+            })}</ul>}
+
+            {status.commits.length > 0 ? <div className="border-t border-border pt-2.5"><p className="pb-1 text-xs font-semibold">Unpushed commits</p><ul className="max-h-[220px] overflow-auto">{status.commits.map((commit) => <li key={commit.hash} className="flex items-start gap-2 border-t border-border py-2 first:border-t-0"><code className="mt-0.5 shrink-0 font-mono text-[11px] text-muted-foreground">{commit.shortHash}</code><div className="min-w-0 flex-1"><p className="truncate text-xs">{commit.subject}</p><p className="mt-0.5 truncate text-[11px] text-muted-foreground">{commit.author}</p></div></li>)}</ul></div> : null}
+          </> : null}
+        </div>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog open={newBranchOpen} onOpenChange={setNewBranchOpen}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader><DialogTitle>New branch</DialogTitle><DialogDescription>Create and switch to a new branch.</DialogDescription></DialogHeader>
+        <div className="flex items-center gap-2"><Input autoFocus value={newBranch} onChange={(event) => setNewBranch(event.target.value)} placeholder="Branch name" className="h-8 text-xs" disabled={disabled} onKeyDown={(event) => { if (event.key === 'Enter' && newBranch.trim()) { event.preventDefault(); setNewBranchOpen(false); void switchBranch(newBranch.trim(), true) } }} /><Button type="button" size="sm" disabled={disabled || !newBranch.trim()} onClick={() => { setNewBranchOpen(false); void switchBranch(newBranch.trim(), true) }}>Create</Button></div>
+      </DialogContent>
+    </Dialog>
+
+    <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
+      <AlertDialogContent>
+        <AlertDialogHeader><AlertDialogTitle>Discard all changes?</AlertDialogTitle><AlertDialogDescription>This removes staged, unstaged, and untracked files in the repository. It cannot be undone.</AlertDialogDescription></AlertDialogHeader>
+        <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => void discard()}>Discard changes</AlertDialogAction></AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  </>
+}

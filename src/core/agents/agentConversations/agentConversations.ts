@@ -1,0 +1,452 @@
+import { randomUUID } from 'node:crypto'
+import { chmod, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
+import {
+  agentConversationInputSchema,
+  agentConversationSchema,
+  agentConversationUpdateInputSchema,
+  type AgentConversation,
+  type AgentConversationInput,
+  type AgentConversationMessage,
+  type AgentConversationMessageRole,
+  type AgentConversationUpdateInput,
+  type AgentType,
+} from '../../../schemas/agentType.schema'
+import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
+import { resolveAgentTypeModelDefault } from '../agentModelSettings/agentModelSettings'
+import { readAgentTypes } from '../agentTypes/agentTypes'
+
+import type { z } from 'zod'
+
+const messageLimit = 200
+
+const conversationsDirectory = (props: { root: string }): string =>
+  join(props.root, '.feature-manager', 'conversations')
+
+const conversationFile = (props: { root: string; id: string }): string =>
+  join(conversationsDirectory(props), `${props.id}.json`)
+
+export type AgentConversationReadError = {
+  type: 'conversation-read-error'
+  file: string
+  message: string
+}
+
+export type AgentConversationsView = {
+  conversations: AgentConversation[]
+  errors: AgentConversationReadError[]
+}
+
+export type AgentConversationSummary = {
+  id: string
+  typeId: string
+  typeName: string
+  title?: string
+  modelId: string
+  effort: string
+  messageCount: number
+  workingSince?: string
+  lastError?: string
+  lastActivityAt?: string
+  unread?: boolean
+  pinnedAt?: string
+  archivedAt?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export type AgentConversationInboxAction = 'read' | 'unread' | 'pin' | 'unpin' | 'archive' | 'unarchive'
+
+export type AgentConversationGroup = {
+  typeId: string
+  typeName: string
+  archived: boolean
+  conversations: AgentConversationSummary[]
+}
+
+export type AgentConversationRuntimePatch = {
+  threadId?: string | null
+  dshSessionId?: string | null
+  workingSince?: string | null
+  lastError?: string | null
+  lastActivityAt?: string
+}
+
+const parseOrThrow = <T>(props: {
+  schema: z.ZodType<T>
+  value: unknown
+  fallbackMessage: string
+}): T => {
+  const result = props.schema.safeParse(props.value)
+  if (!result.success) {
+    const message = result.error.issues.map((issue) => issue.message).join('; ') || props.fallbackMessage
+    throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message })
+  }
+  return result.data
+}
+
+const assertConversationId = (props: { id: string }): void => {
+  const result = agentConversationSchema.shape.id.safeParse(props.id)
+  if (!result.success) {
+    throw new FeatureManagerError({
+      code: ERROR_CODES.invalidArguments,
+      message: 'The conversation id is invalid.',
+    })
+  }
+}
+
+const writeConversationFile = async (props: { root: string; conversation: AgentConversation }): Promise<void> => {
+  const parsed = agentConversationSchema.parse(props.conversation)
+  const directory = conversationsDirectory(props)
+  await mkdir(directory, { recursive: true, mode: 0o700 })
+  await chmod(directory, 0o700).catch(() => undefined)
+  const target = conversationFile({ root: props.root, id: parsed.id })
+  const temporary = `${target}.${process.pid}.${randomUUID()}.tmp`
+  await writeFile(temporary, `${JSON.stringify(parsed, null, 2)}\n`, { mode: 0o600 })
+  await chmod(temporary, 0o600).catch(() => undefined)
+  await rename(temporary, target)
+}
+
+async function readConversation(props: { root: string; id: string }): Promise<AgentConversation> {
+  assertConversationId({ id: props.id })
+  const file = conversationFile(props)
+  let raw: string
+  try {
+    raw = await readFile(file, 'utf8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      throw new FeatureManagerError({
+        code: ERROR_CODES.selectionNotFound,
+        message: 'This conversation no longer exists.',
+      })
+    }
+    throw error
+  }
+  return parseConversation({ raw, file, expectedId: props.id })
+}
+
+function parseConversation(props: {
+  raw: string
+  file: string
+  expectedId?: string
+}): AgentConversation {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(props.raw)
+  } catch {
+    throw new FeatureManagerError({
+      code: ERROR_CODES.internal,
+      message: `The conversation at ${props.file} is not valid JSON. Fix or remove that file; other conversations were not changed.`,
+      details: { file: props.file },
+    })
+  }
+  const result = agentConversationSchema.safeParse(parsed)
+  if (!result.success) {
+    throw new FeatureManagerError({
+      code: ERROR_CODES.internal,
+      message: `The conversation at ${props.file} is invalid: ${result.error.issues
+        .slice(0, 8)
+        .map((issue) => `${issue.path.map(String).join('.')}: ${issue.message}`)
+        .join('; ')}`,
+      details: { file: props.file },
+    })
+  }
+  if (props.expectedId && result.data.id !== props.expectedId) {
+    throw new FeatureManagerError({
+      code: ERROR_CODES.internal,
+      message: `The conversation at ${props.file} belongs to "${result.data.id}", not "${props.expectedId}".`,
+      details: { file: props.file, expectedId: props.expectedId, actualId: result.data.id },
+    })
+  }
+  return result.data
+}
+
+export async function listAgentConversations(props: { root: string }): Promise<AgentConversationsView> {
+  const directory = conversationsDirectory(props)
+  let entries: string[]
+  try {
+    entries = await readdir(directory)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return { conversations: [], errors: [] }
+    }
+    throw error
+  }
+  const conversations: AgentConversation[] = []
+  const errors: AgentConversationReadError[] = []
+  for (const entry of entries.filter((name) => name.endsWith('.json')).sort()) {
+    const file = join(directory, entry)
+    try {
+      const raw = await readFile(file, 'utf8')
+      conversations.push(parseConversation({ raw, file, expectedId: entry.slice(0, -'.json'.length) }))
+    } catch (error) {
+      // A corrupt file is reported and skipped. It is never deleted or hidden.
+      errors.push({
+        type: 'conversation-read-error',
+        file,
+        message: error instanceof Error ? error.message : String(error),
+      })
+    }
+  }
+  conversations.sort((left, right) =>
+    (right.lastActivityAt ?? right.updatedAt).localeCompare(left.lastActivityAt ?? left.updatedAt),
+  )
+  return { conversations, errors }
+}
+
+export async function getAgentConversation(props: {
+  root: string
+  id: string
+}): Promise<AgentConversation> {
+  return readConversation({ root: props.root, id: props.id })
+}
+
+export async function createAgentConversation(props: {
+  root: string
+  input: AgentConversationInput | unknown
+}): Promise<AgentConversation> {
+  const input = parseOrThrow({
+    schema: agentConversationInputSchema,
+    value: props.input,
+    fallbackMessage: 'The conversation is invalid.',
+  })
+  const { types } = await readAgentTypes({ root: props.root })
+  const type = types.find((candidate) => candidate.id === input.typeId)
+  if (!type) {
+    throw new FeatureManagerError({
+      code: ERROR_CODES.selectionNotFound,
+      message: `Agent type ${input.typeId} no longer exists.`,
+    })
+  }
+  if (type.archivedAt) {
+    throw new FeatureManagerError({
+      code: ERROR_CODES.invalidArguments,
+      message: 'This agent type is archived. Choose an active type for a new conversation.',
+    })
+  }
+  if (type.requiresFeature) {
+    throw new FeatureManagerError({
+      code: ERROR_CODES.invalidArguments,
+      message: 'The Feature Manager type only starts conversations from a feature. Choose a custom type to start a general conversation.',
+    })
+  }
+  const now = new Date().toISOString()
+  // Settings-level defaults override the type definition, so a built-in type
+  // can still be pointed at a different model or effort without editing it.
+  const resolved = await resolveAgentTypeModelDefault({ root: props.root, typeId: type.id, typeModelId: type.defaultModelId, typeEffort: type.defaultEffort })
+  const conversation = agentConversationSchema.parse({
+    schemaVersion: 1,
+    id: randomUUID(),
+    typeId: type.id,
+    // Snapshot the type so later edits apply only to new conversations.
+    typeName: type.name,
+    systemPrompt: type.systemPrompt,
+    modelId: input.modelId ?? resolved.modelId,
+    effort: input.effort ?? resolved.effort,
+    ...(input.title ? { title: input.title } : {}),
+    messages: [],
+    createdAt: now,
+    updatedAt: now,
+  })
+  await writeConversationFile({ root: props.root, conversation })
+  return conversation
+}
+
+export async function updateAgentConversation(props: {
+  root: string
+  id: string
+  input: AgentConversationUpdateInput | unknown
+}): Promise<AgentConversation> {
+  const input = parseOrThrow({
+    schema: agentConversationUpdateInputSchema,
+    value: props.input,
+    fallbackMessage: 'The conversation change is invalid.',
+  })
+  const existing = await readConversation({ root: props.root, id: props.id })
+  const conversation = agentConversationSchema.parse({
+    ...existing,
+    ...(input.title !== undefined ? { title: input.title } : {}),
+    ...(input.modelId !== undefined ? { modelId: input.modelId } : {}),
+    ...(input.effort !== undefined ? { effort: input.effort } : {}),
+    updatedAt: new Date().toISOString(),
+  })
+  await writeConversationFile({ root: props.root, conversation })
+  return conversation
+}
+
+export async function appendAgentConversationMessages(props: {
+  root: string
+  id: string
+  messages: { role: AgentConversationMessageRole; text: string; attachments?: { id: string; name: string }[] }[]
+}): Promise<AgentConversation> {
+  if (props.messages.length === 0) {
+    return readConversation({ root: props.root, id: props.id })
+  }
+  const existing = await readConversation({ root: props.root, id: props.id })
+  const now = new Date().toISOString()
+  const added: AgentConversationMessage[] = props.messages.map((message) => ({
+    id: randomUUID(),
+    role: message.role,
+    text: message.text.slice(0, 40_000),
+    ...(message.attachments?.length ? { attachments: message.attachments } : {}),
+    createdAt: now,
+  }))
+  const last = added[added.length - 1]
+  const conversation = agentConversationSchema.parse({
+    ...existing,
+    messages: [...existing.messages, ...added].slice(-messageLimit),
+    updatedAt: now,
+    lastActivityAt: now,
+    ...(last.role === 'user' ? { workingSince: now, unread: undefined } : {}),
+    ...(last.role === 'agent' ? { workingSince: undefined, lastError: undefined, unread: true } : {}),
+    ...(last.role === 'error'
+      ? { workingSince: undefined, lastError: last.text.slice(0, 4_000), unread: true }
+      : {}),
+  })
+  await writeConversationFile({ root: props.root, conversation })
+  return conversation
+}
+
+export async function updateAgentConversationRuntime(props: {
+  root: string
+  id: string
+  patch: AgentConversationRuntimePatch
+}): Promise<AgentConversation> {
+  const existing = await readConversation({ root: props.root, id: props.id })
+  const clear = (value: string | null | undefined): { value?: string } =>
+    value === null ? { value: undefined } : value === undefined ? {} : { value }
+  const conversation = agentConversationSchema.parse({
+    ...existing,
+    ...(('threadId' in props.patch) ? { threadId: clear(props.patch.threadId).value } : {}),
+    ...(('dshSessionId' in props.patch) ? { dshSessionId: clear(props.patch.dshSessionId).value } : {}),
+    ...(('workingSince' in props.patch) ? { workingSince: clear(props.patch.workingSince).value } : {}),
+    ...(('lastError' in props.patch) ? { lastError: clear(props.patch.lastError).value } : {}),
+    ...(props.patch.lastActivityAt !== undefined ? { lastActivityAt: props.patch.lastActivityAt } : {}),
+    updatedAt: new Date().toISOString(),
+  })
+  await writeConversationFile({ root: props.root, conversation })
+  return conversation
+}
+
+/**
+ * Delete a stored conversation and its attachment directory. A working
+ * conversation must be stopped first so a live runtime never writes into a
+ * file that no longer exists.
+ */
+export async function deleteAgentConversation(props: { root: string; id: string }): Promise<{ id: string }> {
+  const existing = await readConversation({ root: props.root, id: props.id })
+  if (existing.workingSince) {
+    throw new Error('This conversation is still responding. Stop it before deleting.')
+  }
+  await rm(conversationFile({ root: props.root, id: props.id }), { force: true })
+  await rm(join(props.root, '.feature-manager', 'conversation-attachments', props.id), { recursive: true, force: true }).catch(() => undefined)
+  return { id: props.id }
+}
+
+/**
+ * Read, pin, and settle are inbox state, not conversation activity, so they
+ * never move a conversation in the sidebar order.
+ */
+export async function updateAgentConversationInbox(props: {
+  root: string
+  id: string
+  action: AgentConversationInboxAction
+}): Promise<AgentConversationSummary> {
+  const existing = await readConversation({ root: props.root, id: props.id })
+  const now = new Date().toISOString()
+  const patch: Partial<Record<'unread' | 'pinnedAt' | 'archivedAt', string | boolean | undefined>> =
+    props.action === 'read' ? { unread: false }
+      : props.action === 'unread' ? { unread: true }
+        : props.action === 'pin' ? { pinnedAt: now }
+          : props.action === 'unpin' ? { pinnedAt: undefined }
+            : props.action === 'archive' ? { archivedAt: now }
+              : { archivedAt: undefined }
+  const conversation = agentConversationSchema.parse({ ...existing, ...patch })
+  await writeConversationFile({ root: props.root, conversation })
+  return summarizeAgentConversation({ conversation })
+}
+
+/**
+ * Used by the type store to refuse deleting a type while any conversation
+ * references it. Parsing is forgiving: a file with a readable string typeId
+ * still protects its type even when the rest of the file is invalid.
+ */
+export async function referencedAgentTypeIds(props: { root: string }): Promise<Set<string>> {
+  const directory = conversationsDirectory(props)
+  const ids = new Set<string>()
+  let entries: string[]
+  try {
+    entries = await readdir(directory)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return ids
+    throw error
+  }
+  for (const entry of entries.filter((name) => name.endsWith('.json'))) {
+    try {
+      const raw = await readFile(join(directory, entry), 'utf8')
+      const parsed: unknown = JSON.parse(raw)
+      const typeId = (parsed as { typeId?: unknown } | null)?.typeId
+      if (typeof typeId === 'string' && typeId) ids.add(typeId)
+    } catch {
+      // An unreadable file cannot name a type; leave it in place.
+    }
+  }
+  return ids
+}
+
+export function summarizeAgentConversation(props: {
+  conversation: AgentConversation
+}): AgentConversationSummary {
+  const { conversation } = props
+  return {
+    id: conversation.id,
+    typeId: conversation.typeId,
+    typeName: conversation.typeName,
+    ...(conversation.title ? { title: conversation.title } : {}),
+    modelId: conversation.modelId,
+    effort: conversation.effort,
+    messageCount: conversation.messages.length,
+    ...(conversation.workingSince ? { workingSince: conversation.workingSince } : {}),
+    ...(conversation.lastError ? { lastError: conversation.lastError } : {}),
+    ...(conversation.lastActivityAt ? { lastActivityAt: conversation.lastActivityAt } : {}),
+    ...(conversation.unread ? { unread: conversation.unread } : {}),
+    ...(conversation.pinnedAt ? { pinnedAt: conversation.pinnedAt } : {}),
+    ...(conversation.archivedAt ? { archivedAt: conversation.archivedAt } : {}),
+    createdAt: conversation.createdAt,
+    updatedAt: conversation.updatedAt,
+  }
+}
+
+/**
+ * Groups conversations by the type they were started from. Archived types keep
+ * their conversations visible, and a conversation whose type was removed still
+ * appears under its snapshot name so no conversation is orphaned in the UI.
+ */
+export function groupAgentConversationsByType(props: {
+  types: AgentType[]
+  conversations: AgentConversation[]
+}): AgentConversationGroup[] {
+  const groups = new Map<string, AgentConversationGroup>()
+  for (const type of props.types) {
+    if (type.requiresFeature) continue
+    groups.set(type.id, {
+      typeId: type.id,
+      typeName: type.name,
+      archived: Boolean(type.archivedAt),
+      conversations: [],
+    })
+  }
+  for (const conversation of props.conversations) {
+    const summary = summarizeAgentConversation({ conversation })
+    const group = groups.get(summary.typeId) ?? {
+      typeId: summary.typeId,
+      typeName: summary.typeName,
+      archived: true,
+      conversations: [],
+    }
+    group.conversations.push(summary)
+    groups.set(summary.typeId, group)
+  }
+  return [...groups.values()].filter((group) => group.conversations.length > 0)
+}

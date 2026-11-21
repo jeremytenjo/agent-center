@@ -1,0 +1,74 @@
+import { join } from 'node:path'
+
+import type { FeatureDefinition } from '../../../schemas/feature.schema'
+import type { FeatureState } from '../../../schemas/state.schema'
+import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
+import { loadFeatureDefinition } from '../../loading/loadFeatureDefinition/loadFeatureDefinition'
+import type { LoaderDiagnostic } from '../../loading/staticModuleLoader/staticModuleLoader'
+import { resolveFeatureDirectory } from '../../repositories/featureRepository/resolveFeatureDirectory/resolveFeatureDirectory'
+import { readFeatureState } from '../../repositories/stateRepository/stateRepository'
+import { computePlanVersion } from '../../version/computePlanVersion/computePlanVersion'
+
+/**
+ * A feature agent runs against one feature. The spawn wrapper exports
+ * FM_FEATURE_ID, so every CLI/MCP read or write that loads a different feature
+ * fails at the core boundary instead of relying on prompt discipline.
+ */
+export function enforceFeatureScope(props: { featureId: string }): void {
+  const bound = process.env.FM_FEATURE_ID?.trim()
+  if (bound && bound !== props.featureId) {
+    throw new FeatureManagerError({
+      code: ERROR_CODES.featureScope,
+      message: `This agent is scoped to feature "${bound}" and cannot access "${props.featureId}".`,
+      details: { boundFeatureId: bound, requestedFeatureId: props.featureId },
+    })
+  }
+}
+
+export async function loadFeatureBundle(props: {
+  root: string
+  featureId: string
+}): Promise<{
+  feature: FeatureDefinition
+  state: FeatureState
+  featureDirectory: string
+  entryFile: string
+  planVersion: string
+  contentHash: string
+  stateFile: string
+  diagnostics: LoaderDiagnostic[]
+}> {
+  enforceFeatureScope({ featureId: props.featureId })
+  const paths = await resolveFeatureDirectory({
+    featuresRoot: join(props.root, 'features'),
+    featureId: props.featureId,
+  })
+  const loaded = await loadFeatureDefinition({
+    featuresRoot: join(props.root, 'features'),
+    featureId: props.featureId,
+  })
+  if (!loaded.feature) {
+    throw new FeatureManagerError({
+      code: ERROR_CODES.validationFailed,
+      message: `Feature "${props.featureId}" could not be loaded.`,
+      details: { diagnostics: loaded.diagnostics },
+    })
+  }
+
+  const version = computePlanVersion({ feature: loaded.feature })
+  const { state } = await readFeatureState({
+    featureId: props.featureId,
+    stateFile: paths.stateFile,
+  })
+
+  return {
+    feature: loaded.feature,
+    state,
+    featureDirectory: paths.featureDirectory,
+    entryFile: loaded.entryFile,
+    planVersion: version.planVersion,
+    contentHash: version.contentHash,
+    stateFile: paths.stateFile,
+    diagnostics: loaded.diagnostics,
+  }
+}

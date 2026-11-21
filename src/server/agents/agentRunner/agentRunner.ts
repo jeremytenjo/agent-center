@@ -1,0 +1,797 @@
+import { decodeAttachments } from '../attachments/attachments'
+import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { realpathSync } from 'node:fs'
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { basename, join } from 'node:path'
+import { createInterface } from 'node:readline'
+import { promisify } from 'node:util'
+import { pathToFileURL } from 'node:url'
+
+import { reserveRun, updateRun } from '../../../core/agents/agentRuns/agentRuns'
+import { describeCodexTurnFailure } from '../runtimeFailures/runtimeFailures'
+import { worktreeSandboxDirectories } from '../../../core/agents/agentWorktrees/agentWorktrees'
+import {
+  appendFeatureAgentMessages,
+  deleteFeatureAgent,
+  featureAgentById,
+  handoffFeatureAgentModel,
+  noteFeatureAgentActivity,
+  featureAgentStarted,
+  markFeatureAgentStarted,
+  readFeatureAgents,
+  renameFeatureAgent,
+  setFeatureAgentDshSession,
+  setFeatureAgentEffort,
+  setFeatureAgentModel,
+  setFeatureAgentThread,
+} from '../../../core/agents/featureAgents/featureAgents'
+import {
+  agentModelRuntimeError,
+  createAgentModelConnection,
+  resolveAgentModelConfig,
+  resolveDshHome,
+  type AgentModelConnection,
+} from '../../../core/agents/agentModelSettings/agentModelSettings'
+import { buildFeatureBriefing } from '../../../core/agents/featureBriefing/buildFeatureBriefing'
+import { loadFeatureBundle } from '../../../core/features/loadFeatureBundle/loadFeatureBundle'
+import { agentNameFromMessage } from '../../../lib/agentName'
+import { featureAgentWorktreePath } from '../../../core/agents/agentWorktrees/agentWorktrees'
+import { resolveAgentRuntimeRoot } from '../../../core/agents/agentRuntimeRoot/resolveAgentRuntimeRoot'
+import { assertFeatureWritable } from '../../../core/features/assertFeatureWritable/assertFeatureWritable'
+import type { AgentModelConfig } from '../../../schemas/agentModel.schema'
+import type { AgentRun, FeatureAgent, FeatureAgentMessage } from '../../../schemas/state.schema'
+
+type RpcMessage = { id?: number | string; method?: string; params?: Record<string, any>; result?: any; error?: { message?: string } }
+type PendingApproval = { id: string; requestId: number | string; method: string; kind: 'command' | 'file' | 'permissions' | 'other'; title: string; command?: string; cwd?: string; reason?: string; permissions?: Record<string, unknown> }
+type Client = { child: ChildProcessWithoutNullStreams; call: (method: string, params: unknown) => Promise<any>; notify: (method: string, params?: unknown) => void; progress: string; busy: boolean; turnId?: string; signature: string; approvals: PendingApproval[]; stopped?: boolean }
+type PendingQuestion = { id: string; questions: unknown[]; createdAt?: string }
+type DshActivity =
+  | { id: string; type: 'reasoning'; summary: string; content: string }
+  | { id: string; type: 'mcpToolCall'; server: string; tool: string; arguments?: unknown; result?: string; error?: string; status: 'running' | 'completed' | 'failed' }
+type DshJob = { child: ChildProcessWithoutNullStreams; busy: boolean; progress: string; thinking: string; activities: DshActivity[]; sequence: number; patchDirectory?: string; questionDirectory?: string; stopped?: boolean }
+type DshEvent = { type?: string; sessionId?: string; phase?: string; text?: string; callId?: string; tool?: string; input?: unknown; status?: string; result?: string; error?: string; reason?: { kind?: string; error?: { message?: string } } }
+type PendingAttachment = { name: string; data: string }
+type TranscriptRole = 'user' | 'agent' | 'error'
+type ResolvedAgent = { agent: FeatureAgent; model: AgentModelConfig; agents: FeatureAgent[]; activeAgentId: string }
+
+const execFileAsync = promisify(execFile)
+const sandboxTempRoot = realpathSync(tmpdir())
+const agentRunId = (agentId: string): string => `agent:${agentId}`
+const emptyThreadError = (message: string): boolean => message.includes('list_turns is not supported yet')
+
+/**
+ * A feature agent's own worktree is only for code. Feature Manager tooling runs
+ * against the canonical root, so a dirty plan path in the worktree means the
+ * agent bypassed the tools (or wrote state locally). Surface it instead of
+ * letting the UI and the agent disagree about the plan.
+ */
+const planFileChanges = async (props: { root: string; featureId: string }): Promise<string[]> => {
+  try {
+    const { stdout } = await execFileAsync('git', ['-C', props.root, 'status', '--porcelain', '--', `features/${props.featureId}`], { maxBuffer: 1024 * 1024 })
+    return stdout
+      .split('\n')
+      .map((line) => line.slice(3).trim())
+      .filter((path) => path && !path.includes('/.feature-manager/'))
+  } catch {
+    return []
+  }
+}
+type ThreadItem = { id?: string; type?: string; text?: string; content?: { type?: string; text?: string }[] }
+const itemText = (item: ThreadItem): string => typeof item.text === 'string' ? item.text : (item.content ?? []).filter((part) => part.type === 'text').map((part) => part.text ?? '').join('\n')
+const transcriptFromItems = (items: ThreadItem[]): FeatureAgentMessage[] => items
+  .filter((item) => item.type === 'userMessage' || item.type === 'agentMessage' || item.type === 'errorMessage')
+  .map((item) => ({ id: item.id ?? randomUUID(), role: item.type === 'userMessage' ? 'user' : item.type === 'errorMessage' ? 'error' : 'agent', text: itemText(item).slice(0, 40_000), createdAt: new Date().toISOString() }))
+const handoffText = (messages: FeatureAgentMessage[]): string => messages
+  .map((message) => `${message.role === 'user' ? 'User' : message.role === 'agent' ? 'Assistant' : 'Error'}: ${message.text}`)
+  .join('\n\n').slice(-30_000)
+const withAgentMessages = (history: any, messages?: FeatureAgentMessage[]): any => {
+  if (!messages?.length) return history
+  const items = messages.map((message) => ({ id: message.id, type: message.role === 'user' ? 'userMessage' : message.role === 'agent' ? 'agentMessage' : 'errorMessage', text: message.text }))
+  const turns = Array.isArray(history?.turns) ? history.turns : []
+  return { ...(history ?? {}), turns: [{ items }, ...turns] }
+}
+
+type FeatureContext = { title: string; description?: string; discovery?: { desiredOutcome?: string } }
+
+const featureGoalText = (feature: FeatureContext): string => feature.discovery?.desiredOutcome?.trim() || feature.description?.trim() || ''
+
+const agentSystemInstructions = (props: { featureId: string; agentName: string; agentGoal?: string; feature: FeatureContext; handoff?: string }): string => [
+  `You are the dedicated agent "${props.agentName}" handling feature "${props.feature.title}" (${props.featureId}).`,
+  featureGoalText(props.feature) ? `Feature goal: ${featureGoalText(props.feature)}` : '',
+  props.agentGoal?.trim() ? `Your assigned goal: ${props.agentGoal.trim()}` : '',
+  'Work only on this feature. Use Feature Manager to inspect its requirements, tasks, and state before feature-specific guidance or implementation. Follow the repository instructions and approval gates.',
+  'Load the feature-agent skill at ' + (process.env.AGENT_CENTER_HOME ?? '.') + '/.agents/skills/feature-agent/SKILL.md and follow it. Run Feature Manager with "$FM_CLI" (never edit features/** directly). Start from "$FM_CLI decision dossier <feature>". Propose decisions as drafts; never approve or accept them.',
+  'When you create or save an image, show it inline in your reply using markdown image syntax: ![short description](path-or-url).',
+  props.handoff ?? '',
+].filter(Boolean).join('\n')
+
+export function createAgentRunner(props: { root: string; command?: string; dshCommand?: string }) {
+  const ownerAlive = (run: AgentRun): boolean => {
+    if (!run.ownerPid) return false
+    try { process.kill(run.ownerPid, 0); return true } catch (error) { return (error as NodeJS.ErrnoException).code === 'EPERM' }
+  }
+  const clients = new Map<string, Client>()
+  const recovering = new Map<string, Promise<Client>>()
+  const agentThreads = new Map<string, Promise<AgentRun>>()
+  const dshJobs = new Map<string, DshJob>()
+  const connectionForModel = (model: AgentModelConfig): AgentModelConnection => createAgentModelConnection({ model, commandOverride: props.command, dshCommandOverride: props.dshCommand })
+  const key = (featureId: string, runId: string): string => `${featureId}/${runId}`
+  const dshKey = (featureId: string, agentId: string): string => `${featureId}/${agentId}`
+  const resolveAgent = async (args: { featureId: string; agentId?: string }): Promise<ResolvedAgent> => {
+    const bundle = await loadFeatureBundle({ root: props.root, featureId: args.featureId })
+    const agentsState = readFeatureAgents({ state: bundle.state })
+    let agent = featureAgentById({ agents: agentsState.agents, agentId: args.agentId, activeAgentId: agentsState.activeAgentId })
+    const model = await resolveAgentModelConfig({ root: props.root, id: agent.modelId })
+    const efforts = model.efforts?.length ? model.efforts : ['low', 'medium', 'high']
+    if (agent.reasoningEffort && !efforts.includes(agent.reasoningEffort)) {
+      const effort = model.defaultEffort && efforts.includes(model.defaultEffort) ? model.defaultEffort : efforts[0]
+      await setFeatureAgentEffort({ root: props.root, featureId: args.featureId, agentId: agent.id, effort }).catch(() => undefined)
+      agent = { ...agent, reasoningEffort: effort }
+    }
+    return { agent, model, agents: agentsState.agents, activeAgentId: agentsState.activeAgentId }
+  }
+  const appendMessages = async (args: { featureId: string; agentId: string; messages: { role: TranscriptRole; text: string }[] }): Promise<void> => {
+    await appendFeatureAgentMessages({ root: props.root, featureId: args.featureId, agentId: args.agentId, messages: args.messages })
+  }
+  const saveDshSession = async (args: { featureId: string; agentId: string; sessionId: string }): Promise<void> => {
+    await setFeatureAgentDshSession({ root: props.root, featureId: args.featureId, agentId: args.agentId, sessionId: args.sessionId })
+  }
+  const writeAttachments = async (args: { featureId: string; attachments?: PendingAttachment[] }): Promise<{ text: string; cleanup: () => Promise<void> }> => {
+    let directory: string | undefined
+    const paths: string[] = []
+    try {
+      const { files } = decodeAttachments({ attachments: args.attachments ?? [] })
+      for (const attachment of files) {
+        const data = attachment.data
+        if (!directory) {
+          const parent = join(props.root, 'features', args.featureId, '.feature-manager', 'attachments')
+          await mkdir(parent, { recursive: true, mode: 0o700 })
+          directory = await mkdtemp(join(parent, 'message-'))
+        }
+        const name = basename(attachment.name).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 200) || 'attachment'
+        const path = join(directory, `${paths.length}-${name}`)
+        await writeFile(path, data, { flag: 'wx', mode: 0o600 })
+        paths.push(path)
+      }
+    } catch (error) { if (directory) await rm(directory, { recursive: true, force: true }); throw error }
+    return {
+      text: paths.map((path, index) => `Attached file ${args.attachments?.[index].name}: ${path}`).join('\n'),
+      cleanup: async () => {},
+    }
+  }
+  const writeDshModelPatch = async (model: AgentModelConfig, effort?: string): Promise<{ directory: string; file: string }> => {
+    const supported = model.efforts?.length ? model.efforts : ['low', 'medium', 'high']
+    const safeEffort = effort && supported.includes(effort)
+      ? effort
+      : model.defaultEffort && supported.includes(model.defaultEffort)
+        ? model.defaultEffort
+        : undefined
+    const directory = await mkdtemp(join(tmpdir(), 'fm-dsh-'))
+    const file = join(directory, 'model.yml')
+    const effortLine = safeEffort ? `    reasoningEffort: ${JSON.stringify(safeEffort)}\n` : ''
+    const bridgeUrl = pathToFileURL(join(props.root, 'integrations', 'agent-center', 'dsh-plugins', 'feature-context', 'index.js')).href
+    await writeFile(file, `- id: agent-default-model\n  name: "@deepseek-ai/dsh-agent-default-model"\n  config:\n    provider: deepseek-official\n    model: ${JSON.stringify(model.model)}\n${effortLine}- insert:\n    - id: feature-manager-feature-context\n      name: ${JSON.stringify(bridgeUrl)}\n`, { mode: 0o600 })
+    return { directory, file }
+  }
+  const readDshQuestion = async (directory?: string): Promise<PendingQuestion | null> => {
+    if (!directory) return null
+    try {
+      const files = (await readdir(directory)).filter((name) => name.startsWith('question-') && name.endsWith('.json')).sort()
+      for (const name of files) {
+        try {
+          const parsed = JSON.parse(await readFile(join(directory, name), 'utf8')) as PendingQuestion
+          if (parsed?.id && Array.isArray(parsed.questions)) return parsed
+        } catch { /* Ignore a question still being written. */ }
+      }
+    } catch { /* No questions yet. */ }
+    return null
+  }
+  const sendDsh = async (args: { featureId: string; agent: FeatureAgent; model: AgentModelConfig; connection: AgentModelConnection; message: string; attachments?: PendingAttachment[]; runtimeRoot?: string; retry?: boolean }): Promise<{ delivered: boolean }> => {
+    const jobKey = dshKey(args.featureId, args.agent.id)
+    if (dshJobs.get(jobKey)?.busy) throw new Error('This agent is still responding. Try again when it finishes.')
+    const prepared = await writeAttachments({ featureId: args.featureId, attachments: args.attachments })
+    const text = [args.message, prepared.text].filter(Boolean).join('\n\n')
+    const handoff = !args.agent.dshSessionId && args.agent.messages?.length ? `Conversation so far, handed off from an earlier model. Continue it using this transcript:\n\n${handoffText(args.agent.messages)}` : ''
+    const { feature, state, planVersion } = await loadFeatureBundle({ root: props.root, featureId: args.featureId })
+    const task = [handoff, text].filter(Boolean).join('\n\n')
+    const displayText = [args.message, prepared.text].filter(Boolean).join('\n')
+    if (!args.retry) {
+      await appendMessages({ featureId: args.featureId, agentId: args.agent.id, messages: [{ role: 'user', text: displayText }] })
+      await noteFeatureAgentActivity({ root: props.root, featureId: args.featureId, agentId: args.agent.id, role: 'user', text: displayText }).catch(() => undefined)
+    }
+    const patch = await writeDshModelPatch(args.model, args.agent.reasoningEffort)
+    const questionDirectory = await mkdtemp(join(tmpdir(), 'fm-dsh-questions-'))
+    const briefingDirectory = await mkdtemp(join(tmpdir(), 'fm-dsh-briefing-'))
+    const briefingPath = join(briefingDirectory, 'briefing.md')
+    await writeFile(briefingPath, buildFeatureBriefing({ feature, state, planVersion }), { mode: 0o600 })
+    const runtimeRoot = args.runtimeRoot ?? props.root
+    const featureDirectory = join(props.root, 'features', args.featureId)
+    const sandboxDirectories = await worktreeSandboxDirectories({ root: props.root, cwd: runtimeRoot })
+    const child = spawn(args.connection.command, ['--profile', 'headless', '--patch', patch.file, '--json', '--permission-mode', args.agent.worktreePrunedAt ? 'read-only' : 'workspace-write', '--approval-policy', 'never', '--add-dir', featureDirectory, '--add-dir', sandboxTempRoot, ...sandboxDirectories.flatMap((directory) => ['--add-dir', directory]), ...(args.agent.dshSessionId ? ['--session-id', args.agent.dshSessionId] : []), '-'], { cwd: runtimeRoot, env: { ...args.connection.env, DSH_HOME: resolveDshHome({ root: props.root }), FM_QUESTION_DIR: questionDirectory, FM_ROOT: props.root, FM_FEATURE_ID: args.featureId, FM_AGENT_ID: args.agent.id, FM_AGENT_SESSION: args.agent.dshSessionId ?? args.agent.id, FM_FEATURE_TITLE: feature.title, FM_FEATURE_GOAL: featureGoalText(feature), FM_AGENT_NAME: args.agent.name, FM_AGENT_GOAL: args.agent.goal ?? '', FM_PLAN_VERSION: planVersion, FM_BRIEFING: briefingPath, FM_CLI: join(process.env.AGENT_CENTER_HOME ?? join(props.root, 'integrations', 'agent-center'), 'scripts', 'fm') }, stdio: 'pipe' })
+    const job: DshJob = { child, busy: true, progress: 'Starting DeepSeek…', thinking: '', activities: [], sequence: 0, patchDirectory: patch.directory, questionDirectory }
+    dshJobs.set(jobKey, job)
+    let stderr = ''
+    let finished = false
+    let sessionWrite = Promise.resolve()
+    const finish = async (result: { text?: string; error?: string }): Promise<void> => {
+      if (finished) return
+      finished = true
+      job.progress = ''
+      await rm(patch.directory, { recursive: true, force: true }).catch(() => undefined)
+      await rm(questionDirectory, { recursive: true, force: true }).catch(() => undefined)
+      await rm(briefingDirectory, { recursive: true, force: true }).catch(() => undefined)
+      await sessionWrite
+      if (!job.stopped && !args.retry && args.agent.dshSessionId && result.error?.includes('flush on a closed handle')) {
+        try {
+          await setFeatureAgentDshSession({ root: props.root, featureId: args.featureId, agentId: args.agent.id })
+          job.busy = false
+          await sendDsh({ ...args, agent: { ...args.agent, dshSessionId: undefined }, retry: true })
+          return
+        } catch (error) {
+          result = { error: error instanceof Error ? error.message : 'Could not restart the DeepSeek session.' }
+        }
+      }
+      job.busy = false
+      const directPlanEdits = job.stopped || runtimeRoot === props.root ? [] : await planFileChanges({ root: runtimeRoot, featureId: args.featureId })
+      if (!job.stopped && directPlanEdits.length > 0) {
+        await appendMessages({
+          featureId: args.featureId,
+          agentId: args.agent.id,
+          messages: [{ role: 'error', text: `Plan files were edited without Feature Manager: ${directPlanEdits.join(', ')}. Use "$FM_CLI decision ..." so validation, the revision lock, and approvals stay correct.` }],
+        }).catch(() => undefined)
+      }
+      if (!job.stopped) {
+        // Record activity first so the visible message is the final write; tests
+        // and the UI can treat it as the completion signal.
+        await noteFeatureAgentActivity({ root: props.root, featureId: args.featureId, agentId: args.agent.id, role: result.error ? 'error' : 'agent', text: result.error ?? result.text }).catch(() => undefined)
+        if (result.error) await appendMessages({ featureId: args.featureId, agentId: args.agent.id, messages: [{ role: 'error', text: result.error }] }).catch(() => undefined)
+        else if (result.text?.trim()) await appendMessages({ featureId: args.featureId, agentId: args.agent.id, messages: [{ role: 'agent', text: result.text }] }).catch(() => undefined)
+      }
+    }
+    createInterface({ input: child.stdout }).on('line', (line) => {
+      let event: DshEvent
+      try { event = JSON.parse(line) as DshEvent } catch { return }
+      if (event.type === 'session' && typeof event.sessionId === 'string') { sessionWrite = sessionWrite.then(() => saveDshSession({ featureId: args.featureId, agentId: args.agent.id, sessionId: event.sessionId! })).catch(() => undefined) }
+      else if (event.type === 'status') { if (event.phase === 'step_start' && !job.thinking) job.progress = 'Agent is working…' }
+      else if (event.type === 'thinking' && event.text?.trim()) {
+        job.thinking = event.text
+        job.progress = event.text.slice(-4000)
+        job.activities.push({ id: `thinking-${String(++job.sequence)}`, type: 'reasoning', summary: event.text, content: event.text })
+      }
+      else if (event.type === 'text' && event.text?.trim() && !job.thinking) { job.progress = event.text.slice(-4000) }
+      else if (event.type === 'tool_call') {
+        job.activities.push({ id: `tool-${event.callId ?? String(++job.sequence)}`, type: 'mcpToolCall', server: 'DeepSeek', tool: event.tool ?? 'Tool', arguments: event.input, status: 'running' })
+        if (!job.thinking) job.progress = `Using ${event.tool ?? 'a tool'}…`
+      }
+      else if (event.type === 'tool_result' && event.callId) {
+        const tool = job.activities.find((item) => item.id === `tool-${event.callId}`)
+        if (tool && tool.type === 'mcpToolCall') {
+          tool.status = event.status === 'error' ? 'failed' : 'completed'
+          if (event.result !== undefined) tool.result = event.result
+          if (event.error !== undefined) tool.error = event.error
+        }
+      }
+      else if (event.type === 'final') {
+        const error = event.reason?.kind === 'error' ? event.reason.error?.message ?? 'DeepSeek harness failed.' : event.reason?.kind && event.reason.kind !== 'completed' ? `DeepSeek harness finished with ${event.reason.kind}.` : undefined
+        void finish({ text: event.text ?? '', error: error ?? (event.text?.trim() ? undefined : 'DeepSeek finished without a response. The request may have partially completed; check its work before retrying.') })
+      }
+    })
+    child.stderr.on('data', (chunk: Buffer) => { stderr = (stderr + String(chunk)).slice(-4000) })
+    child.on('error', (error) => { void finish({ error: error.message }) })
+    child.on('close', (code) => { if (!finished) void finish({ error: job.stopped ? 'Stopped by user.' : stderr.trim() || `DeepSeek harness exited with code ${String(code)}.` }) })
+    child.stdin.write(`${task}\n`)
+    child.stdin.end()
+    return { delivered: true }
+  }
+  const startClient = async (args: { featureId: string; runId: string; connection: AgentModelConnection; cwd?: string }): Promise<Client> => {
+    // The canonical feature directory is outside the agent worktree. Grant it as
+    // an additional writable root so plan edits work with the Codex runtime too.
+    const featureDirectory = join(props.root, 'features', args.featureId)
+    const sandboxDirectories = await worktreeSandboxDirectories({ root: props.root, cwd: args.cwd ?? props.root })
+    const child = spawn(
+      args.connection.command,
+      ['--add-dir', featureDirectory, '--add-dir', sandboxTempRoot, ...sandboxDirectories.flatMap((directory) => ['--add-dir', directory]), 'app-server', '--listen', 'stdio://'],
+      {
+        cwd: props.root,
+        stdio: 'pipe',
+        env: {
+          ...args.connection.env,
+          FM_ROOT: props.root,
+          FM_FEATURE_ID: args.featureId,
+          FM_CLI: join(process.env.AGENT_CENTER_HOME ?? join(props.root, 'integrations', 'agent-center'), 'scripts', 'fm'),
+        },
+      },
+    )
+    let sequence = 0
+    let registered = false
+    let exited = false
+    const pending = new Map<number, { resolve: (result: any) => void; reject: (error: Error) => void; timer: NodeJS.Timeout }>()
+    const client: Client = {
+      child, progress: '', busy: false, signature: args.connection.signature,
+      call: (method, params) => new Promise((resolve, reject) => {
+        const id = ++sequence
+        const timer = setTimeout(() => { pending.delete(id); reject(new Error(`Codex ${method} timed out.`)) }, 30_000)
+        pending.set(id, { resolve, reject, timer })
+        child.stdin.write(`${JSON.stringify({ id, method, params })}\n`, (error) => { if (error) { clearTimeout(timer); pending.delete(id); reject(error) } })
+      }),
+      notify: (method, params = {}) => { child.stdin.write(`${JSON.stringify({ method, params })}\n`) },
+      approvals: [],
+    }
+    const fail = (error: Error): void => {
+      if (exited) return
+      exited = true
+      client.approvals = []
+      pending.forEach((entry) => { clearTimeout(entry.timer); entry.reject(error) })
+      pending.clear()
+      if (clients.get(key(args.featureId, args.runId)) === client) clients.delete(key(args.featureId, args.runId))
+      if (!registered) return
+      void loadFeatureBundle({ root: props.root, featureId: args.featureId }).then(({ state }) => {
+        const run = (state.agentRuns ?? []).find((candidate) => candidate.id === args.runId)
+        if (run && ['starting', 'running'].includes(run.status)) return updateRun({ root: props.root, featureId: args.featureId, runId: args.runId, expectedStatuses: ['starting', 'running'], patch: { status: 'interrupted', error: 'Codex app-server exited. Resume the conversation from Agent Center.', finishedAt: new Date().toISOString() } })
+      }).catch(() => undefined)
+    }
+    child.on('error', fail)
+    child.on('exit', () => fail(new Error('Codex app-server exited. Check that Codex is installed and signed in.')))
+    child.stderr.resume()
+    createInterface({ input: child.stdout }).on('line', (line) => {
+      let message: RpcMessage
+      try { message = JSON.parse(line) as RpcMessage } catch { return }
+      if (message.id !== undefined && !message.method && typeof message.id === 'number') {
+        const entry = pending.get(message.id)
+        if (entry) { clearTimeout(entry.timer); pending.delete(message.id); message.error ? entry.reject(new Error(message.error.message ?? 'Codex request failed.')) : entry.resolve(message.result) }
+      } else if (message.id !== undefined && message.method) {
+        const method = message.method
+        if (method.endsWith('/requestApproval')) {
+          const params = message.params ?? {}
+          const kind: PendingApproval['kind'] = method.includes('commandExecution') ? 'command' : method.includes('fileChange') ? 'file' : method.includes('permissions') ? 'permissions' : 'other'
+          const reason = typeof params.reason === 'string' && params.reason.trim() ? params.reason.trim() : undefined
+          client.approvals.push({
+            id: String(message.id),
+            requestId: message.id,
+            method,
+            kind,
+            title: reason ?? (kind === 'command' ? 'Run a command' : kind === 'file' ? 'Approve file changes' : 'Approval needed'),
+            ...(typeof params.command === 'string' && params.command ? { command: params.command } : {}),
+            ...(typeof params.cwd === 'string' && params.cwd ? { cwd: params.cwd } : {}),
+            ...(params.permissions && typeof params.permissions === 'object' ? { permissions: params.permissions as Record<string, unknown> } : {}),
+            ...(reason ? { reason } : {}),
+          })
+          client.busy = true
+          return
+        }
+        child.stdin.write(`${JSON.stringify({ id: message.id, error: { code: -32601, message: 'This client cannot approve this request.' } })}\n`)
+      } else if (message.method === 'item/agentMessage/delta') {
+        client.progress = (client.progress + String(message.params?.delta ?? '')).slice(-30000)
+      } else if (message.method === 'turn/completed') {
+        client.busy = false
+        client.approvals = []
+        client.turnId = undefined
+        const turn = message.params?.turn as { status?: string; error?: { message?: string } } | undefined
+        const status = turn?.status
+        // Codex reports the reason a turn failed; keep it instead of a generic status.
+        const failure = describeCodexTurnFailure({
+          message: turn?.error?.message ?? (typeof message.params?.error?.message === 'string' ? message.params.error.message : ''),
+          status,
+        })
+        void loadFeatureBundle({ root: props.root, featureId: args.featureId }).then(({ state }) => {
+          const run = (state.agentRuns ?? []).find((candidate) => candidate.id === args.runId)
+          const agentId = args.runId.startsWith('agent:') ? args.runId.slice('agent:'.length) : run?.agentId
+          const stopped = Boolean(client.stopped)
+          client.stopped = false
+          if (agentId && !stopped) void noteFeatureAgentActivity({ root: props.root, featureId: args.featureId, agentId, role: status === 'completed' ? 'agent' : 'error', text: client.progress || (status === 'completed' ? '' : failure) }).catch(() => undefined)
+          // A failed turn leaves no agent message in the thread, so record the
+          // reason in the transcript. Otherwise the run looks idle with no reply
+          // and the supervisor settles it as interrupted instead of failed.
+          if (agentId && !stopped && status !== 'completed') {
+            void appendMessages({ featureId: args.featureId, agentId, messages: [{ role: 'error', text: failure }] }).catch(() => undefined)
+          }
+          if (run && ['starting', 'running'].includes(run.status)) return updateRun({ root: props.root, featureId: args.featureId, runId: args.runId, expectedStatuses: ['starting', 'running'], patch: { status: status === 'completed' ? 'completed' : status === 'interrupted' ? 'interrupted' : 'failed', finishedAt: new Date().toISOString(), ...(status === 'completed' ? {} : { error: failure }) } })
+        }).catch(() => undefined)
+      }
+    })
+    try {
+      await client.call('initialize', { clientInfo: { name: 'feature_manager', title: 'Feature Manager', version: '1.0.0' }, capabilities: {} })
+      client.notify('initialized')
+      const account = await client.call('account/read', { refreshToken: false })
+      if (account?.requiresOpenaiAuth && !account.account) throw new Error('Codex is not signed in. Run codex login, then retry.')
+      if (exited) throw new Error('Codex app-server exited during startup.')
+      clients.set(key(args.featureId, args.runId), client)
+      registered = true
+      return client
+    } catch (error) { child.kill(); throw error }
+  }
+  const stopClient = async (client: Client): Promise<void> => {
+    if (client.child.exitCode !== null) return
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, 1500)
+      client.child.once('exit', () => { clearTimeout(timer); resolve() })
+      client.child.kill()
+    })
+  }
+  const getRun = async (featureId: string, runId: string): Promise<AgentRun> => {
+    const { state } = await loadFeatureBundle({ root: props.root, featureId })
+    const run = (state.agentRuns ?? []).find((item) => item.id === runId)
+    if (!run) throw new Error('Agent run not found.')
+    return run
+  }
+  const activeRunForAgent = async (args: { featureId: string; agent: FeatureAgent }): Promise<AgentRun | undefined> => {
+    if (!args.agent.threadId) return undefined
+    const { state } = await loadFeatureBundle({ root: props.root, featureId: args.featureId })
+    return (state.agentRuns ?? []).find((run) => run.threadId === args.agent.threadId && ['starting', 'running'].includes(run.status))
+  }
+  const syntheticRun = (agent: FeatureAgent): AgentRun => ({
+    id: agentRunId(agent.id),
+    taskId: '',
+    planVersion: '',
+    status: 'completed',
+    startedAt: agent.createdAt,
+    threadId: agent.threadId,
+    agentId: agent.id,
+  })
+  const getClient = async (args: { featureId: string; run: AgentRun; connection: AgentModelConnection; allowRestart?: boolean; cwd?: string }): Promise<Client> => {
+    const clientKey = key(args.featureId, args.run.id)
+    if (!args.run.threadId) throw new Error('Conversation history is unavailable because no thread was created.')
+    const { state } = await loadFeatureBundle({ root: props.root, featureId: args.featureId })
+    const active = (state.agentRuns ?? []).find((candidate) => candidate.id !== args.run.id && candidate.threadId === args.run.threadId && ['starting', 'running'].includes(candidate.status))
+    if (active) throw new Error('This conversation is active in a newer run. Open that run to chat.')
+    const existing = clients.get(clientKey)
+    if (existing) {
+      if (existing.signature === args.connection.signature) return existing
+      if (!args.allowRestart) return existing
+      if (existing.busy) throw new Error('The conversation is still responding with the previous model settings. Try again when it finishes.')
+      clients.delete(clientKey); recovering.delete(clientKey); await stopClient(existing)
+    }
+    if (['starting', 'running'].includes(args.run.status) && args.run.ownerPid !== process.pid && ownerAlive(args.run)) throw new Error('This run is active in another Feature Manager server. Open its Agent Center to chat.')
+    let recovery = recovering.get(clientKey)
+    if (!recovery) {
+      recovery = (async () => {
+        const client = await startClient({ featureId: args.featureId, runId: args.run.id, connection: args.connection, ...(args.cwd ? { cwd: args.cwd } : {}) })
+        try { await client.call('thread/resume', { threadId: args.run.threadId, cwd: args.cwd ?? props.root, approvalPolicy: 'never' }); return client }
+        catch (error) { clients.delete(clientKey); client.child.kill(); throw error }
+      })()
+      recovering.set(clientKey, recovery)
+    }
+    try { return await recovery } finally { recovering.delete(clientKey) }
+  }
+  const agentRuntimeRoot = async (args: { featureId: string; agent: FeatureAgent }): Promise<{ root: string; agent: FeatureAgent }> =>
+    resolveAgentRuntimeRoot({ root: props.root, featureId: args.featureId, agent: args.agent })
+  const ensureAgentThread = async (args: { featureId: string; agent: FeatureAgent; model: AgentModelConfig; connection: AgentModelConnection; runtimeRoot?: string }): Promise<AgentRun> => {
+    if (args.agent.threadId) return syntheticRun(args.agent)
+    const creationKey = key(args.featureId, agentRunId(args.agent.id))
+    const pending = agentThreads.get(creationKey)
+    if (pending) return pending
+    const creation = (async (): Promise<AgentRun> => {
+      const bundle = await loadFeatureBundle({ root: props.root, featureId: args.featureId })
+      const latest = readFeatureAgents({ state: bundle.state })
+      const current = latest.agents.find((candidate) => candidate.id === args.agent.id)
+      if (current?.threadId) return syntheticRun(current)
+      const client = await startClient({ featureId: args.featureId, runId: agentRunId(args.agent.id), connection: args.connection, ...(args.runtimeRoot ? { cwd: args.runtimeRoot } : {}) })
+      try {
+        const handoff = args.agent.messages?.length ? `Conversation so far, handed off from an earlier model. Continue it using this transcript:\n\n${handoffText(args.agent.messages)}` : ''
+        const developerInstructions = agentSystemInstructions({ featureId: args.featureId, agentName: args.agent.name, agentGoal: args.agent.goal, feature: bundle.feature, handoff })
+        const result = await client.call('thread/start', { cwd: args.runtimeRoot ?? props.root, model: args.model.model, approvalPolicy: 'never', developerInstructions })
+        const threadId = result?.thread?.id
+        if (typeof threadId !== 'string' || !threadId) throw new Error('Codex did not return a thread ID.')
+        await setFeatureAgentThread({ root: props.root, featureId: args.featureId, agentId: args.agent.id, threadId })
+        return { ...syntheticRun({ ...args.agent, threadId }), threadId }
+      } catch (error) {
+        clients.delete(creationKey)
+        client.child.kill()
+        throw error
+      }
+    })()
+    agentThreads.set(creationKey, creation)
+    try { return await creation } finally { agentThreads.delete(creationKey) }
+  }
+  const readAgentTranscript = async (args: { featureId: string; agent: FeatureAgent; model: AgentModelConfig }): Promise<FeatureAgentMessage[]> => {
+    const persisted = args.agent.messages ?? []
+    if (args.model.runtime !== 'codex' || !args.agent.threadId) return persisted
+    const run = syntheticRun(args.agent)
+    const chatKey = key(args.featureId, run.id)
+    const runtimeRoot = args.agent.worktreeBranch && !args.agent.worktreePrunedAt ? featureAgentWorktreePath({ root: props.root, featureId: args.featureId, agentId: args.agent.id }) : props.root
+    const client = await getClient({ featureId: args.featureId, run, connection: connectionForModel(args.model), cwd: runtimeRoot })
+    let stop = true
+    try {
+      if (client.busy) { stop = false; throw new Error('This agent is still responding.') }
+      const history = await client.call('thread/read', { threadId: args.agent.threadId, includeTurns: true })
+      const items = (history?.thread?.turns ?? []).flatMap((turn: any) => Array.isArray(turn?.items) ? turn.items : [])
+      return [...persisted, ...transcriptFromItems(items)]
+    } catch (error) {
+      if (emptyThreadError(error instanceof Error ? error.message : '')) return persisted
+      throw error
+    } finally {
+      if (stop) {
+        clients.delete(chatKey)
+        await stopClient(client)
+      }
+    }
+  }
+  const inspectAgentConversation = async (args: { featureId: string; agent: FeatureAgent; model: AgentModelConfig; connection: AgentModelConnection }) => {
+    const runtime = await agentRuntimeRoot({ featureId: args.featureId, agent: args.agent })
+    const agent = runtime.agent
+    const run = await ensureAgentThread({ ...args, agent, runtimeRoot: runtime.root })
+    try {
+      const client = await getClient({ featureId: args.featureId, run, connection: args.connection, cwd: runtime.root })
+      const history = await client.call('thread/read', { threadId: run.threadId, includeTurns: true })
+      return { run, history: withAgentMessages(history.thread, args.agent.messages), progress: client.progress, busy: client.busy, approval: client.approvals[0] ?? null, question: null, historyError: null, runtimeError: null, model: args.model.id, runtime: args.model.runtime, agent: { id: args.agent.id, name: args.agent.name } }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'History unavailable.'
+      if (emptyThreadError(message)) return { run, history: withAgentMessages({ turns: [] }, args.agent.messages), progress: '', busy: false, approval: null, question: null, historyError: null, runtimeError: null, model: args.model.id, runtime: args.model.runtime, agent: { id: args.agent.id, name: args.agent.name } }
+      return { run, history: withAgentMessages({ turns: [] }, args.agent.messages), progress: '', busy: false, approval: null, question: null, historyError: message, runtimeError: null, model: args.model.id, runtime: args.model.runtime, agent: { id: args.agent.id, name: args.agent.name } }
+    }
+  }
+  const inspectRun = async (args: { featureId: string; run: AgentRun; model: AgentModelConfig; connection: AgentModelConnection }) => {
+    let run = args.run
+    if (['starting', 'running'].includes(run.status) && !ownerAlive(run) && !clients.has(key(args.featureId, run.id))) {
+      run = (await updateRun({ root: props.root, featureId: args.featureId, runId: run.id, expectedStatuses: ['starting', 'running'], patch: { status: 'interrupted', finishedAt: new Date().toISOString(), error: 'Feature Manager restarted while this run was active.' } })).run
+    }
+    if (!run.threadId) return { run, history: null, progress: '', busy: false, approval: null, question: null, historyError: 'No conversation was created.', runtimeError: null, model: args.model.id, runtime: args.model.runtime }
+    try {
+      const client = await getClient({ featureId: args.featureId, run, connection: args.connection })
+      const history = await client.call('thread/read', { threadId: run.threadId, includeTurns: true })
+      return { run, history: history.thread, progress: client.progress, busy: client.busy, approval: client.approvals[0] ?? null, question: null, historyError: null, runtimeError: null, model: args.model.id, runtime: args.model.runtime }
+    } catch (error) {
+      return { run, history: null, progress: '', busy: false, approval: null, question: null, historyError: error instanceof Error ? error.message : 'History unavailable.', runtimeError: null, model: args.model.id, runtime: args.model.runtime }
+    }
+  }
+  const sendWithConnection = async (args: { featureId: string; run: AgentRun; message: string; attachments?: PendingAttachment[]; connection: AgentModelConnection; runtimeModelId?: string; effort?: string; runtimeRoot?: string }) => {
+    const client = await getClient({ featureId: args.featureId, run: args.run, connection: args.connection, allowRestart: true, cwd: args.runtimeRoot })
+    const prepared = await writeAttachments({ featureId: args.featureId, attachments: args.attachments })
+    const text = [args.message, prepared.text].filter(Boolean).join('\n\n')
+    const input = [{ type: 'text', text, text_elements: [] }]
+    try {
+      if (client.busy) {
+        if (!client.turnId) throw new Error('The current turn is starting; try again shortly.')
+        await client.call('turn/steer', { threadId: args.run.threadId, expectedTurnId: client.turnId, input })
+        return { delivered: true }
+      }
+      client.busy = true; client.progress = ''; client.stopped = false
+      try {
+        const started = await client.call('turn/start', { threadId: args.run.threadId, input, ...(args.runtimeModelId ? { model: args.runtimeModelId } : {}), ...(args.effort ? { effort: args.effort } : {}) })
+        if (client.busy) client.turnId = started?.turn?.id
+        return { delivered: true }
+      } catch (error) { client.busy = false; throw error }
+    } catch (error) { await prepared.cleanup(); throw error }
+  }
+  const runner = {
+    launch: async (args: { featureId: string; taskId: string }) => {
+      const { run } = await reserveRun({ root: props.root, ...args })
+      try {
+        const { feature, state } = await loadFeatureBundle({ root: props.root, featureId: args.featureId })
+        assertFeatureWritable({ state, featureId: args.featureId })
+        const resolved = await resolveAgent({ featureId: args.featureId, agentId: run.agentId })
+        if (resolved.model.runtime !== 'codex') throw new Error('Task launches use a Codex agent. Switch this feature to a Codex agent before launching.')
+        const connection = connectionForModel(resolved.model)
+        const chatKey = key(args.featureId, agentRunId(resolved.agent.id))
+        const chatClient = clients.get(chatKey)
+        if (chatClient?.busy) throw new Error('This agent is still responding. Try again when it finishes.')
+        if (chatClient) { clients.delete(chatKey); await stopClient(chatClient) }
+        if (run.threadId) {
+          const { state } = await loadFeatureBundle({ root: props.root, featureId: args.featureId })
+          for (const previous of state.agentRuns ?? []) {
+            if (previous.id !== run.id && previous.threadId === run.threadId) {
+              const oldKey = key(args.featureId, previous.id)
+              const oldClient = clients.get(oldKey)
+              if (oldClient?.busy) throw new Error('This conversation is still responding. Try again when it finishes.')
+              if (oldClient) { clients.delete(oldKey); await stopClient(oldClient) }
+            }
+          }
+        }
+        const client = await startClient({ featureId: args.featureId, runId: run.id, connection })
+        const developerInstructions = agentSystemInstructions({ featureId: args.featureId, agentName: resolved.agent.name, agentGoal: resolved.agent.goal, feature })
+        const result = await client.call(run.threadId ? 'thread/resume' : 'thread/start', run.threadId ? { threadId: run.threadId, cwd: props.root, approvalPolicy: 'never', developerInstructions } : { cwd: props.root, model: resolved.model.model, approvalPolicy: 'never', developerInstructions })
+        const threadId = result?.thread?.id
+        if (typeof threadId !== 'string' || !threadId) throw new Error('Codex did not return a thread ID.')
+        await updateRun({ root: props.root, featureId: args.featureId, runId: run.id, patch: { threadId, status: 'running' } })
+        client.busy = true
+        const started = await client.call('turn/start', { threadId, model: resolved.model.model, effort: resolved.agent.reasoningEffort, input: [{ type: 'text', text: `Implement task ${args.taskId} of feature ${args.featureId}. Follow the repository feature-implementation skill, retrieve the task context, claim the task yourself, and follow its stop policy. Do not approve or verify.`, text_elements: [] }] })
+        if (client.busy) client.turnId = started?.turn?.id
+        await markFeatureAgentStarted({ root: props.root, featureId: args.featureId, agentId: resolved.agent.id }).catch(() => undefined)
+        await noteFeatureAgentActivity({ root: props.root, featureId: args.featureId, agentId: resolved.agent.id, role: 'user', text: `Implement task ${args.taskId} of feature ${args.featureId}.` }).catch(() => undefined)
+        return { run: await getRun(args.featureId, run.id) }
+      } catch (error) {
+        const client = clients.get(key(args.featureId, run.id)); if (client) { clients.delete(key(args.featureId, run.id)); client.child.kill() }
+        await updateRun({ root: props.root, featureId: args.featureId, runId: run.id, patch: { status: 'failed', error: error instanceof Error ? error.message : 'Codex startup failed.', finishedAt: new Date().toISOString() } })
+        throw error
+      }
+    },
+    reconcile: async (args: { featureId: string; run: AgentRun }) => {
+      if (['starting', 'running'].includes(args.run.status) && !ownerAlive(args.run) && !clients.has(key(args.featureId, args.run.id))) {
+        return (await updateRun({ root: props.root, featureId: args.featureId, runId: args.run.id, expectedStatuses: ['starting', 'running'], patch: { status: 'interrupted', finishedAt: new Date().toISOString(), error: 'Feature Manager restarted while this run was active.' } })).run
+      }
+      return args.run
+    },
+    inspect: async (args: { featureId: string; runId: string }) => {
+      const run = await getRun(args.featureId, args.runId)
+      const resolved = await resolveAgent({ featureId: args.featureId, agentId: run.agentId })
+      const readiness = agentModelRuntimeError({ model: resolved.model, commandOverride: props.command, dshCommandOverride: props.dshCommand })
+      if (readiness) return { run, history: null, progress: '', busy: false, approval: null, question: null, historyError: null, runtimeError: readiness, model: resolved.model.id, runtime: resolved.model.runtime }
+      const connection = connectionForModel(resolved.model)
+      return inspectRun({ featureId: args.featureId, run, model: resolved.model, connection })
+    },
+    send: async (args: { featureId: string; runId: string; message: string; attachments?: PendingAttachment[] }) => {
+      const run = await getRun(args.featureId, args.runId)
+      const resolved = await resolveAgent({ featureId: args.featureId, agentId: run.agentId })
+      const readiness = agentModelRuntimeError({ model: resolved.model, commandOverride: props.command, dshCommandOverride: props.dshCommand })
+      if (readiness) throw new Error(readiness)
+      const connection = connectionForModel(resolved.model)
+      return sendWithConnection({ featureId: args.featureId, run, message: args.message, attachments: args.attachments, connection, runtimeModelId: resolved.model.model, effort: resolved.agent.reasoningEffort })
+    },
+    inspectFeature: async (args: { featureId: string; agentId?: string }) => {
+      const resolved = await resolveAgent({ featureId: args.featureId, agentId: args.agentId })
+      const readiness = agentModelRuntimeError({ model: resolved.model, commandOverride: props.command, dshCommandOverride: props.dshCommand })
+      const agentInfo = { id: resolved.agent.id, name: resolved.agent.name }
+      if (resolved.model.runtime === 'dsh') {
+        const job = dshJobs.get(dshKey(args.featureId, resolved.agent.id))
+        const items = [
+          ...(resolved.agent.messages ?? []).map((message) => ({ id: message.id, type: message.role === 'user' ? 'userMessage' : message.role === 'agent' ? 'agentMessage' : 'errorMessage', text: message.text })),
+          ...(job?.busy ? job.activities : []),
+        ]
+        const run: AgentRun = { ...syntheticRun(resolved.agent), status: job?.busy ? 'running' : 'completed' }
+        const question = await readDshQuestion(job?.questionDirectory)
+        return { run, history: { turns: items.length ? [{ items }] : [] }, progress: job?.busy ? job.progress : '', busy: job?.busy ?? false, approval: null, question, historyError: null, runtimeError: readiness, model: resolved.model.id, runtime: resolved.model.runtime, agent: agentInfo }
+      }
+      if (readiness) return { run: syntheticRun(resolved.agent), history: null, progress: '', busy: false, approval: null, question: null, historyError: null, runtimeError: readiness, model: resolved.model.id, runtime: resolved.model.runtime, agent: agentInfo }
+      let connection: AgentModelConnection
+      try { connection = connectionForModel(resolved.model) }
+      catch (error) { return { run: syntheticRun(resolved.agent), history: null, progress: '', busy: false, approval: null, question: null, historyError: null, runtimeError: error instanceof Error ? error.message : 'The selected model is not ready.', model: resolved.model.id, runtime: resolved.model.runtime, agent: agentInfo } }
+      const active = await activeRunForAgent({ featureId: args.featureId, agent: resolved.agent })
+      if (active) return { ...await inspectRun({ featureId: args.featureId, run: active, model: resolved.model, connection }), agent: agentInfo }
+      return inspectAgentConversation({ featureId: args.featureId, agent: resolved.agent, model: resolved.model, connection })
+    },
+    respondToApproval: async (args: { featureId: string; agentId?: string; approvalId: string; decision: 'accept' | 'acceptForSession' | 'decline' }) => {
+      const resolved = await resolveAgent({ featureId: args.featureId, agentId: args.agentId })
+      const client = clients.get(key(args.featureId, agentRunId(resolved.agent.id)))
+      if (!client) throw new Error('This agent is not waiting for approval.')
+      const approval = client.approvals.find((candidate) => candidate.id === args.approvalId)
+      if (!approval) throw new Error('This approval is no longer pending.')
+      const result = approval.kind === 'permissions'
+        ? args.decision === 'decline'
+          ? { permissions: {}, scope: 'turn' }
+          : { permissions: approval.permissions ?? {}, scope: args.decision === 'acceptForSession' ? 'session' : 'turn' }
+        : { decision: args.decision }
+      client.child.stdin.write(`${JSON.stringify({ id: approval.requestId, result })}\n`)
+      client.approvals = client.approvals.filter((candidate) => candidate.id !== approval.id)
+      return { ok: true }
+    },
+    answerQuestion: async (args: { featureId: string; agentId?: string; questionId: string; answer: unknown }) => {
+      const resolved = await resolveAgent({ featureId: args.featureId, agentId: args.agentId })
+      const job = dshJobs.get(dshKey(args.featureId, resolved.agent.id))
+      if (!job?.questionDirectory) throw new Error('This agent is not waiting for an answer.')
+      await writeFile(join(job.questionDirectory, `answer-${args.questionId}.json`), JSON.stringify(args.answer), 'utf8')
+      return { ok: true }
+    },
+    sendFeature: async (args: { featureId: string; agentId?: string; message: string; attachments?: PendingAttachment[]; model?: string }) => {
+      const archived = await loadFeatureBundle({ root: props.root, featureId: args.featureId })
+      assertFeatureWritable({ state: archived.state, featureId: args.featureId })
+      const resolved = await resolveAgent({ featureId: args.featureId, agentId: args.agentId })
+      const requested = args.model ? await resolveAgentModelConfig({ root: props.root, id: args.model }) : resolved.model
+      if (resolved.agent.modelId !== requested.id && featureAgentStarted({ agent: resolved.agent })) throw new Error('Change the model in the composer before sending the message so the conversation can be handed off.')
+      if (resolved.agent.modelId !== requested.id) await setFeatureAgentModel({ root: props.root, featureId: args.featureId, agentId: resolved.agent.id, modelId: requested.id })
+      const readiness = agentModelRuntimeError({ model: requested, commandOverride: props.command, dshCommandOverride: props.dshCommand })
+      if (readiness) throw new Error(readiness)
+      const connection = connectionForModel(requested)
+      let agent = { ...resolved.agent, modelId: requested.id }
+      const runtime = await agentRuntimeRoot({ featureId: args.featureId, agent })
+      agent = runtime.agent
+      const runtimeRoot = runtime.root
+      try {
+        if (agent.name.trim() === 'New agent' && !agent.startedAt && !(agent.messages?.length ?? 0)) {
+          const derivedName = agentNameFromMessage(args.message)
+          if (derivedName) {
+            await renameFeatureAgent({ root: props.root, featureId: args.featureId, agentId: agent.id, name: derivedName, goal: args.message.trim().slice(0, 500) }).catch(() => undefined)
+            agent = { ...agent, name: derivedName }
+          }
+        }
+        if (requested.runtime === 'dsh') {
+          const result = await sendDsh({ featureId: args.featureId, agent, model: requested, connection, message: args.message, attachments: args.attachments, runtimeRoot })
+          await markFeatureAgentStarted({ root: props.root, featureId: args.featureId, agentId: agent.id }).catch(() => undefined)
+          return result
+        }
+        await noteFeatureAgentActivity({ root: props.root, featureId: args.featureId, agentId: agent.id, role: 'user', text: [args.message, ...(args.attachments ?? []).map((attachment) => `Attached: ${attachment.name}`)].join('\n'), searchText: true }).catch(() => undefined)
+        const result = await (async () => {
+          const active = await activeRunForAgent({ featureId: args.featureId, agent })
+          if (active) return sendWithConnection({ featureId: args.featureId, run: active, message: args.message, attachments: args.attachments, connection, runtimeModelId: requested.model, effort: agent.reasoningEffort, runtimeRoot })
+          const run = await ensureAgentThread({ featureId: args.featureId, agent, model: requested, connection, runtimeRoot })
+          return sendWithConnection({ featureId: args.featureId, run, message: args.message, attachments: args.attachments, connection, runtimeModelId: requested.model, effort: agent.reasoningEffort, runtimeRoot })
+        })()
+        await markFeatureAgentStarted({ root: props.root, featureId: args.featureId, agentId: agent.id }).catch(() => undefined)
+        return result
+      } catch (error) {
+        await noteFeatureAgentActivity({ root: props.root, featureId: args.featureId, agentId: agent.id, role: 'error', text: error instanceof Error ? error.message : 'Delivery failed.' }).catch(() => undefined)
+        throw error
+      }
+    },
+    stopAgent: async (args: { featureId: string; agentId?: string }) => {
+      const resolved = await resolveAgent({ featureId: args.featureId, agentId: args.agentId })
+      const job = dshJobs.get(dshKey(args.featureId, resolved.agent.id))
+      if (job?.busy) {
+        job.stopped = true
+        job.child.kill()
+        // A harness that ignores SIGTERM must not leave the conversation busy.
+        setTimeout(() => {
+          if (job.child.exitCode === null) job.child.kill('SIGKILL')
+        }, 3000).unref()
+        return { stopped: true }
+      }
+      const chatKey = key(args.featureId, agentRunId(resolved.agent.id))
+      const client = clients.get(chatKey)
+      if (!client?.busy) throw new Error('This agent is not running.')
+      if (!resolved.agent.threadId) throw new Error('The conversation is still starting; try again in a moment.')
+      // Codex may keep a turn alive while a tool call is stuck. Interrupt it, then
+      // stop reporting the conversation as busy and end the app-server process so
+      // the stop is real. The thread is persisted and resumes on the next message.
+      client.stopped = true
+      client.busy = false
+      client.approvals = []
+      client.turnId = undefined
+      clients.delete(chatKey)
+      try {
+        await Promise.race([
+          client.call('turn/interrupt', { threadId: resolved.agent.threadId }),
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error('Codex interrupt timed out.')), 2500),
+          ),
+        ])
+        await new Promise((resolve) => setTimeout(resolve, 300))
+      } catch {
+        // The process is killed below regardless.
+      }
+      client.child.kill()
+      setTimeout(() => {
+        if (client.child.exitCode === null) client.child.kill('SIGKILL')
+      }, 3000).unref()
+      return { stopped: true }
+    },
+    readAgentHistory: async (args: { featureId: string; agentId: string }): Promise<FeatureAgentMessage[]> => {
+      const resolved = await resolveAgent({ featureId: args.featureId, agentId: args.agentId })
+      if (!resolved.agent.threadId && !resolved.agent.dshSessionId && (resolved.agent.messages?.length ?? 0) === 0) return []
+      return readAgentTranscript({ featureId: args.featureId, agent: resolved.agent, model: resolved.model })
+    },
+    featureAgentBusy: (args: { featureId: string; agentId: string }): boolean => {
+      const chat = clients.get(key(args.featureId, agentRunId(args.agentId)))
+      if (chat?.busy) return true
+      return Boolean(dshJobs.get(dshKey(args.featureId, args.agentId))?.busy)
+    },
+    setModel: async (args: { featureId: string; agentId?: string; modelId: string }) => {
+      const resolved = await resolveAgent({ featureId: args.featureId, agentId: args.agentId })
+      if (resolved.agent.modelId === args.modelId) return { model: args.modelId, agentId: resolved.agent.id, handedOff: false }
+      const target = await resolveAgentModelConfig({ root: props.root, id: args.modelId })
+      const started = featureAgentStarted({ agent: resolved.agent })
+      const chatKey = key(args.featureId, agentRunId(resolved.agent.id))
+      const chatClient = clients.get(chatKey)
+      if (chatClient?.busy) throw new Error('Wait for the current response to finish before changing the model.')
+      const jobKey = dshKey(args.featureId, resolved.agent.id)
+      const job = dshJobs.get(jobKey)
+      if (job?.busy) throw new Error('Wait for the current response to finish before changing the model.')
+      const active = await activeRunForAgent({ featureId: args.featureId, agent: resolved.agent })
+      if (active) throw new Error('Wait for the active task run to finish before changing the model.')
+      const messages = started ? await readAgentTranscript({ featureId: args.featureId, agent: resolved.agent, model: resolved.model }) : (resolved.agent.messages ?? [])
+      if (chatClient) { clients.delete(chatKey); await stopClient(chatClient) }
+      if (job) { dshJobs.delete(jobKey); job.child.kill(); if (job.patchDirectory) void rm(job.patchDirectory, { recursive: true, force: true }).catch(() => undefined); if (job.questionDirectory) void rm(job.questionDirectory, { recursive: true, force: true }).catch(() => undefined) }
+      await handoffFeatureAgentModel({ root: props.root, featureId: args.featureId, agentId: resolved.agent.id, modelId: target.id, messages })
+      return { model: target.id, agentId: resolved.agent.id, handedOff: started }
+    },
+    deleteAgent: async (args: { featureId: string; agentId: string }) => {
+      const chatKey = key(args.featureId, agentRunId(args.agentId))
+      const client = clients.get(chatKey)
+      if (client?.busy) throw new Error('This agent is still responding. Try again when it finishes.')
+      const jobKey = dshKey(args.featureId, args.agentId)
+      const job = dshJobs.get(jobKey)
+      if (job?.busy) throw new Error('This agent is still responding. Try again when it finishes.')
+      const result = await deleteFeatureAgent({ root: props.root, featureId: args.featureId, agentId: args.agentId })
+      if (client) { clients.delete(chatKey); await stopClient(client) }
+      if (job) { dshJobs.delete(jobKey); job.child.kill(); if (job.patchDirectory) void rm(job.patchDirectory, { recursive: true, force: true }).catch(() => undefined); if (job.questionDirectory) void rm(job.questionDirectory, { recursive: true, force: true }).catch(() => undefined) }
+      return result
+    },
+    close: () => {
+      clients.forEach((client) => client.child.kill())
+      clients.clear()
+      dshJobs.forEach((job) => { job.child.kill(); if (job.patchDirectory) void rm(job.patchDirectory, { recursive: true, force: true }).catch(() => undefined); if (job.questionDirectory) void rm(job.questionDirectory, { recursive: true, force: true }).catch(() => undefined) })
+      dshJobs.clear()
+    },
+  }
+  return runner
+}

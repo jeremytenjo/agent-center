@@ -1,0 +1,92 @@
+const { app, BrowserWindow, WebContentsView, ipcMain, dialog, shell } = require('electron')
+const { spawn } = require('node:child_process')
+const { createServer } = require('node:net')
+const { existsSync, readFileSync, writeFileSync } = require('node:fs')
+const path = require('node:path')
+const { createHash } = require('node:crypto')
+const { readProjects, registerProject, createProject } = require('./projects/projects.cjs')
+
+const home = path.resolve(__dirname, '..')
+let window, server, project, serverUrl
+const views = new Map()
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const socket = createServer()
+    socket.on('error', reject)
+    socket.listen(0, '127.0.0.1', () => { const port = socket.address().port; socket.close(() => resolve(port)) })
+  })
+}
+function closeViews() { views.forEach((view) => { window.contentView.removeChildView(view); view.webContents.close() }); views.clear() }
+async function stopServer() { const child = server; const url = serverUrl; server = undefined; serverUrl = undefined; if (url) { try { await fetch(url + '/api/desktop/shutdown', { method: 'POST', signal: AbortSignal.timeout(1000) }) } catch {} } if (child && child.exitCode === null) { try { process.kill(process.platform === 'win32' ? child.pid : -child.pid, 'SIGTERM') } catch {} } }
+async function openProject(directory, isHome = false) {
+  if (!isHome && !existsSync(path.join(directory, '.git'))) throw new Error('Choose a Git project directory.')
+  closeViews(); await stopServer(); project = directory
+  const port = await freePort()
+  server = spawn(process.execPath, [path.join(home, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
+    cwd: home, detached: process.platform !== 'win32', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', FM_ROOT: directory, AGENT_CENTER_HOME: home, AGENT_CENTER_DESKTOP: '1' }, stdio: 'inherit',
+  })
+  const url = `http://127.0.0.1:${port}`
+  serverUrl = url
+  for (let count = 0; count < 100; count++) {
+    if (server.exitCode !== null) throw new Error('Agent Center server stopped during startup.')
+    try { if ((await fetch(`${url}/api/health`)).ok) { await window.loadURL(url + (isHome ? '/#/projects' : '/#/')); if (!isHome) registerProject({ ...projectFiles(), directory }); return } } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 150))
+  }
+  throw new Error('Agent Center server did not start.')
+}
+function projectFiles() { return { file: path.join(app.getPath('userData'), 'projects.json'), legacyFile: path.join(app.getPath('userData'), 'project.json') } }
+async function chooseProject() {
+  const result = await dialog.showOpenDialog(window, { title: 'Open project', properties: ['openDirectory'] })
+  if (!result.canceled && result.filePaths[0]) await openProject(result.filePaths[0])
+}
+app.whenReady().then(async () => {
+  window = new BrowserWindow({ width: 1440, height: 900, webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true } })
+  const layoutPath = () => path.join(app.getPath('userData'), `layout-${createHash('sha256').update(project).digest('hex')}.json`)
+  ipcMain.handle('layout:load', (event) => {
+    if (event.sender !== window.webContents || !project) throw new Error('Invalid sender')
+    try { return JSON.parse(readFileSync(layoutPath(), 'utf8')) } catch { return null }
+  })
+  ipcMain.handle('layout:save', (event, layout) => {
+    if (event.sender !== window.webContents || !project) throw new Error('Invalid sender')
+    const data = JSON.stringify(layout)
+    if (data.length > 1000000) throw new Error('Layout is too large')
+    writeFileSync(layoutPath(), data)
+  })
+  ipcMain.handle('project:list', (event) => { if (event.sender !== window.webContents) throw new Error('Invalid sender'); return readProjects(projectFiles()) })
+  ipcMain.handle('project:home', async (event) => { if (event.sender !== window.webContents) throw new Error('Invalid sender'); await openProject(home, true) })
+  ipcMain.handle('project:open', async (event, directory) => { if (event.sender !== window.webContents || !readProjects(projectFiles()).projects.some((item) => item.path === directory)) throw new Error('Project is not registered.'); await openProject(directory) })
+  ipcMain.handle('project:create', async (event) => {
+    if (event.sender !== window.webContents) throw new Error('Invalid sender')
+    const result = await dialog.showSaveDialog(window, { title: 'Create project', buttonLabel: 'Create project', nameFieldLabel: 'Project name', defaultPath: path.join(app.getPath('documents'), 'new-project') })
+    if (result.canceled || !result.filePath) return null
+    return createProject({ ...projectFiles(), directory: result.filePath })
+  })
+  ipcMain.handle('project:choose', async (event) => { if (event.sender !== window.webContents) throw new Error('Invalid sender'); await chooseProject() })
+  ipcMain.handle('preview:create', async (event, props) => {
+    if (event.sender !== window.webContents || typeof props.id !== 'string') throw new Error('Invalid preview')
+    const url = new URL(props.url)
+    if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(url.hostname)) throw new Error('Preview must use a local server')
+    let view = views.get(props.id)
+    if (!view) {
+      view = new WebContentsView({ webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true } })
+      views.set(props.id, view); window.contentView.addChildView(view)
+      view.webContents.setWindowOpenHandler(({ url: target }) => { if (/^https?:/.test(target)) void shell.openExternal(target); return { action: 'deny' } })
+    }
+    await view.webContents.loadURL(url.href)
+  })
+  ipcMain.on('preview:bounds', (event, props) => {
+    if (event.sender !== window.webContents) return
+    const view = views.get(props.id); if (!view) return
+    const b = props.bounds
+    if (!b || ![b.x, b.y, b.width, b.height].every(Number.isFinite)) return
+    view.setBounds({ x: Math.round(b.x), y: Math.round(b.y), width: Math.max(0, Math.round(b.width)), height: Math.max(0, Math.round(b.height)) })
+    view.setVisible(Boolean(props.visible))
+  })
+  ipcMain.on('preview:remove', (event, id) => { if (event.sender !== window.webContents) return; const view = views.get(id); if (view) { window.contentView.removeChildView(view); view.webContents.close(); views.delete(id) } })
+  let closing = false
+  window.on('close', (event) => { if (closing) return; event.preventDefault(); closing = true; closeViews(); void stopServer().finally(() => window.destroy()) })
+  window.on('closed', () => app.quit())
+  try { await openProject(home, true) } catch (error) { await dialog.showMessageBox(window, { type: 'error', message: String(error) }) }
+})
+app.on('window-all-closed', () => { stopServer(); app.quit() })

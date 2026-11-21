@@ -1,0 +1,112 @@
+import { ProjectsPage } from './pages/ProjectsPage/ProjectsPage'
+import { PreviewWorkspace, type PreviewTarget } from './components/PreviewWorkspace/PreviewWorkspace'
+import { useEffect, useState } from 'react'
+
+import { AgentSidebar } from './pages/AgentCenterPage/AgentCenterPage'
+import { AgentCenterHomePage } from './pages/AgentCenterHomePage/AgentCenterHomePage'
+import { NewFeatureDialog } from './components/NewFeatureDialog/NewFeatureDialog'
+import { AgentSettingsPage } from './pages/AgentSettingsPage/AgentSettingsPage'
+import { AgentTypesPage } from './pages/AgentTypesPage/AgentTypesPage'
+import { AppShell } from './components/AppShell/AppShell'
+import { FeatureDetailPage } from './pages/FeatureDetailPage/FeatureDetailPage'
+import { FeatureHistoryPage } from './pages/FeatureHistoryPage/FeatureHistoryPage'
+import { FeaturesListPage } from './pages/FeaturesListPage/FeaturesListPage'
+import { useHashRoute } from './hooks/useHashRoute'
+import { withAgentCenterParams, writeAgentCenterParams } from './lib/agentFeatureUrl'
+import { resolveMainAppUrl } from './lib/mainAppUrl/mainAppUrl'
+
+export function App() {
+  const { route, navigate } = useHashRoute()
+  const [previewTarget, setPreviewTarget] = useState<PreviewTarget | null>(null)
+  const [previewRequest, setPreviewRequest] = useState(0)
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const [refreshKey, setRefreshKey] = useState(0)
+  const [agentsOpen, setAgentsOpen] = useState(true)
+  const [createFeatureOpen, setCreateFeatureOpen] = useState(false)
+  const mainAppUrl = resolveMainAppUrl({ configured: import.meta.env.VITE_APP_URL }).url
+  useEffect(() => {
+    if (route.name !== 'agent-settings') return
+    const settingsHash = withAgentCenterParams(`#/agent-center/settings/${route.tab}`)
+    if (window.location.hash !== settingsHash) window.history.replaceState(null, '', settingsHash)
+  }, [route])
+
+  useEffect(() => {
+    const open = (event: Event): void => { setPreviewTarget((event as CustomEvent<PreviewTarget>).detail); setPreviewRequest((value) => value + 1); setPreviewOpen(true) }
+    window.addEventListener('fm:open-preview', open)
+    return () => window.removeEventListener('fm:open-preview', open)
+  }, [])
+
+  const refresh = (): void => setRefreshKey((value) => value + 1)
+
+  const openCreatedFeature = (featureId: string): void => {
+    refresh()
+    navigate({ to: `#/features/${encodeURIComponent(featureId)}/summary` })
+    writeAgentCenterParams({ featureId, agentId: null })
+  }
+
+  if (route.name === 'projects') return <ProjectsPage />
+
+  return (
+    <AppShell onProjects={() => void window.agentCenterDesktop?.showProjects()} onWorkspace={() => setPreviewOpen(true)} mainAppUrl={mainAppUrl} onHome={() => { setPreviewOpen(false); navigate({ to: '#/' }) }} agentsOpen={agentsOpen} onAgents={() => setAgentsOpen((open) => !open)} onAgentSettings={() => { setPreviewOpen(false); navigate({ to: '#/agent-center/settings/defaults' }) }} onRefresh={refresh} sidebar={agentsOpen ? <AgentSidebar onCreateFeature={() => setCreateFeatureOpen(true)} /> : null}>
+      <NewFeatureDialog
+        open={createFeatureOpen}
+        onOpenChange={setCreateFeatureOpen}
+        onCreated={openCreatedFeature}
+      />
+      <div hidden={!previewOpen}><PreviewWorkspace target={previewTarget} request={previewRequest} /></div>
+      <div hidden={previewOpen}>
+      {route.name === 'home' ? (
+        <AgentCenterHomePage />
+      ) : route.name === 'features' ? (
+        <FeaturesListPage
+          refreshKey={refreshKey}
+          onCreateFeature={() => setCreateFeatureOpen(true)}
+          onOpenFeature={(featureId, status) =>
+            navigate({ to: `#/features/${featureId}/${status === 'review' ? 'implement' : 'summary'}` })
+          }
+        />
+      ) : route.name === 'agent-settings' ? (
+        <AgentSettingsPage tab={route.tab} />
+      ) : route.name === 'agent-types' ? (
+        <AgentTypesPage />
+      ) : route.name === 'feature-history' ? (
+        <FeatureHistoryPage
+          key={route.featureId}
+          featureId={route.featureId}
+          refreshKey={refreshKey}
+          onBack={() =>
+            navigate({
+              to: `#/features/${route.featureId}/${route.from ?? 'summary'}`,
+            })
+          }
+        />
+      ) : (
+        <FeatureDetailPage
+          key={route.featureId}
+          featureId={route.featureId}
+          tab={route.tab}
+          taskFilter={route.taskFilter}
+          taskId={route.taskId}
+          refreshKey={refreshKey}
+          agentsOpen={agentsOpen}
+          onRefresh={refresh}
+          onBack={() => navigate({ to: '#/feature-manager' })}
+          onAgents={() => setAgentsOpen(true)}
+          onRemoved={() => {
+            refresh()
+            navigate({ to: '#/feature-manager' })
+          }}
+          onTabChange={(tab) => navigate({ to: `#/features/${route.featureId}/${tab}` })}
+          onHistory={(tab) => navigate({ to: `#/features/${route.featureId}/history?from=${tab}` })}
+          onOpenTasks={(query) =>
+            navigate({ to: `#/features/${route.featureId}/tasks${query ? `?${query}` : ''}` })
+          }
+          onReviewTaskChange={(taskId) =>
+            navigate({ to: `#/features/${route.featureId}/implement?task=${encodeURIComponent(taskId)}` })
+          }
+        />
+      )}
+      </div>
+    </AppShell>
+  )
+}

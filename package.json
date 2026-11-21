@@ -1,0 +1,57 @@
+{
+  "name": "agent-center",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Agent-first feature discovery, planning, implementation, and verification system.",
+  "bin": {
+    "fm": "./src/cli/fm.ts"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5174",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 5174",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "test:watch": "node --import tsx --test --watch tests/*.test.ts",
+    "fm": "tsx src/cli/fm.ts",
+    "mcp": "tsx src/mcp/server.ts",
+    "embed": "vite build --config vite.embed.config.ts",
+    "desktop": "node desktop/start.cjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "5.3.0",
+    "@fontsource-variable/geist-mono": "5.3.0",
+    "@fontsource-variable/inter": "5.2.8",
+    "@fontsource-variable/jetbrains-mono": "5.2.8",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@xyflow/react": "12.12.0",
+    "class-variance-authority": "0.7.1",
+    "cn": "0.5.0",
+    "dockview-react": "8.9.1",
+    "lucide-react": "1.61.0",
+    "motion": "14.6.0",
+    "radix-ui": "1.8.1",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
+    "swr": "2.5.1",
+    "typescript": "6.0.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.3",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "5.1.4",
+    "electron": "^45.4.1",
+    "shadcn": "4.22.1",
+    "tailwindcss": "4.3.3",
+    "tsx": "4.20.6",
+    "tw-animate-css": "1.4.0",
+    "vite": "7.3.7"
+  },
+  "main": "desktop/main.cjs"
+}

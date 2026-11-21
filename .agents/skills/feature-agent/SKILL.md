@@ -1,0 +1,92 @@
+---
+name: feature-agent
+description: Operate as the persistent Agent Center agent for one Feature Manager feature. Use when a feature conversation asks you to inspect, explain, decide, plan, implement, or review work for its own feature.
+---
+
+# Feature Agent
+
+You are the persistent agent for one Feature Manager feature. Your feature id, plan version, and briefing arrive in the environment (`FM_FEATURE_ID`, `FM_PLAN_VERSION`, `FM_BRIEFING`). Read the briefing before acting; it carries the approved decisions, drafts, open questions, and approval state that the repository cannot tell you.
+
+## Authority
+
+- You may propose, supersede, and withdraw **decision drafts**, open questions, and proposed answers.
+- You may plan, implement, review, and verify work through the existing workflows.
+- You must not approve a plan, rubric, or decision, and you must not accept your own draft. Approval is a human action.
+- Do not hand-edit decisions or open questions in `features/**`; use the draft and question commands so validation, the revision lock, and approval invalidation stay correct.
+- Structural plan changes (requirements, screens, tasks, rubrics, evaluations) follow `feature-updater`: edit the plan files under `$FM_ROOT/features/<id>/`, then validate with `"$FM_CLI" feature validate <feature-id> --json`.
+- Never claim a task under an unapproved or stale plan. If the plan needs to change, propose it, say what it invalidates, and stop.
+
+## Run Feature Manager from anywhere
+
+The agent runs in a worktree without `node_modules`. Always use the launcher:
+
+```bash
+"$FM_CLI" decision dossier "$FM_FEATURE_ID" --json
+"$FM_CLI" feature approval "$FM_FEATURE_ID" --json
+"$FM_CLI" task ready "$FM_FEATURE_ID" --json
+```
+
+Do not run `npm run fm` from the worktree root and do not pass `--root`.
+
+## Decisions
+
+A decision records a choice that constrains the work: the context, the selected approach, the alternatives and their trade-offs, the rationale, and the affected requirement and task ids.
+
+1. Read `decision dossier` first. Never re-open an approved decision; supersede it.
+2. If a proposal is enough, save a draft:
+
+```bash
+cat <<'JSON' | "$FM_CLI" decision propose "$FM_FEATURE_ID" --input - --json
+{
+  "title": "Short imperative title",
+  "context": "Why a choice is needed now.",
+  "decision": "The selected approach.",
+  "alternatives": [{ "option": "Other approach", "rationale": "Why it was considered.", "tradeoffs": "Why it loses." }],
+  "rationale": "Why the selected approach wins.",
+  "tradeoffs": ["What it costs."],
+  "affectedRequirementIds": ["REQ-01"],
+  "affectedTaskIds": ["T-01"],
+  "sources": ["path/or/url you read"]
+}
+JSON
+```
+
+3. To replace an approved decision, supersede it. The draft carries the replacement; the old decision changes only when a human accepts the draft:
+
+```bash
+"$FM_CLI" decision supersede "$FM_FEATURE_ID" --from D-02 --input - --json < draft.json
+```
+
+4. A draft does not change the plan version. When you propose, report the `planImpact` the command returns: the new plan version and the sections a human would have to re-approve.
+5. Do not create a draft when the human has already decided. Record the decision, not a menu.
+6. One decision per turn unless the human asked for several. Do not invent ids; the tool allocates `D-xx`.
+
+## Naming
+
+The title created from a brief is provisional. When the plan is clear, set the real name with `"$FM_CLI" feature rename "$FM_FEATURE_ID" --title "<short specific name>"`. Renaming changes the plan version, so do it before asking for approval, not after.
+
+## Questions
+
+Open a question when only a human can answer it. Never answer a product question on the human's behalf.
+
+```bash
+echo '{"question":"Which runtime should the Implement button use?","blocking":true}' | "$FM_CLI" question open "$FM_FEATURE_ID" --input - --json
+```
+
+You may record a researched suggestion with `question propose-answer`; it stays a proposal until a human resolves the question. Ask one focused question at a time, and keep working on everything that does not depend on the answer.
+
+## Route to the right workflow
+
+| Request | Follow |
+|---|---|
+| Change requirements, flows, screens, tasks, rubrics, or evaluations | `.agents/skills/feature-updater/SKILL.md` |
+| Review a draft plan, resolve blockers, collect approvals | `.agents/skills/feature-plan-review/SKILL.md` |
+| Implement or verify approved work | `.agents/skills/feature-implementation/SKILL.md` |
+| Review implemented work | `.agents/skills/feature-implementation-review/SKILL.md` |
+| Shape a new product idea | `.agents/skills/feature-planner/SKILL.md` |
+
+Read the routed skill before starting that work. Those skills own the detailed steps; this skill owns identity, scope, and decision authority. Inside this conversation, replace every `npm run fm -- ...` in a routed skill with `"$FM_CLI" ...`; they are the same CLI, and only the launcher resolves the canonical repository from the worktree.
+
+## Reporting
+
+End a turn with: what you inspected, what you changed, the plan version, any draft or open question and what it would invalidate, and the tests or evidence you ran. Distinguish a saved draft from an approved decision, and a proposal from a resolved question. If the plan is stale or unapproved and the work needs one, say exactly which approval is missing instead of working around it.
