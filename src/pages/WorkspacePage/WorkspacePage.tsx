@@ -1,40 +1,40 @@
-import { useState } from 'react';
-import useSWR from 'swr';
+import { useState } from 'react'
+import useSWR from 'swr'
 import {
   BotIcon,
   CodeIcon,
   LayoutDashboardIcon,
   ListChecksIcon,
   TerminalIcon,
-} from 'lucide-react';
+} from 'lucide-react'
 
-import { AgentSidebar } from '../AgentCenterPage/AgentCenterPage';
-import { WorkspaceDock } from './WorkspaceDock';
-import { TerminalDock } from '../../components/WorkspaceTerminal/TerminalDock';
-import DockableWorkspace from '../../components/DockableWorkspace/DockableWorkspace';
-import { Button } from '../../components/ui/button';
-import { Checkbox } from '../../components/ui/checkbox';
-import { Card, CardContent } from '../../components/ui/card';
-import { apiGet, apiPost } from '../../utils/api';
+import { AgentSidebar } from '../AgentCenterPage/AgentCenterPage'
+import { WorkspaceDock } from './WorkspaceDock'
+import { SourceControlPanel } from '../../components/SourceControl/SourceControlPanel'
+import { TerminalDock } from '../../components/WorkspaceTerminal/TerminalDock'
+import DockableWorkspace from '../../components/DockableWorkspace/DockableWorkspace'
+import { Button } from '../../components/ui/button'
+import { Checkbox } from '../../components/ui/checkbox'
+import { Card, CardContent } from '../../components/ui/card'
+import { apiGet, apiPost } from '../../utils/api'
 
 export function WorkspacePage(props: {
-  mainAppUrl: string;
-  onProjects: () => void;
-  onProject: () => void;
-  onCreateFeature: () => void;
+  mainAppUrl: string
+  onProjects: () => void
+  onProject: () => void
+  onCreateFeature: () => void
 }) {
-  const { data } = useSWR<{ name: string }>(
-    '/api/project/workspaces',
-    (path: string) => apiGet<{ name: string }>({ path }),
-  );
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [savingSettings, setSavingSettings] = useState(false);
-  const [settingsError, setSettingsError] = useState('');
+  const { data } = useSWR<{ name: string }>('/api/project/workspaces', (path: string) =>
+    apiGet<{ name: string }>({ path }),
+  )
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [savingSettings, setSavingSettings] = useState(false)
+  const [settingsError, setSettingsError] = useState('')
   const { data: settings, mutate: mutateSettings } = useSWR<{
-    agentWorktrees: boolean;
+    agentWorktrees: boolean
   }>('/api/workspace/settings', (path: string) =>
     apiGet<{ agentWorktrees: boolean }>({ path }),
-  );
+  )
   const sidebar = (
     <AgentSidebar
       docked
@@ -47,33 +47,29 @@ export function WorkspacePage(props: {
         onSettings: () => setSettingsOpen(true),
       }}
     />
-  );
+  )
   const main = (
-    <main className="flex h-full min-h-0 min-w-0 flex-col">
+    <main className='flex h-full min-h-0 min-w-0 flex-col'>
       {settingsOpen ? (
-        <div className="flex flex-col gap-6 p-6">
+        <div className='flex flex-col gap-6 p-6'>
           <div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setSettingsOpen(false)}
-            >
+            <Button variant='ghost' size='sm' onClick={() => setSettingsOpen(false)}>
               Back to workspace
             </Button>
-            <h1 className="mt-4 text-3xl font-medium">Workspace settings</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <h1 className='mt-4 text-3xl font-medium'>Workspace settings</h1>
+            <p className='mt-2 text-sm text-muted-foreground'>
               Configure how new agents work in Main.
             </p>
           </div>
           <Card>
-            <CardContent className="flex items-start gap-3 p-4">
+            <CardContent className='flex items-start gap-3 p-4'>
               <Checkbox
-                id="agent-worktrees"
+                id='agent-worktrees'
                 checked={settings?.agentWorktrees ?? false}
                 disabled={!settings || savingSettings}
                 onCheckedChange={(checked) => {
-                  setSavingSettings(true);
-                  setSettingsError('');
+                  setSavingSettings(true)
+                  setSettingsError('')
                   void apiPost<{ agentWorktrees: boolean }>({
                     path: '/api/workspace/settings',
                     body: { agentWorktrees: checked === true },
@@ -81,30 +77,25 @@ export function WorkspacePage(props: {
                     .then((result) => mutateSettings(result, false))
                     .catch((failure) =>
                       setSettingsError(
-                        failure instanceof Error
-                          ? failure.message
-                          : String(failure),
+                        failure instanceof Error ? failure.message : String(failure),
                       ),
                     )
-                    .finally(() => setSavingSettings(false));
+                    .finally(() => setSavingSettings(false))
                 }}
               />
               <div>
-                <label
-                  htmlFor="agent-worktrees"
-                  className="text-sm font-medium"
-                >
+                <label htmlFor='agent-worktrees' className='text-sm font-medium'>
                   Create a separate worktree for each agent
                 </label>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  When off, new agents work in the Main checkout. Changes apply
-                  to new conversations.
+                <p className='mt-1 text-xs text-muted-foreground'>
+                  When off, new agents work in the Main checkout. Changes apply to new
+                  conversations.
                 </p>
               </div>
             </CardContent>
           </Card>
           {settingsError ? (
-            <p role="alert" className="text-sm text-destructive">
+            <p role='alert' className='text-sm text-destructive'>
               {settingsError}
             </p>
           ) : null}
@@ -116,18 +107,18 @@ export function WorkspacePage(props: {
         />
       )}
     </main>
-  );
+  )
   return (
-    <div className="flex h-screen min-h-0 overflow-hidden bg-background text-foreground">
+    <div className='flex h-screen min-h-0 overflow-hidden bg-background text-foreground'>
       <DockableWorkspace
-        storageKey="agent-center-workspace-sections-v1"
-        className="min-h-0 min-w-0 flex-1"
+        storageKey='agent-center-workspace-sections-v1'
+        className='min-h-0 min-w-0 flex-1'
         panels={[
           {
             id: 'agents',
             title: (
-              <span className="inline-flex items-center gap-2">
-                <BotIcon aria-hidden="true" className="size-4" />
+              <span className='inline-flex items-center gap-2'>
+                <BotIcon aria-hidden='true' className='size-4' />
                 Agents
               </span>
             ),
@@ -138,8 +129,8 @@ export function WorkspacePage(props: {
           {
             id: 'main',
             title: (
-              <span className="inline-flex items-center gap-2">
-                <LayoutDashboardIcon aria-hidden="true" className="size-4" />
+              <span className='inline-flex items-center gap-2'>
+                <LayoutDashboardIcon aria-hidden='true' className='size-4' />
                 Main
               </span>
             ),
@@ -150,8 +141,8 @@ export function WorkspacePage(props: {
           {
             id: 'terminal',
             title: (
-              <span className="inline-flex items-center gap-2">
-                <TerminalIcon aria-hidden="true" className="size-4" />
+              <span className='inline-flex items-center gap-2'>
+                <TerminalIcon aria-hidden='true' className='size-4' />
                 Terminal
               </span>
             ),
@@ -163,39 +154,39 @@ export function WorkspacePage(props: {
           {
             id: 'source-code',
             title: (
-              <span className="inline-flex items-center gap-2">
-                <CodeIcon aria-hidden="true" className="size-4" />
+              <span className='inline-flex items-center gap-2'>
+                <CodeIcon aria-hidden='true' className='size-4' />
                 Source Code
               </span>
             ),
             label: 'Source Code',
-            content: <WorkspacePlaceholder name="Source code" />,
+            content: <SourceControlPanel inline open onOpenChange={() => {}} />,
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,
           },
           {
             id: 'npm-scripts',
             title: (
-              <span className="inline-flex items-center gap-2">
-                <ListChecksIcon aria-hidden="true" className="size-4" />
+              <span className='inline-flex items-center gap-2'>
+                <ListChecksIcon aria-hidden='true' className='size-4' />
                 NPM Scripts
               </span>
             ),
             label: 'NPM Scripts',
-            content: <WorkspacePlaceholder name="npm scripts" />,
+            content: <WorkspacePlaceholder name='npm scripts' />,
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,
           },
         ]}
       />
     </div>
-  );
+  )
 }
 
 function WorkspacePlaceholder(props: { name: string }) {
   return (
-    <div className="flex h-full items-center justify-center p-6 text-sm text-muted-foreground">
+    <div className='flex h-full items-center justify-center p-6 text-sm text-muted-foreground'>
       {props.name} coming soon.
     </div>
-  );
+  )
 }
