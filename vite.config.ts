@@ -6,6 +6,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 import { agentCenterApiPlugin } from './src/server/agentCenterApi'
+import { terminalPlugin } from './src/server/terminalPlugin/terminalPlugin'
 
 const integrationDirectory = dirname(fileURLToPath(import.meta.url))
 const repositoryRoot = process.env.FM_ROOT
@@ -13,7 +14,12 @@ const repositoryRoot = process.env.FM_ROOT
   : integrationDirectory
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), agentCenterApiPlugin({ root: repositoryRoot })],
+  plugins: [
+    react(),
+    tailwindcss(),
+    agentCenterApiPlugin({ root: repositoryRoot }),
+    terminalPlugin({ root: repositoryRoot }),
+  ],
   server: {
     host: '127.0.0.1',
     port: 5174,

@@ -10,6 +10,7 @@ import {
 
 import { AgentSidebar } from '../AgentCenterPage/AgentCenterPage';
 import { WorkspaceDock } from './WorkspaceDock';
+import { WorkspaceTerminal } from '../../components/WorkspaceTerminal/WorkspaceTerminal';
 import DockableWorkspace from '../../components/DockableWorkspace/DockableWorkspace';
 import { Button } from '../../components/ui/button';
 import { Checkbox } from '../../components/ui/checkbox';
@@ -155,7 +156,7 @@ export function WorkspacePage(props: {
               </span>
             ),
             label: 'Terminal',
-            content: <WorkspacePlaceholder name="Terminal" />,
+            content: <WorkspaceTerminal />,
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,
           },
