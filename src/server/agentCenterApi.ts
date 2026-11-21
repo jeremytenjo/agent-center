@@ -1,4 +1,5 @@
 import { createAgentPreviews } from './agents/agentPreviews/agentPreviews'
+import { listProjectWorkspaces } from '../core/repositories/listProjectWorkspaces/listProjectWorkspaces'
 import { resolveAgentRuntimeRoot } from '../core/agents/agentRuntimeRoot/resolveAgentRuntimeRoot'
 import { createReviewServer } from './reviewPages/reviewServer/reviewServer'
 import { createConversationRuntimeSupervisor, createRuntimeSupervisor } from './agents/runtimeRecovery/supervisor'
@@ -486,7 +487,19 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
         return
       }
 
+      if (process.env.AGENT_CENTER_DESKTOP === '1' && url.pathname === '/api/desktop/previews' && request.method === 'GET') {
+        sendJson({ response, status: 200, body: await previews.list() })
+        return
+      }
+
       try {
+        if (process.env.AGENT_CENTER_DESKTOP === '1' && url.pathname === '/api/desktop/previews' && request.method === 'POST') {
+          const input = z.object({ key: z.string().max(256), action: z.enum(['stop', 'start']) }).strict().parse(await readBody({ request }))
+          if (input.action === 'stop') await previews.pause({ key: input.key })
+          else await previews.resume({ key: input.key })
+          sendJson({ response, status: 200, body: await previews.list() })
+          return
+        }
         const evidenceMedia = url.pathname.match(/^\/api\/features\/([a-z0-9-]+)\/evidence\/((?:P?RUN)-[A-Za-z0-9-]+)\/(EV-\d{2,})$/)
         if (evidenceMedia && request.method === 'GET') {
           const bundle = await loadFeatureBundle({ root: props.root, featureId: evidenceMedia[1] })
@@ -805,16 +818,19 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
         if (previewRoute && request.method === 'POST') {
           const [, kind, first, second] = previewRoute
           let workspace = props.root
+          let label = 'Agent'
           if (kind === 'conversation' && !second) {
-            await getAgentConversation({ root: props.root, id: first })
+            const conversation = await getAgentConversation({ root: props.root, id: first })
+            label = conversation.title ?? conversation.typeName
             workspace = (await ensureAgentWorktree({ root: props.root, featureId: 'conversations', agentId: first })).path
           } else if (kind === 'feature' && second) {
             const bundle = await loadFeatureBundle({ root: props.root, featureId: first })
             const agent = readFeatureAgents({ state: bundle.state }).agents.find((candidate) => candidate.id === second)
             if (!agent) throw new Error('Agent not found.')
+            label = agent.name
             workspace = (await resolveAgentRuntimeRoot({ root: props.root, featureId: first, agent })).root
           } else throw new Error('Invalid preview identity.')
-          const preview = await previews.start({ key: `${kind}:${first}:${second ?? ''}`, root: workspace, projectRoot: props.root })
+          const preview = await previews.start({ key: `${kind}:${first}:${second ?? ''}`, root: workspace, projectRoot: props.root, label })
           sendJson({ response, status: 200, body: { port: preview.port, error: preview.error ?? null } })
           return
         }
@@ -1281,6 +1297,11 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           if (parsed.data.model && (!model || model.id !== parsed.data.model)) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Choose an enabled model from Agent Center settings.' })
           const result = featureAgent ? await runner.sendFeature({ featureId: featureAgent[1], message: parsed.data.message, attachments: parsed.data.attachments, model: model?.id }) : await runner.send({ featureId: agentRun![1], runId: agentRun![2], message: parsed.data.message, attachments: parsed.data.attachments })
           sendJson({ response, status: 200, body: result })
+          return
+        }
+
+        if (url.pathname === '/api/project/workspaces' && request.method === 'GET') {
+          sendJson({ response, status: 200, body: await listProjectWorkspaces({ root: props.root }) })
           return
         }
 

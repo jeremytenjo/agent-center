@@ -26,6 +26,7 @@ export const FEATURE_TABS: { id: FeatureTab; label: string }[] = [
 export type Route =
   | { name: 'projects' }
   | { name: 'home' }
+  | { name: 'workspace' }
   | { name: 'features' }
   | { name: 'agent-settings'; tab: 'ai-providers' | 'defaults' }
   | { name: 'agent-types' }
@@ -43,6 +44,7 @@ function parseHash(hash: string): Route {
   const clean = path
   const segments = clean.split('/').filter(Boolean)
   if (segments.length === 0) return { name: 'home' }
+  if (segments[0] === 'workspace') return { name: 'workspace' }
   if (segments[0] === 'projects') return { name: 'projects' }
   if (segments[0] === 'feature-manager') return { name: 'features' }
   if (segments[0] === 'agent-center' && segments[1] === 'agent-types') return { name: 'agent-types' }

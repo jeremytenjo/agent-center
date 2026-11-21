@@ -10,7 +10,7 @@ import { Input } from '../ui/input'
 
 export type PreviewTarget = { kind: 'feature' | 'conversation'; id: string; agentId?: string; name: string }
 
-type Status = { port?: number; state: 'starting' | 'running' | 'failed' | 'missing'; error?: string }
+type Status = { port?: number; state: 'starting' | 'running' | 'stopped' | 'failed' | 'missing'; error?: string }
 
 function pathFor(props: { target: PreviewTarget }): string {
   const suffix = props.target.agentId ? `/${encodeURIComponent(props.target.agentId)}` : ''
@@ -34,10 +34,17 @@ export function PreviewPanel(props: IDockviewPanelProps<{ target: PreviewTarget;
         if (disposed) return
         if (result.state === 'missing') { props.api.close(); return }
         setStatus(result)
-        if (result.state === 'starting' || result.state === 'running') timer = setTimeout(() => void poll(), 2000)
+        if (result.state === 'starting' || result.state === 'running' || result.state === 'stopped') timer = setTimeout(() => void poll(), 2000)
       } catch (error) { if (!disposed) setStatus({ state: 'failed', error: String(error) }) }
     }
-    void apiPost({ path, body: {} }).then(() => poll()).catch((error) => { if (!disposed) setStatus({ state: 'failed', error: String(error) }) })
+    void (async () => {
+      try {
+        const existing = await apiGet<Status>({ path })
+        if (disposed) return
+        if (existing.state === 'missing' || version > 0) await apiPost({ path, body: {} })
+        await poll()
+      } catch (error) { if (!disposed) setStatus({ state: 'failed', error: String(error) }) }
+    })()
     return () => { disposed = true; if (timer) clearTimeout(timer) }
   }, [path, version])
 
@@ -51,9 +58,9 @@ export function PreviewPanel(props: IDockviewPanelProps<{ target: PreviewTarget;
       {status.state === 'running' ? <Button asChild size="icon-sm" variant="outline"><a href={url} target="_blank" rel="noreferrer" aria-label="Open preview in new tab"><ArrowUpRightIcon /></a></Button> : null}
     </form>
     {status.state === 'running' ? window.agentCenterDesktop ? <NativePreview key={url + ':' + version} id={props.api.id} url={url} /> : <iframe key={`${url}:${version}`} title={`${target.name} preview`} src={url} className="min-h-0 w-full flex-1 border-0 bg-background" /> : <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-sm text-muted-foreground">
-      {status.state === 'starting' ? 'Starting preview…' : status.state === 'missing' ? 'Preview is no longer available.' : 'Preview could not start.'}
+      {status.state === 'starting' ? 'Starting preview…' : status.state === 'stopped' ? 'Preview server stopped.' : status.state === 'missing' ? 'Preview is no longer available.' : 'Preview could not start.'}
       {status.error ? <pre className="max-h-48 max-w-full overflow-auto whitespace-pre-wrap text-xs">{status.error}</pre> : null}
-      {status.state === 'failed' ? <Button size="sm" onClick={() => setVersion((value) => value + 1)}>Retry</Button> : null}
+      {status.state === 'failed' || status.state === 'stopped' ? <Button size="sm" onClick={() => setVersion((value) => value + 1)}>{status.state === 'stopped' ? 'Start preview' : 'Retry'}</Button> : null}
     </div>}
   </div>
 }

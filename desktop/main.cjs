@@ -1,13 +1,18 @@
-const { app, BrowserWindow, WebContentsView, ipcMain, dialog, shell } = require('electron')
+const { app, BrowserWindow, WebContentsView, ipcMain, dialog, shell, Tray, Menu, nativeImage } = require('electron')
 const { spawn } = require('node:child_process')
 const { createServer } = require('node:net')
 const { existsSync, readFileSync, writeFileSync } = require('node:fs')
 const path = require('node:path')
 const { createHash } = require('node:crypto')
+const { buildTrayMenu } = require('./tray/tray.cjs')
 const { readProjects, registerProject, createProject } = require('./projects/projects.cjs')
 
+const userData = app.getPath('userData')
+app.setName('Agent Center')
+app.setPath('userData', userData)
+
 const home = path.resolve(__dirname, '..')
-let window, server, project, serverUrl
+let window, server, project, serverUrl, tray, isQuitting = false
 const views = new Map()
 
 function freePort() {
@@ -40,8 +45,34 @@ async function chooseProject() {
   const result = await dialog.showOpenDialog(window, { title: 'Open project', properties: ['openDirectory'] })
   if (!result.canceled && result.filePaths[0]) await openProject(result.filePaths[0])
 }
+async function showTrayMenu() {
+  let previews = []
+  if (serverUrl) {
+    try { const response = await fetch(serverUrl + '/api/desktop/previews', { signal: AbortSignal.timeout(1000) }); if (response.ok) previews = (await response.json()).previews } catch {}
+  }
+  const report = (error) => dialog.showMessageBox(window, { type: 'error', message: error instanceof Error ? error.message : String(error) })
+  const items = buildTrayMenu({
+    projects: readProjects(projectFiles()).projects,
+    previews,
+    currentProject: project && project !== home ? path.basename(project) : undefined,
+    serverRunning: Boolean(server && server.exitCode === null && server.signalCode === null),
+    serverPort: serverUrl ? new URL(serverUrl).port : undefined,
+    showWindow: () => { window.show(); window.focus() },
+    openProject: (directory) => { window.show(); window.focus(); if (directory !== project) void openProject(directory).catch(report) },
+    controlPreview: (key, action) => { if (!serverUrl) return; void fetch(serverUrl + '/api/desktop/previews', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, action }) }).then((response) => { if (!response.ok) throw new Error('Could not change the preview server.'); return response.json() }).catch(report) },
+    quit: () => app.quit(),
+  })
+  tray.popUpContextMenu(Menu.buildFromTemplate(items))
+}
+
 app.whenReady().then(async () => {
+  if (process.platform === 'darwin') app.dock.setIcon(path.join(home, 'public', 'agent-center-logo.png'))
   window = new BrowserWindow({ width: 1440, height: 900, webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true } })
+  const trayIcon = nativeImage.createFromPath(path.join(home, 'public', 'agent-center-logo.png')).resize({ width: 18, height: 18 })
+  tray = new Tray(trayIcon)
+  tray.setToolTip('Agent Center')
+  tray.on('click', () => { void showTrayMenu() })
+  tray.on('right-click', () => { void showTrayMenu() })
   const layoutPath = () => path.join(app.getPath('userData'), `layout-${createHash('sha256').update(project).digest('hex')}.json`)
   ipcMain.handle('layout:load', (event) => {
     if (event.sender !== window.webContents || !project) throw new Error('Invalid sender')
@@ -85,8 +116,10 @@ app.whenReady().then(async () => {
   })
   ipcMain.on('preview:remove', (event, id) => { if (event.sender !== window.webContents) return; const view = views.get(id); if (view) { window.contentView.removeChildView(view); view.webContents.close(); views.delete(id) } })
   let closing = false
-  window.on('close', (event) => { if (closing) return; event.preventDefault(); closing = true; closeViews(); void stopServer().finally(() => window.destroy()) })
+  window.on('close', (event) => { if (!isQuitting) { event.preventDefault(); window.hide(); return } if (closing) return; event.preventDefault(); closing = true; closeViews(); void stopServer().finally(() => window.destroy()) })
   window.on('closed', () => app.quit())
   try { await openProject(home, true) } catch (error) { await dialog.showMessageBox(window, { type: 'error', message: String(error) }) }
 })
-app.on('window-all-closed', () => { stopServer(); app.quit() })
+app.on('before-quit', () => { isQuitting = true })
+app.on('activate', () => { if (window && !window.isDestroyed()) { window.show(); window.focus() } })
+app.on('window-all-closed', () => { void stopServer() })

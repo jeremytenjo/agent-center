@@ -1,22 +1,29 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { createServer } from 'node:net'
+import { createServer, type Server } from 'node:net'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { readFile, realpath } from 'node:fs/promises'
 import { parseEnv } from 'node:util'
 
-type Preview = { port: number; child: ChildProcess; error?: string; output: string; ready?: boolean }
+type Preview = { port: number; child: ChildProcess; root: string; projectRoot?: string; label: string; reservation?: Server; stopped?: boolean; error?: string; output: string; ready?: boolean }
 
 /** Each key identifies one agent, not a browser tab. */
 export function createAgentPreviews() {
   const previews = new Map<string, Preview>()
   const starting = new Map<string, Promise<Preview>>()
+  const stopping = new Map<string, Promise<void>>()
 
-  async function start(props: { key: string; root: string; projectRoot?: string }): Promise<Preview> {
+  async function start(props: { key: string; root: string; projectRoot?: string; label?: string }): Promise<Preview> {
+    await stopping.get(props.key)
     const current = previews.get(props.key)
-    if (current && current.child.exitCode === null && current.child.signalCode === null && !current.error) return current
+    if (current && !current.stopped && current.child.exitCode === null && current.child.signalCode === null && !current.error) return current
     const pending = starting.get(props.key)
     if (pending) return pending
     const operation = (async () => {
+      if (current?.reservation) {
+        const reservation = current.reservation
+        current.reservation = undefined
+        await new Promise<void>((resolve) => reservation.close(() => resolve()))
+      }
       const port = current?.port ?? await new Promise<number>((resolve, reject) => {
         const server = createServer()
         server.once('error', reject)
@@ -49,31 +56,68 @@ export function createAgentPreviews() {
       const child = spawn(command, args, {
         cwd: props.root, env: { ...process.env, CI: '1', BROWSER: 'none', EXPO_PUBLIC_AGENT_CENTER_PREVIEW: '1', ...fileEnvironment, ...(environment as Record<string, string> | undefined) }, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'],
       })
-      const preview: Preview = { port, child, output: '' }
+      const preview: Preview = { port, child, root: props.root, projectRoot: props.projectRoot, label: props.label ?? current?.label ?? props.key, output: '' }
       previews.set(props.key, preview)
       const capture = (chunk: Buffer): void => { preview.output = (preview.output + chunk.toString()).slice(-4000) }
       child.stdout?.on('data', capture)
       child.stderr?.on('data', capture)
-      child.on('error', (error) => { preview.error = error.message })
-      child.on('exit', (code, signal) => { preview.error = `Preview exited (${signal ?? code}). ${preview.output}`.trim() })
+      child.on('error', (error) => { if (!preview.stopped) preview.error = error.message })
+      child.on('exit', (code, signal) => { if (!preview.stopped) preview.error = `Preview exited (${signal ?? code}). ${preview.output}`.trim() })
       return preview
     })()
     starting.set(props.key, operation)
     try { return await operation } finally { starting.delete(props.key) }
   }
 
+  async function pause(props: { key: string }): Promise<void> {
+    const preview = previews.get(props.key)
+    if (!preview || preview.stopped) return stopping.get(props.key)
+    const operation = (async () => {
+      preview.stopped = true
+      preview.ready = false
+      if (preview.child.pid && preview.child.exitCode === null && preview.child.signalCode === null) {
+        let timeout: ReturnType<typeof setTimeout>
+        const exited = new Promise<void>((resolve) => {
+          timeout = setTimeout(resolve, 3000)
+          preview.child.once('exit', () => { clearTimeout(timeout); resolve() })
+        })
+        try { process.kill(process.platform === 'win32' ? preview.child.pid : -preview.child.pid, 'SIGTERM') } catch { clearTimeout(timeout!); return }
+        await exited
+        if (preview.child.exitCode === null && preview.child.signalCode === null) throw new Error('Preview server did not stop.')
+      }
+      const reservation = createServer()
+      await new Promise<void>((resolve, reject) => {
+        reservation.once('error', reject)
+        reservation.listen(preview.port, '127.0.0.1', () => resolve())
+      })
+      if (previews.get(props.key) !== preview) { reservation.close(); return }
+      reservation.unref()
+      preview.reservation = reservation
+    })()
+    stopping.set(props.key, operation)
+    try { await operation } finally { stopping.delete(props.key) }
+  }
+
+  async function resume(props: { key: string }): Promise<void> {
+    const preview = previews.get(props.key)
+    if (!preview) throw new Error('Preview server no longer exists.')
+    await start({ key: props.key, root: preview.root, projectRoot: preview.projectRoot, label: preview.label })
+  }
+
   function stop(props: { key: string }): void {
     const preview = previews.get(props.key)
     if (!preview) return
     previews.delete(props.key)
+    preview.reservation?.close()
     if (preview.child.pid && preview.child.exitCode === null && preview.child.signalCode === null) {
       try { process.kill(process.platform === 'win32' ? preview.child.pid : -preview.child.pid, 'SIGTERM') } catch { /* Already exited. */ }
     }
   }
 
-  async function status(props: { key: string }): Promise<{ port?: number; state: 'starting' | 'running' | 'failed' | 'missing'; error?: string }> {
+  async function status(props: { key: string }): Promise<{ port?: number; state: 'starting' | 'running' | 'stopped' | 'failed' | 'missing'; error?: string }> {
     const preview = previews.get(props.key)
     if (!preview) return { state: 'missing' }
+    if (preview.stopped) return { port: preview.port, state: 'stopped' }
     if (preview.error) return { port: preview.port, state: 'failed', error: preview.error }
     if (preview.ready) return { port: preview.port, state: 'running' }
     try {
@@ -83,6 +127,10 @@ export function createAgentPreviews() {
     } catch { return { port: preview.port, state: 'starting' } }
   }
 
+  async function list(): Promise<{ previews: { key: string; label: string; port?: number; state: string }[] }> {
+    return { previews: await Promise.all(Array.from(previews.entries()).map(async ([key, preview]) => ({ key, label: preview.label, ...await status({ key }) }))) }
+  }
+
   function close(): void { Array.from(previews.keys()).forEach((key) => stop({ key })) }
-  return { start, status, stop, close }
+  return { start, status, pause, resume, list, stop, close }
 }

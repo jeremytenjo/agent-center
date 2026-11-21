@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
+import { createServer } from 'node:net'
 import { basename, dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { createAgentPreviews } from '../src/server/agents/agentPreviews/agentPreviews'
@@ -16,6 +17,22 @@ test('agent previews share a server per agent and stop independently', async () 
     assert.equal(first.port, same.port)
     assert.notEqual(first.port, second.port)
     let status = await previews.status({ key: 'first' })
+    for (let attempt = 0; attempt < 30 && status.state === 'starting'; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      status = await previews.status({ key: 'first' })
+    }
+    assert.equal(status.state, 'running')
+    await previews.pause({ key: 'first' })
+    assert.equal((await previews.status({ key: 'first' })).state, 'stopped')
+    assert.equal((await previews.list()).previews.find((item) => item.key === 'first')?.port, first.port)
+    await assert.rejects(new Promise<void>((resolve, reject) => {
+      const contender = createServer()
+      contender.once('error', reject)
+      contender.listen(first.port, '127.0.0.1', () => contender.close(() => resolve()))
+    }), /EADDRINUSE/)
+    await previews.resume({ key: 'first' })
+    assert.equal((await previews.list()).previews.find((item) => item.key === 'first')?.port, first.port)
+    status = await previews.status({ key: 'first' })
     for (let attempt = 0; attempt < 30 && status.state === 'starting'; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 50))
       status = await previews.status({ key: 'first' })
