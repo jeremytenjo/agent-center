@@ -1,0 +1,241 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  type ReactNode,
+} from 'react'
+import {
+  DockviewDefaultTab,
+  DockviewReact,
+  themeDark,
+  type DockviewApi,
+  type DockviewReadyEvent,
+  type IDockviewPanelHeaderProps,
+  type IDockviewPanelProps,
+} from 'dockview-react'
+import 'dockview-react/dist/styles/dockview.css'
+import removeEmptyDockGroups from './removeEmptyGroups'
+import { loadDockableWorkspaceLayout, saveDockableWorkspaceLayout } from './layoutStorage'
+
+type PanelOptions = Parameters<DockviewApi['addPanel']>[0]
+export type DockableWorkspacePanel = {
+  id: string
+  title: string
+  content: ReactNode
+  defaultPosition?: PanelOptions['position']
+  initialHeight?: number
+  initialWidth?: number
+  inactive?: boolean
+}
+export type DockableWorkspaceProps = {
+  panels: DockableWorkspacePanel[]
+  storageKey: string
+  className?: string
+}
+
+const PanelContext = createContext<Record<string, ReactNode>>({})
+function DockableWorkspacePanelContent(props: IDockviewPanelProps) {
+  const panels = useContext(PanelContext)
+  return (
+    <div
+      data-id='DockableWorkspacePanelContent'
+      className='@container h-full min-h-0 min-w-0 overflow-auto'
+    >
+      {panels[props.api.id]}
+    </div>
+  )
+}
+function DockableWorkspaceTab(props: IDockviewPanelHeaderProps) {
+  return <DockviewDefaultTab {...props} hideClose />
+}
+
+export default function DockableWorkspace(props: DockableWorkspaceProps) {
+  const apiRef = useRef<DockviewApi | null>(null)
+  const workspaceRef = useRef<HTMLDivElement | null>(null)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const restoringRef = useRef(false)
+  const persistingRef = useRef(false)
+  const lastSavedRef = useRef('')
+  const listenerRef = useRef<{ dispose: () => void } | null>(null)
+  const configRef = useRef(props)
+  configRef.current = props
+  const panels = Object.fromEntries(
+    props.panels.map((panel) => {
+      return [panel.id, panel.content]
+    }),
+  )
+  const panelIds = JSON.stringify([
+    ...props.panels.map((panel) => {
+      return panel.id
+    }),
+  ])
+  const components = useMemo(() => {
+    const ids: string[] = JSON.parse(panelIds)
+    return Object.fromEntries(
+      ids.map((id) => {
+        return [id, DockableWorkspacePanelContent]
+      }),
+    )
+  }, [panelIds])
+
+  const removeEmptyGroups = useCallback(() => {
+    const api = apiRef.current
+    if (!api) return
+    removeEmptyDockGroups({
+      groups: api.groups,
+      removeGroup: (group) => {
+        api.removeGroup(group)
+      },
+    })
+  }, [])
+  const persist = useCallback(() => {
+    const api = apiRef.current
+    if (!api) return
+    if (restoringRef.current) return
+    if (persistingRef.current) return
+    if (api.panels.length !== configRef.current.panels.length) return
+    persistingRef.current = true
+    try {
+      removeEmptyGroups()
+      const layout = api.toJSON()
+      const serialized = JSON.stringify(layout)
+      if (serialized === lastSavedRef.current) return
+      const result = saveDockableWorkspaceLayout({
+        layout,
+        storageKey: configRef.current.storageKey,
+        width: workspaceRef.current?.clientWidth,
+        height: workspaceRef.current?.clientHeight,
+      })
+      if (result.saved) lastSavedRef.current = serialized
+    } catch {
+      /* Keep the layout for this session. */
+    } finally {
+      persistingRef.current = false
+    }
+  }, [removeEmptyGroups])
+  const flush = useCallback(() => {
+    if (timerRef.current) clearTimeout(timerRef.current)
+    timerRef.current = null
+    persist()
+  }, [persist])
+  const schedule = useCallback(() => {
+    if (timerRef.current) clearTimeout(timerRef.current)
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null
+      persist()
+    }, 200)
+  }, [persist])
+  const onReady = useCallback(
+    (event: DockviewReadyEvent) => {
+      apiRef.current = event.api
+      restoringRef.current = true
+      let restored = false
+      try {
+        const saved = loadDockableWorkspaceLayout({
+          storageKey: configRef.current.storageKey,
+        }).layout
+        if (saved) {
+          event.api.fromJSON(saved as unknown as Parameters<DockviewApi['fromJSON']>[0])
+          restored = true
+          lastSavedRef.current = JSON.stringify(saved)
+        }
+      } catch {
+        event.api.clear()
+      }
+      const ids = event.api.panels.map((panel) => {
+        return panel.id
+      })
+      const valid =
+        restored &&
+        ids.length === configRef.current.panels.length &&
+        configRef.current.panels.every((panel) => {
+          return ids.includes(panel.id)
+        })
+      if (!valid) {
+        event.api.clear()
+        configRef.current.panels.forEach((panel) => {
+          event.api.addPanel({
+            id: panel.id,
+            component: panel.id,
+            title: panel.title,
+            position: panel.defaultPosition,
+            initialHeight: panel.initialHeight,
+            initialWidth: panel.initialWidth,
+            inactive: panel.inactive,
+            renderer: 'always',
+          })
+        })
+      }
+      removeEmptyGroups()
+      restoringRef.current = false
+      listenerRef.current?.dispose()
+      listenerRef.current = event.api.onDidLayoutChange(() => {
+        window.dispatchEvent(new Event('workspace-preview-update'))
+        schedule()
+      })
+      schedule()
+    },
+    [removeEmptyGroups, schedule],
+  )
+  useEffect(() => {
+    const startDrag = (event: DragEvent) => {
+      if (!workspaceRef.current?.contains(event.target as Node)) return
+      document.body.setAttribute('data-workspace-dragging', '')
+      window.dispatchEvent(new Event('workspace-preview-update'))
+    }
+    const endDrag = () => {
+      document.body.removeAttribute('data-workspace-dragging')
+      window.dispatchEvent(new Event('workspace-preview-update'))
+    }
+    document.addEventListener('dragstart', startDrag, true)
+    document.addEventListener('dragend', endDrag, true)
+    document.addEventListener('drop', endDrag, true)
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush()
+    }
+    window.addEventListener('pagehide', flush)
+    window.addEventListener('beforeunload', flush)
+    document.addEventListener('visibilitychange', onVisibility)
+    const element = workspaceRef.current
+    const observer =
+      element && typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(schedule)
+        : null
+    if (element) observer?.observe(element)
+    return () => {
+      document.removeEventListener('dragstart', startDrag, true)
+      document.removeEventListener('dragend', endDrag, true)
+      document.removeEventListener('drop', endDrag, true)
+      endDrag()
+      window.removeEventListener('pagehide', flush)
+      window.removeEventListener('beforeunload', flush)
+      document.removeEventListener('visibilitychange', onVisibility)
+      observer?.disconnect()
+      listenerRef.current?.dispose()
+      if (timerRef.current) clearTimeout(timerRef.current)
+      apiRef.current = null
+    }
+  }, [flush, schedule])
+  return (
+    <div
+      ref={workspaceRef}
+      data-id='DockableWorkspace'
+      className={props.className || 'border-border min-h-0 min-w-0 flex-1 border'}
+    >
+      <PanelContext.Provider value={panels}>
+        <DockviewReact
+          className='size-full'
+          theme={themeDark}
+          components={components}
+          defaultTabComponent={DockableWorkspaceTab}
+          defaultRenderer='always'
+          disableFloatingGroups
+          onReady={onReady}
+        />
+      </PanelContext.Provider>
+    </div>
+  )
+}

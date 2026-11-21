@@ -4,7 +4,7 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center; Feature Ma
 
 ## Boundaries
 
-- Agent Center is the product; Feature Manager is its planning and verification subsystem, shipped as an Electron host and Vite application in this repository. It must not import Expo routes, app-components, data hooks, Tamagui components, or application domain logic.
+- Agent Center is the product; Feature Manager is its planning and verification subsystem, shipped as an Electron host and Vite application in this repository.
 - The UI talks to repository data only through the Vite server API. Filesystem access stays server-side.
 - Feature definitions live under the repository root `features/`. They may import the definition helpers from `@feature-manager/schemas/define`, but the integration must not read feature files from the browser.
 - Do not add Backlog.md, SQLite, or a new backend service. Execution state, approvals, and evaluation history live in `features/<id>/.feature-manager/state.json`.

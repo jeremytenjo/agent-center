@@ -327,7 +327,7 @@ function AgentConversationErrors(props: { data: ListedAgentConversations | null 
   )
 }
 
-export function AgentSidebar(props: { onCreateFeature?: () => void; createdFeatureId?: string | null; workspace?: { projectName: string; name: string; onProjects: () => void; onProject: () => void; onSettings: () => void } }) {
+export function AgentSidebar(props: { docked?: boolean; onCreateFeature?: () => void; createdFeatureId?: string | null; workspace?: { projectName: string; name: string; onProjects: () => void; onProject: () => void; onSettings: () => void } }) {
   const settingsLink = agentCenterSettingsLink()
   const { data: agentsData, error: agentsRequestError, mutate: mutateAgents } = useSWR<{ features: ListedFeature[]; agentConversations?: ListedAgentConversations }>('/api/agents', (path) => apiGet<{ features: ListedFeature[]; agentConversations?: ListedAgentConversations }>({ path }), { refreshInterval: 3000, revalidateOnFocus: true })
   const features = agentsData?.features ?? null
@@ -885,7 +885,7 @@ export function AgentSidebar(props: { onCreateFeature?: () => void; createdFeatu
     ? (agentConversations?.groups ?? []).flatMap((group) => group.conversations).find((conversation) => conversation.id === selectedConversationId) ?? null
     : null
 
-  return <aside id="agent-sidebar" aria-label="Agent conversations" className="sticky top-0 z-10 flex h-screen shrink-0 flex-col gap-4 overflow-hidden border-r border-border bg-background p-4" style={{ width: sidebarWidth }}>
+  return <aside id="agent-sidebar" aria-label="Agent conversations" className={props.docked ? "relative flex h-full min-h-0 shrink-0 flex-col gap-4 overflow-hidden border-r border-border bg-background p-4" : "sticky top-0 z-10 flex h-screen shrink-0 flex-col gap-4 overflow-hidden border-r border-border bg-background p-4"} style={{ width: props.docked ? '100%' : sidebarWidth }}>
     <div className="relative flex min-w-0 items-start justify-between gap-2">
       {selectedAgentId
         ? <Button variant="ghost" size="sm" className="-ml-2 h-auto min-w-0 max-w-full flex-1 shrink items-start justify-start gap-1.5 px-2 py-1 text-left" onClick={() => { setSelectedAgentId(null); setUrlAgentId(null); setSearch(''); writeAgentCenterParams({ agentId: null }) }} aria-label="Back to feature agents" title="Back to feature agents"><ArrowLeftIcon aria-hidden="true" className="mt-1 size-4 shrink-0" /><span className="flex min-w-0 flex-col items-start gap-0.5"><span className="max-w-full truncate text-[10.5px] font-normal leading-tight text-muted-foreground">{selectedFeature?.title ?? 'Feature'}</span><span className="max-w-full truncate leading-tight">{selectedAgentName}</span></span></Button>
@@ -1014,7 +1014,7 @@ export function AgentSidebar(props: { onCreateFeature?: () => void; createdFeatu
         {showCompleted ? <ul aria-label="Settled conversations" className="flex max-h-48 flex-col gap-1.5 overflow-y-auto">{settledConversations.map((conversation) => renderConversationRow(conversation))}</ul> : null}
       </div> : null}
     </div>}
-  <div role="separator" aria-orientation="vertical" aria-label="Resize the agent sidebar" aria-valuemin={300} aria-valuemax={typeof window === 'undefined' ? 640 : Math.min(640, window.innerWidth - 360)} aria-valuenow={sidebarWidth} tabIndex={0} onPointerDown={startSidebarResize} onKeyDown={resizeSidebarWithKeyboard} title="Drag to resize the agent sidebar" className="absolute inset-y-0 right-0 z-20 w-1.5 cursor-col-resize touch-none bg-transparent transition-colors hover:bg-primary/30 focus-visible:bg-primary/40 focus-visible:outline-none" />
+  {!props.docked ? <div role="separator" aria-orientation="vertical" aria-label="Resize the agent sidebar" aria-valuemin={300} aria-valuemax={typeof window === 'undefined' ? 640 : Math.min(640, window.innerWidth - 360)} aria-valuenow={sidebarWidth} tabIndex={0} onPointerDown={startSidebarResize} onKeyDown={resizeSidebarWithKeyboard} title="Drag to resize the agent sidebar" className="absolute inset-y-0 right-0 z-20 w-1.5 cursor-col-resize touch-none bg-transparent transition-colors hover:bg-primary/30 focus-visible:bg-primary/40 focus-visible:outline-none" /> : null}
   <AgentTypePicker open={typePickerOpen} onOpenChange={setTypePickerOpen} onStarted={startedConversation} onCreateFeature={props.onCreateFeature} />
   <Dialog open={Boolean(pendingDelete)} onOpenChange={(open) => { if (!open && !deletingAgent) setPendingDelete(null) }}>
     <DialogContent className="sm:max-w-md">
