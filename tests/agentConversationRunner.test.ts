@@ -11,6 +11,7 @@ import {
   updateAgentConversationRuntime,
 } from '../src/core/agents/agentConversations/agentConversations'
 import { createAgentType } from '../src/core/agents/agentTypes/agentTypes'
+import { writeWorkspaceSettings } from '../src/core/repositories/workspaceSettings/workspaceSettings'
 import { createConversationRunner } from '../src/server/agents/conversationRunner/conversationRunner'
 
 // The default DeepSeek model is configured for an API key. Tests use a fake
@@ -574,8 +575,54 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
   } finally { runner.close(); await fixture.cleanup() }
 })
 
+test('runs a new Main conversation in the project checkout without creating a worktree', async () => {
+  const fixture = await createTempRoot()
+  const recordDir = join(fixture.root, 'codex-records')
+  await mkdir(recordDir, { recursive: true })
+  process.env.FAKE_CODEX_RECORD_DIR = recordDir
+  const codex = await writeExecutable({ root: fixture.root, name: 'fake-codex', source: fakeCodex })
+  const { execFileSync } = await import('node:child_process')
+  execFileSync('git', ['init', '-q', fixture.root])
+  execFileSync('git', ['-C', fixture.root, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'initial'])
+  const runner = createConversationRunner({ root: fixture.root, command: codex })
+  try {
+    const { conversation } = await createConversationFixture({ root: fixture.root, modelId: 'gpt-6.1-terra' })
+    await runner.send({ conversationId: conversation.id, message: 'Work here.' })
+    await waitFor({ check: async () => (await getAgentConversation({ root: fixture.root, id: conversation.id })).messages.some((message) => message.role === 'agent'), label: 'the reply' })
+    const started = await readJson(join(recordDir, 'thread-start.json'))
+    assert.equal(started.params.cwd, fixture.root)
+    assert.equal(await realpath(started.cwd), await realpath(fixture.root))
+    const worktrees = execFileSync('git', ['-C', fixture.root, 'worktree', 'list', '--porcelain'], { encoding: 'utf8' })
+    assert.equal(worktrees.split('\n').filter((line) => line.startsWith('worktree ')).length, 1)
+  } finally { runner.close(); delete process.env.FAKE_CODEX_RECORD_DIR; await fixture.cleanup() }
+})
+
+test('a conversation saved before the worktree setting keeps its isolated worktree', async () => {
+  const fixture = await createTempRoot()
+  const recordDir = join(fixture.root, 'codex-records')
+  await mkdir(recordDir, { recursive: true })
+  process.env.FAKE_CODEX_RECORD_DIR = recordDir
+  const codex = await writeExecutable({ root: fixture.root, name: 'fake-codex', source: fakeCodex })
+  const { execFileSync } = await import('node:child_process')
+  execFileSync('git', ['init', '-q', fixture.root])
+  execFileSync('git', ['-C', fixture.root, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'initial'])
+  const runner = createConversationRunner({ root: fixture.root, command: codex })
+  try {
+    const { conversation } = await createConversationFixture({ root: fixture.root, modelId: 'gpt-6.1-terra' })
+    const file = join(fixture.root, '.feature-manager', 'conversations', `${conversation.id}.json`)
+    const saved = await readJson(file)
+    delete saved.agentWorktree
+    await writeFile(file, JSON.stringify(saved), 'utf8')
+    await runner.send({ conversationId: conversation.id, message: 'Continue the previous work.' })
+    await waitFor({ check: async () => (await getAgentConversation({ root: fixture.root, id: conversation.id })).messages.some((message) => message.role === 'agent'), label: 'the reply' })
+    const started = await readJson(join(recordDir, 'thread-start.json'))
+    assert.equal(started.params.cwd, join(fixture.root, '.feature-manager', 'worktrees', 'conversations', conversation.id))
+  } finally { runner.close(); delete process.env.FAKE_CODEX_RECORD_DIR; await fixture.cleanup() }
+})
+
 test('resumes an existing Codex conversation in its new isolated Git worktree', async () => {
   const fixture = await createTempRoot()
+  await writeWorkspaceSettings({ root: fixture.root, agentWorktrees: true })
   const recordDir = join(fixture.root, 'codex-records')
   await mkdir(recordDir, { recursive: true })
   process.env.FAKE_CODEX_RECORD_DIR = recordDir
@@ -604,6 +651,7 @@ test('resumes an existing Codex conversation in its new isolated Git worktree', 
 
 test('resumes an existing DeepSeek session from its new Git worktree', async () => {
   const fixture = await createTempRoot()
+  await writeWorkspaceSettings({ root: fixture.root, agentWorktrees: true })
   const recordPath = join(fixture.root, 'dsh-record.json')
   process.env.FAKE_DSH_RECORD = recordPath
   const dsh = await writeExecutable({ root: fixture.root, name: 'fake-dsh', source: fakeDsh })

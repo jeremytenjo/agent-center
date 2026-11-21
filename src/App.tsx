@@ -1,5 +1,6 @@
 import { ProjectsPage } from './pages/ProjectsPage/ProjectsPage'
 import { ProjectHomePage } from './pages/ProjectHomePage/ProjectHomePage'
+import { WorkspacePage } from './pages/WorkspacePage/WorkspacePage'
 import { PreviewWorkspace, type PreviewTarget } from './components/PreviewWorkspace/PreviewWorkspace'
 import { useEffect, useState } from 'react'
 
@@ -49,7 +50,8 @@ export function App() {
   }
 
   if (route.name === 'projects') return <ProjectsPage onCurrentProject={() => navigate({ to: '#/' })} />
-  if (route.name === 'home' && window.agentCenterDesktop) return <ProjectHomePage onProjects={() => navigate({ to: '#/projects' })} onWorkspace={() => { setPreviewOpen(true); navigate({ to: '#/workspace' }) }} onSettings={() => navigate({ to: '#/agent-center/settings/defaults' })} onFeature={openCreatedFeature} />
+  if (route.name === 'home' && window.agentCenterDesktop) return <ProjectHomePage onProjects={() => navigate({ to: '#/projects' })} onWorkspace={() => navigate({ to: '#/workspace' })} onSettings={() => navigate({ to: '#/agent-center/settings/defaults' })} onFeature={openCreatedFeature} />
+  if (route.name === 'workspace' && window.agentCenterDesktop) return <><WorkspacePage mainAppUrl={mainAppUrl} onProjects={() => navigate({ to: '#/projects' })} onProject={() => navigate({ to: '#/' })} onCreateFeature={() => setCreateFeatureOpen(true)} /><NewFeatureDialog open={createFeatureOpen} onOpenChange={setCreateFeatureOpen} onCreated={openCreatedFeature} /></>
 
   return (
     <AppShell onProjects={() => navigate({ to: '#/projects' })} onWorkspace={() => setPreviewOpen(true)} mainAppUrl={mainAppUrl} onHome={() => { setPreviewOpen(false); navigate({ to: '#/' }) }} agentsOpen={agentsOpen} onAgents={() => setAgentsOpen((open) => !open)} onAgentSettings={() => { setPreviewOpen(false); navigate({ to: '#/agent-center/settings/defaults' }) }} onRefresh={refresh} sidebar={agentsOpen ? <AgentSidebar onCreateFeature={() => setCreateFeatureOpen(true)} /> : null}>

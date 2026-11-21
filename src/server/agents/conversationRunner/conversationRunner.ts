@@ -212,7 +212,7 @@ export function createConversationRunner(props: { root: string; command?: string
     message: string
     connection: AgentModelConnection
   }): Promise<{ delivered: boolean }> => {
-    const runtimeRoot = (await ensureAgentWorktree({ root: props.root, featureId: 'conversations', agentId: args.conversation.id })).path
+    const runtimeRoot = args.conversation.agentWorktree !== false ? (await ensureAgentWorktree({ root: props.root, featureId: 'conversations', agentId: args.conversation.id })).path : props.root
     const featureSnapshot = await snapshotFeatureTree({ root: props.root })
     const promptDirectory = await mkdtemp(join(tmpdir(), 'fm-conversation-prompt-'))
     const questionDirectory = await mkdtemp(join(tmpdir(), 'fm-conversation-questions-'))
@@ -308,8 +308,9 @@ export function createConversationRunner(props: { root: string; command?: string
     conversationId: string
     typeName: string
     connection: AgentModelConnection
+    runtimeRoot: string
   }): Promise<CodexClient> => {
-    const runtimeRoot = (await ensureAgentWorktree({ root: props.root, featureId: 'conversations', agentId: args.conversationId })).path
+    const runtimeRoot = args.runtimeRoot
     const child = spawn(args.connection.command, ['app-server', '--listen', 'stdio://'], {
       cwd: runtimeRoot,
       env: {
@@ -465,12 +466,13 @@ export function createConversationRunner(props: { root: string; command?: string
     message: string
     connection: AgentModelConnection
   }): Promise<{ delivered: boolean }> => {
-    const runtimeRoot = (await ensureAgentWorktree({ root: props.root, featureId: 'conversations', agentId: args.conversation.id })).path
+    const runtimeRoot = args.conversation.agentWorktree !== false ? (await ensureAgentWorktree({ root: props.root, featureId: 'conversations', agentId: args.conversation.id })).path : props.root
     const existing = codexClients.get(args.conversation.id)
     const client = existing ?? (await startCodexClient({
       conversationId: args.conversation.id,
       typeName: args.conversation.typeName,
       connection: args.connection,
+      runtimeRoot,
     }))
     try {
       if (args.conversation.threadId) {

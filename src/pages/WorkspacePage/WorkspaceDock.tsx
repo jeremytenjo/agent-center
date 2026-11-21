@@ -1,0 +1,248 @@
+import { useEffect, useRef, useState } from 'react'
+import {
+  DockviewDefaultTab,
+  DockviewReact,
+  themeDark,
+  type DockviewApi,
+  type DockviewReadyEvent,
+  type IDockviewPanelHeaderProps,
+  type IDockviewPanelProps,
+} from 'dockview-react'
+import 'dockview-react/dist/styles/dockview.css'
+import { PlusIcon } from 'lucide-react'
+
+import { NativePreview } from '../../components/PreviewWorkspace/NativePreview'
+import { Button } from '../../components/ui/button'
+import { Input } from '../../components/ui/input'
+import { readWorkspaceLayout } from './utils/workspaceLayout'
+import { websiteAddress } from './utils/websiteAddress'
+
+type WebsiteParams = { url: string; project?: boolean }
+type DockviewLayout = Parameters<DockviewApi['fromJSON']>[0]
+
+function WebsiteTab(props: IDockviewPanelHeaderProps<WebsiteParams>) {
+  return (
+    <DockviewDefaultTab
+      api={props.api}
+      containerApi={props.containerApi}
+      params={props.params}
+      tabLocation={props.tabLocation}
+      hideClose={props.params.project === true}
+    />
+  )
+}
+
+function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
+  const [visible, setVisible] = useState(props.api.isVisible)
+  const [status, setStatus] = useState<'checking' | 'running' | 'unavailable'>(props.params.project ? 'checking' : 'running')
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    const subscription = props.api.onDidVisibilityChange((event) => setVisible(event.isVisible))
+    return () => subscription.dispose()
+  }, [props.api])
+  useEffect(() => {
+    if (!props.params.project) return
+    const controller = new AbortController()
+    setStatus('checking')
+    void fetch(props.params.url, { mode: 'no-cors', signal: controller.signal })
+      .then(() => setStatus('running'))
+      .catch(() => { if (!controller.signal.aborted) setStatus('unavailable') })
+    return () => controller.abort()
+  }, [props.params.project, props.params.url, attempt])
+  if (status !== 'running') {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
+        {status === 'checking' ? 'Checking project preview…' : <>
+          <p>Project preview is unavailable at {props.params.url}.</p>
+          <p>Start the project server, then try again.</p>
+          <Button variant="outline" size="sm" onClick={() => setAttempt((value) => value + 1)}>Retry</Button>
+        </>}
+      </div>
+    )
+  }
+  return (
+    <div className="flex size-full min-h-0">
+      {window.agentCenterDesktop
+        ? <NativePreview id={`workspace-${props.api.id}`} url={props.params.url} visible={visible} />
+        : <iframe title={props.api.title} src={props.params.url} className="size-full border-0" />}
+    </div>
+  )
+}
+
+const components = { website: WebsitePanel }
+const tabComponents = { websiteTab: WebsiteTab }
+
+export function WorkspaceDock(props: { projectName: string; projectUrl: string }) {
+  const dock = useRef<DockviewApi | null>(null)
+  const dockElement = useRef<HTMLDivElement>(null)
+  const layoutReady = useRef(false)
+  const project = useRef({ name: props.projectName, url: props.projectUrl })
+  const [restored, setRestored] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const [address, setAddress] = useState('')
+  const [error, setError] = useState('')
+
+  const syncProjectPanel = (): void => {
+    const panel = dock.current?.getPanel('project')
+    if (!panel) return
+    panel.api.setTitle(project.current.name)
+    panel.api.updateParameters({ url: project.current.url, project: true })
+  }
+
+  useEffect(() => {
+    project.current = { name: props.projectName, url: props.projectUrl }
+    syncProjectPanel()
+  }, [props.projectName, props.projectUrl])
+
+  useEffect(() => {
+    let sashDragging = false
+    const start = (): void => {
+      document.body.setAttribute('data-workspace-dragging', '')
+      window.dispatchEvent(new Event('workspace-preview-update'))
+    }
+    const end = (): void => {
+      document.body.removeAttribute('data-workspace-dragging')
+      window.dispatchEvent(new Event('workspace-preview-update'))
+    }
+    const pointerDown = (event: PointerEvent): void => {
+      if (event.target instanceof Element && event.target.closest('.dv-sash')) {
+        sashDragging = true
+        start()
+      }
+    }
+    const pointerEnd = (): void => {
+      if (!sashDragging) return
+      sashDragging = false
+      end()
+    }
+    const dragStart = (event: DragEvent): void => {
+      if (event.target instanceof Element && dockElement.current?.contains(event.target)) start()
+    }
+    document.addEventListener('dragstart', dragStart, true)
+    document.addEventListener('dragend', end, true)
+    document.addEventListener('drop', end, true)
+    document.addEventListener('pointerdown', pointerDown, true)
+    window.addEventListener('pointerup', pointerEnd, true)
+    window.addEventListener('pointercancel', pointerEnd, true)
+    window.addEventListener('blur', end)
+    return () => {
+      end()
+      document.removeEventListener('dragstart', dragStart, true)
+      document.removeEventListener('dragend', end, true)
+      document.removeEventListener('drop', end, true)
+      document.removeEventListener('pointerdown', pointerDown, true)
+      window.removeEventListener('pointerup', pointerEnd, true)
+      window.removeEventListener('pointercancel', pointerEnd, true)
+      window.removeEventListener('blur', end)
+    }
+  }, [])
+
+  const save = (): void => {
+    if (!dock.current || !layoutReady.current) return
+    void Promise.resolve(window.agentCenterDesktop?.saveLayout({ version: 1, layout: dock.current.toJSON() }, 'workspace')).catch(() => undefined)
+  }
+
+  const add = (): void => {
+    try {
+      const { url } = websiteAddress({ value: address })
+      dock.current?.addPanel({
+        id: crypto.randomUUID(),
+        component: 'website',
+        tabComponent: 'websiteTab',
+        title: url.hostname,
+        params: { url: url.href },
+      })
+      setAddress('')
+      setError('')
+      setAdding(false)
+    } catch {
+      setError('Enter a valid website address.')
+    }
+  }
+
+  const restore = (event: DockviewReadyEvent): void => {
+    void (async () => {
+      try {
+        let layout: DockviewLayout | null = null
+        try {
+          const stored = readWorkspaceLayout({ value: await window.agentCenterDesktop?.loadLayout('workspace') })
+          layout = stored ? (stored.layout as unknown as DockviewLayout) : null
+        } catch {
+          layout = null
+        }
+        if (layout) {
+          // The stored project URL can name a port from a previous app run, so
+          // rewrite it before the restored panel starts loading.
+          const savedProject = (layout as { panels?: Record<string, { title?: string; params?: unknown }> }).panels?.project
+          if (savedProject) {
+            savedProject.title = project.current.name
+            savedProject.params = { url: project.current.url, project: true }
+          }
+          try {
+            event.api.fromJSON(layout)
+          } catch {
+            event.api.clear()
+          }
+        }
+        if (!event.api.getPanel('project')) {
+          event.api.addPanel({
+            id: 'project',
+            component: 'website',
+            tabComponent: 'websiteTab',
+            title: project.current.name,
+            params: { url: project.current.url, project: true },
+          })
+        }
+        syncProjectPanel()
+        event.api.onDidLayoutChange(() => {
+          window.dispatchEvent(new Event('workspace-preview-update'))
+          save()
+        })
+        layoutReady.current = true
+        setRestored(true)
+      } catch {
+        // The workspace can close before the saved layout finishes loading.
+      }
+    })()
+  }
+
+  const ready = (event: DockviewReadyEvent): void => {
+    dock.current = event.api
+    restore(event)
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex items-center justify-end border-b border-border px-2 py-1">
+        <Button variant="ghost" size="icon-sm" aria-label="Add website tab" title="Add website tab" disabled={!restored} onClick={() => setAdding((value) => !value)}>
+          <PlusIcon />
+        </Button>
+      </div>
+      {adding ? (
+        <form
+          className="flex gap-2 border-b border-border p-2"
+          onSubmit={(event) => { event.preventDefault(); add() }}
+        >
+          <Input
+            aria-label="Website address"
+            placeholder="https://example.com"
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
+            autoFocus
+          />
+          <Button type="submit" size="sm">Open</Button>
+          {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+        </form>
+      ) : null}
+      <div ref={dockElement} className="min-h-0 flex-1">
+        <DockviewReact
+          className="size-full"
+          theme={themeDark}
+          components={components}
+          tabComponents={tabComponents}
+          onReady={ready}
+        />
+      </div>
+    </div>
+  )
+}

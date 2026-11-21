@@ -100,16 +100,17 @@ if (hasSingleInstanceLock) app.whenReady().then(async () => {
   tray.setToolTip('Agent Center')
   tray.on('click', () => { void showTrayMenu() })
   tray.on('right-click', () => { void showTrayMenu() })
-  const layoutPath = () => path.join(app.getPath('userData'), `layout-${createHash('sha256').update(project).digest('hex')}.json`)
-  ipcMain.handle('layout:load', (event) => {
+  const layoutPath = (scope: 'preview' | 'workspace') => path.join(app.getPath('userData'), `layout-${scope === 'workspace' ? 'workspace-' : ''}${createHash('sha256').update(project).digest('hex')}.json`)
+  const layoutScope = (value: unknown): 'preview' | 'workspace' => (value === 'workspace' ? 'workspace' : 'preview')
+  ipcMain.handle('layout:load', (event, scope) => {
     if (event.sender !== window.webContents || !project) throw new Error('Invalid sender')
-    try { return JSON.parse(readFileSync(layoutPath(), 'utf8')) } catch { return null }
+    try { return JSON.parse(readFileSync(layoutPath(layoutScope(scope)), 'utf8')) } catch { return null }
   })
-  ipcMain.handle('layout:save', (event, layout) => {
+  ipcMain.handle('layout:save', (event, layout, scope) => {
     if (event.sender !== window.webContents || !project) throw new Error('Invalid sender')
     const data = JSON.stringify(layout)
     if (data.length > 1000000) throw new Error('Layout is too large')
-    writeFileSync(layoutPath(), data)
+    writeFileSync(layoutPath(layoutScope(scope)), data)
   })
   ipcMain.handle('project:list', (event) => { if (event.sender !== window.webContents) throw new Error('Invalid sender'); return readProjects(projectFiles()) })
   ipcMain.handle('project:home', async (event) => { if (event.sender !== window.webContents) throw new Error('Invalid sender'); await openProject(home, true) })
@@ -124,7 +125,7 @@ if (hasSingleInstanceLock) app.whenReady().then(async () => {
   ipcMain.handle('preview:create', async (event, props) => {
     if (event.sender !== window.webContents || typeof props.id !== 'string') throw new Error('Invalid preview')
     const url = new URL(props.url)
-    if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(url.hostname)) throw new Error('Preview must use a local server')
+    if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Preview must use an HTTP or HTTPS URL')
     let view = views.get(props.id)
     if (!view) {
       view = new WebContentsView({ webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true } })
@@ -142,6 +143,10 @@ if (hasSingleInstanceLock) app.whenReady().then(async () => {
     view.setVisible(Boolean(props.visible))
   })
   ipcMain.on('preview:remove', (event, id) => { if (event.sender !== window.webContents) return; const view = views.get(id); if (view) { window.contentView.removeChildView(view); view.webContents.close(); views.delete(id) } })
+  // A reload or crash replaces the renderer without running its cleanup, so
+  // the native views it owned would otherwise stay above the new page.
+  window.webContents.on('did-start-navigation', (details) => { if (details.isMainFrame && !details.isSameDocument) closeViews() })
+  window.webContents.on('render-process-gone', () => closeViews())
   let closing = false
   window.on('close', (event) => { if (!isQuitting) { event.preventDefault(); window.hide(); return } if (closing) return; event.preventDefault(); closing = true; closeViews(); void stopServer().finally(() => window.destroy()) })
   window.on('closed', () => app.quit())

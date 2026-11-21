@@ -327,7 +327,7 @@ function AgentConversationErrors(props: { data: ListedAgentConversations | null 
   )
 }
 
-export function AgentSidebar(props: { onCreateFeature?: () => void; createdFeatureId?: string | null }) {
+export function AgentSidebar(props: { onCreateFeature?: () => void; createdFeatureId?: string | null; workspace?: { projectName: string; name: string; onProjects: () => void; onProject: () => void; onSettings: () => void } }) {
   const settingsLink = agentCenterSettingsLink()
   const { data: agentsData, error: agentsRequestError, mutate: mutateAgents } = useSWR<{ features: ListedFeature[]; agentConversations?: ListedAgentConversations }>('/api/agents', (path) => apiGet<{ features: ListedFeature[]; agentConversations?: ListedAgentConversations }>({ path }), { refreshInterval: 3000, revalidateOnFocus: true })
   const features = agentsData?.features ?? null
@@ -905,7 +905,7 @@ export function AgentSidebar(props: { onCreateFeature?: () => void; createdFeatu
                   <span className="max-w-full truncate text-xs font-normal text-muted-foreground">{selectedConversation ? `${selectedConversation.typeName} · ${selectedConversation.modelId}` : 'Agent conversation'}</span>
                 </span>
               </Button>
-            : <div className="flex min-w-0 items-center gap-1"><h2 className="font-medium">Agents</h2><Button asChild variant="ghost" size="icon-sm"><a href={settingsLink.href} target={settingsLink.target} rel={settingsLink.target ? 'noreferrer' : undefined} aria-label={isEmbedded() ? 'Open Agent Center in a new tab' : 'AI provider settings'} title={isEmbedded() ? 'Open Agent Center in a new tab' : 'AI provider settings'}><SettingsIcon /></a></Button></div>}
+            : props.workspace ? <div className="min-w-0"><nav aria-label="Breadcrumb" className="flex items-center gap-1 text-xs text-muted-foreground"><button type="button" onClick={props.workspace.onProjects} className="hover:text-foreground">Home</button><span>/</span><button type="button" onClick={props.workspace.onProject} className="truncate hover:text-foreground">{props.workspace.projectName}</button></nav><div className="flex items-center gap-1"><h2 className="truncate font-medium">{props.workspace.name}</h2><Button variant="ghost" size="icon-sm" aria-label="Workspace settings" title="Workspace settings" onClick={props.workspace.onSettings}><SettingsIcon /></Button></div></div> : <div className="flex min-w-0 items-center gap-1"><h2 className="font-medium">Agents</h2><Button asChild variant="ghost" size="icon-sm"><a href={settingsLink.href} target={settingsLink.target} rel={settingsLink.target ? 'noreferrer' : undefined} aria-label={isEmbedded() ? 'Open Agent Center in a new tab' : 'AI provider settings'} title={isEmbedded() ? 'Open Agent Center in a new tab' : 'AI provider settings'}><SettingsIcon /></a></Button></div>}
       <div className="flex shrink-0 items-center gap-1">
         {!selectedFeature && !selectedAgentId ? <>
           <NotificationPopover scope={{ kind: 'global' }} onOpen={openNotification} />

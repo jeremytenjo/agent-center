@@ -16,6 +16,7 @@ import {
 import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
 import { resolveAgentTypeModelDefault } from '../agentModelSettings/agentModelSettings'
 import { readAgentTypes } from '../agentTypes/agentTypes'
+import { readWorkspaceSettings } from '../../repositories/workspaceSettings/workspaceSettings'
 
 import type { z } from 'zod'
 
@@ -244,6 +245,7 @@ export async function createAgentConversation(props: {
     systemPrompt: type.systemPrompt,
     modelId: input.modelId ?? resolved.modelId,
     effort: input.effort ?? resolved.effort,
+    agentWorktree: (await readWorkspaceSettings({ root: props.root })).agentWorktrees,
     ...(input.title ? { title: input.title } : {}),
     messages: [],
     createdAt: now,

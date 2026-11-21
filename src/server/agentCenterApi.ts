@@ -1,5 +1,6 @@
 import { createAgentPreviews } from './agents/agentPreviews/agentPreviews'
 import { listProjectWorkspaces } from '../core/repositories/listProjectWorkspaces/listProjectWorkspaces'
+import { readWorkspaceSettings, writeWorkspaceSettings } from '../core/repositories/workspaceSettings/workspaceSettings'
 import { resolveAgentRuntimeRoot } from '../core/agents/agentRuntimeRoot/resolveAgentRuntimeRoot'
 import { createReviewServer } from './reviewPages/reviewServer/reviewServer'
 import { createConversationRuntimeSupervisor, createRuntimeSupervisor } from './agents/runtimeRecovery/supervisor'
@@ -822,7 +823,7 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           if (kind === 'conversation' && !second) {
             const conversation = await getAgentConversation({ root: props.root, id: first })
             label = conversation.title ?? conversation.typeName
-            workspace = (await ensureAgentWorktree({ root: props.root, featureId: 'conversations', agentId: first })).path
+            if (conversation.agentWorktree !== false) workspace = (await ensureAgentWorktree({ root: props.root, featureId: 'conversations', agentId: first })).path
           } else if (kind === 'feature' && second) {
             const bundle = await loadFeatureBundle({ root: props.root, featureId: first })
             const agent = readFeatureAgents({ state: bundle.state }).agents.find((candidate) => candidate.id === second)
@@ -1300,6 +1301,16 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           return
         }
 
+        if (url.pathname === '/api/workspace/settings' && request.method === 'GET') {
+          sendJson({ response, status: 200, body: await readWorkspaceSettings({ root: props.root }) })
+          return
+        }
+        if (url.pathname === '/api/workspace/settings' && request.method === 'POST') {
+          const parsed = z.object({ agentWorktrees: z.boolean() }).strict().safeParse(await readBody({ request }))
+          if (!parsed.success) throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message: 'Choose whether agents use worktrees.' })
+          sendJson({ response, status: 200, body: await writeWorkspaceSettings({ root: props.root, agentWorktrees: parsed.data.agentWorktrees }) })
+          return
+        }
         if (url.pathname === '/api/project/workspaces' && request.method === 'GET') {
           sendJson({ response, status: 200, body: await listProjectWorkspaces({ root: props.root }) })
           return

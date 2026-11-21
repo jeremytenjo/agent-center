@@ -1,0 +1,22 @@
+import { useState } from 'react'
+import useSWR from 'swr'
+
+import { AgentSidebar } from '../AgentCenterPage/AgentCenterPage'
+import { WorkspaceDock } from './WorkspaceDock'
+import { Button } from '../../components/ui/button'
+import { Checkbox } from '../../components/ui/checkbox'
+import { Card, CardContent } from '../../components/ui/card'
+import { apiGet, apiPost } from '../../utils/api'
+
+export function WorkspacePage(props: { mainAppUrl: string; onProjects: () => void; onProject: () => void; onCreateFeature: () => void }) {
+  const { data } = useSWR<{ name: string }>('/api/project/workspaces', (path: string) => apiGet<{ name: string }>({ path }))
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [savingSettings, setSavingSettings] = useState(false)
+  const [settingsError, setSettingsError] = useState('')
+  const { data: settings, mutate: mutateSettings } = useSWR<{ agentWorktrees: boolean }>('/api/workspace/settings', (path: string) => apiGet<{ agentWorktrees: boolean }>({ path }))
+  return <div className="flex h-screen min-h-0 overflow-hidden bg-background text-foreground">
+    <AgentSidebar onCreateFeature={props.onCreateFeature} workspace={{ projectName: data?.name ?? 'Project', name: 'Main', onProjects: props.onProjects, onProject: props.onProject, onSettings: () => setSettingsOpen(true) }} />
+    <main className="flex min-w-0 flex-1 flex-col">{settingsOpen ? <div className="flex flex-col gap-6 p-6"><div><Button variant="ghost" size="sm" onClick={() => setSettingsOpen(false)}>Back to workspace</Button><h1 className="mt-4 text-3xl font-medium">Workspace settings</h1><p className="mt-2 text-sm text-muted-foreground">Configure how new agents work in Main.</p></div><Card><CardContent className="flex items-start gap-3 p-4"><Checkbox id="agent-worktrees" checked={settings?.agentWorktrees ?? false} disabled={!settings || savingSettings} onCheckedChange={(checked) => { setSavingSettings(true); setSettingsError(''); void apiPost<{ agentWorktrees: boolean }>({ path: '/api/workspace/settings', body: { agentWorktrees: checked === true } }).then((result) => mutateSettings(result, false)).catch((failure) => setSettingsError(failure instanceof Error ? failure.message : String(failure))).finally(() => setSavingSettings(false)) }} /><div><label htmlFor="agent-worktrees" className="text-sm font-medium">Create a separate worktree for each agent</label><p className="mt-1 text-xs text-muted-foreground">When off, new agents work in the Main checkout. Changes apply to new conversations.</p></div></CardContent></Card>{settingsError ? <p role="alert" className="text-sm text-destructive">{settingsError}</p> : null}</div> : <WorkspaceDock projectName={data?.name ?? 'Project preview'} projectUrl={props.mainAppUrl} />}
+    </main>
+  </div>
+}

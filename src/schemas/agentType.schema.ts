@@ -151,6 +151,7 @@ export const agentConversationSchema = z
     systemPrompt: agentPromptSchema,
     modelId: agentModelIdSchema,
     effort: agentEffortSchema,
+    agentWorktree: z.boolean().optional(),
     title: agentConversationTitleSchema.optional(),
     unread: z.boolean().optional(),
     pinnedAt: z.string().optional(),
