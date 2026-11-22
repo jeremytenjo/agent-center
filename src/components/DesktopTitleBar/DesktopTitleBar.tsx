@@ -1,11 +1,36 @@
 import { useEffect, useState } from 'react'
 import { PinIcon } from 'lucide-react'
+import useSWR from 'swr'
 
+import { useHashRoute } from '../../hooks/useHashRoute'
+import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
+import { apiGet } from '../../utils/api'
+import { Breadcrumbs, type BreadcrumbItem } from '../Breadcrumbs/Breadcrumbs'
 import { Button } from '../ui/button'
 
 export function DesktopTitleBar() {
   const [pinned, setPinned] = useState(false)
   const [pending, setPending] = useState(false)
+  const { route } = useHashRoute()
+  const { data } = useSWR<{ name: string }>('/api/project/workspaces', (path: string) =>
+    apiGet<{ name: string }>({ path }),
+  )
+
+  const items: BreadcrumbItem[] = [
+    { label: 'Agent Center', href: withAgentCenterParams('#/projects') },
+  ]
+  if (route.name !== 'projects' && data?.name) {
+    items.push({ label: data.name, href: withAgentCenterParams('#/') })
+  }
+  if (route.name === 'workspace') items.push({ label: 'Main' })
+  if (route.name === 'features') items.push({ label: 'Feature Manager' })
+  if (route.name === 'feature' || route.name === 'feature-history') {
+    items.push({ label: 'Feature Manager', href: withAgentCenterParams('#/feature-manager') })
+    items.push({ label: route.featureId })
+    if (route.name === 'feature-history') items.push({ label: 'History' })
+  }
+  if (route.name === 'agent-settings') items.push({ label: 'Settings' })
+  if (route.name === 'agent-types') items.push({ label: 'Agent types' })
 
   useEffect(() => {
     void window.agentCenterDesktop?.isAlwaysOnTop().then(setPinned).catch(() => undefined)
@@ -23,7 +48,7 @@ export function DesktopTitleBar() {
 
   return (
     <div className='flex h-8 shrink-0 items-center gap-2 border-b border-border bg-muted pl-20 pr-2 [app-region:drag]'>
-      <span className='text-sm font-medium text-muted-foreground'>Agent Center</span>
+      <Breadcrumbs items={items} className='min-w-0 overflow-hidden [app-region:no-drag]' />
       <Button
         type='button'
         variant='titlebar'

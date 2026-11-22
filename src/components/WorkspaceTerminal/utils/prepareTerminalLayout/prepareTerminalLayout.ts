@@ -1,0 +1,9 @@
+type Layout = { panels?: Record<string, { params?: Record<string, unknown> }> }
+
+export function prepareTerminalLayout(props: { layout: unknown }): { layout: Layout } {
+  const layout = structuredClone(props.layout) as Layout
+  Object.values(layout.panels ?? {}).forEach((panel) => {
+    if (panel.params) delete panel.params.command
+  })
+  return { layout }
+}

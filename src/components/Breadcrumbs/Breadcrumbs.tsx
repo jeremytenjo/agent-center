@@ -5,9 +5,9 @@ export type BreadcrumbItem = {
   href?: string
 }
 
-export function Breadcrumbs(props: { items: BreadcrumbItem[] }) {
+export function Breadcrumbs(props: { items: BreadcrumbItem[]; className?: string }) {
   return (
-    <nav aria-label='Breadcrumb' className='mb-3'>
+    <nav aria-label='Breadcrumb' className={props.className ?? 'mb-3'}>
       <ol className='flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground'>
         {props.items.map((item, index) => {
           const current = index === props.items.length - 1

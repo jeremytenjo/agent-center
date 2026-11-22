@@ -8,12 +8,20 @@ import { join } from 'node:path'
 import { createServer } from 'vite'
 import WebSocket from 'ws'
 import { terminalPlugin } from '../src/server/terminalPlugin/terminalPlugin'
+import { prepareTerminalLayout } from '../src/components/WorkspaceTerminal/utils/prepareTerminalLayout/prepareTerminalLayout'
 import {
   closeScreen,
   screenAvailable,
   screenExists,
   terminalScreenName,
 } from '../src/server/terminalPlugin/screenSessions/screenSessions'
+
+test('persisting terminal layout keeps script identity without mutating live commands', () => {
+  const live = { panels: { dev: { params: { command: 'npm run dev', script: 'dev' } } } }
+  const snapshot = prepareTerminalLayout({ layout: live }).layout
+  assert.deepEqual(snapshot.panels?.dev?.params, { script: 'dev' })
+  assert.equal(live.panels.dev.params.command, 'npm run dev')
+})
 
 test('npm run dev executes from the configured project checkout', async () => {
   const root = await mkdtemp(join(tmpdir(), 'workspace-dev-'))
@@ -426,6 +434,58 @@ test(
     } finally {
       socket?.terminate()
       await server.close()
+      await rm(root, { recursive: true, force: true })
+    }
+  },
+)
+
+test(
+  'persistent terminal process survives termination of its parent process group',
+  { skip: !screenAvailable().available || process.platform === 'win32' },
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), 'workspace-process-group-'))
+    const id = `test-${randomUUID()}`
+    const name = terminalScreenName({ root, id }).name
+    const output = join(root, 'survived.txt')
+    const source = `const {spawnSync}=require('node:child_process');const result=spawnSync('/usr/bin/screen',['-dmS',process.argv[1],'/bin/sh','-c','sleep 2; printf survived > "$1"','sh',process.argv[2]],{cwd:process.argv[3]});if(result.status!==0)process.exit(1);console.log('READY');setInterval(()=>{},1000)`
+    const child = spawn(process.execPath, ['-e', source, name, output, root], {
+      detached: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(new Error('Screen launch timed out')),
+          10000,
+        )
+        child.on('error', reject)
+        child.stdout!.on('data', (data) => {
+          if (data.toString().includes('READY')) {
+            clearTimeout(timer)
+            resolve()
+          }
+        })
+        child.on('exit', (code) => {
+          if (code !== null && code !== 0)
+            reject(new Error(`Screen launch exited ${code}`))
+        })
+      })
+      process.kill(-child.pid!, 'SIGTERM')
+      let result = ''
+      let attempt = 0
+      while (attempt < 40 && !result) {
+        result = await readFile(output, 'utf8').catch(() => '')
+        if (!result) await new Promise((resolve) => setTimeout(resolve, 100))
+        attempt++
+      }
+      assert.equal(result, 'survived')
+    } finally {
+      if (child.exitCode === null && child.pid) {
+        try {
+          process.kill(-child.pid, 'SIGTERM')
+        } catch {}
+      }
+      closeScreen({ name })
       await rm(root, { recursive: true, force: true })
     }
   },

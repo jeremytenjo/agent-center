@@ -12,6 +12,7 @@ import { PlusIcon, TerminalIcon } from 'lucide-react'
 import { Button } from '../ui/button'
 import { WorkspaceTerminal } from './WorkspaceTerminal'
 import { readWorkspaceLayout } from '../../pages/WorkspacePage/utils/workspaceLayout'
+import { prepareTerminalLayout } from './utils/prepareTerminalLayout/prepareTerminalLayout'
 import {
   clearNpmScriptRuns,
   getNpmScriptRun,
@@ -145,18 +146,10 @@ export function TerminalDock() {
       !element.current.clientHeight
     )
       return
-    const snapshot = { version: 1, layout: dock.current.toJSON() }
-    // Commands are one-shot: do not re-run them when the layout is restored.
-    for (const panel of Object.values(
-      (
-        snapshot.layout as {
-          panels?: Record<string, { params?: Record<string, unknown> }>
-        }
-      ).panels ?? {},
-    )) {
-      if (panel.params) {
-        delete panel.params.command
-      }
+    // Strip one-shot commands from a copy; Dockview's snapshot shares panel parameters.
+    const snapshot = {
+      version: 1,
+      layout: prepareTerminalLayout({ layout: dock.current.toJSON() }).layout,
     }
     try {
       localStorage.setItem(storageKey, JSON.stringify(snapshot))

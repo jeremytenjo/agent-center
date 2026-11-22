@@ -1,0 +1,570 @@
+
+> agent-center@0.1.0 test
+> node --import tsx --test tests/*.test.ts
+
+(node:91335) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ runs a DeepSeek conversation at the repo root with the snapshot prompt, model, and effort (323.568625ms)
+✔ streams a working state and records the final DeepSeek reply (303.769208ms)
+✔ records a truthful runtime error instead of a reply (302.017417ms)
+✔ stops an active DeepSeek turn without recording a reply (71.868625ms)
+✔ rejects an unavailable runtime before delivering the message (20.705667ms)
+✔ rejects a disabled model or unsupported effort and keeps the conversation settings (11.508167ms)
+✔ starts a Codex thread with the composed prompt, model, effort, and repo-root cwd (231.753166ms)
+✔ records the Codex failure reason instead of a generic turn status (410.795375ms)
+✔ stops an active Codex turn through turn/interrupt (141.131083ms)
+✔ inspect clears a stale working state left by a previous server (6.839166ms)
+✔ the DSH agent-context plugin injects the conversation prompt (5.220167ms)
+✔ dsh receives attachment paths and preserves the exact files (365.742625ms)
+✔ codex receives attachment paths and preserves the exact files (193.932125ms)
+✔ general Codex approval is surfaced and delivered to the runtime (189.025042ms)
+✔ runs a new Main conversation in the project checkout without creating a worktree (282.770542ms)
+✔ a conversation saved before the worktree setting keeps its isolated worktree (321.804167ms)
+✔ resumes an existing Codex conversation in its new isolated Git worktree (385.260958ms)
+✔ resumes an existing DeepSeek session from its new Git worktree (447.170333ms)
+✔ standalone DeepSeek exposes normalized live tool activity (181.978209ms)
+✔ standalone Codex exposes normalized live command activity (117.311375ms)
+(node:91336) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ conversation URL param is absent without a browser window (0.372667ms)
+✔ reads a conversation id from the hash query (0.091958ms)
+✔ ignores a blank or missing conversation param (0.057083ms)
+✔ writes the conversation param and preserves the path and other params (0.086084ms)
+✔ clears the conversation param without dropping the path (0.051833ms)
+✔ replaces history instead of pushing when asked (0.060541ms)
+✔ withAgentCenterParams carries the selected conversation into a navigation target (0.092333ms)
+✔ withAgentCenterParams leaves the target untouched without selection state (0.040834ms)
+(node:91337) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ creates a conversation with a prompt, model, and effort snapshot (24.045792ms)
+✔ a new conversation starts with the agent type default from settings (16.091334ms)
+✔ honors model and effort overrides when the conversation starts (11.0635ms)
+✔ keeps the old snapshot after a type edit and gives new conversations the new values (14.718333ms)
+✔ rejects unknown, archived, and feature-bound types (4.454584ms)
+✔ appends messages, tracks working and error state, and persists across reads (10.505292ms)
+✔ replies and failures mark a conversation unread until it is opened (9.805125ms)
+✔ inbox actions pin and settle a conversation without reordering it (27.855042ms)
+✔ deletes a conversation and its attachments, but not while it is working (20.036959ms)
+✔ caps the stored message history at the message limit (11.107625ms)
+✔ updates model and effort overrides without changing the prompt snapshot (15.10075ms)
+✔ isolates corrupt conversation files while preserving valid conversations (9.60675ms)
+✔ returns an empty list when the conversations directory is missing (1.653334ms)
+✔ rejects a missing conversation and unsafe ids (1.107041ms)
+✔ persists and clears the runtime session fields (14.426916ms)
+✔ groups conversations by type and keeps archived type groups visible (19.007791ms)
+(node:91338) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ detects and reverts tracked and untracked feature writes (158.24825ms)
+✔ an unshipped feature created before the turn survives and is restored (136.745ms)
+✔ runtime state written by the app during a turn is left in place (111.734042ms)
+✔ ordinary writes outside features are untouched (138.728875ms)
+(node:91339) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ tracks agent activity, unread state, pins, completion, and searchable messages (99.916333ms)
+✔ persists composer drafts per feature and agent (0.254542ms)
+(node:91340) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ only the built-in Feature Manager type resolves the feature profile (1.776541ms)
+✔ custom types default to the general profile and carry the exclusion (37.114ms)
+(node:91341) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ stores a model and effort default per agent type, and clamps them (43.691125ms)
+✔ a dsh home falls back into the repository when the configured home is read-only (2.208042ms)
+✔ resolves the configured agent models and falls back to the default (0.651625ms)
+✔ stores model settings locally, keeps saved keys, and never returns them (22.295834ms)
+✔ saves a provider API key for all of its API-key models without exposing it (10.800583ms)
+✔ updates provider connection across its models without changing model identities (13.958834ms)
+✔ sets a model default effort (7.015041ms)
+✔ sets the commit message effort (6.813208ms)
+✔ sets the commit message model (6.042792ms)
+✔ syncs provider effort levels onto configured models (5.88625ms)
+✔ sets a global default effort (5.666375ms)
+✔ sets a default model for each provider and repairs it when a model is hidden (9.351916ms)
+✔ imports an offered provider model using the provider configuration (5.313834ms)
+✔ routes DeepSeek messages through the harness and persists the conversation (428.214667ms)
+✔ reports a DeepSeek turn that finishes without a response (194.748917ms)
+✔ retries a closed DeepSeek session with the conversation transcript (692.08875ms)
+✔ passes a saved API key from model settings to the harness (258.387542ms)
+✔ stores a create feature model and effort separately from the global default (9.213875ms)
+(node:91342) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ scoped notifications deduplicate activity and archive only inside their scope (210.149459ms)
+Switched to a new branch 'feature'
+✔ creates one review agent and notification per verified plan and revision set (770.321916ms)
+Switched to a new branch 'feature'
+✔ requires explicit, revision-bound approval before an approved local merge (1648.422166ms)
+Switched to a new branch 'feature'
+Switched to branch 'main'
+Switched to branch 'feature'
+✔ dirty worktrees and diverged local main stop safely without touching the repository (857.5735ms)
+Switched to a new branch 'feature'
+✔ review request identifies the feature, target and revisions before any approval (320.638125ms)
+✔ notification targets navigate to the owning feature agent and fall back to the feature (0.207959ms)
+✔ notification popover exposes an accessible, keyboard-reachable bell trigger in all three scopes (24.670584ms)
+(node:91343) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ agent previews share a server per agent and stop independently (387.395292ms)
+✔ loads the canonical project environment for a worktree preview (227.957916ms)
+✔ rejects environment files outside the canonical project (6.713625ms)
+(node:91356) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ the general prompt excludes feature work (1.615542ms)
+✔ the repository routing scopes feature workflows to feature agents (5.720666ms)
+(node:91403) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ the DSH question bridge forwards a question and returns the answer (158.642417ms)
+✔ a DeepSeek harness question is exposed and answered through the runner (382.683042ms)
+✔ a general DeepSeek conversation exposes and answers a question (408.1345ms)
+(node:91424) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ reserves one approved ready run atomically without claiming or verifying the task (150.689667ms)
+✔ unapproved plans and runtime startup failures do not claim tasks (259.779792ms)
+✔ streams, delivers and resumes the same thread after restart (416.281833ms)
+✔ sequential tasks reuse the feature thread and reject concurrent runs (463.271167ms)
+Port 5173 is in use, trying another one...
+✔ HTTP launch and message endpoints enforce input and retain run state (1382.154791ms)
+✔ attachments reach the feature thread and remain readable after restart (411.891458ms)
+✔ different features use isolated conversations (339.73525ms)
+✔ a feature can chat before any task and later reuse that conversation (504.492291ms)
+✔ legacy task histories stay separate and accessible (431.104167ms)
+✔ ready work remains launchable after prior attempts (39.394042ms)
+✔ late exit notifications cannot overwrite a terminal run result (38.808834ms)
+Port 5173 is in use, trying another one...
+✔ start implementation rejects an unapproved feature with a conflict response (29.040542ms)
+Port 5173 is in use, trying another one...
+✔ concurrent implementation starts reserve only one agent (1088.866959ms)
+(node:91515) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ generic dsh conversation reconnects and prevents concurrent writers (2936.036458ms)
+✔ generic codex conversation reconnects and prevents concurrent writers (2560.110084ms)
+✔ a generic conversation does not start another writer after its supervisor crashes (1674.826708ms)
+✔ dsh survives an API client reconnect without creating a second writer (5288.373583ms)
+✔ codex survives an API client reconnect without creating a second writer (3543.032334ms)
+✔ a lost supervisor does not replay or start a second owner for an uncertain run (2412.933041ms)
+✔ simultaneous sends cannot start two DeepSeek writers (1745.551042ms)
+✔ dsh development API server restart reattaches to the active supervisor (3714.242625ms)
+✔ codex development API server restart reattaches to the active supervisor (3545.646417ms)
+✔ a lost Codex supervisor does not resume an uncertain live session (1353.605292ms)
+✔ failed responses are reported as failed and journal excludes messages and credentials (3510.081166ms)
+✔ a failed Codex feature turn records the reason and settles the journal as failed (2068.815292ms)
+✔ refuses a runtime journal directory redirected outside the repository (437.687958ms)
+✔ does not remove an unowned supervisor socket path (4.009292ms)
+✔ reports an actionable error when an older supervisor lacks conversation operations (3.337208ms)
+(node:91680) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ a task conversation gets task instructions and the feature boundary (0.392542ms)
+✔ a general conversation keeps the general instructions only (0.058875ms)
+(node:91721) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ the built-in Task type is startable without a feature and owns the task profile (37.694916ms)
+✔ a custom type cannot resolve the task profile (0.168791ms)
+(node:91736) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ seeds the built-in Feature Manager type when the types file is missing (7.007417ms)
+✔ creates, lists, and reloads a custom type from local storage (8.592667ms)
+✔ rejects empty names and prompts instead of saving a type (2.076125ms)
+✔ updates only the provided type fields and never the built-in type (4.49675ms)
+✔ archives a referenced type but keeps its conversations and refuses deletion (9.656708ms)
+✔ deletes an unreferenced custom type but never the built-in type (3.106459ms)
+✔ a stored built-in copy cannot rewrite the built-in type (1.698875ms)
+✔ corrupt or invalid type files produce an actionable error and are left in place (2.830584ms)
+(node:91737) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ agent type endpoints create, validate, update, archive, and delete locally (100.69725ms)
+✔ conversation inbox actions read, pin, and settle through the API (1172.267542ms)
+✔ agent type defaults are set from the settings endpoint and used by new conversations (38.984958ms)
+✔ a conversation can be deleted through the API (803.032042ms)
+✔ conversation search returns message excerpts from the shared search field (830.921583ms)
+✔ a conversation snapshots its type and appears grouped in the sidebar payload (815.656708ms)
+✔ message delivery runs the conversation and records the reply (1103.073417ms)
+✔ invalid model and effort changes are rejected without changing the conversation (665.529833ms)
+✔ missing conversations and corrupt files are reported without hiding valid data (982.256083ms)
+✔ a referenced type cannot be deleted, but it can be archived while conversations keep working (863.062958ms)
+✔ stop ends an active conversation turn through the API (842.758667ms)
+(node:91753) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ creates an isolated worktree and branch per feature agent (583.393ms)
+✔ returns the repository root when the workspace is not a git repository (26.641125ms)
+✔ resolveWorktreeRoot only reports a distinct checkout with a features directory (6.295916ms)
+✔ grants the agent sandbox the git metadata its worktree cannot hold (310.030917ms)
+✔ migrates an existing feature session to a worktree without replacing its session id (290.806541ms)
+(node:91754) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ keeps the worktree until the verified work is merged into main, then removes it (1589.620417ms)
+✔ keeps a merged feature worktree that still has uncommitted changes (884.028333ms)
+✔ keeps a merged feature worktree whose branch holds commits outside main (983.551ms)
+✔ scopes pruning to one feature and rejects an unknown feature (960.98725ms)
+✔ the CLI exposes prune with a dry run and JSON output (1086.0975ms)
+✔ a pruned workspace is not recreated on the next run (953.308125ms)
+(node:91897) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ search suggestions exclude website addresses and short input (0.445209ms)
+✔ search suggestions are bounded, validated and fail gracefully (10.859333ms)
+(node:91979) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ CLI returns stable JSON for read commands (142.247584ms)
+✔ CLI claims, completes, and reports lifecycle conflicts with nonzero exits (71.612583ms)
+✔ CLI approval requires explicit human confirmation (4.116875ms)
+✔ CLI approves plan sections without the UI (22.787542ms)
+✔ CLI returns not-found and usage errors with stable codes (6.323792ms)
+✔ CLI promotes a failing run into a regression case (13.723375ms)
+✔ CLI help does not require a repository root (0.246458ms)
+(node:92544) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ lists composer skills and workspace files (142.075209ms)
+(node:93473) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ builds a deterministic context package with what and why (31.912708ms)
+✔ the context package refuses an unapproved plan (4.343916ms)
+✔ context includes relevant approved decisions and blockers (6.498875ms)
+(node:93798) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ one row renders the title, detail, meta, and every supported action (4.488917ms)
+✔ a pinned unread row shows both indicators (0.687292ms)
+✔ a settled row offers only un-settle (0.362417ms)
+✔ a draft previews until a message match replaces it (0.8495ms)
+✔ an error only appears when provided and no actions are added (0.343708ms)
+(node:94101) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ conversation items group tool activity between messages (1.754334ms)
+✔ file changes group into one summary instead of the activity block (0.162083ms)
+✔ optimistic messages stay until the runtime records them (0.372792ms)
+✔ both chat surfaces render the same messages and actions (40.292166ms)
+✔ a failed optimistic message renders its reason and retry action (0.674584ms)
+✔ activity, working state, and interaction cards share one thread view (2.209209ms)
+✔ a file change card summarizes the files and collapses the list (0.800125ms)
+✔ an empty conversation shows the empty state only without messages (0.690958ms)
+(node:94128) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ uses the first meaningful line of the message (1.270708ms)
+✔ strips markdown markers that would read like noise (0.187167ms)
+✔ collapses whitespace and trims (0.126666ms)
+✔ cuts a long title on a word boundary with an ellipsis (0.298958ms)
+✔ hard-cuts a single long token (0.167042ms)
+✔ falls back to the first attachment name when the message is empty (0.092917ms)
+✔ returns undefined when there is nothing to title the conversation with (0.050792ms)
+(node:94259) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ creates a loadable draft feature from a title and brief (48.330209ms)
+✔ allocates a unique id when the title collides and rejects an unknown id (6.12025ms)
+(node:94293) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ a draft does not change the plan version, approvals, or task state (39.450458ms)
+✔ accepting a draft writes the decision and invalidates the old approval (23.83275ms)
+✔ accepting and approving records a human approval for the new content hash (50.4735ms)
+✔ superseding an approved decision keeps the old record and links the replacement (26.531042ms)
+✔ rejecting keeps the plan unchanged and withdraw respects authorship (20.6555ms)
+✔ a feature-scoped agent cannot load another feature (8.981417ms)
+✔ CLI exposes draft-first decisions and refuses a self-accept with a nonzero exit (72.128167ms)
+(node:95354) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ discovers a valid feature from features/<id>/feature.ts (40.511208ms)
+✔ discovers split TypeScript definitions with local imports (13.675208ms)
+✔ reports invalid schemas and invalid feature directories without crashing discovery (13.927667ms)
+✔ prevents feature directory traversal outside the features root (12.540916ms)
+✔ the static loader never executes top-level or expression side effects (19.298792ms)
+✔ rejects non-declarative expressions with actionable diagnostics (15.428417ms)
+✔ loads a generated example fixture with no diagnostics (11.026916ms)
+✔ fixtures are deterministic (0.284666ms)
+(node:95382) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ stores and restores panel positions and sizes from local storage (0.735084ms)
+(node:95566) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+Port 5173 is in use, trying another one...
+✔ serves recorded media within the repository and supports video ranges (129.665625ms)
+(node:95765) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ feature agents resolve to the built-in Feature Manager type without rewriting state (51.877709ms)
+✔ an explicit built-in type id stays readable on a feature agent (13.854458ms)
+✔ a custom type id cannot rebind a feature agent away from the built-in type (22.696833ms)
+✔ the built-in type is listed as built-in, requires a feature, and cannot be deleted (7.988083ms)
+(node:95938) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ migrates the legacy feature conversation into the first agent (50.092458ms)
+✔ generates an agent name from its goal (24.609834ms)
+✔ stores reasoning effort per agent and defaults to medium (23.805333ms)
+✔ uses the global default effort for new agents (15.444333ms)
+✔ creates, renames, switches models, and deletes feature agents (46.692875ms)
+✔ names a new agent from its first user message (192.450667ms)
+✔ surfaces a codex approval and answers it (257.389167ms)
+✔ runs a new feature agent inside its own git worktree (370.990375ms)
+✔ keeps conversations isolated per agent and launches tasks with the active agent (718.660833ms)
+✔ changes the model and hands the conversation off to the new model (2039.876542ms)
+✔ hands a Codex conversation to DeepSeek and back with the transcript (2218.591833ms)
+(node:96357) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+Switched to a new branch 'work'
+Switched to branch 'main'
+✔ archives only a merged feature and records who, when, and why (790.362125ms)
+Switched to a new branch 'work'
+Switched to branch 'main'
+✔ unarchive requires a human and a reason and restores the derived status (594.808917ms)
+(node:96734) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+Switched to a new branch 'work'
+✔ an approved merge archives the feature (941.631792ms)
+(node:97597) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ every task mutation refuses an archived feature and changes nothing (476.57825ms)
+✔ unarchive is the only mutation that succeeds and it restores writability (375.280208ms)
+(node:97848) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ the shared status badge renders and tones an archived feature (6.615417ms)
+✔ the features list asks for archived features only behind the archived filter (3.009667ms)
+(node:98973) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ reads saved search and filter values from the hash (1.373333ms)
+✔ writes filters into the hash and drops the defaults (0.367833ms)
+(node:99296) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+Switched to a new branch 'feature'
+Switched to branch 'main'
+Switched to a new branch 'other'
+✔ requires committed current-plan evidence on main and refuses ambiguous or changed work (822.651708ms)
+Switched to a new branch 'feature'
+Switched to branch 'main'
+✔ verification records committed revision and shared views update after merge (1927.93675ms)
+✔ status badge labels verified work as awaiting merge (293.238708ms)
+Preparing worktree (new branch 'feature')
+✔ checks a verified feature revision from a separate worktree (462.071583ms)
+(node:319) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ uses the first sentence of a multi-sentence brief (0.647125ms)
+✔ strips a leading markdown bullet and collapses whitespace (0.110417ms)
+✔ falls back to the title when the brief is empty and caps long text (0.079334ms)
+✔ derives a provisional title from the brief until the agent names it (0.107791ms)
+(node:688) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ pins a feature, sorts it first, and clears the pin (47.754625ms)
+(node:901) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ counts changed lines in a unified diff and ignores the file headers (2.244208ms)
+✔ summarizes file changes across items and accumulates repeated paths (0.441208ms)
+✔ a change without a diff still counts as a file (0.295875ms)
+(node:1260) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ requested file types receive language parsing (6.188583ms)
+✔ Markdown highlights front matter, headings, inline code and fenced languages (1.379708ms)
+(node:1283) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ format on save respects project configuration and protects external changes (137.146625ms)
+✔ reports TypeScript errors for unsaved editor text (857.36575ms)
+✔ format on save supports the requested file types (136.443458ms)
+Port 5173 is in use, trying another one...
+✔ editor save API returns and writes formatted text and preserves files on format failure (178.324333ms)
+(node:1493) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ file search indexes nested project files without dependencies or symlinks (13.271583ms)
+✔ file search matches filenames and paths, including fuzzy input (0.25125ms)
+(node:1670) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ desktop settings are shared across project roots and remain separate from project files (19.394708ms)
+(node:1713) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+Switched to a new branch 'work'
+Switched to branch 'main'
+Switched to branch 'work'
+✔ integrates local main into a worktree branch and reports what blocked it (571.317416ms)
+Switched to a new branch 'work'
+Switched to branch 'main'
+Switched to branch 'work'
+fatal: Needed a single revision
+✔ a conflicted local main blocks integration and leaves no merge in progress (469.481833ms)
+✔ verification records a revision that already contains local main (933.131333ms)
+(node:1995) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ uses defaults and applies per-action overrides, including disabled shortcuts (0.699042ms)
+✔ builds canonical bindings from keyboard events (0.180417ms)
+✔ formats shortcuts for macOS and other platforms (0.079875ms)
+✔ detects duplicate bindings without flagging the same action (0.061042ms)
+✔ validates shortcut configs and rejects unknown actions (0.981459ms)
+✔ stores shortcuts per project and falls back to defaults on a broken file (10.419916ms)
+(node:1996) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ MCP exposes read tools and safe mutations but not approval mutations (67.462041ms)
+✔ MCP read tools return authoritative data (130.54525ms)
+✔ MCP task lifecycle mutations enforce review and evidence (384.045125ms)
+✔ MCP records harness metadata and promotes failing runs (81.257375ms)
+✔ MCP validates bounded inputs and returns clear errors (7.64075ms)
+✔ MCP decision proposals stay drafts until a human accepts them (20.561ms)
+(node:2134) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ loads model names from the Codex provider API (146.32ms)
+✔ loads and names DeepSeek models from its models API (29.224708ms)
+(node:2895) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ reads, filters, and sorts package.json scripts (21.989083ms)
+✔ returns no scripts for a missing, invalid, or scriptless package.json (4.303375ms)
+(node:3238) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ writes resolved open questions into discovery.ts without changing the rest of the file (15.382917ms)
+✔ answers an open question in an inline feature.ts and validates the result (42.044917ms)
+✔ opening a question allocates the next id without answering it (8.0045ms)
+(node:3405) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ project files list directories, edit text, and reject stale saves and escapes (14.662125ms)
+(node:3653) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ project settings are isolated and migrate existing configuration only once (13.307375ms)
+(node:3932) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ lists the project checkout and linked worktrees with their branches and commit dates (204.295458ms)
+(node:4433) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ creates, registers and reloads a project without overwriting an existing folder (92.034791ms)
+✔ imports the previously opened project and marks a missing folder unavailable (1.76975ms)
+✔ reads the configured project favicon and ignores paths outside the project (3.62675ms)
+(node:4447) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ DeepSeek tool updates preserve call details and produce shared activity (2.20275ms)
+✔ Codex events translate messages, tool activity, approval and terminal status (0.148875ms)
+✔ unsupported events and incomplete final status are not invented (0.055541ms)
+✔ Codex history projection retains provider details and unknown items (0.097209ms)
+✔ feature chat exposes DeepSeek tool activity through the shared projection (1750.969584ms)
+(node:4779) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ reads DeepSeek balances using the configured key without returning it (39.665583ms)
+✔ reads both Codex usage windows from the configured CLI (118.883583ms)
+(node:4782) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ promotes a failing evaluation run into a durable regression case (34.267375ms)
+✔ refuses to promote passing runs (8.228083ms)
+(node:4862) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ removes a feature directory and its execution state (26.76275ms)
+✔ refuses to remove an unknown feature (5.298084ms)
+(node:5094) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ creates a provisional title from the brief and renames it without touching the rest (38.413875ms)
+(node:5136) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ scans actual files, TypeScript imports, and exported names (37.663541ms)
+✔ rejects repository paths outside the configured root (3.636708ms)
+✔ rejects symlinks that resolve outside the repository (5.761583ms)
+✔ compares planned create, modify, reuse, and unplanned dependency signals (8.042875ms)
+✔ builds a bounded architecture graph with planned and actual nodes (5.65075ms)
+✔ base feature fixture is used by repository tests (0.180209ms)
+✔ missing reused files block plan approval through repository findings (3.694458ms)
+(node:5210) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ reuses a ready server without starting another process (2.26375ms)
+✔ concurrent requests share one startup and wait for readiness (252.114208ms)
+✔ waits for an existing starting server without spawning a duplicate (251.525709ms)
+✔ rejects an occupied port and never stops its existing process (0.538916ms)
+✔ reports startup errors and timeouts and allows retry (755.089209ms)
+✔ rejects remote and credential-bearing app origins (0.432875ms)
+✔ a real listening server is reused only when it belongs to the configured repository (265.12175ms)
+✔ starts a missing local server and waits for its real readiness endpoint (621.761667ms)
+(node:5343) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ a usage limit reads as a chat notice with the reset time and time left (1.845958ms)
+✔ the time left rolls to hours and handles a passed clock time (0.256209ms)
+✔ quota and rate-limit wording also become the usage-limit notice (0.168208ms)
+✔ other failures keep the runtime message and fall back to a status (0.077959ms)
+(node:5416) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ resolves the default reviewer from git identity (187.691958ms)
+✔ recognizes Expo auth route groups as high risk (0.626375ms)
+✔ completion rejects files outside the task writable scope (327.137667ms)
+✔ completion accepts only the declared writable file and verification rechecks scope (416.636833ms)
+✔ high-risk verification requires a second evaluation (11.543292ms)
+✔ high-risk verification requires model inversion and a second evaluation (20.029333ms)
+✔ self-verification is refused by default and allowed with an explicit flag (28.710583ms)
+(node:5608) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ builds cookie URLs and skips cookies without a domain (0.363083ms)
+✔ promotes session cookies to persistent cookies without changing their fields (0.203917ms)
+✔ leaves already-persistent cookies alone and omits host-only domains (0.084666ms)
+✔ promotes existing session cookies and reports the count (0.639667ms)
+✔ watches new session cookies and flushes cookies plus storage (1.890458ms)
+(node:5610) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ feature timestamp uses the newest feature or agent activity (1.346834ms)
+✔ agent timestamp falls back through last activity, update, and creation (0.184708ms)
+✔ mixed feature and agent conversations are ordered by last activity, newest first (9.205459ms)
+✔ a pinned feature stays above the recency order (0.076917ms)
+✔ a pinned agent conversation also stays above the recency order (0.047625ms)
+✔ equal timestamps keep a stable key order and the input is not mutated (0.409667ms)
+(node:5611) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ inspects, diffs, commits, branches, pushes, and discards working-tree changes (1078.4925ms)
+✔ reports binary and truncated diffs without presenting them as complete text (234.159584ms)
+(node:5635) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ labels the changed file count (0.824625ms)
+(node:5646) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ status reports an approved feature with no attention items as clear (65.590417ms)
+✔ status reports an unapproved plan as needing attention (46.986375ms)
+✔ status human output groups attention and clear features (41.313083ms)
+(node:5647) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ approved plan with ready work shows the next task and separate critical risk (1.266167ms)
+✔ in progress, blocked, and completed work have distinct status and no false ready action (0.198625ms)
+(node:5794) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ CLI/core mutations are visible to subsequent UI reads without a separate cache (128.527875ms)
+✔ external definition changes invalidate the approved plan version on the next read (51.882833ms)
+(node:6429) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ claim, implement, review, evaluate, and verify happen in separate states (46.838625ms)
+✔ concurrent claims produce exactly one owner (31.630584ms)
+✔ a stale expected revision is rejected without claiming (3.961667ms)
+✔ tasks with unverified dependencies are not ready to claim (4.271583ms)
+✔ changes-required tasks can be re-claimed and stale claims can be recovered (8.62375ms)
+✔ release returns a claim to todo and rejects a different session (3.91525ms)
+✔ records production runs with observed metrics and preserves history (8.648667ms)
+✔ passing evaluations require declared evidence and cannot hide critical findings (3.379291ms)
+✔ claims fail when a planned modify or reuse file is missing from the repository (2.983166ms)
+✔ reopen invalidates completed or verified work when the plan changes (5.399125ms)
+(node:6633) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ lists projects and controls the current agent preview server (0.648834ms)
+(node:6804) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ a fully specified approved feature has no findings (18.935875ms)
+✔ product discovery validation reports missing problem, users, and outcome (2.628917ms)
+✔ requirements without user needs and unresolved blocking questions are visible (1.988291ms)
+✔ detects circular task dependencies (1.737625ms)
+✔ detects missing references, duplicate ids, and missing requirement coverage (2.050458ms)
+✔ detects missing critical evaluation coverage (1.299417ms)
+✔ detects conflicting file ownership between tasks (1.523417ms)
+✔ detects a stale plan approval after definitions change (1.734875ms)
+✔ a released task does not block approval of a changed plan, but an active stale claim does (4.554875ms)
+✔ detects stale rubric approval when criteria change without a new version (1.969792ms)
+✔ critical unvalidated assumptions are visible until the approval acknowledges them (3.229291ms)
+✔ a draft cannot contain unresolved open questions (2.768334ms)
+✔ revoking current rubric approvals preserves approvals for older versions (2.4065ms)
+✔ feature completion follows verified tasks and all approval gates for legacy definitions (2.747875ms)
+(node:6851) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ website addresses accept domains and preserve explicit web protocols (1.133ms)
+✔ browser address resolves URLs and searches without accepting unsafe schemes (0.193666ms)
+(node:6996) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ window pin preference survives reload and falls back safely (4.198666ms)
+(node:7045) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ workspace layouts require a versioned dock snapshot (2.200958ms)
+✔ only settled website preview addresses are saved for restoration (0.12625ms)
+(node:7089) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ workspace worktree defaults and conversation settings are independent (14.18925ms)
+(node:7090) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ npm run dev executes from the configured project checkout (569.86775ms)
+✔ workspace terminal starts in the configured root and accepts shell input (106.731875ms)
+✔ workspace terminal rejects connections from another origin (3.744833ms)
+✔ reconnecting a terminal restores output and the same shell state (494.670333ms)
+✔ terminal sessions are independent and disposing one leaves the other running (419.077417ms)
+✔ terminal process survives server shutdown and reattaches without rerunning (3402.056792ms)
+✔ restoring a missing script session does not launch a new shell (31.648583ms)
+ℹ tests 369
+ℹ suites 0
+ℹ pass 369
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 35942.355
