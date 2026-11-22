@@ -26,6 +26,8 @@ export function terminalPlugin(props: { root: string }): Plugin {
         terminal: IPty
         clients: Set<WebSocket>
         history: string
+        cols: number
+        rows: number
         timer?: ReturnType<typeof setTimeout>
       }
     >()
@@ -75,7 +77,7 @@ export function terminalPlugin(props: { root: string }): Plugin {
             rows: 24,
             env: { ...process.env, TERM: 'xterm-256color' } as Record<string, string>,
           })
-          session = { terminal, clients: new Set(), history: '' }
+          session = { terminal, clients: new Set(), history: '', cols: 80, rows: 24 }
           sessions.set(id, session)
           const current = session
           terminal.onData((data) => {
@@ -142,8 +144,15 @@ export function terminalPlugin(props: { root: string }): Plugin {
             Number(input.cols) <= 500 &&
             Number(input.rows) >= 2 &&
             Number(input.rows) <= 500
-          )
-            terminal.resize(Number(input.cols), Number(input.rows))
+          ) {
+            const cols = Number(input.cols)
+            const rows = Number(input.rows)
+            if (cols !== current.cols || rows !== current.rows) {
+              current.cols = cols
+              current.rows = rows
+              terminal.resize(cols, rows)
+            }
+          }
         } catch {
           /* Ignore malformed messages. */
         }

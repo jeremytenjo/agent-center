@@ -4,12 +4,14 @@ import { Button } from '../../components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs'
 import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { AgentModelsPage } from '../AgentModelsPage/AgentModelsPage'
+import { KeyboardShortcutsSettings } from './KeyboardShortcutsSettings'
 
-export type AgentSettingsTab = 'ai-providers' | 'defaults'
+export type AgentSettingsTab = 'ai-providers' | 'defaults' | 'shortcuts'
 
 const SETTINGS_TABS: { id: AgentSettingsTab; label: string }[] = [
   { id: 'defaults', label: 'Defaults' },
   { id: 'ai-providers', label: 'AI providers' },
+  { id: 'shortcuts', label: 'Keyboard shortcuts' },
 ]
 
 export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
@@ -33,7 +35,8 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
         </nav>
         <h1 className='text-3xl font-medium'>Project settings</h1>
         <p className='max-w-2xl text-pretty text-sm text-muted-foreground'>
-          Configure the providers, models, and defaults used by this project.
+          Configure the providers, models, defaults, and keyboard shortcuts used by this
+          project.
         </p>
       </div>
 
@@ -76,6 +79,9 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
         </TabsContent>
         <TabsContent value='defaults'>
           <AgentModelsPage view='defaults' />
+        </TabsContent>
+        <TabsContent value='shortcuts'>
+          <KeyboardShortcutsSettings />
         </TabsContent>
       </Tabs>
     </div>

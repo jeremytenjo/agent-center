@@ -4,6 +4,10 @@ import {
   readWorkspaceSettings,
   writeWorkspaceSettings,
 } from '../core/repositories/workspaceSettings/workspaceSettings'
+import {
+  readKeyboardShortcuts,
+  writeKeyboardShortcuts,
+} from '../core/repositories/keyboardShortcuts/keyboardShortcuts'
 import { resolveAgentRuntimeRoot } from '../core/agents/agentRuntimeRoot/resolveAgentRuntimeRoot'
 import { createReviewServer } from './reviewPages/reviewServer/reviewServer'
 import {
@@ -27,6 +31,7 @@ import {
   agentModelProviderSchema,
   agentModelRuntimeSchema,
 } from '../schemas/agentModel.schema'
+import { keyboardShortcutsResponseSchema } from '../schemas/keyboardShortcut.schema'
 import type { FeatureState, SectionApproval } from '../schemas/state.schema'
 import { approveDecision } from '../core/approvals/approveDecision/approveDecision'
 import { resolvePlanApproval } from '../core/approvals/resolvePlanApproval/resolvePlanApproval'
@@ -2972,6 +2977,33 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
             body: await writeWorkspaceSettings({
               root: props.root,
               agentWorktrees: parsed.data.agentWorktrees,
+            }),
+          })
+          return
+        }
+        if (url.pathname === '/api/project/shortcuts' && request.method === 'GET') {
+          sendJson({
+            response,
+            status: 200,
+            body: await readKeyboardShortcuts({ root: props.root }),
+          })
+          return
+        }
+        if (url.pathname === '/api/project/shortcuts' && request.method === 'POST') {
+          const parsed = keyboardShortcutsResponseSchema.safeParse(
+            await readBody({ request }),
+          )
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose valid keyboard shortcuts.',
+            })
+          sendJson({
+            response,
+            status: 200,
+            body: await writeKeyboardShortcuts({
+              root: props.root,
+              shortcuts: parsed.data.shortcuts,
             }),
           })
           return

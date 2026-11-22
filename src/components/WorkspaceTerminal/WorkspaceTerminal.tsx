@@ -61,6 +61,23 @@ export function WorkspaceTerminal(props: { sessionKey: string }) {
     const socket = new WebSocket(
       `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/api/workspace/terminal?session=${encodeURIComponent(sessionId)}`,
     )
+    let lastCols = 0
+    let lastRows = 0
+    let resizeTimer: ReturnType<typeof setTimeout> | undefined
+    const sendResize = () => {
+      resizeTimer = undefined
+      if (terminal.cols === lastCols && terminal.rows === lastRows) return
+      lastCols = terminal.cols
+      lastRows = terminal.rows
+      if (socket.readyState === WebSocket.OPEN)
+        socket.send(
+          JSON.stringify({ type: 'resize', cols: terminal.cols, rows: terminal.rows }),
+        )
+    }
+    const scheduleResize = () => {
+      if (resizeTimer) clearTimeout(resizeTimer)
+      resizeTimer = setTimeout(sendResize, 120)
+    }
     const resize = () => {
       if (
         !element.current ||
@@ -69,10 +86,7 @@ export function WorkspaceTerminal(props: { sessionKey: string }) {
       )
         return
       fit.fit()
-      if (socket.readyState === WebSocket.OPEN)
-        socket.send(
-          JSON.stringify({ type: 'resize', cols: terminal.cols, rows: terminal.rows }),
-        )
+      scheduleResize()
     }
     const themeObserver = new MutationObserver(() => {
       terminal.options.theme = theme()
@@ -83,7 +97,16 @@ export function WorkspaceTerminal(props: { sessionKey: string }) {
     })
     const observer = new ResizeObserver(resize)
     observer.observe(element.current)
-    socket.addEventListener('open', resize)
+    socket.addEventListener('open', () => {
+      if (
+        !element.current ||
+        element.current.clientWidth === 0 ||
+        element.current.clientHeight === 0
+      )
+        return
+      fit.fit()
+      sendResize()
+    })
     socket.addEventListener('message', (event) => {
       try {
         const message = JSON.parse(event.data)
@@ -119,6 +142,7 @@ export function WorkspaceTerminal(props: { sessionKey: string }) {
       window.removeEventListener('workspace-terminal-close', closeSession)
       observer.disconnect()
       themeObserver.disconnect()
+      if (resizeTimer) clearTimeout(resizeTimer)
       input.dispose()
       socket.close()
       terminal.dispose()

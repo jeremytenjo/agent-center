@@ -13,6 +13,7 @@ import {
   SparklesIcon,
   Undo2Icon,
   UploadIcon,
+  XIcon,
 } from 'lucide-react'
 
 import {
@@ -64,6 +65,11 @@ type SourceControlStatus = {
 
 type Feedback = { kind: 'success' | 'error' | 'info'; text: string }
 type Busy = 'status' | 'generate' | 'commit' | 'push' | 'discard' | 'branch' | null
+type OpenDiff = { path: string; diff: string; truncated: boolean; binary: boolean }
+
+function diffName(path: string): string {
+  return path.split('/').pop() ?? path
+}
 
 const statusTone = (letter: string): string => {
   if (letter === 'D') return 'text-destructive'
@@ -163,12 +169,9 @@ export function SourceControlPanel(props: {
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [busy, setBusy] = useState<Busy>(null)
   const basePath = props.basePath ?? '/api/source-control'
-  const [diff, setDiff] = useState<{
-    path: string
-    diff: string
-    truncated: boolean
-    binary: boolean
-  } | null>(null)
+  const [diffTabs, setDiffTabs] = useState<OpenDiff[]>([])
+  const [activeDiffPath, setActiveDiffPath] = useState<string | null>(null)
+  const draggedTab = useRef<string | null>(null)
   const [branchOpen, setBranchOpen] = useState(false)
   const [branches, setBranches] = useState<{
     current: string
@@ -198,7 +201,8 @@ export function SourceControlPanel(props: {
 
   useEffect(() => {
     if (!props.open) return
-    setDiff(null)
+    setDiffTabs([])
+    setActiveDiffPath(null)
     setBranchOpen(false)
     setBranches(null)
     void loadStatus()
@@ -233,22 +237,47 @@ export function SourceControlPanel(props: {
   }
 
   const openDiff = async (file: SourceControlFile): Promise<void> => {
-    setDiff(null)
+    if (diffTabs.some((tab) => tab.path === file.path)) {
+      setActiveDiffPath(file.path)
+      return
+    }
     setFeedback(null)
     try {
-      setDiff(
-        await apiGet<{ path: string; diff: string; truncated: boolean; binary: boolean }>(
-          {
-            path: `${basePath}/diff?path=${encodeURIComponent(file.path)}`,
-          },
-        ),
+      const next = await apiGet<OpenDiff>({
+        path: `${basePath}/diff?path=${encodeURIComponent(file.path)}`,
+      })
+      setDiffTabs((tabs) =>
+        tabs.some((tab) => tab.path === next.path) ? tabs : [...tabs, next],
       )
+      setActiveDiffPath(next.path)
     } catch (failure) {
       setFeedback({
         kind: 'error',
         text: failure instanceof Error ? failure.message : String(failure),
       })
     }
+  }
+
+  const closeDiff = (path: string): void => {
+    const index = diffTabs.findIndex((tab) => tab.path === path)
+    const next = diffTabs.filter((tab) => tab.path !== path)
+    setDiffTabs(next)
+    if (activeDiffPath === path)
+      setActiveDiffPath(next[Math.min(index, next.length - 1)]?.path ?? null)
+  }
+
+  const moveDiff = (from: string, to: string): void => {
+    if (from === to) return
+    setDiffTabs((tabs) => {
+      const fromIndex = tabs.findIndex((tab) => tab.path === from)
+      const toIndex = tabs.findIndex((tab) => tab.path === to)
+      if (fromIndex < 0 || toIndex < 0) return tabs
+      const next = [...tabs]
+      const [moved] = next.splice(fromIndex, 1)
+      next.splice(toIndex, 0, moved)
+      return next
+    })
+    setActiveDiffPath(from)
   }
 
   const generate = async (): Promise<void> => {
@@ -389,6 +418,11 @@ export function SourceControlPanel(props: {
     status?.isRepo && status.changedFiles > 0 && message.trim() && !busy,
   )
   const canPush = Boolean(status?.isRepo && status.upstream && status.ahead > 0 && !busy)
+  const activeDiff =
+    diffTabs.find((tab) => tab.path === activeDiffPath) ?? diffTabs[0] ?? null
+  const activeDiffIndex = activeDiff
+    ? diffTabs.findIndex((tab) => tab.path === activeDiff.path)
+    : -1
 
   const content = (
     <>
@@ -466,310 +500,393 @@ export function SourceControlPanel(props: {
         ) : null}
       </DialogHeader>
 
-      <div className='flex min-h-0 flex-col gap-3 overflow-y-auto p-4'>
-        {branchOpen ? (
-          <div className='flex flex-col gap-2 rounded-lg border border-border bg-muted/20 p-3'>
-            <p className='text-xs font-medium'>Branches</p>
-            <div className='flex items-center gap-2'>
-              <Input
-                ref={branchSearchRef}
-                value={branchQuery}
-                onChange={(event) => setBranchQuery(event.target.value)}
-                placeholder='Search branches'
-                className='h-8 min-w-0 flex-1 text-xs'
-                disabled={disabled}
-                aria-label='Search branches'
+      <div className='flex min-h-0 flex-1 flex-col'>
+        <div className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4'>
+          {branchOpen ? (
+            <div className='flex flex-col gap-2 rounded-lg border border-border bg-muted/20 p-3'>
+              <p className='text-xs font-medium'>Branches</p>
+              <div className='flex items-center gap-2'>
+                <Input
+                  ref={branchSearchRef}
+                  value={branchQuery}
+                  onChange={(event) => setBranchQuery(event.target.value)}
+                  placeholder='Search branches'
+                  className='h-8 min-w-0 flex-1 text-xs'
+                  disabled={disabled}
+                  aria-label='Search branches'
+                  onKeyDown={(event) => {
+                    if (event.key === 'ArrowDown') {
+                      event.preventDefault()
+                      focusBranch(1)
+                    } else if (event.key === 'Escape') {
+                      setBranchQuery('')
+                    }
+                  }}
+                />
+                <Button
+                  type='button'
+                  size='icon'
+                  variant='outline'
+                  className='size-8 shrink-0'
+                  aria-label='New branch'
+                  title='New branch'
+                  disabled={disabled}
+                  onClick={() => setNewBranchOpen(true)}
+                >
+                  <PlusIcon className='size-3.5' />
+                </Button>
+              </div>
+              <div
+                ref={branchListRef}
+                role='listbox'
+                aria-label='Branches'
                 onKeyDown={(event) => {
                   if (event.key === 'ArrowDown') {
                     event.preventDefault()
                     focusBranch(1)
-                  } else if (event.key === 'Escape') {
-                    setBranchQuery('')
-                  }
-                }}
-              />
-              <Button
-                type='button'
-                size='icon'
-                variant='outline'
-                className='size-8 shrink-0'
-                aria-label='New branch'
-                title='New branch'
-                disabled={disabled}
-                onClick={() => setNewBranchOpen(true)}
-              >
-                <PlusIcon className='size-3.5' />
-              </Button>
-            </div>
-            <div
-              ref={branchListRef}
-              role='listbox'
-              aria-label='Branches'
-              onKeyDown={(event) => {
-                if (event.key === 'ArrowDown') {
-                  event.preventDefault()
-                  focusBranch(1)
-                } else if (event.key === 'ArrowUp') {
-                  event.preventDefault()
-                  focusBranch(-1)
-                } else if (event.key === 'Escape') {
-                  event.preventDefault()
-                  branchSearchRef.current?.focus()
-                }
-              }}
-              className='flex max-h-40 flex-col gap-0.5 overflow-y-auto'
-            >
-              {branches?.branches
-                .filter((branch) =>
-                  branch.toLowerCase().includes(branchQuery.trim().toLowerCase()),
-                )
-                .map((branch) => (
-                  <button
-                    key={branch}
-                    type='button'
-                    disabled={disabled || branch === status?.branch}
-                    onClick={() => void switchBranch(branch)}
-                    className={cn(
-                      'flex items-center justify-between rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted disabled:opacity-50',
-                      branch === status?.branch && 'bg-muted text-foreground',
-                    )}
-                  >
-                    <span className='truncate'>{branch}</span>
-                    {branch === status?.branch ? (
-                      <CheckIcon aria-label='Current branch' className='size-3' />
-                    ) : null}
-                  </button>
-                ))}
-            </div>
-          </div>
-        ) : null}
-
-        {feedback ? (
-          <p
-            role='status'
-            className={cn(
-              'text-xs',
-              feedback.kind === 'error'
-                ? 'text-destructive'
-                : feedback.kind === 'success'
-                  ? 'text-success'
-                  : 'text-muted-foreground',
-            )}
-          >
-            {feedback.text}
-          </p>
-        ) : null}
-        {!status && busy === 'status' ? (
-          <p className='text-xs text-muted-foreground'>Checking the working tree…</p>
-        ) : null}
-        {status && !status.isRepo ? (
-          <div className='rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground'>
-            This folder is not a Git repository.
-          </div>
-        ) : null}
-
-        {status?.isRepo && diff ? (
-          <>
-            <button
-              type='button'
-              onClick={() => setDiff(null)}
-              className='flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground'
-            >
-              <ChevronLeftIcon className='size-3' />
-              All changes
-            </button>
-            <p className='truncate font-mono text-xs text-foreground'>{diff.path}</p>
-            <DiffView diff={diff.diff} truncated={diff.truncated} binary={diff.binary} />
-          </>
-        ) : null}
-
-        {status?.isRepo && !diff ? (
-          <>
-            <div className='flex flex-col gap-1.5'>
-              <div className='flex items-center justify-between gap-2'>
-                <label
-                  htmlFor={messageId}
-                  className='text-xs font-medium text-muted-foreground'
-                >
-                  Commit message
-                </label>
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='sm'
-                  className='h-7 gap-1 px-1.5 text-xs'
-                  disabled={disabled || status.changedFiles === 0}
-                  onClick={() => void generate()}
-                >
-                  {busy === 'generate' ? (
-                    <>
-                      <RefreshCwIcon className='size-3 animate-spin' />
-                      Generating…
-                    </>
-                  ) : (
-                    <>
-                      <SparklesIcon className='size-3' />
-                      Generate
-                    </>
-                  )}
-                </Button>
-              </div>
-              <textarea
-                id={messageId}
-                value={message}
-                onChange={(event) => setMessage(event.target.value)}
-                disabled={disabled}
-                rows={3}
-                placeholder='Describe the changes…'
-                onKeyDown={(event) => {
-                  if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+                  } else if (event.key === 'ArrowUp') {
                     event.preventDefault()
-                    void commit()
+                    focusBranch(-1)
+                  } else if (event.key === 'Escape') {
+                    event.preventDefault()
+                    branchSearchRef.current?.focus()
                   }
                 }}
-                className='min-h-20 w-full resize-y rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50'
-              />
-              <div className='flex flex-col gap-2 sm:flex-row'>
-                <Button
-                  type='button'
-                  className='flex-1 gap-1'
-                  disabled={!canCommit}
-                  onClick={() => void commit()}
-                >
-                  {busy === 'commit' ? (
-                    <>
-                      <RefreshCwIcon className='size-3 animate-spin' />
-                      Committing…
-                    </>
-                  ) : (
-                    <>
-                      <CheckIcon className='size-3' />
-                      Commit{' '}
-                      {status.changedFiles > 0
-                        ? `${status.changedFiles} ${status.changedFiles === 1 ? 'file' : 'files'}`
-                        : ''}
-                    </>
-                  )}
-                </Button>
-                {status.upstream && status.ahead > 0 ? (
+                className='flex max-h-40 flex-col gap-0.5 overflow-y-auto'
+              >
+                {branches?.branches
+                  .filter((branch) =>
+                    branch.toLowerCase().includes(branchQuery.trim().toLowerCase()),
+                  )
+                  .map((branch) => (
+                    <button
+                      key={branch}
+                      type='button'
+                      disabled={disabled || branch === status?.branch}
+                      onClick={() => void switchBranch(branch)}
+                      className={cn(
+                        'flex items-center justify-between rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted disabled:opacity-50',
+                        branch === status?.branch && 'bg-muted text-foreground',
+                      )}
+                    >
+                      <span className='truncate'>{branch}</span>
+                      {branch === status?.branch ? (
+                        <CheckIcon aria-label='Current branch' className='size-3' />
+                      ) : null}
+                    </button>
+                  ))}
+              </div>
+            </div>
+          ) : null}
+
+          {feedback ? (
+            <p
+              role='status'
+              className={cn(
+                'text-xs',
+                feedback.kind === 'error'
+                  ? 'text-destructive'
+                  : feedback.kind === 'success'
+                    ? 'text-success'
+                    : 'text-muted-foreground',
+              )}
+            >
+              {feedback.text}
+            </p>
+          ) : null}
+          {!status && busy === 'status' ? (
+            <p className='text-xs text-muted-foreground'>Checking the working tree…</p>
+          ) : null}
+          {status && !status.isRepo ? (
+            <div className='rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground'>
+              This folder is not a Git repository.
+            </div>
+          ) : null}
+
+          {status?.isRepo ? (
+            <>
+              <div className='flex flex-col gap-1.5'>
+                <div className='flex items-center justify-between gap-2'>
+                  <label
+                    htmlFor={messageId}
+                    className='text-xs font-medium text-muted-foreground'
+                  >
+                    Commit message
+                  </label>
                   <Button
                     type='button'
-                    variant='outline'
-                    className='flex-1 gap-1'
-                    disabled={!canPush}
-                    onClick={() => void push()}
+                    variant='ghost'
+                    size='sm'
+                    className='h-7 gap-1 px-1.5 text-xs'
+                    disabled={disabled || status.changedFiles === 0}
+                    onClick={() => void generate()}
                   >
-                    {busy === 'push' ? (
+                    {busy === 'generate' ? (
                       <>
                         <RefreshCwIcon className='size-3 animate-spin' />
-                        Pushing…
+                        Generating…
                       </>
                     ) : (
                       <>
-                        <UploadIcon className='size-3' />
-                        Push {status.ahead}
+                        <SparklesIcon className='size-3' />
+                        Generate
                       </>
                     )}
                   </Button>
-                ) : null}
+                </div>
+                <textarea
+                  id={messageId}
+                  value={message}
+                  onChange={(event) => setMessage(event.target.value)}
+                  disabled={disabled}
+                  rows={3}
+                  placeholder='Describe the changes…'
+                  onKeyDown={(event) => {
+                    if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+                      event.preventDefault()
+                      void commit()
+                    }
+                  }}
+                  className='min-h-20 w-full resize-y rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50'
+                />
+                <div className='flex flex-col gap-2 sm:flex-row'>
+                  <Button
+                    type='button'
+                    className='flex-1 gap-1'
+                    disabled={!canCommit}
+                    onClick={() => void commit()}
+                  >
+                    {busy === 'commit' ? (
+                      <>
+                        <RefreshCwIcon className='size-3 animate-spin' />
+                        Committing…
+                      </>
+                    ) : (
+                      <>
+                        <CheckIcon className='size-3' />
+                        Commit{' '}
+                        {status.changedFiles > 0
+                          ? `${status.changedFiles} ${status.changedFiles === 1 ? 'file' : 'files'}`
+                          : ''}
+                      </>
+                    )}
+                  </Button>
+                  {status.upstream && status.ahead > 0 ? (
+                    <Button
+                      type='button'
+                      variant='outline'
+                      className='flex-1 gap-1'
+                      disabled={!canPush}
+                      onClick={() => void push()}
+                    >
+                      {busy === 'push' ? (
+                        <>
+                          <RefreshCwIcon className='size-3 animate-spin' />
+                          Pushing…
+                        </>
+                      ) : (
+                        <>
+                          <UploadIcon className='size-3' />
+                          Push {status.ahead}
+                        </>
+                      )}
+                    </Button>
+                  ) : null}
+                </div>
               </div>
-            </div>
 
-            <div className='flex items-center gap-1 border-t border-border pt-2.5'>
-              <button
-                type='button'
-                onClick={() => {
-                  setDiff(null)
-                  setBranchOpen(false)
-                }}
-                className='flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 py-1 text-left text-xs font-semibold hover:bg-muted'
-                aria-expanded
-              >
-                <ChevronDownIcon className='size-3.5 text-muted-foreground' />
-                Changes
-                <span className='ml-auto tabular-nums text-muted-foreground'>
-                  {status.changedFiles}
-                </span>
-              </button>
-              <Button
-                type='button'
-                variant='ghost'
-                size='icon-sm'
-                aria-label='Discard all changes'
-                title='Discard all changes'
-                disabled={disabled || status.changedFiles === 0}
-                onClick={() => setDiscardOpen(true)}
-              >
-                <Undo2Icon className='size-3.5' />
-              </Button>
-            </div>
-            {status.files.length === 0 ? (
-              <p className='rounded-md border border-dashed border-border px-2.5 py-2 text-xs text-muted-foreground'>
-                No uncommitted changes.
-              </p>
-            ) : (
-              <ul className='flex flex-col gap-0.5'>
-                {status.files.map((file) => {
-                  const parts = file.path.split('/')
-                  const name = parts.pop() ?? file.path
-                  const directory = parts.join('/')
-                  return (
-                    <li key={file.path}>
-                      <button
-                        type='button'
-                        onClick={() => void openDiff(file)}
-                        title={`View ${file.path}`}
-                        className='flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted'
-                      >
-                        <span className='flex min-w-0 flex-1 items-baseline gap-1.5'>
-                          <span className='max-w-[62%] truncate text-xs font-medium'>
-                            {name}
-                          </span>
-                          {directory ? (
-                            <span className='min-w-0 flex-1 truncate text-[11px] text-muted-foreground'>
-                              {directory}
-                            </span>
-                          ) : null}
-                        </span>
-                        <span
+              <div className='flex items-center gap-1 border-t border-border pt-2.5'>
+                <button
+                  type='button'
+                  onClick={() => setBranchOpen(false)}
+                  className='flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 py-1 text-left text-xs font-semibold hover:bg-muted'
+                  aria-expanded
+                >
+                  <ChevronDownIcon className='size-3.5 text-muted-foreground' />
+                  Changes
+                  <span className='ml-auto tabular-nums text-muted-foreground'>
+                    {status.changedFiles}
+                  </span>
+                </button>
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon-sm'
+                  aria-label='Discard all changes'
+                  title='Discard all changes'
+                  disabled={disabled || status.changedFiles === 0}
+                  onClick={() => setDiscardOpen(true)}
+                >
+                  <Undo2Icon className='size-3.5' />
+                </Button>
+              </div>
+              {status.files.length === 0 ? (
+                <p className='rounded-md border border-dashed border-border px-2.5 py-2 text-xs text-muted-foreground'>
+                  No uncommitted changes.
+                </p>
+              ) : (
+                <ul className='flex flex-col gap-0.5'>
+                  {status.files.map((file) => {
+                    const parts = file.path.split('/')
+                    const name = parts.pop() ?? file.path
+                    const directory = parts.join('/')
+                    return (
+                      <li key={file.path}>
+                        <button
+                          type='button'
+                          onClick={() => void openDiff(file)}
+                          title={`View ${file.path}`}
                           className={cn(
-                            'flex h-[18px] min-w-[18px] items-center justify-center rounded bg-muted px-1 text-[11px] font-semibold',
-                            statusTone(file.status),
+                            'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted',
+                            activeDiff?.path === file.path && 'bg-muted',
                           )}
                         >
-                          {file.status}
-                        </span>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-
-            {status.commits.length > 0 ? (
-              <div className='border-t border-border pt-2.5'>
-                <p className='pb-1 text-xs font-semibold'>Unpushed commits</p>
-                <ul className='max-h-[220px] overflow-auto'>
-                  {status.commits.map((commit) => (
-                    <li
-                      key={commit.hash}
-                      className='flex items-start gap-2 border-t border-border py-2 first:border-t-0'
-                    >
-                      <code className='mt-0.5 shrink-0 font-mono text-[11px] text-muted-foreground'>
-                        {commit.shortHash}
-                      </code>
-                      <div className='min-w-0 flex-1'>
-                        <p className='truncate text-xs'>{commit.subject}</p>
-                        <p className='mt-0.5 truncate text-[11px] text-muted-foreground'>
-                          {commit.author}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
+                          <span className='flex min-w-0 flex-1 items-baseline gap-1.5'>
+                            <span className='max-w-[62%] truncate text-xs font-medium'>
+                              {name}
+                            </span>
+                            {directory ? (
+                              <span className='min-w-0 flex-1 truncate text-[11px] text-muted-foreground'>
+                                {directory}
+                              </span>
+                            ) : null}
+                          </span>
+                          <span
+                            className={cn(
+                              'flex h-[18px] min-w-[18px] items-center justify-center rounded bg-muted px-1 text-[11px] font-semibold',
+                              statusTone(file.status),
+                            )}
+                          >
+                            {file.status}
+                          </span>
+                        </button>
+                      </li>
+                    )
+                  })}
                 </ul>
-              </div>
-            ) : null}
-          </>
+              )}
+
+              {status.commits.length > 0 ? (
+                <div className='border-t border-border pt-2.5'>
+                  <p className='pb-1 text-xs font-semibold'>Unpushed commits</p>
+                  <ul className='max-h-[220px] overflow-auto'>
+                    {status.commits.map((commit) => (
+                      <li
+                        key={commit.hash}
+                        className='flex items-start gap-2 border-t border-border py-2 first:border-t-0'
+                      >
+                        <code className='mt-0.5 shrink-0 font-mono text-[11px] text-muted-foreground'>
+                          {commit.shortHash}
+                        </code>
+                        <div className='min-w-0 flex-1'>
+                          <p className='truncate text-xs'>{commit.subject}</p>
+                          <p className='mt-0.5 truncate text-[11px] text-muted-foreground'>
+                            {commit.author}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </>
+          ) : null}
+        </div>
+        {activeDiff ? (
+          <section
+            aria-label='File diffs'
+            className='flex h-[45%] min-h-40 shrink-0 flex-col border-t border-border bg-background'
+          >
+            <div
+              role='tablist'
+              aria-label='Open file diffs'
+              className='flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-muted/20 px-2 py-1'
+            >
+              {diffTabs.map((tab, index) => {
+                const active = tab.path === activeDiff.path
+                return (
+                  <div
+                    key={tab.path}
+                    id={`source-control-diff-tab-${index}`}
+                    role='tab'
+                    aria-controls='source-control-diff-panel'
+                    aria-selected={active}
+                    tabIndex={active ? 0 : -1}
+                    title={tab.path}
+                    draggable
+                    onDragStart={(event) => {
+                      draggedTab.current = tab.path
+                      event.dataTransfer.effectAllowed = 'move'
+                      event.dataTransfer.setData('text/plain', tab.path)
+                    }}
+                    onDragOver={(event) => {
+                      if (!draggedTab.current) return
+                      event.preventDefault()
+                      event.dataTransfer.dropEffect = 'move'
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault()
+                      event.stopPropagation()
+                      if (draggedTab.current) moveDiff(draggedTab.current, tab.path)
+                      draggedTab.current = null
+                    }}
+                    onDragEnd={() => {
+                      draggedTab.current = null
+                    }}
+                    onClick={() => setActiveDiffPath(tab.path)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                        event.preventDefault()
+                        const direction = event.key === 'ArrowRight' ? 1 : -1
+                        const nextIndex =
+                          (index + direction + diffTabs.length) % diffTabs.length
+                        setActiveDiffPath(diffTabs[nextIndex].path)
+                        document
+                          .getElementById(`source-control-diff-tab-${nextIndex}`)
+                          ?.focus()
+                        return
+                      }
+                      if (event.key !== 'Enter' && event.key !== ' ') return
+                      event.preventDefault()
+                      setActiveDiffPath(tab.path)
+                    }}
+                    className={cn(
+                      'flex h-7 min-w-0 shrink-0 cursor-pointer items-center gap-1 rounded-t-md border border-b-0 px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
+                      active
+                        ? 'border-border bg-background text-foreground'
+                        : 'border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                    )}
+                  >
+                    <span className='max-w-48 truncate'>{diffName(tab.path)}</span>
+                    <button
+                      type='button'
+                      aria-label={`Close ${diffName(tab.path)}`}
+                      title='Close'
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        closeDiff(tab.path)
+                      }}
+                      className='rounded-sm p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
+                    >
+                      <XIcon className='size-3' />
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+            <div
+              id='source-control-diff-panel'
+              role='tabpanel'
+              aria-labelledby={`source-control-diff-tab-${activeDiffIndex}`}
+              className='flex min-h-0 flex-1 flex-col overflow-hidden p-3'
+            >
+              <DiffView
+                diff={activeDiff.diff}
+                truncated={activeDiff.truncated}
+                binary={activeDiff.binary}
+              />
+            </div>
+          </section>
         ) : null}
       </div>
     </>

@@ -12,9 +12,11 @@ import { NewFeatureDialog } from './components/NewFeatureDialog/NewFeatureDialog
 import { AgentSettingsPage } from './pages/AgentSettingsPage/AgentSettingsPage'
 import { AgentTypesPage } from './pages/AgentTypesPage/AgentTypesPage'
 import { AppShell } from './components/AppShell/AppShell'
+import { ProjectSettingsHeader } from './components/ProjectSettingsHeader/ProjectSettingsHeader'
 import { FeatureDetailPage } from './pages/FeatureDetailPage/FeatureDetailPage'
 import { FeatureHistoryPage } from './pages/FeatureHistoryPage/FeatureHistoryPage'
 import { FeaturesListPage } from './pages/FeaturesListPage/FeaturesListPage'
+import { useGlobalShortcuts } from './hooks/useGlobalShortcuts/useGlobalShortcuts'
 import { useHashRoute } from './hooks/useHashRoute'
 import { withAgentCenterParams, writeAgentCenterParams } from './lib/agentFeatureUrl'
 import { resolveMainAppUrl } from './lib/mainAppUrl/mainAppUrl'
@@ -50,6 +52,25 @@ export function App() {
   }, [])
 
   const refresh = (): void => setRefreshKey((value) => value + 1)
+  const goHome = (): void => {
+    setPreviewOpen(false)
+    navigate({ to: '#/' })
+  }
+  useGlobalShortcuts({
+    'toggle-agents': () => setAgentsOpen((open) => !open),
+    'new-feature': () => setCreateFeatureOpen(true),
+    'open-workspace': () => {
+      if (!window.agentCenterDesktop) return
+      setPreviewOpen(false)
+      navigate({ to: '#/workspace' })
+    },
+    'project-home': goHome,
+    'open-settings': () => {
+      setPreviewOpen(false)
+      navigate({ to: '#/agent-center/settings/defaults' })
+    },
+    refresh,
+  })
 
   const openCreatedFeature = (featureId: string): void => {
     refresh()
@@ -90,10 +111,7 @@ export function App() {
       onProjects={() => navigate({ to: '#/projects' })}
       onWorkspace={() => setPreviewOpen(true)}
       mainAppUrl={mainAppUrl}
-      onHome={() => {
-        setPreviewOpen(false)
-        navigate({ to: '#/' })
-      }}
+      onHome={goHome}
       agentsOpen={agentsOpen}
       onAgents={() => setAgentsOpen((open) => !open)}
       onAgentSettings={() => {
@@ -101,8 +119,14 @@ export function App() {
         navigate({ to: '#/agent-center/settings/defaults' })
       }}
       onRefresh={refresh}
+      headerStart={
+        route.name === 'agent-settings' ? (
+          <ProjectSettingsHeader onHome={goHome} />
+        ) : undefined
+      }
+      hideHeaderActions={route.name === 'agent-settings'}
       sidebar={
-        agentsOpen ? (
+        route.name === 'agent-settings' ? null : agentsOpen ? (
           <AgentSidebar onCreateFeature={() => setCreateFeatureOpen(true)} />
         ) : null
       }

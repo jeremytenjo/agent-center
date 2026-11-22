@@ -43,14 +43,14 @@ function WebsiteTab(props: IDockviewPanelHeaderProps<WebsiteParams>) {
       {pinned ? (
         <PinIcon
           aria-label='Pinned'
-          className='ml-3 size-3 shrink-0 text-muted-foreground'
+          className='ml-1 size-3 shrink-0 text-muted-foreground'
         />
       ) : null}
       {favicon ? (
         <img
           src={favicon}
           alt=''
-          className={pinned ? 'size-4 shrink-0' : 'ml-3 size-4 shrink-0'}
+          className={pinned ? 'size-4 shrink-0' : 'ml-1 size-4 shrink-0'}
           onError={() => setFavicon(undefined)}
         />
       ) : null}
@@ -196,11 +196,19 @@ function AddWebsiteAction() {
   )
 }
 
-export function WorkspaceDock(props: { projectName: string; projectUrl: string }) {
+export function WorkspaceDock(props: {
+  projectName: string
+  projectUrl: string
+  projectFavicon?: string
+}) {
   const dock = useRef<DockviewApi | null>(null)
   const dockElement = useRef<HTMLDivElement>(null)
   const layoutReady = useRef(false)
-  const project = useRef({ name: props.projectName, url: props.projectUrl })
+  const project = useRef({
+    name: props.projectName,
+    url: props.projectUrl,
+    favicon: props.projectFavicon,
+  })
   const [restored, setRestored] = useState(false)
   const [adding, setAdding] = useState(false)
   const [address, setAddress] = useState('')
@@ -210,55 +218,69 @@ export function WorkspaceDock(props: { projectName: string; projectUrl: string }
     const panel = dock.current?.getPanel('project')
     if (!panel) return
     panel.api.setTitle(project.current.name)
-    panel.api.updateParameters({ url: project.current.url, project: true })
+    panel.api.updateParameters({
+      url: project.current.url,
+      project: true,
+      ...(project.current.favicon ? { favicon: project.current.favicon } : {}),
+    })
   }
 
   useEffect(() => {
-    project.current = { name: props.projectName, url: props.projectUrl }
+    project.current = {
+      name: props.projectName,
+      url: props.projectUrl,
+      favicon: props.projectFavicon,
+    }
     syncProjectPanel()
-  }, [props.projectName, props.projectUrl])
+  }, [props.projectName, props.projectUrl, props.projectFavicon])
 
   useEffect(() => {
+    // Native previews float above the layout and block tab drop targets, so
+    // they are hidden while a tab is dragged. Sash resizing leaves them
+    // visible: hiding a preview for every resize fires visibilitychange in the
+    // page and makes it reflow or re-fetch its content.
     let sashDragging = false
-    const start = (): void => {
-      document.body.setAttribute('data-workspace-dragging', '')
+    const updatePreview = (): void => {
       window.dispatchEvent(new Event('workspace-preview-update'))
     }
-    const end = (): void => {
+    const startTabDrag = (): void => {
+      document.body.setAttribute('data-workspace-dragging', '')
+      updatePreview()
+    }
+    const endTabDrag = (): void => {
       document.body.removeAttribute('data-workspace-dragging')
-      window.dispatchEvent(new Event('workspace-preview-update'))
+      updatePreview()
     }
     const pointerDown = (event: PointerEvent): void => {
-      if (event.target instanceof Element && event.target.closest('.dv-sash')) {
-        sashDragging = true
-        start()
-      }
+      if (!(event.target instanceof Element) || !event.target.closest('.dv-sash')) return
+      sashDragging = true
+      updatePreview()
     }
     const pointerEnd = (): void => {
       if (!sashDragging) return
       sashDragging = false
-      end()
+      updatePreview()
     }
     const dragStart = (event: DragEvent): void => {
       if (event.target instanceof Element && dockElement.current?.contains(event.target))
-        start()
+        startTabDrag()
     }
     document.addEventListener('dragstart', dragStart, true)
-    document.addEventListener('dragend', end, true)
-    document.addEventListener('drop', end, true)
+    document.addEventListener('dragend', endTabDrag, true)
+    document.addEventListener('drop', endTabDrag, true)
     document.addEventListener('pointerdown', pointerDown, true)
     window.addEventListener('pointerup', pointerEnd, true)
     window.addEventListener('pointercancel', pointerEnd, true)
-    window.addEventListener('blur', end)
+    window.addEventListener('blur', endTabDrag)
     return () => {
-      end()
+      endTabDrag()
       document.removeEventListener('dragstart', dragStart, true)
-      document.removeEventListener('dragend', end, true)
-      document.removeEventListener('drop', end, true)
+      document.removeEventListener('dragend', endTabDrag, true)
+      document.removeEventListener('drop', endTabDrag, true)
       document.removeEventListener('pointerdown', pointerDown, true)
       window.removeEventListener('pointerup', pointerEnd, true)
       window.removeEventListener('pointercancel', pointerEnd, true)
-      window.removeEventListener('blur', end)
+      window.removeEventListener('blur', endTabDrag)
     }
   }, [])
 
@@ -361,8 +383,14 @@ export function WorkspaceDock(props: { projectName: string; projectUrl: string }
             layout as { panels?: Record<string, { title?: string; params?: unknown }> }
           ).panels?.project
           if (savedProject) {
+            const savedParams = (savedProject.params ?? {}) as WebsiteParams
             savedProject.title = project.current.name
-            savedProject.params = { url: project.current.url, project: true }
+            savedProject.params = {
+              ...savedParams,
+              url: project.current.url,
+              project: true,
+              ...(project.current.favicon ? { favicon: project.current.favicon } : {}),
+            }
           }
           try {
             event.api.fromJSON(layout)
@@ -376,7 +404,11 @@ export function WorkspaceDock(props: { projectName: string; projectUrl: string }
             component: 'website',
             tabComponent: 'websiteTab',
             title: project.current.name,
-            params: { url: project.current.url, project: true },
+            params: {
+              url: project.current.url,
+              project: true,
+              ...(project.current.favicon ? { favicon: project.current.favicon } : {}),
+            },
           })
         }
         syncProjectPanel()

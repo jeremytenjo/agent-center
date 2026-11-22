@@ -18,15 +18,28 @@ import { Checkbox } from '../../components/ui/checkbox'
 import { Card, CardContent } from '../../components/ui/card'
 import { apiGet, apiPost } from '../../utils/api'
 
+type WorkspacesResponse = {
+  name: string
+  workspaces: { path: string; main: boolean }[]
+}
+
 export function WorkspacePage(props: {
   mainAppUrl: string
   onProjects: () => void
   onProject: () => void
   onCreateFeature: () => void
 }) {
-  const { data } = useSWR<{ name: string }>('/api/project/workspaces', (path: string) =>
-    apiGet<{ name: string }>({ path }),
+  const { data } = useSWR<WorkspacesResponse>('/api/project/workspaces', (path: string) =>
+    apiGet<WorkspacesResponse>({ path }),
   )
+  const { data: projects } = useSWR(
+    'desktop:projects',
+    async () => (await window.agentCenterDesktop?.listProjects()) ?? { projects: [] },
+  )
+  const projectFavicon = projects?.projects.find(
+    (project) =>
+      project.path === data?.workspaces.find((workspace) => workspace.main)?.path,
+  )?.favicon
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [savingSettings, setSavingSettings] = useState(false)
   const [settingsError, setSettingsError] = useState('')
@@ -104,6 +117,7 @@ export function WorkspacePage(props: {
         <WorkspaceDock
           projectName={data?.name ?? 'Project preview'}
           projectUrl={props.mainAppUrl}
+          projectFavicon={projectFavicon}
         />
       )}
     </main>
