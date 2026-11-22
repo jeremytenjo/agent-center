@@ -20,7 +20,12 @@ import { Input } from '../../components/ui/input'
 import { readWorkspaceLayout } from './utils/workspaceLayout'
 import { websiteAddress } from './utils/websiteAddress'
 
-type WebsiteParams = { url: string; project?: boolean; favicon?: string; pinned?: boolean }
+type WebsiteParams = {
+  url: string
+  project?: boolean
+  favicon?: string
+  pinned?: boolean
+}
 type DockviewLayout = Parameters<DockviewApi['fromJSON']>[0]
 
 function WebsiteTab(props: IDockviewPanelHeaderProps<WebsiteParams>) {
@@ -286,10 +291,10 @@ export function WorkspaceDock(props: { projectName: string; projectUrl: string }
   }
 
   const togglePin = (props: { panel: IDockviewPanel }): void => {
-    const pinned = (props.panel.api.getParameters() as WebsiteParams).pinned === true
+    const params = (props.panel.params ?? {}) as WebsiteParams
     props.panel.api.updateParameters({
-      ...props.panel.api.getParameters(),
-      pinned: pinned ? undefined : true,
+      ...params,
+      pinned: params.pinned === true ? undefined : true,
     })
     save()
   }
@@ -297,7 +302,7 @@ export function WorkspaceDock(props: { projectName: string; projectUrl: string }
   const tabMenuItems = (props: {
     panel: IDockviewPanel
   }): (BuiltInContextMenuItem | ReactContextMenuItemConfig)[] => {
-    const pinned = (props.panel.api.getParameters() as WebsiteParams).pinned === true
+    const pinned = ((props.panel.params ?? {}) as WebsiteParams).pinned === true
     return [
       {
         label: pinned ? 'Unpin tab' : 'Pin tab',
