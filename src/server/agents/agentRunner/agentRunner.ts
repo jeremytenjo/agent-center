@@ -4,6 +4,7 @@ import {
   providerActivityItems,
   translateProviderEvent,
 } from '../providerEvents/providerEvents'
+import { appendWorkingTreeChanges, readGitChanges } from '../gitChanges/gitChanges'
 import type { ProviderActivity } from '../../../schemas/providerEvent.schema'
 import { decodeAttachments } from '../attachments/attachments'
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
@@ -465,6 +466,7 @@ export function createAgentRunner(props: {
       mode: 0o600,
     })
     const runtimeRoot = args.runtimeRoot ?? props.root
+    const changesBaseline = await readGitChanges({ root: runtimeRoot })
     const featureDirectory = join(props.root, 'features', args.featureId)
     const sandboxDirectories = await worktreeSandboxDirectories({
       root: props.root,
@@ -566,6 +568,12 @@ export function createAgentRunner(props: {
           }
         }
       }
+      if (!job.stopped)
+        await appendWorkingTreeChanges({
+          root: runtimeRoot,
+          activities: job.providerActivities,
+          baseline: changesBaseline,
+        }).catch(() => undefined)
       job.busy = false
       const directPlanEdits =
         job.stopped || runtimeRoot === props.root
@@ -1615,8 +1623,10 @@ export function createAgentRunner(props: {
                   : 'errorMessage',
             text: message.text,
           })),
-          ...(job?.busy
-            ? providerActivityItems({ activities: job.providerActivities }).items
+          ...(job
+            ? providerActivityItems({ activities: job.providerActivities }).items.filter(
+                (item) => job.busy || item.type === 'fileChange',
+              )
             : []),
         ]
         const run: AgentRun = {

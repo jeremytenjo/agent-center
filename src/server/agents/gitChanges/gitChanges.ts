@@ -1,0 +1,85 @@
+import { execFile } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { promisify } from 'node:util'
+
+import type { ProviderActivity } from '../../../schemas/providerEvent.schema'
+
+const run = promisify(execFile)
+
+export type GitChange = {
+  path: string
+  kind?: string
+  diff?: string
+}
+
+function parseChanges(output: string): GitChange[] {
+  const changes: GitChange[] = []
+  for (const chunk of output.split(/^diff --git /m).slice(1)) {
+    const added = /^\+\+\+ b\/(.+)$/m.exec(chunk)?.[1]
+    const removed = /^--- a\/(.+)$/m.exec(chunk)?.[1]
+    const path = added ?? removed
+    if (!path) continue
+    changes.push({
+      path,
+      kind: chunk.includes('new file mode')
+        ? 'A'
+        : chunk.includes('deleted file mode')
+          ? 'D'
+          : 'M',
+      diff: `diff --git ${chunk}`,
+    })
+    if (changes.length >= 25) break
+  }
+  return changes
+}
+
+/** Read the tracked working-tree changes an agent left behind. */
+export async function readGitChanges(props: { root: string }): Promise<GitChange[]> {
+  try {
+    const { stdout } = await run(
+      'git',
+      [
+        '-C',
+        props.root,
+        'diff',
+        '--no-color',
+        '--no-ext-diff',
+        '--unified=3',
+        'HEAD',
+        '--',
+      ],
+      { maxBuffer: 4 * 1024 * 1024 },
+    )
+    return parseChanges(stdout)
+  } catch {
+    return []
+  }
+}
+
+/** Append a synthetic file-change activity when the runtime did not report one. */
+export async function appendWorkingTreeChanges(props: {
+  root: string
+  activities: ProviderActivity[]
+  baseline?: GitChange[]
+}): Promise<void> {
+  if (
+    props.activities.some(
+      (activity) => activity.kind === 'activity' && activity.type === 'fileChange',
+    )
+  )
+    return
+  const baseline = new Map(
+    (props.baseline ?? []).map((change) => [change.path, change.diff]),
+  )
+  const changes = (await readGitChanges({ root: props.root })).filter(
+    (change) => baseline.get(change.path) !== change.diff,
+  )
+  if (changes.length === 0) return
+  props.activities.push({
+    kind: 'activity',
+    id: `git-changes-${randomUUID()}`,
+    type: 'fileChange',
+    status: 'completed',
+    changes,
+  })
+}
