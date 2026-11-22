@@ -3,7 +3,7 @@ import useSWR from 'swr'
 import {
   BotIcon,
   CodeIcon,
-  LayoutDashboardIcon,
+  GlobeIcon,
   ListChecksIcon,
   TerminalIcon,
 } from 'lucide-react'
@@ -170,7 +170,7 @@ export function WorkspacePage(props: {
             id: 'main',
             title: (
               <span className='inline-flex items-center gap-1.5'>
-                <LayoutDashboardIcon aria-hidden='true' className='size-3.5' />
+                <GlobeIcon aria-hidden='true' className='size-3.5' />
                 Browser
               </span>
             ),
