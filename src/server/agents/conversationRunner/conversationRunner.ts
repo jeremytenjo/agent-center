@@ -6,6 +6,7 @@ import {
 import {
   appendWorkingTreeChanges,
   readGitChanges,
+  readGitRevision,
   type GitChange,
 } from '../gitChanges/gitChanges'
 import type { ProviderActivity } from '../../../schemas/providerEvent.schema'
@@ -80,6 +81,7 @@ type DshJob = {
   finished?: boolean
   runtimeRoot: string
   baseline: GitChange[]
+  startRevision: string | null
   patchDirectory: string
   promptDirectory: string
   questionDirectory: string
@@ -259,6 +261,7 @@ export function createConversationRunner(props: {
             root: job.runtimeRoot,
             activities: job.activities,
             baseline: job.baseline,
+            ...(job.startRevision ? { revision: job.startRevision } : {}),
           }).catch(() => undefined)
         await rm(job.patchDirectory, { recursive: true, force: true }).catch(
           () => undefined,
@@ -329,6 +332,7 @@ export function createConversationRunner(props: {
     const promptFile = join(promptDirectory, 'prompt.md')
     await writeFile(promptFile, promptFor(args.conversation), { mode: 0o600 })
     const patch = await writeDshPatch(args.model, args.conversation.effort)
+    const startRevision = await readGitRevision({ root: runtimeRoot })
     const changesBaseline = await readGitChanges({ root: runtimeRoot })
     const child = spawn(
       args.connection.command,
@@ -367,6 +371,7 @@ export function createConversationRunner(props: {
       progress: 'Starting agent…',
       runtimeRoot,
       baseline: changesBaseline,
+      startRevision,
       patchDirectory: patch.directory,
       promptDirectory,
       questionDirectory,

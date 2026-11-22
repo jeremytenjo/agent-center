@@ -10,6 +10,7 @@ import type { ProviderActivity } from '../src/schemas/providerEvent.schema'
 import {
   appendWorkingTreeChanges,
   readGitChanges,
+  readGitRevision,
 } from '../src/server/agents/gitChanges/gitChanges'
 
 const git = (root: string, args: string[]): string =>
@@ -67,6 +68,38 @@ test('appends only changes made after the turn baseline', async () => {
       change?.changes?.map((item) => item.path),
       ['example.ts'],
     )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('includes changes the agent committed during the turn', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'agent-center-git-commit-'))
+  try {
+    git(root, ['init'])
+    git(root, ['config', 'user.email', 'agent@example.com'])
+    git(root, ['config', 'user.name', 'Agent'])
+    await writeFile(join(root, 'example.ts'), 'const value = 1\n')
+    git(root, ['add', 'example.ts'])
+    git(root, ['commit', '-m', 'initial'])
+    const revision = await readGitRevision({ root })
+    assert.ok(revision)
+    await writeFile(join(root, 'example.ts'), 'const value = 2\n')
+    git(root, ['add', 'example.ts'])
+    git(root, ['commit', '-m', 'agent change'])
+
+    const changes = await readGitChanges({ root, revision: revision! })
+    assert.equal(changes.length, 1)
+    assert.equal(changes[0]?.path, 'example.ts')
+    assert.match(changes[0]?.diff ?? '', /\+const value = 2/)
+
+    const activities: ProviderActivity[] = []
+    await appendWorkingTreeChanges({
+      root,
+      activities,
+      revision: revision!,
+    })
+    assert.equal(activities.length, 1)
   } finally {
     await rm(root, { recursive: true, force: true })
   }

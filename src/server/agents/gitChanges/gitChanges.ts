@@ -33,8 +33,21 @@ function parseChanges(output: string): GitChange[] {
   return changes
 }
 
-/** Read the tracked working-tree changes an agent left behind. */
-export async function readGitChanges(props: { root: string }): Promise<GitChange[]> {
+/** Resolve the commit a turn started from so committed work is included. */
+export async function readGitRevision(props: { root: string }): Promise<string | null> {
+  try {
+    const { stdout } = await run('git', ['-C', props.root, 'rev-parse', 'HEAD'])
+    return stdout.trim() || null
+  } catch {
+    return null
+  }
+}
+
+/** Read the tracked changes an agent left behind, optionally since a revision. */
+export async function readGitChanges(props: {
+  root: string
+  revision?: string
+}): Promise<GitChange[]> {
   try {
     const { stdout } = await run(
       'git',
@@ -45,7 +58,7 @@ export async function readGitChanges(props: { root: string }): Promise<GitChange
         '--no-color',
         '--no-ext-diff',
         '--unified=3',
-        'HEAD',
+        props.revision ?? 'HEAD',
         '--',
       ],
       { maxBuffer: 4 * 1024 * 1024 },
@@ -61,6 +74,7 @@ export async function appendWorkingTreeChanges(props: {
   root: string
   activities: ProviderActivity[]
   baseline?: GitChange[]
+  revision?: string
 }): Promise<void> {
   if (
     props.activities.some(
@@ -71,9 +85,12 @@ export async function appendWorkingTreeChanges(props: {
   const baseline = new Map(
     (props.baseline ?? []).map((change) => [change.path, change.diff]),
   )
-  const changes = (await readGitChanges({ root: props.root })).filter(
-    (change) => baseline.get(change.path) !== change.diff,
-  )
+  const changes = (
+    await readGitChanges({
+      root: props.root,
+      ...(props.revision ? { revision: props.revision } : {}),
+    })
+  ).filter((change) => baseline.get(change.path) !== change.diff)
   if (changes.length === 0) return
   props.activities.push({
     kind: 'activity',

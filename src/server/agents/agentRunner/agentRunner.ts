@@ -4,7 +4,11 @@ import {
   providerActivityItems,
   translateProviderEvent,
 } from '../providerEvents/providerEvents'
-import { appendWorkingTreeChanges, readGitChanges } from '../gitChanges/gitChanges'
+import {
+  appendWorkingTreeChanges,
+  readGitChanges,
+  readGitRevision,
+} from '../gitChanges/gitChanges'
 import type { ProviderActivity } from '../../../schemas/providerEvent.schema'
 import { decodeAttachments } from '../attachments/attachments'
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
@@ -466,6 +470,7 @@ export function createAgentRunner(props: {
       mode: 0o600,
     })
     const runtimeRoot = args.runtimeRoot ?? props.root
+    const startRevision = await readGitRevision({ root: runtimeRoot })
     const changesBaseline = await readGitChanges({ root: runtimeRoot })
     const featureDirectory = join(props.root, 'features', args.featureId)
     const sandboxDirectories = await worktreeSandboxDirectories({
@@ -573,6 +578,7 @@ export function createAgentRunner(props: {
           root: runtimeRoot,
           activities: job.providerActivities,
           baseline: changesBaseline,
+          ...(startRevision ? { revision: startRevision } : {}),
         }).catch(() => undefined)
       job.busy = false
       const directPlanEdits =
