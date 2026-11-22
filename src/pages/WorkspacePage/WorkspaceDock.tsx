@@ -10,6 +10,7 @@ import {
   type IDockviewPanel,
   type IDockviewPanelHeaderProps,
   type IDockviewPanelProps,
+  type IDockviewHeaderActionsProps,
 } from 'dockview-react'
 import 'dockview-react/dist/styles/dockview.css'
 import { PinIcon, PlusIcon } from 'lucide-react'
@@ -136,7 +137,8 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
             url={props.params.url}
             visible={visible}
             onMetadata={({ title, favicon }) => {
-              if (title?.trim() && !props.params.project) props.api.setTitle(title.trim())
+              if (title?.trim() && title !== 'about:blank' && !props.params.project)
+                props.api.setTitle(title.trim())
               if (favicon !== undefined) {
                 try {
                   const icon = new URL(favicon)
@@ -184,9 +186,9 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
 
 const components = { website: WebsitePanel }
 const tabComponents = { websiteTab: WebsiteTab }
-const AddWebsiteContext = createContext<() => void>(() => {})
+const AddWebsiteContext = createContext<(groupId?: string) => void>(() => {})
 
-function AddWebsiteAction() {
+function AddWebsiteAction(props: IDockviewHeaderActionsProps) {
   const open = useContext(AddWebsiteContext)
   return (
     <Button
@@ -195,7 +197,7 @@ function AddWebsiteAction() {
       className='mr-1.5'
       aria-label='Add website tab'
       title='Add website tab'
-      onClick={open}
+      onClick={() => open(props.group.id)}
     >
       <PlusIcon />
     </Button>
@@ -215,7 +217,6 @@ export function WorkspaceDock(props: {
     url: props.projectUrl,
     favicon: props.projectFavicon,
   })
-  const [restored, setRestored] = useState(false)
 
   const syncProjectPanel = (): void => {
     const panel = dock.current?.getPanel('project')
@@ -313,17 +314,20 @@ export function WorkspaceDock(props: {
     }
   }, [])
 
-  const addWebsiteTab = (): void => {
-    if (!dock.current || !restored) return
+  const addWebsiteTab = (groupId?: string): void => {
+    if (!dock.current || !layoutReady.current) return
     const panel = dock.current.addPanel({
       id: crypto.randomUUID(),
       component: 'website',
       tabComponent: 'websiteTab',
       title: 'New tab',
-      params: { url: 'https://www.google.com/' },
+      params: { url: 'about:blank' },
+      ...(groupId
+        ? { position: { referenceGroup: groupId, direction: 'within' as const } }
+        : {}),
     })
     const focusAddress = (attempt = 0): void => {
-      const input = panel.group.element.querySelector<HTMLInputElement>(
+      const input = panel.view.content.element.querySelector<HTMLInputElement>(
         'input[aria-label="Content tab address"]',
       )
       if (!input) {
@@ -439,7 +443,6 @@ export function WorkspaceDock(props: {
           save()
         })
         layoutReady.current = true
-        setRestored(true)
       } catch {
         // The workspace can close before the saved layout finishes loading.
       }

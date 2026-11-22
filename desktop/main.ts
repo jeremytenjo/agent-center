@@ -537,7 +537,7 @@ if (hasSingleInstanceLock)
       if (event.sender !== window.webContents || typeof props.id !== 'string')
         throw new Error('Invalid preview')
       const url = new URL(props.url)
-      if (!['http:', 'https:'].includes(url.protocol))
+      if (url.href !== 'about:blank' && !['http:', 'https:'].includes(url.protocol))
         throw new Error('Preview must use an HTTP or HTTPS URL')
       let view = views.get(props.id)
       if (!view) {

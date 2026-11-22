@@ -71,7 +71,9 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
     loading: false,
     devToolsOpen: false,
   })
-  const [address, setAddress] = useState(props.initialUrl)
+  const [address, setAddress] = useState(
+    props.initialUrl === 'about:blank' ? '' : props.initialUrl,
+  )
   const [error, setError] = useState('')
   const [findOpen, setFindOpen] = useState(false)
   const [findText, setFindText] = useState('')
@@ -108,7 +110,7 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
         setPageFavicon('')
       }
       setState(next)
-      if (!editing.current) setAddress(next.url)
+      if (!editing.current) setAddress(next.url === 'about:blank' ? '' : next.url)
     })
   }, [bridge, props.previewId])
 
@@ -361,7 +363,7 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
               ) {
                 return
               }
-              setAddress(state.url)
+              setAddress(state.url === 'about:blank' ? '' : state.url)
               setSuggestionsOpen(false)
               setActiveSuggestion(-1)
             }}
@@ -405,7 +407,7 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
                   setActiveSuggestion(-1)
                   return
                 }
-                setAddress(state.url)
+                setAddress(state.url === 'about:blank' ? '' : state.url)
                 event.currentTarget.blur()
               }
             }}
