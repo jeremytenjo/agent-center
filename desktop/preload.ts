@@ -60,6 +60,11 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
     ipcRenderer.on('preview:close-tab-request', listener)
     return () => ipcRenderer.removeListener('preview:close-tab-request', listener)
   },
+  onPreviewReopenTab: (callback: () => void) => {
+    const listener = () => callback()
+    ipcRenderer.on('preview:reopen-closed-tab', listener)
+    return () => ipcRenderer.removeListener('preview:reopen-closed-tab', listener)
+  },
   onOpenNpmScriptsRequest: (callback: (request: unknown) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, request: unknown) =>
       callback(request)

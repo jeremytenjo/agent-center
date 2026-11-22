@@ -246,9 +246,14 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
       if (apiRef.current?.activePanel?.id !== 'main') return
       window.dispatchEvent(new Event('workspace-close-active-website-tab'))
     })
+    const unsubscribeReopenTab = bridge.onPreviewReopenTab?.(() => {
+      if (apiRef.current?.activePanel?.id !== 'main') return
+      window.dispatchEvent(new Event('workspace-reopen-closed-tab'))
+    })
     return () => {
       unsubscribeNewTab?.()
       unsubscribeCloseTab?.()
+      unsubscribeReopenTab?.()
     }
   }, [])
 

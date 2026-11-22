@@ -625,6 +625,12 @@ if (hasSingleInstanceLock)
             window.webContents.send('preview:open-file-search-request')
             return
           }
+          if (key === 't' && input.shift) {
+            event.preventDefault()
+            window.webContents.focus()
+            window.webContents.send('preview:reopen-closed-tab')
+            return
+          }
           if (key === 't' && !input.shift) {
             event.preventDefault()
             window.webContents.focus()

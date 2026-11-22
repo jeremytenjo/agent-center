@@ -584,12 +584,14 @@ export function WorkspaceDock(props: {
     window.addEventListener('workspace-add-website', addWebsite)
     window.addEventListener('workspace-open-file', handleOpenFile)
     window.addEventListener('workspace-close-active-website-tab', closeActiveTab)
+    window.addEventListener('workspace-reopen-closed-tab', reopenClosedTab)
     window.addEventListener('keydown', handleKeyDown, true)
     return () => {
       window.removeEventListener('workspace-refresh-focused-preview', refresh)
       window.removeEventListener('workspace-add-website', addWebsite)
       window.removeEventListener('workspace-open-file', handleOpenFile)
       window.removeEventListener('workspace-close-active-website-tab', closeActiveTab)
+      window.removeEventListener('workspace-reopen-closed-tab', reopenClosedTab)
       window.removeEventListener('keydown', handleKeyDown, true)
     }
   }, [])
