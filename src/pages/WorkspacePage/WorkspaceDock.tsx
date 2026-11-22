@@ -178,7 +178,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   const previewId = `workspace-${props.api.id}`
   return (
     <div className='flex size-full min-h-0 flex-col'>
-      {!props.params.project && window.agentCenterDesktop ? (
+      {window.agentCenterDesktop ? (
         <WebsiteToolbar previewId={previewId} initialUrl={props.params.url} />
       ) : null}
       <div className='flex min-h-0 flex-1'>
