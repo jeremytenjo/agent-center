@@ -577,6 +577,9 @@ if (hasSingleInstanceLock)
             sandbox: true,
           },
         })
+        view.webContents.on('context-menu', () => {
+          showPreviewPageMenu(props.id, view!)
+        })
         view.webContents.on('before-input-event', (event, input) => {
           if (input.type !== 'keyDown') return
           if (
