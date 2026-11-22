@@ -66,7 +66,11 @@ function applyPreviewEmulation(id: string, view: WebContentsView): void {
   })
 }
 
-function showPreviewPageMenu(id: string, view: WebContentsView): void {
+function showPreviewPageMenu(
+  id: string,
+  view: WebContentsView,
+  selection?: string,
+): void {
   const content = view.webContents
   const notify = (action: string) => {
     if (window && !window.isDestroyed())
@@ -77,6 +81,14 @@ function showPreviewPageMenu(id: string, view: WebContentsView): void {
     if (target && /^https?:/i.test(target)) void shell.openExternal(target)
   }
   const template: Electron.MenuItemConstructorOptions[] = [
+    {
+      label: 'Copy',
+      accelerator: 'CmdOrCtrl+C',
+      registerAccelerator: false,
+      enabled: selection === undefined || Boolean(selection.trim()),
+      click: () => content.copy(),
+    },
+    { type: 'separator' },
     { label: 'New Tab', click: () => notify('new-tab') },
     { type: 'separator' },
     {
@@ -636,8 +648,8 @@ if (hasSingleInstanceLock)
             sandbox: true,
           },
         })
-        view.webContents.on('context-menu', () => {
-          showPreviewPageMenu(props.id, view!)
+        view.webContents.on('context-menu', (_event, params) => {
+          showPreviewPageMenu(props.id, view!, params.selectionText)
         })
         view.webContents.on('before-input-event', (event, input) => {
           if (input.type !== 'keyDown') return
