@@ -49,7 +49,6 @@ import {
 import { buildFeatureBriefing } from '../../../core/agents/featureBriefing/buildFeatureBriefing'
 import { loadFeatureBundle } from '../../../core/features/loadFeatureBundle/loadFeatureBundle'
 import { agentNameFromMessage } from '../../../lib/agentName'
-import { featureAgentWorktreePath } from '../../../core/agents/agentWorktrees/agentWorktrees'
 import { resolveAgentRuntimeRoot } from '../../../core/agents/agentRuntimeRoot/resolveAgentRuntimeRoot'
 import { assertFeatureWritable } from '../../../core/features/assertFeatureWritable/assertFeatureWritable'
 import type { AgentModelConfig } from '../../../schemas/agentModel.schema'
@@ -1156,14 +1155,13 @@ export function createAgentRunner(props: {
     if (args.model.runtime !== 'codex' || !args.agent.threadId) return persisted
     const run = syntheticRun(args.agent)
     const chatKey = key(args.featureId, run.id)
-    const runtimeRoot =
-      args.agent.worktreeBranch && !args.agent.worktreePrunedAt
-        ? featureAgentWorktreePath({
-            root: props.root,
-            featureId: args.featureId,
-            agentId: args.agent.id,
-          })
-        : props.root
+    // Resume the thread in the checkout the agent actually edits, which is the
+    // feature's checkout unless the workspace gave the agent its own worktree.
+    const { root: runtimeRoot } = await resolveAgentRuntimeRoot({
+      root: props.root,
+      featureId: args.featureId,
+      agent: args.agent,
+    })
     const client = await getClient({
       featureId: args.featureId,
       run,

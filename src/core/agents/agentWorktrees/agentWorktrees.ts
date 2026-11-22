@@ -56,6 +56,8 @@ export async function ensureAgentWorktree(props: {
   featureId: string
   agentId: string
   branch?: string
+  /** The ref a new agent branch starts from; defaults to HEAD. */
+  from?: string
 }): Promise<AgentWorktree> {
   const root = resolve(props.root)
   try {
@@ -92,7 +94,7 @@ export async function ensureAgentWorktree(props: {
     root,
     branchExists
       ? ['worktree', 'add', path, branch]
-      : ['worktree', 'add', '-b', branch, path, 'HEAD'],
+      : ['worktree', 'add', '-b', branch, path, props.from ?? 'HEAD'],
   )
   await linkWorkspaceDependencies({ root, workspace: path })
   return { path, branch, created: true, isolated: true }

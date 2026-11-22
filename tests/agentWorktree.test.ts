@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import test from 'node:test'
 
+import { featureWorktreePath } from '../src/core/features/featureWorktrees/featureWorktrees'
 import {
   ensureAgentWorktree,
   featureAgentWorktreeBranch,
@@ -206,7 +207,7 @@ test('grants the agent sandbox the git metadata its worktree cannot hold', async
   }
 })
 
-test('migrates an existing feature session to a worktree without replacing its session id', async () => {
+test('migrates an existing feature session to the feature checkout without replacing its session id', async () => {
   const fixture = await createTempRepository()
   try {
     await initGit(fixture.root)
@@ -240,10 +241,9 @@ test('migrates an existing feature session to a worktree without replacing its s
     })
     assert.equal(
       result.root,
-      featureAgentWorktreePath({
+      featureWorktreePath({
         root: fixture.root,
         featureId: fixture.featureId,
-        agentId: agent.id,
       }),
     )
     assert.equal(result.agent.threadId, 'existing-thread')

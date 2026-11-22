@@ -30,6 +30,8 @@ import { apiGet, apiPost } from '../../utils/api'
 import { startWorkspaceDevServer, useWorkspaces } from '../../lib/workspaceServers'
 import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 
+type WorkspaceSettings = { agentWorktrees: boolean; featureBranches: boolean }
+
 export function WorkspacePage(props: {
   mainAppUrl: string
   onProjects: () => void
@@ -84,10 +86,9 @@ export function WorkspacePage(props: {
   const [npmScriptsOpen, setNpmScriptsOpen] = useState(false)
   const [savingSettings, setSavingSettings] = useState(false)
   const [settingsError, setSettingsError] = useState('')
-  const { data: settings, mutate: mutateSettings } = useSWR<{
-    agentWorktrees: boolean
-  }>('/api/workspace/settings', (path: string) =>
-    apiGet<{ agentWorktrees: boolean }>({ path }),
+  const { data: settings, mutate: mutateSettings } = useSWR<WorkspaceSettings>(
+    '/api/workspace/settings',
+    (path: string) => apiGet<WorkspaceSettings>({ path }),
   )
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -186,35 +187,72 @@ export function WorkspacePage(props: {
             </p>
           </div>
           <Card>
-            <CardContent className='flex items-start gap-3 p-4'>
-              <Checkbox
-                id='agent-worktrees'
-                checked={settings?.agentWorktrees ?? false}
-                disabled={!settings || savingSettings}
-                onCheckedChange={(checked) => {
-                  setSavingSettings(true)
-                  setSettingsError('')
-                  void apiPost<{ agentWorktrees: boolean }>({
-                    path: '/api/workspace/settings',
-                    body: { agentWorktrees: checked === true },
-                  })
-                    .then((result) => mutateSettings(result, false))
-                    .catch((failure) =>
-                      setSettingsError(
-                        failure instanceof Error ? failure.message : String(failure),
-                      ),
-                    )
-                    .finally(() => setSavingSettings(false))
-                }}
-              />
-              <div>
-                <label htmlFor='agent-worktrees' className='text-sm font-medium'>
-                  Create a separate worktree for each agent
-                </label>
-                <p className='mt-1 text-xs text-muted-foreground'>
-                  When off, new agents work in the Main checkout. Changes apply to new
-                  conversations.
-                </p>
+            <CardContent className='flex flex-col gap-4 p-4'>
+              <div className='flex items-start gap-3'>
+                <Checkbox
+                  id='feature-branches'
+                  checked={settings?.featureBranches ?? true}
+                  disabled={!settings || savingSettings}
+                  onCheckedChange={(checked) => {
+                    setSavingSettings(true)
+                    setSettingsError('')
+                    void apiPost<WorkspaceSettings>({
+                      path: '/api/workspace/settings',
+                      body: { featureBranches: checked === true },
+                    })
+                      .then((result) => mutateSettings(result, false))
+                      .catch((failure) =>
+                        setSettingsError(
+                          failure instanceof Error ? failure.message : String(failure),
+                        ),
+                      )
+                      .finally(() => setSavingSettings(false))
+                  }}
+                />
+                <div>
+                  <label htmlFor='feature-branches' className='text-sm font-medium'>
+                    Give every feature its own branch
+                  </label>
+                  <p className='mt-1 text-xs text-muted-foreground'>
+                    On by default: creating a feature cuts{' '}
+                    <code className='text-xs'>fm/&lt;feature&gt;/feature</code> in a
+                    checkout under{' '}
+                    <code className='text-xs'>.feature-manager/worktrees</code>. Its
+                    agents work there together.
+                  </p>
+                </div>
+              </div>
+              <div className='flex items-start gap-3'>
+                <Checkbox
+                  id='agent-worktrees'
+                  checked={settings?.agentWorktrees ?? false}
+                  disabled={!settings || savingSettings}
+                  onCheckedChange={(checked) => {
+                    setSavingSettings(true)
+                    setSettingsError('')
+                    void apiPost<WorkspaceSettings>({
+                      path: '/api/workspace/settings',
+                      body: { agentWorktrees: checked === true },
+                    })
+                      .then((result) => mutateSettings(result, false))
+                      .catch((failure) =>
+                        setSettingsError(
+                          failure instanceof Error ? failure.message : String(failure),
+                        ),
+                      )
+                      .finally(() => setSavingSettings(false))
+                  }}
+                />
+                <div>
+                  <label htmlFor='agent-worktrees' className='text-sm font-medium'>
+                    Give each agent its own worktree
+                  </label>
+                  <p className='mt-1 text-xs text-muted-foreground'>
+                    Off by default, so agents share the feature branch. Turn it on to
+                    branch every agent off the feature instead. Changes apply to new agent
+                    runs.
+                  </p>
+                </div>
               </div>
             </CardContent>
           </Card>

@@ -3009,20 +3009,28 @@ export function agentCenterApiPlugin(props: {
         }
         if (url.pathname === '/api/workspace/settings' && request.method === 'POST') {
           const parsed = z
-            .object({ agentWorktrees: z.boolean() })
+            .object({
+              agentWorktrees: z.boolean().optional(),
+              featureBranches: z.boolean().optional(),
+            })
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
             throw new FeatureManagerError({
               code: ERROR_CODES.invalidArguments,
-              message: 'Choose whether agents use worktrees.',
+              message: 'Choose how features and agents use branches.',
             })
           sendJson({
             response,
             status: 200,
             body: await writeWorkspaceSettings({
               root: props.root,
-              agentWorktrees: parsed.data.agentWorktrees,
+              ...(parsed.data.agentWorktrees !== undefined
+                ? { agentWorktrees: parsed.data.agentWorktrees }
+                : {}),
+              ...(parsed.data.featureBranches !== undefined
+                ? { featureBranches: parsed.data.featureBranches }
+                : {}),
             }),
           })
           return

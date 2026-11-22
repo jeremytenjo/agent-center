@@ -17,6 +17,7 @@ import {
   readFeatureState,
 } from '../src/core/repositories/stateRepository/stateRepository'
 import { setDefaultAgentEffort } from '../src/core/agents/agentModelSettings/agentModelSettings'
+import { writeWorkspaceSettings } from '../src/core/repositories/workspaceSettings/workspaceSettings'
 import { createAgentRunner } from '../src/server/agents/agentRunner/agentRunner'
 import {
   featureAgentWorktreeBranch,
@@ -363,7 +364,7 @@ test('surfaces a codex approval and answers it', async () => {
   }
 })
 
-test('runs a new feature agent inside its own git worktree', async () => {
+test('runs a new feature agent inside its own git worktree when the workspace opts in', async () => {
   const fixture = await createTempRepository()
   await initGitRepository(fixture.root)
   const executable = join(fixture.root, 'fake-codex')
@@ -382,6 +383,7 @@ test('runs a new feature agent inside its own git worktree', async () => {
     })
     const agent = created.agents.find((candidate) => candidate.name === 'Isolated agent')
     assert.ok(agent)
+    await writeWorkspaceSettings({ root: fixture.root, agentWorktrees: true })
     await runner.sendFeature({
       featureId: fixture.featureId,
       agentId: agent.id,

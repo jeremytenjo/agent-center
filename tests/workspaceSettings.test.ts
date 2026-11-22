@@ -12,13 +12,9 @@ import { createAgentConversation } from '../src/core/agents/agentConversations/a
 
 test('workspace worktree defaults and conversation settings are independent', async () => {
   const root = await mkdtemp(join(tmpdir(), 'workspace-settings-'))
-  const feature = join(root, 'feature')
   try {
+    // Off by default: a feature's agents share the feature branch.
     assert.equal((await readWorkspaceSettings({ root })).agentWorktrees, false)
-    assert.equal(
-      (await readWorkspaceSettings({ root: feature, kind: 'feature' })).agentWorktrees,
-      true,
-    )
     const first = await createAgentConversation({ root, input: { typeId: 'task' } })
     assert.equal(first.agentWorktree, false)
     await writeWorkspaceSettings({ root, agentWorktrees: true })

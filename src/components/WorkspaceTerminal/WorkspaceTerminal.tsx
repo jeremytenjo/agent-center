@@ -109,6 +109,15 @@ export function WorkspaceTerminal(props: {
       fit.fit()
       scheduleResize()
     }
+    // Dockview can reveal a terminal panel without changing the xterm element's
+    // size. Refit when a section becomes active so rows always fill the panel.
+    const refit = () => {
+      if (disposed) return
+      requestAnimationFrame(resize)
+    }
+    window.addEventListener('workspace-show-panel', refit)
+    window.addEventListener('workspace-preview-update', refit)
+    const initialRefit = window.setTimeout(refit, 250)
     const themeObserver = new MutationObserver(() => {
       terminal.options.theme = theme()
     })
@@ -181,6 +190,9 @@ export function WorkspaceTerminal(props: {
     return () => {
       disposed = true
       window.removeEventListener('workspace-terminal-close', closeSession)
+      window.removeEventListener('workspace-show-panel', refit)
+      window.removeEventListener('workspace-preview-update', refit)
+      window.clearTimeout(initialRefit)
       observer.disconnect()
       themeObserver.disconnect()
       if (resizeTimer) clearTimeout(resizeTimer)
@@ -199,7 +211,7 @@ export function WorkspaceTerminal(props: {
     workspaceId,
   ])
   return (
-    <div className='flex size-full min-h-0 flex-col bg-background p-2'>
+    <div className='absolute inset-0 flex min-h-0 flex-col bg-background p-2'>
       {error ? (
         <div
           role='alert'
