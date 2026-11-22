@@ -43,9 +43,10 @@ export const fileEditTheme = [
         color: 'var(--chart-4)',
       },
       {
-        tag: [tags.string, tags.special(tags.string), tags.regexp],
-        color: 'var(--chart-2)',
+        tag: [tags.string, tags.special(tags.string)],
+        color: 'var(--syntax-string)',
       },
+      { tag: tags.regexp, color: 'var(--chart-2)' },
       { tag: [tags.number, tags.bool, tags.null, tags.atom], color: 'var(--chart-3)' },
       {
         tag: [tags.function(tags.variableName), tags.function(tags.propertyName)],

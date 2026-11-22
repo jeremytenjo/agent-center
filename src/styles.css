@@ -83,6 +83,7 @@
   --chart-3: #a8710c;
   --chart-4: #7a5ad8;
   --chart-5: #c94a4a;
+  --syntax-string: #4d7c0f;
   --radius: 0.875rem;
   --sidebar: #ffffff;
   --sidebar-foreground: #161616;
@@ -129,6 +130,7 @@
   --chart-3: #f0c36b;
   --chart-4: #b49cff;
   --chart-5: #f28b8b;
+  --syntax-string: #bde18a;
   --sidebar: #191919;
   --sidebar-foreground: #ececec;
   --sidebar-primary: #ececec;
