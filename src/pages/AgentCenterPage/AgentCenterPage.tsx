@@ -1683,26 +1683,6 @@ export function AgentSidebar(props: {
           </Button>
         ) : props.workspace ? (
           <div className='min-w-0'>
-            <nav
-              aria-label='Breadcrumb'
-              className='flex items-center gap-1 text-xs text-muted-foreground'
-            >
-              <button
-                type='button'
-                onClick={props.workspace.onProjects}
-                className='hover:text-foreground'
-              >
-                Home
-              </button>
-              <span>/</span>
-              <button
-                type='button'
-                onClick={props.workspace.onProject}
-                className='truncate hover:text-foreground'
-              >
-                {props.workspace.projectName}
-              </button>
-            </nav>
             <div className='flex items-center gap-1'>
               <h2 className='truncate font-medium'>{props.workspace.name}</h2>
               <Button
@@ -2168,6 +2148,14 @@ export function AgentSidebar(props: {
                   <p className='text-xs text-muted-foreground'>
                     Start one with New Agent.
                   </p>
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    onClick={() => setTypePickerOpen(true)}
+                  >
+                    <PlusIcon aria-hidden='true' />
+                    New Agent
+                  </Button>
                 </div>
               )
             ) : (

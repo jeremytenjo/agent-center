@@ -49,7 +49,7 @@ export function WorkspaceTerminal(props: {
     }
     const terminal = new Terminal({
       cursorBlink: true,
-      fontFamily: 'JetBrains Mono, monospace',
+      fontFamily: 'JetBrains Mono Variable, monospace',
       fontSize: 13,
       theme: theme(),
       scrollback: 10000,
@@ -57,9 +57,10 @@ export function WorkspaceTerminal(props: {
     const fit = new FitAddon()
     terminal.loadAddon(fit)
     terminal.open(element.current)
+    if (element.current.clientWidth > 0 && element.current.clientHeight > 0) fit.fit()
     const resumeOnly = Boolean(props.script && !props.command && attempt === 0)
     const socket = new WebSocket(
-      `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/api/workspace/terminal?session=${encodeURIComponent(props.sessionKey)}${resumeOnly ? '&resume=1' : ''}`,
+      `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/api/workspace/terminal?session=${encodeURIComponent(props.sessionKey)}&cols=${terminal.cols}&rows=${terminal.rows}${resumeOnly ? '&resume=1' : ''}`,
     )
     let lastCols = 0
     let lastRows = 0
@@ -84,12 +85,12 @@ export function WorkspaceTerminal(props: {
     const sendResize = () => {
       resizeTimer = undefined
       if (terminal.cols === lastCols && terminal.rows === lastRows) return
+      if (socket.readyState !== WebSocket.OPEN) return
       lastCols = terminal.cols
       lastRows = terminal.rows
-      if (socket.readyState === WebSocket.OPEN)
-        socket.send(
-          JSON.stringify({ type: 'resize', cols: terminal.cols, rows: terminal.rows }),
-        )
+      socket.send(
+        JSON.stringify({ type: 'resize', cols: terminal.cols, rows: terminal.rows }),
+      )
     }
     const scheduleResize = () => {
       if (resizeTimer) clearTimeout(resizeTimer)
@@ -114,6 +115,9 @@ export function WorkspaceTerminal(props: {
     })
     const observer = new ResizeObserver(resize)
     observer.observe(element.current)
+    void document.fonts.ready.then(() => {
+      if (!disposed) resize()
+    })
     socket.addEventListener('open', () => {
       if (
         !element.current ||

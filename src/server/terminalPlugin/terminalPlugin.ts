@@ -63,14 +63,36 @@ export function terminalPlugin(props: { root: string }): Plugin {
         return
       }
       const resumeOnly = url.searchParams.get('resume') === '1'
+      const dimension = (value: string | null, fallback: number) => {
+        if (!value || !/^\d+$/.test(value)) return fallback
+        const number = Number(value)
+        return number >= 2 && number <= 500 ? number : fallback
+      }
+      const cols = dimension(url.searchParams.get('cols'), 80)
+      const rows = dimension(url.searchParams.get('rows'), 24)
       sockets.handleUpgrade(request, socket, head, (client) =>
-        sockets.emit('connection', client, id ?? randomUUID(), Boolean(id), resumeOnly),
+        sockets.emit(
+          'connection',
+          client,
+          id ?? randomUUID(),
+          Boolean(id),
+          resumeOnly,
+          cols,
+          rows,
+        ),
       )
     }
     server.on('upgrade', upgrade)
     sockets.on(
       'connection',
-      (client: WebSocket, id: string, persistent: boolean, resumeOnly: boolean) => {
+      (
+        client: WebSocket,
+        id: string,
+        persistent: boolean,
+        resumeOnly: boolean,
+        cols: number,
+        rows: number,
+      ) => {
         let session = sessions.get(id)
         let reattached = Boolean(session)
         let createdScreen: string | undefined
@@ -96,16 +118,16 @@ export function terminalPlugin(props: { root: string }): Plugin {
             const terminal = pty.spawn(screen?.executable ?? shell, screen?.args ?? [], {
               name: 'xterm-256color',
               cwd: props.root,
-              cols: 80,
-              rows: 24,
+              cols,
+              rows,
               env: { ...process.env, TERM: 'xterm-256color' } as Record<string, string>,
             })
             session = {
               terminal,
               clients: new Set(),
               history: '',
-              cols: 80,
-              rows: 24,
+              cols,
+              rows,
               screenName,
             }
             sessions.set(id, session)

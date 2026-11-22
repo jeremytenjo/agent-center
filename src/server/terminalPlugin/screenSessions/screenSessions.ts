@@ -45,7 +45,7 @@ export function openScreen(props: { root: string; name: string; resumeOnly: bool
       configuredShell && configuredShell !== '/bin/sh'
         ? configuredShell
         : userInfo().shell || configuredShell || '/bin/sh'
-    const result = spawnSync(executable, ['-dmS', props.name, shell, '-l'], {
+    const result = spawnSync(executable, ['-U', '-dmS', props.name, shell, '-l'], {
       cwd: props.root,
       env: process.env,
       encoding: 'utf8',
@@ -56,7 +56,13 @@ export function openScreen(props: { root: string; name: string; resumeOnly: bool
         `Unable to start persistent terminal: ${result.error?.message ?? result.stderr.trim()}`,
       )
   }
-  return { attached, executable, args: ['-x', props.name] }
+  if (attached) {
+    // Sessions created by older versions may have started in screen's legacy encoding.
+    spawnSync(executable, ['-S', props.name, '-p', '0', '-X', 'utf8', 'on'], {
+      timeout: 5000,
+    })
+  }
+  return { attached, executable, args: ['-U', '-x', props.name] }
 }
 export function closeScreen(props: { name: string }): { closed: boolean } {
   const result = spawnSync(executable, ['-S', props.name, '-X', 'quit'], {

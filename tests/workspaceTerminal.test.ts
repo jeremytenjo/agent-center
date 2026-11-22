@@ -490,3 +490,60 @@ test(
     }
   },
 )
+
+test(
+  'persistent terminal starts at the requested size and preserves UTF-8 output',
+  { skip: !screenAvailable().available },
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), 'workspace-terminal-utf8-'))
+    const sessionId = `test-${randomUUID()}`
+    const server = await createServer({
+      configFile: false,
+      optimizeDeps: { noDiscovery: true, include: [] },
+      plugins: [terminalPlugin({ root })],
+      server: { host: '127.0.0.1', port: 0 },
+    })
+    let socket: WebSocket | undefined
+    try {
+      await server.listen()
+      const address = server.httpServer!.address()
+      assert.ok(address && typeof address !== 'string')
+      const origin = `http://127.0.0.1:${address.port}`
+      socket = new WebSocket(
+        `ws://127.0.0.1:${address.port}/api/workspace/terminal?session=${sessionId}&cols=132&rows=47`,
+        { origin },
+      )
+      const output = await new Promise<string>((resolve, reject) => {
+        let text = ''
+        const timeout = setTimeout(
+          () => reject(new Error(`Missing terminal output: ${text}`)),
+          10000,
+        )
+        socket!.on('error', reject)
+        socket!.on('open', () => {
+          socket!.send(
+            JSON.stringify({
+              type: 'input',
+              data: "printf '\\nSIZE:'; stty size; printf 'UTF8:\\342\\234\\223:END\\n'\n",
+            }),
+          )
+        })
+        socket!.on('message', (data) => {
+          const message = JSON.parse(data.toString())
+          if (message.type === 'error') reject(new Error(message.message))
+          if (message.type === 'data') text += message.data
+          if (text.includes('UTF8:✓:END')) {
+            clearTimeout(timeout)
+            resolve(text)
+          }
+        })
+      })
+      assert.match(output, /SIZE:47 132/)
+    } finally {
+      socket?.terminate()
+      await server.close()
+      closeScreen({ name: terminalScreenName({ root, id: sessionId }).name })
+      await rm(root, { recursive: true, force: true })
+    }
+  },
+)
