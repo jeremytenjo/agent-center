@@ -7,6 +7,12 @@ import { apiGet, apiPost } from '../../utils/api'
 import { FileBreadcrumbs } from './FileBreadcrumbs'
 import { fileEditLanguage } from './fileEditLanguage'
 import { fileEditTheme } from './fileEditTheme'
+import { inlineDiagnostics } from './inlineDiagnostics/inlineDiagnostics'
+import {
+  computeInlineChanges,
+  inlineChanges,
+  setInlineChanges,
+} from './inlineChanges/inlineChanges'
 export function FileEdit(props: {
   path: string
   onDirtyChange: (dirty: boolean) => void
@@ -24,6 +30,23 @@ export function FileEdit(props: {
   const [diagnosticError, setDiagnosticError] = useState('')
   const savingRef = useRef(false)
   const saveQueued = useRef(false)
+  const changeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const scheduleInlineChanges = () => {
+    if (changeTimer.current) clearTimeout(changeTimer.current)
+    changeTimer.current = setTimeout(() => {
+      changeTimer.current = undefined
+      const editor = view.current
+      if (!editor) return
+      editor.dispatch({
+        effects: setInlineChanges.of(
+          computeInlineChanges({
+            before: saved.current,
+            after: editor.state.sliceDoc(),
+          }),
+        ),
+      })
+    }, 180)
+  }
   useEffect(() => {
     let cancelled = false
     setLoading(true)
@@ -44,9 +67,11 @@ export function FileEdit(props: {
               EditorState.lineSeparator.of(result.text.includes('\r\n') ? '\r\n' : '\n'),
               basicSetup,
               fileEditTheme,
+              inlineChanges,
               ...fileEditLanguage({ path: props.path }).extensions,
               EditorView.lineWrapping,
               lintGutter(),
+              inlineDiagnostics,
               keymap.of(lintKeymap),
               linter(
                 async (editor) => {
@@ -96,6 +121,7 @@ export function FileEdit(props: {
                 const changed = update.state.sliceDoc() !== saved.current
                 setDirty(changed)
                 dirtyCallback.current(changed)
+                scheduleInlineChanges()
               }),
             ],
           }),
@@ -110,6 +136,10 @@ export function FileEdit(props: {
       })
     return () => {
       cancelled = true
+      if (changeTimer.current) {
+        clearTimeout(changeTimer.current)
+        changeTimer.current = undefined
+      }
       view.current?.destroy()
       view.current = null
       dirtyCallback.current(false)
@@ -161,6 +191,13 @@ export function FileEdit(props: {
         })
       }
       const changed = view.current?.state.sliceDoc() !== result.text
+      if (changeTimer.current) {
+        clearTimeout(changeTimer.current)
+        changeTimer.current = undefined
+      }
+      view.current?.dispatch({
+        effects: setInlineChanges.of({ added: [], modified: [], deleted: [] }),
+      })
       setDirty(changed)
       dirtyCallback.current(changed)
       if (view.current) forceLinting(view.current)

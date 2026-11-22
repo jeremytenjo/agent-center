@@ -21,6 +21,41 @@ export const fileEditTheme = [
         border: 'none',
       },
       '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'var(--muted)' },
+      '.cm-inline-change-added': {
+        backgroundColor: 'color-mix(in srgb, var(--success) 12%, transparent)',
+        boxShadow: 'inset 2px 0 0 var(--success)',
+      },
+      '.cm-inline-change-modified': {
+        backgroundColor: 'color-mix(in srgb, var(--info) 12%, transparent)',
+        boxShadow: 'inset 2px 0 0 var(--info)',
+      },
+      '.cm-inline-change-deleted': {
+        boxShadow: 'inset 2px 0 0 var(--destructive)',
+      },
+      '.cm-inline-diagnostic': {
+        display: 'inline-block',
+        maxWidth: 'min(70ch, 100%)',
+        marginLeft: '1.5ch',
+        padding: '1px 6px',
+        borderRadius: '4px',
+        fontSize: '0.82em',
+        lineHeight: '1.5',
+        whiteSpace: 'pre-wrap',
+        overflowWrap: 'anywhere',
+      },
+      '.cm-inline-diagnostic-error': {
+        color: 'var(--destructive)',
+        backgroundColor: 'color-mix(in srgb, var(--destructive) 16%, var(--background))',
+      },
+      '.cm-inline-diagnostic-warning': {
+        color: 'var(--warning)',
+        backgroundColor: 'color-mix(in srgb, var(--warning) 16%, var(--background))',
+      },
+      '.cm-inline-diagnostic-info, .cm-inline-diagnostic-hint': {
+        color: 'var(--muted-foreground)',
+        backgroundColor:
+          'color-mix(in srgb, var(--muted-foreground) 16%, var(--background))',
+      },
       '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionLayer .cm-selectionBackground, .cm-content ::selection':
         { backgroundColor: 'var(--accent)' },
       '.cm-matchingBracket': {
@@ -31,6 +66,20 @@ export const fileEditTheme = [
         color: 'var(--popover-foreground)',
         backgroundColor: 'var(--popover)',
         borderColor: 'var(--border)',
+      },
+      '.cm-tooltip-lint': { maxWidth: 'min(560px, 90vw)' },
+      '.cm-tooltip-lint .cm-diagnostic': {
+        padding: '6px 8px',
+        color: 'var(--popover-foreground)',
+      },
+      '.cm-tooltip-lint .cm-diagnostic-error': {
+        borderLeftColor: 'var(--destructive)',
+      },
+      '.cm-tooltip-lint .cm-diagnostic-warning': {
+        borderLeftColor: 'var(--warning)',
+      },
+      '.cm-tooltip-lint .cm-diagnosticSource': {
+        color: 'var(--muted-foreground)',
       },
       '.cm-tooltip-autocomplete > ul > li[aria-selected]': {
         color: 'var(--accent-foreground)',
