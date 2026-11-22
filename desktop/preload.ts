@@ -66,6 +66,11 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
     ipcRenderer.on('preview:open-npm-scripts-request', listener)
     return () => ipcRenderer.removeListener('preview:open-npm-scripts-request', listener)
   },
+  onOpenFileSearchRequest: (callback: () => void) => {
+    const listener = () => callback()
+    ipcRenderer.on('preview:open-file-search-request', listener)
+    return () => ipcRenderer.removeListener('preview:open-file-search-request', listener)
+  },
   navigatePreview: (id: string, url: string) =>
     ipcRenderer.invoke('preview:navigate', { id, url }),
   backPreview: (id: string) => ipcRenderer.send('preview:back', { id }),

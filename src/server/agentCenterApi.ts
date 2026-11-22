@@ -1,5 +1,12 @@
 import { createAgentPreviews } from './agents/agentPreviews/agentPreviews'
+import { getBrowserSuggestions } from './browserSuggestions/browserSuggestions'
+import { diagnoseProjectFile, formatAndSaveProjectFile } from './fileEditing/fileEditing'
 import { listProjectWorkspaces } from '../core/repositories/listProjectWorkspaces/listProjectWorkspaces'
+import { searchProjectFiles } from '../core/repositories/searchProjectFiles/searchProjectFiles'
+import {
+  listProjectFiles,
+  readProjectFile,
+} from '../core/repositories/projectFiles/projectFiles'
 import {
   readWorkspaceSettings,
   writeWorkspaceSettings,
@@ -2979,6 +2986,80 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
               root: props.root,
               agentWorktrees: parsed.data.agentWorktrees,
             }),
+          })
+          return
+        }
+        if (url.pathname === '/api/project/file-search' && request.method === 'GET') {
+          sendJson({
+            response,
+            status: 200,
+            body: await searchProjectFiles({ root: props.root }),
+          })
+          return
+        }
+        if (url.pathname === '/api/project/files' && request.method === 'GET') {
+          sendJson({
+            response,
+            status: 200,
+            body: await listProjectFiles({
+              root: props.root,
+              path: url.searchParams.get('path') ?? '',
+            }),
+          })
+          return
+        }
+        if (url.pathname === '/api/project/file' && request.method === 'GET') {
+          sendJson({
+            response,
+            status: 200,
+            body: await readProjectFile({
+              root: props.root,
+              path: url.searchParams.get('path') ?? '',
+            }),
+          })
+          return
+        }
+        if (url.pathname === '/api/project/file' && request.method === 'POST') {
+          const input = z
+            .object({
+              path: z.string().min(1),
+              text: z.string(),
+              version: z.string().length(64),
+            })
+            .strict()
+            .parse(await readBody({ request, maxBytes: 6 * 1024 * 1024 + 4096 }))
+          sendJson({
+            response,
+            status: 200,
+            body: await formatAndSaveProjectFile({ root: props.root, ...input }),
+          })
+          return
+        }
+        if (
+          url.pathname === '/api/project/file-diagnostics' &&
+          request.method === 'POST'
+        ) {
+          const input = z
+            .object({ path: z.string().min(1), text: z.string() })
+            .strict()
+            .parse(await readBody({ request, maxBytes: 6 * 1024 * 1024 + 4096 }))
+          if (Buffer.byteLength(input.text, 'utf8') > 1024 * 1024)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'File is too large to check.',
+            })
+          sendJson({
+            response,
+            status: 200,
+            body: await diagnoseProjectFile({ root: props.root, ...input }),
+          })
+          return
+        }
+        if (url.pathname === '/api/browser/suggestions' && request.method === 'GET') {
+          sendJson({
+            response,
+            status: 200,
+            body: await getBrowserSuggestions({ query: url.searchParams.get('q') ?? '' }),
           })
           return
         }

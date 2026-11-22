@@ -41,6 +41,8 @@ import {
   type BrowserHistoryEntry,
 } from '../../lib/browserHistory'
 import { cn } from '../../lib/utils'
+import { isSearchSuggestionQuery } from '../../lib/addressSuggestions'
+import { apiGet } from '../../utils/api'
 import { browserAddress } from './utils/websiteAddress'
 
 function SiteFavicon(props: { favicon?: string }) {
@@ -87,6 +89,7 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
   const [queryDirty, setQueryDirty] = useState(false)
   const [typedQuery, setTypedQuery] = useState('')
   const [activeSuggestion, setActiveSuggestion] = useState(-1)
+  const [searchSuggestions, setSearchSuggestions] = useState<string[]>([])
   const historyOptionPrefix = `browser-history-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const historyListId = `${historyOptionPrefix}-list`
   const historyOptionId = (index: number) => `${historyOptionPrefix}-${index}`
@@ -255,6 +258,44 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
     )
   }
 
+  const openSearchSuggestion = (suggestion: string): void => {
+    const url = new URL('https://www.google.com/search')
+    url.searchParams.set('q', suggestion)
+    setSuggestionsOpen(false)
+    setQueryDirty(false)
+    setActiveSuggestion(-1)
+    setAddress(url.href)
+    setError('')
+    void Promise.resolve(bridge?.navigatePreview?.(props.previewId, url.href)).catch(
+      (failure) => setError(failure instanceof Error ? failure.message : String(failure)),
+    )
+  }
+
+  useEffect(() => {
+    setSearchSuggestions([])
+    if (
+      !suggestionsOpen ||
+      !queryDirty ||
+      !isSearchSuggestionQuery({ value: typedQuery }).eligible
+    )
+      return
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      void apiGet<{ suggestions: string[] }>({
+        path: `/api/browser/suggestions?q=${encodeURIComponent(typedQuery.trim())}`,
+        signal: controller.signal,
+      })
+        .then((result) => {
+          if (!controller.signal.aborted) setSearchSuggestions(result.suggestions)
+        })
+        .catch(() => undefined)
+    }, 200)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [typedQuery, suggestionsOpen, queryDirty])
+
   const historyQuery = queryDirty ? typedQuery.trim().toLowerCase() : ''
   const historyMatches = history
     .filter(
@@ -263,7 +304,17 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
         `${entry.title} ${entry.url}`.toLowerCase().includes(historyQuery),
     )
     .slice(0, 8)
-  const showHistory = suggestionsOpen && historyMatches.length > 0
+  const countSuggestions =
+    historyMatches.length + (queryDirty ? searchSuggestions.length : 0)
+  const showHistory = suggestionsOpen && countSuggestions > 0
+  const chooseSuggestion = (index: number): void => {
+    const entry = historyMatches[index]
+    if (entry) openHistoryEntry(entry)
+    else {
+      const suggestion = searchSuggestions[index - historyMatches.length]
+      if (suggestion) openSearchSuggestion(suggestion)
+    }
+  }
 
   useEffect(() => {
     if (!showHistory || activeSuggestion < 0) return
@@ -419,23 +470,22 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
                 return
               }
               if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                if (!historyMatches.length) return
+                if (!countSuggestions) return
                 event.preventDefault()
                 setSuggestionsOpen(true)
                 setActiveSuggestion((current) => {
                   if (current < 0)
-                    return event.key === 'ArrowDown' ? 0 : historyMatches.length - 1
+                    return event.key === 'ArrowDown' ? 0 : countSuggestions - 1
                   return event.key === 'ArrowDown'
-                    ? (current + 1) % historyMatches.length
-                    : (current - 1 + historyMatches.length) % historyMatches.length
+                    ? (current + 1) % countSuggestions
+                    : (current - 1 + countSuggestions) % countSuggestions
                 })
                 return
               }
               if (event.key === 'Enter') {
                 event.preventDefault()
                 if (showHistory && activeSuggestion >= 0) {
-                  const entry = historyMatches[activeSuggestion]
-                  if (entry) openHistoryEntry(entry)
+                  chooseSuggestion(activeSuggestion)
                   return
                 }
                 void navigate()
@@ -459,14 +509,14 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
               id={historyListId}
               role='listbox'
               data-state='open'
-              aria-label='Browser history'
+              aria-label='Address suggestions'
               aria-activedescendant={
                 activeSuggestion >= 0 ? historyOptionId(activeSuggestion) : undefined
               }
               tabIndex={0}
               onFocus={() => {
                 setActiveSuggestion((current) =>
-                  current < 0 && historyMatches.length > 0 ? 0 : current,
+                  current < 0 && countSuggestions > 0 ? 0 : current,
                 )
               }}
               onBlur={(event) => {
@@ -479,7 +529,7 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
               }}
               onKeyDown={(event) => {
                 if (event.nativeEvent.isComposing) return
-                const count = historyMatches.length
+                const count = countSuggestions
                 if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                   if (!count) return
                   event.preventDefault()
@@ -499,8 +549,7 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
                 }
                 if (event.key === 'Enter') {
                   event.preventDefault()
-                  const entry = historyMatches[activeSuggestion] ?? historyMatches[0]
-                  if (entry) openHistoryEntry(entry)
+                  chooseSuggestion(activeSuggestion < 0 ? 0 : activeSuggestion)
                   return
                 }
                 if (event.key === 'Escape') {
@@ -544,6 +593,40 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
                   </span>
                 </button>
               ))}
+              {queryDirty
+                ? searchSuggestions.map((suggestion, index) => (
+                    <button
+                      key={suggestion}
+                      id={historyOptionId(historyMatches.length + index)}
+                      type='button'
+                      role='option'
+                      aria-selected={activeSuggestion === historyMatches.length + index}
+                      tabIndex={-1}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onMouseEnter={() =>
+                        setActiveSuggestion(historyMatches.length + index)
+                      }
+                      onClick={() => openSearchSuggestion(suggestion)}
+                      className={cn(
+                        'flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors',
+                        activeSuggestion === historyMatches.length + index
+                          ? 'bg-muted'
+                          : 'hover:bg-muted/60',
+                      )}
+                    >
+                      <SearchIcon
+                        aria-hidden='true'
+                        className='size-4 shrink-0 text-muted-foreground'
+                      />
+                      <span className='min-w-0 flex-1 truncate text-sm'>
+                        {suggestion}
+                      </span>
+                      <span className='shrink-0 text-xs text-muted-foreground'>
+                        Google Search
+                      </span>
+                    </button>
+                  ))
+                : null}
             </div>
           ) : null}
         </div>

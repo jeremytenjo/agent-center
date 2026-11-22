@@ -1,0 +1,133 @@
+import { useEffect, useId, useState } from 'react'
+import useSWR from 'swr'
+import { FileIcon, SearchIcon } from 'lucide-react'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog'
+import { Input } from '../ui/input'
+import { Button } from '../ui/button'
+import { cn } from '../../lib/utils'
+import { apiGet } from '../../utils/api'
+import { rankFileSearch } from './rankFileSearch'
+
+export function FileSearch(props: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onSelect: (path: string) => void
+}) {
+  const [query, setQuery] = useState('')
+  const [selected, setSelected] = useState(0)
+  const prefix = `file-search-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+  const { data, error, isLoading } = useSWR<{ files: string[]; truncated: boolean }>(
+    props.open ? '/api/project/file-search' : null,
+    (path: string) => apiGet<{ files: string[]; truncated: boolean }>({ path }),
+    { revalidateOnMount: true },
+  )
+  const results = rankFileSearch({ files: data?.files ?? [], query }).files
+  const active = Math.min(selected, Math.max(0, results.length - 1))
+  useEffect(() => {
+    if (!props.open) {
+      setQuery('')
+      setSelected(0)
+    }
+  }, [props.open])
+  useEffect(() => {
+    document.getElementById(`${prefix}-${active}`)?.scrollIntoView({ block: 'nearest' })
+  }, [active, prefix, results.length])
+  const select = (path: string): void => {
+    props.onOpenChange(false)
+    props.onSelect(path)
+  }
+  return (
+    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+      <DialogContent
+        className='top-[18%] w-full max-w-2xl translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-2xl'
+        showCloseButton={false}
+      >
+        <DialogTitle className='sr-only'>Open file</DialogTitle>
+        <DialogDescription className='sr-only'>
+          Search project files by name or path.
+        </DialogDescription>
+        <div className='flex items-center gap-2 border-b border-border px-3'>
+          <SearchIcon className='size-4 shrink-0 text-muted-foreground' />
+          <Input
+            autoFocus
+            aria-label='Search files'
+            role='combobox'
+            aria-autocomplete='list'
+            aria-expanded='true'
+            aria-controls={`${prefix}-list`}
+            aria-activedescendant={results.length ? `${prefix}-${active}` : undefined}
+            placeholder='Search files by name or path'
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value)
+              setSelected(0)
+            }}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return
+              if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault()
+                if (results.length)
+                  setSelected((current) =>
+                    event.key === 'ArrowDown'
+                      ? (Math.min(current, results.length - 1) + 1) % results.length
+                      : (Math.min(current, results.length - 1) - 1 + results.length) %
+                        results.length,
+                  )
+              } else if (event.key === 'Enter' && results[active]) {
+                event.preventDefault()
+                select(results[active])
+              }
+            }}
+            className='h-11 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0'
+          />
+        </div>
+        <div
+          id={`${prefix}-list`}
+          role='listbox'
+          aria-label='Files'
+          className='max-h-80 overflow-y-auto p-1'
+        >
+          {isLoading ? (
+            <p className='px-3 py-4 text-sm text-muted-foreground'>Loading files…</p>
+          ) : error ? (
+            <p role='alert' className='px-3 py-4 text-sm text-destructive'>
+              Could not load project files.
+            </p>
+          ) : results.length === 0 ? (
+            <p className='px-3 py-4 text-sm text-muted-foreground'>No matching files.</p>
+          ) : (
+            results.map((path, index) => (
+              <Button
+                key={path}
+                id={`${prefix}-${index}`}
+                type='button'
+                role='option'
+                aria-selected={index === active}
+                tabIndex={-1}
+                variant='ghost'
+                size='sm'
+                className={cn(
+                  'w-full justify-start rounded-md font-normal',
+                  index === active && 'bg-accent',
+                )}
+                onMouseEnter={() => setSelected(index)}
+                onClick={() => select(path)}
+              >
+                <FileIcon />
+                <span className='truncate'>{path.split('/').pop()}</span>
+                <span className='min-w-0 truncate text-xs text-muted-foreground'>
+                  {path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''}
+                </span>
+              </Button>
+            ))
+          )}
+        </div>
+        {data?.truncated ? (
+          <p className='border-t border-border px-3 py-2 text-xs text-muted-foreground'>
+            Showing a limited file index.
+          </p>
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  )
+}

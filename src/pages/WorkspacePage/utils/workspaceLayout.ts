@@ -1,5 +1,21 @@
 type StoredWorkspaceLayout = { version: 1; layout: Record<string, unknown> }
 
+export function getPersistablePreviewUrl(props: {
+  url: string
+  loading: boolean
+  project: boolean
+}): { url: string | null } {
+  if (props.project || props.loading || !props.url) return { url: null }
+  if (props.url === 'about:blank') return { url: props.url }
+  try {
+    const url = new URL(props.url)
+    if (['http:', 'https:'].includes(url.protocol)) return { url: url.href }
+  } catch {
+    // Ignore transient or invalid preview addresses.
+  }
+  return { url: null }
+}
+
 /**
  * Reads a workspace dock snapshot. Older projects stored a raw Dockview layout
  * for the preview workspace, so anything without the version wrapper is

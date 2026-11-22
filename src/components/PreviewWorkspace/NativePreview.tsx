@@ -37,6 +37,7 @@ declare global {
         callback: (request: { id: string }) => void,
       ) => () => void
       onOpenNpmScriptsRequest: (callback: (request: { id: string }) => void) => () => void
+      onOpenFileSearchRequest: (callback: () => void) => () => void
       navigatePreview: (id: string, url: string) => Promise<void>
       backPreview: (id: string) => void
       forwardPreview: (id: string) => void

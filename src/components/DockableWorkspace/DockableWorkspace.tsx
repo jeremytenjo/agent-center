@@ -19,6 +19,7 @@ import {
 import 'dockview-react/dist/styles/dockview.css'
 import removeEmptyDockGroups from './removeEmptyGroups'
 import { loadDockableWorkspaceLayout, saveDockableWorkspaceLayout } from './layoutStorage'
+import { cn } from '../../lib/utils'
 
 type PanelOptions = Parameters<DockviewApi['addPanel']>[0]
 export type DockableWorkspacePanel = {
@@ -30,6 +31,7 @@ export type DockableWorkspacePanel = {
   initialHeight?: number
   initialWidth?: number
   inactive?: boolean
+  scrollable?: boolean
 }
 export type DockableWorkspaceProps = {
   panels: DockableWorkspacePanel[]
@@ -52,7 +54,10 @@ function DockableWorkspacePanelContent(props: IDockviewPanelProps) {
     <div
       data-id='DockableWorkspacePanelContent'
       hidden={!visible}
-      className='@container h-full min-h-0 min-w-0 overflow-auto'
+      className={cn(
+        '@container h-full min-h-0 min-w-0',
+        panels[props.api.id]?.scrollable === false ? 'overflow-hidden' : 'overflow-auto',
+      )}
     >
       {panels[props.api.id]?.content}
     </div>
@@ -187,10 +192,7 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
       })
       const valid =
         restored &&
-        ids.length === configRef.current.panels.length &&
-        configRef.current.panels.every((panel) => {
-          return ids.includes(panel.id)
-        })
+        ids.every((id) => configRef.current.panels.some((panel) => panel.id === id))
       if (!valid) {
         event.api.clear()
         configRef.current.panels.forEach((panel) => {
@@ -206,6 +208,19 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
             renderer: 'always',
           })
         })
+      } else {
+        configRef.current.panels
+          .filter((panel) => !ids.includes(panel.id))
+          .forEach((panel) => {
+            event.api.addPanel({
+              id: panel.id,
+              component: panel.id,
+              title: panel.label ?? panel.id,
+              position: panel.defaultPosition,
+              inactive: panel.inactive,
+              renderer: 'always',
+            })
+          })
       }
       removeEmptyGroups()
       restoringRef.current = false

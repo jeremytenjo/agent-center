@@ -24,6 +24,10 @@ import {
 } from './sessionPersistence/sessionPersistence'
 import { readProjects, registerProject, createProject } from './projects/projects'
 import { prepareProjectSettings } from './projects/projectSettings'
+import {
+  readWindowPreferences,
+  writeWindowPreferences,
+} from './windowPreferences/windowPreferences'
 
 const userData = app.getPath('userData')
 app.setName('Agent Center')
@@ -433,6 +437,8 @@ if (hasSingleInstanceLock)
     window = new BrowserWindow({
       width: 1440,
       height: 900,
+      alwaysOnTop: readWindowPreferences({ directory: app.getPath('userData') })
+        .alwaysOnTop,
       ...(process.platform === 'darwin'
         ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 9 } }
         : {}),
@@ -448,7 +454,17 @@ if (hasSingleInstanceLock)
       if (event.sender !== window.webContents) throw new Error('Invalid window')
       const pinned = !window.isAlwaysOnTop()
       window.setAlwaysOnTop(pinned)
-      return window.isAlwaysOnTop()
+      const actual = window.isAlwaysOnTop()
+      try {
+        writeWindowPreferences({
+          directory: app.getPath('userData'),
+          alwaysOnTop: actual,
+        })
+      } catch (error) {
+        window.setAlwaysOnTop(!pinned)
+        throw error
+      }
+      return actual
     })
     ipcMain.handle('window:is-always-on-top', (event) => {
       if (event.sender !== window.webContents) throw new Error('Invalid window')
@@ -601,6 +617,12 @@ if (hasSingleInstanceLock)
             event.preventDefault()
             window.webContents.focus()
             window.webContents.send('preview:focus-address', { id: props.id })
+            return
+          }
+          if (key === 'p' && !input.shift) {
+            event.preventDefault()
+            window.webContents.focus()
+            window.webContents.send('preview:open-file-search-request')
             return
           }
           if (key === 't' && !input.shift) {

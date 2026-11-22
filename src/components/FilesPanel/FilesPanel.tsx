@@ -1,0 +1,83 @@
+import { useState } from 'react'
+import useSWR from 'swr'
+import { ChevronRightIcon, FileIcon, FolderIcon } from 'lucide-react'
+import { Button } from '../ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible'
+import { apiGet } from '../../utils/api'
+
+type Entry = { name: string; path: string; type: 'file' | 'directory' }
+function Directory(props: { path: string }) {
+  const { data, error, mutate } = useSWR<{ entries: Entry[] }>(
+    `/api/project/files?path=${encodeURIComponent(props.path)}`,
+    (path: string) => apiGet<{ entries: Entry[] }>({ path }),
+  )
+  if (error)
+    return (
+      <div className='px-3 py-2 text-xs text-destructive'>
+        Could not load files.{' '}
+        <button type='button' className='underline' onClick={() => void mutate()}>
+          Retry
+        </button>
+      </div>
+    )
+  if (!data)
+    return <div className='px-3 py-2 text-xs text-muted-foreground'>Loading files…</div>
+  if (!data.entries.length)
+    return <div className='px-3 py-2 text-xs text-muted-foreground'>No files</div>
+  return (
+    <div className='flex flex-col'>
+      {data.entries.map((entry) => (
+        <TreeEntry key={entry.path} entry={entry} />
+      ))}
+    </div>
+  )
+}
+function TreeEntry(props: { entry: Entry }) {
+  const [open, setOpen] = useState(false)
+  if (props.entry.type === 'file')
+    return (
+      <Button
+        variant='ghost'
+        size='sm'
+        className='w-full justify-start rounded-none font-normal'
+        title={props.entry.path}
+        onClick={() => {
+          window.dispatchEvent(
+            new CustomEvent('workspace-show-panel', { detail: 'main' }),
+          )
+          window.dispatchEvent(
+            new CustomEvent('workspace-open-file', { detail: props.entry.path }),
+          )
+        }}
+      >
+        <FileIcon /> <span className='truncate'>{props.entry.name}</span>
+      </Button>
+    )
+  return (
+    <Collapsible open={open} onOpenChange={setOpen}>
+      <CollapsibleTrigger asChild>
+        <Button
+          variant='ghost'
+          size='sm'
+          className='group w-full justify-start rounded-none font-normal'
+        >
+          <ChevronRightIcon className={open ? 'rotate-90' : ''} />
+          <FolderIcon />
+          <span className='truncate'>{props.entry.name}</span>
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <div className='ml-4 border-l border-border pl-1'>
+          <Directory path={props.entry.path} />
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
+export function FilesPanel() {
+  return (
+    <div className='h-full overflow-auto py-2'>
+      <Directory path='' />
+    </div>
+  )
+}

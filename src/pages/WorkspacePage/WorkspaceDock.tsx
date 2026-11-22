@@ -13,11 +13,12 @@ import {
   type IDockviewHeaderActionsProps,
 } from 'dockview-react'
 import 'dockview-react/dist/styles/dockview.css'
-import { PinIcon, PlusIcon } from 'lucide-react'
+import { FileIcon, PinIcon, PlusIcon, XIcon } from 'lucide-react'
 
 import { NativePreview } from '../../components/PreviewWorkspace/NativePreview'
+import { FileEdit } from '../../components/FileEdit/FileEdit'
 import { Button } from '../../components/ui/button'
-import { readWorkspaceLayout } from './utils/workspaceLayout'
+import { getPersistablePreviewUrl, readWorkspaceLayout } from './utils/workspaceLayout'
 import { WebsiteToolbar } from './WebsiteToolbar'
 
 type WebsiteParams = {
@@ -66,6 +67,7 @@ function WebsiteTab(props: IDockviewPanelHeaderProps<WebsiteParams>) {
 }
 
 function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
+  const initialUrl = useRef(props.params.url)
   const [visible, setVisible] = useState(props.api.isVisible)
   const [status, setStatus] = useState<'checking' | 'running' | 'unavailable'>(
     props.params.project ? 'checking' : 'running',
@@ -134,7 +136,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
         {window.agentCenterDesktop ? (
           <NativePreview
             id={previewId}
-            url={props.params.url}
+            url={props.params.project ? props.params.url : initialUrl.current}
             visible={visible}
             onMetadata={({ title, favicon }) => {
               if (title?.trim() && title !== 'about:blank' && !props.params.project)
@@ -184,8 +186,59 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   )
 }
 
-const components = { website: WebsitePanel }
-const tabComponents = { websiteTab: WebsiteTab }
+type FileParams = { path: string; dirty?: boolean }
+function closePanel(props: { panel: IDockviewPanel }): void {
+  if (
+    (props.panel.params as FileParams | undefined)?.dirty &&
+    !window.confirm('Discard unsaved changes?')
+  )
+    return
+  props.panel.api.close()
+}
+function FilePanel(props: IDockviewPanelProps<FileParams>) {
+  return (
+    <FileEdit
+      path={props.params.path}
+      onDirtyChange={(dirty) => {
+        if (((props.api.getParameters() as FileParams).dirty ?? false) !== dirty)
+          props.api.updateParameters({ ...props.api.getParameters(), dirty })
+      }}
+    />
+  )
+}
+function FileTab(props: IDockviewPanelHeaderProps<FileParams>) {
+  const [dirty, setDirty] = useState(false)
+  useEffect(() => {
+    setDirty(props.params.dirty === true)
+    const subscription = props.api.onDidParametersChange((params) =>
+      setDirty((params as FileParams).dirty === true),
+    )
+    return () => subscription.dispose()
+  }, [props.api, props.params.dirty])
+  return (
+    <div className='flex h-full items-center gap-1 px-2'>
+      <FileIcon className='size-3.5 text-muted-foreground' />
+      <span className='max-w-48 truncate text-sm' title={props.params.path}>
+        {props.api.title}
+        {dirty ? ' •' : ''}
+      </span>
+      <Button
+        variant='ghost'
+        size='icon-xs'
+        aria-label={`Close ${props.api.title}`}
+        onClick={(event) => {
+          event.stopPropagation()
+          const panel = props.containerApi.getPanel(props.api.id)
+          if (panel) closePanel({ panel })
+        }}
+      >
+        <XIcon />
+      </Button>
+    </div>
+  )
+}
+const components = { website: WebsitePanel, file: FilePanel }
+const tabComponents = { websiteTab: WebsiteTab, fileTab: FileTab }
 const AddWebsiteContext = createContext<(groupId?: string) => void>(() => {})
 
 function AddWebsiteAction(props: IDockviewHeaderActionsProps) {
@@ -208,10 +261,15 @@ export function WorkspaceDock(props: {
   projectName: string
   projectUrl: string
   projectFavicon?: string
+  fileRequest?: { path: string; id: number } | null
+  onFileRequestHandled?: (id: number) => void
 }) {
   const dock = useRef<DockviewApi | null>(null)
   const dockElement = useRef<HTMLDivElement>(null)
   const layoutReady = useRef(false)
+  const request = useRef(props.fileRequest)
+  const handledRequest = useRef<number | null>(null)
+  request.current = props.fileRequest
   const project = useRef({
     name: props.projectName,
     url: props.projectUrl,
@@ -227,6 +285,39 @@ export function WorkspaceDock(props: {
       project: true,
       ...(project.current.favicon ? { favicon: project.current.favicon } : {}),
     })
+  }
+
+  useEffect(() => {
+    openRequestedFile()
+  }, [props.fileRequest])
+
+  const openFile = (path: string): void => {
+    if (!path || !dock.current || !layoutReady.current) return
+    const id = `file:${path}`
+    const existing = dock.current.getPanel(id)
+    if (existing) {
+      existing.api.setActive()
+      return
+    }
+    dock.current.addPanel({
+      id,
+      component: 'file',
+      tabComponent: 'fileTab',
+      title: path.split('/').pop() ?? path,
+      params: { path },
+      renderer: 'always',
+    })
+  }
+  const openRequestedFile = (): void => {
+    if (
+      !layoutReady.current ||
+      !request.current ||
+      handledRequest.current === request.current.id
+    )
+      return
+    handledRequest.current = request.current.id
+    openFile(request.current.path)
+    props.onFileRequestHandled?.(request.current.id)
   }
 
   useEffect(() => {
@@ -289,6 +380,23 @@ export function WorkspaceDock(props: {
   }, [])
 
   useEffect(() => {
+    return window.agentCenterDesktop?.onPreviewState((state) => {
+      if (!state.id.startsWith('workspace-')) return
+      const panel = dock.current?.getPanel(state.id.slice('workspace-'.length))
+      if (!panel || panel.view.contentComponent !== 'website') return
+      const params = (panel.params ?? {}) as WebsiteParams
+      const { url } = getPersistablePreviewUrl({
+        url: state.url,
+        loading: state.loading,
+        project: params.project === true,
+      })
+      if (!url || url === params.url) return
+      panel.api.updateParameters({ ...params, url })
+      save()
+    })
+  }, [])
+
+  useEffect(() => {
     const refresh = () => {
       const panel = dock.current?.activePanel
       if (!panel) return
@@ -297,19 +405,25 @@ export function WorkspaceDock(props: {
       )
     }
     const addWebsite = () => addWebsiteTab()
+    const handleOpenFile = (event: Event) => {
+      const path = (event as CustomEvent<unknown>).detail
+      if (typeof path === 'string') openFile(path)
+    }
     const closeActiveTab = () => {
       const panel = dock.current?.activePanel
       if (!panel) return
       const params = (panel.params ?? {}) as WebsiteParams
       if (params.project || params.pinned) return
-      panel.api.close()
+      closePanel({ panel })
     }
     window.addEventListener('workspace-refresh-focused-preview', refresh)
     window.addEventListener('workspace-add-website', addWebsite)
+    window.addEventListener('workspace-open-file', handleOpenFile)
     window.addEventListener('workspace-close-active-website-tab', closeActiveTab)
     return () => {
       window.removeEventListener('workspace-refresh-focused-preview', refresh)
       window.removeEventListener('workspace-add-website', addWebsite)
+      window.removeEventListener('workspace-open-file', handleOpenFile)
       window.removeEventListener('workspace-close-active-website-tab', closeActiveTab)
     }
   }, [])
@@ -368,6 +482,8 @@ export function WorkspaceDock(props: {
   const tabMenuItems = (props: {
     panel: IDockviewPanel
   }): (BuiltInContextMenuItem | ReactContextMenuItemConfig)[] => {
+    if (props.panel.id.startsWith('file:'))
+      return [{ label: 'Close tab', action: () => closePanel({ panel: props.panel }) }]
     const pinned = ((props.panel.params ?? {}) as WebsiteParams).pinned === true
     return [
       {
@@ -443,6 +559,8 @@ export function WorkspaceDock(props: {
           save()
         })
         layoutReady.current = true
+        openRequestedFile()
+        save()
       } catch {
         // The workspace can close before the saved layout finishes loading.
       }

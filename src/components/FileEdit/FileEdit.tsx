@@ -1,0 +1,206 @@
+import { useEffect, useRef, useState } from 'react'
+import { EditorView, keymap } from '@codemirror/view'
+import { EditorSelection, EditorState } from '@codemirror/state'
+import { basicSetup } from 'codemirror'
+import { forceLinting, lintGutter, lintKeymap, linter } from '@codemirror/lint'
+import { apiGet, apiPost } from '../../utils/api'
+import { fileEditLanguage } from './fileEditLanguage'
+import { fileEditTheme } from './fileEditTheme'
+export function FileEdit(props: {
+  path: string
+  onDirtyChange: (dirty: boolean) => void
+}) {
+  const host = useRef<HTMLDivElement>(null)
+  const view = useRef<EditorView | null>(null)
+  const saved = useRef('')
+  const version = useRef('')
+  const dirtyCallback = useRef(props.onDirtyChange)
+  dirtyCallback.current = props.onDirtyChange
+  const saveRef = useRef<() => void>(() => {})
+  const [dirty, setDirty] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [diagnosticError, setDiagnosticError] = useState('')
+  const savingRef = useRef(false)
+  const saveQueued = useRef(false)
+  useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    void apiGet<{ text: string; version: string }>({
+      path: `/api/project/file?path=${encodeURIComponent(props.path)}`,
+    })
+      .then((result) => {
+        if (cancelled || !host.current) return
+        saved.current = result.text
+        version.current = result.version
+        dirtyCallback.current(false)
+        setError('')
+        view.current = new EditorView({
+          parent: host.current,
+          state: EditorState.create({
+            doc: result.text,
+            extensions: [
+              EditorState.lineSeparator.of(result.text.includes('\r\n') ? '\r\n' : '\n'),
+              basicSetup,
+              fileEditTheme,
+              ...fileEditLanguage({ path: props.path }).extensions,
+              EditorView.lineWrapping,
+              lintGutter(),
+              keymap.of(lintKeymap),
+              linter(
+                async (editor) => {
+                  const text = editor.state.sliceDoc()
+                  try {
+                    const result = await apiPost<{
+                      diagnostics: {
+                        from: number
+                        to: number
+                        severity: 'error' | 'warning'
+                        message: string
+                        source: string
+                      }[]
+                      unavailable: boolean
+                    }>({
+                      path: '/api/project/file-diagnostics',
+                      body: { path: props.path, text },
+                    })
+                    if (!cancelled && editor.state.sliceDoc() === text)
+                      setDiagnosticError(
+                        result.unavailable ? 'Some diagnostics are unavailable.' : '',
+                      )
+                    return result.diagnostics.map((item) => ({
+                      ...item,
+                      from: Math.min(item.from, editor.state.doc.length),
+                      to: Math.min(item.to, editor.state.doc.length),
+                    }))
+                  } catch {
+                    if (!cancelled && editor.state.sliceDoc() === text)
+                      setDiagnosticError('Diagnostics are unavailable.')
+                    return []
+                  }
+                },
+                { delay: 1200 },
+              ),
+              keymap.of([
+                {
+                  key: 'Mod-s',
+                  run: () => {
+                    saveRef.current()
+                    return true
+                  },
+                },
+              ]),
+              EditorView.updateListener.of((update) => {
+                if (!update.docChanged) return
+                const changed = update.state.sliceDoc() !== saved.current
+                setDirty(changed)
+                dirtyCallback.current(changed)
+              }),
+            ],
+          }),
+        })
+      })
+      .catch((failure) => {
+        if (!cancelled)
+          setError(failure instanceof Error ? failure.message : String(failure))
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+      view.current?.destroy()
+      view.current = null
+      dirtyCallback.current(false)
+    }
+  }, [props.path])
+  const save = async (): Promise<void> => {
+    if (!view.current) return
+    if (savingRef.current) {
+      saveQueued.current = true
+      return
+    }
+    const editor = view.current
+    savingRef.current = true
+    const text = view.current.state.sliceDoc()
+    try {
+      const result = await apiPost<{ version: string; text: string }>({
+        path: '/api/project/file',
+        body: { path: props.path, text, version: version.current },
+      })
+      if (view.current !== editor) return
+      saved.current = result.text
+      version.current = result.version
+      if (
+        view.current &&
+        view.current.state.sliceDoc() === text &&
+        text !== result.text
+      ) {
+        const lines = result.text.split(/\r?\n/)
+        const starts: number[] = []
+        let offset = 0
+        lines.forEach((line) => {
+          starts.push(offset)
+          offset += line.length + 1
+        })
+        const position = (value: number): number => {
+          const line = editor.state.doc.lineAt(value)
+          const index = Math.min(line.number - 1, lines.length - 1)
+          return starts[index]! + Math.min(value - line.from, lines[index]!.length)
+        }
+        const selection = EditorSelection.create(
+          editor.state.selection.ranges.map((range) =>
+            EditorSelection.range(position(range.anchor), position(range.head)),
+          ),
+          editor.state.selection.mainIndex,
+        )
+        view.current.dispatch({
+          changes: { from: 0, to: view.current.state.doc.length, insert: result.text },
+          selection,
+        })
+      }
+      const changed = view.current?.state.sliceDoc() !== result.text
+      setDirty(changed)
+      dirtyCallback.current(changed)
+      if (view.current) forceLinting(view.current)
+      setError('')
+    } catch (failure) {
+      if (view.current === editor)
+        setError(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      savingRef.current = false
+      if (saveQueued.current && view.current === editor) {
+        saveQueued.current = false
+        saveRef.current()
+      }
+    }
+  }
+  saveRef.current = () => {
+    void save()
+  }
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (dirty) event.preventDefault()
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+  return (
+    <div className='flex h-full min-h-0 flex-col bg-background'>
+      {loading ? (
+        <p className='p-3 text-sm text-muted-foreground'>Loading file…</p>
+      ) : null}
+      {error ? (
+        <p role='alert' className='px-3 py-2 text-sm text-destructive'>
+          {error}
+        </p>
+      ) : null}
+      {diagnosticError ? (
+        <p role='status' className='px-3 py-2 text-xs text-muted-foreground'>
+          {diagnosticError}
+        </p>
+      ) : null}
+      <div ref={host} className='min-h-0 flex-1 overflow-hidden text-sm' />
+    </div>
+  )
+}

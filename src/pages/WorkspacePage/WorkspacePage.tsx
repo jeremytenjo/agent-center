@@ -1,15 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
 import {
   BotIcon,
   CodeIcon,
   GlobeIcon,
+  FolderIcon,
   ListChecksIcon,
   TerminalIcon,
 } from 'lucide-react'
 
 import { AgentSidebar } from '../AgentCenterPage/AgentCenterPage'
 import { WorkspaceDock } from './WorkspaceDock'
+import { FileSearch } from '../../components/FileSearch/FileSearch'
+import { FilesPanel } from '../../components/FilesPanel/FilesPanel'
 import { SourceControlPanel } from '../../components/SourceControl/SourceControlPanel'
 import { TerminalDock } from '../../components/WorkspaceTerminal/TerminalDock'
 import { WorkspaceNpmScripts } from '../../components/WorkspaceNpmScripts/WorkspaceNpmScripts'
@@ -48,6 +51,11 @@ export function WorkspacePage(props: {
       project.path === data?.workspaces.find((workspace) => workspace.main)?.path,
   )?.favicon
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [fileSearchOpen, setFileSearchOpen] = useState(false)
+  const [fileRequest, setFileRequest] = useState<{ path: string; id: number } | null>(
+    null,
+  )
+  const fileRequestId = useRef(0)
   const [npmScriptsOpen, setNpmScriptsOpen] = useState(false)
   const [savingSettings, setSavingSettings] = useState(false)
   const [settingsError, setSettingsError] = useState('')
@@ -56,6 +64,30 @@ export function WorkspacePage(props: {
   }>('/api/workspace/settings', (path: string) =>
     apiGet<{ agentWorktrees: boolean }>({ path }),
   )
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.repeat ||
+        event.altKey ||
+        event.shiftKey
+      )
+        return
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'p') return
+      event.preventDefault()
+      event.stopPropagation()
+      setFileSearchOpen(true)
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    const unsubscribe = window.agentCenterDesktop?.onOpenFileSearchRequest?.(() =>
+      setFileSearchOpen(true),
+    )
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true)
+      unsubscribe?.()
+    }
+  }, [])
   useEffect(() => {
     const open = () => setNpmScriptsOpen(true)
     const onKeyDown = (event: KeyboardEvent) => {
@@ -90,7 +122,7 @@ export function WorkspacePage(props: {
   const main = (
     <main className='flex h-full min-h-0 min-w-0 flex-col'>
       {settingsOpen ? (
-        <div className='flex flex-col gap-6 p-6'>
+        <div className='flex min-h-0 flex-1 flex-col gap-6 overflow-auto p-6'>
           <div>
             <Button variant='ghost' size='sm' onClick={() => setSettingsOpen(false)}>
               Back to workspace
@@ -144,6 +176,10 @@ export function WorkspacePage(props: {
           projectName={data?.name ?? 'Project preview'}
           projectUrl={props.mainAppUrl}
           projectFavicon={projectFavicon}
+          fileRequest={fileRequest}
+          onFileRequestHandled={(id) =>
+            setFileRequest((current) => (current?.id === id ? null : current))
+          }
         />
       )}
     </main>
@@ -167,6 +203,19 @@ export function WorkspacePage(props: {
             initialWidth: 360,
           },
           {
+            id: 'files',
+            title: (
+              <span className='inline-flex items-center gap-2'>
+                <FolderIcon aria-hidden='true' className='size-4' />
+                Files
+              </span>
+            ),
+            label: 'Files',
+            content: <FilesPanel />,
+            defaultPosition: { referencePanel: 'agents', direction: 'within' },
+            inactive: true,
+          },
+          {
             id: 'main',
             title: (
               <span className='inline-flex items-center gap-1.5'>
@@ -175,6 +224,7 @@ export function WorkspacePage(props: {
               </span>
             ),
             label: 'Browser',
+            scrollable: false,
             content: main,
             defaultPosition: { referencePanel: 'agents', direction: 'right' },
           },
@@ -228,6 +278,17 @@ export function WorkspacePage(props: {
           <WorkspaceNpmScripts runOnSelect onRun={() => setNpmScriptsOpen(false)} />
         </DialogContent>
       </Dialog>
+      <FileSearch
+        open={fileSearchOpen}
+        onOpenChange={setFileSearchOpen}
+        onSelect={(path) => {
+          setSettingsOpen(false)
+          window.dispatchEvent(
+            new CustomEvent('workspace-show-panel', { detail: 'main' }),
+          )
+          setFileRequest({ path, id: ++fileRequestId.current })
+        }}
+      />
     </div>
   )
 }

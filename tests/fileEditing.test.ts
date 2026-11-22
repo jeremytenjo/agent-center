@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { mkdtemp, rm, writeFile, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { readProjectFile } from '../src/core/repositories/projectFiles/projectFiles'
+import {
+  diagnoseProjectFile,
+  formatAndSaveProjectFile,
+} from '../src/server/fileEditing/fileEditing'
+
+test('format on save respects project configuration and protects external changes', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'file-edit-'))
+  try {
+    await writeFile(
+      join(root, '.oxfmtrc.json'),
+      JSON.stringify({ singleQuote: true, semi: false }),
+    )
+    await writeFile(join(root, 'file.ts'), 'const value = 1\n')
+    const initial = await readProjectFile({ root, path: 'file.ts' })
+    const saved = await formatAndSaveProjectFile({
+      root,
+      path: 'file.ts',
+      text: 'const value="text";',
+      version: initial.version,
+    })
+    assert.equal(saved.text, "const value = 'text'\n")
+    assert.equal(await readFile(join(root, 'file.ts'), 'utf8'), saved.text)
+    await writeFile(join(root, 'file.ts'), 'external change')
+    await assert.rejects(
+      formatAndSaveProjectFile({
+        root,
+        path: 'file.ts',
+        text: 'const a=1',
+        version: saved.version,
+      }),
+      /changed on disk/,
+    )
+    assert.equal(await readFile(join(root, 'file.ts'), 'utf8'), 'external change')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('reports TypeScript errors for unsaved editor text', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'file-diag-'))
+  try {
+    await writeFile(
+      join(root, 'tsconfig.json'),
+      JSON.stringify({
+        compilerOptions: { strict: true, noEmit: true },
+        include: ['*.ts'],
+      }),
+    )
+    await writeFile(join(root, 'file.ts'), 'const value: number = 1\n')
+    const result = await diagnoseProjectFile({
+      root,
+      path: 'file.ts',
+      text: "const value: number = 'wrong'\n",
+    })
+    assert.equal(result.unavailable, false)
+    assert.ok(
+      result.diagnostics.some(
+        (item) => item.source === 'TypeScript' && item.message.includes('not assignable'),
+      ),
+    )
+    const lint = await diagnoseProjectFile({
+      root,
+      path: 'file.ts',
+      text: 'const unused = 1\n',
+    })
+    assert.equal(lint.unavailable, false)
+    assert.ok(
+      lint.diagnostics.some(
+        (item) => item.source.startsWith('oxlint') && item.message.includes('unused'),
+      ),
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('format on save supports the requested file types', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'file-formats-'))
+  try {
+    await writeFile(join(root, '.oxfmtrc.json'), JSON.stringify({ semi: false }))
+    const fixtures = [
+      { path: 'x.ts', input: 'const x:number=1;', expected: 'const x: number = 1\n' },
+      { path: 'x.js', input: 'const x=1;', expected: 'const x = 1\n' },
+      {
+        path: 'x.cjs',
+        input: 'module.exports={x:1};',
+        expected: 'module.exports = { x: 1 }\n',
+      },
+      { path: 'x.mjs', input: 'export const x=1;', expected: 'export const x = 1\n' },
+      { path: 'x.toml', input: '[section]\nx=1\n', expected: '[section]\nx = 1\n' },
+      { path: 'x.json', input: '{"x":1}', expected: '{ "x": 1 }\n' },
+      { path: 'x.md', input: '# Title\n\n-   item\n', expected: '# Title\n\n- item\n' },
+      {
+        path: 'x.mdx',
+        input: '# Title\n\n<Thing value={1}/>\n',
+        expected: '# Title\n\n<Thing value={1} />\n',
+      },
+    ]
+    await Promise.all(
+      fixtures.map(async (fixture) => {
+        await writeFile(join(root, fixture.path), fixture.input)
+        const initial = await readProjectFile({ root, path: fixture.path })
+        const saved = await formatAndSaveProjectFile({
+          root,
+          path: fixture.path,
+          text: fixture.input,
+          version: initial.version,
+        })
+        assert.equal(saved.text, fixture.expected, fixture.path)
+        assert.equal(await readFile(join(root, fixture.path), 'utf8'), fixture.expected)
+      }),
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
