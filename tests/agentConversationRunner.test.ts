@@ -63,6 +63,10 @@ process.stdin.on('end', () => {
   console.log(JSON.stringify({ type: 'session', sessionId: 'fake-dsh-session' }))
   console.log(JSON.stringify({ type: 'status', phase: 'turn_start', turn: 1 }))
   console.log(JSON.stringify({ type: 'status', phase: 'step_start', turn: 1, step: 1 }))
+  if (process.env.FAKE_DSH_ACTIVITY === '1') {
+    console.log(JSON.stringify({ type: 'tool_call', callId: 'call-1', tool: 'read', input: { path: 'hello.ts' } }))
+    console.log(JSON.stringify({ type: 'tool_result', callId: 'call-1', result: 'ok' }))
+  }
   if (process.env.FAKE_DSH_HANG === '1') {
     setInterval(() => {}, 1000)
     return
@@ -109,6 +113,10 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
   if (message.method === 'turn/start') {
     record('turn-start', { params: message.params })
     reply({ turn: { id: lastTurn } })
+    if (process.env.FAKE_CODEX_ACTIVITY === '1') {
+      console.log(JSON.stringify({ method: 'item/started', params: { item: { id: 'cmd-1', type: 'commandExecution', command: 'pwd' } } }))
+      console.log(JSON.stringify({ method: 'item/completed', params: { item: { id: 'cmd-1', type: 'commandExecution', status: 'completed', command: 'pwd' } } }))
+    }
     if (process.env.FAKE_CODEX_HANG === '1') return
     console.log(JSON.stringify({ method: 'item/agentMessage/delta', params: { delta: 'Fake ' } }))
     setTimeout(() => {
@@ -1020,6 +1028,83 @@ test('resumes an existing DeepSeek session from its new Git worktree', async () 
   } finally {
     runner.close()
     delete process.env.FAKE_DSH_RECORD
+    await fixture.cleanup()
+  }
+})
+
+test('standalone DeepSeek exposes normalized live tool activity', async () => {
+  const fixture = await createTempRoot()
+  process.env.FAKE_DSH_ACTIVITY = '1'
+  process.env.FAKE_DSH_HANG = '1'
+  const dsh = await writeExecutable({
+    root: fixture.root,
+    name: 'fake-dsh',
+    source: fakeDsh,
+  })
+  const runner = createConversationRunner({ root: fixture.root, dshCommand: dsh })
+  try {
+    const { conversation } = await createConversationFixture({ root: fixture.root })
+    await runner.send({ conversationId: conversation.id, message: 'Read a file' })
+    await waitFor({
+      label: 'tool activity',
+      check: async () =>
+        (await runner.inspect({ conversationId: conversation.id })).activities.length > 0,
+    })
+    const state = await runner.inspect({ conversationId: conversation.id })
+    assert.equal(state.busy, true)
+    assert.equal(state.activities[0].type, 'mcpToolCall')
+    assert.equal(state.activities[0].tool, 'read')
+    assert.equal(state.activities[0].status, 'completed')
+    await runner.stop({ conversationId: conversation.id })
+    await waitFor({
+      label: 'turn to settle',
+      check: async () =>
+        !(await runner.inspect({ conversationId: conversation.id })).busy,
+    })
+  } finally {
+    runner.close()
+    delete process.env.FAKE_DSH_ACTIVITY
+    delete process.env.FAKE_DSH_HANG
+    await fixture.cleanup()
+  }
+})
+
+test('standalone Codex exposes normalized live command activity', async () => {
+  const fixture = await createTempRoot()
+  process.env.FAKE_CODEX_ACTIVITY = '1'
+  process.env.FAKE_CODEX_HANG = '1'
+  const codex = await writeExecutable({
+    root: fixture.root,
+    name: 'fake-codex',
+    source: fakeCodex,
+  })
+  const runner = createConversationRunner({ root: fixture.root, command: codex })
+  try {
+    const { conversation } = await createConversationFixture({
+      root: fixture.root,
+      modelId: 'gpt-6.1-terra',
+      effort: 'medium',
+    })
+    await runner.send({ conversationId: conversation.id, message: 'Show directory' })
+    await waitFor({
+      label: 'command activity',
+      check: async () =>
+        (await runner.inspect({ conversationId: conversation.id })).activities.length > 0,
+    })
+    const state = await runner.inspect({ conversationId: conversation.id })
+    assert.equal(state.activities[0].type, 'commandExecution')
+    assert.equal(state.activities[0].command, 'pwd')
+    assert.equal(state.activities[0].status, 'completed')
+    await runner.stop({ conversationId: conversation.id })
+    await waitFor({
+      label: 'turn to settle',
+      check: async () =>
+        !(await runner.inspect({ conversationId: conversation.id })).busy,
+    })
+  } finally {
+    runner.close()
+    delete process.env.FAKE_CODEX_ACTIVITY
+    delete process.env.FAKE_CODEX_HANG
     await fixture.cleanup()
   }
 })

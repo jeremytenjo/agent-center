@@ -1,3 +1,10 @@
+import {
+  applyProviderEvents,
+  normalizeCodexHistory,
+  providerActivityItems,
+  translateProviderEvent,
+} from '../providerEvents/providerEvents'
+import type { ProviderActivity } from '../../../schemas/providerEvent.schema'
 import { decodeAttachments } from '../attachments/attachments'
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -77,24 +84,12 @@ type Client = {
   stopped?: boolean
 }
 type PendingQuestion = { id: string; questions: unknown[]; createdAt?: string }
-type DshActivity =
-  | { id: string; type: 'reasoning'; summary: string; content: string }
-  | {
-      id: string
-      type: 'mcpToolCall'
-      server: string
-      tool: string
-      arguments?: unknown
-      result?: string
-      error?: string
-      status: 'running' | 'completed' | 'failed'
-    }
 type DshJob = {
   child: ChildProcessWithoutNullStreams
   busy: boolean
   progress: string
   thinking: string
-  activities: DshActivity[]
+  providerActivities: ProviderActivity[]
   sequence: number
   patchDirectory?: string
   questionDirectory?: string
@@ -526,7 +521,7 @@ export function createAgentRunner(props: {
       busy: true,
       progress: 'Starting DeepSeek…',
       thinking: '',
-      activities: [],
+      providerActivities: [],
       sequence: 0,
       patchDirectory: patch.directory,
       questionDirectory,
@@ -619,6 +614,17 @@ export function createAgentRunner(props: {
       } catch {
         return
       }
+      const normalized = translateProviderEvent({
+        provider: 'dsh',
+        input:
+          event.type === 'tool_call' && !event.callId
+            ? { ...event, callId: `anonymous-${++job.sequence}` }
+            : event,
+      }).events
+      job.providerActivities = applyProviderEvents({
+        activities: job.providerActivities,
+        events: normalized,
+      }).activities
       if (event.type === 'session' && typeof event.sessionId === 'string') {
         sessionWrite = sessionWrite
           .then(() =>
@@ -635,31 +641,10 @@ export function createAgentRunner(props: {
       } else if (event.type === 'thinking' && event.text?.trim()) {
         job.thinking = event.text
         job.progress = event.text.slice(-4000)
-        job.activities.push({
-          id: `thinking-${String(++job.sequence)}`,
-          type: 'reasoning',
-          summary: event.text,
-          content: event.text,
-        })
       } else if (event.type === 'text' && event.text?.trim() && !job.thinking) {
         job.progress = event.text.slice(-4000)
-      } else if (event.type === 'tool_call') {
-        job.activities.push({
-          id: `tool-${event.callId ?? String(++job.sequence)}`,
-          type: 'mcpToolCall',
-          server: 'DeepSeek',
-          tool: event.tool ?? 'Tool',
-          arguments: event.input,
-          status: 'running',
-        })
-        if (!job.thinking) job.progress = `Using ${event.tool ?? 'a tool'}…`
-      } else if (event.type === 'tool_result' && event.callId) {
-        const tool = job.activities.find((item) => item.id === `tool-${event.callId}`)
-        if (tool && tool.type === 'mcpToolCall') {
-          tool.status = event.status === 'error' ? 'failed' : 'completed'
-          if (event.result !== undefined) tool.result = event.result
-          if (event.error !== undefined) tool.error = event.error
-        }
+      } else if (event.type === 'tool_call' && !job.thinking) {
+        job.progress = `Using ${event.tool ?? 'a tool'}…`
       } else if (event.type === 'final') {
         const error =
           event.reason?.kind === 'error'
@@ -835,37 +820,25 @@ export function createAgentRunner(props: {
         const method = message.method
         if (method.endsWith('/requestApproval')) {
           const params = message.params ?? {}
-          const kind: PendingApproval['kind'] = method.includes('commandExecution')
-            ? 'command'
-            : method.includes('fileChange')
-              ? 'file'
-              : method.includes('permissions')
-                ? 'permissions'
-                : 'other'
-          const reason =
-            typeof params.reason === 'string' && params.reason.trim()
-              ? params.reason.trim()
-              : undefined
+          const normalizedApproval = translateProviderEvent({
+            provider: 'codex',
+            input: message,
+          }).events.find((item) => item.kind === 'approval')
+          if (normalizedApproval?.kind !== 'approval') return
           client.approvals.push({
-            id: String(message.id),
+            id: normalizedApproval.id,
             requestId: message.id,
             method,
-            kind,
-            title:
-              reason ??
-              (kind === 'command'
-                ? 'Run a command'
-                : kind === 'file'
-                  ? 'Approve file changes'
-                  : 'Approval needed'),
-            ...(typeof params.command === 'string' && params.command
-              ? { command: params.command }
+            kind: normalizedApproval.approvalKind,
+            title: normalizedApproval.title,
+            ...(normalizedApproval.command
+              ? { command: normalizedApproval.command }
               : {}),
-            ...(typeof params.cwd === 'string' && params.cwd ? { cwd: params.cwd } : {}),
+            ...(normalizedApproval.cwd ? { cwd: normalizedApproval.cwd } : {}),
+            ...(normalizedApproval.reason ? { reason: normalizedApproval.reason } : {}),
             ...(params.permissions && typeof params.permissions === 'object'
               ? { permissions: params.permissions as Record<string, unknown> }
               : {}),
-            ...(reason ? { reason } : {}),
           })
           client.busy = true
           return
@@ -874,9 +847,13 @@ export function createAgentRunner(props: {
           `${JSON.stringify({ id: message.id, error: { code: -32601, message: 'This client cannot approve this request.' } })}\n`,
         )
       } else if (message.method === 'item/agentMessage/delta') {
-        client.progress = (client.progress + String(message.params?.delta ?? '')).slice(
-          -30000,
-        )
+        const event = translateProviderEvent({
+          provider: 'codex',
+          input: message,
+        }).events.find((item) => item.kind === 'message')
+        client.progress = (
+          client.progress + (event?.kind === 'message' ? event.text : '')
+        ).slice(-30000)
       } else if (message.method === 'turn/completed') {
         client.busy = false
         client.approvals = []
@@ -1228,7 +1205,10 @@ export function createAgentRunner(props: {
       })
       return {
         run,
-        history: withAgentMessages(history.thread, args.agent.messages),
+        history: withAgentMessages(
+          normalizeCodexHistory({ history: history.thread }).history,
+          args.agent.messages,
+        ),
         progress: client.progress,
         busy: client.busy,
         approval: client.approvals[0] ?? null,
@@ -1321,7 +1301,7 @@ export function createAgentRunner(props: {
       })
       return {
         run,
-        history: history.thread,
+        history: normalizeCodexHistory({ history: history.thread }).history,
         progress: client.progress,
         busy: client.busy,
         approval: client.approvals[0] ?? null,
@@ -1635,7 +1615,9 @@ export function createAgentRunner(props: {
                   : 'errorMessage',
             text: message.text,
           })),
-          ...(job?.busy ? job.activities : []),
+          ...(job?.busy
+            ? providerActivityItems({ activities: job.providerActivities }).items
+            : []),
         ]
         const run: AgentRun = {
           ...syntheticRun(resolved.agent),

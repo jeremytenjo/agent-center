@@ -53,6 +53,7 @@ type ConversationInspection = {
   conversation: AgentConversation
   busy: boolean
   progress: string
+  activities?: ConversationItem[]
   runtimeError: string | null
   ownershipUncertain?: boolean
   question?: ConversationQuestion | null
@@ -168,8 +169,8 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   })
   const groups = useMemo(
     () =>
-      groupConversationItems(
-        (conversation?.messages ?? []).map((message): ConversationItem => ({
+      groupConversationItems([
+        ...(conversation?.messages ?? []).map((message): ConversationItem => ({
           id: message.id,
           type:
             message.role === 'user'
@@ -180,8 +181,9 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
           text: message.text,
           createdAt: message.createdAt,
         })),
-      ),
-    [conversation?.messages],
+        ...(inspection.data?.activities ?? []),
+      ]),
+    [conversation?.messages, inspection.data?.activities],
   )
   const attachmentsFor = useCallback(
     (item: ConversationItem) => {

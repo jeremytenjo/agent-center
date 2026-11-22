@@ -1,4 +1,10 @@
 import {
+  applyProviderEvents,
+  providerActivityItems,
+  translateProviderEvent,
+} from '../providerEvents/providerEvents'
+import type { ProviderActivity } from '../../../schemas/providerEvent.schema'
+import {
   ensureAgentWorktree,
   removeAgentWorktree,
   featureAgentWorktreeBranch,
@@ -53,6 +59,12 @@ type DshEvent = {
   phase?: string
   text?: string
   reason?: { kind?: string; error?: { message?: string } }
+  callId?: string
+  tool?: string
+  input?: unknown
+  status?: string
+  result?: string
+  error?: string
 }
 
 type DshJob = {
@@ -65,6 +77,8 @@ type DshJob = {
   promptDirectory: string
   questionDirectory: string
   featureSnapshot: FeatureTreeSnapshot
+  activities: ProviderActivity[]
+  sequence: number
 }
 
 type PendingApproval = {
@@ -84,6 +98,7 @@ type CodexClient = {
   busy: boolean
   progress: string
   approvals: PendingApproval[]
+  activities: ProviderActivity[]
   stopped?: boolean
   threadId?: string
   call: (method: string, params: unknown) => Promise<any>
@@ -104,6 +119,7 @@ export type ConversationInspection = {
   question: PendingQuestion | null
   model: string
   runtime: AgentModelConfig['runtime'] | null
+  activities: ReturnType<typeof providerActivityItems>['items']
 }
 
 const errorMessage = (error: unknown): string =>
@@ -339,6 +355,8 @@ export function createConversationRunner(props: {
       promptDirectory,
       questionDirectory,
       featureSnapshot,
+      activities: [],
+      sequence: 0,
     }
     dshJobs.set(args.conversation.id, job)
     let stderr = ''
@@ -349,6 +367,23 @@ export function createConversationRunner(props: {
       } catch {
         return
       }
+      const normalized = translateProviderEvent({
+        provider: 'dsh',
+        input:
+          event.type === 'tool_call' && !event.callId
+            ? { ...event, callId: `anonymous-${++job.sequence}` }
+            : event,
+      }).events
+      job.activities = applyProviderEvents({
+        activities: job.activities,
+        events: normalized,
+      }).activities
+      normalized.forEach((item) => {
+        if (item.kind === 'message' && item.text.trim())
+          job.progress = item.text.slice(-4000)
+        if (item.kind === 'reasoning' && item.text.trim())
+          job.progress = item.text.slice(-4000)
+      })
       if (event.type === 'session' && typeof event.sessionId === 'string') {
         void enqueueSettle(() =>
           updateAgentConversationRuntime({
@@ -430,6 +465,7 @@ export function createConversationRunner(props: {
       busy: false,
       progress: '',
       approvals: [],
+      activities: [],
       call: (method, params) =>
         new Promise((resolve, reject) => {
           const id = ++sequence
@@ -489,6 +525,14 @@ export function createConversationRunner(props: {
       } catch {
         return
       }
+      const normalized = translateProviderEvent({
+        provider: 'codex',
+        input: message,
+      }).events
+      client.activities = applyProviderEvents({
+        activities: client.activities,
+        events: normalized,
+      }).activities
       if (message.id !== undefined && !message.method && typeof message.id === 'number') {
         const entry = pending.get(message.id)
         if (!entry) return
@@ -502,38 +546,21 @@ export function createConversationRunner(props: {
       if (message.id !== undefined && message.method) {
         if (message.method.endsWith('/requestApproval')) {
           const params = message.params ?? {}
-          const kind: PendingApproval['kind'] = message.method.includes(
-            'commandExecution',
-          )
-            ? 'command'
-            : message.method.includes('fileChange')
-              ? 'file'
-              : message.method.includes('permissions')
-                ? 'permissions'
-                : 'other'
-          const reason =
-            typeof params.reason === 'string' && params.reason.trim()
-              ? params.reason.trim()
-              : undefined
+          const translatedApproval = normalized.find((item) => item.kind === 'approval')
+          if (translatedApproval?.kind !== 'approval') return
           client.approvals.push({
-            id: String(message.id),
+            id: translatedApproval.id,
             requestId: message.id,
-            kind,
-            title:
-              reason ??
-              (kind === 'command'
-                ? 'Run a command'
-                : kind === 'file'
-                  ? 'Approve file changes'
-                  : 'Approval needed'),
-            ...(typeof params.command === 'string' && params.command
-              ? { command: params.command }
+            kind: translatedApproval.approvalKind,
+            title: translatedApproval.title,
+            ...(translatedApproval.command
+              ? { command: translatedApproval.command }
               : {}),
-            ...(typeof params.cwd === 'string' && params.cwd ? { cwd: params.cwd } : {}),
+            ...(translatedApproval.cwd ? { cwd: translatedApproval.cwd } : {}),
+            ...(translatedApproval.reason ? { reason: translatedApproval.reason } : {}),
             ...(params.permissions && typeof params.permissions === 'object'
               ? { permissions: params.permissions as Record<string, unknown> }
               : {}),
-            ...(reason ? { reason } : {}),
           })
           return
         }
@@ -543,9 +570,10 @@ export function createConversationRunner(props: {
         return
       }
       if (message.method === 'item/agentMessage/delta') {
-        client.progress = (client.progress + String(message.params?.delta ?? '')).slice(
-          -30_000,
-        )
+        const event = normalized.find((item) => item.kind === 'message')
+        client.progress = (
+          client.progress + (event?.kind === 'message' ? event.text : '')
+        ).slice(-30_000)
         return
       }
       if (message.method === 'turn/completed') {
@@ -676,6 +704,7 @@ export function createConversationRunner(props: {
       }
       client.busy = true
       client.progress = ''
+      client.activities = []
       client.stopped = false
       await client.call('turn/start', {
         threadId: client.threadId,
@@ -768,7 +797,7 @@ export function createConversationRunner(props: {
       const job = dshJobs.get(args.conversationId)
       const client = codexClients.get(args.conversationId)
       const busy = Boolean(job?.busy || client?.busy)
-      const progress = job?.progress ?? client?.progress ?? ''
+      const progress = job?.busy ? job.progress : client?.busy ? client.progress : ''
       let runtimeError: string | null = null
       let runtime: AgentModelConfig['runtime'] | null = null
       try {
@@ -798,6 +827,9 @@ export function createConversationRunner(props: {
         question: await readQuestion({ directory: job?.questionDirectory }),
         model: conversation.modelId,
         runtime,
+        activities: providerActivityItems({
+          activities: job?.busy ? job.activities : client?.busy ? client.activities : [],
+        }).items,
       }
     },
 
