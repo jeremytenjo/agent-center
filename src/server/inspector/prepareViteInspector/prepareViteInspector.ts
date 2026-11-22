@@ -42,6 +42,7 @@ export function prepareViteInspector(props: {
   editorPath: string
   script?: string | null
   custom?: boolean
+  hotKeys?: string[] | false
 }): { env: Record<string, string>; args?: string[]; warning?: string } {
   const environment: Record<string, string> = {
     AGENT_CENTER_INSPECTOR_URL: props.agentCenterUrl,
@@ -109,7 +110,7 @@ export default {
     codeInspectorPlugin({
       bundler: 'vite',
       showSwitch: false,
-      hotKeys: ['altKey', 'shiftKey'],
+      hotKeys: ${JSON.stringify(props.hotKeys ?? ['altKey', 'shiftKey'])},
     }),
     ...(base.plugins ?? []),
   ],

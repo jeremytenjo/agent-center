@@ -109,7 +109,7 @@ function devServerLabel(dev: WorkspaceDevServer | null): string {
   if (dev.status === 'starting') return 'Starting…'
   if (dev.status === 'running') return `Running on :${dev.port}`
   if (dev.status === 'stopped') return 'Stopped'
-  return dev.message ?? 'Failed to start'
+  return 'Failed to start'
 }
 
 export function DesktopTitleBar() {
@@ -223,6 +223,7 @@ export function DesktopTitleBar() {
                         ? 'text-destructive'
                         : 'text-muted-foreground',
                     )}
+                    title={workspace.dev?.message ?? undefined}
                   >
                     {workspace.main ? 'Project checkout' : devServerLabel(workspace.dev)}
                   </span>

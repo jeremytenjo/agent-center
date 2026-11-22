@@ -5,25 +5,39 @@ import {
 } from '../detectPreviewFramework/detectPreviewFramework'
 import { prepareMetroInspector } from '../prepareMetroInspector/prepareMetroInspector'
 import { prepareViteInspector } from '../prepareViteInspector/prepareViteInspector'
+import { readKeyboardShortcuts } from '../../../core/repositories/keyboardShortcuts/keyboardShortcuts'
+import {
+  codeInspectorHotKeys,
+  resolveKeyboardShortcuts,
+} from '../../../lib/keyboardShortcuts/keyboardShortcuts'
 
 /**
  * Prepare the environment for the preview process. Only adapters that can be
  * injected from outside the project are wired here; every framework is still
  * detected so unsupported ones can be reported clearly.
  */
-export function preparePreviewInspector(props: {
+export async function preparePreviewInspector(props: {
   root: string
   agentCenterUrl: string
   script?: string | null
   custom?: boolean
-}): {
+  settingsRoot?: string
+}): Promise<{
   framework: PreviewFramework
   env: Record<string, string>
   args?: string[]
   warning?: string
-} {
+}> {
   const { framework } = detectPreviewFramework({ root: props.root })
   const { path } = createEditorHelper()
+  const { shortcuts } = await readKeyboardShortcuts({
+    root: props.settingsRoot ?? props.root,
+  })
+  const bindings = resolveKeyboardShortcuts({ overrides: shortcuts })
+  const hotKeys = codeInspectorHotKeys({
+    binding: bindings['code-inspector'],
+    mac: process.platform === 'darwin',
+  })
   const base = {
     AGENT_CENTER_INSPECTOR_URL: props.agentCenterUrl,
     CODE_EDITOR: path,
@@ -33,6 +47,7 @@ export function preparePreviewInspector(props: {
       root: props.root,
       agentCenterUrl: props.agentCenterUrl,
       editorPath: path,
+      hotKeys,
     })
     return {
       framework,
@@ -47,6 +62,7 @@ export function preparePreviewInspector(props: {
       editorPath: path,
       script: props.script,
       custom: props.custom,
+      hotKeys,
     })
     return {
       framework,

@@ -47,15 +47,25 @@ export function WorkspacePage(props: {
   const previewUrl = activeWorkspace?.main
     ? (workspaces?.baseUrl ?? props.mainAppUrl)
     : (dev?.url ?? '')
-  const previewStarting = Boolean(activeWorkspace && !activeWorkspace.main) && !dev
-  const previewMessage = dev?.message ?? undefined
+  const [devError, setDevError] = useState<string | null>(null)
+  const previewStarting =
+    Boolean(activeWorkspace && !activeWorkspace.main) && !dev && !devError
+  const previewMessage = dev?.message ?? devError ?? undefined
   const startRequested = useRef<string | null>(null)
   useEffect(() => {
     if (!activeWorkspace || activeWorkspace.main) return
     if (dev && dev.status !== 'stopped') return
     if (startRequested.current === activeWorkspace.id) return
     startRequested.current = activeWorkspace.id
-    void startWorkspaceDevServer(activeWorkspace.id).catch(() => undefined)
+    let disposed = false
+    setDevError(null)
+    void startWorkspaceDevServer(activeWorkspace.id).catch((error: unknown) => {
+      if (disposed) return
+      setDevError(error instanceof Error ? error.message : String(error))
+    })
+    return () => {
+      disposed = true
+    }
   }, [activeWorkspace, dev])
   const { data: projects } = useSWR(
     'desktop:projects',

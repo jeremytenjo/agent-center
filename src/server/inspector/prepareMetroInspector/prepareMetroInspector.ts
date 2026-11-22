@@ -67,6 +67,7 @@ export function prepareMetroInspector(props: {
   root: string
   agentCenterUrl: string
   editorPath: string
+  hotKeys?: string[] | false
 }): { env: Record<string, string>; warning?: string } {
   const environment: Record<string, string> = {
     AGENT_CENTER_INSPECTOR_URL: props.agentCenterUrl,
@@ -97,7 +98,7 @@ export function prepareMetroInspector(props: {
   )
   mkdirSync(directory, { recursive: true })
   const configPath = join(directory, 'metro.config.mjs')
-  const adapter = import.meta.resolve('@jeremytenjo/code-inspector-metro')
+  const adapter = new URL('../metro/index.mjs', import.meta.url).href
   const projectRequire = join(props.root, 'package.json')
   writeFileSync(
     configPath,
@@ -123,7 +124,7 @@ export default withCodeInspectorMetro(config, {
   projectRoot,
   injectTo: ${JSON.stringify(layout)},
   showSwitch: false,
-  hotKeys: ['altKey', 'shiftKey'],
+  hotKeys: ${JSON.stringify(props.hotKeys ?? ['altKey', 'shiftKey'])},
 })
 `,
   )

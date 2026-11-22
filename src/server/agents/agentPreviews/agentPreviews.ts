@@ -151,11 +151,12 @@ export function createAgentPreviews() {
           throw new Error('The environment file must be inside the project.')
         fileEnvironment = parseEnv(await readFile(environmentFile, 'utf8'))
       }
-      const inspector = preparePreviewInspector({
+      const inspector = await preparePreviewInspector({
         root: props.root,
         agentCenterUrl: process.env.AGENT_CENTER_URL ?? '',
         script,
         custom: Boolean(previewConfig),
+        settingsRoot: props.projectRoot ?? props.root,
       })
       if (inspector.warning) console.warn(`[agent-center] ${inspector.warning}`)
       const child = spawn(command, inspector.args ? [...args, ...inspector.args] : args, {

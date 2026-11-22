@@ -7,6 +7,7 @@ export const keyboardShortcutActionIds = [
   'project-home',
   'open-settings',
   'refresh',
+  'code-inspector',
 ] as const
 
 export type KeyboardShortcutActionId = (typeof keyboardShortcutActionIds)[number]

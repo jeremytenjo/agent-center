@@ -51,6 +51,13 @@ export const KEYBOARD_SHORTCUT_ACTIONS: KeyboardShortcutAction[] = [
     description: 'Refresh the data shown on the current page.',
     defaultBinding: 'mod+shift+r',
   },
+  {
+    id: 'code-inspector',
+    label: 'Inspect element',
+    description:
+      'Hold while clicking an element in the preview to open its source in a file tab.',
+    defaultBinding: 'mod+shift',
+  },
 ]
 
 export const DEFAULT_KEYBOARD_SHORTCUTS = {
@@ -60,6 +67,7 @@ export const DEFAULT_KEYBOARD_SHORTCUTS = {
   'project-home': 'mod+shift+h',
   'open-settings': 'mod+,',
   refresh: 'mod+shift+r',
+  'code-inspector': 'mod+shift',
 } satisfies Record<KeyboardShortcutActionId, string>
 
 const namedKeyCodes: Record<string, string> = {
@@ -136,9 +144,8 @@ export function bindingFromKeyboardEvent(props: {
     'code' | 'key' | 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey'
   >
   requireModifier?: boolean
+  modifiersOnly?: boolean
 }): string | null {
-  const key = keyFromCode(props.event.code)
-  if (!key) return null
   const modifiers: string[] = []
   if (props.event.metaKey || props.event.ctrlKey) modifiers.push('mod')
   if (props.event.altKey) modifiers.push('alt')
@@ -146,13 +153,41 @@ export function bindingFromKeyboardEvent(props: {
   const hasPrimaryModifier =
     props.event.metaKey || props.event.ctrlKey || props.event.altKey
   if (props.requireModifier !== false && !hasPrimaryModifier) return null
+  if (props.modifiersOnly) return modifiers.length ? modifiers.join('+') : null
+  const key = keyFromCode(props.event.code)
+  if (!key) return null
   return [...modifiers, key].join('+')
+}
+
+const modifierNames = new Set(['mod', 'alt', 'shift', 'ctrl', 'meta'])
+
+export function isModifierOnlyBinding(binding: string): boolean {
+  if (!binding) return false
+  return binding.split('+').every((part) => modifierNames.has(part))
 }
 
 export function formatShortcut(props: { binding: string; mac?: boolean }): string {
   if (!props.binding) return 'Unassigned'
   const mac = props.mac ?? isMacPlatform()
   const parts = props.binding.split('+')
+  if (parts.every((part) => modifierNames.has(part))) {
+    if (mac) {
+      return [
+        parts.includes('alt') ? '⌥' : '',
+        parts.includes('shift') ? '⇧' : '',
+        parts.includes('mod') || parts.includes('meta') ? '⌘' : '',
+        parts.includes('ctrl') ? '⌃' : '',
+      ].join('')
+    }
+    return [
+      parts.includes('mod') || parts.includes('ctrl') ? 'Ctrl' : '',
+      parts.includes('alt') ? 'Alt' : '',
+      parts.includes('shift') ? 'Shift' : '',
+      parts.includes('meta') ? 'Meta' : '',
+    ]
+      .filter(Boolean)
+      .join('+')
+  }
   const key = parts.pop() ?? props.binding
   const keyLabel = keyLabels[key] ?? key.toUpperCase()
   if (mac) {
@@ -169,6 +204,38 @@ export function formatShortcut(props: { binding: string; mac?: boolean }): strin
     parts.includes('shift') ? 'Shift' : '',
   ].filter(Boolean)
   return [...modifiers, keyLabel].join('+')
+}
+
+/** A binding's parts, rendered as individual keycaps. */
+export function shortcutKeycaps(props: { binding: string; mac?: boolean }): string[] {
+  if (!props.binding) return []
+  const mac = props.mac ?? isMacPlatform()
+  return props.binding.split('+').map((part) => {
+    if (part === 'mod') return mac ? '⌘' : 'Ctrl'
+    if (part === 'meta') return mac ? '⌘' : 'Meta'
+    if (part === 'ctrl') return mac ? '⌃' : 'Ctrl'
+    if (part === 'alt') return mac ? '⌥' : 'Alt'
+    if (part === 'shift') return mac ? '⇧' : 'Shift'
+    return keyLabels[part] ?? part.toUpperCase()
+  })
+}
+
+/** Convert the inspector binding to the modifier list its preview plugin uses. */
+export function codeInspectorHotKeys(props: {
+  binding?: string | null
+  mac?: boolean
+}): Array<'ctrlKey' | 'altKey' | 'metaKey' | 'shiftKey'> | false {
+  const binding = props.binding?.trim() || 'mod+shift'
+  const mac = props.mac ?? isMacPlatform()
+  const hotKeys = new Set<'ctrlKey' | 'altKey' | 'metaKey' | 'shiftKey'>()
+  for (const part of binding.split('+')) {
+    if (part === 'mod') hotKeys.add(mac ? 'metaKey' : 'ctrlKey')
+    else if (part === 'meta') hotKeys.add('metaKey')
+    else if (part === 'ctrl') hotKeys.add('ctrlKey')
+    else if (part === 'alt') hotKeys.add('altKey')
+    else if (part === 'shift') hotKeys.add('shiftKey')
+  }
+  return hotKeys.size ? [...hotKeys] : false
 }
 
 export function resolveKeyboardShortcuts(props: {

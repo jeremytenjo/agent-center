@@ -75,6 +75,45 @@ test('a worktree dev server boots on its own port and stops on request', async (
   }
 })
 
+test('a script that rejects --port still boots on the allocated port', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'agent-center-dev-server-'))
+  await writeFile(
+    join(root, 'package.json'),
+    JSON.stringify({ scripts: { dev: 'node dev.js' } }),
+  )
+  await writeFile(
+    join(root, 'dev.js'),
+    [
+      "const http = require('node:http')",
+      "if (process.argv.includes('--port')) { console.error('Unknown option: --port'); process.exit(1) }",
+      'const port = Number(process.env.PORT)',
+      "http.createServer((_, response) => response.end('ok')).listen(port, '127.0.0.1', () => {",
+      '  console.log(`Local: http://localhost:${port}/`)',
+      '})',
+    ].join('\n'),
+  )
+  const devServers = createDevServers({ root, basePort: 39_300 })
+  try {
+    const started = await devServers.start({
+      workspaceId: 'worktree-picky',
+      root,
+      name: 'feature/picky',
+    })
+    assert.equal(started.status, 'starting')
+    await waitFor({
+      check: () => devServers.get('worktree-picky')?.status === 'running',
+      label: 'the retried dev server to answer',
+    })
+    const running = devServers.get('worktree-picky')
+    assert.ok(running)
+    assert.equal(running.port, started.port)
+    assert.match(running.log, /Retrying without --port/)
+  } finally {
+    devServers.close()
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 test('a workspace without a dev script reports why it cannot boot', async () => {
   const root = await project({ dev: false })
   const devServers = createDevServers({ root, basePort: 39_200 })
