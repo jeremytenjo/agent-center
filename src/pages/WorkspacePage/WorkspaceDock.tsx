@@ -3,13 +3,16 @@ import {
   DockviewDefaultTab,
   DockviewReact,
   themeDark,
+  type BuiltInContextMenuItem,
+  type ReactContextMenuItemConfig,
   type DockviewApi,
   type DockviewReadyEvent,
+  type IDockviewPanel,
   type IDockviewPanelHeaderProps,
   type IDockviewPanelProps,
 } from 'dockview-react'
 import 'dockview-react/dist/styles/dockview.css'
-import { PlusIcon } from 'lucide-react'
+import { PinIcon, PlusIcon } from 'lucide-react'
 
 import { NativePreview } from '../../components/PreviewWorkspace/NativePreview'
 import { Button } from '../../components/ui/button'
@@ -17,10 +20,11 @@ import { Input } from '../../components/ui/input'
 import { readWorkspaceLayout } from './utils/workspaceLayout'
 import { websiteAddress } from './utils/websiteAddress'
 
-type WebsiteParams = { url: string; project?: boolean; favicon?: string }
+type WebsiteParams = { url: string; project?: boolean; favicon?: string; pinned?: boolean }
 type DockviewLayout = Parameters<DockviewApi['fromJSON']>[0]
 
 function WebsiteTab(props: IDockviewPanelHeaderProps<WebsiteParams>) {
+  const pinned = props.params.pinned === true
   const [favicon, setFavicon] = useState(props.params.favicon)
   useEffect(() => {
     setFavicon(props.params.favicon)
@@ -30,12 +34,18 @@ function WebsiteTab(props: IDockviewPanelHeaderProps<WebsiteParams>) {
     return () => subscription.dispose()
   }, [props.api, props.params.favicon])
   return (
-    <div className='flex h-full items-center'>
+    <div className='flex h-full max-w-72 items-center gap-2 [&_.dv-default-tab]:min-w-0 [&_.dv-default-tab-action]:shrink-0 [&_.dv-default-tab-content]:min-w-0 [&_.dv-default-tab-content]:truncate'>
+      {pinned ? (
+        <PinIcon
+          aria-label='Pinned'
+          className='ml-3 size-3 shrink-0 text-muted-foreground'
+        />
+      ) : null}
       {favicon ? (
         <img
           src={favicon}
           alt=''
-          className='ml-3 size-4 shrink-0'
+          className={pinned ? 'size-4 shrink-0' : 'ml-3 size-4 shrink-0'}
           onError={() => setFavicon(undefined)}
         />
       ) : null}
@@ -44,7 +54,7 @@ function WebsiteTab(props: IDockviewPanelHeaderProps<WebsiteParams>) {
         containerApi={props.containerApi}
         params={props.params}
         tabLocation={props.tabLocation}
-        hideClose={props.params.project === true}
+        hideClose={props.params.project === true || pinned}
       />
     </div>
   )
@@ -275,6 +285,33 @@ export function WorkspaceDock(props: { projectName: string; projectUrl: string }
     ).catch(() => undefined)
   }
 
+  const togglePin = (props: { panel: IDockviewPanel }): void => {
+    const pinned = (props.panel.api.getParameters() as WebsiteParams).pinned === true
+    props.panel.api.updateParameters({
+      ...props.panel.api.getParameters(),
+      pinned: pinned ? undefined : true,
+    })
+    save()
+  }
+
+  const tabMenuItems = (props: {
+    panel: IDockviewPanel
+  }): (BuiltInContextMenuItem | ReactContextMenuItemConfig)[] => {
+    const pinned = (props.panel.api.getParameters() as WebsiteParams).pinned === true
+    return [
+      {
+        label: pinned ? 'Unpin tab' : 'Pin tab',
+        action: () => togglePin({ panel: props.panel }),
+      },
+      'separator',
+      {
+        label: 'Close tab',
+        action: () => props.panel.api.close(),
+        disabled: props.panel.id === 'project' || pinned,
+      },
+    ]
+  }
+
   const add = (): void => {
     try {
       const { url } = websiteAddress({ value: address })
@@ -394,6 +431,7 @@ export function WorkspaceDock(props: { projectName: string; projectUrl: string }
             components={components}
             tabComponents={tabComponents}
             rightHeaderActionsComponent={AddWebsiteAction}
+            getTabContextMenuItems={(params) => tabMenuItems({ panel: params.panel })}
             onReady={ready}
           />
         </AddWebsiteContext.Provider>

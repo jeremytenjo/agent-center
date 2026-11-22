@@ -410,6 +410,7 @@ if (hasSingleInstanceLock)
 app.on('before-quit', () => {
   isQuitting = true
 })
+process.on('SIGTERM', () => app.quit())
 app.on('activate', () => {
   if (window && !window.isDestroyed()) {
     window.show()

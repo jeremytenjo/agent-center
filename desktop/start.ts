@@ -1,4 +1,4 @@
-import { build } from 'esbuild'
+import { context } from 'esbuild'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 const require = createRequire(import.meta.url)
@@ -9,16 +9,6 @@ import path from 'node:path'
 const electron = require('electron')
 const env = { ...process.env }
 delete env.ELECTRON_RUN_AS_NODE
-
-await build({
-  entryPoints: ['desktop/main.ts', 'desktop/preload.ts'],
-  outdir: 'desktop/.build',
-  outExtension: { '.js': '.cjs' },
-  bundle: true,
-  platform: 'node',
-  format: 'cjs',
-  external: ['electron'],
-})
 
 let executable: string = electron
 if (process.platform === 'darwin') {
@@ -58,11 +48,56 @@ if (process.platform === 'darwin') {
   }
   executable = path.join(bundle, 'Contents', 'MacOS', 'Electron')
 }
-const child = spawn(executable, ['.', ...process.argv.slice(2)], {
-  cwd: path.resolve(__dirname, '..'),
-  stdio: 'inherit',
-  env,
+let child: ReturnType<typeof spawn> | undefined
+let restarting = false
+let stopping = false
+let restartQueue = Promise.resolve()
+
+const watcher = await context({
+  entryPoints: ['desktop/main.ts', 'desktop/preload.ts'],
+  outdir: 'desktop/.build',
+  outExtension: { '.js': '.cjs' },
+  bundle: true,
+  platform: 'node',
+  format: 'cjs',
+  external: ['electron'],
+  plugins: [
+    {
+      name: 'restart-electron',
+      setup(build) {
+        build.onEnd((result) => {
+          if (result.errors.length || stopping) return
+          restartQueue = restartQueue.then(async () => {
+            if (stopping) return
+            if (child && child.exitCode === null && child.signalCode === null) {
+              restarting = true
+              const previous = child
+              const exited = new Promise<void>((resolve) =>
+                previous.once('exit', () => resolve()),
+              )
+              previous.kill('SIGTERM')
+              await exited
+              restarting = false
+            }
+            if (stopping) return
+            child = spawn(executable, ['.', ...process.argv.slice(2)], {
+              cwd: path.resolve(__dirname, '..'),
+              stdio: 'inherit',
+              env,
+            })
+            child.once('exit', (code) => {
+              if (restarting || stopping) return
+              stopping = true
+              process.exitCode = code ?? 1
+              void watcher.dispose()
+            })
+          })
+          return restartQueue
+        })
+      },
+    },
+  ],
 })
-child.on('exit', (code) => {
-  process.exitCode = code ?? 1
-})
+process.on('SIGINT', () => child?.kill('SIGTERM'))
+process.on('SIGTERM', () => child?.kill('SIGTERM'))
+await watcher.watch()
