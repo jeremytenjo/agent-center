@@ -29,6 +29,7 @@ declare global {
       onPreviewState: (callback: (state: PreviewState) => void) => () => void
       onPreviewFindRequest: (callback: (request: { id: string }) => void) => () => void
       onPreviewFocusAddress: (callback: (request: { id: string }) => void) => () => void
+      onPreviewNewTabRequest: (callback: (request: { id: string }) => void) => () => void
       navigatePreview: (id: string, url: string) => Promise<void>
       backPreview: (id: string) => void
       forwardPreview: (id: string) => void

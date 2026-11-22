@@ -575,6 +575,12 @@ if (hasSingleInstanceLock)
             window.webContents.send('preview:focus-address', { id: props.id })
             return
           }
+          if (key === 't' && !input.shift) {
+            event.preventDefault()
+            window.webContents.focus()
+            window.webContents.send('preview:new-tab-request', { id: props.id })
+            return
+          }
           if (key === '=' || key === '+' || key === 'add') {
             event.preventDefault()
             changePreviewZoom(view!.webContents, 'in')

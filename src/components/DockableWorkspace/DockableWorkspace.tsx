@@ -219,6 +219,15 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
     [removeEmptyGroups, schedule],
   )
   useEffect(() => {
+    const bridge = window.agentCenterDesktop
+    if (!bridge?.onPreviewNewTabRequest) return
+    return bridge.onPreviewNewTabRequest(() => {
+      if (apiRef.current?.activePanel?.id !== 'main') return
+      window.dispatchEvent(new Event('workspace-add-website'))
+    })
+  }, [])
+
+  useEffect(() => {
     const show = (event: Event) => {
       const detail = (event as CustomEvent<string>).detail
       if (typeof detail !== 'string') return
@@ -244,7 +253,17 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
       if (apiRef.current?.activePanel?.id === 'main')
         window.dispatchEvent(new Event('workspace-refresh-focused-preview'))
     }
+    const newTab = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.repeat) return
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
+      if (event.key.toLowerCase() !== 't') return
+      if (apiRef.current?.activePanel?.id !== 'main') return
+      event.preventDefault()
+      event.stopPropagation()
+      window.dispatchEvent(new Event('workspace-add-website'))
+    }
     window.addEventListener('keydown', refresh, true)
+    window.addEventListener('keydown', newTab, true)
     const startDrag = (event: DragEvent) => {
       if (!workspaceRef.current?.contains(event.target as Node)) return
       document.body.setAttribute('data-workspace-dragging', '')
@@ -271,6 +290,7 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
     if (element) observer?.observe(element)
     return () => {
       window.removeEventListener('keydown', refresh, true)
+      window.removeEventListener('keydown', newTab, true)
       document.removeEventListener('dragstart', startDrag, true)
       document.removeEventListener('dragend', endDrag, true)
       document.removeEventListener('drop', endDrag, true)
