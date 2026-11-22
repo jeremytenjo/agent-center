@@ -6,6 +6,7 @@ export const fileEditTheme = [
   EditorView.theme({
     '&': {
       height: '100%',
+      fontSize: '14px',
       color: 'var(--foreground)',
       backgroundColor: 'var(--background)',
     },

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { createServer } from 'vite'
+import { agentCenterApiPlugin } from '../src/server/agentCenterApi'
 import { mkdtemp, rm, writeFile, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -117,6 +119,51 @@ test('format on save supports the requested file types', async () => {
       }),
     )
   } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('editor save API returns and writes formatted text and preserves files on format failure', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'editor-save-api-'))
+  await writeFile(
+    join(root, '.oxfmtrc.json'),
+    JSON.stringify({ singleQuote: true, semi: false }),
+  )
+  await writeFile(join(root, 'file.ts'), 'const value = 1\n')
+  const server = await createServer({
+    configFile: false,
+    root,
+    plugins: [agentCenterApiPlugin({ root })],
+    server: { host: '127.0.0.1', port: 0 },
+  })
+  try {
+    await server.listen()
+    const address = server.httpServer!.address()
+    assert.ok(address && typeof address !== 'string')
+    const endpoint = `http://127.0.0.1:${address.port}/api/project/file`
+    const initial = await readProjectFile({ root, path: 'file.ts' })
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        path: 'file.ts',
+        text: 'const value="hello";',
+        version: initial.version,
+      }),
+    })
+    assert.equal(response.status, 200)
+    const saved = (await response.json()) as { text: string; version: string }
+    assert.equal(saved.text, "const value = 'hello'\n")
+    assert.equal(await readFile(join(root, 'file.ts'), 'utf8'), saved.text)
+    const invalid = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: 'file.ts', text: 'const =', version: saved.version }),
+    })
+    assert.equal(invalid.ok, false)
+    assert.equal(await readFile(join(root, 'file.ts'), 'utf8'), saved.text)
+  } finally {
+    await server.close()
     await rm(root, { recursive: true, force: true })
   }
 })
