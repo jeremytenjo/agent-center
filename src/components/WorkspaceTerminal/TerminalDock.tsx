@@ -96,8 +96,23 @@ export function TerminalDock() {
 
   useEffect(() => {
     const addTerminal = () => add()
+    const closeActiveTerminal = () => {
+      const panel = dock.current?.activePanel
+      if (!panel) return
+      window.dispatchEvent(
+        new CustomEvent('workspace-terminal-close', { detail: panel.id }),
+      )
+      panel.api.close()
+    }
     window.addEventListener('workspace-add-terminal', addTerminal)
-    return () => window.removeEventListener('workspace-add-terminal', addTerminal)
+    window.addEventListener('workspace-close-active-terminal-tab', closeActiveTerminal)
+    return () => {
+      window.removeEventListener('workspace-add-terminal', addTerminal)
+      window.removeEventListener(
+        'workspace-close-active-terminal-tab',
+        closeActiveTerminal,
+      )
+    }
   }, [])
   const runScript = useCallback(
     (props: { title: string; command: string; script?: string }) => {

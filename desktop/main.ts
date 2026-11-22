@@ -427,6 +427,44 @@ async function showTrayMenu() {
   tray.popUpContextMenu(Menu.buildFromTemplate(items))
 }
 
+function installApplicationMenu(): void {
+  const isMac = process.platform === 'darwin'
+  const template: Electron.MenuItemConstructorOptions[] = [
+    ...(isMac ? [{ role: 'appMenu' as const }] : []),
+    {
+      label: 'File',
+      submenu: [
+        {
+          label: 'Close Tab',
+          accelerator: 'CmdOrCtrl+W',
+          click: () => {
+            if (window && !window.isDestroyed())
+              window.webContents.send('app:close-active-tab')
+          },
+        },
+        { type: 'separator' },
+        { role: 'quit' },
+      ],
+    },
+    { role: 'editMenu' },
+    { role: 'viewMenu' },
+    {
+      label: 'Window',
+      submenu: [
+        { role: 'minimize' },
+        ...(isMac
+          ? [
+              { role: 'zoom' as const },
+              { type: 'separator' as const },
+              { role: 'front' as const },
+            ]
+          : []),
+      ],
+    },
+  ]
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+}
+
 if (hasSingleInstanceLock)
   app.whenReady().then(async () => {
     const webSession = session.defaultSession
@@ -450,6 +488,7 @@ if (hasSingleInstanceLock)
         backgroundThrottling: false,
       },
     })
+    installApplicationMenu()
     window.webContents.on('context-menu', (_event, params) => {
       const template: Electron.MenuItemConstructorOptions[] = []
       if (params.isEditable) {

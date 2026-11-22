@@ -91,6 +91,17 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
   const configRef = useRef(props)
   configRef.current = props
   useDockviewTabNavigation({ api: apiRef, container: workspaceRef })
+  const closeRequestAt = useRef(0)
+  const closeActiveTab = useCallback(() => {
+    const now = Date.now()
+    if (now - closeRequestAt.current < 80) return
+    closeRequestAt.current = now
+    const active = apiRef.current?.activePanel?.id
+    if (active === 'main')
+      window.dispatchEvent(new Event('workspace-close-active-website-tab'))
+    else if (active === 'terminal')
+      window.dispatchEvent(new Event('workspace-close-active-terminal-tab'))
+  }, [])
   const panels = Object.fromEntries(
     props.panels.map((panel) => {
       return [panel.id, panel]
@@ -237,23 +248,25 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
   )
   useEffect(() => {
     const bridge = window.agentCenterDesktop
-    if (!bridge?.onPreviewNewTabRequest) return
-    const unsubscribeNewTab = bridge.onPreviewNewTabRequest(() => {
+    if (!bridge) return
+    const unsubscribeNewTab = bridge.onPreviewNewTabRequest?.(() => {
       if (apiRef.current?.activePanel?.id !== 'main') return
       window.dispatchEvent(new Event('workspace-add-website'))
     })
     const unsubscribeCloseTab = bridge.onPreviewCloseTabRequest?.(() => {
       if (apiRef.current?.activePanel?.id !== 'main') return
-      window.dispatchEvent(new Event('workspace-close-active-website-tab'))
+      closeActiveTab()
     })
     const unsubscribeReopenTab = bridge.onPreviewReopenTab?.(() => {
       if (apiRef.current?.activePanel?.id !== 'main') return
       window.dispatchEvent(new Event('workspace-reopen-closed-tab'))
     })
+    const unsubscribeCloseActive = bridge.onCloseActiveTab?.(closeActiveTab)
     return () => {
       unsubscribeNewTab?.()
       unsubscribeCloseTab?.()
       unsubscribeReopenTab?.()
+      unsubscribeCloseActive?.()
     }
   }, [])
 
@@ -301,10 +314,9 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
       if (event.defaultPrevented || event.isComposing || event.repeat) return
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
       if (event.key.toLowerCase() !== 'w') return
-      if (apiRef.current?.activePanel?.id !== 'main') return
       event.preventDefault()
       event.stopPropagation()
-      window.dispatchEvent(new Event('workspace-close-active-website-tab'))
+      closeActiveTab()
     }
     window.addEventListener('keydown', refresh, true)
     window.addEventListener('keydown', newTab, true)
