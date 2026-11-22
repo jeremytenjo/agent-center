@@ -1,7 +1,9 @@
 import { execFile } from 'node:child_process'
-import { access, mkdir, readFile, symlink } from 'node:fs/promises'
+import { access, mkdir, readFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
+
+import { linkWorkspaceDependencies } from '../../repositories/workspaceDependencies/workspaceDependencies'
 
 const execFileAsync = promisify(execFile)
 
@@ -38,40 +40,6 @@ export function featureAgentWorktreeBranch(props: {
   agentId: string
 }): string {
   return `fm/${props.featureId}/${props.agentId}`
-}
-
-/**
- * A worktree checkout has no node_modules of its own. Link the canonical ones so
- * the agent can run the CLI, tests, and a build without inventing a shim.
- */
-const linkDependencies = async (props: {
-  root: string
-  worktree: string
-}): Promise<void> => {
-  const directories = [
-    'node_modules',
-    join('integrations', 'agent-center', 'node_modules'),
-  ]
-  await Promise.all(
-    directories.map(async (relative) => {
-      const source = join(props.root, relative)
-      const target = join(props.worktree, relative)
-      if (
-        await access(target)
-          .then(() => true)
-          .catch(() => false)
-      )
-        return
-      if (
-        !(await access(source)
-          .then(() => true)
-          .catch(() => false))
-      )
-        return
-      await mkdir(dirname(target), { recursive: true })
-      await symlink(source, target, 'dir').catch(() => undefined)
-    }),
-  )
 }
 
 const worktreeExists = async (path: string): Promise<boolean> =>
@@ -126,7 +94,7 @@ export async function ensureAgentWorktree(props: {
       ? ['worktree', 'add', path, branch]
       : ['worktree', 'add', '-b', branch, path, 'HEAD'],
   )
-  await linkDependencies({ root, worktree: path })
+  await linkWorkspaceDependencies({ root, workspace: path })
   return { path, branch, created: true, isolated: true }
 }
 

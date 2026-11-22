@@ -1,0 +1,104 @@
+import useSWR, { mutate } from 'swr'
+
+import { apiGet, apiPost } from '../utils/api'
+import {
+  getActiveWorkspaceId,
+  MAIN_WORKSPACE_ID,
+  setActiveWorkspaceId,
+} from './workspaceScope/workspaceScope'
+
+export type DevServerStatus = 'starting' | 'running' | 'stopped' | 'error'
+
+export type WorkspaceDevServer = {
+  workspaceId: string
+  status: DevServerStatus
+  port: number
+  url: string
+  startedAt: number | null
+  message: string | null
+  log: string
+}
+
+export type WorkspaceSummary = {
+  id: string
+  path: string
+  branch: string | null
+  name: string
+  main: boolean
+  lastModified: string | null
+  dev: WorkspaceDevServer | null
+}
+
+export type WorkspacesResponse = {
+  name: string
+  baseUrl: string
+  workspaces: WorkspaceSummary[]
+}
+
+const workspacesPath = '/api/project/workspaces'
+
+const refreshWorkspaces = (): Promise<unknown> => mutate(workspacesPath)
+
+/**
+ * Workspaces plus their development servers. Polling is only worth it while a
+ * server is booting, so the interval stops as soon as every one has settled.
+ */
+export function useWorkspaces() {
+  return useSWR<WorkspacesResponse>(
+    workspacesPath,
+    (path: string) => apiGet<WorkspacesResponse>({ path }),
+    {
+      refreshInterval: (data?: WorkspacesResponse) =>
+        data?.workspaces.some((workspace) => workspace.dev?.status === 'starting')
+          ? 800
+          : 0,
+    },
+  )
+}
+
+export async function startWorkspaceDevServer(workspaceId: string): Promise<void> {
+  await apiPost({
+    path: '/api/workspaces/dev-servers',
+    body: { workspaceId, action: 'start' },
+  })
+  await refreshWorkspaces().catch(() => undefined)
+}
+
+export async function restartWorkspaceDevServer(workspaceId: string): Promise<void> {
+  await apiPost({
+    path: '/api/workspaces/dev-servers',
+    body: { workspaceId, action: 'restart' },
+  })
+  await refreshWorkspaces().catch(() => undefined)
+}
+
+export async function stopWorkspaceDevServer(workspaceId: string): Promise<void> {
+  await apiPost({
+    path: '/api/workspaces/dev-servers',
+    body: { workspaceId, action: 'stop' },
+  })
+  await refreshWorkspaces().catch(() => undefined)
+}
+
+/**
+ * Selects a worktree and boots the development server that serves its code.
+ * Main reuses the project's own server, so it only changes the selection.
+ */
+export async function selectWorkspace(workspace: WorkspaceSummary): Promise<void> {
+  setActiveWorkspaceId(workspace.id)
+  if (workspace.main) return
+  try {
+    await startWorkspaceDevServer(workspace.id)
+  } catch {
+    /* The Browser panel reports the failure and offers a retry. */
+  }
+}
+
+export function activeWorkspace(
+  data: WorkspacesResponse | undefined,
+): WorkspaceSummary | undefined {
+  const id = getActiveWorkspaceId()
+  return data?.workspaces.find((workspace) =>
+    id === MAIN_WORKSPACE_ID ? workspace.main : workspace.id === id,
+  )
+}

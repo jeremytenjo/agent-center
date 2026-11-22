@@ -1,12 +1,18 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { PinIcon } from 'lucide-react'
+import { CheckIcon, PinIcon } from 'lucide-react'
 import useSWR from 'swr'
 
 import { useHashRoute } from '../../hooks/useHashRoute'
 import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
-import { apiGet } from '../../utils/api'
 import { cn } from 'cn'
 import { Breadcrumbs, type BreadcrumbItem } from '../Breadcrumbs/Breadcrumbs'
+import {
+  selectWorkspace,
+  useWorkspaces,
+  type WorkspaceDevServer,
+  type WorkspaceSummary,
+} from '../../lib/workspaceServers'
+import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 import { Button } from '../ui/button'
 import {
   DropdownMenu,
@@ -15,11 +21,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu'
-
-type WorkspaceList = {
-  name: string
-  workspaces: { path: string; name: string; main: boolean; branch: string | null }[]
-}
 
 function BreadcrumbMenu(props: {
   label: string
@@ -103,15 +104,22 @@ function BreadcrumbMenu(props: {
   )
 }
 
+function devServerLabel(dev: WorkspaceDevServer | null): string {
+  if (!dev) return 'Run dev server'
+  if (dev.status === 'starting') return 'Starting…'
+  if (dev.status === 'running') return `Running on :${dev.port}`
+  if (dev.status === 'stopped') return 'Stopped'
+  return dev.message ?? 'Failed to start'
+}
+
 export function DesktopTitleBar() {
   const [pinned, setPinned] = useState(false)
   const [pending, setPending] = useState(false)
   const [projectError, setProjectError] = useState('')
+  const [workspaceError, setWorkspaceError] = useState('')
   const { route } = useHashRoute()
-  const { data, error: workspaceError } = useSWR<WorkspaceList>(
-    '/api/project/workspaces',
-    (path: string) => apiGet<WorkspaceList>({ path }),
-  )
+  const activeWorkspaceId = useActiveWorkspaceId()
+  const { data, error: loadError } = useWorkspaces()
   const { data: projects, error: projectsError } = useSWR(
     'desktop:projects',
     async () => (await window.agentCenterDesktop?.listProjects()) ?? { projects: [] },
@@ -120,7 +128,15 @@ export function DesktopTitleBar() {
   const otherProjects = (projects?.projects ?? []).filter(
     (project) => project.path !== currentPath,
   )
-  const otherWorkspaces = (data?.workspaces ?? []).filter((workspace) => !workspace.main)
+  const activeWorkspace = (data?.workspaces ?? []).find((workspace) =>
+    activeWorkspaceId === 'main' ? workspace.main : workspace.id === activeWorkspaceId,
+  )
+  const chooseWorkspace = (workspace: WorkspaceSummary): void => {
+    setWorkspaceError('')
+    void selectWorkspace(workspace).catch((error: unknown) => {
+      setWorkspaceError(error instanceof Error ? error.message : String(error))
+    })
+  }
 
   const items: BreadcrumbItem[] = [
     { label: 'Agent Center', href: withAgentCenterParams('#/projects') },
@@ -176,24 +192,43 @@ export function DesktopTitleBar() {
   }
   if (route.name === 'workspace')
     items.push({
-      label: 'Main',
+      label: activeWorkspace?.name ?? 'Main',
       content: (
-        <BreadcrumbMenu label='Main' current>
-          {workspaceError ? (
+        <BreadcrumbMenu label={activeWorkspace?.name ?? 'Main'} current>
+          {loadError ? (
             <DropdownMenuItem disabled>Could not load workspaces</DropdownMenuItem>
           ) : !data ? (
             <DropdownMenuItem disabled>Loading workspaces…</DropdownMenuItem>
-          ) : otherWorkspaces.length ? (
-            otherWorkspaces.map((workspace) => (
-              <DropdownMenuItem key={workspace.path} disabled>
-                <span className='truncate'>{workspace.name}</span>
-                <span className='ml-auto text-xs text-muted-foreground'>
-                  Opening worktrees coming soon
-                </span>
-              </DropdownMenuItem>
-            ))
           ) : (
-            <DropdownMenuItem disabled>No other workspaces</DropdownMenuItem>
+            data.workspaces.map((workspace) => {
+              const active = workspace.id === activeWorkspace?.id
+              return (
+                <DropdownMenuItem
+                  key={workspace.id}
+                  onSelect={() => chooseWorkspace(workspace)}
+                  className='gap-3'
+                >
+                  <CheckIcon
+                    aria-hidden='true'
+                    className={cn(
+                      'size-3.5 shrink-0',
+                      active ? 'opacity-100' : 'opacity-0',
+                    )}
+                  />
+                  <span className='min-w-0 truncate'>{workspace.name}</span>
+                  <span
+                    className={cn(
+                      'ml-auto shrink-0 text-xs',
+                      workspace.dev?.status === 'error'
+                        ? 'text-destructive'
+                        : 'text-muted-foreground',
+                    )}
+                  >
+                    {workspace.main ? 'Project checkout' : devServerLabel(workspace.dev)}
+                  </span>
+                </DropdownMenuItem>
+              )
+            })
           )}
         </BreadcrumbMenu>
       ),
@@ -233,12 +268,12 @@ export function DesktopTitleBar() {
         items={items}
         className='min-w-0 overflow-hidden [app-region:no-drag]'
       />
-      {projectError ? (
+      {projectError || workspaceError ? (
         <span
           role='alert'
           className='truncate text-xs text-destructive [app-region:no-drag]'
         >
-          {projectError}
+          {projectError || workspaceError}
         </span>
       ) : null}
       <Button

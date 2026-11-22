@@ -4,6 +4,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import { Button } from '../ui/button'
 import { startNpmScriptRun, stopNpmScriptRun } from '../../lib/npmScriptRuns'
+import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 
 const sentCommands = new Set<string>()
 
@@ -14,6 +15,8 @@ export function WorkspaceTerminal(props: {
   exitAfterCommand?: boolean
 }) {
   const element = useRef<HTMLDivElement>(null)
+  const workspaceId = useActiveWorkspaceId()
+  const sessionId = `${props.sessionKey}@${workspaceId}`
   const [attempt, setAttempt] = useState(0)
   const [error, setError] = useState('')
   useEffect(() => {
@@ -60,7 +63,7 @@ export function WorkspaceTerminal(props: {
     if (element.current.clientWidth > 0 && element.current.clientHeight > 0) fit.fit()
     const resumeOnly = Boolean(props.script && !props.command && attempt === 0)
     const socket = new WebSocket(
-      `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/api/workspace/terminal?session=${encodeURIComponent(props.sessionKey)}&cols=${terminal.cols}&rows=${terminal.rows}${resumeOnly ? '&resume=1' : ''}`,
+      `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/api/workspace/terminal?session=${encodeURIComponent(sessionId)}&workspace=${encodeURIComponent(workspaceId)}&cols=${terminal.cols}&rows=${terminal.rows}${resumeOnly ? '&resume=1' : ''}`,
     )
     let lastCols = 0
     let lastRows = 0
@@ -71,8 +74,8 @@ export function WorkspaceTerminal(props: {
       commandTimer = setTimeout(() => {
         commandTimer = undefined
         if (socket.readyState !== WebSocket.OPEN) return
-        if (sentCommands.has(props.sessionKey)) return
-        sentCommands.add(props.sessionKey)
+        if (sentCommands.has(sessionId)) return
+        sentCommands.add(sessionId)
         const exitSequence = /Win/i.test(navigator.platform) ? ' & exit' : '; exit'
         socket.send(
           JSON.stringify({
@@ -126,12 +129,12 @@ export function WorkspaceTerminal(props: {
       ) {
         // The terminal may open inside a hidden dock panel. The command still
         // needs to run once the script terminal is created.
-        if (command && !sentCommands.has(props.sessionKey)) scheduleCommand()
+        if (command && !sentCommands.has(sessionId)) scheduleCommand()
         return
       }
       fit.fit()
       sendResize()
-      if (command && !sentCommands.has(props.sessionKey)) scheduleCommand()
+      if (command && !sentCommands.has(sessionId)) scheduleCommand()
     })
     socket.addEventListener('message', (event) => {
       try {
@@ -186,7 +189,15 @@ export function WorkspaceTerminal(props: {
       socket.close()
       terminal.dispose()
     }
-  }, [attempt, props.command, props.exitAfterCommand, props.script, props.sessionKey])
+  }, [
+    attempt,
+    props.command,
+    props.exitAfterCommand,
+    props.script,
+    props.sessionKey,
+    sessionId,
+    workspaceId,
+  ])
   return (
     <div className='flex size-full min-h-0 flex-col bg-background p-2'>
       {error ? (

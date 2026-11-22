@@ -1,7 +1,12 @@
 import { createAgentPreviews } from './agents/agentPreviews/agentPreviews'
 import { getBrowserSuggestions } from './browserSuggestions/browserSuggestions'
 import { diagnoseProjectFile, formatAndSaveProjectFile } from './fileEditing/fileEditing'
-import { listProjectWorkspaces } from '../core/repositories/listProjectWorkspaces/listProjectWorkspaces'
+import {
+  listProjectWorkspaces,
+  type ProjectWorkspace,
+} from '../core/repositories/listProjectWorkspaces/listProjectWorkspaces'
+import { createDevServers } from './workspaces/devServers'
+import { createWorkspaceRoots, type WorkspaceRoots } from './workspaces/workspaceRoots'
 import { searchProjectFiles } from '../core/repositories/searchProjectFiles/searchProjectFiles'
 import {
   listProjectFiles,
@@ -640,8 +645,18 @@ async function handleSourceControl(props: {
   })
 }
 
-export function agentCenterApiPlugin(props: { root: string }): Plugin {
+export function agentCenterApiPlugin(props: {
+  root: string
+  /** The project's own development server; Main keeps using this origin. */
+  mainAppUrl?: string
+  workspaces?: WorkspaceRoots
+}): Plugin {
   const previews = createAgentPreviews()
+  const workspaces = props.workspaces ?? createWorkspaceRoots({ root: props.root })
+  const devServers = createDevServers({
+    root: props.root,
+    basePort: Number(new URL(props.mainAppUrl ?? 'http://127.0.0.1:8081').port) || 8081,
+  })
   const runner = createRuntimeSupervisor({ root: props.root })
   const conversationRunner = createConversationRuntimeSupervisor({ root: props.root })
   let reviewServer: ReturnType<typeof createReviewServer> | undefined
@@ -743,12 +758,26 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
         response.setHeader('Access-Control-Allow-Origin', request.headers.origin ?? '*')
       response.setHeader('Vary', 'Origin')
       response.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS')
-      response.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept')
+      response.setHeader(
+        'Access-Control-Allow-Headers',
+        'Content-Type, Accept, X-Fm-Workspace',
+      )
       if (request.method === 'OPTIONS') {
         response.statusCode = 204
         response.end()
         return
       }
+
+      // Project panels (files, source control, npm scripts, terminal) follow the
+      // workspace the client selected. Feature Manager data stays canonical.
+      const requestedWorkspace =
+        url.searchParams.get('workspace') ??
+        (typeof request.headers['x-fm-workspace'] === 'string'
+          ? request.headers['x-fm-workspace']
+          : null)
+      let activeProjectRoot: Promise<string> | null = null
+      const projectRoot = (): Promise<string> =>
+        (activeProjectRoot ??= workspaces.resolveRoot(requestedWorkspace))
 
       if (
         process.env.AGENT_CENTER_DESKTOP === '1' &&
@@ -756,6 +785,7 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
         request.method === 'POST'
       ) {
         previews.close()
+        devServers.close()
         sendJson({ response, status: 200, body: { ok: true } })
         return
       }
@@ -3001,7 +3031,7 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           sendJson({
             response,
             status: 200,
-            body: await searchProjectFiles({ root: props.root }),
+            body: await searchProjectFiles({ root: await projectRoot() }),
           })
           return
         }
@@ -3010,7 +3040,7 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
             response,
             status: 200,
             body: await listProjectFiles({
-              root: props.root,
+              root: await projectRoot(),
               path: url.searchParams.get('path') ?? '',
             }),
           })
@@ -3021,7 +3051,7 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
             response,
             status: 200,
             body: await readProjectFile({
-              root: props.root,
+              root: await projectRoot(),
               path: url.searchParams.get('path') ?? '',
             }),
           })
@@ -3039,7 +3069,7 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           sendJson({
             response,
             status: 200,
-            body: await formatAndSaveProjectFile({ root: props.root, ...input }),
+            body: await formatAndSaveProjectFile({ root: await projectRoot(), ...input }),
           })
           return
         }
@@ -3059,7 +3089,7 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           sendJson({
             response,
             status: 200,
-            body: await diagnoseProjectFile({ root: props.root, ...input }),
+            body: await diagnoseProjectFile({ root: await projectRoot(), ...input }),
           })
           return
         }
@@ -3075,7 +3105,7 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           sendJson({
             response,
             status: 200,
-            body: await readNpmScripts({ root: props.root }),
+            body: await readNpmScripts({ root: await projectRoot() }),
           })
           return
         }
@@ -3107,10 +3137,68 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           return
         }
         if (url.pathname === '/api/project/workspaces' && request.method === 'GET') {
+          const listed = await listProjectWorkspaces({ root: props.root })
           sendJson({
             response,
             status: 200,
-            body: await listProjectWorkspaces({ root: props.root }),
+            body: {
+              name: listed.name,
+              baseUrl: props.mainAppUrl ?? 'http://127.0.0.1:8081',
+              workspaces: listed.workspaces.map((workspace: ProjectWorkspace) => ({
+                ...workspace,
+                dev: devServers.get(workspace.id),
+              })),
+            },
+          })
+          return
+        }
+
+        if (url.pathname === '/api/workspaces/dev-servers' && request.method === 'GET') {
+          sendJson({
+            response,
+            status: 200,
+            body: {
+              baseUrl: props.mainAppUrl ?? 'http://127.0.0.1:8081',
+              servers: devServers.views(),
+            },
+          })
+          return
+        }
+
+        if (url.pathname === '/api/workspaces/dev-servers' && request.method === 'POST') {
+          const input = z
+            .object({
+              workspaceId: z.string().min(1),
+              action: z.enum(['start', 'stop', 'restart']),
+            })
+            .strict()
+            .parse(await readBody({ request }))
+          const workspace = await workspaces.resolve(input.workspaceId)
+          if (workspace.main)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                "Main uses the project's own development server. Start it outside Agent Center.",
+            })
+          if (input.action === 'stop') {
+            sendJson({
+              response,
+              status: 200,
+              body: { server: await devServers.stop(workspace.id) },
+            })
+            return
+          }
+          if (input.action === 'restart') await devServers.stop(workspace.id)
+          sendJson({
+            response,
+            status: 200,
+            body: {
+              server: await devServers.start({
+                workspaceId: workspace.id,
+                root: workspace.path,
+                name: workspace.name,
+              }),
+            },
           })
           return
         }
@@ -3167,7 +3255,7 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
             })
             .strict()
             .parse(await readBody({ request }))
-          const root = await realpath(props.root)
+          const root = await realpath(await projectRoot())
           const candidate = isAbsolute(input.file) ? input.file : join(root, input.file)
           const target = await realpath(candidate).catch(() => null)
           if (!target)
@@ -3615,7 +3703,7 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
         if (globalSourceControl) {
           await handleSourceControl({
             action: globalSourceControl[1],
-            root: props.root,
+            root: await projectRoot(),
             settingsRoot: props.root,
             request,
             response,
@@ -4287,6 +4375,7 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
       server.httpServer?.on('close', () => {
         closeWatcher()
         previews.close()
+        devServers.close()
         runner.close()
         conversationRunner.close()
       })
@@ -4303,6 +4392,7 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
       server.httpServer?.on('close', () => {
         closeWatcher()
         previews.close()
+        devServers.close()
         runner.close()
         conversationRunner.close()
       })

@@ -24,7 +24,11 @@ function prepareHelper() {
   candidates.filter((path) => existsSync(path)).forEach((path) => chmodSync(path, 0o755))
 }
 
-export function terminalPlugin(props: { root: string }): Plugin {
+export function terminalPlugin(props: {
+  root: string
+  /** Resolves the workspace a terminal session runs in; defaults to the root. */
+  resolveWorkspaceRoot?: (id: string | null) => Promise<string>
+}): Plugin {
   const attach = (server: HttpServer) => {
     const sessions = new Map<
       string,
@@ -39,11 +43,11 @@ export function terminalPlugin(props: { root: string }): Plugin {
       }
     >()
     const sockets = new WebSocketServer({ noServer: true, maxPayload: 65536 })
-    const upgrade = (
+    const upgrade = async (
       request: import('node:http').IncomingMessage,
       socket: import('node:stream').Duplex,
       head: Buffer,
-    ) => {
+    ): Promise<void> => {
       const url = new URL(request.url ?? '/', 'http://localhost')
       if (url.pathname !== '/api/workspace/terminal') return
       const id = url.searchParams.get('session')
@@ -62,6 +66,20 @@ export function terminalPlugin(props: { root: string }): Plugin {
         socket.destroy()
         return
       }
+      const workspaceId = url.searchParams.get('workspace')
+      if (workspaceId && !/^[a-zA-Z0-9_-]{1,80}$/.test(workspaceId)) {
+        socket.destroy()
+        return
+      }
+      let cwd = props.root
+      if (props.resolveWorkspaceRoot) {
+        try {
+          cwd = await props.resolveWorkspaceRoot(workspaceId)
+        } catch {
+          socket.destroy()
+          return
+        }
+      }
       const resumeOnly = url.searchParams.get('resume') === '1'
       const dimension = (value: string | null, fallback: number) => {
         if (!value || !/^\d+$/.test(value)) return fallback
@@ -79,10 +97,13 @@ export function terminalPlugin(props: { root: string }): Plugin {
           resumeOnly,
           cols,
           rows,
+          cwd,
         ),
       )
     }
-    server.on('upgrade', upgrade)
+    server.on('upgrade', (request, socket, head) => {
+      void upgrade(request, socket, head).catch(() => socket.destroy())
+    })
     sockets.on(
       'connection',
       (
@@ -92,6 +113,7 @@ export function terminalPlugin(props: { root: string }): Plugin {
         resumeOnly: boolean,
         cols: number,
         rows: number,
+        cwd: string,
       ) => {
         let session = sessions.get(id)
         let reattached = Boolean(session)
@@ -106,10 +128,10 @@ export function terminalPlugin(props: { root: string }): Plugin {
                 : process.env.SHELL || '/bin/sh'
             const screenName =
               persistent && screenAvailable().available
-                ? terminalScreenName({ root: props.root, id }).name
+                ? terminalScreenName({ root: cwd, id }).name
                 : undefined
             const screen = screenName
-              ? openScreen({ root: props.root, name: screenName, resumeOnly })
+              ? openScreen({ root: cwd, name: screenName, resumeOnly })
               : undefined
             if (screen && !screen.attached) createdScreen = screenName
             if (resumeOnly && !screen)
@@ -117,7 +139,7 @@ export function terminalPlugin(props: { root: string }): Plugin {
             reattached = screen?.attached ?? false
             const terminal = pty.spawn(screen?.executable ?? shell, screen?.args ?? [], {
               name: 'xterm-256color',
-              cwd: props.root,
+              cwd,
               cols,
               rows,
               env: { ...process.env, TERM: 'xterm-256color' } as Record<string, string>,

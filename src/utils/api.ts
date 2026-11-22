@@ -1,3 +1,5 @@
+import { getActiveWorkspaceId } from '../lib/workspaceScope/workspaceScope'
+
 export type ApiErrorBody = {
   error?: { code?: string; message?: string }
 }
@@ -16,6 +18,11 @@ export function apiUrl(path: string): string {
   return `${apiBase}${path}`
 }
 
+/** Project endpoints scope to the workspace the client selected. */
+function workspaceHeaders(): Record<string, string> {
+  return { 'X-Fm-Workspace': getActiveWorkspaceId() }
+}
+
 async function readError(response: Response): Promise<string> {
   const text = await response.text().catch(() => '')
   try {
@@ -32,7 +39,7 @@ export async function apiGet<T>(props: {
 }): Promise<T> {
   const response = await fetch(apiUrl(props.path), {
     method: 'GET',
-    headers: { Accept: 'application/json' },
+    headers: { Accept: 'application/json', ...workspaceHeaders() },
     signal: props.signal,
   })
   if (!response.ok) throw new Error(await readError(response))
@@ -42,7 +49,11 @@ export async function apiGet<T>(props: {
 export async function apiPost<T>(props: { path: string; body: unknown }): Promise<T> {
   const response = await fetch(apiUrl(props.path), {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      ...workspaceHeaders(),
+    },
     body: JSON.stringify(props.body),
   })
   if (!response.ok) throw new Error(await readError(response))
@@ -52,7 +63,11 @@ export async function apiPost<T>(props: { path: string; body: unknown }): Promis
 export async function apiDelete<T>(props: { path: string; body: unknown }): Promise<T> {
   const response = await fetch(apiUrl(props.path), {
     method: 'DELETE',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      ...workspaceHeaders(),
+    },
     body: JSON.stringify(props.body),
   })
   if (!response.ok) throw new Error(await readError(response))

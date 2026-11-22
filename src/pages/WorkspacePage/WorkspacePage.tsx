@@ -27,11 +27,8 @@ import {
 import { Checkbox } from '../../components/ui/checkbox'
 import { Card, CardContent } from '../../components/ui/card'
 import { apiGet, apiPost } from '../../utils/api'
-
-type WorkspacesResponse = {
-  name: string
-  workspaces: { path: string; main: boolean }[]
-}
+import { startWorkspaceDevServer, useWorkspaces } from '../../lib/workspaceServers'
+import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 
 export function WorkspacePage(props: {
   mainAppUrl: string
@@ -39,16 +36,34 @@ export function WorkspacePage(props: {
   onProject: () => void
   onCreateFeature: () => void
 }) {
-  const { data } = useSWR<WorkspacesResponse>('/api/project/workspaces', (path: string) =>
-    apiGet<WorkspacesResponse>({ path }),
+  const workspaceId = useActiveWorkspaceId()
+  const { data: workspaces } = useWorkspaces()
+  const activeWorkspace = workspaces?.workspaces.find((workspace) =>
+    workspaceId === 'main' ? workspace.main : workspace.id === workspaceId,
   )
+  const dev = activeWorkspace && !activeWorkspace.main ? activeWorkspace.dev : null
+  // Main is served by the project's own development server; a worktree needs
+  // the dev process Agent Center boots for it.
+  const previewUrl = activeWorkspace?.main
+    ? (workspaces?.baseUrl ?? props.mainAppUrl)
+    : (dev?.url ?? '')
+  const previewStarting = Boolean(activeWorkspace && !activeWorkspace.main) && !dev
+  const previewMessage = dev?.message ?? undefined
+  const startRequested = useRef<string | null>(null)
+  useEffect(() => {
+    if (!activeWorkspace || activeWorkspace.main) return
+    if (dev && dev.status !== 'stopped') return
+    if (startRequested.current === activeWorkspace.id) return
+    startRequested.current = activeWorkspace.id
+    void startWorkspaceDevServer(activeWorkspace.id).catch(() => undefined)
+  }, [activeWorkspace, dev])
   const { data: projects } = useSWR(
     'desktop:projects',
     async () => (await window.agentCenterDesktop?.listProjects()) ?? { projects: [] },
   )
   const projectFavicon = projects?.projects.find(
     (project) =>
-      project.path === data?.workspaces.find((workspace) => workspace.main)?.path,
+      project.path === workspaces?.workspaces.find((workspace) => workspace.main)?.path,
   )?.favicon
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [fileSearchOpen, setFileSearchOpen] = useState(false)
@@ -139,8 +154,8 @@ export function WorkspacePage(props: {
       docked
       onCreateFeature={props.onCreateFeature}
       workspace={{
-        projectName: data?.name ?? 'Project',
-        name: 'Main',
+        projectName: workspaces?.name ?? 'Project',
+        name: activeWorkspace?.name ?? 'Main',
         onProjects: props.onProjects,
         onProject: props.onProject,
         onSettings: () => setSettingsOpen(true),
@@ -201,9 +216,13 @@ export function WorkspacePage(props: {
         </div>
       ) : (
         <WorkspaceDock
-          projectName={data?.name ?? 'Project preview'}
-          projectUrl={props.mainAppUrl}
+          projectName={activeWorkspace?.name ?? workspaces?.name ?? 'Project preview'}
+          projectUrl={previewUrl || props.mainAppUrl}
           projectFavicon={projectFavicon}
+          workspaceId={activeWorkspace?.id}
+          workspaceName={activeWorkspace?.name}
+          projectStarting={previewStarting}
+          projectMessage={previewMessage}
           fileRequest={fileRequest}
           onFileRequestHandled={(id) =>
             setFileRequest((current) => (current?.id === id ? null : current))
@@ -215,6 +234,7 @@ export function WorkspacePage(props: {
   return (
     <div className='flex h-screen min-h-0 overflow-hidden bg-background text-foreground'>
       <DockableWorkspace
+        key={workspaceId}
         storageKey='agent-center-workspace-sections-v1'
         className='min-h-0 min-w-0 flex-1'
         panels={[

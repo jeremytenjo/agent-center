@@ -6,6 +6,7 @@ import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { cn } from '../../lib/utils'
 import { apiGet } from '../../utils/api'
+import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 import { getNpmScriptRunsSnapshot, subscribeNpmScriptRuns } from '../../lib/npmScriptRuns'
 
 type NpmScript = { name: string; command: string }
@@ -33,8 +34,11 @@ function quoteShellArg(value: string): string {
 export function WorkspaceNpmScripts(
   props: { onRun?: () => void; runOnSelect?: boolean } = {},
 ) {
+  const workspaceId = useActiveWorkspaceId()
   const { data, error, isLoading } = useSWR<{ scripts: NpmScript[] }>(
-    '/api/project/npm-scripts',
+    workspaceId
+      ? `/api/project/npm-scripts?workspace=${encodeURIComponent(workspaceId)}`
+      : null,
     (path: string) => apiGet<{ scripts: NpmScript[] }>({ path }),
   )
   const scripts = data?.scripts ?? []

@@ -3,25 +3,39 @@ import { fileURLToPath } from 'node:url'
 
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 
+import { resolveMainAppUrl } from './src/lib/mainAppUrl/mainAppUrl'
 import { agentCenterApiPlugin } from './src/server/agentCenterApi'
 import { resolveServerRoot } from './src/server/resolveServerRoot/resolveServerRoot'
 import { terminalPlugin } from './src/server/terminalPlugin/terminalPlugin'
+import { createWorkspaceRoots } from './src/server/workspaces/workspaceRoots'
 
 const integrationDirectory = dirname(fileURLToPath(import.meta.url))
 
-export default defineConfig(async () => {
+export default defineConfig(async ({ mode }) => {
   const { root: repositoryRoot } = await resolveServerRoot({
     integrationDirectory,
     ...(process.env.FM_ROOT ? { configured: process.env.FM_ROOT } : {}),
   })
+  const env = loadEnv(mode, process.cwd(), '')
+  const mainAppUrl = resolveMainAppUrl({
+    configured: env.VITE_APP_URL ?? process.env.VITE_APP_URL,
+  }).url
+  const workspaceRoots = createWorkspaceRoots({ root: repositoryRoot })
   return {
     plugins: [
       react(),
       tailwindcss(),
-      agentCenterApiPlugin({ root: repositoryRoot }),
-      terminalPlugin({ root: repositoryRoot }),
+      agentCenterApiPlugin({
+        root: repositoryRoot,
+        mainAppUrl,
+        workspaces: workspaceRoots,
+      }),
+      terminalPlugin({
+        root: repositoryRoot,
+        resolveWorkspaceRoot: (id) => workspaceRoots.resolveRoot(id),
+      }),
     ],
     server: {
       host: '127.0.0.1',

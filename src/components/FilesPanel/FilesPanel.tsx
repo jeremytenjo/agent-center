@@ -4,11 +4,19 @@ import { ChevronRightIcon, FileIcon, FolderIcon } from 'lucide-react'
 import { Button } from '../ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible'
 import { apiGet } from '../../utils/api'
+import {
+  scopedProjectPath,
+  useActiveWorkspaceId,
+} from '../../lib/workspaceScope/workspaceScope'
 
 type Entry = { name: string; path: string; type: 'file' | 'directory' }
 function Directory(props: { path: string }) {
+  const workspaceId = useActiveWorkspaceId()
   const { data, error, mutate } = useSWR<{ entries: Entry[] }>(
-    `/api/project/files?path=${encodeURIComponent(props.path)}`,
+    scopedProjectPath(
+      `/api/project/files?path=${encodeURIComponent(props.path)}`,
+      workspaceId,
+    ),
     (path: string) => apiGet<{ entries: Entry[] }>({ path }),
   )
   if (error)

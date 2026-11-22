@@ -20,12 +20,14 @@ import {
   type IDockviewHeaderActionsProps,
 } from 'dockview-react'
 import 'dockview-react/dist/styles/dockview.css'
-import { FileIcon, PinIcon, PlayIcon, PlusIcon, XIcon } from 'lucide-react'
+import { FileIcon, LoaderIcon, PinIcon, PlayIcon, PlusIcon, XIcon } from 'lucide-react'
 
 import { NativePreview } from '../../components/PreviewWorkspace/NativePreview'
 import { FileEdit } from '../../components/FileEdit/FileEdit'
 import { Button } from '../../components/ui/button'
 import { getNpmScriptRunsSnapshot, subscribeNpmScriptRuns } from '../../lib/npmScriptRuns'
+import { restartWorkspaceDevServer } from '../../lib/workspaceServers'
+import { MAIN_WORKSPACE_ID } from '../../lib/workspaceScope/workspaceScope'
 import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
 import { getPersistablePreviewUrl, readWorkspaceLayout } from './utils/workspaceLayout'
 import { WebsiteToolbar } from './WebsiteToolbar'
@@ -35,6 +37,12 @@ type WebsiteParams = {
   project?: boolean
   favicon?: string
   pinned?: boolean
+  /** The selected worktree whose dev server is booting. */
+  starting?: boolean
+  /** Why the worktree's dev server is not serving, when it failed. */
+  devMessage?: string
+  workspaceId?: string
+  workspaceName?: string
 }
 type DockviewLayout = Parameters<DockviewApi['fromJSON']>[0]
 type ClosedTab = {
@@ -92,6 +100,8 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     getNpmScriptRunsSnapshot,
   )
   const devRunning = runs.some((run) => run.script === 'dev')
+  const devStarting = props.params.starting === true
+  const workspaceName = props.params.workspaceName ?? props.api.title
   const [visible, setVisible] = useState(props.api.isVisible)
   const [status, setStatus] = useState<'checking' | 'running' | 'unavailable'>(
     props.params.project ? 'checking' : 'running',
@@ -115,35 +125,31 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     })
   }, [props.api, props.params.project])
   useEffect(() => {
-    if (!props.params.project) return
+    if (!props.params.project || !props.params.url) return
     const controller = new AbortController()
-    setStatus('checking')
-    void fetch(props.params.url, { mode: 'no-cors', signal: controller.signal })
-      .then(() => setStatus('running'))
-      .catch(() => {
-        if (!controller.signal.aborted) setStatus('unavailable')
-      })
-    return () => controller.abort()
-  }, [props.params.project, props.params.url, attempt])
-  useEffect(() => {
-    if (!props.params.project || !devRunning || status === 'running') return
-    const controller = new AbortController()
+    let disposed = false
     let timer: ReturnType<typeof setTimeout> | undefined
+    setStatus('checking')
     const check = (): void => {
       void fetch(props.params.url, { mode: 'no-cors', signal: controller.signal })
         .then(() => {
-          if (!controller.signal.aborted) setStatus('running')
+          if (!disposed) setStatus('running')
         })
         .catch(() => {
-          if (!controller.signal.aborted) timer = setTimeout(check, 2000)
+          if (disposed) return
+          setStatus('unavailable')
+          // A booting dev server and a freshly started npm script both need a
+          // moment before the port answers.
+          if (devStarting || devRunning) timer = setTimeout(check, 1500)
         })
     }
-    timer = setTimeout(check, 2000)
+    check()
     return () => {
+      disposed = true
       controller.abort()
       if (timer) clearTimeout(timer)
     }
-  }, [props.params.project, props.params.url, devRunning, status])
+  }, [props.params.project, props.params.url, devStarting, devRunning, attempt])
   const frame = useRef<HTMLIFrameElement>(null)
   useEffect(() => {
     const refresh = (event: Event) => {
@@ -159,29 +165,63 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     window.addEventListener('workspace-refresh-preview', refresh)
     return () => window.removeEventListener('workspace-refresh-preview', refresh)
   }, [props.api.id, status])
+  if (devStarting && status !== 'running') {
+    return (
+      <div className='flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground'>
+        <LoaderIcon className='size-4 animate-spin' aria-hidden='true' />
+        <p className='text-balance'>Starting the {workspaceName} development server…</p>
+      </div>
+    )
+  }
   if (status !== 'running') {
+    const workspaceId = props.params.workspaceId
+    const isWorktree = Boolean(workspaceId && workspaceId !== MAIN_WORKSPACE_ID)
     return (
       <div className='flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground'>
         {status === 'checking' ? (
           'Checking project preview…'
         ) : (
           <>
+            {props.params.devMessage ? (
+              <p role='alert' className='max-w-prose text-balance text-destructive'>
+                {props.params.devMessage}
+              </p>
+            ) : null}
             <p>Project preview is unavailable at {props.params.url}.</p>
-            <p>Run the project’s development server to open the preview.</p>
+            <p className='text-pretty'>
+              {isWorktree
+                ? 'The dev server for this worktree is not serving yet.'
+                : 'Run the project’s development server to open the preview.'}
+            </p>
             <div className='flex items-center gap-2'>
-              <Button
-                size='sm'
-                onClick={() =>
-                  window.dispatchEvent(
-                    new CustomEvent('workspace-terminal-run', {
-                      detail: { title: 'dev', command: 'npm run dev', script: 'dev' },
-                    }),
-                  )
-                }
-              >
-                <PlayIcon />
-                {devRunning ? 'Open dev terminal' : 'Run dev'}
-              </Button>
+              {isWorktree ? (
+                <Button
+                  size='sm'
+                  onClick={() => {
+                    if (workspaceId)
+                      void restartWorkspaceDevServer(workspaceId).catch(() => undefined)
+                    setAttempt((value) => value + 1)
+                  }}
+                >
+                  <PlayIcon />
+                  Restart dev server
+                </Button>
+              ) : null}
+              {isWorktree ? null : (
+                <Button
+                  size='sm'
+                  onClick={() =>
+                    window.dispatchEvent(
+                      new CustomEvent('workspace-terminal-run', {
+                        detail: { title: 'dev', command: 'npm run dev', script: 'dev' },
+                      }),
+                    )
+                  }
+                >
+                  <PlayIcon />
+                  {devRunning ? 'Open dev terminal' : 'Run dev'}
+                </Button>
+              )}
               <Button
                 variant='outline'
                 size='sm'
@@ -347,6 +387,11 @@ export function WorkspaceDock(props: {
   projectName: string
   projectUrl: string
   projectFavicon?: string
+  /** The selected worktree's id, so the panel can control its dev server. */
+  workspaceId?: string
+  workspaceName?: string
+  projectStarting?: boolean
+  projectMessage?: string
   fileRequest?: { path: string; id: number } | null
   onFileRequestHandled?: (id: number) => void
 }) {
@@ -361,6 +406,10 @@ export function WorkspaceDock(props: {
     name: props.projectName,
     url: props.projectUrl,
     favicon: props.projectFavicon,
+    starting: props.projectStarting === true,
+    message: props.projectMessage,
+    workspaceId: props.workspaceId,
+    workspaceName: props.workspaceName,
   })
   useDockviewTabNavigation({ api: dock, container: dockElement })
 
@@ -371,6 +420,10 @@ export function WorkspaceDock(props: {
     panel.api.updateParameters({
       url: project.current.url,
       project: true,
+      starting: project.current.starting,
+      devMessage: project.current.message,
+      workspaceId: project.current.workspaceId,
+      workspaceName: project.current.workspaceName,
       ...(project.current.favicon ? { favicon: project.current.favicon } : {}),
     })
   }
@@ -466,9 +519,21 @@ export function WorkspaceDock(props: {
       name: props.projectName,
       url: props.projectUrl,
       favicon: props.projectFavicon,
+      starting: props.projectStarting === true,
+      message: props.projectMessage,
+      workspaceId: props.workspaceId,
+      workspaceName: props.workspaceName,
     }
     syncProjectPanel()
-  }, [props.projectName, props.projectUrl, props.projectFavicon])
+  }, [
+    props.projectName,
+    props.projectUrl,
+    props.projectFavicon,
+    props.projectStarting,
+    props.projectMessage,
+    props.workspaceId,
+    props.workspaceName,
+  ])
 
   useEffect(() => {
     // Native previews float above the layout and block tab drop targets, so

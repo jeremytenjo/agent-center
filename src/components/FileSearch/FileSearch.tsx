@@ -6,6 +6,10 @@ import { Input } from '../ui/input'
 import { Button } from '../ui/button'
 import { cn } from '../../lib/utils'
 import { apiGet } from '../../utils/api'
+import {
+  scopedProjectPath,
+  useActiveWorkspaceId,
+} from '../../lib/workspaceScope/workspaceScope'
 import { rankFileSearch } from './rankFileSearch'
 
 export function FileSearch(props: {
@@ -13,11 +17,12 @@ export function FileSearch(props: {
   onOpenChange: (open: boolean) => void
   onSelect: (path: string) => void
 }) {
+  const workspaceId = useActiveWorkspaceId()
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(0)
   const prefix = `file-search-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const { data, error, isLoading } = useSWR<{ files: string[]; truncated: boolean }>(
-    props.open ? '/api/project/file-search' : null,
+    props.open ? scopedProjectPath('/api/project/file-search', workspaceId) : null,
     (path: string) => apiGet<{ files: string[]; truncated: boolean }>({ path }),
     { revalidateOnMount: true },
   )

@@ -53,6 +53,11 @@ test('lists the project checkout and linked worktrees with their branches and co
           workspace.lastModified && !Number.isNaN(Date.parse(workspace.lastModified)),
       ),
     )
+    const [checkout, linked] = result.workspaces
+    assert.equal(checkout.id, 'main')
+    assert.match(linked.id, /^worktree-[0-9a-f]{12}$/)
+    // The id travels in URLs, so it must not carry the branch's slash.
+    assert.ok(!linked.id.includes('/'))
   } finally {
     await rm(directory, { recursive: true, force: true })
   }

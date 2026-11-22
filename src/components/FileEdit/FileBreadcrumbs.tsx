@@ -12,11 +12,19 @@ import {
 } from '../ui/dropdown-menu'
 import { apiGet } from '../../utils/api'
 import { cn } from '../../lib/utils'
+import {
+  scopedProjectPath,
+  useActiveWorkspaceId,
+} from '../../lib/workspaceScope/workspaceScope'
 
 type Entry = { name: string; path: string; type: 'file' | 'directory' }
 function DirectoryItems(props: { path: string; currentPath: string }) {
+  const workspaceId = useActiveWorkspaceId()
   const { data, error } = useSWR<{ entries: Entry[] }>(
-    `/api/project/files?path=${encodeURIComponent(props.path)}`,
+    scopedProjectPath(
+      `/api/project/files?path=${encodeURIComponent(props.path)}`,
+      workspaceId,
+    ),
     (path: string) => apiGet<{ entries: Entry[] }>({ path }),
   )
   if (error) return <DropdownMenuItem disabled>Could not load files</DropdownMenuItem>

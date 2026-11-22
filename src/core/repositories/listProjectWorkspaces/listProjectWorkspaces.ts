@@ -1,11 +1,34 @@
 import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { realpath } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
 import { promisify } from 'node:util'
 
 const git = promisify(execFile)
 
-export async function listProjectWorkspaces(props: { root: string }) {
+export type ProjectWorkspace = {
+  /** Stable handle for the workspace across reloads; `main` is the checkout. */
+  id: string
+  path: string
+  branch: string | null
+  name: string
+  main: boolean
+  lastModified: string | null
+}
+
+/**
+ * A path-derived id keeps the handle readable in URLs without letting branch
+ * names with slashes confuse routing.
+ */
+export function projectWorkspaceId(props: { path: string; main: boolean }): string {
+  if (props.main) return 'main'
+  return `worktree-${createHash('sha1').update(props.path).digest('hex').slice(0, 12)}`
+}
+
+export async function listProjectWorkspaces(props: { root: string }): Promise<{
+  name: string
+  workspaces: ProjectWorkspace[]
+}> {
   const { stdout } = await git('git', [
     '-C',
     props.root,
@@ -17,7 +40,7 @@ export async function listProjectWorkspaces(props: { root: string }) {
   const root = await realpath(props.root)
   const records = stdout.split('\0\0').filter(Boolean)
   const workspaces = await Promise.all(
-    records.map(async (record) => {
+    records.map(async (record): Promise<ProjectWorkspace> => {
       const fields = record.split('\0')
       const path = fields.find((field) => field.startsWith('worktree '))?.slice(9) ?? ''
       const branch = fields
@@ -38,6 +61,7 @@ export async function listProjectWorkspaces(props: { root: string }) {
         }
       }
       return {
+        id: projectWorkspaceId({ path, main }),
         path,
         branch: branch ?? null,
         name: main ? 'Main' : (branch ?? basename(path)),
