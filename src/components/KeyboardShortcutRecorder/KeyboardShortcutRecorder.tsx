@@ -184,7 +184,7 @@ export function KeyboardPreviewDialog(props: {
   }, [props.open])
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent className='max-w-3xl sm:max-w-3xl'>
+      <DialogContent className='max-h-[90vh] max-w-3xl overflow-y-auto sm:max-w-3xl'>
         <DialogHeader>
           <DialogTitle className='flex items-center gap-2'>
             <KeyboardIcon className='size-4' />
@@ -283,7 +283,7 @@ export function KeyboardShortcutRecorder(props: {
 
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose.current())}>
-      <DialogContent className='max-w-3xl sm:max-w-3xl'>
+      <DialogContent className='max-h-[90vh] max-w-3xl overflow-y-auto sm:max-w-3xl'>
         <DialogHeader>
           <DialogTitle>Change shortcut</DialogTitle>
           <DialogDescription>
