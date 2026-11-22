@@ -1,17 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
+import { ChevronDownIcon, ChevronUpIcon, Undo2Icon, XIcon } from 'lucide-react'
 import { EditorView, keymap } from '@codemirror/view'
 import { EditorSelection, EditorState } from '@codemirror/state'
 import { basicSetup } from 'codemirror'
 import { forceLinting, lintGutter, lintKeymap, linter } from '@codemirror/lint'
 import { apiGet, apiPost } from '../../utils/api'
+import { Button } from '../ui/button'
 import { FileBreadcrumbs } from './FileBreadcrumbs'
 import { fileEditLanguage } from './fileEditLanguage'
 import { fileEditTheme } from './fileEditTheme'
 import { inlineDiagnostics } from './inlineDiagnostics/inlineDiagnostics'
 import {
+  computeInlineChangeHunks,
   computeInlineChanges,
+  hunkAtLine,
   inlineChanges,
   setInlineChanges,
+  type InlineChangeHunk,
 } from './inlineChanges/inlineChanges'
 function revealLocation(props: {
   view: EditorView | null
@@ -49,6 +54,26 @@ export function FileEdit(props: {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [diagnosticError, setDiagnosticError] = useState('')
+  const [changePopup, setChangePopup] = useState<{
+    hunk: InlineChangeHunk
+    index: number
+    top: number
+  } | null>(null)
+  const hunks = useRef<InlineChangeHunk[]>([])
+  const popupRef = useRef<HTMLDivElement>(null)
+  const openChangePopup = useRef<
+    (props: { hunk: InlineChangeHunk; clientX: number; clientY: number }) => void
+  >(() => {})
+  openChangePopup.current = (props) => {
+    const rect = host.current?.parentElement?.getBoundingClientRect()
+    if (!rect) return
+    const index = hunks.current.findIndex((hunk) => hunk.id === props.hunk.id)
+    setChangePopup({
+      hunk: props.hunk,
+      index: index < 0 ? 0 : index,
+      top: Math.max(8, Math.min(props.clientY - rect.top, rect.height - 160)),
+    })
+  }
   const savingRef = useRef(false)
   const saveQueued = useRef(false)
   const changeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -58,12 +83,11 @@ export function FileEdit(props: {
       changeTimer.current = undefined
       const editor = view.current
       if (!editor) return
+      const after = editor.state.sliceDoc()
+      hunks.current = computeInlineChangeHunks({ before: saved.current, after })
       editor.dispatch({
         effects: setInlineChanges.of(
-          computeInlineChanges({
-            before: saved.current,
-            after: editor.state.sliceDoc(),
-          }),
+          computeInlineChanges({ before: saved.current, after }),
         ),
       })
     }, 180)
@@ -71,6 +95,8 @@ export function FileEdit(props: {
   useEffect(() => {
     let cancelled = false
     setLoading(true)
+    hunks.current = []
+    setChangePopup(null)
     void apiGet<{ text: string; version: string }>({
       path: `/api/project/file?path=${encodeURIComponent(props.path)}`,
     })
@@ -89,6 +115,28 @@ export function FileEdit(props: {
               basicSetup,
               fileEditTheme,
               inlineChanges,
+              EditorView.domEventHandlers({
+                mousedown(event, editor) {
+                  if (event.button !== 0) return false
+                  const target = event.target
+                  if (!(target instanceof HTMLElement)) return false
+                  const lineElement = target.closest('.cm-line')
+                  if (!(lineElement instanceof HTMLElement)) return false
+                  const rect = lineElement.getBoundingClientRect()
+                  if (event.clientX - rect.left > 6) return false
+                  const pos = editor.posAtDOM(lineElement, 0)
+                  const line = editor.state.doc.lineAt(pos).number
+                  const hunk = hunkAtLine({ hunks: hunks.current, line })
+                  if (!hunk) return false
+                  event.preventDefault()
+                  openChangePopup.current({
+                    hunk,
+                    clientX: event.clientX,
+                    clientY: event.clientY,
+                  })
+                  return true
+                },
+              }),
               ...fileEditLanguage({ path: props.path }).extensions,
               EditorView.lineWrapping,
               lintGutter(),
@@ -139,6 +187,7 @@ export function FileEdit(props: {
               ]),
               EditorView.updateListener.of((update) => {
                 if (!update.docChanged) return
+                setChangePopup(null)
                 const changed = update.state.sliceDoc() !== saved.current
                 setDirty(changed)
                 dirtyCallback.current(changed)
@@ -190,6 +239,66 @@ export function FileEdit(props: {
     window.addEventListener('workspace-reveal-file', onReveal)
     return () => window.removeEventListener('workspace-reveal-file', onReveal)
   }, [props.path])
+
+  useEffect(() => {
+    if (!changePopup) return
+    const onPointerDown = (event: PointerEvent): void => {
+      if (popupRef.current?.contains(event.target as Node)) return
+      setChangePopup(null)
+    }
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') setChangePopup(null)
+    }
+    document.addEventListener('pointerdown', onPointerDown, true)
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      window.removeEventListener('keydown', onKeyDown, true)
+    }
+  }, [changePopup])
+
+  const showChange = (index: number): void => {
+    const editor = view.current
+    const list = hunks.current
+    if (!editor || list.length === 0) return
+    const next = (index + list.length) % list.length
+    const hunk = list[next]
+    const line = editor.state.doc.line(Math.min(hunk.startLine, editor.state.doc.lines))
+    editor.dispatch({
+      effects: EditorView.scrollIntoView(line.from, { y: 'nearest' }),
+    })
+    requestAnimationFrame(() => {
+      const rect = host.current?.parentElement?.getBoundingClientRect()
+      const coords = editor.coordsAtPos(line.from)
+      if (!rect) return
+      setChangePopup({
+        hunk,
+        index: next,
+        top: coords
+          ? Math.max(8, Math.min(coords.top - rect.top - 24, rect.height - 160))
+          : 8,
+      })
+    })
+  }
+
+  const revertChange = (): void => {
+    const editor = view.current
+    const hunk = changePopup?.hunk
+    if (!editor || !hunk) return
+    const line = editor.state.doc.line(Math.min(hunk.startLine, editor.state.doc.lines))
+    const from = line.from
+    const to = Math.min(from + hunk.after.length, editor.state.doc.length)
+    if (editor.state.sliceDoc(from, to) !== hunk.after) {
+      setChangePopup(null)
+      return
+    }
+    editor.dispatch({
+      changes: { from, to, insert: hunk.before },
+      selection: { anchor: from + hunk.before.length },
+    })
+    setChangePopup(null)
+    editor.focus()
+  }
 
   const save = async (): Promise<void> => {
     if (!view.current) return
@@ -244,6 +353,8 @@ export function FileEdit(props: {
       view.current?.dispatch({
         effects: setInlineChanges.of({ added: [], modified: [], deleted: [] }),
       })
+      hunks.current = []
+      setChangePopup(null)
       setDirty(changed)
       dirtyCallback.current(changed)
       if (view.current) forceLinting(view.current)
@@ -270,7 +381,7 @@ export function FileEdit(props: {
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
   return (
-    <div className='flex h-full min-h-0 flex-col bg-background'>
+    <div className='relative flex h-full min-h-0 flex-col bg-background'>
       <div className='flex h-8 shrink-0 items-center border-b border-border px-3'>
         <FileBreadcrumbs path={props.path} />
       </div>
@@ -288,6 +399,97 @@ export function FileEdit(props: {
         </p>
       ) : null}
       <div ref={host} className='min-h-0 flex-1 overflow-hidden text-sm' />
+      {changePopup ? (
+        <div
+          ref={popupRef}
+          className='absolute left-2 z-50 w-[min(680px,calc(100%-1rem))] overflow-hidden rounded-lg border border-border bg-popover shadow-2xl'
+          style={{ top: changePopup.top }}
+        >
+          <div className='flex flex-wrap items-center gap-2 border-b border-border/70 bg-muted/40 px-3 py-2 text-xs'>
+            <span className='min-w-0 truncate font-mono font-medium'>
+              {props.path.split('/').pop()}
+            </span>
+            <span className='text-muted-foreground'>Local Changes (Working Tree)</span>
+            <span className='text-muted-foreground'>
+              {changePopup.index + 1} of {hunks.current.length} changes
+            </span>
+            <div className='ml-auto flex items-center gap-0.5'>
+              <Button
+                type='button'
+                variant='ghost'
+                size='icon-xs'
+                aria-label='Previous change'
+                title='Previous change'
+                onClick={() => showChange(changePopup.index - 1)}
+              >
+                <ChevronUpIcon />
+              </Button>
+              <Button
+                type='button'
+                variant='ghost'
+                size='icon-xs'
+                aria-label='Next change'
+                title='Next change'
+                onClick={() => showChange(changePopup.index + 1)}
+              >
+                <ChevronDownIcon />
+              </Button>
+              <Button
+                type='button'
+                variant='ghost'
+                size='icon-xs'
+                aria-label='Revert change'
+                title='Revert change'
+                onClick={revertChange}
+              >
+                <Undo2Icon />
+              </Button>
+              <Button
+                type='button'
+                variant='ghost'
+                size='icon-xs'
+                aria-label='Close change preview'
+                title='Close'
+                onClick={() => setChangePopup(null)}
+              >
+                <XIcon />
+              </Button>
+            </div>
+          </div>
+          <div className='max-h-72 overflow-auto p-2 font-mono text-[11px] leading-relaxed'>
+            {(changePopup.hunk.before
+              ? changePopup.hunk.before.replace(/\n$/, '').split('\n')
+              : []
+            ).map((text, index) => (
+              <div
+                key={`before-${index}`}
+                className='flex gap-2 rounded-sm bg-destructive/10 px-2 text-destructive'
+              >
+                <span className='w-8 shrink-0 text-right opacity-60'>
+                  {changePopup.hunk.beforeStartLine + index}
+                </span>
+                <span className='w-3 shrink-0'>-</span>
+                <span className='whitespace-pre-wrap'>{text || ' '}</span>
+              </div>
+            ))}
+            {(changePopup.hunk.after
+              ? changePopup.hunk.after.replace(/\n$/, '').split('\n')
+              : []
+            ).map((text, index) => (
+              <div
+                key={`after-${index}`}
+                className='flex gap-2 rounded-sm bg-success/10 px-2 text-success'
+              >
+                <span className='w-8 shrink-0 text-right opacity-60'>
+                  {changePopup.hunk.startLine + index}
+                </span>
+                <span className='w-3 shrink-0'>+</span>
+                <span className='whitespace-pre-wrap'>{text || ' '}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }

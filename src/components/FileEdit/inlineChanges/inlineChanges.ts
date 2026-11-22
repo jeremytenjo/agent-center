@@ -95,3 +95,93 @@ export const inlineChanges = StateField.define<DecorationSet>({
   },
   provide: (field) => EditorView.decorations.from(field),
 })
+
+export type InlineChangeHunk = {
+  id: string
+  /** First current-document line the hunk touches. */
+  startLine: number
+  /** Last current-document line the hunk touches. */
+  endLine: number
+  /** First saved-document line in the removed side. */
+  beforeStartLine: number
+  before: string
+  after: string
+  additions: number
+  deletions: number
+}
+
+const linesIn = (text: string): number =>
+  text.length === 0 ? 0 : text.replace(/\n$/, '').split('\n').length
+
+/** Group contiguous diff chunks into hunks that the editor can preview. */
+export function computeInlineChangeHunks(props: {
+  before: string
+  after: string
+}): InlineChangeHunk[] {
+  if (props.before === props.after) return []
+  const total = lineCount({ text: props.after })
+  const hunks: InlineChangeHunk[] = []
+  let newLine = 1
+  let oldLine = 1
+  let pendingStart: number | null = null
+  let pendingBeforeStart = 1
+  let before = ''
+  let after = ''
+  const flush = (): void => {
+    if (pendingStart === null) return
+    const startLine = Math.min(pendingStart, total)
+    const endLine = after ? Math.min(Math.max(startLine, newLine - 1), total) : startLine
+    hunks.push({
+      id: `${startLine}:${hunks.length}:${after.length}`,
+      startLine,
+      endLine,
+      beforeStartLine: pendingBeforeStart,
+      before,
+      after,
+      additions: linesIn(after),
+      deletions: linesIn(before),
+    })
+    pendingStart = null
+    before = ''
+    after = ''
+  }
+  for (const chunk of diffLines(props.before, props.after, {
+    ignoreNewlineAtEof: true,
+  })) {
+    const count = chunk.count ?? 1
+    if (chunk.removed) {
+      if (pendingStart === null) {
+        pendingStart = newLine
+        pendingBeforeStart = oldLine
+      }
+      before += chunk.value
+      oldLine += count
+      continue
+    }
+    if (chunk.added) {
+      if (pendingStart === null) {
+        pendingStart = newLine
+        pendingBeforeStart = oldLine
+      }
+      after += chunk.value
+      newLine += count
+      continue
+    }
+    flush()
+    newLine += count
+    oldLine += count
+  }
+  flush()
+  return hunks
+}
+
+export function hunkAtLine(props: {
+  hunks: InlineChangeHunk[]
+  line: number
+}): InlineChangeHunk | undefined {
+  return props.hunks.find(
+    (hunk) =>
+      props.line >= hunk.startLine &&
+      props.line <= Math.max(hunk.endLine, hunk.startLine),
+  )
+}
