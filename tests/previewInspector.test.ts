@@ -86,7 +86,7 @@ test('adds the Vite inspector config to a Vite preview', async () => {
     { vite: '7' },
   )
   try {
-    const result = preparePreviewInspector({ root, agentCenterUrl })
+    const result = await preparePreviewInspector({ root, agentCenterUrl })
     assert.equal(result.framework, 'vite')
     assert.match(result.env.CODE_EDITOR, /open-in-agent-center\.cjs$/)
     assert.deepEqual(result.args?.slice(0, 1), ['--config'])

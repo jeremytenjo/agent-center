@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
-import { Undo2Icon } from 'lucide-react'
+import { KeyboardIcon, Undo2Icon } from 'lucide-react'
 
+import {
+  KeyboardPreviewDialog,
+  KeyboardShortcutRecorder,
+} from '../../components/KeyboardShortcutRecorder/KeyboardShortcutRecorder'
 import { Badge } from '../../components/ui/Ui'
 import { Button } from '../../components/ui/button'
 import { Card, CardContent } from '../../components/ui/card'
@@ -9,12 +13,9 @@ import {
   DEFAULT_KEYBOARD_SHORTCUTS,
   KEYBOARD_SHORTCUT_ACTIONS,
   KEYBOARD_SHORTCUTS_PATH,
-  bindingFromKeyboardEvent,
-  formatShortcut,
   isMacPlatform,
   resolveKeyboardShortcuts,
-  setShortcutCapture,
-  shortcutConflict,
+  shortcutKeycaps,
 } from '../../lib/keyboardShortcuts/keyboardShortcuts'
 import type {
   KeyboardShortcutActionId,
@@ -31,7 +32,8 @@ export function KeyboardShortcutsSettings() {
   const overrides = data?.shortcuts ?? {}
   const bindings = resolveKeyboardShortcuts({ overrides })
   const mac = isMacPlatform()
-  const [recording, setRecording] = useState<KeyboardShortcutActionId | null>(null)
+  const [editing, setEditing] = useState<KeyboardShortcutActionId | null>(null)
+  const [keyboardOpen, setKeyboardOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
@@ -45,7 +47,7 @@ export function KeyboardShortcutsSettings() {
   )
 
   const persist = useCallback(
-    async (next: KeyboardShortcutOverrides): Promise<void> => {
+    async (next: KeyboardShortcutOverrides): Promise<boolean> => {
       setSaving(true)
       setError('')
       try {
@@ -57,8 +59,10 @@ export function KeyboardShortcutsSettings() {
         setSaved(true)
         if (savedTimer.current) clearTimeout(savedTimer.current)
         savedTimer.current = setTimeout(() => setSaved(false), 1800)
+        return true
       } catch (failure) {
         setError(failure instanceof Error ? failure.message : String(failure))
+        return false
       } finally {
         setSaving(false)
       }
@@ -66,69 +70,15 @@ export function KeyboardShortcutsSettings() {
     [mutate],
   )
 
-  useEffect(() => {
-    if (!recording) return
-    setShortcutCapture({ active: true })
-    const onKeyDown = (event: KeyboardEvent): void => {
-      event.preventDefault()
-      event.stopPropagation()
-      if (event.repeat) return
-      if (event.key === 'Escape') {
-        setRecording(null)
-        setError('')
-        return
-      }
-      if (
-        (event.key === 'Backspace' || event.key === 'Delete') &&
-        !event.metaKey &&
-        !event.ctrlKey &&
-        !event.altKey
-      ) {
-        const next = { ...overrides, [recording]: '' }
-        setRecording(null)
-        setError('')
-        void persist(next)
-        return
-      }
-      const binding = bindingFromKeyboardEvent({ event })
-      if (!binding) return
-      const effective = resolveKeyboardShortcuts({ overrides })
-      if (effective[recording] === binding) {
-        setRecording(null)
-        return
-      }
-      const conflict = shortcutConflict({
-        bindings: effective,
-        actionId: recording,
-        binding,
-      })
-      if (conflict) {
-        setError(
-          `${formatShortcut({ binding, mac })} is already used by ${conflict.label}.`,
-        )
-        return
-      }
+  const saveBinding = useCallback(
+    async (actionId: KeyboardShortcutActionId, binding: string): Promise<boolean> => {
       const next = { ...overrides }
-      if (binding === DEFAULT_KEYBOARD_SHORTCUTS[recording]) delete next[recording]
-      else next[recording] = binding
-      setRecording(null)
-      setError('')
-      void persist(next)
-    }
-    window.addEventListener('keydown', onKeyDown, true)
-    return () => {
-      window.removeEventListener('keydown', onKeyDown, true)
-      setShortcutCapture({ active: false })
-    }
-  }, [mac, overrides, persist, recording])
-
-  const resetAction = (actionId: KeyboardShortcutActionId): void => {
-    const next = { ...overrides }
-    delete next[actionId]
-    setRecording(null)
-    setError('')
-    void persist(next)
-  }
+      if (binding === DEFAULT_KEYBOARD_SHORTCUTS[actionId]) delete next[actionId]
+      else next[actionId] = binding
+      return persist(next)
+    },
+    [overrides, persist],
+  )
 
   if (!data)
     return (
@@ -136,6 +86,10 @@ export function KeyboardShortcutsSettings() {
         {isLoading ? 'Loading keyboard shortcuts…' : 'Could not load keyboard shortcuts.'}
       </p>
     )
+
+  const editingAction = editing
+    ? KEYBOARD_SHORTCUT_ACTIONS.find((action) => action.id === editing)
+    : undefined
 
   return (
     <div className='flex flex-col gap-4'>
@@ -147,19 +101,29 @@ export function KeyboardShortcutsSettings() {
             for this project.
           </p>
         </div>
-        <Button
-          type='button'
-          variant='outline'
-          size='sm'
-          disabled={saving || Object.keys(overrides).length === 0}
-          onClick={() => {
-            setRecording(null)
-            setError('')
-            void persist({})
-          }}
-        >
-          Restore defaults
-        </Button>
+        <div className='flex flex-wrap items-center gap-2'>
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            onClick={() => setKeyboardOpen(true)}
+          >
+            <KeyboardIcon data-icon='inline-start' />
+            3D keyboard
+          </Button>
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            disabled={saving || Object.keys(overrides).length === 0}
+            onClick={() => {
+              setError('')
+              void persist({})
+            }}
+          >
+            Restore defaults
+          </Button>
+        </div>
       </div>
 
       <Card>
@@ -167,7 +131,7 @@ export function KeyboardShortcutsSettings() {
           {KEYBOARD_SHORTCUT_ACTIONS.map((action) => {
             const binding = bindings[action.id] ?? ''
             const custom = Object.prototype.hasOwnProperty.call(overrides, action.id)
-            const recordingAction = recording === action.id
+            const keycaps = shortcutKeycaps({ binding, mac })
             return (
               <div
                 key={action.id}
@@ -186,19 +150,31 @@ export function KeyboardShortcutsSettings() {
                 <div className='flex shrink-0 items-center gap-2'>
                   <Button
                     type='button'
-                    variant={recordingAction ? 'secondary' : 'outline'}
+                    variant='outline'
                     size='sm'
-                    className='min-w-36 justify-center font-mono text-xs'
+                    className='min-w-36 justify-center'
                     disabled={saving}
                     aria-label={`Change ${action.label} shortcut`}
-                    aria-pressed={recordingAction}
                     onClick={() => {
                       setError('')
                       setSaved(false)
-                      setRecording(action.id)
+                      setEditing(action.id)
                     }}
                   >
-                    {recordingAction ? 'Press keys…' : formatShortcut({ binding, mac })}
+                    {keycaps.length ? (
+                      <span className='flex items-center gap-1'>
+                        {keycaps.map((key, index) => (
+                          <kbd
+                            key={`${key}-${index}`}
+                            className='rounded border border-border/70 bg-background/60 px-1.5 py-0.5 font-mono text-[11px] leading-none text-foreground'
+                          >
+                            {key}
+                          </kbd>
+                        ))}
+                      </span>
+                    ) : (
+                      <span className='text-xs text-muted-foreground'>Unassigned</span>
+                    )}
                   </Button>
                   <Button
                     type='button'
@@ -208,7 +184,9 @@ export function KeyboardShortcutsSettings() {
                     title='Reset to default'
                     className={custom ? undefined : 'invisible'}
                     disabled={saving || !custom}
-                    onClick={() => resetAction(action.id)}
+                    onClick={() =>
+                      void saveBinding(action.id, DEFAULT_KEYBOARD_SHORTCUTS[action.id])
+                    }
                   >
                     <Undo2Icon className='size-3.5' />
                   </Button>
@@ -219,7 +197,7 @@ export function KeyboardShortcutsSettings() {
         </CardContent>
       </Card>
 
-      {error ? (
+      {error && !editing ? (
         <p role='alert' className='text-sm text-destructive'>
           {error}
         </p>
@@ -230,9 +208,29 @@ export function KeyboardShortcutsSettings() {
         </p>
       ) : null}
       <p className='text-xs text-muted-foreground'>
-        Click a shortcut and press a combination with a primary modifier (⌘ on macOS, Ctrl
-        elsewhere) or Alt. Escape cancels, and Backspace clears a shortcut.
+        Click a shortcut to record a new one. Press a primary modifier (⌘ on macOS, Ctrl
+        elsewhere) or Alt together with a key; Inspect element takes modifier keys only.
+        Escape cancels, and Backspace clears. Open the 3D keyboard to see which physical
+        keys you are pressing.
       </p>
+
+      {editingAction ? (
+        <KeyboardShortcutRecorder
+          action={editingAction}
+          binding={bindings[editingAction.id] ?? ''}
+          bindings={bindings}
+          mac={mac}
+          saving={saving}
+          error={error}
+          onClose={() => setEditing(null)}
+          onSave={(binding) => saveBinding(editingAction.id, binding)}
+        />
+      ) : null}
+      <KeyboardPreviewDialog
+        open={keyboardOpen}
+        onOpenChange={setKeyboardOpen}
+        mac={mac}
+      />
     </div>
   )
 }
