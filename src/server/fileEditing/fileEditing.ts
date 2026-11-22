@@ -8,8 +8,13 @@ import {
   saveProjectFile,
 } from '../../core/repositories/projectFiles/projectFiles'
 
+import {
+  detectProjectFormatter,
+  resolveFormatterExecutable,
+  type ProjectFormatterChoice,
+} from './detectProjectFormatter/detectProjectFormatter'
+
 const require = createRequire(import.meta.url)
-const formatter = join(dirname(require.resolve('oxfmt/package.json')), 'bin/oxfmt')
 const linter = join(dirname(require.resolve('oxlint/package.json')), 'bin/oxlint')
 const typescript = require.resolve('typescript')
 
@@ -21,13 +26,17 @@ type Diagnostic = {
   source: string
 }
 function run(props: {
+  command?: string
   args: string[]
   cwd: string
   input?: string
   timeout?: number
 }): Promise<{ stdout: string; stderr: string; code: number | null }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, props.args, { cwd: props.cwd, stdio: 'pipe' })
+    const child = spawn(props.command ?? process.execPath, props.args, {
+      cwd: props.cwd,
+      stdio: 'pipe',
+    })
     let stdout = ''
     let stderr = ''
     const timer = setTimeout(() => child.kill(), props.timeout ?? 10000)
@@ -54,6 +63,32 @@ function run(props: {
 
 const supported =
   /\.(?:[cm]?[jt]sx?|jsonc?|json5|css|scss|less|html?|md|mdx|ya?ml|toml|graphql|vue|svelte|astro)$/i
+const biomeSupported = /\.(?:[cm]?[jt]sx?|jsonc?|css|graphql|gql)$/i
+
+function supportsFormatter(props: {
+  formatter: ProjectFormatterChoice
+  path: string
+}): boolean {
+  return props.formatter.name === 'biome'
+    ? biomeSupported.test(props.path)
+    : supported.test(props.path)
+}
+
+function formatterArguments(props: {
+  formatter: ProjectFormatterChoice
+  path: string
+}): string[] {
+  const config = props.formatter.configPath
+  if (props.formatter.name === 'biome')
+    return [
+      'format',
+      '--stdin-file-path',
+      props.path,
+      ...(config ? ['--config-path', config] : []),
+    ]
+  return ['--stdin-filepath', props.path, ...(config ? ['--config', config] : [])]
+}
+
 export async function formatAndSaveProjectFile(props: {
   root: string
   path: string
@@ -62,16 +97,34 @@ export async function formatAndSaveProjectFile(props: {
 }) {
   await resolveProjectFile({ root: props.root, path: props.path })
   let text = props.text
-  if (supported.test(props.path)) {
+  const { formatter } = detectProjectFormatter({ root: props.root })
+  if (supportsFormatter({ formatter, path: props.path })) {
+    const executable = resolveFormatterExecutable({
+      root: props.root,
+      name: formatter.name,
+    })
+    if (!executable)
+      throw new Error(
+        `Formatting is configured with ${formatter.name}, but its CLI is not installed in this project.`,
+      )
     const result = await run({
+      command: executable.kind === 'node' ? process.execPath : executable.executable,
+      args:
+        executable.kind === 'node'
+          ? [
+              executable.executable,
+              ...formatterArguments({ formatter, path: props.path }),
+            ]
+          : formatterArguments({ formatter, path: props.path }),
       cwd: props.root,
-      args: [formatter, '--stdin-filepath', props.path],
       input: props.text,
     })
     if (result.code !== 0)
       throw new Error(
-        `Formatting failed: ${result.stderr.trim() || 'oxfmt could not format this file.'}`,
+        `Formatting failed: ${result.stderr.trim() || `${formatter.name} could not format this file.`}`,
       )
+    if (!result.stdout && props.text.length)
+      throw new Error('Formatting produced no output.')
     text = result.stdout
     if (props.text.includes('\r\n')) text = text.replace(/\r?\n/g, '\r\n')
   }
