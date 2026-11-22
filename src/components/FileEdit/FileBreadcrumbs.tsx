@@ -64,7 +64,7 @@ export function FileBreadcrumbs(props: { path: string }) {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
-                  variant='ghost'
+                  variant='breadcrumb'
                   size='xs'
                   className={cn(
                     'h-6 px-1 font-normal',

@@ -5,6 +5,12 @@ import { randomUUID } from 'node:crypto'
 import type { HttpServer, Plugin } from 'vite'
 import { WebSocket, WebSocketServer } from 'ws'
 import type { IPty } from 'node-pty'
+import {
+  closeScreen,
+  openScreen,
+  screenAvailable,
+  terminalScreenName,
+} from './screenSessions/screenSessions'
 
 const require = createRequire(import.meta.url)
 
@@ -28,6 +34,7 @@ export function terminalPlugin(props: { root: string }): Plugin {
         history: string
         cols: number
         rows: number
+        screenName?: string
         timer?: ReturnType<typeof setTimeout>
       }
     >()
@@ -55,127 +62,161 @@ export function terminalPlugin(props: { root: string }): Plugin {
         socket.destroy()
         return
       }
+      const resumeOnly = url.searchParams.get('resume') === '1'
       sockets.handleUpgrade(request, socket, head, (client) =>
-        sockets.emit('connection', client, id ?? randomUUID()),
+        sockets.emit('connection', client, id ?? randomUUID(), Boolean(id), resumeOnly),
       )
     }
     server.on('upgrade', upgrade)
-    sockets.on('connection', (client, id: string) => {
-      let session = sessions.get(id)
-      try {
-        if (!session) {
-          prepareHelper()
-          const pty: typeof import('node-pty') = require('node-pty')
-          const shell =
-            process.platform === 'win32'
-              ? process.env.COMSPEC || 'cmd.exe'
-              : process.env.SHELL || '/bin/sh'
-          const terminal = pty.spawn(shell, [], {
-            name: 'xterm-256color',
-            cwd: props.root,
-            cols: 80,
-            rows: 24,
-            env: { ...process.env, TERM: 'xterm-256color' } as Record<string, string>,
-          })
-          session = { terminal, clients: new Set(), history: '', cols: 80, rows: 24 }
-          sessions.set(id, session)
-          const current = session
-          terminal.onData((data) => {
-            current.history = (current.history + data).slice(-1_000_000)
-            current.clients.forEach((peer) => {
-              if (peer.readyState === WebSocket.OPEN)
-                peer.send(JSON.stringify({ type: 'data', data }))
-            })
-          })
-          terminal.onExit(({ exitCode }) => {
-            if (sessions.get(id) === current) sessions.delete(id)
-            if (current.timer) clearTimeout(current.timer)
-            current.clients.forEach((peer) => {
-              if (peer.readyState === WebSocket.OPEN) {
-                peer.send(JSON.stringify({ type: 'exit', exitCode }))
-                peer.close()
-              }
-            })
-          })
-        }
-      } catch (error) {
-        client.send(
-          JSON.stringify({
-            type: 'error',
-            message: error instanceof Error ? error.message : 'Unable to start terminal',
-          }),
-        )
-        client.close()
-        return
-      }
-      const current = session!
-      if (current.timer) clearTimeout(current.timer)
-      current.timer = undefined
-      current.clients.add(client)
-      if (current.history)
-        client.send(JSON.stringify({ type: 'data', data: current.history }))
-      const terminal = current.terminal
-      client.on('message', (message) => {
+    sockets.on(
+      'connection',
+      (client: WebSocket, id: string, persistent: boolean, resumeOnly: boolean) => {
+        let session = sessions.get(id)
+        let reattached = Boolean(session)
+        let createdScreen: string | undefined
         try {
-          const value: unknown = JSON.parse(message.toString())
-          if (!value || typeof value !== 'object') return
-          const input = value as Record<string, unknown>
-          if (input.type === 'dispose') {
-            if (sessions.get(id) === current) sessions.delete(id)
-            if (current.timer) clearTimeout(current.timer)
-            try {
-              terminal.kill()
-            } catch {
-              /* Already exited. */
+          if (!session) {
+            prepareHelper()
+            const pty: typeof import('node-pty') = require('node-pty')
+            const shell =
+              process.platform === 'win32'
+                ? process.env.COMSPEC || 'cmd.exe'
+                : process.env.SHELL || '/bin/sh'
+            const screenName =
+              persistent && screenAvailable().available
+                ? terminalScreenName({ root: props.root, id }).name
+                : undefined
+            const screen = screenName
+              ? openScreen({ root: props.root, name: screenName, resumeOnly })
+              : undefined
+            if (screen && !screen.attached) createdScreen = screenName
+            if (resumeOnly && !screen)
+              throw new Error('The previous terminal session is no longer available.')
+            reattached = screen?.attached ?? false
+            const terminal = pty.spawn(screen?.executable ?? shell, screen?.args ?? [], {
+              name: 'xterm-256color',
+              cwd: props.root,
+              cols: 80,
+              rows: 24,
+              env: { ...process.env, TERM: 'xterm-256color' } as Record<string, string>,
+            })
+            session = {
+              terminal,
+              clients: new Set(),
+              history: '',
+              cols: 80,
+              rows: 24,
+              screenName,
             }
-            return
+            sessions.set(id, session)
+            createdScreen = undefined
+            const current = session
+            terminal.onData((data) => {
+              current.history = (current.history + data).slice(-1_000_000)
+              current.clients.forEach((peer) => {
+                if (peer.readyState === WebSocket.OPEN)
+                  peer.send(JSON.stringify({ type: 'data', data }))
+              })
+            })
+            terminal.onExit(({ exitCode }) => {
+              if (sessions.get(id) === current) sessions.delete(id)
+              if (current.timer) clearTimeout(current.timer)
+              current.clients.forEach((peer) => {
+                if (peer.readyState === WebSocket.OPEN) {
+                  peer.send(
+                    JSON.stringify({
+                      type: 'exit',
+                      ...(current.screenName ? {} : { exitCode }),
+                    }),
+                  )
+                  peer.close()
+                }
+              })
+            })
           }
-          if (
-            input.type === 'input' &&
-            typeof input.data === 'string' &&
-            input.data.length <= 32768
+        } catch (error) {
+          if (createdScreen) closeScreen({ name: createdScreen })
+          client.send(
+            JSON.stringify({
+              type: 'error',
+              message:
+                error instanceof Error ? error.message : 'Unable to start terminal',
+            }),
           )
-            terminal.write(input.data)
-          if (
-            input.type === 'resize' &&
-            Number.isInteger(input.cols) &&
-            Number.isInteger(input.rows) &&
-            Number(input.cols) >= 2 &&
-            Number(input.cols) <= 500 &&
-            Number(input.rows) >= 2 &&
-            Number(input.rows) <= 500
-          ) {
-            const cols = Number(input.cols)
-            const rows = Number(input.rows)
-            if (cols !== current.cols || rows !== current.rows) {
-              current.cols = cols
-              current.rows = rows
-              terminal.resize(cols, rows)
-            }
-          }
-        } catch {
-          /* Ignore malformed messages. */
+          client.close()
+          return
         }
-      })
-      client.on('close', () => {
-        current.clients.delete(client)
-        if (current.clients.size === 0 && sessions.get(id) === current) {
-          current.timer = setTimeout(
-            () => {
-              sessions.delete(id)
+        const current = session!
+        if (current.timer) clearTimeout(current.timer)
+        current.timer = undefined
+        current.clients.add(client)
+        client.send(JSON.stringify({ type: 'session', reattached }))
+        if (current.history)
+          client.send(JSON.stringify({ type: 'data', data: current.history }))
+        const terminal = current.terminal
+        client.on('message', (message) => {
+          try {
+            const value: unknown = JSON.parse(message.toString())
+            if (!value || typeof value !== 'object') return
+            const input = value as Record<string, unknown>
+            if (input.type === 'dispose') {
+              if (sessions.get(id) === current) sessions.delete(id)
+              if (current.timer) clearTimeout(current.timer)
+              if (current.screenName) closeScreen({ name: current.screenName })
               try {
                 terminal.kill()
               } catch {
                 /* Already exited. */
               }
-            },
-            30 * 60 * 1000,
-          )
-          current.timer.unref()
-        }
-      })
-      client.on('error', () => client.terminate())
-    })
+              return
+            }
+            if (
+              input.type === 'input' &&
+              typeof input.data === 'string' &&
+              input.data.length <= 32768
+            )
+              terminal.write(input.data)
+            if (
+              input.type === 'resize' &&
+              Number.isInteger(input.cols) &&
+              Number.isInteger(input.rows) &&
+              Number(input.cols) >= 2 &&
+              Number(input.cols) <= 500 &&
+              Number(input.rows) >= 2 &&
+              Number(input.rows) <= 500
+            ) {
+              const cols = Number(input.cols)
+              const rows = Number(input.rows)
+              if (cols !== current.cols || rows !== current.rows) {
+                current.cols = cols
+                current.rows = rows
+                terminal.resize(cols, rows)
+              }
+            }
+          } catch {
+            /* Ignore malformed messages. */
+          }
+        })
+        client.on('close', () => {
+          current.clients.delete(client)
+          if (current.clients.size === 0 && sessions.get(id) === current) {
+            current.timer = setTimeout(
+              () => {
+                sessions.delete(id)
+                try {
+                  terminal.kill()
+                } catch {
+                  /* Already exited. */
+                }
+              },
+              30 * 60 * 1000,
+            )
+            current.timer.unref()
+          }
+        })
+        client.on('error', () => client.terminate())
+      },
+    )
     server.on('close', () => {
       sessions.forEach((session) => {
         if (session.timer) clearTimeout(session.timer)

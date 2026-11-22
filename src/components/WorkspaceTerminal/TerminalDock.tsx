@@ -28,6 +28,7 @@ function TerminalPanel(props: IDockviewPanelProps<TerminalParams>) {
     <WorkspaceTerminal
       sessionKey={props.api.id}
       command={props.params.command}
+      script={props.params.script}
       exitAfterCommand={Boolean(props.params.script)}
     />
   )
@@ -155,7 +156,6 @@ export function TerminalDock() {
     )) {
       if (panel.params) {
         delete panel.params.command
-        delete panel.params.script
       }
     }
     try {
@@ -166,17 +166,6 @@ export function TerminalDock() {
     void window.agentCenterDesktop
       ?.saveLayout(snapshot, 'terminal')
       .catch(() => undefined)
-  }
-  const closeScriptTerminals = (): void => {
-    if (!dock.current) return
-    for (const panel of dock.current.panels.slice()) {
-      const params = panel.params as TerminalParams | undefined
-      if (!params?.script) continue
-      window.dispatchEvent(
-        new CustomEvent('workspace-terminal-close', { detail: panel.id }),
-      )
-      panel.api.close()
-    }
   }
   const onReady = (event: DockviewReadyEvent) => {
     dock.current = event.api
@@ -205,15 +194,6 @@ export function TerminalDock() {
           event.api.clear()
         }
       }
-      for (const panel of event.api.panels.slice()) {
-        const params = panel.params as TerminalParams | undefined
-        if (params?.command || params?.script) continue
-        if (/^Terminal \d+$/.test(panel.title ?? '')) continue
-        window.dispatchEvent(
-          new CustomEvent('workspace-terminal-close', { detail: panel.id }),
-        )
-        panel.api.close()
-      }
       if (event.api.panels.length === 0)
         event.api.addPanel({
           id: 'terminal-default',
@@ -233,6 +213,20 @@ export function TerminalDock() {
       save()
     })()
   }
+  useEffect(() => {
+    if (!element.current || typeof ResizeObserver === 'undefined') return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const observer = new ResizeObserver(() => {
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(() => save(), 200)
+    })
+    observer.observe(element.current)
+    return () => {
+      observer.disconnect()
+      if (timer) clearTimeout(timer)
+    }
+  }, [])
+
   useEffect(() => {
     const run = (event: Event) => {
       const detail = (
@@ -256,7 +250,6 @@ export function TerminalDock() {
   useEffect(() => {
     const generation = ++effectGeneration.current
     const finish = () => {
-      closeScriptTerminals()
       save()
     }
     window.addEventListener('pagehide', finish)

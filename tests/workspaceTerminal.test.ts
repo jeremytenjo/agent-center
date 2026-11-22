@@ -1,8 +1,66 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
+import { randomUUID } from 'node:crypto'
+import { spawn } from 'node:child_process'
+import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { createServer } from 'vite'
 import WebSocket from 'ws'
 import { terminalPlugin } from '../src/server/terminalPlugin/terminalPlugin'
+import {
+  closeScreen,
+  screenAvailable,
+  screenExists,
+  terminalScreenName,
+} from '../src/server/terminalPlugin/screenSessions/screenSessions'
+
+test('npm run dev executes from the configured project checkout', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'workspace-dev-'))
+  await writeFile(
+    join(root, 'package.json'),
+    JSON.stringify({ scripts: { dev: 'node dev.js' } }),
+  )
+  await writeFile(join(root, 'dev.js'), "console.log('DEV_RUN_ROOT:' + process.cwd())\n")
+  const server = await createServer({
+    configFile: false,
+    optimizeDeps: { noDiscovery: true, include: [] },
+    plugins: [terminalPlugin({ root })],
+    server: { host: '127.0.0.1', port: 0 },
+  })
+  let socket: WebSocket | undefined
+  try {
+    await server.listen()
+    const address = server.httpServer!.address()
+    assert.ok(address && typeof address !== 'string')
+    const origin = `http://127.0.0.1:${address.port}`
+    socket = new WebSocket(`${origin.replace('http:', 'ws:')}/api/workspace/terminal`, {
+      origin,
+    })
+    const expected = `DEV_RUN_ROOT:${await realpath(root)}`
+    await new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('Dev command timed out')), 10000)
+      let output = ''
+      socket!.on('error', reject)
+      socket!.on('open', () =>
+        socket!.send(JSON.stringify({ type: 'input', data: 'npm run dev\n' })),
+      )
+      socket!.on('message', (data) => {
+        const message = JSON.parse(data.toString())
+        if (message.type === 'error') reject(new Error(message.message))
+        if (message.type === 'data') output += message.data
+        if (output.includes(expected)) {
+          clearTimeout(timeout)
+          resolve()
+        }
+      })
+    })
+  } finally {
+    socket?.terminate()
+    await server.close()
+    await rm(root, { recursive: true, force: true })
+  }
+})
 
 test('workspace terminal starts in the configured root and accepts shell input', async () => {
   const server = await createServer({
@@ -74,6 +132,7 @@ test('workspace terminal rejects connections from another origin', async () => {
 })
 
 test('reconnecting a terminal restores output and the same shell state', async () => {
+  const sessionId = `test-${randomUUID()}`
   const server = await createServer({
     configFile: false,
     optimizeDeps: { noDiscovery: true, include: [] },
@@ -84,7 +143,7 @@ test('reconnecting a terminal restores output and the same shell state', async (
   const address = server.httpServer!.address()
   assert.ok(address && typeof address !== 'string')
   const origin = `http://127.0.0.1:${address.port}`
-  const url = `ws://127.0.0.1:${address.port}/api/workspace/terminal?session=reload-test`
+  const url = `ws://127.0.0.1:${address.port}/api/workspace/terminal?session=${sessionId}`
   const first = new WebSocket(url, { origin })
   let second: WebSocket | undefined
   const waitFor = (socket: WebSocket, marker: string) =>
@@ -132,10 +191,16 @@ test('reconnecting a terminal restores output and the same shell state', async (
     first.terminate()
     second?.terminate()
     await server.close()
+    if (screenAvailable().available)
+      closeScreen({
+        name: terminalScreenName({ root: process.cwd(), id: sessionId }).name,
+      })
   }
 })
 
 test('terminal sessions are independent and disposing one leaves the other running', async () => {
+  const firstId = `test-${randomUUID()}`
+  const secondId = `test-${randomUUID()}`
   const server = await createServer({
     configFile: false,
     optimizeDeps: { noDiscovery: true, include: [] },
@@ -147,11 +212,11 @@ test('terminal sessions are independent and disposing one leaves the other runni
   assert.ok(address && typeof address !== 'string')
   const origin = `http://127.0.0.1:${address.port}`
   const first = new WebSocket(
-    `ws://127.0.0.1:${address.port}/api/workspace/terminal?session=first`,
+    `ws://127.0.0.1:${address.port}/api/workspace/terminal?session=${firstId}`,
     { origin },
   )
   const second = new WebSocket(
-    `ws://127.0.0.1:${address.port}/api/workspace/terminal?session=second`,
+    `ws://127.0.0.1:${address.port}/api/workspace/terminal?session=${secondId}`,
     { origin },
   )
   const waitFor = (socket: WebSocket, marker: string) =>
@@ -198,5 +263,170 @@ test('terminal sessions are independent and disposing one leaves the other runni
     first.terminate()
     second.terminate()
     await server.close()
+    if (screenAvailable().available) {
+      closeScreen({ name: terminalScreenName({ root: process.cwd(), id: firstId }).name })
+      closeScreen({
+        name: terminalScreenName({ root: process.cwd(), id: secondId }).name,
+      })
+    }
   }
 })
+
+test(
+  'terminal process survives server shutdown and reattaches without rerunning',
+  { skip: !screenAvailable().available },
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), 'workspace-persistence-'))
+    const sessionId = `test-${randomUUID()}`
+    const start = async () => {
+      const server = await createServer({
+        configFile: false,
+        optimizeDeps: { noDiscovery: true, include: [] },
+        plugins: [terminalPlugin({ root })],
+        server: { host: '127.0.0.1', port: 0 },
+      })
+      await server.listen()
+      const address = server.httpServer!.address()
+      assert.ok(address && typeof address !== 'string')
+      const origin = `http://127.0.0.1:${address.port}`
+      return { server, origin }
+    }
+    let firstServer: Awaited<ReturnType<typeof start>> | undefined
+    let secondServer: Awaited<ReturnType<typeof start>> | undefined
+    let first: WebSocket | undefined
+    let second: WebSocket | undefined
+    try {
+      firstServer = await start()
+      first = new WebSocket(
+        `${firstServer.origin.replace('http:', 'ws:')}/api/workspace/terminal?session=${sessionId}`,
+        { origin: firstServer.origin },
+      )
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(new Error('Initial shell timed out')),
+          10000,
+        )
+        first!.on('error', reject)
+        first!.on('open', () =>
+          first!.send(
+            JSON.stringify({
+              type: 'input',
+              data: "export AC_RESTART_TEST=stillhere; printf '%s%s\\n' 'SHELL_' 'READY'; sleep 3; printf '%s%s\\n' 'PROCESS_' 'SURVIVED'\n",
+            }),
+          ),
+        )
+        first!.on('message', (data) => {
+          const message = JSON.parse(data.toString())
+          if (message.type === 'data' && message.data.includes('SHELL_READY')) {
+            clearTimeout(timer)
+            resolve()
+          }
+        })
+      })
+      first.terminate()
+      await firstServer.server.close()
+      firstServer = undefined
+      secondServer = await start()
+      second = new WebSocket(
+        `${secondServer.origin.replace('http:', 'ws:')}/api/workspace/terminal?session=${sessionId}&resume=1`,
+        { origin: secondServer.origin },
+      )
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(new Error('Process did not survive restart')),
+          12000,
+        )
+        let output = ''
+        let reattached = false
+        second!.on('error', reject)
+        second!.on('message', (data) => {
+          const message = JSON.parse(data.toString())
+          if (message.type === 'error') reject(new Error(message.message))
+          if (message.type === 'session') reattached = message.reattached === true
+          if (message.type === 'data') output += message.data
+          if (reattached && output.includes('PROCESS_SURVIVED')) {
+            clearTimeout(timer)
+            resolve()
+          }
+        })
+      })
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(new Error('Shell state was not restored')),
+          10000,
+        )
+        let output = ''
+        second!.on('message', (data) => {
+          const message = JSON.parse(data.toString())
+          if (message.type === 'data') output += message.data
+          if (output.includes('SHELL_STATE:stillhere')) {
+            clearTimeout(timer)
+            resolve()
+          }
+        })
+        second!.send(
+          JSON.stringify({
+            type: 'input',
+            data: 'printf \'SHELL_STATE:%s\\n\' "$AC_RESTART_TEST"\n',
+          }),
+        )
+      })
+    } finally {
+      first?.terminate()
+      second?.terminate()
+      await firstServer?.server.close()
+      await secondServer?.server.close()
+      closeScreen({ name: terminalScreenName({ root, id: sessionId }).name })
+      await rm(root, { recursive: true, force: true })
+    }
+  },
+)
+
+test(
+  'restoring a missing script session does not launch a new shell',
+  { skip: !screenAvailable().available },
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), 'workspace-missing-session-'))
+    const sessionId = `test-${randomUUID()}`
+    const server = await createServer({
+      configFile: false,
+      optimizeDeps: { noDiscovery: true, include: [] },
+      plugins: [terminalPlugin({ root })],
+      server: { host: '127.0.0.1', port: 0 },
+    })
+    let socket: WebSocket | undefined
+    try {
+      await server.listen()
+      const address = server.httpServer!.address()
+      assert.ok(address && typeof address !== 'string')
+      const origin = `http://127.0.0.1:${address.port}`
+      socket = new WebSocket(
+        `${origin.replace('http:', 'ws:')}/api/workspace/terminal?session=${sessionId}&resume=1`,
+        { origin },
+      )
+      const message = await new Promise<{ type: string; message: string }>(
+        (resolve, reject) => {
+          const timer = setTimeout(
+            () => reject(new Error('Missing terminal response')),
+            10000,
+          )
+          socket!.on('error', reject)
+          socket!.on('message', (data) => {
+            clearTimeout(timer)
+            resolve(JSON.parse(data.toString()))
+          })
+        },
+      )
+      assert.equal(message.type, 'error')
+      assert.match(message.message, /no longer running/)
+      assert.equal(
+        screenExists({ name: terminalScreenName({ root, id: sessionId }).name }).exists,
+        false,
+      )
+    } finally {
+      socket?.terminate()
+      await server.close()
+      await rm(root, { recursive: true, force: true })
+    }
+  },
+)
