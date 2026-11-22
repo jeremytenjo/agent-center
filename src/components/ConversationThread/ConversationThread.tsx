@@ -283,7 +283,7 @@ export function LiveAgentWork(props: { startedAt?: string | null; progress?: str
   return (
     <div
       role='status'
-      className='flex items-center gap-2 border-b border-border/60 pt-1 pb-2 text-sm text-muted-foreground tabular-nums'
+      className='flex items-center gap-2 border-b border-border/60 pt-1 pb-2 text-xs text-muted-foreground tabular-nums'
     >
       <Loader2Icon aria-hidden='true' className='size-3.5 shrink-0 animate-spin' />
       <span className='min-w-0 truncate'>
