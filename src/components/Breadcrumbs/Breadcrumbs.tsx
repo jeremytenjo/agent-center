@@ -1,27 +1,14 @@
 import { ChevronRightIcon } from 'lucide-react'
-import { cn } from '../../lib/utils'
 
 export type BreadcrumbItem = {
   label: string
   href?: string
 }
 
-export function Breadcrumbs(props: {
-  items: BreadcrumbItem[]
-  compact?: boolean
-  label?: string
-}) {
+export function Breadcrumbs(props: { items: BreadcrumbItem[] }) {
   return (
-    <nav
-      aria-label={props.label ?? 'Breadcrumb'}
-      className={cn(props.compact ? 'min-w-0 overflow-x-auto' : 'mb-3')}
-    >
-      <ol
-        className={cn(
-          'flex items-center gap-1.5 text-xs text-muted-foreground',
-          props.compact ? 'w-max whitespace-nowrap' : 'flex-wrap',
-        )}
-      >
+    <nav aria-label='Breadcrumb' className='mb-3'>
+      <ol className='flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground'>
         {props.items.map((item, index) => {
           const current = index === props.items.length - 1
           return (

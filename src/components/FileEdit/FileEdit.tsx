@@ -4,7 +4,7 @@ import { EditorSelection, EditorState } from '@codemirror/state'
 import { basicSetup } from 'codemirror'
 import { forceLinting, lintGutter, lintKeymap, linter } from '@codemirror/lint'
 import { apiGet, apiPost } from '../../utils/api'
-import { Breadcrumbs } from '../Breadcrumbs/Breadcrumbs'
+import { FileBreadcrumbs } from './FileBreadcrumbs'
 import { fileEditLanguage } from './fileEditLanguage'
 import { fileEditTheme } from './fileEditTheme'
 export function FileEdit(props: {
@@ -189,14 +189,7 @@ export function FileEdit(props: {
   return (
     <div className='flex h-full min-h-0 flex-col bg-background'>
       <div className='flex h-8 shrink-0 items-center border-b border-border px-3'>
-        <Breadcrumbs
-          compact
-          label='File path'
-          items={props.path
-            .split('/')
-            .filter(Boolean)
-            .map((label) => ({ label }))}
-        />
+        <FileBreadcrumbs path={props.path} />
       </div>
       {loading ? (
         <p className='p-3 text-sm text-muted-foreground'>Loading file…</p>
