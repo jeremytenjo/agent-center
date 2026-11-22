@@ -4,6 +4,8 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { readFile, realpath } from 'node:fs/promises'
 import { parseEnv } from 'node:util'
 
+import { preparePreviewInspector } from '../../inspector/preparePreviewInspector/preparePreviewInspector'
+
 type Preview = {
   port: number
   child: ChildProcess
@@ -149,7 +151,14 @@ export function createAgentPreviews() {
           throw new Error('The environment file must be inside the project.')
         fileEnvironment = parseEnv(await readFile(environmentFile, 'utf8'))
       }
-      const child = spawn(command, args, {
+      const inspector = preparePreviewInspector({
+        root: props.root,
+        agentCenterUrl: process.env.AGENT_CENTER_URL ?? '',
+        script,
+        custom: Boolean(previewConfig),
+      })
+      if (inspector.warning) console.warn(`[agent-center] ${inspector.warning}`)
+      const child = spawn(command, inspector.args ? [...args, ...inspector.args] : args, {
         cwd: props.root,
         env: {
           ...process.env,
@@ -158,6 +167,7 @@ export function createAgentPreviews() {
           EXPO_PUBLIC_AGENT_CENTER_PREVIEW: '1',
           ...fileEnvironment,
           ...(environment as Record<string, string> | undefined),
+          ...inspector.env,
         },
         detached: process.platform !== 'win32',
         stdio: ['ignore', 'pipe', 'pipe'],

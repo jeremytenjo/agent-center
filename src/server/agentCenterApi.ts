@@ -25,7 +25,7 @@ import {
 import { createReadStream, watch, type FSWatcher } from 'node:fs'
 import { readdir, readFile, realpath, stat } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { basename, extname, isAbsolute, join, relative } from 'node:path'
+import { basename, extname, isAbsolute, join, relative, sep } from 'node:path'
 
 import type { Connect, Plugin } from 'vite'
 import { z } from 'zod'
@@ -450,10 +450,12 @@ function sendError(props: { response: ServerResponse; error: unknown }): void {
           ? 409
           : props.error.code === ERROR_CODES.invalidArguments
             ? 400
-            : props.error.code === ERROR_CODES.staleVersion ||
-                props.error.code === ERROR_CODES.conflict
-              ? 409
-              : 500
+            : props.error.code === ERROR_CODES.repositoryBoundary
+              ? 403
+              : props.error.code === ERROR_CODES.staleVersion ||
+                  props.error.code === ERROR_CODES.conflict
+                ? 409
+                : 500
     sendJson({ response: props.response, status, body: props.error.toJSON() })
     return
   }
@@ -647,7 +649,13 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
   let watcher: FSWatcher | null = null
   let debounce: NodeJS.Timeout | null = null
 
-  const broadcast = (event: { type: string; path?: string; at: string }): void => {
+  const broadcast = (event: {
+    type: string
+    path?: string
+    line?: number
+    column?: number
+    at: string
+  }): void => {
     const payload = `data: ${JSON.stringify(event)}\n\n`
     for (const client of clients) {
       try {
@@ -3150,6 +3158,55 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
           return
         }
 
+        if (url.pathname === '/api/inspector/open' && request.method === 'POST') {
+          const input = z
+            .object({
+              file: z.string().min(1),
+              line: z.number().int().positive().optional(),
+              column: z.number().int().positive().optional(),
+            })
+            .strict()
+            .parse(await readBody({ request }))
+          const root = await realpath(props.root)
+          const candidate = isAbsolute(input.file) ? input.file : join(root, input.file)
+          const target = await realpath(candidate).catch(() => null)
+          if (!target)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'The inspected file no longer exists.',
+            })
+          const path = relative(root, target)
+          if (
+            !path ||
+            path === '..' ||
+            path.startsWith(`..${sep}`) ||
+            isAbsolute(path) ||
+            path.split(sep).includes('.git')
+          )
+            throw new FeatureManagerError({
+              code: ERROR_CODES.repositoryBoundary,
+              message: 'The inspected file is outside the project.',
+            })
+          const normalized = path.split(sep).join('/')
+          broadcast({
+            type: 'open-file',
+            path: normalized,
+            ...(input.line ? { line: input.line } : {}),
+            ...(input.column ? { column: input.column } : {}),
+            at: new Date().toISOString(),
+          })
+          sendJson({
+            response,
+            status: 200,
+            body: {
+              path: normalized,
+              ...(input.line ? { line: input.line } : {}),
+              ...(input.column ? { column: input.column } : {}),
+            },
+          })
+          return
+        }
+
         if (url.pathname === '/api/features' && request.method === 'POST') {
           const parsed = createFeatureBodySchema.safeParse(await readBody({ request }))
           if (!parsed.success) {
@@ -4210,6 +4267,16 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
   return {
     name: 'feature-manager-api',
     configureServer(server) {
+      const setAgentCenterUrl = (): void => {
+        const address = server.httpServer?.address()
+        const port =
+          typeof address === 'object' && address
+            ? address.port
+            : server.config.server.port
+        if (port) process.env.AGENT_CENTER_URL = `http://127.0.0.1:${port}`
+      }
+      setAgentCenterUrl()
+      server.httpServer?.once('listening', setAgentCenterUrl)
       attach(server.middlewares)
       server.watcher.add(join(props.root, 'features'))
       const onChange = (path: string): void => {

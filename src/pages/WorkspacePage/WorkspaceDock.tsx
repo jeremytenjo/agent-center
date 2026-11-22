@@ -235,7 +235,13 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   )
 }
 
-type FileParams = { path: string; dirty?: boolean; pinned?: boolean }
+type FileParams = {
+  path: string
+  line?: number
+  column?: number
+  dirty?: boolean
+  pinned?: boolean
+}
 function closePanel(props: { panel: IDockviewPanel }): void {
   if ((props.panel.params as { pinned?: boolean } | undefined)?.pinned) return
   if (
@@ -249,6 +255,8 @@ function FilePanel(props: IDockviewPanelProps<FileParams>) {
   return (
     <FileEdit
       path={props.params.path}
+      line={props.params.line}
+      column={props.params.column}
       onDirtyChange={(dirty) => {
         if (((props.api.getParameters() as FileParams).dirty ?? false) !== dirty)
           props.api.updateParameters({ ...props.api.getParameters(), dirty })
@@ -350,12 +358,18 @@ export function WorkspaceDock(props: {
     openRequestedFile()
   }, [props.fileRequest])
 
-  const openFile = (path: string): void => {
+  const openFile = (path: string, line?: number, column?: number): void => {
     if (!path || !dock.current || !layoutReady.current) return
     const id = `file:${path}`
     const existing = dock.current.getPanel(id)
     if (existing) {
       existing.api.setActive()
+      if (line)
+        window.dispatchEvent(
+          new CustomEvent('workspace-reveal-file', {
+            detail: { path, line, ...(column ? { column } : {}) },
+          }),
+        )
       return
     }
     dock.current.addPanel({
@@ -363,7 +377,7 @@ export function WorkspaceDock(props: {
       component: 'file',
       tabComponent: 'fileTab',
       title: path.split('/').pop() ?? path,
-      params: { path },
+      params: { path, line, column },
       renderer: 'always',
     })
   }
@@ -465,8 +479,23 @@ export function WorkspaceDock(props: {
     }
     const addWebsite = () => addWebsiteTab()
     const handleOpenFile = (event: Event) => {
-      const path = (event as CustomEvent<unknown>).detail
-      if (typeof path === 'string') openFile(path)
+      const detail = (event as CustomEvent<unknown>).detail
+      if (typeof detail === 'string') {
+        openFile(detail)
+        return
+      }
+      if (
+        detail &&
+        typeof detail === 'object' &&
+        typeof (detail as { path?: unknown }).path === 'string'
+      ) {
+        const file = detail as { path: string; line?: unknown; column?: unknown }
+        openFile(
+          file.path,
+          typeof file.line === 'number' ? file.line : undefined,
+          typeof file.column === 'number' ? file.column : undefined,
+        )
+      }
     }
     const closeActiveTab = () => {
       const panel = dock.current?.activePanel

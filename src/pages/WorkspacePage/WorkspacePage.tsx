@@ -89,6 +89,34 @@ export function WorkspacePage(props: {
     }
   }, [])
   useEffect(() => {
+    const source = new EventSource('/api/events')
+    source.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data) as {
+          type?: unknown
+          path?: unknown
+          line?: unknown
+          column?: unknown
+        }
+        if (data.type !== 'open-file' || typeof data.path !== 'string') return
+        window.dispatchEvent(new CustomEvent('workspace-show-panel', { detail: 'main' }))
+        window.dispatchEvent(
+          new CustomEvent('workspace-open-file', {
+            detail: {
+              path: data.path,
+              ...(typeof data.line === 'number' ? { line: data.line } : {}),
+              ...(typeof data.column === 'number' ? { column: data.column } : {}),
+            },
+          }),
+        )
+      } catch {
+        /* Ignore malformed events. */
+      }
+    }
+    return () => source.close()
+  }, [])
+
+  useEffect(() => {
     const open = () => setNpmScriptsOpen(true)
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.repeat) return

@@ -13,8 +13,29 @@ import {
   inlineChanges,
   setInlineChanges,
 } from './inlineChanges/inlineChanges'
+function revealLocation(props: {
+  view: EditorView | null
+  line?: number
+  column?: number
+}): void {
+  if (!props.view || !props.line) return
+  const lineNumber = Math.min(
+    Math.max(1, Math.floor(props.line)),
+    props.view.state.doc.lines,
+  )
+  const line = props.view.state.doc.line(lineNumber)
+  const offset = Math.max(0, Math.min((props.column ?? 1) - 1, line.length))
+  props.view.dispatch({
+    selection: { anchor: line.from + offset },
+    scrollIntoView: true,
+  })
+  props.view.focus()
+}
+
 export function FileEdit(props: {
   path: string
+  line?: number
+  column?: number
   onDirtyChange: (dirty: boolean) => void
 }) {
   const host = useRef<HTMLDivElement>(null)
@@ -59,7 +80,7 @@ export function FileEdit(props: {
         version.current = result.version
         dirtyCallback.current(false)
         setError('')
-        view.current = new EditorView({
+        const editor = new EditorView({
           parent: host.current,
           state: EditorState.create({
             doc: result.text,
@@ -126,6 +147,8 @@ export function FileEdit(props: {
             ],
           }),
         })
+        view.current = editor
+        revealLocation({ view: editor, line: props.line, column: props.column })
       })
       .catch((failure) => {
         if (!cancelled)
@@ -145,6 +168,29 @@ export function FileEdit(props: {
       dirtyCallback.current(false)
     }
   }, [props.path])
+  useEffect(() => {
+    revealLocation({ view: view.current, line: props.line, column: props.column })
+  }, [props.column, props.line, props.path])
+  useEffect(() => {
+    const onReveal = (event: Event) => {
+      const detail = (event as CustomEvent<unknown>).detail
+      if (
+        !detail ||
+        typeof detail !== 'object' ||
+        (detail as { path?: unknown }).path !== props.path
+      )
+        return
+      const location = detail as { line?: unknown; column?: unknown }
+      revealLocation({
+        view: view.current,
+        line: typeof location.line === 'number' ? location.line : undefined,
+        column: typeof location.column === 'number' ? location.column : undefined,
+      })
+    }
+    window.addEventListener('workspace-reveal-file', onReveal)
+    return () => window.removeEventListener('workspace-reveal-file', onReveal)
+  }, [props.path])
+
   const save = async (): Promise<void> => {
     if (!view.current) return
     if (savingRef.current) {
