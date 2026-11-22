@@ -104,6 +104,7 @@ export function NativePreview(props: {
         element.current.getClientRects().length > 0 &&
         getComputedStyle(element.current).visibility !== 'hidden' &&
         !document.querySelector('[role=dialog][data-state=open]') &&
+        !document.querySelector('.dv-context-menu') &&
         !document.querySelector('[role=menu][data-state=open]') &&
         !document.querySelector('[role=listbox][data-state=open]')
       bridge.setPreviewBounds({
