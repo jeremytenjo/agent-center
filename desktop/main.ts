@@ -624,6 +624,14 @@ if (hasSingleInstanceLock)
       if (!view) return
       showPreviewPageMenu(props.id, view)
     })
+    ipcMain.handle('preview:capture', async (event, id) => {
+      if (event.sender !== window.webContents || typeof id !== 'string')
+        throw new Error('Invalid sender')
+      const view = views.get(id)
+      if (!view) return ''
+      const image = await view.webContents.capturePage()
+      return image.isEmpty() ? '' : image.toDataURL()
+    })
     ipcMain.handle('browser-history:record', (event, props) => {
       if (event.sender !== window.webContents) throw new Error('Invalid sender')
       const entry = normalizeBrowserHistoryEntry(

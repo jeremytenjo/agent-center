@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { BrowserHistoryEntry } from '../../lib/browserHistory'
 
 declare global {
@@ -23,6 +23,7 @@ declare global {
       chooseProject: () => Promise<void>
       createPreview: (props: { id: string; url: string }) => Promise<void>
       loadBrowserHistory: () => Promise<{ entries: BrowserHistoryEntry[] }>
+      capturePreview: (id: string) => Promise<string>
       showPreviewPageMenu: (id: string, position?: { x: number; y: number }) => void
       onPreviewMenuAction: (
         callback: (action: { id: string; action: string }) => void,
@@ -79,6 +80,11 @@ export function NativePreview(props: {
   onMetadata?: (metadata: PreviewMetadata) => void
 }) {
   const element = useRef<HTMLDivElement>(null)
+  const [poster, setPoster] = useState('')
+  const posterRef = useRef('')
+  const capturing = useRef(false)
+  const captureGeneration = useRef(0)
+  const overlayOpen = useRef(false)
   const onMetadata = useRef(props.onMetadata)
   onMetadata.current = props.onMetadata
   const panelVisible = useRef(props.visible !== false)
@@ -89,6 +95,11 @@ export function NativePreview(props: {
   useEffect(() => {
     let disposed = false
     let frame = 0
+    posterRef.current = ''
+    capturing.current = false
+    captureGeneration.current += 1
+    overlayOpen.current = false
+    setPoster('')
     const bridge = window.agentCenterDesktop
     if (!bridge) return
     const unsubscribe = bridge.onPreviewMetadata?.((metadata) => {
@@ -98,22 +109,94 @@ export function NativePreview(props: {
       frame = 0
       if (!element.current || disposed) return
       const rect = element.current.getBoundingClientRect()
-      const visible =
+      const previewVisible =
         panelVisible.current &&
         !document.body.hasAttribute('data-workspace-dragging') &&
         rect.width > 0 &&
         rect.height > 0 &&
         element.current.getClientRects().length > 0 &&
-        getComputedStyle(element.current).visibility !== 'hidden' &&
-        !document.querySelector('[role=dialog][data-state=open]') &&
-        !document.querySelector('.dv-context-menu') &&
-        !document.querySelector('[role=menu][data-state=open]') &&
-        !document.querySelector('[role=listbox][data-state=open]')
-      bridge.setPreviewBounds({
-        id: props.id,
-        bounds: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
-        visible,
-      })
+        getComputedStyle(element.current).visibility !== 'hidden'
+      const hasOverlappingPopup =
+        previewVisible &&
+        Array.from(
+          document.querySelectorAll(
+            '[role=dialog][data-state=open], .dv-context-menu, [role=menu][data-state=open], [role=listbox][data-state=open]',
+          ),
+        ).some((popup) => {
+          const bounds = popup.getBoundingClientRect()
+          return (
+            bounds.width > 0 &&
+            bounds.height > 0 &&
+            bounds.right > rect.left &&
+            bounds.left < rect.right &&
+            bounds.bottom > rect.top &&
+            bounds.top < rect.bottom
+          )
+        })
+      overlayOpen.current = hasOverlappingPopup
+      if (hasOverlappingPopup && posterRef.current) {
+        bridge.setPreviewBounds({
+          id: props.id,
+          bounds: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+          visible: false,
+        })
+        return
+      }
+      if (!hasOverlappingPopup) {
+        if (capturing.current) {
+          capturing.current = false
+          captureGeneration.current += 1
+        }
+        if (posterRef.current) {
+          posterRef.current = ''
+          setPoster('')
+        }
+        bridge.setPreviewBounds({
+          id: props.id,
+          bounds: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+          visible: previewVisible,
+        })
+        return
+      }
+      if (capturing.current) return
+      if (!bridge.capturePreview) {
+        bridge.setPreviewBounds({
+          id: props.id,
+          bounds: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+          visible: false,
+        })
+        return
+      }
+      // Capture the native page before hiding the view. The frozen frame sits
+      // under the React popup so the page does not flash to an empty panel.
+      capturing.current = true
+      const generation = ++captureGeneration.current
+      void bridge
+        .capturePreview(props.id)
+        .then((data) => {
+          if (
+            disposed ||
+            generation !== captureGeneration.current ||
+            !overlayOpen.current ||
+            !data
+          )
+            return
+          posterRef.current = data
+          setPoster(data)
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          if (disposed || generation !== captureGeneration.current) return
+          capturing.current = false
+          if (overlayOpen.current) {
+            bridge.setPreviewBounds({
+              id: props.id,
+              bounds: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+              visible: false,
+            })
+            schedule()
+          }
+        })
     }
     const schedule = (): void => {
       if (!frame) frame = requestAnimationFrame(update)
@@ -151,5 +234,16 @@ export function NativePreview(props: {
       bridge.removePreview(props.id)
     }
   }, [props.id, props.url])
-  return <div ref={element} className='min-h-0 w-full flex-1' />
+  return (
+    <div ref={element} className='relative min-h-0 w-full flex-1'>
+      {poster ? (
+        <img
+          src={poster}
+          alt=''
+          draggable={false}
+          className='pointer-events-none absolute inset-0 size-full object-fill'
+        />
+      ) : null}
+    </div>
+  )
 }
