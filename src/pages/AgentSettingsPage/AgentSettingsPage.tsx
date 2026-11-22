@@ -1,6 +1,5 @@
 import { LayoutGroup, MotionConfig, motion } from 'motion/react'
 
-import { Button } from '../../components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs'
 import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { AgentModelsPage } from '../AgentModelsPage/AgentModelsPage'
@@ -16,23 +15,25 @@ const SETTINGS_TABS: { id: AgentSettingsTab; label: string }[] = [
 
 export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
   return (
-    <div className='-mt-4 mx-auto flex w-full max-w-6xl flex-col gap-6'>
+    <div className='mx-auto flex w-full max-w-6xl flex-col gap-6'>
       <div className='flex flex-col gap-2'>
-        <nav
-          aria-label='Breadcrumb'
-          className='flex items-center gap-1.5 text-xs text-muted-foreground'
-        >
-          <a
-            href='#/'
-            className='rounded-sm transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none'
+        {window.agentCenterDesktop ? null : (
+          <nav
+            aria-label='Breadcrumb'
+            className='flex items-center gap-1.5 text-xs text-muted-foreground'
           >
-            Project
-          </a>
-          <span aria-hidden='true'>/</span>
-          <span aria-current='page' className='text-foreground'>
-            Settings
-          </span>
-        </nav>
+            <a
+              href='#/'
+              className='rounded-sm transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none'
+            >
+              Project
+            </a>
+            <span aria-hidden='true'>/</span>
+            <span aria-current='page' className='text-foreground'>
+              Settings
+            </span>
+          </nav>
+        )}
         <h1 className='text-3xl font-medium'>Project settings</h1>
         <p className='max-w-2xl text-pretty text-sm text-muted-foreground'>
           Configure the providers, models, defaults, and keyboard shortcuts used by this

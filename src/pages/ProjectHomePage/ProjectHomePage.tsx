@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import useSWR from 'swr'
-import { FolderGit2Icon, GitBranchIcon, PlusIcon } from 'lucide-react'
+import { GitBranchIcon } from 'lucide-react'
 
 import { NewFeatureDialog } from '../../components/NewFeatureDialog/NewFeatureDialog'
-import { Button } from '../../components/ui/button'
+import { ProjectHeader } from '../../components/ProjectHeader/ProjectHeader'
 import {
   Table,
   TableBody,
@@ -38,56 +38,15 @@ export function ProjectHomePage(props: {
     apiGet<{ root: string }>({ path }),
   )
   const [createOpen, setCreateOpen] = useState(false)
-  const { data: projects } = useSWR(
-    'desktop:projects',
-    async () => (await window.agentCenterDesktop?.listProjects()) ?? { projects: [] },
-  )
-  const favicon = projects?.projects.find(
-    (project) =>
-      project.path === data?.workspaces.find((workspace) => workspace.main)?.path,
-  )?.favicon
-
   return (
     <div className='min-h-screen bg-background text-foreground'>
-      <header className='border-b border-border'>
-        <div className='flex w-full flex-wrap items-center justify-between gap-4 px-6 py-5'>
-          <nav aria-label='Breadcrumb' className='flex items-center gap-3'>
-            <img src='/agent-center-logo.png' alt='' className='size-7' />
-            <button
-              type='button'
-              onClick={props.onProjects}
-              className='rounded-sm hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring'
-            >
-              Home
-            </button>
-            <span aria-hidden='true'>/</span>
-            <span aria-current='page'>{data?.name ?? 'Project'}</span>
-          </nav>
-          <div className='flex items-center gap-3'>
-            <Button onClick={() => setCreateOpen(true)}>
-              <PlusIcon data-icon='inline-start' />
-              New feature
-            </Button>
-            <Button
-              variant='ghost'
-              size='icon'
-              aria-label='Project settings'
-              title='Project settings'
-              onClick={props.onSettings}
-            >
-              {favicon ? (
-                <img
-                  src={favicon}
-                  alt=''
-                  className='size-full rounded-md object-contain'
-                />
-              ) : (
-                <FolderGit2Icon />
-              )}
-            </Button>
-          </div>
-        </div>
-      </header>
+      <ProjectHeader
+        current='workspace'
+        onProjects={props.onProjects}
+        onHome={props.onWorkspace}
+        onNewFeature={() => setCreateOpen(true)}
+        onSettings={props.onSettings}
+      />
       <main className='flex w-full flex-col gap-7 px-6 py-10'>
         <div className='flex flex-col gap-2'>
           <h1 className='text-3xl font-medium tracking-tight'>Workspaces</h1>
