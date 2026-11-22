@@ -11,6 +11,7 @@ import 'dockview-react/dist/styles/dockview.css'
 import { ArrowUpRightIcon, PlusIcon, RefreshCwIcon } from 'lucide-react'
 
 import { apiGet, apiPost } from '../../utils/api'
+import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 
@@ -169,8 +170,10 @@ export function PreviewWorkspace(props: {
   request: number
 }) {
   const api = useRef<DockviewApi | null>(null)
+  const container = useRef<HTMLDivElement>(null)
   const lastRequest = useRef(0)
   const [ready, setReady] = useState(false)
+  useDockviewTabNavigation({ api, container })
   const add = (): void => {
     if (!api.current || !props.target) return
     api.current.addPanel({
@@ -194,7 +197,7 @@ export function PreviewWorkspace(props: {
           New tab
         </Button>
       </div>
-      <div className='min-h-0 flex-1'>
+      <div ref={container} className='min-h-0 flex-1'>
         <DockviewReact
           theme={themeDark}
           components={components}

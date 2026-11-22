@@ -13,6 +13,7 @@ import {
   PreviewPanel,
   type PreviewTarget,
 } from '../components/PreviewWorkspace/PreviewWorkspace'
+import { useDockviewTabNavigation } from '../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
 import { Button } from '../components/ui/button'
 
 function MainPanel(
@@ -37,7 +38,9 @@ const tabComponents = { main: MainTab }
 
 export function EmbeddedWorkspace(props: { appContainer: HTMLElement }) {
   const api = useRef<DockviewApi | null>(null)
+  const container = useRef<HTMLDivElement>(null)
   const [target, setTarget] = useState<PreviewTarget | null>(null)
+  useDockviewTabNavigation({ api, container })
   const addPreview = (next: PreviewTarget): void => {
     api.current?.addPanel({
       id: crypto.randomUUID(),
@@ -85,7 +88,7 @@ export function EmbeddedWorkspace(props: { appContainer: HTMLElement }) {
           New preview tab
         </Button>
       </div>
-      <div className='min-h-0 flex-1'>
+      <div ref={container} className='min-h-0 flex-1'>
         <DockviewReact
           theme={themeDark}
           components={components}

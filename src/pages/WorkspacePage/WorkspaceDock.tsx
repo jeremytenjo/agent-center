@@ -26,6 +26,7 @@ import { NativePreview } from '../../components/PreviewWorkspace/NativePreview'
 import { FileEdit } from '../../components/FileEdit/FileEdit'
 import { Button } from '../../components/ui/button'
 import { getNpmScriptRunsSnapshot, subscribeNpmScriptRuns } from '../../lib/npmScriptRuns'
+import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
 import { getPersistablePreviewUrl, readWorkspaceLayout } from './utils/workspaceLayout'
 import { WebsiteToolbar } from './WebsiteToolbar'
 
@@ -332,6 +333,7 @@ export function WorkspaceDock(props: {
     url: props.projectUrl,
     favicon: props.projectFavicon,
   })
+  useDockviewTabNavigation({ api: dock, container: dockElement })
 
   const syncProjectPanel = (): void => {
     const panel = dock.current?.getPanel('project')

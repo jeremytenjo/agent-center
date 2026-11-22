@@ -11,6 +11,7 @@ import {
 import { PlusIcon, TerminalIcon } from 'lucide-react'
 import { Button } from '../ui/button'
 import { WorkspaceTerminal } from './WorkspaceTerminal'
+import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
 import { readWorkspaceLayout } from '../../pages/WorkspacePage/utils/workspaceLayout'
 import { prepareTerminalLayout } from './utils/prepareTerminalLayout/prepareTerminalLayout'
 import {
@@ -82,6 +83,7 @@ export function TerminalDock() {
   const ready = useRef(false)
   const effectGeneration = useRef(0)
   const pendingRuns = useRef<{ title: string; command: string; script?: string }[]>([])
+  useDockviewTabNavigation({ api: dock, container: element })
   const add = () => {
     if (!dock.current || !ready.current) return
     dock.current.addPanel({

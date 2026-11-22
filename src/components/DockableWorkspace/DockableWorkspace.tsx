@@ -20,6 +20,7 @@ import 'dockview-react/dist/styles/dockview.css'
 import removeEmptyDockGroups from './removeEmptyGroups'
 import { loadDockableWorkspaceLayout, saveDockableWorkspaceLayout } from './layoutStorage'
 import { cn } from '../../lib/utils'
+import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
 
 type PanelOptions = Parameters<DockviewApi['addPanel']>[0]
 export type DockableWorkspacePanel = {
@@ -89,6 +90,7 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
   const effectGeneration = useRef(0)
   const configRef = useRef(props)
   configRef.current = props
+  useDockviewTabNavigation({ api: apiRef, container: workspaceRef })
   const panels = Object.fromEntries(
     props.panels.map((panel) => {
       return [panel.id, panel]
