@@ -4,6 +4,9 @@ import type { BrowserHistoryEntry } from '../../lib/browserHistory'
 declare global {
   interface Window {
     agentCenterDesktop?: {
+      isMac: boolean
+      isAlwaysOnTop: () => Promise<boolean>
+      toggleAlwaysOnTop: () => Promise<boolean>
       loadLayout: (
         scope?: 'preview' | 'workspace' | 'sections' | 'terminal',
       ) => Promise<unknown>

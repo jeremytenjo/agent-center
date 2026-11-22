@@ -1,5 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron'
 contextBridge.exposeInMainWorld('agentCenterDesktop', {
+  isMac: process.platform === 'darwin',
+  isAlwaysOnTop: () => ipcRenderer.invoke('window:is-always-on-top'),
+  toggleAlwaysOnTop: () => ipcRenderer.invoke('window:toggle-always-on-top'),
   loadLayout: (scope?: unknown) => ipcRenderer.invoke('layout:load', scope),
   saveLayout: (layout: unknown, scope?: unknown) =>
     ipcRenderer.invoke('layout:save', layout, scope),

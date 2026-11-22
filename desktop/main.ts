@@ -433,6 +433,9 @@ if (hasSingleInstanceLock)
     window = new BrowserWindow({
       width: 1440,
       height: 900,
+      ...(process.platform === 'darwin'
+        ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 9 } }
+        : {}),
       webPreferences: {
         preload: path.join(__dirname, 'preload.cjs'),
         contextIsolation: true,
@@ -440,6 +443,16 @@ if (hasSingleInstanceLock)
         sandbox: true,
         backgroundThrottling: false,
       },
+    })
+    ipcMain.handle('window:toggle-always-on-top', (event) => {
+      if (event.sender !== window.webContents) throw new Error('Invalid window')
+      const pinned = !window.isAlwaysOnTop()
+      window.setAlwaysOnTop(pinned)
+      return window.isAlwaysOnTop()
+    })
+    ipcMain.handle('window:is-always-on-top', (event) => {
+      if (event.sender !== window.webContents) throw new Error('Invalid window')
+      return window.isAlwaysOnTop()
     })
     const trayIcon = nativeImage
       .createFromPath(path.join(home, 'public', 'agent-center-logo.png'))
