@@ -9,6 +9,18 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   showProjects: () => ipcRenderer.invoke('project:home'),
   chooseProject: () => ipcRenderer.invoke('project:choose'),
   createPreview: (props: unknown) => ipcRenderer.invoke('preview:create', props),
+  loadBrowserHistory: () => ipcRenderer.invoke('browser-history:load'),
+  showPreviewPageMenu: (id: string) => ipcRenderer.send('preview:page-menu', { id }),
+  onPreviewMenuAction: (callback: (action: { id: string; action: string }) => void) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      action: { id: string; action: string },
+    ) => callback(action)
+    ipcRenderer.on('preview:menu-action', listener)
+    return () => ipcRenderer.removeListener('preview:menu-action', listener)
+  },
+  recordBrowserHistory: (entry: unknown) =>
+    ipcRenderer.invoke('browser-history:record', { entry }),
   onPreviewMetadata: (callback: (metadata: unknown) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, metadata: unknown) =>
       callback(metadata)

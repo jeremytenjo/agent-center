@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import type { BrowserHistoryEntry } from '../../lib/browserHistory'
 
 declare global {
   interface Window {
@@ -18,6 +19,12 @@ declare global {
       showProjects: () => Promise<void>
       chooseProject: () => Promise<void>
       createPreview: (props: { id: string; url: string }) => Promise<void>
+      loadBrowserHistory: () => Promise<{ entries: BrowserHistoryEntry[] }>
+      showPreviewPageMenu: (id: string, position?: { x: number; y: number }) => void
+      onPreviewMenuAction: (
+        callback: (action: { id: string; action: string }) => void,
+      ) => () => void
+      recordBrowserHistory: (entry: BrowserHistoryEntry) => Promise<void>
       onPreviewMetadata: (callback: (metadata: PreviewMetadata) => void) => () => void
       onPreviewState: (callback: (state: PreviewState) => void) => () => void
       onPreviewFindRequest: (callback: (request: { id: string }) => void) => () => void
@@ -87,7 +94,8 @@ export function NativePreview(props: {
         element.current.getClientRects().length > 0 &&
         getComputedStyle(element.current).visibility !== 'hidden' &&
         !document.querySelector('[role=dialog][data-state=open]') &&
-        !document.querySelector('[role=menu][data-state=open]')
+        !document.querySelector('[role=menu][data-state=open]') &&
+        !document.querySelector('[role=listbox][data-state=open]')
       bridge.setPreviewBounds({
         id: props.id,
         bounds: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },

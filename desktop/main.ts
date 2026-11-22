@@ -62,6 +62,63 @@ function applyPreviewEmulation(id: string, view: WebContentsView): void {
   })
 }
 
+function showPreviewPageMenu(id: string, view: WebContentsView): void {
+  const content = view.webContents
+  const notify = (action: string) => {
+    if (window && !window.isDestroyed())
+      window.webContents.send('preview:menu-action', { id, action })
+  }
+  const external = () => {
+    const target = content.getURL()
+    if (target && /^https?:/i.test(target)) void shell.openExternal(target)
+  }
+  const template: Electron.MenuItemConstructorOptions[] = [
+    { label: 'New Tab', click: () => notify('new-tab') },
+    { type: 'separator' },
+    {
+      label: 'Zoom In',
+      accelerator: 'CmdOrCtrl+Plus',
+      registerAccelerator: false,
+      click: () => changePreviewZoom(content, 'in'),
+    },
+    {
+      label: 'Zoom Out',
+      accelerator: 'CmdOrCtrl+-',
+      registerAccelerator: false,
+      click: () => changePreviewZoom(content, 'out'),
+    },
+    {
+      label: 'Reset Zoom',
+      accelerator: 'CmdOrCtrl+0',
+      registerAccelerator: false,
+      click: () => changePreviewZoom(content, 'reset'),
+    },
+    { type: 'separator' },
+    {
+      label: 'Find in Page',
+      accelerator: 'CmdOrCtrl+F',
+      registerAccelerator: false,
+      click: () => notify('find'),
+    },
+    { label: 'Add to Chat', enabled: false },
+    { label: 'Device Emulation', click: () => notify('device-emulation') },
+    { label: 'Open in External Browser', click: external },
+    { type: 'separator' },
+    { label: 'History', enabled: false },
+    {
+      label: 'Add to Favorites',
+      accelerator: 'CmdOrCtrl+D',
+      registerAccelerator: false,
+      enabled: false,
+    },
+    { label: 'Site Permissions', enabled: false },
+    { label: 'Clear Storage (Global)', click: () => notify('clear-storage') },
+    { type: 'separator' },
+    { label: 'Browser Settings', enabled: false },
+  ]
+  Menu.buildFromTemplate(template).popup({ window })
+}
+
 function togglePreviewDevTools(content: Electron.WebContents): void {
   if (content.isDevToolsOpened()) content.closeDevTools()
   else content.openDevTools({ mode: 'right' })
@@ -74,6 +131,102 @@ function changePreviewZoom(
   const level =
     action === 'reset' ? 0 : content.getZoomLevel() + (action === 'in' ? 0.5 : -0.5)
   content.setZoomLevel(Math.max(-5, Math.min(5, level)))
+}
+
+type BrowserHistoryEntry = {
+  url: string
+  title: string
+  favicon?: string
+  visitedAt: number
+}
+
+function browserHistoryPath(): string {
+  return path.join(userData, 'browser-history.json')
+}
+
+function normalizeBrowserHistoryEntry(value: unknown): BrowserHistoryEntry | null {
+  if (!value || typeof value !== 'object') return null
+  const entry = value as Record<string, unknown>
+  if (typeof entry.url !== 'string' || typeof entry.title !== 'string') return null
+  let url: URL
+  try {
+    url = new URL(entry.url)
+  } catch {
+    return null
+  }
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password)
+    return null
+  let favicon: string | undefined
+  if (typeof entry.favicon === 'string' && entry.favicon.length <= 2000) {
+    try {
+      const parsed = new URL(entry.favicon)
+      if (['http:', 'https:', 'data:'].includes(parsed.protocol)) favicon = entry.favicon
+    } catch {
+      /* Ignore malformed favicons. */
+    }
+  }
+  const visitedAt = Number(entry.visitedAt)
+  return {
+    url: url.href,
+    title: entry.title.trim().slice(0, 500) || url.hostname,
+    ...(favicon ? { favicon } : {}),
+    visitedAt: Number.isFinite(visitedAt) ? visitedAt : Date.now(),
+  }
+}
+
+function mergeBrowserHistory(
+  current: BrowserHistoryEntry[],
+  incoming: BrowserHistoryEntry[],
+): BrowserHistoryEntry[] {
+  const merged = new Map<string, BrowserHistoryEntry>()
+  for (const entry of [...current, ...incoming]) {
+    const existing = merged.get(entry.url)
+    if (!existing) {
+      merged.set(entry.url, entry)
+      continue
+    }
+    const hostname = new URL(entry.url).hostname
+    const title =
+      entry.title && entry.title !== hostname
+        ? entry.title
+        : existing.title || entry.title
+    if (entry.visitedAt >= existing.visitedAt) {
+      merged.set(entry.url, {
+        ...existing,
+        ...entry,
+        title,
+        favicon: entry.favicon ?? existing.favicon,
+      })
+    } else {
+      merged.set(entry.url, { ...existing, title })
+    }
+  }
+  return [...merged.values()]
+    .sort((left, right) => right.visitedAt - left.visitedAt)
+    .slice(0, 150)
+}
+
+function readBrowserHistory(): BrowserHistoryEntry[] {
+  try {
+    const value: unknown = JSON.parse(readFileSync(browserHistoryPath(), 'utf8'))
+    if (!Array.isArray(value)) return []
+    return mergeBrowserHistory(
+      [],
+      value
+        .map(normalizeBrowserHistoryEntry)
+        .filter((entry): entry is BrowserHistoryEntry => Boolean(entry)),
+    )
+  } catch {
+    return []
+  }
+}
+
+function writeBrowserHistory(entries: BrowserHistoryEntry[]): void {
+  try {
+    writeFileSync(browserHistoryPath(), JSON.stringify(entries.slice(0, 150)), 'utf8')
+  } catch {
+    /* History remains available for this session. */
+  }
 }
 
 function sendPreviewState(id: string, view: WebContentsView): void {
@@ -360,6 +513,25 @@ if (hasSingleInstanceLock)
     ipcMain.handle('project:choose', async (event) => {
       if (event.sender !== window.webContents) throw new Error('Invalid sender')
       await chooseProject()
+    })
+    ipcMain.handle('browser-history:load', (event) => {
+      if (event.sender !== window.webContents) throw new Error('Invalid sender')
+      return { entries: readBrowserHistory() }
+    })
+    ipcMain.on('preview:page-menu', (event, props) => {
+      if (event.sender !== window.webContents || typeof props?.id !== 'string') return
+      const view = views.get(props.id)
+      if (!view) return
+      showPreviewPageMenu(props.id, view)
+    })
+    ipcMain.handle('browser-history:record', (event, props) => {
+      if (event.sender !== window.webContents) throw new Error('Invalid sender')
+      const entry = normalizeBrowserHistoryEntry(
+        (props as { entry?: unknown } | undefined)?.entry,
+      )
+      if (!entry) throw new Error('Invalid history entry')
+      writeBrowserHistory(mergeBrowserHistory(readBrowserHistory(), [entry]))
+      return null
     })
     ipcMain.handle('preview:create', async (event, props) => {
       if (event.sender !== window.webContents || typeof props.id !== 'string')

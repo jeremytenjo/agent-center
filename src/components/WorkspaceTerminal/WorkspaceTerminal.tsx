@@ -100,7 +100,6 @@ export function WorkspaceTerminal(props: {
     }
     const scheduleResize = () => {
       if (resizeTimer) clearTimeout(resizeTimer)
-      if (commandTimer) clearTimeout(commandTimer)
       resizeTimer = setTimeout(sendResize, 120)
     }
     const resize = () => {

@@ -155,6 +155,17 @@ export function TerminalDock() {
       ?.saveLayout(snapshot, 'terminal')
       .catch(() => undefined)
   }
+  const closeScriptTerminals = (): void => {
+    if (!dock.current) return
+    for (const panel of dock.current.panels.slice()) {
+      const params = panel.params as TerminalParams | undefined
+      if (!params?.script) continue
+      window.dispatchEvent(
+        new CustomEvent('workspace-terminal-close', { detail: panel.id }),
+      )
+      panel.api.close()
+    }
+  }
   const onReady = (event: DockviewReadyEvent) => {
     dock.current = event.api
     void (async () => {
@@ -181,6 +192,15 @@ export function TerminalDock() {
         } catch {
           event.api.clear()
         }
+      }
+      for (const panel of event.api.panels.slice()) {
+        const params = panel.params as TerminalParams | undefined
+        if (params?.command || params?.script) continue
+        if (/^Terminal \d+$/.test(panel.title ?? '')) continue
+        window.dispatchEvent(
+          new CustomEvent('workspace-terminal-close', { detail: panel.id }),
+        )
+        panel.api.close()
       }
       if (event.api.panels.length === 0)
         event.api.addPanel({
@@ -223,10 +243,14 @@ export function TerminalDock() {
 
   useEffect(() => {
     const generation = ++effectGeneration.current
-    window.addEventListener('pagehide', save)
-    return () => {
-      window.removeEventListener('pagehide', save)
+    const finish = () => {
+      closeScriptTerminals()
       save()
+    }
+    window.addEventListener('pagehide', finish)
+    return () => {
+      window.removeEventListener('pagehide', finish)
+      finish()
       clearNpmScriptRuns()
       queueMicrotask(() => {
         if (effectGeneration.current !== generation) return

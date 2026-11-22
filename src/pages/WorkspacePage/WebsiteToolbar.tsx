@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -6,6 +6,7 @@ import {
   ChevronDownIcon,
   ChevronUpIcon,
   EllipsisIcon,
+  GlobeIcon,
   RefreshCwIcon,
   SearchIcon,
   WrenchIcon,
@@ -33,7 +34,34 @@ import {
 } from '../../components/ui/dropdown-menu'
 import { Input } from '../../components/ui/input'
 import type { PreviewState } from '../../components/PreviewWorkspace/NativePreview'
+import {
+  getBrowserHistorySnapshot,
+  loadBrowserHistory,
+  recordBrowserHistory,
+  safeFavicon,
+  subscribeBrowserHistory,
+  type BrowserHistoryEntry,
+} from '../../lib/browserHistory'
+import { cn } from '../../lib/utils'
 import { websiteAddress } from './utils/websiteAddress'
+
+function SiteFavicon(props: { favicon?: string }) {
+  const [failed, setFailed] = useState(false)
+  useEffect(() => setFailed(false), [props.favicon])
+  const source = safeFavicon(props.favicon)
+  if (!source || failed)
+    return (
+      <GlobeIcon aria-hidden='true' className='size-4 shrink-0 text-muted-foreground' />
+    )
+  return (
+    <img
+      src={source}
+      alt=''
+      className='size-4 shrink-0 rounded-sm'
+      onError={() => setFailed(true)}
+    />
+  )
+}
 
 export function WebsiteToolbar(props: { previewId: string; initialUrl: string }) {
   const bridge = window.agentCenterDesktop
@@ -53,18 +81,57 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
   const [emulationWidth, setEmulationWidth] = useState(400)
   const [emulationHeight, setEmulationHeight] = useState(900)
   const [clearOpen, setClearOpen] = useState(false)
+  const [pageTitle, setPageTitle] = useState('')
+  const [pageFavicon, setPageFavicon] = useState('')
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false)
+  const [queryDirty, setQueryDirty] = useState(false)
+  const [activeSuggestion, setActiveSuggestion] = useState(-1)
   const editing = useRef(false)
+  const currentUrl = useRef(props.initialUrl)
+  const addressInput = useRef<HTMLInputElement>(null)
   const findInput = useRef<HTMLInputElement>(null)
   const root = useRef<HTMLDivElement>(null)
+  const history = useSyncExternalStore(
+    subscribeBrowserHistory,
+    getBrowserHistorySnapshot,
+    getBrowserHistorySnapshot,
+  )
 
   useEffect(() => {
     if (!bridge) return
     return bridge.onPreviewState?.((next) => {
       if (next.id !== props.previewId) return
+      if (next.url !== currentUrl.current) {
+        currentUrl.current = next.url
+        setPageTitle('')
+        setPageFavicon('')
+      }
       setState(next)
       if (!editing.current) setAddress(next.url)
     })
   }, [bridge, props.previewId])
+
+  useEffect(() => {
+    if (!bridge) return
+    return bridge.onPreviewMetadata?.((metadata) => {
+      if (metadata.id !== props.previewId) return
+      if (metadata.title?.trim()) setPageTitle(metadata.title.trim())
+      if (metadata.favicon !== undefined) setPageFavicon(metadata.favicon)
+    })
+  }, [bridge, props.previewId])
+
+  useEffect(() => {
+    void loadBrowserHistory()
+  }, [])
+
+  useEffect(() => {
+    if (!/^https?:/i.test(state.url)) return
+    recordBrowserHistory({
+      url: state.url,
+      title: pageTitle || undefined,
+      favicon: pageFavicon || undefined,
+    })
+  }, [state.url, pageTitle, pageFavicon])
 
   useEffect(() => {
     if (!bridge) return
@@ -89,6 +156,8 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
   }, [emulating, findOpen])
 
   const navigate = async (): Promise<void> => {
+    setSuggestionsOpen(false)
+    setActiveSuggestion(-1)
     try {
       const { url } = websiteAddress({ value: address })
       setError('')
@@ -129,6 +198,29 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
       setEmulating(true)
     }
   }
+
+  const openHistoryEntry = (entry: BrowserHistoryEntry): void => {
+    setSuggestionsOpen(false)
+    setQueryDirty(false)
+    setActiveSuggestion(-1)
+    setAddress(entry.url)
+    setError('')
+    void Promise.resolve(bridge?.navigatePreview?.(props.previewId, entry.url)).catch(
+      (failure) => {
+        setError(failure instanceof Error ? failure.message : String(failure))
+      },
+    )
+  }
+
+  const historyQuery = queryDirty ? address.trim().toLowerCase() : ''
+  const historyMatches = history
+    .filter(
+      (entry) =>
+        !historyQuery ||
+        `${entry.title} ${entry.url}`.toLowerCase().includes(historyQuery),
+    )
+    .slice(0, 8)
+  const showHistory = suggestionsOpen && historyMatches.length > 0
 
   const clearStorage = (): void => {
     setClearOpen(false)
@@ -177,30 +269,122 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
             className={state.loading ? 'size-3.5 animate-spin' : 'size-3.5'}
           />
         </Button>
-        <Input
-          aria-label='Content tab address'
-          value={address}
-          spellCheck={false}
-          onChange={(event) => setAddress(event.target.value)}
-          onFocus={(event) => {
-            editing.current = true
-            event.currentTarget.select()
-          }}
-          onBlur={() => {
-            editing.current = false
-            setAddress(state.url)
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              event.preventDefault()
-              void navigate()
-            } else if (event.key === 'Escape') {
-              setAddress(state.url)
-              event.currentTarget.blur()
+        <div className='relative min-w-0 flex-1'>
+          <Input
+            ref={addressInput}
+            aria-label='Content tab address'
+            role='combobox'
+            aria-autocomplete='list'
+            aria-expanded={showHistory}
+            aria-controls={showHistory ? 'browser-history-list' : undefined}
+            aria-activedescendant={
+              showHistory && activeSuggestion >= 0
+                ? `browser-history-${activeSuggestion}`
+                : undefined
             }
-          }}
-          className='h-7 min-w-0 flex-1 rounded-md bg-background/70 px-2 font-mono text-xs'
-        />
+            value={address}
+            spellCheck={false}
+            onChange={(event) => {
+              setAddress(event.target.value)
+              setQueryDirty(true)
+              setSuggestionsOpen(true)
+              setActiveSuggestion(-1)
+            }}
+            onFocus={(event) => {
+              editing.current = true
+              event.currentTarget.select()
+              setQueryDirty(false)
+              setSuggestionsOpen(true)
+              setActiveSuggestion(-1)
+              void loadBrowserHistory()
+            }}
+            onBlur={() => {
+              editing.current = false
+              setAddress(state.url)
+              setSuggestionsOpen(false)
+              setActiveSuggestion(-1)
+            }}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return
+              if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                if (!historyMatches.length) return
+                event.preventDefault()
+                setSuggestionsOpen(true)
+                setActiveSuggestion((current) => {
+                  if (current < 0)
+                    return event.key === 'ArrowDown' ? 0 : historyMatches.length - 1
+                  return event.key === 'ArrowDown'
+                    ? (current + 1) % historyMatches.length
+                    : (current - 1 + historyMatches.length) % historyMatches.length
+                })
+                return
+              }
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                if (showHistory && activeSuggestion >= 0) {
+                  const entry = historyMatches[activeSuggestion]
+                  if (entry) openHistoryEntry(entry)
+                  return
+                }
+                void navigate()
+                return
+              }
+              if (event.key === 'Escape') {
+                if (showHistory) {
+                  event.preventDefault()
+                  setSuggestionsOpen(false)
+                  setActiveSuggestion(-1)
+                  return
+                }
+                setAddress(state.url)
+                event.currentTarget.blur()
+              }
+            }}
+            className='h-7 w-full rounded-md bg-background/70 px-2 font-mono text-xs'
+          />
+          {showHistory ? (
+            <div
+              id='browser-history-list'
+              role='listbox'
+              data-state='open'
+              aria-label='Browser history'
+              className='absolute top-full right-0 left-0 z-50 mt-1 max-h-80 overflow-y-auto rounded-xl border border-border bg-popover p-1 shadow-xl'
+            >
+              {!queryDirty ? (
+                <p className='px-2 py-1 text-[11px] font-medium text-muted-foreground'>
+                  Recents
+                </p>
+              ) : null}
+              {historyMatches.map((entry, index) => (
+                <button
+                  key={entry.url}
+                  id={`browser-history-${index}`}
+                  type='button'
+                  role='option'
+                  aria-selected={activeSuggestion === index}
+                  tabIndex={-1}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onMouseEnter={() => setActiveSuggestion(index)}
+                  onClick={() => openHistoryEntry(entry)}
+                  className={cn(
+                    'flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors',
+                    activeSuggestion === index ? 'bg-muted' : 'hover:bg-muted/60',
+                  )}
+                >
+                  <SiteFavicon favicon={entry.favicon} />
+                  <span className='flex min-w-0 flex-1 items-baseline gap-2'>
+                    <span className='max-w-[55%] shrink-0 truncate text-sm font-medium'>
+                      {entry.title}
+                    </span>
+                    <span className='min-w-0 flex-1 truncate text-xs text-muted-foreground'>
+                      {entry.url}
+                    </span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
         <Button
           type='button'
           variant={state.devToolsOpen ? 'secondary' : 'ghost'}
