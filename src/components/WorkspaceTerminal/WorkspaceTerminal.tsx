@@ -49,7 +49,7 @@ export function WorkspaceTerminal(props: {
     }
     const terminal = new Terminal({
       cursorBlink: true,
-      fontFamily: 'JetBrains Mono Variable, monospace',
+      fontFamily: 'JetBrains Mono Variable, "JetBrains Mono Blocks", monospace',
       fontSize: 13,
       theme: theme(),
       scrollback: 10000,
