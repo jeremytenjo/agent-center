@@ -1,11 +1,11 @@
-import { dirname, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-import tailwindcss from '@tailwindcss/vite'
-import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
 
-const integrationDirectory = dirname(fileURLToPath(import.meta.url))
+const integrationDirectory = dirname(fileURLToPath(import.meta.url));
 
 /**
  * A self-contained build of the agents sidebar for hosting apps. It bundles
@@ -36,8 +36,9 @@ export default defineConfig({
       output: {
         inlineDynamicImports: true,
         // Some dependencies read process.env while the module graph initializes.
-        banner: 'globalThis.process=globalThis.process||{env:{NODE_ENV:"production"}};',
+        banner:
+          'globalThis.process=globalThis.process||{env:{NODE_ENV:"production"}};',
       },
     },
   },
-})
+});
