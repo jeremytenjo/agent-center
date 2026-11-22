@@ -7,6 +7,7 @@ import test from 'node:test'
 import {
   DEFAULT_KEYBOARD_SHORTCUTS,
   bindingFromKeyboardEvent,
+  codeInspectorHotKeys,
   formatShortcut,
   resolveKeyboardShortcuts,
   shortcutConflict,
@@ -82,14 +83,51 @@ test('builds canonical bindings from keyboard events', () => {
     bindingFromKeyboardEvent({ event: event({ code: 'ShiftLeft', key: 'Shift' }) }),
     null,
   )
+  assert.equal(
+    bindingFromKeyboardEvent({
+      event: event({ code: 'ShiftLeft', key: 'Shift', shiftKey: true }),
+      modifiersOnly: true,
+    }),
+    null,
+  )
+  assert.equal(
+    bindingFromKeyboardEvent({
+      event: event({
+        code: 'MetaLeft',
+        key: 'Meta',
+        metaKey: true,
+        shiftKey: true,
+      }),
+      modifiersOnly: true,
+    }),
+    'mod+shift',
+  )
 })
 
 test('formats shortcuts for macOS and other platforms', () => {
   assert.equal(formatShortcut({ binding: 'mod+shift+n', mac: true }), '⇧⌘N')
   assert.equal(formatShortcut({ binding: 'alt+g', mac: true }), '⌥G')
   assert.equal(formatShortcut({ binding: 'mod+,', mac: true }), '⌘,')
+  assert.equal(formatShortcut({ binding: 'mod+shift', mac: true }), '⇧⌘')
+  assert.equal(formatShortcut({ binding: 'mod+shift', mac: false }), 'Ctrl+Shift')
   assert.equal(formatShortcut({ binding: 'mod+shift+n', mac: false }), 'Ctrl+Shift+N')
   assert.equal(formatShortcut({ binding: '', mac: true }), 'Unassigned')
+})
+
+test('converts the inspector binding to preview modifier keys', () => {
+  assert.deepEqual(codeInspectorHotKeys({ binding: 'mod+shift', mac: true }), [
+    'metaKey',
+    'shiftKey',
+  ])
+  assert.deepEqual(codeInspectorHotKeys({ binding: 'mod+shift', mac: false }), [
+    'ctrlKey',
+    'shiftKey',
+  ])
+  assert.deepEqual(codeInspectorHotKeys({ binding: 'alt+shift', mac: true }), [
+    'altKey',
+    'shiftKey',
+  ])
+  assert.equal(codeInspectorHotKeys({ binding: '', mac: true }), false)
 })
 
 test('detects duplicate bindings without flagging the same action', () => {

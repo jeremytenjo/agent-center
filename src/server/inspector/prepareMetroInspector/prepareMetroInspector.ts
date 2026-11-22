@@ -124,7 +124,7 @@ export default withCodeInspectorMetro(config, {
   projectRoot,
   injectTo: ${JSON.stringify(layout)},
   showSwitch: false,
-  hotKeys: ${JSON.stringify(props.hotKeys ?? ['altKey', 'shiftKey'])},
+  hotKeys: ${JSON.stringify(props.hotKeys ?? (process.platform === 'darwin' ? ['metaKey', 'shiftKey'] : ['ctrlKey', 'shiftKey']))},
 })
 `,
   )

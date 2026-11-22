@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CheckIcon, KeyboardIcon, Undo2Icon, XIcon } from 'lucide-react'
+import { CheckIcon, KeyboardIcon, Undo2Icon } from 'lucide-react'
 
 import { cn } from '../../lib/utils'
 import {

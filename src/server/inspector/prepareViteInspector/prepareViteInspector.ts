@@ -110,7 +110,7 @@ export default {
     codeInspectorPlugin({
       bundler: 'vite',
       showSwitch: false,
-      hotKeys: ${JSON.stringify(props.hotKeys ?? ['altKey', 'shiftKey'])},
+      hotKeys: ${JSON.stringify(props.hotKeys ?? (process.platform === 'darwin' ? ['metaKey', 'shiftKey'] : ['ctrlKey', 'shiftKey']))},
     }),
     ...(base.plugins ?? []),
   ],

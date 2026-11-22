@@ -210,7 +210,15 @@ export function formatShortcut(props: { binding: string; mac?: boolean }): strin
 export function shortcutKeycaps(props: { binding: string; mac?: boolean }): string[] {
   if (!props.binding) return []
   const mac = props.mac ?? isMacPlatform()
-  return props.binding.split('+').map((part) => {
+  const order = mac
+    ? ['alt', 'shift', 'mod', 'meta', 'ctrl']
+    : ['mod', 'ctrl', 'alt', 'shift', 'meta']
+  const parts = props.binding.split('+')
+  const modifiers = parts
+    .filter((part) => modifierNames.has(part))
+    .sort((left, right) => order.indexOf(left) - order.indexOf(right))
+  const key = parts.find((part) => !modifierNames.has(part))
+  return [...modifiers, ...(key ? [key] : [])].map((part) => {
     if (part === 'mod') return mac ? '⌘' : 'Ctrl'
     if (part === 'meta') return mac ? '⌘' : 'Meta'
     if (part === 'ctrl') return mac ? '⌃' : 'Ctrl'
@@ -225,7 +233,7 @@ export function codeInspectorHotKeys(props: {
   binding?: string | null
   mac?: boolean
 }): Array<'ctrlKey' | 'altKey' | 'metaKey' | 'shiftKey'> | false {
-  const binding = props.binding?.trim() || 'mod+shift'
+  const binding = props.binding?.trim() ?? ''
   const mac = props.mac ?? isMacPlatform()
   const hotKeys = new Set<'ctrlKey' | 'altKey' | 'metaKey' | 'shiftKey'>()
   for (const part of binding.split('+')) {

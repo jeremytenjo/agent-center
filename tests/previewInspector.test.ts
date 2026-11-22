@@ -59,6 +59,8 @@ test('generates an Expo metro override when the project has no inspector', async
     const config = await readFile(configPath, 'utf8')
     assert.match(config, /withCodeInspectorMetro/)
     assert.match(config, /app\/_layout\.tsx/)
+    assert.match(config, /hotKeys: \[.*shiftKey/)
+    assert.match(config, /hotKeys: \[.*(metaKey|ctrlKey)/)
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -94,6 +96,30 @@ test('adds the Vite inspector config to a Vite preview', async () => {
     assert.ok(configPath)
     const config = await readFile(configPath, 'utf8')
     assert.match(config, /codeInspectorPlugin/)
+    assert.match(config, /hotKeys: \[.*shiftKey/)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('uses the project inspector shortcut for the preview hotkey', async () => {
+  const root = await project(
+    { 'app/_layout.tsx': 'export default function Layout() {}' },
+    { expo: '58' },
+  )
+  try {
+    await mkdir(join(root, '.feature-manager'), { recursive: true })
+    await writeFile(
+      join(root, '.feature-manager', 'keyboard-shortcuts.json'),
+      JSON.stringify({ shortcuts: { 'code-inspector': 'alt+shift' } }),
+    )
+    const result = await preparePreviewInspector({
+      root,
+      agentCenterUrl,
+      settingsRoot: root,
+    })
+    const config = await readFile(result.env.EXPO_OVERRIDE_METRO_CONFIG!, 'utf8')
+    assert.match(config, /hotKeys: \["altKey","shiftKey"\]/)
   } finally {
     await rm(root, { recursive: true, force: true })
   }
