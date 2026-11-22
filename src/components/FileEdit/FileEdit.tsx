@@ -411,7 +411,8 @@ export function FileEdit(props: {
             </span>
             <span className='text-muted-foreground'>Local Changes (Working Tree)</span>
             <span className='text-muted-foreground'>
-              {changePopup.index + 1} of {hunks.current.length} changes
+              {changePopup.index + 1} of {hunks.current.length}{' '}
+              {hunks.current.length === 1 ? 'change' : 'changes'}
             </span>
             <div className='ml-auto flex items-center gap-0.5'>
               <Button

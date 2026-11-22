@@ -108,6 +108,8 @@ export type InlineChangeHunk = {
   after: string
   additions: number
   deletions: number
+  /** A deleted-only hunk at the end of the document. */
+  atEnd: boolean
 }
 
 const linesIn = (text: string): number =>
@@ -129,6 +131,7 @@ export function computeInlineChangeHunks(props: {
   let after = ''
   const flush = (): void => {
     if (pendingStart === null) return
+    const atEnd = !after && pendingStart > total
     const startLine = Math.min(pendingStart, total)
     const endLine = after ? Math.min(Math.max(startLine, newLine - 1), total) : startLine
     hunks.push({
@@ -140,6 +143,7 @@ export function computeInlineChangeHunks(props: {
       after,
       additions: linesIn(after),
       deletions: linesIn(before),
+      atEnd,
     })
     pendingStart = null
     before = ''
