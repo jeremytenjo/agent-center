@@ -219,6 +219,17 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
     [removeEmptyGroups, schedule],
   )
   useEffect(() => {
+    const show = (event: Event) => {
+      const detail = (event as CustomEvent<string>).detail
+      if (typeof detail !== 'string') return
+      const panel = apiRef.current?.getPanel(detail)
+      if (!panel) return
+      panel.api.setActive()
+    }
+    window.addEventListener('workspace-show-panel', show)
+    return () => window.removeEventListener('workspace-show-panel', show)
+  }, [])
+  useEffect(() => {
     const generation = ++effectGeneration.current
     const refresh = (event: KeyboardEvent) => {
       if (

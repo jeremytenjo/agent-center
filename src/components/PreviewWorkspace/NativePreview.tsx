@@ -19,6 +19,20 @@ declare global {
       chooseProject: () => Promise<void>
       createPreview: (props: { id: string; url: string }) => Promise<void>
       onPreviewMetadata: (callback: (metadata: PreviewMetadata) => void) => () => void
+      onPreviewState: (callback: (state: PreviewState) => void) => () => void
+      onPreviewFindRequest: (callback: (request: { id: string }) => void) => () => void
+      navigatePreview: (id: string, url: string) => Promise<void>
+      backPreview: (id: string) => void
+      forwardPreview: (id: string) => void
+      togglePreviewDevTools: (id: string) => void
+      zoomPreview: (id: string, action: 'in' | 'out' | 'reset') => void
+      findPreview: (id: string, text: string, forward: boolean, findNext: boolean) => void
+      stopFindPreview: (id: string) => void
+      emulatePreview: (id: string, width: number, height: number) => void
+      disablePreviewEmulation: (id: string) => void
+      openPreviewExternal: (id: string) => void
+      popoutPreview: (id: string) => Promise<void>
+      clearPreviewStorage: (id: string) => Promise<void>
       setPreviewBounds: (props: {
         id: string
         bounds: { x: number; y: number; width: number; height: number }
@@ -31,6 +45,14 @@ declare global {
 }
 
 export type PreviewMetadata = { id: string; title?: string; favicon?: string }
+export type PreviewState = {
+  id: string
+  url: string
+  canGoBack: boolean
+  canGoForward: boolean
+  loading: boolean
+  devToolsOpen: boolean
+}
 
 export function NativePreview(props: {
   id: string
@@ -65,7 +87,8 @@ export function NativePreview(props: {
         rect.height > 0 &&
         element.current.getClientRects().length > 0 &&
         getComputedStyle(element.current).visibility !== 'hidden' &&
-        !document.querySelector('[role=dialog][data-state=open]')
+        !document.querySelector('[role=dialog][data-state=open]') &&
+        !document.querySelector('[role=menu][data-state=open]')
       bridge.setPreviewBounds({
         id: props.id,
         bounds: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },

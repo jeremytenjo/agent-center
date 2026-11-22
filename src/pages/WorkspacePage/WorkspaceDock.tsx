@@ -18,6 +18,7 @@ import { NativePreview } from '../../components/PreviewWorkspace/NativePreview'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { readWorkspaceLayout } from './utils/workspaceLayout'
+import { WebsiteToolbar } from './WebsiteToolbar'
 import { websiteAddress } from './utils/websiteAddress'
 
 type WebsiteParams = {
@@ -124,55 +125,61 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
       </div>
     )
   }
+  const previewId = `workspace-${props.api.id}`
   return (
-    <div className='flex size-full min-h-0'>
-      {window.agentCenterDesktop ? (
-        <NativePreview
-          id={`workspace-${props.api.id}`}
-          url={props.params.url}
-          visible={visible}
-          onMetadata={({ title, favicon }) => {
-            if (title?.trim() && !props.params.project) props.api.setTitle(title.trim())
-            if (favicon !== undefined) {
+    <div className='flex size-full min-h-0 flex-col'>
+      {!props.params.project && window.agentCenterDesktop ? (
+        <WebsiteToolbar previewId={previewId} initialUrl={props.params.url} />
+      ) : null}
+      <div className='flex min-h-0 flex-1'>
+        {window.agentCenterDesktop ? (
+          <NativePreview
+            id={previewId}
+            url={props.params.url}
+            visible={visible}
+            onMetadata={({ title, favicon }) => {
+              if (title?.trim() && !props.params.project) props.api.setTitle(title.trim())
+              if (favicon !== undefined) {
+                try {
+                  const icon = new URL(favicon)
+                  if (!['http:', 'https:', 'data:'].includes(icon.protocol)) return
+                  props.api.updateParameters({
+                    ...props.api.getParameters(),
+                    favicon: icon.href,
+                  })
+                } catch {
+                  props.api.updateParameters({
+                    ...props.api.getParameters(),
+                    favicon: undefined,
+                  })
+                }
+              }
+            }}
+          />
+        ) : (
+          <iframe
+            ref={frame}
+            title={props.api.title}
+            src={props.params.url}
+            className='size-full border-0'
+            onLoad={(event) => {
               try {
-                const icon = new URL(favicon)
-                if (!['http:', 'https:', 'data:'].includes(icon.protocol)) return
+                const document = event.currentTarget.contentDocument
+                if (!document) return
+                if (document.title.trim() && !props.params.project)
+                  props.api.setTitle(document.title.trim())
+                const icon = document.querySelector<HTMLLinkElement>('link[rel~="icon"]')
                 props.api.updateParameters({
                   ...props.api.getParameters(),
-                  favicon: icon.href,
+                  favicon: icon?.href ?? new URL('/favicon.ico', props.params.url).href,
                 })
               } catch {
-                props.api.updateParameters({
-                  ...props.api.getParameters(),
-                  favicon: undefined,
-                })
+                // Cross-origin frames do not expose their page metadata.
               }
-            }
-          }}
-        />
-      ) : (
-        <iframe
-          ref={frame}
-          title={props.api.title}
-          src={props.params.url}
-          className='size-full border-0'
-          onLoad={(event) => {
-            try {
-              const document = event.currentTarget.contentDocument
-              if (!document) return
-              if (document.title.trim() && !props.params.project)
-                props.api.setTitle(document.title.trim())
-              const icon = document.querySelector<HTMLLinkElement>('link[rel~="icon"]')
-              props.api.updateParameters({
-                ...props.api.getParameters(),
-                favicon: icon?.href ?? new URL('/favicon.ico', props.params.url).href,
-              })
-            } catch {
-              // Cross-origin frames do not expose their page metadata.
-            }
-          }}
-        />
-      )}
+            }}
+          />
+        )}
+      </div>
     </div>
   )
 }
@@ -187,6 +194,7 @@ function AddWebsiteAction() {
     <Button
       variant='ghost'
       size='icon-sm'
+      className='mr-1.5'
       aria-label='Add website tab'
       title='Add website tab'
       onClick={open}
@@ -292,8 +300,13 @@ export function WorkspaceDock(props: {
         new CustomEvent('workspace-refresh-preview', { detail: panel.id }),
       )
     }
+    const addWebsite = () => setAdding(true)
     window.addEventListener('workspace-refresh-focused-preview', refresh)
-    return () => window.removeEventListener('workspace-refresh-focused-preview', refresh)
+    window.addEventListener('workspace-add-website', addWebsite)
+    return () => {
+      window.removeEventListener('workspace-refresh-focused-preview', refresh)
+      window.removeEventListener('workspace-add-website', addWebsite)
+    }
   }, [])
 
   const save = (): void => {
@@ -337,6 +350,12 @@ export function WorkspaceDock(props: {
         disabled: props.panel.id === 'project' || pinned,
       },
     ]
+  }
+
+  const closeAdd = (): void => {
+    setAdding(false)
+    setAddress('')
+    setError('')
   }
 
   const add = (): void => {
@@ -438,6 +457,11 @@ export function WorkspaceDock(props: {
             event.preventDefault()
             add()
           }}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape') return
+            event.preventDefault()
+            closeAdd()
+          }}
         >
           <Input
             aria-label='Website address'
@@ -449,6 +473,9 @@ export function WorkspaceDock(props: {
           <Button type='submit' size='sm'>
             Open
           </Button>
+          <Button type='button' variant='ghost' size='sm' onClick={closeAdd}>
+            Cancel
+          </Button>
           {error ? (
             <p role='alert' className='text-sm text-destructive'>
               {error}
@@ -459,7 +486,9 @@ export function WorkspaceDock(props: {
       <div ref={dockElement} className='min-h-0 flex-1'>
         <AddWebsiteContext.Provider
           value={() => {
-            if (restored) setAdding((value) => !value)
+            if (!restored) return
+            if (adding) closeAdd()
+            else setAdding(true)
           }}
         >
           <DockviewReact

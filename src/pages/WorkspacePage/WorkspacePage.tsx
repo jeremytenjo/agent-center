@@ -12,6 +12,7 @@ import { AgentSidebar } from '../AgentCenterPage/AgentCenterPage'
 import { WorkspaceDock } from './WorkspaceDock'
 import { SourceControlPanel } from '../../components/SourceControl/SourceControlPanel'
 import { TerminalDock } from '../../components/WorkspaceTerminal/TerminalDock'
+import { WorkspaceNpmScripts } from '../../components/WorkspaceNpmScripts/WorkspaceNpmScripts'
 import DockableWorkspace from '../../components/DockableWorkspace/DockableWorkspace'
 import { Button } from '../../components/ui/button'
 import { Checkbox } from '../../components/ui/checkbox'
@@ -187,20 +188,12 @@ export function WorkspacePage(props: {
               </span>
             ),
             label: 'NPM Scripts',
-            content: <WorkspacePlaceholder name='npm scripts' />,
+            content: <WorkspaceNpmScripts />,
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,
           },
         ]}
       />
-    </div>
-  )
-}
-
-function WorkspacePlaceholder(props: { name: string }) {
-  return (
-    <div className='flex h-full items-center justify-center p-6 text-sm text-muted-foreground'>
-      {props.name} coming soon.
     </div>
   )
 }

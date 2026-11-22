@@ -3,8 +3,15 @@ import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import { Button } from '../ui/button'
+import { stopNpmScriptRun } from '../../lib/npmScriptRuns'
 
-export function WorkspaceTerminal(props: { sessionKey: string }) {
+const sentCommands = new Set<string>()
+
+export function WorkspaceTerminal(props: {
+  sessionKey: string
+  command?: string
+  exitAfterCommand?: boolean
+}) {
   const element = useRef<HTMLDivElement>(null)
   const [attempt, setAttempt] = useState(0)
   const [error, setError] = useState('')
@@ -64,6 +71,23 @@ export function WorkspaceTerminal(props: { sessionKey: string }) {
     let lastCols = 0
     let lastRows = 0
     let resizeTimer: ReturnType<typeof setTimeout> | undefined
+    let commandTimer: ReturnType<typeof setTimeout> | undefined
+    const command = props.command?.trim()
+    const scheduleCommand = () => {
+      commandTimer = setTimeout(() => {
+        commandTimer = undefined
+        if (socket.readyState !== WebSocket.OPEN) return
+        if (sentCommands.has(props.sessionKey)) return
+        sentCommands.add(props.sessionKey)
+        const exitSequence = /Win/i.test(navigator.platform) ? ' & exit' : '; exit'
+        socket.send(
+          JSON.stringify({
+            type: 'input',
+            data: props.exitAfterCommand ? `${command}${exitSequence}\r` : `${command}\r`,
+          }),
+        )
+      }, 250)
+    }
     const sendResize = () => {
       resizeTimer = undefined
       if (terminal.cols === lastCols && terminal.rows === lastRows) return
@@ -76,6 +100,7 @@ export function WorkspaceTerminal(props: { sessionKey: string }) {
     }
     const scheduleResize = () => {
       if (resizeTimer) clearTimeout(resizeTimer)
+      if (commandTimer) clearTimeout(commandTimer)
       resizeTimer = setTimeout(sendResize, 120)
     }
     const resize = () => {
@@ -102,10 +127,15 @@ export function WorkspaceTerminal(props: { sessionKey: string }) {
         !element.current ||
         element.current.clientWidth === 0 ||
         element.current.clientHeight === 0
-      )
+      ) {
+        // The terminal may open inside a hidden dock panel. The command still
+        // needs to run once the script terminal is created.
+        if (command && !sentCommands.has(props.sessionKey)) scheduleCommand()
         return
+      }
       fit.fit()
       sendResize()
+      if (command && !sentCommands.has(props.sessionKey)) scheduleCommand()
     })
     socket.addEventListener('message', (event) => {
       try {
@@ -114,6 +144,7 @@ export function WorkspaceTerminal(props: { sessionKey: string }) {
         if (message.type === 'error') setError(message.message)
         if (message.type === 'exit') {
           sessionStorage.removeItem(sessionKey)
+          stopNpmScriptRun(props.sessionKey)
           setError(`Shell exited with code ${message.exitCode}.`)
         }
       } catch {
@@ -124,7 +155,10 @@ export function WorkspaceTerminal(props: { sessionKey: string }) {
       if (!disposed) setError('Unable to connect to the terminal.')
     })
     socket.addEventListener('close', () => {
-      if (!disposed) setError((current) => current || 'Terminal disconnected.')
+      if (!disposed) {
+        stopNpmScriptRun(props.sessionKey)
+        setError((current) => current || 'Terminal disconnected.')
+      }
     })
     const closeSession = (event: Event) => {
       if ((event as CustomEvent<string>).detail !== props.sessionKey) return
@@ -143,11 +177,12 @@ export function WorkspaceTerminal(props: { sessionKey: string }) {
       observer.disconnect()
       themeObserver.disconnect()
       if (resizeTimer) clearTimeout(resizeTimer)
+      if (commandTimer) clearTimeout(commandTimer)
       input.dispose()
       socket.close()
       terminal.dispose()
     }
-  }, [attempt, props.sessionKey])
+  }, [attempt, props.command, props.exitAfterCommand, props.sessionKey])
   return (
     <div className='flex size-full min-h-0 flex-col bg-background p-2'>
       {error ? (

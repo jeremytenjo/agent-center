@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import { PatchDiff } from '@pierre/diffs/react'
 import {
   ArrowDownIcon,
@@ -171,6 +179,7 @@ export function SourceControlPanel(props: {
   const basePath = props.basePath ?? '/api/source-control'
   const [diffTabs, setDiffTabs] = useState<OpenDiff[]>([])
   const [activeDiffPath, setActiveDiffPath] = useState<string | null>(null)
+  const [diffHeight, setDiffHeight] = useState<number | null>(null)
   const draggedTab = useRef<string | null>(null)
   const [branchOpen, setBranchOpen] = useState(false)
   const [branches, setBranches] = useState<{
@@ -424,50 +433,91 @@ export function SourceControlPanel(props: {
     ? diffTabs.findIndex((tab) => tab.path === activeDiff.path)
     : -1
 
+  const resizeDiffFromPointer = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    const handle = event.currentTarget
+    const section = handle.nextElementSibling
+    const container = handle.parentElement
+    if (!(section instanceof HTMLElement) || !(container instanceof HTMLElement)) return
+    event.preventDefault()
+    const startY = event.clientY
+    const startHeight = section.getBoundingClientRect().height
+    const minimum = 160
+    const maximum = Math.max(
+      minimum,
+      container.clientHeight - minimum - handle.offsetHeight,
+    )
+    const move = (moveEvent: PointerEvent) => {
+      setDiffHeight(
+        Math.max(minimum, Math.min(maximum, startHeight + startY - moveEvent.clientY)),
+      )
+    }
+    const stop = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', stop)
+      document.body.style.cursor = ''
+      document.body.style.userSelect = ''
+    }
+    document.body.style.cursor = 'row-resize'
+    document.body.style.userSelect = 'none'
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', stop)
+  }
+
+  const resizeDiffWithKeyboard = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+    const handle = event.currentTarget
+    const section = handle.nextElementSibling
+    const container = handle.parentElement
+    if (!(section instanceof HTMLElement) || !(container instanceof HTMLElement)) return
+    event.preventDefault()
+    const current = section.getBoundingClientRect().height
+    const minimum = 160
+    const maximum = Math.max(
+      minimum,
+      container.clientHeight - minimum - handle.offsetHeight,
+    )
+    const delta = event.key === 'ArrowUp' ? 24 : -24
+    setDiffHeight(Math.max(minimum, Math.min(maximum, current + delta)))
+  }
+
   const content = (
     <>
       <DialogHeader className='border-b border-border px-4 py-3'>
         <div className='flex items-center gap-2'>
-          <GitBranchIcon aria-hidden='true' className='size-4 text-muted-foreground' />
-          {props.inline ? (
-            <h2 className='text-lg font-semibold'>Source control</h2>
-          ) : (
-            <DialogTitle>Source control</DialogTitle>
-          )}
-          <div className='ml-auto flex min-w-0 items-center gap-1'>
-            {status?.isRepo ? (
-              <button
-                type='button'
-                onClick={() => void loadBranches()}
-                disabled={disabled}
-                className='flex min-h-7 min-w-0 items-center gap-1 rounded-md bg-muted/50 px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50'
-                title='Switch branch'
-              >
-                <GitBranchIcon aria-hidden='true' className='size-3 shrink-0' />
-                <span className='min-w-0 break-all text-left font-medium text-foreground'>
-                  {status.branch || 'HEAD'}
-                </span>
-                {status.upstream ? (
-                  <>
-                    <span aria-hidden='true'>→</span>
-                    <span className='min-w-0 break-all text-left'>{status.upstream}</span>
-                    {status.ahead > 0 ? (
-                      <span className='flex items-center gap-0.5'>
-                        <ArrowUpIcon className='size-3' />
-                        {status.ahead}
-                      </span>
-                    ) : null}
-                    {status.behind > 0 ? (
-                      <span className='flex items-center gap-0.5'>
-                        <ArrowDownIcon className='size-3' />
-                        {status.behind}
-                      </span>
-                    ) : null}
-                  </>
-                ) : null}
-                <ChevronDownIcon aria-hidden='true' className='size-3 shrink-0' />
-              </button>
-            ) : null}
+          {status?.isRepo ? (
+            <button
+              type='button'
+              onClick={() => void loadBranches()}
+              disabled={disabled}
+              className='flex min-h-7 min-w-0 items-center gap-1 rounded-md bg-muted/50 px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50'
+              title='Switch branch'
+            >
+              <GitBranchIcon aria-hidden='true' className='size-3 shrink-0' />
+              <span className='min-w-0 break-all text-left font-medium text-foreground'>
+                {status.branch || 'HEAD'}
+              </span>
+              {status.upstream ? (
+                <>
+                  <span aria-hidden='true'>→</span>
+                  <span className='min-w-0 break-all text-left'>{status.upstream}</span>
+                  {status.ahead > 0 ? (
+                    <span className='flex items-center gap-0.5'>
+                      <ArrowUpIcon className='size-3' />
+                      {status.ahead}
+                    </span>
+                  ) : null}
+                  {status.behind > 0 ? (
+                    <span className='flex items-center gap-0.5'>
+                      <ArrowDownIcon className='size-3' />
+                      {status.behind}
+                    </span>
+                  ) : null}
+                </>
+              ) : null}
+              <ChevronDownIcon aria-hidden='true' className='size-3 shrink-0' />
+            </button>
+          ) : null}
+          <div className='ml-auto flex shrink-0 items-center gap-1'>
             <Button
               type='button'
               variant='ghost'
@@ -492,6 +542,9 @@ export function SourceControlPanel(props: {
               </Button>
             ) : null}
           </div>
+          {!props.inline ? (
+            <DialogTitle className='sr-only'>Source control</DialogTitle>
+          ) : null}
         </div>
         {!props.inline ? (
           <DialogDescription className='sr-only'>
@@ -793,100 +846,119 @@ export function SourceControlPanel(props: {
           ) : null}
         </div>
         {activeDiff ? (
-          <section
-            aria-label='File diffs'
-            className='flex h-[45%] min-h-40 shrink-0 flex-col border-t border-border bg-background'
-          >
+          <>
             <div
-              role='tablist'
-              aria-label='Open file diffs'
-              className='flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-muted/20 px-2 py-1'
+              role='separator'
+              aria-orientation='horizontal'
+              aria-label='Resize diff view'
+              title='Drag to resize'
+              tabIndex={0}
+              onPointerDown={resizeDiffFromPointer}
+              onKeyDown={resizeDiffWithKeyboard}
+              onDoubleClick={() => setDiffHeight(null)}
+              className='group flex h-2 shrink-0 cursor-row-resize items-center justify-center border-y border-border bg-background hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40'
             >
-              {diffTabs.map((tab, index) => {
-                const active = tab.path === activeDiff.path
-                return (
-                  <div
-                    key={tab.path}
-                    id={`source-control-diff-tab-${index}`}
-                    role='tab'
-                    aria-controls='source-control-diff-panel'
-                    aria-selected={active}
-                    tabIndex={active ? 0 : -1}
-                    title={tab.path}
-                    draggable
-                    onDragStart={(event) => {
-                      draggedTab.current = tab.path
-                      event.dataTransfer.effectAllowed = 'move'
-                      event.dataTransfer.setData('text/plain', tab.path)
-                    }}
-                    onDragOver={(event) => {
-                      if (!draggedTab.current) return
-                      event.preventDefault()
-                      event.dataTransfer.dropEffect = 'move'
-                    }}
-                    onDrop={(event) => {
-                      event.preventDefault()
-                      event.stopPropagation()
-                      if (draggedTab.current) moveDiff(draggedTab.current, tab.path)
-                      draggedTab.current = null
-                    }}
-                    onDragEnd={() => {
-                      draggedTab.current = null
-                    }}
-                    onClick={() => setActiveDiffPath(tab.path)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-                        event.preventDefault()
-                        const direction = event.key === 'ArrowRight' ? 1 : -1
-                        const nextIndex =
-                          (index + direction + diffTabs.length) % diffTabs.length
-                        setActiveDiffPath(diffTabs[nextIndex].path)
-                        document
-                          .getElementById(`source-control-diff-tab-${nextIndex}`)
-                          ?.focus()
-                        return
-                      }
-                      if (event.key !== 'Enter' && event.key !== ' ') return
-                      event.preventDefault()
-                      setActiveDiffPath(tab.path)
-                    }}
-                    className={cn(
-                      'flex h-7 min-w-0 shrink-0 cursor-pointer items-center gap-1 rounded-t-md border border-b-0 px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
-                      active
-                        ? 'border-border bg-background text-foreground'
-                        : 'border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-                    )}
-                  >
-                    <span className='max-w-48 truncate'>{diffName(tab.path)}</span>
-                    <button
-                      type='button'
-                      aria-label={`Close ${diffName(tab.path)}`}
-                      title='Close'
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        closeDiff(tab.path)
+              <span className='h-0.5 w-8 rounded-full bg-border transition-colors group-hover:bg-muted-foreground' />
+            </div>
+            <section
+              aria-label='File diffs'
+              style={diffHeight !== null ? { height: diffHeight } : undefined}
+              className={cn(
+                'flex min-h-40 shrink-0 flex-col bg-background',
+                diffHeight === null && 'h-[45%]',
+              )}
+            >
+              <div
+                role='tablist'
+                aria-label='Open file diffs'
+                className='flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-muted/20 px-2 py-1'
+              >
+                {diffTabs.map((tab, index) => {
+                  const active = tab.path === activeDiff.path
+                  return (
+                    <div
+                      key={tab.path}
+                      id={`source-control-diff-tab-${index}`}
+                      role='tab'
+                      aria-controls='source-control-diff-panel'
+                      aria-selected={active}
+                      tabIndex={active ? 0 : -1}
+                      title={tab.path}
+                      draggable
+                      onDragStart={(event) => {
+                        draggedTab.current = tab.path
+                        event.dataTransfer.effectAllowed = 'move'
+                        event.dataTransfer.setData('text/plain', tab.path)
                       }}
-                      className='rounded-sm p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
+                      onDragOver={(event) => {
+                        if (!draggedTab.current) return
+                        event.preventDefault()
+                        event.dataTransfer.dropEffect = 'move'
+                      }}
+                      onDrop={(event) => {
+                        event.preventDefault()
+                        event.stopPropagation()
+                        if (draggedTab.current) moveDiff(draggedTab.current, tab.path)
+                        draggedTab.current = null
+                      }}
+                      onDragEnd={() => {
+                        draggedTab.current = null
+                      }}
+                      onClick={() => setActiveDiffPath(tab.path)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                          event.preventDefault()
+                          const direction = event.key === 'ArrowRight' ? 1 : -1
+                          const nextIndex =
+                            (index + direction + diffTabs.length) % diffTabs.length
+                          setActiveDiffPath(diffTabs[nextIndex].path)
+                          document
+                            .getElementById(`source-control-diff-tab-${nextIndex}`)
+                            ?.focus()
+                          return
+                        }
+                        if (event.key !== 'Enter' && event.key !== ' ') return
+                        event.preventDefault()
+                        setActiveDiffPath(tab.path)
+                      }}
+                      className={cn(
+                        'flex h-7 min-w-0 shrink-0 cursor-pointer items-center gap-1 rounded-t-md border border-b-0 px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
+                        active
+                          ? 'border-border bg-background text-foreground'
+                          : 'border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                      )}
                     >
-                      <XIcon className='size-3' />
-                    </button>
-                  </div>
-                )
-              })}
-            </div>
-            <div
-              id='source-control-diff-panel'
-              role='tabpanel'
-              aria-labelledby={`source-control-diff-tab-${activeDiffIndex}`}
-              className='flex min-h-0 flex-1 flex-col overflow-hidden p-3'
-            >
-              <DiffView
-                diff={activeDiff.diff}
-                truncated={activeDiff.truncated}
-                binary={activeDiff.binary}
-              />
-            </div>
-          </section>
+                      <span className='max-w-48 truncate'>{diffName(tab.path)}</span>
+                      <button
+                        type='button'
+                        aria-label={`Close ${diffName(tab.path)}`}
+                        title='Close'
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          closeDiff(tab.path)
+                        }}
+                        className='rounded-sm p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
+                      >
+                        <XIcon className='size-3' />
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+              <div
+                id='source-control-diff-panel'
+                role='tabpanel'
+                aria-labelledby={`source-control-diff-tab-${activeDiffIndex}`}
+                className='flex min-h-0 flex-1 flex-col overflow-hidden p-3'
+              >
+                <DiffView
+                  diff={activeDiff.diff}
+                  truncated={activeDiff.truncated}
+                  binary={activeDiff.binary}
+                />
+              </div>
+            </section>
+          </>
         ) : null}
       </div>
     </>

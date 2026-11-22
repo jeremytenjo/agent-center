@@ -15,6 +15,37 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
     ipcRenderer.on('preview:metadata', listener)
     return () => ipcRenderer.removeListener('preview:metadata', listener)
   },
+  onPreviewState: (callback: (state: unknown) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, state: unknown) =>
+      callback(state)
+    ipcRenderer.on('preview:state', listener)
+    return () => ipcRenderer.removeListener('preview:state', listener)
+  },
+  onPreviewFindRequest: (callback: (request: unknown) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, request: unknown) =>
+      callback(request)
+    ipcRenderer.on('preview:find-request', listener)
+    return () => ipcRenderer.removeListener('preview:find-request', listener)
+  },
+  navigatePreview: (id: string, url: string) =>
+    ipcRenderer.invoke('preview:navigate', { id, url }),
+  backPreview: (id: string) => ipcRenderer.send('preview:back', { id }),
+  forwardPreview: (id: string) => ipcRenderer.send('preview:forward', { id }),
+  togglePreviewDevTools: (id: string) =>
+    ipcRenderer.send('preview:toggle-devtools', { id }),
+  zoomPreview: (id: string, action: 'in' | 'out' | 'reset') =>
+    ipcRenderer.send('preview:zoom', { id, action }),
+  findPreview: (id: string, text: string, forward: boolean, findNext: boolean) =>
+    ipcRenderer.send('preview:find', { id, text, forward, findNext }),
+  stopFindPreview: (id: string) => ipcRenderer.send('preview:stop-find', { id }),
+  emulatePreview: (id: string, width: number, height: number) =>
+    ipcRenderer.send('preview:emulate', { id, width, height, enabled: true }),
+  disablePreviewEmulation: (id: string) =>
+    ipcRenderer.send('preview:emulate', { id, enabled: false }),
+  openPreviewExternal: (id: string) => ipcRenderer.send('preview:open-external', { id }),
+  popoutPreview: (id: string) => ipcRenderer.invoke('preview:popout', { id }),
+  clearPreviewStorage: (id: string) =>
+    ipcRenderer.invoke('preview:clear-storage', { id }),
   setPreviewBounds: (props: unknown) => ipcRenderer.send('preview:bounds', props),
   removePreview: (id: string) => ipcRenderer.send('preview:remove', id),
   reloadPreview: (id: string) => ipcRenderer.send('preview:reload', id),

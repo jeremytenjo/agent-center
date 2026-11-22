@@ -8,6 +8,7 @@ import {
   readKeyboardShortcuts,
   writeKeyboardShortcuts,
 } from '../core/repositories/keyboardShortcuts/keyboardShortcuts'
+import { readNpmScripts } from '../core/repositories/npmScripts/npmScripts'
 import { resolveAgentRuntimeRoot } from '../core/agents/agentRuntimeRoot/resolveAgentRuntimeRoot'
 import { createReviewServer } from './reviewPages/reviewServer/reviewServer'
 import {
@@ -2978,6 +2979,14 @@ export function agentCenterApiPlugin(props: { root: string }): Plugin {
               root: props.root,
               agentWorktrees: parsed.data.agentWorktrees,
             }),
+          })
+          return
+        }
+        if (url.pathname === '/api/project/npm-scripts' && request.method === 'GET') {
+          sendJson({
+            response,
+            status: 200,
+            body: await readNpmScripts({ root: props.root }),
           })
           return
         }

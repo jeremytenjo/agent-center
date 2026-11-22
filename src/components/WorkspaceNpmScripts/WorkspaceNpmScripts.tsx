@@ -1,0 +1,232 @@
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import useSWR from 'swr'
+import { PinIcon, PlayIcon, SearchIcon, SquareTerminalIcon, XIcon } from 'lucide-react'
+
+import { Button } from '../ui/button'
+import { Input } from '../ui/input'
+import { cn } from '../../lib/utils'
+import { apiGet } from '../../utils/api'
+import { getNpmScriptRunsSnapshot, subscribeNpmScriptRuns } from '../../lib/npmScriptRuns'
+
+type NpmScript = { name: string; command: string }
+
+const PIN_STORAGE_KEY = 'agent-center.npm-pinned-scripts'
+
+function readPinnedScripts(): Set<string> {
+  if (typeof window === 'undefined') return new Set()
+  try {
+    const value: unknown = JSON.parse(
+      window.localStorage.getItem(PIN_STORAGE_KEY) ?? '[]',
+    )
+    if (!Array.isArray(value)) return new Set()
+    return new Set(value.filter((name): name is string => typeof name === 'string'))
+  } catch {
+    return new Set()
+  }
+}
+
+function quoteShellArg(value: string): string {
+  if (/^[A-Za-z0-9_./:@+-]+$/.test(value)) return value
+  return `'${value.replace(/'/g, "'\\''")}'`
+}
+
+export function WorkspaceNpmScripts() {
+  const { data, error, isLoading } = useSWR<{ scripts: NpmScript[] }>(
+    '/api/project/npm-scripts',
+    (path: string) => apiGet<{ scripts: NpmScript[] }>({ path }),
+  )
+  const scripts = data?.scripts ?? []
+  const [selectedName, setSelectedName] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [pinned, setPinned] = useState<Set<string>>(readPinnedScripts)
+  const runs = useSyncExternalStore(
+    subscribeNpmScriptRuns,
+    getNpmScriptRunsSnapshot,
+    getNpmScriptRunsSnapshot,
+  )
+  const runningScripts = new Set(runs.map((run) => run.script))
+
+  useEffect(() => {
+    setSelectedName((current) => {
+      if (current && scripts.some((script) => script.name === current)) return current
+      return scripts[0]?.name ?? null
+    })
+  }, [scripts])
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(PIN_STORAGE_KEY, JSON.stringify([...pinned]))
+    } catch {
+      // Pinning still works for this session when storage is unavailable.
+    }
+  }, [pinned])
+
+  const normalizedQuery = query.trim().toLowerCase()
+  const visibleScripts = [...scripts]
+    .filter(
+      (script) =>
+        !normalizedQuery ||
+        `${script.name} ${script.command}`.toLowerCase().includes(normalizedQuery),
+    )
+    .sort((left, right) => Number(pinned.has(right.name)) - Number(pinned.has(left.name)))
+
+  const togglePin = (name: string): void => {
+    setPinned((current) => {
+      const next = new Set(current)
+      if (next.has(name)) next.delete(name)
+      else next.add(name)
+      return next
+    })
+  }
+
+  const run = (script: NpmScript): void => {
+    setSelectedName(script.name)
+    window.dispatchEvent(
+      new CustomEvent('workspace-terminal-run', {
+        detail: {
+          title: script.name,
+          command: `npm run ${quoteShellArg(script.name)}`,
+          script: script.name,
+        },
+      }),
+    )
+  }
+
+  return (
+    <div className='flex h-full min-h-0 flex-col bg-background'>
+      <div className='shrink-0 border-b border-border p-4'>
+        <div className='min-w-0'>
+          <h2 className='text-sm font-medium'>NPM scripts</h2>
+          <p className='mt-1 text-xs text-muted-foreground'>
+            Run a package script in a new terminal tab.
+          </p>
+        </div>
+        <div className='relative mt-3'>
+          <SearchIcon
+            aria-hidden='true'
+            className='pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground'
+          />
+          <Input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder='Filter scripts'
+            aria-label='Filter npm scripts'
+            spellCheck={false}
+            className='h-8 pr-8 pl-8 text-xs'
+          />
+          {query ? (
+            <Button
+              type='button'
+              variant='ghost'
+              size='icon-sm'
+              aria-label='Clear filter'
+              title='Clear filter'
+              onClick={() => setQuery('')}
+              className='absolute top-1/2 right-1 -translate-y-1/2'
+            >
+              <XIcon className='size-3.5' />
+            </Button>
+          ) : null}
+        </div>
+      </div>
+      <div className='min-h-0 flex-1 overflow-y-auto p-3'>
+        {isLoading ? (
+          <p className='p-2 text-xs text-muted-foreground'>Loading npm scripts…</p>
+        ) : error ? (
+          <p role='alert' className='p-2 text-xs text-destructive'>
+            {error instanceof Error ? error.message : String(error)}
+          </p>
+        ) : scripts.length === 0 ? (
+          <p className='p-2 text-xs text-muted-foreground'>
+            No npm scripts found in package.json.
+          </p>
+        ) : visibleScripts.length === 0 ? (
+          <p className='p-2 text-xs text-muted-foreground'>
+            No scripts match “{query.trim()}”.
+          </p>
+        ) : (
+          <ul className='flex flex-col gap-1'>
+            {visibleScripts.map((script) => {
+              const selected = script.name === selectedName
+              const isPinned = pinned.has(script.name)
+              const isRunning = runningScripts.has(script.name)
+              return (
+                <li
+                  key={script.name}
+                  className={cn(
+                    'flex items-center gap-1 rounded-md border border-transparent transition-colors',
+                    selected ? 'border-border bg-muted' : 'hover:bg-muted/60',
+                  )}
+                >
+                  <button
+                    type='button'
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setSelectedName(script.name)
+                      if (isRunning) run(script)
+                    }}
+                    onDoubleClick={() => run(script)}
+                    className='flex min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none'
+                  >
+                    <span className='min-w-0 flex-1'>
+                      <span className='block truncate font-mono text-xs font-medium'>
+                        {script.name}
+                      </span>
+                      <span className='mt-0.5 flex min-w-0 items-center gap-2'>
+                        <span className='min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground'>
+                          {script.command}
+                        </span>
+                        {isRunning ? (
+                          <span className='flex shrink-0 items-center gap-1 text-[10px] font-medium text-success'>
+                            <span className='size-1.5 animate-pulse rounded-full bg-success' />
+                            Running
+                          </span>
+                        ) : null}
+                      </span>
+                    </span>
+                  </button>
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    size='icon-sm'
+                    className='shrink-0'
+                    aria-label={isPinned ? `Unpin ${script.name}` : `Pin ${script.name}`}
+                    aria-pressed={isPinned}
+                    title={isPinned ? 'Unpin script' : 'Pin script'}
+                    onClick={() => togglePin(script.name)}
+                  >
+                    <PinIcon
+                      className={cn(
+                        'size-3.5',
+                        isPinned
+                          ? 'fill-current text-foreground'
+                          : 'text-muted-foreground',
+                      )}
+                    />
+                  </Button>
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    size='icon-sm'
+                    className='mr-1 shrink-0'
+                    aria-label={
+                      isRunning ? `Open ${script.name} terminal` : `Run ${script.name}`
+                    }
+                    title={isRunning ? 'Open running terminal' : `Run ${script.name}`}
+                    onClick={() => run(script)}
+                  >
+                    {isRunning ? (
+                      <SquareTerminalIcon className='size-3.5' />
+                    ) : (
+                      <PlayIcon className='size-3.5' />
+                    )}
+                  </Button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </div>
+    </div>
+  )
+}

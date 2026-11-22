@@ -5,6 +5,7 @@ import {
   ipcMain,
   dialog,
   shell,
+  session,
   Tray,
   Menu,
   nativeImage,
@@ -16,6 +17,11 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { buildTrayMenu } from './tray/tray'
+import {
+  flushWebSession,
+  persistExistingSessionCookies,
+  watchSessionCookies,
+} from './sessionPersistence/sessionPersistence'
 import { readProjects, registerProject, createProject } from './projects/projects'
 import { prepareProjectSettings } from './projects/projectSettings'
 
@@ -30,7 +36,61 @@ let project = ''
 let serverUrl: string | undefined
 let tray: Tray
 let isQuitting = false
+let sessionFlushStarted = false
 const views = new Map<string, WebContentsView>()
+const previewEmulations = new Map<string, { width: number; height: number }>()
+
+function applyPreviewEmulation(id: string, view: WebContentsView): void {
+  const emulation = previewEmulations.get(id)
+  if (!emulation) {
+    view.webContents.disableDeviceEmulation()
+    return
+  }
+  const bounds = view.getBounds()
+  const width = Math.round(emulation.width)
+  const height = Math.round(emulation.height)
+  view.webContents.enableDeviceEmulation({
+    screenPosition: 'desktop',
+    screenSize: { width, height },
+    viewPosition: {
+      x: Math.max(0, Math.round((bounds.width - width) / 2)),
+      y: 0,
+    },
+    deviceScaleFactor: 1,
+    viewSize: { width, height },
+    scale: 1,
+  })
+}
+
+function togglePreviewDevTools(content: Electron.WebContents): void {
+  if (content.isDevToolsOpened()) content.closeDevTools()
+  else content.openDevTools({ mode: 'right' })
+}
+
+function changePreviewZoom(
+  content: Electron.WebContents,
+  action: 'in' | 'out' | 'reset',
+): void {
+  const level =
+    action === 'reset' ? 0 : content.getZoomLevel() + (action === 'in' ? 0.5 : -0.5)
+  content.setZoomLevel(Math.max(-5, Math.min(5, level)))
+}
+
+function sendPreviewState(id: string, view: WebContentsView): void {
+  if (views.get(id) !== view || !window || window.isDestroyed()) return
+  const content = view.webContents
+  const history = content.navigationHistory
+  const index = history.getActiveIndex()
+  const length = history.length()
+  window.webContents.send('preview:state', {
+    id,
+    url: content.getURL(),
+    canGoBack: index > 0,
+    canGoForward: index < length - 1,
+    loading: content.isLoading(),
+    devToolsOpen: content.isDevToolsOpened(),
+  })
+}
 const hasSingleInstanceLock = app.requestSingleInstanceLock()
 
 if (!hasSingleInstanceLock) app.quit()
@@ -212,6 +272,9 @@ async function showTrayMenu() {
 
 if (hasSingleInstanceLock)
   app.whenReady().then(async () => {
+    const webSession = session.defaultSession
+    watchSessionCookies({ session: webSession })
+    await persistExistingSessionCookies({ session: webSession }).catch(() => undefined)
     if (process.platform === 'darwin')
       app.dock?.setIcon(path.join(home, 'public', 'agent-center-logo.png'))
     window = new BrowserWindow({
@@ -314,15 +377,39 @@ if (hasSingleInstanceLock)
           },
         })
         view.webContents.on('before-input-event', (event, input) => {
-          if (
-            input.type === 'keyDown' &&
-            input.key.toLowerCase() === 'r' &&
-            (input.meta || input.control) &&
-            !input.alt &&
-            !input.shift
-          ) {
+          if (input.type !== 'keyDown' || input.alt) return
+          const key = input.key.toLowerCase()
+          if (key === 'f12') {
+            event.preventDefault()
+            togglePreviewDevTools(view!.webContents)
+            return
+          }
+          const modifier = input.meta || input.control
+          if (!modifier) return
+          if (key === 'r' && !input.shift) {
             event.preventDefault()
             view?.webContents.reload()
+            return
+          }
+          if (key === 'f') {
+            event.preventDefault()
+            window.webContents.focus()
+            window.webContents.send('preview:find-request', { id: props.id })
+            return
+          }
+          if (key === '=' || key === '+' || key === 'add') {
+            event.preventDefault()
+            changePreviewZoom(view!.webContents, 'in')
+            return
+          }
+          if (key === '-' || key === 'subtract') {
+            event.preventDefault()
+            changePreviewZoom(view!.webContents, 'out')
+            return
+          }
+          if (key === '0') {
+            event.preventDefault()
+            changePreviewZoom(view!.webContents, 'reset')
           }
         })
         views.set(props.id, view)
@@ -332,6 +419,14 @@ if (hasSingleInstanceLock)
           if (views.get(props.id) === preview && !window.isDestroyed())
             window.webContents.send('preview:metadata', { id: props.id, ...metadata })
         }
+        const sendState = () => sendPreviewState(props.id, preview)
+        view.webContents.on('did-start-loading', sendState)
+        view.webContents.on('did-stop-loading', sendState)
+        view.webContents.on('did-navigate', sendState)
+        view.webContents.on('did-navigate-in-page', sendState)
+        view.webContents.on('did-fail-load', sendState)
+        view.webContents.on('devtools-opened', sendState)
+        view.webContents.on('devtools-closed', sendState)
         view.webContents.on('page-title-updated', (_event, title) =>
           sendMetadata({ title }),
         )
@@ -351,6 +446,108 @@ if (hasSingleInstanceLock)
         })
       }
       await view.webContents.loadURL(url.href)
+      sendPreviewState(props.id, view)
+    })
+    ipcMain.handle('preview:navigate', async (event, props) => {
+      if (
+        event.sender !== window.webContents ||
+        typeof props?.id !== 'string' ||
+        typeof props.url !== 'string'
+      )
+        throw new Error('Invalid preview')
+      const view = views.get(props.id)
+      if (!view) throw new Error('Preview is not available')
+      const url = new URL(props.url)
+      if (!['http:', 'https:'].includes(url.protocol))
+        throw new Error('Preview must use an HTTP or HTTPS URL')
+      await view.webContents.loadURL(url.href)
+      sendPreviewState(props.id, view)
+    })
+    ipcMain.on('preview:back', (event, props) => {
+      if (event.sender !== window.webContents || typeof props?.id !== 'string') return
+      const content = views.get(props.id)?.webContents
+      if (content && content.navigationHistory.getActiveIndex() > 0)
+        void content.executeJavaScript('history.back()').catch(() => undefined)
+    })
+    ipcMain.on('preview:forward', (event, props) => {
+      if (event.sender !== window.webContents || typeof props?.id !== 'string') return
+      const content = views.get(props.id)?.webContents
+      if (content?.navigationHistory.canGoForward()) content.navigationHistory.goForward()
+    })
+    ipcMain.on('preview:toggle-devtools', (event, props) => {
+      if (event.sender !== window.webContents || typeof props?.id !== 'string') return
+      const content = views.get(props.id)?.webContents
+      if (content) togglePreviewDevTools(content)
+    })
+    ipcMain.on('preview:zoom', (event, props) => {
+      if (event.sender !== window.webContents || typeof props?.id !== 'string') return
+      const content = views.get(props.id)?.webContents
+      if (!content) return
+      const action = props.action
+      if (action !== 'in' && action !== 'out' && action !== 'reset') return
+      const level =
+        action === 'reset' ? 0 : content.getZoomLevel() + (action === 'in' ? 0.5 : -0.5)
+      content.setZoomLevel(Math.max(-5, Math.min(5, level)))
+    })
+    ipcMain.on('preview:find', (event, props) => {
+      if (
+        event.sender !== window.webContents ||
+        typeof props?.id !== 'string' ||
+        typeof props.text !== 'string'
+      )
+        return
+      const content = views.get(props.id)?.webContents
+      if (!content) return
+      const text = props.text.slice(0, 1000)
+      if (!text) {
+        content.stopFindInPage('clearSelection')
+        return
+      }
+      content.findInPage(text, {
+        forward: props.forward !== false,
+        findNext: props.findNext === true,
+      })
+    })
+    ipcMain.on('preview:stop-find', (event, props) => {
+      if (event.sender !== window.webContents || typeof props?.id !== 'string') return
+      views.get(props.id)?.webContents.stopFindInPage('clearSelection')
+    })
+    ipcMain.on('preview:open-external', (event, props) => {
+      if (event.sender !== window.webContents || typeof props?.id !== 'string') return
+      const target = views.get(props.id)?.webContents.getURL()
+      if (target && /^https?:/i.test(target)) void shell.openExternal(target)
+    })
+    ipcMain.handle('preview:popout', (event, props) => {
+      if (event.sender !== window.webContents || typeof props?.id !== 'string')
+        throw new Error('Invalid preview')
+      const target = views.get(props.id)?.webContents.getURL()
+      if (!target || !/^https?:/i.test(target))
+        throw new Error('Preview has no web address to open')
+      const popout = new BrowserWindow({
+        width: 1100,
+        height: 800,
+        webPreferences: {
+          nodeIntegration: false,
+          contextIsolation: true,
+          sandbox: true,
+        },
+      })
+      void popout.loadURL(target)
+      return null
+    })
+    ipcMain.handle('preview:clear-storage', async (event, props) => {
+      if (event.sender !== window.webContents || typeof props?.id !== 'string')
+        throw new Error('Invalid preview')
+      const view = views.get(props.id)
+      if (!view) throw new Error('Preview is not available')
+      try {
+        const origin = new URL(view.webContents.getURL()).origin
+        await view.webContents.session.clearStorageData({ origin })
+      } catch {
+        throw new Error('Clear storage needs a loaded website.')
+      }
+      view.webContents.reload()
+      return null
     })
     ipcMain.on('preview:bounds', (event, props) => {
       if (event.sender !== window.webContents) return
@@ -365,6 +562,30 @@ if (hasSingleInstanceLock)
         height: Math.max(0, Math.round(b.height)),
       })
       view.setVisible(Boolean(props.visible))
+      if (previewEmulations.has(props.id)) applyPreviewEmulation(props.id, view)
+    })
+    ipcMain.on('preview:emulate', (event, props) => {
+      if (event.sender !== window.webContents || typeof props?.id !== 'string') return
+      const view = views.get(props.id)
+      if (!view) return
+      if (!props.enabled) {
+        previewEmulations.delete(props.id)
+        view.webContents.disableDeviceEmulation()
+        return
+      }
+      const width = Math.round(Number(props.width))
+      const height = Math.round(Number(props.height))
+      if (
+        !Number.isFinite(width) ||
+        !Number.isFinite(height) ||
+        width < 200 ||
+        width > 5000 ||
+        height < 200 ||
+        height > 5000
+      )
+        return
+      previewEmulations.set(props.id, { width, height })
+      applyPreviewEmulation(props.id, view)
     })
     ipcMain.on('preview:reload', (event, id) => {
       if (event.sender !== window.webContents || typeof id !== 'string') return
@@ -372,6 +593,7 @@ if (hasSingleInstanceLock)
     })
     ipcMain.on('preview:remove', (event, id) => {
       if (event.sender !== window.webContents) return
+      previewEmulations.delete(id)
       const view = views.get(id)
       if (view) {
         window.contentView.removeChildView(view)
@@ -407,8 +629,12 @@ if (hasSingleInstanceLock)
       await dialog.showMessageBox(window, { type: 'error', message: String(error) })
     }
   })
-app.on('before-quit', () => {
+app.on('before-quit', (event) => {
   isQuitting = true
+  if (sessionFlushStarted || !app.isReady()) return
+  sessionFlushStarted = true
+  event.preventDefault()
+  void flushWebSession({ session: session.defaultSession }).finally(() => app.quit())
 })
 process.on('SIGTERM', () => app.quit())
 app.on('activate', () => {
