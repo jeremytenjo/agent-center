@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
-  CheckIcon,
   ChevronDownIcon,
   ChevronUpIcon,
   EllipsisIcon,
@@ -24,14 +23,6 @@ import {
   AlertDialogTitle,
 } from '../../components/ui/alert-dialog'
 import { Button } from '../../components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuShortcut,
-  DropdownMenuTrigger,
-} from '../../components/ui/dropdown-menu'
 import { Input } from '../../components/ui/input'
 import type { PreviewState } from '../../components/PreviewWorkspace/NativePreview'
 import {
@@ -222,6 +213,18 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
     .slice(0, 8)
   const showHistory = suggestionsOpen && historyMatches.length > 0
 
+  useEffect(() => {
+    if (!bridge) return
+    return bridge.onPreviewMenuAction?.((action) => {
+      if (action.id !== props.previewId) return
+      if (action.action === 'new-tab')
+        window.dispatchEvent(new Event('workspace-add-website'))
+      else if (action.action === 'find') setFindOpen(true)
+      else if (action.action === 'device-emulation') toggleEmulation()
+      else if (action.action === 'clear-storage') setClearOpen(true)
+    })
+  }, [bridge, props.previewId, toggleEmulation])
+
   const clearStorage = (): void => {
     setClearOpen(false)
     setError('')
@@ -396,81 +399,16 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
         >
           <WrenchIcon className='size-3.5' />
         </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type='button'
-              variant='ghost'
-              size='icon-sm'
-              aria-label='Page menu'
-              title='Page menu'
-            >
-              <EllipsisIcon className='size-3.5' />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align='end' className='w-64'>
-            <DropdownMenuItem
-              onSelect={() => window.dispatchEvent(new Event('workspace-add-website'))}
-            >
-              New Tab
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onSelect={() => bridge?.zoomPreview?.(props.previewId, 'in')}
-            >
-              Zoom In
-              <DropdownMenuShortcut>⇧⌘=</DropdownMenuShortcut>
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={() => bridge?.zoomPreview?.(props.previewId, 'out')}
-            >
-              Zoom Out
-              <DropdownMenuShortcut>⇧⌘-</DropdownMenuShortcut>
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={() => bridge?.zoomPreview?.(props.previewId, 'reset')}
-            >
-              Reset Zoom
-              <DropdownMenuShortcut>⌘0</DropdownMenuShortcut>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onSelect={() => {
-                setFindOpen(true)
-              }}
-            >
-              Find in Page
-              <DropdownMenuShortcut>⌘F</DropdownMenuShortcut>
-            </DropdownMenuItem>
-            <DropdownMenuItem disabled>
-              Add to Chat
-              <span className='ml-auto text-muted-foreground' aria-hidden='true'>
-                ›
-              </span>
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={toggleEmulation}>
-              Device Emulation
-              {emulating ? <CheckIcon className='size-3.5' /> : null}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={() => bridge?.openPreviewExternal?.(props.previewId)}
-            >
-              Open in External Browser
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem disabled>History</DropdownMenuItem>
-            <DropdownMenuItem disabled>
-              Add to Favorites
-              <DropdownMenuShortcut>⌘D</DropdownMenuShortcut>
-            </DropdownMenuItem>
-            <DropdownMenuItem disabled>Site Permissions</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setClearOpen(true)}>
-              Clear Storage (Global)
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem disabled>Browser Settings</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <Button
+          type='button'
+          variant='ghost'
+          size='icon-sm'
+          aria-label='Page menu'
+          title='Page menu'
+          onClick={() => bridge?.showPreviewPageMenu?.(props.previewId)}
+        >
+          <EllipsisIcon className='size-3.5' />
+        </Button>
       </div>
       {emulating ? (
         <div className='flex items-center gap-2 border-t border-border px-2 py-1'>
