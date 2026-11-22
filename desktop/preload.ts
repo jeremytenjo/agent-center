@@ -43,7 +43,6 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   disablePreviewEmulation: (id: string) =>
     ipcRenderer.send('preview:emulate', { id, enabled: false }),
   openPreviewExternal: (id: string) => ipcRenderer.send('preview:open-external', { id }),
-  popoutPreview: (id: string) => ipcRenderer.invoke('preview:popout', { id }),
   clearPreviewStorage: (id: string) =>
     ipcRenderer.invoke('preview:clear-storage', { id }),
   setPreviewBounds: (props: unknown) => ipcRenderer.send('preview:bounds', props),

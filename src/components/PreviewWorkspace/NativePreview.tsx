@@ -31,7 +31,6 @@ declare global {
       emulatePreview: (id: string, width: number, height: number) => void
       disablePreviewEmulation: (id: string) => void
       openPreviewExternal: (id: string) => void
-      popoutPreview: (id: string) => Promise<void>
       clearPreviewStorage: (id: string) => Promise<void>
       setPreviewBounds: (props: {
         id: string

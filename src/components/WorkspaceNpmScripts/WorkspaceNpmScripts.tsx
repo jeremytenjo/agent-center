@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import useSWR from 'swr'
 import { PinIcon, PlayIcon, SearchIcon, SquareTerminalIcon, XIcon } from 'lucide-react'
 
@@ -39,6 +39,9 @@ export function WorkspaceNpmScripts() {
   const [selectedName, setSelectedName] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [pinned, setPinned] = useState<Set<string>>(readPinnedScripts)
+  const panel = useRef<HTMLDivElement>(null)
+  const filter = useRef<HTMLInputElement>(null)
+  const rowButtons = useRef<(HTMLButtonElement | null)[]>([])
   const runs = useSyncExternalStore(
     subscribeNpmScriptRuns,
     getNpmScriptRunsSnapshot,
@@ -60,6 +63,22 @@ export function WorkspaceNpmScripts() {
       // Pinning still works for this session when storage is unavailable.
     }
   }, [pinned])
+
+  useEffect(() => {
+    const element = panel.current
+    if (!element || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return
+        requestAnimationFrame(() => {
+          if (filter.current?.offsetParent) filter.current.focus({ preventScroll: true })
+        })
+      },
+      { threshold: 0.2 },
+    )
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
 
   const normalizedQuery = query.trim().toLowerCase()
   const visibleScripts = [...scripts]
@@ -93,7 +112,7 @@ export function WorkspaceNpmScripts() {
   }
 
   return (
-    <div className='flex h-full min-h-0 flex-col bg-background'>
+    <div ref={panel} className='flex h-full min-h-0 flex-col bg-background'>
       <div className='shrink-0 border-b border-border p-4'>
         <div className='min-w-0'>
           <h2 className='text-sm font-medium'>NPM scripts</h2>
@@ -107,12 +126,34 @@ export function WorkspaceNpmScripts() {
             className='pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground'
           />
           <Input
+            ref={filter}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder='Filter scripts'
             aria-label='Filter npm scripts'
+            aria-controls='npm-script-list'
             spellCheck={false}
             className='h-8 pr-8 pl-8 text-xs'
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return
+              if (event.key === 'ArrowDown') {
+                event.preventDefault()
+                rowButtons.current[0]?.focus()
+              } else if (event.key === 'ArrowUp') {
+                event.preventDefault()
+                rowButtons.current[visibleScripts.length - 1]?.focus()
+              } else if (event.key === 'Enter') {
+                event.preventDefault()
+                const target =
+                  visibleScripts.find((script) => script.name === selectedName) ??
+                  visibleScripts[0]
+                if (target) run(target)
+              } else if (event.key === 'Escape') {
+                event.preventDefault()
+                if (query) setQuery('')
+                else event.currentTarget.blur()
+              }
+            }}
           />
           {query ? (
             <Button
@@ -121,7 +162,10 @@ export function WorkspaceNpmScripts() {
               size='icon-sm'
               aria-label='Clear filter'
               title='Clear filter'
-              onClick={() => setQuery('')}
+              onClick={() => {
+                setQuery('')
+                filter.current?.focus()
+              }}
               className='absolute top-1/2 right-1 -translate-y-1/2'
             >
               <XIcon className='size-3.5' />
@@ -145,8 +189,12 @@ export function WorkspaceNpmScripts() {
             No scripts match “{query.trim()}”.
           </p>
         ) : (
-          <ul className='flex flex-col gap-1'>
-            {visibleScripts.map((script) => {
+          <ul
+            id='npm-script-list'
+            aria-label='NPM scripts'
+            className='flex flex-col gap-1'
+          >
+            {visibleScripts.map((script, index) => {
               const selected = script.name === selectedName
               const isPinned = pinned.has(script.name)
               const isRunning = runningScripts.has(script.name)
@@ -159,13 +207,47 @@ export function WorkspaceNpmScripts() {
                   )}
                 >
                   <button
+                    ref={(node) => {
+                      rowButtons.current[index] = node
+                    }}
                     type='button'
-                    aria-pressed={selected}
-                    onClick={() => {
+                    aria-current={selected ? 'true' : undefined}
+                    aria-label={`${script.name}. ${script.command}. ${
+                      isRunning
+                        ? 'Running. Press Enter to open its terminal.'
+                        : 'Press Enter to run.'
+                    }`}
+                    onClick={(event) => {
                       setSelectedName(script.name)
-                      if (isRunning) run(script)
+                      if (isRunning || event.detail === 0) run(script)
                     }}
                     onDoubleClick={() => run(script)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault()
+                        setSelectedName(script.name)
+                        run(script)
+                        return
+                      }
+                      if (event.key === 'Escape') {
+                        event.preventDefault()
+                        filter.current?.focus()
+                        return
+                      }
+                      if (event.key === 'Home' || event.key === 'End') {
+                        event.preventDefault()
+                        const target =
+                          event.key === 'Home' ? 0 : visibleScripts.length - 1
+                        rowButtons.current[target]?.focus()
+                        return
+                      }
+                      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+                      event.preventDefault()
+                      const target = index + (event.key === 'ArrowDown' ? 1 : -1)
+                      rowButtons.current[
+                        Math.max(0, Math.min(visibleScripts.length - 1, target))
+                      ]?.focus()
+                    }}
                     className='flex min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none'
                   >
                     <span className='min-w-0 flex-1'>
@@ -177,7 +259,10 @@ export function WorkspaceNpmScripts() {
                           {script.command}
                         </span>
                         {isRunning ? (
-                          <span className='flex shrink-0 items-center gap-1 text-[10px] font-medium text-success'>
+                          <span
+                            role='status'
+                            className='flex shrink-0 items-center gap-1 text-[10px] font-medium text-success'
+                          >
                             <span className='size-1.5 animate-pulse rounded-full bg-success' />
                             Running
                           </span>

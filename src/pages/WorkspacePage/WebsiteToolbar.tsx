@@ -6,7 +6,6 @@ import {
   ChevronDownIcon,
   ChevronUpIcon,
   EllipsisIcon,
-  PictureInPicture2Icon,
   RefreshCwIcon,
   SearchIcon,
   WrenchIcon,
@@ -131,13 +130,6 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
     }
   }
 
-  const popout = (): void => {
-    setError('')
-    void Promise.resolve(bridge?.popoutPreview?.(props.previewId)).catch((failure) => {
-      setError(failure instanceof Error ? failure.message : String(failure))
-    })
-  }
-
   const clearStorage = (): void => {
     setClearOpen(false)
     setError('')
@@ -209,16 +201,6 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
           }}
           className='h-7 min-w-0 flex-1 rounded-md bg-background/70 px-2 font-mono text-xs'
         />
-        <Button
-          type='button'
-          variant='ghost'
-          size='icon-sm'
-          aria-label='Open in new window'
-          title='Open in new window'
-          onClick={popout}
-        >
-          <PictureInPicture2Icon className='size-3.5' />
-        </Button>
         <Button
           type='button'
           variant={state.devToolsOpen ? 'secondary' : 'ghost'}

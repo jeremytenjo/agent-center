@@ -517,24 +517,6 @@ if (hasSingleInstanceLock)
       const target = views.get(props.id)?.webContents.getURL()
       if (target && /^https?:/i.test(target)) void shell.openExternal(target)
     })
-    ipcMain.handle('preview:popout', (event, props) => {
-      if (event.sender !== window.webContents || typeof props?.id !== 'string')
-        throw new Error('Invalid preview')
-      const target = views.get(props.id)?.webContents.getURL()
-      if (!target || !/^https?:/i.test(target))
-        throw new Error('Preview has no web address to open')
-      const popout = new BrowserWindow({
-        width: 1100,
-        height: 800,
-        webPreferences: {
-          nodeIntegration: false,
-          contextIsolation: true,
-          sandbox: true,
-        },
-      })
-      void popout.loadURL(target)
-      return null
-    })
     ipcMain.handle('preview:clear-storage', async (event, props) => {
       if (event.sender !== window.webContents || typeof props?.id !== 'string')
         throw new Error('Invalid preview')
