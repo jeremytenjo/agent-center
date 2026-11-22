@@ -1,8 +1,10 @@
 import { ChevronRightIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 export type BreadcrumbItem = {
   label: string
   href?: string
+  content?: ReactNode
 }
 
 export function Breadcrumbs(props: { items: BreadcrumbItem[]; className?: string }) {
@@ -16,21 +18,22 @@ export function Breadcrumbs(props: { items: BreadcrumbItem[]; className?: string
               {index > 0 ? (
                 <ChevronRightIcon aria-hidden='true' className='size-3 shrink-0' />
               ) : null}
-              {item.href && !current ? (
-                <a
-                  href={item.href}
-                  className='rounded-sm hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
-                >
-                  {item.label}
-                </a>
-              ) : (
-                <span
-                  aria-current={current ? 'page' : undefined}
-                  className={current ? 'text-foreground' : undefined}
-                >
-                  {item.label}
-                </span>
-              )}
+              {item.content ??
+                (item.href && !current ? (
+                  <a
+                    href={item.href}
+                    className='rounded-sm hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+                  >
+                    {item.label}
+                  </a>
+                ) : (
+                  <span
+                    aria-current={current ? 'page' : undefined}
+                    className={current ? 'text-foreground' : undefined}
+                  >
+                    {item.label}
+                  </span>
+                ))}
             </li>
           )
         })}
