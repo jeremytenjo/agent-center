@@ -41,7 +41,7 @@ import {
   type BrowserHistoryEntry,
 } from '../../lib/browserHistory'
 import { cn } from '../../lib/utils'
-import { websiteAddress } from './utils/websiteAddress'
+import { browserAddress } from './utils/websiteAddress'
 
 function SiteFavicon(props: { favicon?: string }) {
   const [failed, setFailed] = useState(false)
@@ -85,6 +85,7 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
   const [pageFavicon, setPageFavicon] = useState('')
   const [suggestionsOpen, setSuggestionsOpen] = useState(false)
   const [queryDirty, setQueryDirty] = useState(false)
+  const [typedQuery, setTypedQuery] = useState('')
   const [activeSuggestion, setActiveSuggestion] = useState(-1)
   const historyOptionPrefix = `browser-history-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const historyListId = `${historyOptionPrefix}-list`
@@ -92,6 +93,7 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
   const editing = useRef(false)
   const currentUrl = useRef(props.initialUrl)
   const addressInput = useRef<HTMLInputElement>(null)
+  const inlineCompletion = useRef<{ value: string; url: string } | null>(null)
   const findInput = useRef<HTMLInputElement>(null)
   const root = useRef<HTMLDivElement>(null)
   const history = useSyncExternalStore(
@@ -195,7 +197,12 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
     setSuggestionsOpen(false)
     setActiveSuggestion(-1)
     try {
-      const { url } = websiteAddress({ value: address })
+      const { url } = browserAddress({
+        value:
+          inlineCompletion.current?.value === address
+            ? inlineCompletion.current.url
+            : address,
+      })
       setError('')
       await bridge?.navigatePreview?.(props.previewId, url.href)
     } catch {
@@ -248,7 +255,7 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
     )
   }
 
-  const historyQuery = queryDirty ? address.trim().toLowerCase() : ''
+  const historyQuery = queryDirty ? typedQuery.trim().toLowerCase() : ''
   const historyMatches = history
     .filter(
       (entry) =>
@@ -329,7 +336,7 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
             ref={addressInput}
             aria-label='Content tab address'
             role='combobox'
-            aria-autocomplete='list'
+            aria-autocomplete='both'
             aria-haspopup='listbox'
             aria-expanded={showHistory}
             aria-controls={showHistory ? historyListId : undefined}
@@ -341,7 +348,41 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
             value={address}
             spellCheck={false}
             onChange={(event) => {
-              setAddress(event.target.value)
+              const value = event.target.value
+              const input = event.currentTarget
+              const inputType = (event.nativeEvent as InputEvent).inputType
+              const match =
+                value &&
+                !inputType?.startsWith('delete') &&
+                input.selectionStart === value.length
+                  ? history.find((entry) => {
+                      const candidate = entry.url.replace(
+                        value.toLowerCase().startsWith('www.')
+                          ? /^https?:\/\//i
+                          : /^https?:\/\/(?:www\.)?/i,
+                        '',
+                      )
+                      return (
+                        candidate.toLowerCase().startsWith(value.toLowerCase()) &&
+                        candidate.length > value.length
+                      )
+                    })
+                  : undefined
+              const completion = match?.url.replace(
+                value.toLowerCase().startsWith('www.')
+                  ? /^https?:\/\//i
+                  : /^https?:\/\/(?:www\.)?/i,
+                '',
+              )
+              inlineCompletion.current =
+                completion && match ? { value: completion, url: match.url } : null
+              setAddress(completion ?? value)
+              setTypedQuery(value)
+              if (completion)
+                requestAnimationFrame(() => {
+                  if (document.activeElement === input)
+                    input.setSelectionRange(value.length, completion.length)
+                })
               setQueryDirty(true)
               setSuggestionsOpen(true)
               setActiveSuggestion(-1)

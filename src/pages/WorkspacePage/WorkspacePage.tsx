@@ -171,10 +171,10 @@ export function WorkspacePage(props: {
             title: (
               <span className='inline-flex items-center gap-1.5'>
                 <LayoutDashboardIcon aria-hidden='true' className='size-3.5' />
-                Main
+                Browser
               </span>
             ),
-            label: 'Main',
+            label: 'Browser',
             content: main,
             defaultPosition: { referencePanel: 'agents', direction: 'right' },
           },
