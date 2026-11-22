@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { EditorState } from '@codemirror/state'
 import { ensureSyntaxTree } from '@codemirror/language'
+import { classHighlighter, highlightTree, tagHighlighter, tags } from '@lezer/highlight'
 import { fileEditLanguage } from '../src/components/FileEdit/fileEditLanguage'
 
 test('requested file types receive language parsing', () => {
@@ -21,4 +22,40 @@ test('requested file types receive language parsing', () => {
     const state = EditorState.create({ doc: fixture.text, extensions })
     assert.ok(ensureSyntaxTree(state, fixture.text.length, 1000), fixture.path)
   })
+})
+
+test('Markdown highlights front matter, headings, inline code and fenced languages', () => {
+  const text =
+    '---\nname: example\n---\n# Title\n\nUse `command`.\n\n```ts\nconst value: number = 1\n```\n'
+  const state = EditorState.create({
+    doc: text,
+    extensions: fileEditLanguage({ path: 'SKILL.md' }).extensions,
+  })
+  const tree = ensureSyntaxTree(state, text.length, 1000)
+  assert.ok(tree)
+  const spans: { text: string; classes: string }[] = []
+  highlightTree(
+    tree,
+    [classHighlighter, tagHighlighter([{ tag: tags.monospace, class: 'tok-monospace' }])],
+    (from, to, classes) => spans.push({ text: text.slice(from, to), classes }),
+  )
+  assert.ok(tree.toString().includes('Frontmatter'))
+  assert.ok(
+    spans.some(
+      (span) => span.text.includes('name') && span.classes.includes('tok-propertyName'),
+    ),
+  )
+  assert.ok(
+    spans.some(
+      (span) => span.text.includes('Title') && span.classes.includes('tok-heading'),
+    ),
+  )
+  assert.ok(
+    spans.some(
+      (span) => span.text.includes('command') && span.classes.includes('tok-monospace'),
+    ),
+  )
+  assert.ok(
+    spans.some((span) => span.text === 'const' && span.classes.includes('tok-keyword')),
+  )
 })
