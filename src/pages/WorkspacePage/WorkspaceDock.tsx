@@ -16,10 +16,8 @@ import { PinIcon, PlusIcon } from 'lucide-react'
 
 import { NativePreview } from '../../components/PreviewWorkspace/NativePreview'
 import { Button } from '../../components/ui/button'
-import { Input } from '../../components/ui/input'
 import { readWorkspaceLayout } from './utils/workspaceLayout'
 import { WebsiteToolbar } from './WebsiteToolbar'
-import { websiteAddress } from './utils/websiteAddress'
 
 type WebsiteParams = {
   url: string
@@ -218,9 +216,6 @@ export function WorkspaceDock(props: {
     favicon: props.projectFavicon,
   })
   const [restored, setRestored] = useState(false)
-  const [adding, setAdding] = useState(false)
-  const [address, setAddress] = useState('')
-  const [error, setError] = useState('')
 
   const syncProjectPanel = (): void => {
     const panel = dock.current?.getPanel('project')
@@ -300,14 +295,46 @@ export function WorkspaceDock(props: {
         new CustomEvent('workspace-refresh-preview', { detail: panel.id }),
       )
     }
-    const addWebsite = () => setAdding(true)
+    const addWebsite = () => addWebsiteTab()
+    const closeActiveTab = () => {
+      const panel = dock.current?.activePanel
+      if (!panel) return
+      const params = (panel.params ?? {}) as WebsiteParams
+      if (params.project || params.pinned) return
+      panel.api.close()
+    }
     window.addEventListener('workspace-refresh-focused-preview', refresh)
     window.addEventListener('workspace-add-website', addWebsite)
+    window.addEventListener('workspace-close-active-website-tab', closeActiveTab)
     return () => {
       window.removeEventListener('workspace-refresh-focused-preview', refresh)
       window.removeEventListener('workspace-add-website', addWebsite)
+      window.removeEventListener('workspace-close-active-website-tab', closeActiveTab)
     }
   }, [])
+
+  const addWebsiteTab = (): void => {
+    if (!dock.current || !restored) return
+    const panel = dock.current.addPanel({
+      id: crypto.randomUUID(),
+      component: 'website',
+      tabComponent: 'websiteTab',
+      title: 'New tab',
+      params: { url: 'https://www.google.com/' },
+    })
+    const focusAddress = (attempt = 0): void => {
+      const input = panel.group.element.querySelector<HTMLInputElement>(
+        'input[aria-label="Content tab address"]',
+      )
+      if (!input) {
+        if (attempt < 8) requestAnimationFrame(() => focusAddress(attempt + 1))
+        return
+      }
+      input.focus()
+      input.select()
+    }
+    requestAnimationFrame(() => focusAddress())
+  }
 
   const save = (): void => {
     if (!dock.current || !layoutReady.current) return
@@ -350,30 +377,6 @@ export function WorkspaceDock(props: {
         disabled: props.panel.id === 'project' || pinned,
       },
     ]
-  }
-
-  const closeAdd = (): void => {
-    setAdding(false)
-    setAddress('')
-    setError('')
-  }
-
-  const add = (): void => {
-    try {
-      const { url } = websiteAddress({ value: address })
-      dock.current?.addPanel({
-        id: crypto.randomUUID(),
-        component: 'website',
-        tabComponent: 'websiteTab',
-        title: url.hostname,
-        params: { url: url.href },
-      })
-      setAddress('')
-      setError('')
-      setAdding(false)
-    } catch {
-      setError('Enter a valid website address.')
-    }
   }
 
   const restore = (event: DockviewReadyEvent): void => {
@@ -450,47 +453,8 @@ export function WorkspaceDock(props: {
 
   return (
     <div className='flex min-h-0 flex-1 flex-col'>
-      {adding ? (
-        <form
-          className='flex gap-2 border-b border-border p-2'
-          onSubmit={(event) => {
-            event.preventDefault()
-            add()
-          }}
-          onKeyDown={(event) => {
-            if (event.key !== 'Escape') return
-            event.preventDefault()
-            closeAdd()
-          }}
-        >
-          <Input
-            aria-label='Website address'
-            placeholder='https://example.com'
-            value={address}
-            onChange={(event) => setAddress(event.target.value)}
-            autoFocus
-          />
-          <Button type='submit' size='sm'>
-            Open
-          </Button>
-          <Button type='button' variant='ghost' size='sm' onClick={closeAdd}>
-            Cancel
-          </Button>
-          {error ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {error}
-            </p>
-          ) : null}
-        </form>
-      ) : null}
       <div ref={dockElement} className='min-h-0 flex-1'>
-        <AddWebsiteContext.Provider
-          value={() => {
-            if (!restored) return
-            if (adding) closeAdd()
-            else setAdding(true)
-          }}
-        >
+        <AddWebsiteContext.Provider value={addWebsiteTab}>
           <DockviewReact
             className='size-full agent-center-subtabs'
             theme={themeDark}

@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -77,6 +84,9 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
   const [suggestionsOpen, setSuggestionsOpen] = useState(false)
   const [queryDirty, setQueryDirty] = useState(false)
   const [activeSuggestion, setActiveSuggestion] = useState(-1)
+  const historyOptionPrefix = `browser-history-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+  const historyListId = `${historyOptionPrefix}-list`
+  const historyOptionId = (index: number) => `${historyOptionPrefix}-${index}`
   const editing = useRef(false)
   const currentUrl = useRef(props.initialUrl)
   const addressInput = useRef<HTMLInputElement>(null)
@@ -247,6 +257,13 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
   const showHistory = suggestionsOpen && historyMatches.length > 0
 
   useEffect(() => {
+    if (!showHistory || activeSuggestion < 0) return
+    document
+      .getElementById(`${historyOptionPrefix}-${activeSuggestion}`)
+      ?.scrollIntoView({ block: 'nearest' })
+  }, [activeSuggestion, historyOptionPrefix, showHistory])
+
+  useEffect(() => {
     if (!bridge) return
     return bridge.onPreviewMenuAction?.((action) => {
       if (action.id !== props.previewId) return
@@ -311,11 +328,12 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
             aria-label='Content tab address'
             role='combobox'
             aria-autocomplete='list'
+            aria-haspopup='listbox'
             aria-expanded={showHistory}
-            aria-controls={showHistory ? 'browser-history-list' : undefined}
+            aria-controls={showHistory ? historyListId : undefined}
             aria-activedescendant={
               showHistory && activeSuggestion >= 0
-                ? `browser-history-${activeSuggestion}`
+                ? historyOptionId(activeSuggestion)
                 : undefined
             }
             value={address}
@@ -334,8 +352,15 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
               setActiveSuggestion(-1)
               void loadBrowserHistory()
             }}
-            onBlur={() => {
+            onBlur={(event) => {
               editing.current = false
+              const next = event.relatedTarget
+              if (
+                next instanceof Node &&
+                document.getElementById(historyListId)?.contains(next)
+              ) {
+                return
+              }
               setAddress(state.url)
               setSuggestionsOpen(false)
               setActiveSuggestion(-1)
@@ -388,11 +413,61 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
           />
           {showHistory ? (
             <div
-              id='browser-history-list'
+              id={historyListId}
               role='listbox'
               data-state='open'
               aria-label='Browser history'
-              className='absolute top-full right-0 left-0 z-50 mt-1 max-h-80 overflow-y-auto rounded-xl border border-border bg-popover p-1 shadow-xl'
+              aria-activedescendant={
+                activeSuggestion >= 0 ? historyOptionId(activeSuggestion) : undefined
+              }
+              tabIndex={0}
+              onFocus={() => {
+                setActiveSuggestion((current) =>
+                  current < 0 && historyMatches.length > 0 ? 0 : current,
+                )
+              }}
+              onBlur={(event) => {
+                const next = event.relatedTarget
+                if (next instanceof Node && event.currentTarget.contains(next)) {
+                  return
+                }
+                setSuggestionsOpen(false)
+                setActiveSuggestion(-1)
+              }}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return
+                const count = historyMatches.length
+                if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                  if (!count) return
+                  event.preventDefault()
+                  setActiveSuggestion((current) => {
+                    if (current < 0) return event.key === 'ArrowDown' ? 0 : count - 1
+                    return event.key === 'ArrowDown'
+                      ? (current + 1) % count
+                      : (current - 1 + count) % count
+                  })
+                  return
+                }
+                if (event.key === 'Home' || event.key === 'End') {
+                  if (!count) return
+                  event.preventDefault()
+                  setActiveSuggestion(event.key === 'Home' ? 0 : count - 1)
+                  return
+                }
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  const entry = historyMatches[activeSuggestion] ?? historyMatches[0]
+                  if (entry) openHistoryEntry(entry)
+                  return
+                }
+                if (event.key === 'Escape') {
+                  event.preventDefault()
+                  setSuggestionsOpen(false)
+                  setActiveSuggestion(-1)
+                  addressInput.current?.focus()
+                }
+              }}
+              className='absolute top-full right-0 left-0 z-50 mt-1 max-h-80 overflow-y-auto rounded-xl border border-border bg-popover p-1 shadow-xl outline-none focus-visible:ring-2 focus-visible:ring-ring/40'
             >
               {!queryDirty ? (
                 <p className='px-2 py-1 text-[11px] font-medium text-muted-foreground'>
@@ -402,7 +477,7 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
               {historyMatches.map((entry, index) => (
                 <button
                   key={entry.url}
-                  id={`browser-history-${index}`}
+                  id={historyOptionId(index)}
                   type='button'
                   role='option'
                   aria-selected={activeSuggestion === index}

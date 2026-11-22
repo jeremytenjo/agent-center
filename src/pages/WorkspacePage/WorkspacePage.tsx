@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 import {
   BotIcon,
@@ -15,6 +15,12 @@ import { TerminalDock } from '../../components/WorkspaceTerminal/TerminalDock'
 import { WorkspaceNpmScripts } from '../../components/WorkspaceNpmScripts/WorkspaceNpmScripts'
 import DockableWorkspace from '../../components/DockableWorkspace/DockableWorkspace'
 import { Button } from '../../components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '../../components/ui/dialog'
 import { Checkbox } from '../../components/ui/checkbox'
 import { Card, CardContent } from '../../components/ui/card'
 import { apiGet, apiPost } from '../../utils/api'
@@ -42,6 +48,7 @@ export function WorkspacePage(props: {
       project.path === data?.workspaces.find((workspace) => workspace.main)?.path,
   )?.favicon
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [npmScriptsOpen, setNpmScriptsOpen] = useState(false)
   const [savingSettings, setSavingSettings] = useState(false)
   const [settingsError, setSettingsError] = useState('')
   const { data: settings, mutate: mutateSettings } = useSWR<{
@@ -49,6 +56,24 @@ export function WorkspacePage(props: {
   }>('/api/workspace/settings', (path: string) =>
     apiGet<{ agentWorktrees: boolean }>({ path }),
   )
+  useEffect(() => {
+    const open = () => setNpmScriptsOpen(true)
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.repeat) return
+      if (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
+      if (event.code !== 'KeyA') return
+      event.preventDefault()
+      event.stopPropagation()
+      open()
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    const unsubscribe = window.agentCenterDesktop?.onOpenNpmScriptsRequest?.(open)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true)
+      unsubscribe?.()
+    }
+  }, [])
+
   const sidebar = (
     <AgentSidebar
       docked
@@ -194,6 +219,15 @@ export function WorkspacePage(props: {
           },
         ]}
       />
+      <Dialog open={npmScriptsOpen} onOpenChange={setNpmScriptsOpen}>
+        <DialogContent className='flex h-[min(70vh,620px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl'>
+          <DialogTitle className='sr-only'>NPM scripts</DialogTitle>
+          <DialogDescription className='sr-only'>
+            Select a script to run it in a terminal tab.
+          </DialogDescription>
+          <WorkspaceNpmScripts runOnSelect onRun={() => setNpmScriptsOpen(false)} />
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

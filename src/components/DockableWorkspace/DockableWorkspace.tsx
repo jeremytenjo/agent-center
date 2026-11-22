@@ -221,10 +221,18 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
   useEffect(() => {
     const bridge = window.agentCenterDesktop
     if (!bridge?.onPreviewNewTabRequest) return
-    return bridge.onPreviewNewTabRequest(() => {
+    const unsubscribeNewTab = bridge.onPreviewNewTabRequest(() => {
       if (apiRef.current?.activePanel?.id !== 'main') return
       window.dispatchEvent(new Event('workspace-add-website'))
     })
+    const unsubscribeCloseTab = bridge.onPreviewCloseTabRequest?.(() => {
+      if (apiRef.current?.activePanel?.id !== 'main') return
+      window.dispatchEvent(new Event('workspace-close-active-website-tab'))
+    })
+    return () => {
+      unsubscribeNewTab?.()
+      unsubscribeCloseTab?.()
+    }
   }, [])
 
   useEffect(() => {
@@ -257,13 +265,28 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
       if (event.defaultPrevented || event.isComposing || event.repeat) return
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
       if (event.key.toLowerCase() !== 't') return
+      const active = apiRef.current?.activePanel?.id
+      if (active !== 'main' && active !== 'terminal') return
+      event.preventDefault()
+      event.stopPropagation()
+      if (active === 'terminal') {
+        window.dispatchEvent(new Event('workspace-add-terminal'))
+        return
+      }
+      window.dispatchEvent(new Event('workspace-add-website'))
+    }
+    const closeTab = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.repeat) return
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
+      if (event.key.toLowerCase() !== 'w') return
       if (apiRef.current?.activePanel?.id !== 'main') return
       event.preventDefault()
       event.stopPropagation()
-      window.dispatchEvent(new Event('workspace-add-website'))
+      window.dispatchEvent(new Event('workspace-close-active-website-tab'))
     }
     window.addEventListener('keydown', refresh, true)
     window.addEventListener('keydown', newTab, true)
+    window.addEventListener('keydown', closeTab, true)
     const startDrag = (event: DragEvent) => {
       if (!workspaceRef.current?.contains(event.target as Node)) return
       document.body.setAttribute('data-workspace-dragging', '')
@@ -291,6 +314,7 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
     return () => {
       window.removeEventListener('keydown', refresh, true)
       window.removeEventListener('keydown', newTab, true)
+      window.removeEventListener('keydown', closeTab, true)
       document.removeEventListener('dragstart', startDrag, true)
       document.removeEventListener('dragend', endDrag, true)
       document.removeEventListener('drop', endDrag, true)

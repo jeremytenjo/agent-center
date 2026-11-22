@@ -51,6 +51,18 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
     ipcRenderer.on('preview:new-tab-request', listener)
     return () => ipcRenderer.removeListener('preview:new-tab-request', listener)
   },
+  onPreviewCloseTabRequest: (callback: (request: unknown) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, request: unknown) =>
+      callback(request)
+    ipcRenderer.on('preview:close-tab-request', listener)
+    return () => ipcRenderer.removeListener('preview:close-tab-request', listener)
+  },
+  onOpenNpmScriptsRequest: (callback: (request: unknown) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, request: unknown) =>
+      callback(request)
+    ipcRenderer.on('preview:open-npm-scripts-request', listener)
+    return () => ipcRenderer.removeListener('preview:open-npm-scripts-request', listener)
+  },
   navigatePreview: (id: string, url: string) =>
     ipcRenderer.invoke('preview:navigate', { id, url }),
   backPreview: (id: string) => ipcRenderer.send('preview:back', { id }),

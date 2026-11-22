@@ -89,6 +89,12 @@ export function TerminalDock() {
       renderer: 'always',
     })
   }
+
+  useEffect(() => {
+    const addTerminal = () => add()
+    window.addEventListener('workspace-add-terminal', addTerminal)
+    return () => window.removeEventListener('workspace-add-terminal', addTerminal)
+  }, [])
   const runScript = useCallback(
     (props: { title: string; command: string; script?: string }) => {
       if (!dock.current || !ready.current) {

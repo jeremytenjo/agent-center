@@ -30,6 +30,10 @@ declare global {
       onPreviewFindRequest: (callback: (request: { id: string }) => void) => () => void
       onPreviewFocusAddress: (callback: (request: { id: string }) => void) => () => void
       onPreviewNewTabRequest: (callback: (request: { id: string }) => void) => () => void
+      onPreviewCloseTabRequest: (
+        callback: (request: { id: string }) => void,
+      ) => () => void
+      onOpenNpmScriptsRequest: (callback: (request: { id: string }) => void) => () => void
       navigatePreview: (id: string, url: string) => Promise<void>
       backPreview: (id: string) => void
       forwardPreview: (id: string) => void

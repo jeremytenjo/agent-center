@@ -549,7 +549,22 @@ if (hasSingleInstanceLock)
           },
         })
         view.webContents.on('before-input-event', (event, input) => {
-          if (input.type !== 'keyDown' || input.alt) return
+          if (input.type !== 'keyDown') return
+          if (
+            input.alt &&
+            !input.meta &&
+            !input.control &&
+            !input.shift &&
+            input.code === 'KeyA'
+          ) {
+            event.preventDefault()
+            window.webContents.focus()
+            window.webContents.send('preview:open-npm-scripts-request', {
+              id: props.id,
+            })
+            return
+          }
+          if (input.alt) return
           const key = input.key.toLowerCase()
           if (key === 'f12') {
             event.preventDefault()
@@ -579,6 +594,12 @@ if (hasSingleInstanceLock)
             event.preventDefault()
             window.webContents.focus()
             window.webContents.send('preview:new-tab-request', { id: props.id })
+            return
+          }
+          if (key === 'w' && !input.shift) {
+            event.preventDefault()
+            window.webContents.focus()
+            window.webContents.send('preview:close-tab-request', { id: props.id })
             return
           }
           if (key === '=' || key === '+' || key === 'add') {

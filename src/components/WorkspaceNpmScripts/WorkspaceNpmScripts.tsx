@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import useSWR from 'swr'
 import { PinIcon, PlayIcon, SearchIcon, SquareTerminalIcon, XIcon } from 'lucide-react'
 
@@ -30,7 +30,9 @@ function quoteShellArg(value: string): string {
   return `'${value.replace(/'/g, "'\\''")}'`
 }
 
-export function WorkspaceNpmScripts() {
+export function WorkspaceNpmScripts(
+  props: { onRun?: () => void; runOnSelect?: boolean } = {},
+) {
   const { data, error, isLoading } = useSWR<{ scripts: NpmScript[] }>(
     '/api/project/npm-scripts',
     (path: string) => apiGet<{ scripts: NpmScript[] }>({ path }),
@@ -48,6 +50,7 @@ export function WorkspaceNpmScripts() {
     getNpmScriptRunsSnapshot,
   )
   const runningScripts = new Set(runs.map((run) => run.script))
+  const listId = `npm-script-list-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
 
   useEffect(() => {
     setSelectedName((current) => {
@@ -109,6 +112,7 @@ export function WorkspaceNpmScripts() {
         },
       }),
     )
+    props.onRun?.()
   }
 
   return (
@@ -131,7 +135,7 @@ export function WorkspaceNpmScripts() {
             onChange={(event) => setQuery(event.target.value)}
             placeholder='Filter scripts'
             aria-label='Filter npm scripts'
-            aria-controls='npm-script-list'
+            aria-controls={listId}
             spellCheck={false}
             className='h-8 pr-8 pl-8 text-xs'
             onKeyDown={(event) => {
@@ -189,11 +193,7 @@ export function WorkspaceNpmScripts() {
             No scripts match “{query.trim()}”.
           </p>
         ) : (
-          <ul
-            id='npm-script-list'
-            aria-label='NPM scripts'
-            className='flex flex-col gap-1'
-          >
+          <ul id={listId} aria-label='NPM scripts' className='flex flex-col gap-1'>
             {visibleScripts.map((script, index) => {
               const selected = script.name === selectedName
               const isPinned = pinned.has(script.name)
@@ -219,7 +219,8 @@ export function WorkspaceNpmScripts() {
                     }`}
                     onClick={(event) => {
                       setSelectedName(script.name)
-                      if (isRunning || event.detail === 0) run(script)
+                      if (props.runOnSelect || isRunning || event.detail === 0)
+                        run(script)
                     }}
                     onDoubleClick={() => run(script)}
                     onKeyDown={(event) => {
