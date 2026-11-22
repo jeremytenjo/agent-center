@@ -169,7 +169,6 @@ export function WorkspacePage(props: {
         name: activeWorkspace?.name ?? 'Main',
         onProjects: props.onProjects,
         onProject: props.onProject,
-        onSettings: () => setSettingsOpen(true),
       }}
     />
   )

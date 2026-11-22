@@ -599,7 +599,6 @@ export function AgentSidebar(props: {
     name: string
     onProjects: () => void
     onProject: () => void
-    onSettings: () => void
   }
 }) {
   const settingsLink = agentCenterSettingsLink()
@@ -1685,15 +1684,6 @@ export function AgentSidebar(props: {
           <div className='min-w-0'>
             <div className='flex items-center gap-1'>
               <h2 className='truncate font-medium'>{props.workspace.name}</h2>
-              <Button
-                variant='ghost'
-                size='icon-sm'
-                aria-label='Workspace settings'
-                title='Workspace settings'
-                onClick={props.workspace.onSettings}
-              >
-                <SettingsIcon />
-              </Button>
             </div>
           </div>
         ) : (
