@@ -450,6 +450,26 @@ if (hasSingleInstanceLock)
         backgroundThrottling: false,
       },
     })
+    window.webContents.on('context-menu', (_event, params) => {
+      const template: Electron.MenuItemConstructorOptions[] = []
+      if (params.isEditable) {
+        template.push(
+          { role: 'undo', enabled: params.editFlags.canUndo },
+          { role: 'redo', enabled: params.editFlags.canRedo },
+          { type: 'separator' },
+          { role: 'cut', enabled: params.editFlags.canCut },
+          { role: 'copy', enabled: params.editFlags.canCopy },
+          { role: 'paste', enabled: params.editFlags.canPaste },
+          { role: 'selectAll', enabled: params.editFlags.canSelectAll },
+        )
+      } else if (params.selectionText.trim()) {
+        template.push(
+          { role: 'copy', enabled: params.editFlags.canCopy },
+          { role: 'selectAll', enabled: params.editFlags.canSelectAll },
+        )
+      }
+      if (template.length) Menu.buildFromTemplate(template).popup({ window })
+    })
     ipcMain.handle('window:toggle-always-on-top', (event) => {
       if (event.sender !== window.webContents) throw new Error('Invalid window')
       const pinned = !window.isAlwaysOnTop()
