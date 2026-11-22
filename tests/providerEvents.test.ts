@@ -96,3 +96,66 @@ test('Codex history projection retains provider details and unknown items', () =
   assert.equal(result.turns[0].items[0].id, 'c')
   assert.deepEqual(result.turns[0].items[1], history.turns[0].items[1])
 })
+
+test('feature chat exposes DeepSeek tool activity through the shared projection', async () => {
+  const { chmod, writeFile } = await import('node:fs/promises')
+  const { join } = await import('node:path')
+  const { createAgentRunner } =
+    await import('../src/server/agents/agentRunner/agentRunner')
+  const { createTempRepository } = await import('./helpers/fixtures')
+  const fixture = await createTempRepository()
+  const executable = join(fixture.root, 'fake-dsh-activity')
+  await writeFile(
+    executable,
+    `#!/usr/bin/env node
+process.stdin.resume()
+process.stdin.on('end', () => {
+  console.log(JSON.stringify({ type: 'tool_call', callId: 'one', tool: 'read', input: { path: 'sample.ts' } }))
+  console.log(JSON.stringify({ type: 'tool_result', callId: 'one', result: 'ok' }))
+  setTimeout(() => console.log(JSON.stringify({ type: 'final', reason: { kind: 'completed' }, text: 'done' })), 1000)
+})
+`,
+  )
+  await chmod(executable, 0o755)
+  const previousKey = process.env.DEEPSEEK_API_KEY
+  process.env.DEEPSEEK_API_KEY = 'test-key'
+  const runner = createAgentRunner({ root: fixture.root, dshCommand: executable })
+  try {
+    await runner.sendFeature({
+      featureId: fixture.featureId,
+      message: 'Read',
+      model: 'deepseek-flash',
+    })
+    const deadline = Date.now() + 5000
+    let observed = false
+    while (Date.now() < deadline) {
+      const state = await runner.inspectFeature({ featureId: fixture.featureId })
+      const items =
+        state.history?.turns?.flatMap((turn: { items: any[] }) => turn.items) ?? []
+      const tool = items.find((item: any) => item.type === 'mcpToolCall')
+      if (tool?.status === 'completed') {
+        assert.equal(tool.tool, 'read')
+        assert.equal(tool.result, 'ok')
+        observed = true
+        break
+      }
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    }
+    assert.equal(observed, true)
+    const doneDeadline = Date.now() + 5000
+    while (
+      (await runner.inspectFeature({ featureId: fixture.featureId })).busy &&
+      Date.now() < doneDeadline
+    )
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    assert.equal(
+      (await runner.inspectFeature({ featureId: fixture.featureId })).busy,
+      false,
+    )
+  } finally {
+    runner.close()
+    if (previousKey === undefined) delete process.env.DEEPSEEK_API_KEY
+    else process.env.DEEPSEEK_API_KEY = previousKey
+    await fixture.cleanup()
+  }
+})

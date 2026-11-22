@@ -174,8 +174,17 @@ export function applyProviderEvents(props: {
 }): { activities: ProviderActivity[] } {
   const activities = [...props.activities]
   props.events.forEach((event) => {
-    if (event.kind === 'reasoning')
-      activities.push({ ...event, id: `reasoning-${activities.length}` })
+    if (event.kind === 'reasoning') {
+      const nextId =
+        activities.reduce(
+          (max, item) =>
+            item.kind === 'reasoning'
+              ? Math.max(max, Number(item.id.slice('reasoning-'.length)) || 0)
+              : max,
+          0,
+        ) + 1
+      activities.push({ ...event, id: `reasoning-${nextId}` })
+    }
     if (event.kind !== 'activity') return
     const index = activities.findIndex(
       (item) => item.kind === 'activity' && item.id === event.id,
