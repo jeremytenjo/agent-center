@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { devNull } from 'node:os'
 import { promisify } from 'node:util'
 
 import type { ProviderActivity } from '../../../schemas/providerEvent.schema'
@@ -43,6 +44,45 @@ export async function readGitRevision(props: { root: string }): Promise<string |
   }
 }
 
+async function readUntrackedChanges(root: string): Promise<GitChange[]> {
+  try {
+    const { stdout } = await run(
+      'git',
+      ['-C', root, 'ls-files', '--others', '--exclude-standard', '-z'],
+      { maxBuffer: 4 * 1024 * 1024 },
+    )
+    const changes: GitChange[] = []
+    for (const path of stdout.split('\0').filter(Boolean).slice(0, 25)) {
+      let diff = ''
+      try {
+        const result = await run(
+          'git',
+          [
+            '-C',
+            root,
+            'diff',
+            '--no-index',
+            '--no-color',
+            '--no-ext-diff',
+            '--unified=3',
+            devNull,
+            path,
+          ],
+          { maxBuffer: 4 * 1024 * 1024 },
+        )
+        diff = result.stdout
+      } catch (error) {
+        diff = (error as { stdout?: string }).stdout ?? ''
+      }
+      if (!diff) continue
+      changes.push({ path, kind: 'A', diff })
+    }
+    return changes
+  } catch {
+    return []
+  }
+}
+
 /** Read the tracked changes an agent left behind, optionally since a revision. */
 export async function readGitChanges(props: {
   root: string
@@ -63,7 +103,8 @@ export async function readGitChanges(props: {
       ],
       { maxBuffer: 4 * 1024 * 1024 },
     )
-    return parseChanges(stdout)
+    const tracked = parseChanges(stdout)
+    return [...tracked, ...(await readUntrackedChanges(props.root))]
   } catch {
     return []
   }

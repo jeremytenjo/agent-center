@@ -59,6 +59,7 @@ test('appends only changes made after the turn baseline', async () => {
     await writeFile(join(root, 'existing.ts'), 'const existing = 2\n')
     const baseline = await readGitChanges({ root })
     await writeFile(join(root, 'example.ts'), 'const value = 2\n')
+    await writeFile(join(root, 'created.ts'), 'export const created = true\n')
     const activities: ProviderActivity[] = []
     await appendWorkingTreeChanges({ root, activities, baseline })
     assert.equal(activities.length, 1)
@@ -66,7 +67,7 @@ test('appends only changes made after the turn baseline', async () => {
     const change = activities[0]?.kind === 'activity' ? activities[0] : undefined
     assert.deepEqual(
       change?.changes?.map((item) => item.path),
-      ['example.ts'],
+      ['example.ts', 'created.ts'],
     )
   } finally {
     await rm(root, { recursive: true, force: true })
