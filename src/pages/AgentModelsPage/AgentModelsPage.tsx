@@ -1577,13 +1577,14 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
                       {defaultModel ? (
                         <Button
                           type='button'
-                          variant='ghost'
-                          size='icon-sm'
+                          variant='outline'
+                          size='sm'
                           aria-label={`Configure ${group.label}`}
                           title={`Configure ${group.label}`}
                           onClick={() => openEdit(defaultModel, 'provider')}
                         >
-                          <SettingsIcon />
+                          <SettingsIcon data-icon='inline-start' />
+                          Settings
                         </Button>
                       ) : null}
                     </div>
