@@ -3,13 +3,14 @@ import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import { Button } from '../ui/button'
-import { stopNpmScriptRun } from '../../lib/npmScriptRuns'
+import { startNpmScriptRun, stopNpmScriptRun } from '../../lib/npmScriptRuns'
 
 const sentCommands = new Set<string>()
 
 export function WorkspaceTerminal(props: {
   sessionKey: string
   command?: string
+  script?: string
   exitAfterCommand?: boolean
 }) {
   const element = useRef<HTMLDivElement>(null)
@@ -56,17 +57,9 @@ export function WorkspaceTerminal(props: {
     const fit = new FitAddon()
     terminal.loadAddon(fit)
     terminal.open(element.current)
-    const sessionKey =
-      props.sessionKey === 'terminal-default'
-        ? 'workspace-terminal-session'
-        : `workspace-terminal-session:${props.sessionKey}`
-    let sessionId = sessionStorage.getItem(sessionKey)
-    if (!sessionId) {
-      sessionId = crypto.randomUUID()
-      sessionStorage.setItem(sessionKey, sessionId)
-    }
+    const resumeOnly = Boolean(props.script && !props.command && attempt === 0)
     const socket = new WebSocket(
-      `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/api/workspace/terminal?session=${encodeURIComponent(sessionId)}`,
+      `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/api/workspace/terminal?session=${encodeURIComponent(props.sessionKey)}${resumeOnly ? '&resume=1' : ''}`,
     )
     let lastCols = 0
     let lastRows = 0
@@ -139,12 +132,21 @@ export function WorkspaceTerminal(props: {
     socket.addEventListener('message', (event) => {
       try {
         const message = JSON.parse(event.data)
+        if (message.type === 'session' && message.reattached && props.script)
+          startNpmScriptRun({
+            script: props.script,
+            panelId: props.sessionKey,
+            startedAt: Date.now(),
+          })
         if (message.type === 'data') terminal.write(message.data)
         if (message.type === 'error') setError(message.message)
         if (message.type === 'exit') {
-          sessionStorage.removeItem(sessionKey)
           stopNpmScriptRun(props.sessionKey)
-          setError(`Shell exited with code ${message.exitCode}.`)
+          setError(
+            typeof message.exitCode === 'number'
+              ? `Shell exited with code ${message.exitCode}.`
+              : 'Terminal session ended.',
+          )
         }
       } catch {
         setError('Received an invalid terminal response.')
@@ -161,7 +163,6 @@ export function WorkspaceTerminal(props: {
     })
     const closeSession = (event: Event) => {
       if ((event as CustomEvent<string>).detail !== props.sessionKey) return
-      sessionStorage.removeItem(sessionKey)
       if (socket.readyState === WebSocket.OPEN)
         socket.send(JSON.stringify({ type: 'dispose' }))
     }
@@ -181,7 +182,7 @@ export function WorkspaceTerminal(props: {
       socket.close()
       terminal.dispose()
     }
-  }, [attempt, props.command, props.exitAfterCommand, props.sessionKey])
+  }, [attempt, props.command, props.exitAfterCommand, props.script, props.sessionKey])
   return (
     <div className='flex size-full min-h-0 flex-col bg-background p-2'>
       {error ? (

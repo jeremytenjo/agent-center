@@ -1,4 +1,11 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import {
   DockviewDefaultTab,
   DockviewReact,
@@ -13,11 +20,12 @@ import {
   type IDockviewHeaderActionsProps,
 } from 'dockview-react'
 import 'dockview-react/dist/styles/dockview.css'
-import { FileIcon, PinIcon, PlusIcon, XIcon } from 'lucide-react'
+import { FileIcon, PinIcon, PlayIcon, PlusIcon, XIcon } from 'lucide-react'
 
 import { NativePreview } from '../../components/PreviewWorkspace/NativePreview'
 import { FileEdit } from '../../components/FileEdit/FileEdit'
 import { Button } from '../../components/ui/button'
+import { getNpmScriptRunsSnapshot, subscribeNpmScriptRuns } from '../../lib/npmScriptRuns'
 import { getPersistablePreviewUrl, readWorkspaceLayout } from './utils/workspaceLayout'
 import { WebsiteToolbar } from './WebsiteToolbar'
 
@@ -68,6 +76,12 @@ function WebsiteTab(props: IDockviewPanelHeaderProps<WebsiteParams>) {
 
 function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   const initialUrl = useRef(props.params.url)
+  const runs = useSyncExternalStore(
+    subscribeNpmScriptRuns,
+    getNpmScriptRunsSnapshot,
+    getNpmScriptRunsSnapshot,
+  )
+  const devRunning = runs.some((run) => run.script === 'dev')
   const [visible, setVisible] = useState(props.api.isVisible)
   const [status, setStatus] = useState<'checking' | 'running' | 'unavailable'>(
     props.params.project ? 'checking' : 'running',
@@ -90,6 +104,25 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
       })
     return () => controller.abort()
   }, [props.params.project, props.params.url, attempt])
+  useEffect(() => {
+    if (!props.params.project || !devRunning || status === 'running') return
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const check = (): void => {
+      void fetch(props.params.url, { mode: 'no-cors', signal: controller.signal })
+        .then(() => {
+          if (!controller.signal.aborted) setStatus('running')
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) timer = setTimeout(check, 2000)
+        })
+    }
+    timer = setTimeout(check, 2000)
+    return () => {
+      controller.abort()
+      if (timer) clearTimeout(timer)
+    }
+  }, [props.params.project, props.params.url, devRunning, status])
   const frame = useRef<HTMLIFrameElement>(null)
   useEffect(() => {
     const refresh = (event: Event) => {
@@ -113,14 +146,29 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
         ) : (
           <>
             <p>Project preview is unavailable at {props.params.url}.</p>
-            <p>Start the project server, then try again.</p>
-            <Button
-              variant='outline'
-              size='sm'
-              onClick={() => setAttempt((value) => value + 1)}
-            >
-              Retry
-            </Button>
+            <p>Run the project’s development server to open the preview.</p>
+            <div className='flex items-center gap-2'>
+              <Button
+                size='sm'
+                onClick={() =>
+                  window.dispatchEvent(
+                    new CustomEvent('workspace-terminal-run', {
+                      detail: { title: 'dev', command: 'npm run dev', script: 'dev' },
+                    }),
+                  )
+                }
+              >
+                <PlayIcon />
+                {devRunning ? 'Open dev terminal' : 'Run dev'}
+              </Button>
+              <Button
+                variant='outline'
+                size='sm'
+                onClick={() => setAttempt((value) => value + 1)}
+              >
+                Retry
+              </Button>
+            </div>
           </>
         )}
       </div>
@@ -186,8 +234,9 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   )
 }
 
-type FileParams = { path: string; dirty?: boolean }
+type FileParams = { path: string; dirty?: boolean; pinned?: boolean }
 function closePanel(props: { panel: IDockviewPanel }): void {
+  if ((props.panel.params as { pinned?: boolean } | undefined)?.pinned) return
   if (
     (props.panel.params as FileParams | undefined)?.dirty &&
     !window.confirm('Discard unsaved changes?')
@@ -208,32 +257,40 @@ function FilePanel(props: IDockviewPanelProps<FileParams>) {
 }
 function FileTab(props: IDockviewPanelHeaderProps<FileParams>) {
   const [dirty, setDirty] = useState(false)
+  const [pinned, setPinned] = useState(props.params.pinned === true)
   useEffect(() => {
     setDirty(props.params.dirty === true)
-    const subscription = props.api.onDidParametersChange((params) =>
-      setDirty((params as FileParams).dirty === true),
-    )
+    setPinned(props.params.pinned === true)
+    const subscription = props.api.onDidParametersChange((params) => {
+      setDirty((params as FileParams).dirty === true)
+      setPinned((params as FileParams).pinned === true)
+    })
     return () => subscription.dispose()
-  }, [props.api, props.params.dirty])
+  }, [props.api, props.params.dirty, props.params.pinned])
   return (
     <div className='flex h-full items-center gap-1 px-2'>
+      {pinned ? (
+        <PinIcon aria-label='Pinned' className='size-3 shrink-0 text-muted-foreground' />
+      ) : null}
       <FileIcon className='size-3.5 text-muted-foreground' />
       <span className='max-w-48 truncate text-sm' title={props.params.path}>
         {props.api.title}
         {dirty ? ' •' : ''}
       </span>
-      <Button
-        variant='ghost'
-        size='icon-xs'
-        aria-label={`Close ${props.api.title}`}
-        onClick={(event) => {
-          event.stopPropagation()
-          const panel = props.containerApi.getPanel(props.api.id)
-          if (panel) closePanel({ panel })
-        }}
-      >
-        <XIcon />
-      </Button>
+      {!pinned ? (
+        <Button
+          variant='ghost'
+          size='icon-xs'
+          aria-label={`Close ${props.api.title}`}
+          onClick={(event) => {
+            event.stopPropagation()
+            const panel = props.containerApi.getPanel(props.api.id)
+            if (panel) closePanel({ panel })
+          }}
+        >
+          <XIcon />
+        </Button>
+      ) : null}
     </div>
   )
 }
@@ -471,7 +528,7 @@ export function WorkspaceDock(props: {
   }
 
   const togglePin = (props: { panel: IDockviewPanel }): void => {
-    const params = (props.panel.params ?? {}) as WebsiteParams
+    const params = (props.panel.params ?? {}) as { pinned?: boolean }
     props.panel.api.updateParameters({
       ...params,
       pinned: params.pinned === true ? undefined : true,
@@ -482,9 +539,7 @@ export function WorkspaceDock(props: {
   const tabMenuItems = (props: {
     panel: IDockviewPanel
   }): (BuiltInContextMenuItem | ReactContextMenuItemConfig)[] => {
-    if (props.panel.id.startsWith('file:'))
-      return [{ label: 'Close tab', action: () => closePanel({ panel: props.panel }) }]
-    const pinned = ((props.panel.params ?? {}) as WebsiteParams).pinned === true
+    const pinned = ((props.panel.params ?? {}) as { pinned?: boolean }).pinned === true
     return [
       {
         label: pinned ? 'Unpin tab' : 'Pin tab',
@@ -493,7 +548,7 @@ export function WorkspaceDock(props: {
       'separator',
       {
         label: 'Close tab',
-        action: () => props.panel.api.close(),
+        action: () => closePanel({ panel: props.panel }),
         disabled: props.panel.id === 'project' || pinned,
       },
     ]
