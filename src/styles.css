@@ -178,7 +178,7 @@
     cursor: pointer;
   }
   ::selection {
-    @apply bg-primary/25 text-foreground;
+    @apply bg-primary/25;
   }
   * {
     scrollbar-width: thin;
