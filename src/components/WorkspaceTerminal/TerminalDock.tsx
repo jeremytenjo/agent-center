@@ -8,7 +8,7 @@ import {
   type IDockviewPanelHeaderProps,
   type IDockviewPanelProps,
 } from 'dockview-react'
-import { PlusIcon } from 'lucide-react'
+import { PlusIcon, TerminalIcon } from 'lucide-react'
 import { Button } from '../ui/button'
 import { WorkspaceTerminal } from './WorkspaceTerminal'
 import { readWorkspaceLayout } from '../../pages/WorkspacePage/utils/workspaceLayout'
@@ -35,18 +35,24 @@ function TerminalPanel(props: IDockviewPanelProps<TerminalParams>) {
 
 function TerminalTab(props: IDockviewPanelHeaderProps) {
   return (
-    <DockviewDefaultTab
-      api={props.api}
-      containerApi={props.containerApi}
-      params={props.params}
-      tabLocation={props.tabLocation}
-      closeActionOverride={() => {
-        window.dispatchEvent(
-          new CustomEvent('workspace-terminal-close', { detail: props.api.id }),
-        )
-        props.api.close()
-      }}
-    />
+    <div className='flex min-w-0 items-center gap-1'>
+      <TerminalIcon
+        aria-hidden='true'
+        className='ml-1 size-3.5 shrink-0 text-muted-foreground'
+      />
+      <DockviewDefaultTab
+        api={props.api}
+        containerApi={props.containerApi}
+        params={props.params}
+        tabLocation={props.tabLocation}
+        closeActionOverride={() => {
+          window.dispatchEvent(
+            new CustomEvent('workspace-terminal-close', { detail: props.api.id }),
+          )
+          props.api.close()
+        }}
+      />
+    </div>
   )
 }
 
@@ -263,7 +269,7 @@ export function TerminalDock() {
     <div ref={element} className='size-full min-h-0 min-w-0'>
       <AddTerminalContext.Provider value={add}>
         <DockviewReact
-          className='size-full'
+          className='size-full agent-center-subtabs'
           theme={themeDark}
           components={components}
           defaultTabComponent={TerminalTab}

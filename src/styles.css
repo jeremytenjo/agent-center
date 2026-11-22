@@ -271,3 +271,19 @@
 .dockview-theme-dark.dockview-theme-dark {
   --dv-tabs-and-actions-container-height: 32px;
 }
+
+.agent-center-subtabs .dv-tabs-and-actions-container {
+  background-color: var(--background);
+  padding-inline: 4px;
+}
+.agent-center-subtabs .dv-tab {
+  margin: 3px 2px;
+  border-radius: 6px;
+  background-color: var(--muted);
+}
+.agent-center-subtabs .dv-tab.dv-active-tab {
+  background-color: var(--accent);
+}
+.agent-center-subtabs .dv-tab.dv-inactive-tab {
+  background-color: var(--muted);
+}

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import useSWR from 'swr'
 import {
   BotIcon,
@@ -18,6 +18,17 @@ import { Button } from '../../components/ui/button'
 import { Checkbox } from '../../components/ui/checkbox'
 import { Card, CardContent } from '../../components/ui/card'
 import { apiGet, apiPost } from '../../utils/api'
+
+function WorkspaceSectionTab(props: { icon: ReactNode; label: string }) {
+  return (
+    <div className='flex h-8 shrink-0 items-center border-b border-border bg-background px-2'>
+      <span className='inline-flex h-6 items-center gap-1.5 rounded-md bg-muted px-2.5 text-xs font-medium text-foreground'>
+        {props.icon}
+        {props.label}
+      </span>
+    </div>
+  )
+}
 
 type WorkspacesResponse = {
   name: string
@@ -139,7 +150,15 @@ export function WorkspacePage(props: {
               </span>
             ),
             label: 'Agents',
-            content: sidebar,
+            content: (
+              <div className='flex h-full min-h-0 flex-col'>
+                <WorkspaceSectionTab
+                  icon={<BotIcon aria-hidden='true' className='size-3.5' />}
+                  label='Agents'
+                />
+                <div className='min-h-0 flex-1'>{sidebar}</div>
+              </div>
+            ),
             initialWidth: 360,
           },
           {
@@ -178,7 +197,17 @@ export function WorkspacePage(props: {
             ),
             label: 'Source Code',
             railIcon: <CodeIcon aria-hidden='true' className='size-4' />,
-            content: <SourceControlPanel inline open onOpenChange={() => {}} />,
+            content: (
+              <div className='flex h-full min-h-0 flex-col'>
+                <WorkspaceSectionTab
+                  icon={<CodeIcon aria-hidden='true' className='size-3.5' />}
+                  label='Source Code'
+                />
+                <div className='min-h-0 flex-1'>
+                  <SourceControlPanel inline open onOpenChange={() => {}} />
+                </div>
+              </div>
+            ),
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,
           },
@@ -192,7 +221,17 @@ export function WorkspacePage(props: {
             ),
             label: 'NPM Scripts',
             railIcon: <ListChecksIcon aria-hidden='true' className='size-4' />,
-            content: <WorkspaceNpmScripts />,
+            content: (
+              <div className='flex h-full min-h-0 flex-col'>
+                <WorkspaceSectionTab
+                  icon={<ListChecksIcon aria-hidden='true' className='size-3.5' />}
+                  label='NPM Scripts'
+                />
+                <div className='min-h-0 flex-1'>
+                  <WorkspaceNpmScripts />
+                </div>
+              </div>
+            ),
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,
           },

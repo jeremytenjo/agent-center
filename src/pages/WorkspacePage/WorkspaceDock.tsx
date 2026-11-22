@@ -492,7 +492,7 @@ export function WorkspaceDock(props: {
           }}
         >
           <DockviewReact
-            className='size-full'
+            className='size-full agent-center-subtabs'
             theme={themeDark}
             components={components}
             tabComponents={tabComponents}
