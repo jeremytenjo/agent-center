@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
@@ -24,6 +24,10 @@ import {
   featureChatAttachmentUrl,
   parseFeatureChatAttachments,
 } from '../../lib/featureChatAttachments/featureChatAttachments'
+import {
+  parseConversationError,
+  type ConversationError,
+} from '../../lib/parseConversationError/parseConversationError'
 
 export const conversationItemText = (item: ConversationItem): string =>
   typeof item.text === 'string'
@@ -153,6 +157,36 @@ function MessageText(props: { text: string; featureId: string; agentId: string |
   )
 }
 
+function ConversationErrorText(props: { error: ConversationError }) {
+  const meta = [
+    props.error.status
+      ? /^\d+$/.test(props.error.status)
+        ? `HTTP ${props.error.status}`
+        : props.error.status
+      : '',
+    props.error.type ?? '',
+    props.error.code ?? '',
+  ].filter(Boolean)
+  return (
+    <div className='flex min-w-0 flex-col gap-2'>
+      <p className='text-xs leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]'>
+        {props.error.message}
+      </p>
+      {meta.length ? (
+        <p className='font-mono text-[10px] opacity-70'>{meta.join(' · ')}</p>
+      ) : null}
+      <details>
+        <summary className='w-fit cursor-pointer text-[10px] opacity-70 underline-offset-2 hover:underline'>
+          Show raw response
+        </summary>
+        <pre className='mt-1 max-h-64 overflow-auto rounded-md border border-destructive/20 bg-background/50 p-2 font-mono text-[10px] whitespace-pre-wrap break-words text-muted-foreground'>
+          {props.error.details}
+        </pre>
+      </details>
+    </div>
+  )
+}
+
 function ChatAttachment(props: { featureId: string; name: string; thumbnail?: boolean }) {
   const resolved = featureChatAttachmentUrl({
     featureId: props.featureId,
@@ -194,9 +228,13 @@ export function ConversationMessage(props: {
         .replace(/\n{3,}/g, '\n\n')
         .trim()
     : text
+  const isError = props.item.type === 'errorMessage'
+  const parsedError = useMemo(
+    () => (isError ? parseConversationError({ text: displayText }) : null),
+    [displayText, isError],
+  )
   const image = conversationItemImage(props.item)
   if (!text && !image && attachmentNames.length === 0) return null
-  const isError = props.item.type === 'errorMessage'
   const label = isUser ? 'You' : isError ? 'Error' : 'Agent'
   const className = props.compact
     ? isUser
@@ -222,11 +260,15 @@ export function ConversationMessage(props: {
             <div className='mb-1 text-xs font-medium text-muted-foreground'>{label}</div>
           )}
           {displayText ? (
-            <MessageText
-              text={displayText}
-              featureId={props.featureId}
-              agentId={props.agentId}
-            />
+            parsedError ? (
+              <ConversationErrorText error={parsedError} />
+            ) : (
+              <MessageText
+                text={displayText}
+                featureId={props.featureId}
+                agentId={props.agentId}
+              />
+            )
           ) : null}
           {attachmentNames.length ? (
             <div className='mt-2 flex flex-wrap items-start gap-2'>
