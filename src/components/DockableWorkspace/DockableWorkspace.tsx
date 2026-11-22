@@ -8,7 +8,6 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { PanelRightIcon } from 'lucide-react'
 import {
   DockviewReact,
   themeDark,
@@ -20,28 +19,12 @@ import {
 import 'dockview-react/dist/styles/dockview.css'
 import removeEmptyDockGroups from './removeEmptyGroups'
 import { loadDockableWorkspaceLayout, saveDockableWorkspaceLayout } from './layoutStorage'
-import { cn } from '../../lib/utils'
-
-type RailGroup = DockviewApi['groups'][number]
-type RightRailState = {
-  groupId: string
-  top: number
-  right: number
-  width: number
-  height: number
-  panels: { id: string; label: string; icon: ReactNode }[]
-}
-
-const RIGHT_RAIL_WIDTH = 44
-const RIGHT_RAIL_TRIGGER = 80
-const RIGHT_RAIL_CLASS = 'agent-center-right-rail-collapsed'
 
 type PanelOptions = Parameters<DockviewApi['addPanel']>[0]
 export type DockableWorkspacePanel = {
   id: string
   title: ReactNode
   label?: string
-  railIcon?: ReactNode
   content: ReactNode
   defaultPosition?: PanelOptions['position']
   initialHeight?: number
@@ -52,7 +35,6 @@ export type DockableWorkspaceProps = {
   panels: DockableWorkspacePanel[]
   storageKey: string
   className?: string
-  rightRailPanelIds?: string[]
 }
 
 const PanelContext = createContext<Record<string, DockableWorkspacePanel>>({})
@@ -102,15 +84,6 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
   const effectGeneration = useRef(0)
   const configRef = useRef(props)
   configRef.current = props
-  const [rightRail, setRightRail] = useState<RightRailState | null>(null)
-  const railGroupRef = useRef<{
-    group: RailGroup
-    collapsedWidth: number
-    minimumWidth: number
-  } | null>(null)
-  const railTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const lastRightWidthRef = useRef(0)
-  const sashDraggingRef = useRef(false)
   const panels = Object.fromEntries(
     props.panels.map((panel) => {
       return [panel.id, panel]
@@ -140,144 +113,6 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
       },
     })
   }, [])
-  const findRightRailGroup = useCallback((): RailGroup | null => {
-    const api = apiRef.current
-    const root = workspaceRef.current
-    const ids = configRef.current.rightRailPanelIds
-    if (!api || !root || !ids?.length) return null
-    const rootRect = root.getBoundingClientRect()
-    const candidates = api.groups.filter((group) => {
-      const panelIds = group.panels.map((panel) => panel.id)
-      return (
-        panelIds.some((id) => ids.includes(id)) &&
-        !panelIds.includes('main') &&
-        !panelIds.includes('agents')
-      )
-    })
-    const group = candidates.sort(
-      (left, right) =>
-        right.element.getBoundingClientRect().right -
-        left.element.getBoundingClientRect().right,
-    )[0]
-    if (!group) return null
-    const rect = group.element.getBoundingClientRect()
-    if (rect.width < 1 || rect.height < 1) return null
-    if (rootRect.right - rect.right > 24) return null
-    return group
-  }, [])
-
-  const measureRightRail = useCallback((group: RailGroup): void => {
-    const root = workspaceRef.current
-    if (!root) return
-    const rootRect = root.getBoundingClientRect()
-    const rect = group.element.getBoundingClientRect()
-    setRightRail({
-      groupId: group.id,
-      top: Math.max(0, rect.top - rootRect.top),
-      right: Math.max(0, rootRect.right - rect.right),
-      width: Math.max(RIGHT_RAIL_WIDTH, rect.width),
-      height: Math.max(1, rect.height),
-      panels: group.panels.map((panel) => {
-        const config = configRef.current.panels.find((item) => item.id === panel.id)
-        return {
-          id: panel.id,
-          label: config?.label ?? panel.id,
-          icon: config?.railIcon ?? (
-            <PanelRightIcon aria-hidden='true' className='size-4' />
-          ),
-        }
-      }),
-    })
-  }, [])
-
-  const releaseRightRail = useCallback((width?: number): void => {
-    const current = railGroupRef.current
-    if (current) {
-      current.group.element.classList.remove(RIGHT_RAIL_CLASS)
-      current.group.api.setConstraints({ minimumWidth: current.minimumWidth })
-    }
-    railGroupRef.current = null
-    setRightRail(null)
-    if (width && width > 0) lastRightWidthRef.current = width
-  }, [])
-
-  const collapseRightRail = useCallback(
-    (group: RailGroup, width: number): void => {
-      if (width > RIGHT_RAIL_TRIGGER) lastRightWidthRef.current = width
-      const minimumWidth = group.minimumWidth
-      group.element.classList.add(RIGHT_RAIL_CLASS)
-      group.api.setConstraints({ minimumWidth: RIGHT_RAIL_WIDTH })
-      group.api.setSize({ width: RIGHT_RAIL_WIDTH })
-      railGroupRef.current = {
-        group,
-        collapsedWidth: RIGHT_RAIL_WIDTH,
-        minimumWidth,
-      }
-      requestAnimationFrame(() => {
-        if (railGroupRef.current?.group !== group) return
-        const rect = group.element.getBoundingClientRect()
-        railGroupRef.current = {
-          group,
-          collapsedWidth: rect.width,
-          minimumWidth,
-        }
-        measureRightRail(group)
-      })
-    },
-    [measureRightRail],
-  )
-
-  const checkRightRail = useCallback((): void => {
-    if (restoringRef.current || sashDraggingRef.current) return
-    const group = findRightRailGroup()
-    if (!group) {
-      releaseRightRail()
-      return
-    }
-    const width = group.element.getBoundingClientRect().width
-    const current = railGroupRef.current
-    if (current?.group === group) {
-      if (width > current.collapsedWidth + 24) {
-        releaseRightRail(width)
-        return
-      }
-      measureRightRail(group)
-      return
-    }
-    if (width <= 0) return
-    const trigger = Math.max(RIGHT_RAIL_TRIGGER, group.minimumWidth + 24)
-    if (width <= trigger) {
-      collapseRightRail(group, width)
-      return
-    }
-    lastRightWidthRef.current = width
-    setRightRail(null)
-  }, [collapseRightRail, findRightRailGroup, measureRightRail, releaseRightRail])
-
-  const scheduleRightRail = useCallback((): void => {
-    if (railTimerRef.current) clearTimeout(railTimerRef.current)
-    railTimerRef.current = setTimeout(() => {
-      railTimerRef.current = null
-      checkRightRail()
-    }, 140)
-  }, [checkRightRail])
-
-  const expandRightRail = useCallback(
-    (panelId: string): void => {
-      const current = railGroupRef.current
-      if (!current) return
-      const group = current.group
-      const width = lastRightWidthRef.current > 120 ? lastRightWidthRef.current : 300
-      group.element.classList.remove(RIGHT_RAIL_CLASS)
-      railGroupRef.current = null
-      setRightRail(null)
-      group.api.setSize({ width })
-      apiRef.current?.getPanel(panelId)?.api.setActive()
-      scheduleRightRail()
-    },
-    [scheduleRightRail],
-  )
-
   const persist = useCallback(() => {
     const api = apiRef.current
     if (!api) return
@@ -378,12 +213,10 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
       listenerRef.current = event.api.onDidLayoutChange(() => {
         window.dispatchEvent(new Event('workspace-preview-update'))
         schedule()
-        scheduleRightRail()
       })
       schedule()
-      scheduleRightRail()
     },
-    [removeEmptyGroups, schedule, scheduleRightRail],
+    [removeEmptyGroups, schedule],
   )
   useEffect(() => {
     const show = (event: Event) => {
@@ -430,24 +263,10 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
     window.addEventListener('pagehide', flush)
     window.addEventListener('beforeunload', flush)
     document.addEventListener('visibilitychange', onVisibility)
-    const pointerDown = (event: PointerEvent) => {
-      if ((event.target as Element | null)?.closest('.dv-sash'))
-        sashDraggingRef.current = true
-    }
-    const pointerUp = () => {
-      sashDraggingRef.current = false
-      scheduleRightRail()
-    }
-    window.addEventListener('pointerdown', pointerDown, true)
-    window.addEventListener('pointerup', pointerUp)
-    window.addEventListener('pointercancel', pointerUp)
     const element = workspaceRef.current
     const observer =
       element && typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver(() => {
-            schedule()
-            scheduleRightRail()
-          })
+        ? new ResizeObserver(schedule)
         : null
     if (element) observer?.observe(element)
     return () => {
@@ -458,14 +277,8 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
       endDrag()
       window.removeEventListener('pagehide', flush)
       window.removeEventListener('beforeunload', flush)
-      window.removeEventListener('pointerdown', pointerDown, true)
-      window.removeEventListener('pointerup', pointerUp)
-      window.removeEventListener('pointercancel', pointerUp)
       document.removeEventListener('visibilitychange', onVisibility)
       observer?.disconnect()
-      if (railTimerRef.current) clearTimeout(railTimerRef.current)
-      if (railGroupRef.current)
-        railGroupRef.current.group.element.classList.remove(RIGHT_RAIL_CLASS)
       flush()
       queueMicrotask(() => {
         if (effectGeneration.current !== generation) return
@@ -475,15 +288,12 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
         apiRef.current = null
       })
     }
-  }, [flush, schedule, scheduleRightRail])
+  }, [flush, schedule])
   return (
     <div
       ref={workspaceRef}
       data-id='DockableWorkspace'
-      className={cn(
-        'relative',
-        props.className || 'border-border min-h-0 min-w-0 flex-1 border',
-      )}
+      className={props.className || 'border-border min-h-0 min-w-0 flex-1 border'}
     >
       <PanelContext.Provider value={panels}>
         <DockviewReact
@@ -496,32 +306,6 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
           onReady={onReady}
         />
       </PanelContext.Provider>
-      {rightRail ? (
-        <div
-          role='toolbar'
-          aria-label='Collapsed right panels'
-          className='absolute z-20 flex flex-col items-center gap-1 overflow-hidden border-l border-border bg-background py-2'
-          style={{
-            top: rightRail.top,
-            right: rightRail.right,
-            width: rightRail.width,
-            height: rightRail.height,
-          }}
-        >
-          {rightRail.panels.map((panel) => (
-            <button
-              key={panel.id}
-              type='button'
-              className='flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none'
-              title={panel.label}
-              aria-label={panel.label}
-              onClick={() => expandRightRail(panel.id)}
-            >
-              {panel.icon}
-            </button>
-          ))}
-        </div>
-      ) : null}
     </div>
   )
 }

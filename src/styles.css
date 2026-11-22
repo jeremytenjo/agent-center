@@ -261,13 +261,6 @@
   @apply border border-border px-2 py-1 text-left;
 }
 
-.agent-center-right-rail-collapsed {
-  background: var(--background);
-}
-.agent-center-right-rail-collapsed > * {
-  display: none !important;
-}
-
 .dockview-theme-dark.dockview-theme-dark {
   --dv-tabs-and-actions-container-height: 32px;
 }
