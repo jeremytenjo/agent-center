@@ -128,6 +128,7 @@ export function WorkspacePage(props: {
       <DockableWorkspace
         storageKey='agent-center-workspace-sections-v1'
         className='min-h-0 min-w-0 flex-1'
+        rightRailPanelIds={['source-code', 'terminal', 'npm-scripts']}
         panels={[
           {
             id: 'agents',
@@ -144,8 +145,8 @@ export function WorkspacePage(props: {
           {
             id: 'main',
             title: (
-              <span className='inline-flex items-center gap-2'>
-                <LayoutDashboardIcon aria-hidden='true' className='size-4' />
+              <span className='inline-flex items-center gap-1.5 text-xs'>
+                <LayoutDashboardIcon aria-hidden='true' className='size-3.5' />
                 Main
               </span>
             ),
@@ -162,6 +163,7 @@ export function WorkspacePage(props: {
               </span>
             ),
             label: 'Terminal',
+            railIcon: <TerminalIcon aria-hidden='true' className='size-4' />,
             content: <TerminalDock />,
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,
@@ -175,6 +177,7 @@ export function WorkspacePage(props: {
               </span>
             ),
             label: 'Source Code',
+            railIcon: <CodeIcon aria-hidden='true' className='size-4' />,
             content: <SourceControlPanel inline open onOpenChange={() => {}} />,
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,
@@ -188,6 +191,7 @@ export function WorkspacePage(props: {
               </span>
             ),
             label: 'NPM Scripts',
+            railIcon: <ListChecksIcon aria-hidden='true' className='size-4' />,
             content: <WorkspaceNpmScripts />,
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,

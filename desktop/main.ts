@@ -569,6 +569,12 @@ if (hasSingleInstanceLock)
             window.webContents.send('preview:find-request', { id: props.id })
             return
           }
+          if (key === 'l' && !input.shift) {
+            event.preventDefault()
+            window.webContents.focus()
+            window.webContents.send('preview:focus-address', { id: props.id })
+            return
+          }
           if (key === '=' || key === '+' || key === 'add') {
             event.preventDefault()
             changePreviewZoom(view!.webContents, 'in')

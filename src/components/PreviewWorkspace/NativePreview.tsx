@@ -28,6 +28,7 @@ declare global {
       onPreviewMetadata: (callback: (metadata: PreviewMetadata) => void) => () => void
       onPreviewState: (callback: (state: PreviewState) => void) => () => void
       onPreviewFindRequest: (callback: (request: { id: string }) => void) => () => void
+      onPreviewFocusAddress: (callback: (request: { id: string }) => void) => () => void
       navigatePreview: (id: string, url: string) => Promise<void>
       backPreview: (id: string) => void
       forwardPreview: (id: string) => void

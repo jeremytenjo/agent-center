@@ -39,6 +39,12 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
     ipcRenderer.on('preview:find-request', listener)
     return () => ipcRenderer.removeListener('preview:find-request', listener)
   },
+  onPreviewFocusAddress: (callback: (request: unknown) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, request: unknown) =>
+      callback(request)
+    ipcRenderer.on('preview:focus-address', listener)
+    return () => ipcRenderer.removeListener('preview:focus-address', listener)
+  },
   navigatePreview: (id: string, url: string) =>
     ipcRenderer.invoke('preview:navigate', { id, url }),
   backPreview: (id: string) => ipcRenderer.send('preview:back', { id }),

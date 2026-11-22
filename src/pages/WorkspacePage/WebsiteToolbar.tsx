@@ -104,6 +104,39 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
 
   useEffect(() => {
     if (!bridge) return
+    return bridge.onPreviewFocusAddress?.((request) => {
+      if (request.id !== props.previewId) return
+      const input = addressInput.current
+      if (!input) return
+      input.focus()
+      input.select()
+      setQueryDirty(false)
+      setSuggestionsOpen(false)
+      setActiveSuggestion(-1)
+      void loadBrowserHistory()
+    })
+  }, [bridge, props.previewId])
+
+  useEffect(() => {
+    const focusAddress = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return
+      if (event.key.toLowerCase() !== 'l') return
+      if (!root.current?.offsetParent) return
+      const input = addressInput.current
+      if (!input) return
+      event.preventDefault()
+      input.focus()
+      input.select()
+      setQueryDirty(false)
+      setSuggestionsOpen(false)
+      setActiveSuggestion(-1)
+    }
+    window.addEventListener('keydown', focusAddress)
+    return () => window.removeEventListener('keydown', focusAddress)
+  }, [])
+
+  useEffect(() => {
+    if (!bridge) return
     return bridge.onPreviewMetadata?.((metadata) => {
       if (metadata.id !== props.previewId) return
       if (metadata.title?.trim()) setPageTitle(metadata.title.trim())
@@ -297,7 +330,7 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
               editing.current = true
               event.currentTarget.select()
               setQueryDirty(false)
-              setSuggestionsOpen(true)
+              setSuggestionsOpen(false)
               setActiveSuggestion(-1)
               void loadBrowserHistory()
             }}
@@ -309,6 +342,14 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
             }}
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing) return
+              if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'l') {
+                event.preventDefault()
+                event.currentTarget.select()
+                setQueryDirty(false)
+                setSuggestionsOpen(false)
+                setActiveSuggestion(-1)
+                return
+              }
               if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 if (!historyMatches.length) return
                 event.preventDefault()
@@ -405,6 +446,7 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
           size='icon-sm'
           aria-label='Page menu'
           title='Page menu'
+          aria-haspopup='menu'
           onClick={() => bridge?.showPreviewPageMenu?.(props.previewId)}
         >
           <EllipsisIcon className='size-3.5' />
