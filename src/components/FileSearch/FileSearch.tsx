@@ -96,30 +96,43 @@ export function FileSearch(props: {
           ) : results.length === 0 ? (
             <p className='px-3 py-4 text-sm text-muted-foreground'>No matching files.</p>
           ) : (
-            results.map((path, index) => (
-              <Button
-                key={path}
-                id={`${prefix}-${index}`}
-                type='button'
-                role='option'
-                aria-selected={index === active}
-                tabIndex={-1}
-                variant='ghost'
-                size='sm'
-                className={cn(
-                  'w-full justify-start rounded-md font-normal',
-                  index === active && 'bg-accent',
-                )}
-                onMouseEnter={() => setSelected(index)}
-                onClick={() => select(path)}
-              >
-                <FileIcon />
-                <span className='truncate'>{path.split('/').pop()}</span>
-                <span className='min-w-0 truncate text-xs text-muted-foreground'>
-                  {path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''}
-                </span>
-              </Button>
-            ))
+            results.map((path, index) => {
+              const name = path.split('/').pop() ?? path
+              const directory = path.includes('/')
+                ? path.slice(0, path.lastIndexOf('/'))
+                : ''
+              return (
+                <Button
+                  key={path}
+                  id={`${prefix}-${index}`}
+                  type='button'
+                  role='option'
+                  aria-selected={index === active}
+                  tabIndex={-1}
+                  variant='ghost'
+                  size='sm'
+                  title={path}
+                  className={cn(
+                    'h-auto w-full items-start justify-start whitespace-normal rounded-md py-1.5 font-normal',
+                    index === active && 'bg-accent',
+                  )}
+                  onMouseEnter={() => setSelected(index)}
+                  onClick={() => select(path)}
+                >
+                  <FileIcon className='mt-0.5' />
+                  <span className='flex min-w-0 flex-1 flex-col items-start gap-0.5'>
+                    <span className='w-full break-all text-left leading-tight'>
+                      {name}
+                    </span>
+                    {directory ? (
+                      <span className='w-full truncate text-left text-xs leading-tight text-muted-foreground'>
+                        {directory}
+                      </span>
+                    ) : null}
+                  </span>
+                </Button>
+              )
+            })
           )}
         </div>
         {data?.truncated ? (

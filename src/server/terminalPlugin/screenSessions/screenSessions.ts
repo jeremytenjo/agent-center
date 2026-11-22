@@ -1,18 +1,45 @@
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, realpathSync } from 'node:fs'
-import { userInfo } from 'node:os'
+import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { tmpdir, userInfo } from 'node:os'
+import { join } from 'node:path'
 
 const executable = '/usr/bin/screen'
+const configVersion = 2
+const configDirectory = join(tmpdir(), `agent-center-${userInfo().uid}`)
+const configFile = join(configDirectory, `screen-${configVersion}.rc`)
+/*
+ * GNU screen switches the client to the alternate screen by default, which
+ * leaves xterm with no scrollback. Canceling screen's terminfo enter/exit
+ * sequences keeps it in the normal buffer so the terminal tab can scroll.
+ */
+const configText = [
+  'altscreen off',
+  'termcapinfo xterm* ti@:te@',
+  'termcapinfo xterm-256color ti@:te@',
+  'termcapinfo screen* ti@:te@',
+  '',
+].join('\n')
+
 export function screenAvailable(): { available: boolean } {
   return { available: process.platform !== 'win32' && existsSync(executable) }
+}
+function screenConfig(): { path: string } {
+  mkdirSync(configDirectory, { recursive: true })
+  writeFileSync(configFile, configText)
+  return { path: configFile }
+}
+function screenName(props: { root: string; id: string; version?: number }): {
+  name: string
+} {
+  const hash = createHash('sha256').update(realpathSync(props.root)).digest('hex')
+  const prefix = props.version ? `agent-center-v${props.version}` : 'agent-center'
+  return { name: `${prefix}-${hash.slice(0, 16)}-${props.id}` }
 }
 export function terminalScreenName(props: { root: string; id: string }): {
   name: string
 } {
-  return {
-    name: `agent-center-${createHash('sha256').update(realpathSync(props.root)).digest('hex').slice(0, 16)}-${props.id}`,
-  }
+  return screenName({ ...props, version: configVersion })
 }
 export function screenExists(props: { name: string }): { exists: boolean } {
   const result = spawnSync(executable, ['-ls', props.name], {
@@ -37,20 +64,30 @@ export function openScreen(props: { root: string; name: string; resumeOnly: bool
   args: string[]
 } {
   const attached = screenExists({ name: props.name }).exists
+  const config = screenConfig()
   if (!attached) {
     if (props.resumeOnly)
       throw new Error('The previous terminal session is no longer running.')
+    // Sessions created before the scrollback fix cannot be reused because
+    // screen holds the alternate screen for its whole lifetime.
+    const legacyName = props.name.replace(/^agent-center-v\d+-/, 'agent-center-')
+    if (legacyName !== props.name)
+      spawnSync(executable, ['-S', legacyName, '-X', 'quit'], { timeout: 5000 })
     const configuredShell = process.env.SHELL
     const shell =
       configuredShell && configuredShell !== '/bin/sh'
         ? configuredShell
         : userInfo().shell || configuredShell || '/bin/sh'
-    const result = spawnSync(executable, ['-U', '-dmS', props.name, shell, '-l'], {
-      cwd: props.root,
-      env: process.env,
-      encoding: 'utf8',
-      timeout: 5000,
-    })
+    const result = spawnSync(
+      executable,
+      ['-c', config.path, '-U', '-dmS', props.name, shell, '-l'],
+      {
+        cwd: props.root,
+        env: process.env,
+        encoding: 'utf8',
+        timeout: 5000,
+      },
+    )
     if (result.error || result.status !== 0)
       throw new Error(
         `Unable to start persistent terminal: ${result.error?.message ?? result.stderr.trim()}`,
@@ -62,7 +99,7 @@ export function openScreen(props: { root: string; name: string; resumeOnly: bool
       timeout: 5000,
     })
   }
-  return { attached, executable, args: ['-U', '-x', props.name] }
+  return { attached, executable, args: ['-c', config.path, '-U', '-x', props.name] }
 }
 export function closeScreen(props: { name: string }): { closed: boolean } {
   const result = spawnSync(executable, ['-S', props.name, '-X', 'quit'], {

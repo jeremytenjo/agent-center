@@ -23,12 +23,14 @@ type WorkspaceList = {
 
 function BreadcrumbMenu(props: {
   label: string
+  href?: string
   current?: boolean
   children: ReactNode
 }) {
   const [open, setOpen] = useState(false)
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const openedByHover = useRef(false)
+  const lastPointerType = useRef<string | undefined>(undefined)
   const cancelClose = () => {
     if (closeTimer.current) clearTimeout(closeTimer.current)
     closeTimer.current = undefined
@@ -38,12 +40,18 @@ function BreadcrumbMenu(props: {
     closeTimer.current = setTimeout(() => setOpen(false), 180)
   }
   useEffect(() => () => cancelClose(), [])
+  const navigate = () => {
+    if (!props.href) return
+    setOpen(false)
+    window.location.assign(props.href)
+  }
   return (
     <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
       <DropdownMenuTrigger asChild>
-        <button
-          type='button'
-          aria-label={`${props.label} options`}
+        <a
+          href={props.href}
+          role={props.href ? undefined : 'button'}
+          tabIndex={0}
           aria-current={props.current ? 'page' : undefined}
           className={cn(
             'rounded-sm hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-[state=open]:text-foreground',
@@ -58,12 +66,27 @@ function BreadcrumbMenu(props: {
           onPointerLeave={(event) => {
             if (event.pointerType === 'mouse') scheduleClose()
           }}
-          onKeyDown={() => {
-            openedByHover.current = false
+          onPointerDown={(event) => {
+            lastPointerType.current = event.pointerType
+            // A mouse click navigates; the menu opens on hover. Touch has no
+            // hover, so its tap still opens the menu.
+            if (event.pointerType === 'mouse') event.preventDefault()
+          }}
+          onClick={() => {
+            // Touch taps already opened the menu; a mouse click navigates.
+            if (lastPointerType.current === 'touch') return
+            if (props.href) navigate()
+            else if (lastPointerType.current === 'mouse') setOpen(false)
+          }}
+          onKeyDown={(event) => {
+            if (!props.href) return
+            if (event.key !== 'Enter' && event.key !== ' ') return
+            event.preventDefault()
+            navigate()
           }}
         >
           {props.label}
-        </button>
+        </a>
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align='start'
@@ -106,7 +129,11 @@ export function DesktopTitleBar() {
     items.push({
       label: data.name,
       content: (
-        <BreadcrumbMenu label={data.name} current={route.name === 'home'}>
+        <BreadcrumbMenu
+          label={data.name}
+          href={route.name !== 'home' ? withAgentCenterParams('#/') : undefined}
+          current={route.name === 'home'}
+        >
           {route.name !== 'home' ? (
             <DropdownMenuItem asChild>
               <a href={withAgentCenterParams('#/')}>Project overview</a>
