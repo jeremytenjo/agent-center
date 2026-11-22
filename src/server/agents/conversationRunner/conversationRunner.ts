@@ -110,6 +110,9 @@ type CodexClient = {
   activities: ProviderActivity[]
   stopped?: boolean
   threadId?: string
+  runtimeRoot: string
+  baseline: GitChange[]
+  startRevision: string | null
   call: (method: string, params: unknown) => Promise<any>
   notify: (method: string, params?: unknown) => void
 }
@@ -487,6 +490,9 @@ export function createConversationRunner(props: {
       progress: '',
       approvals: [],
       activities: [],
+      runtimeRoot,
+      baseline: [],
+      startRevision: null,
       call: (method, params) =>
         new Promise((resolve, reject) => {
           const id = ++sequence
@@ -625,6 +631,14 @@ export function createConversationRunner(props: {
               }).catch(() => undefined)
               return
             }
+            if (!stopped) {
+              await appendWorkingTreeChanges({
+                root: client.runtimeRoot,
+                activities: client.activities,
+                baseline: client.baseline,
+                ...(client.startRevision ? { revision: client.startRevision } : {}),
+              }).catch(() => undefined)
+            }
             if (status === 'completed') {
               const text = client.progress.trim()
               if (text) {
@@ -723,6 +737,9 @@ export function createConversationRunner(props: {
         )
         client.threadId = threadId
       }
+      client.runtimeRoot = runtimeRoot
+      client.baseline = await readGitChanges({ root: runtimeRoot })
+      client.startRevision = await readGitRevision({ root: runtimeRoot })
       client.busy = true
       client.progress = ''
       client.activities = []
@@ -856,8 +873,13 @@ export function createConversationRunner(props: {
                   (activity) =>
                     activity.kind === 'activity' && activity.type === 'fileChange',
                 )
-            : client?.busy
-              ? client.activities
+            : client
+              ? client.busy
+                ? client.activities
+                : client.activities.filter(
+                    (activity) =>
+                      activity.kind === 'activity' && activity.type === 'fileChange',
+                  )
               : [],
         }).items,
       }

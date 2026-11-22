@@ -110,19 +110,13 @@ export async function readGitChanges(props: {
   }
 }
 
-/** Append a synthetic file-change activity when the runtime did not report one. */
+/** Append the authoritative per-turn working-tree summary for the response card. */
 export async function appendWorkingTreeChanges(props: {
   root: string
   activities: ProviderActivity[]
   baseline?: GitChange[]
   revision?: string
 }): Promise<void> {
-  if (
-    props.activities.some(
-      (activity) => activity.kind === 'activity' && activity.type === 'fileChange',
-    )
-  )
-    return
   const baseline = new Map(
     (props.baseline ?? []).map((change) => [change.path, change.diff]),
   )
@@ -133,6 +127,13 @@ export async function appendWorkingTreeChanges(props: {
     })
   ).filter((change) => baseline.get(change.path) !== change.diff)
   if (changes.length === 0) return
+  // A provider may report partial file-change items (and may not report any at
+  // all). Replace them with the git summary so every model uses the same card.
+  for (let index = props.activities.length - 1; index >= 0; index -= 1) {
+    const activity = props.activities[index]
+    if (activity?.kind === 'activity' && activity.type === 'fileChange')
+      props.activities.splice(index, 1)
+  }
   props.activities.push({
     kind: 'activity',
     id: `git-changes-${randomUUID()}`,

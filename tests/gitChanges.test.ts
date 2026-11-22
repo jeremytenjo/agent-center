@@ -105,3 +105,82 @@ test('includes changes the agent committed during the turn', async () => {
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test('replaces provider file-change items with the complete turn summary', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'agent-center-git-replace-'))
+  try {
+    git(root, ['init'])
+    git(root, ['config', 'user.email', 'agent@example.com'])
+    git(root, ['config', 'user.name', 'Agent'])
+    await writeFile(join(root, 'example.ts'), 'const value = 1\n')
+    git(root, ['add', 'example.ts'])
+    git(root, ['commit', '-m', 'initial'])
+    const baseline = await readGitChanges({ root })
+    await writeFile(join(root, 'example.ts'), 'const value = 2\n')
+    const activities: ProviderActivity[] = [
+      {
+        kind: 'activity',
+        id: 'provider-change',
+        type: 'fileChange',
+        status: 'completed',
+        changes: [{ path: 'example.ts', diff: 'stale provider diff' }],
+      },
+      {
+        kind: 'activity',
+        id: 'command',
+        type: 'commandExecution',
+        status: 'completed',
+        command: 'true',
+      },
+    ]
+    await appendWorkingTreeChanges({ root, activities, baseline })
+    const fileChanges = activities.filter(
+      (activity) => activity.kind === 'activity' && activity.type === 'fileChange',
+    )
+    assert.equal(fileChanges.length, 1)
+    assert.match(
+      fileChanges[0]?.kind === 'activity'
+        ? (fileChanges[0].changes?.[0]?.diff ?? '')
+        : '',
+      /\+const value = 2/,
+    )
+    assert.equal(activities.length, 2)
+    assert.ok(
+      activities.some(
+        (activity) =>
+          activity.kind === 'activity' && activity.type === 'commandExecution',
+      ),
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('keeps provider file-change items when git has no summary', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'agent-center-git-provider-noise-'))
+  try {
+    git(root, ['init'])
+    git(root, ['config', 'user.email', 'agent@example.com'])
+    git(root, ['config', 'user.name', 'Agent'])
+    await writeFile(join(root, 'example.ts'), 'const value = 1\n')
+    git(root, ['add', '.'])
+    git(root, ['commit', '-m', 'initial'])
+    const activities: ProviderActivity[] = [
+      {
+        kind: 'activity',
+        id: 'provider-change',
+        type: 'fileChange',
+        status: 'completed',
+        changes: [{ path: 'example.ts', diff: '+provider' }],
+      },
+    ]
+    await appendWorkingTreeChanges({ root, activities, baseline: [] })
+    assert.equal(activities.length, 1)
+    assert.equal(
+      activities[0]?.kind === 'activity' ? activities[0].type : '',
+      'fileChange',
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
