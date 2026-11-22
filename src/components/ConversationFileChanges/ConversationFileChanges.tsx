@@ -2,6 +2,15 @@ import { useState } from 'react'
 import { ChevronDownIcon, FileCodeIcon } from 'lucide-react'
 
 import { DiffLines } from '../DiffLines/DiffLines'
+import { Button } from '../ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '../ui/dialog'
 import { cn } from '../../lib/utils'
 import { summarizeFileChanges } from '../../lib/fileChanges/fileChanges'
 import type { ConversationItem } from '../../hooks/useConversation'
@@ -14,6 +23,7 @@ import type { ConversationItem } from '../../hooks/useConversation'
 export function ConversationFileChanges(props: { items: ConversationItem[] }) {
   const [expanded, setExpanded] = useState(false)
   const [openPath, setOpenPath] = useState<string | null>(null)
+  const [viewOpen, setViewOpen] = useState(false)
   const summary = summarizeFileChanges(props.items)
   if (summary.files.length === 0) return null
   const visible = expanded ? summary.files : summary.files.slice(0, 4)
@@ -38,6 +48,49 @@ export function ConversationFileChanges(props: { items: ConversationItem[] }) {
             </p>
           ) : null}
         </div>
+        <Dialog open={viewOpen} onOpenChange={setViewOpen}>
+          <DialogTrigger asChild>
+            <Button type='button' variant='outline' size='sm' className='shrink-0'>
+              View changes
+            </Button>
+          </DialogTrigger>
+          <DialogContent className='flex max-h-[80vh] max-w-3xl flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl'>
+            <DialogHeader className='border-b border-border px-4 py-3'>
+              <DialogTitle>Changes</DialogTitle>
+              <DialogDescription className='tabular-nums'>
+                Edited {summary.files.length}{' '}
+                {summary.files.length === 1 ? 'file' : 'files'} ·{' '}
+                <span className='text-success'>+{summary.additions}</span>{' '}
+                <span className='text-destructive'>−{summary.deletions}</span>
+              </DialogDescription>
+            </DialogHeader>
+            <div className='flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4'>
+              {summary.files.map((file) => (
+                <section key={file.path} className='flex flex-col gap-1.5'>
+                  <div className='flex items-center gap-3'>
+                    <span
+                      className='min-w-0 flex-1 truncate font-mono text-xs text-foreground'
+                      title={file.path}
+                    >
+                      {file.path}
+                    </span>
+                    <span className='shrink-0 text-xs tabular-nums'>
+                      <span className='text-success'>+{file.additions}</span>{' '}
+                      <span className='text-destructive'>−{file.deletions}</span>
+                    </span>
+                  </div>
+                  {file.diff ? (
+                    <DiffLines diff={file.diff} />
+                  ) : (
+                    <p className='text-xs text-muted-foreground'>
+                      No diff recorded for this file.
+                    </p>
+                  )}
+                </section>
+              ))}
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
       <ul className='border-t border-border/60'>
         {visible.map((file) => (

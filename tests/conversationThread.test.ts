@@ -221,6 +221,7 @@ test('a file change card summarizes the files and collapses the list', () => {
     createElement(ConversationFileChanges, { items: files(3) }),
   )
   assert.match(three, /Edited 3 files/)
+  assert.match(three, /View changes/)
   assert.match(three, /\+3/)
   assert.match(three, /−3/)
   assert.match(three, /src\/file-0\.ts/)
