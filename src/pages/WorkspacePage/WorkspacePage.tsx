@@ -144,7 +144,7 @@ export function WorkspacePage(props: {
           {
             id: 'main',
             title: (
-              <span className='inline-flex items-center gap-1.5 text-xs'>
+              <span className='inline-flex items-center gap-1.5'>
                 <LayoutDashboardIcon aria-hidden='true' className='size-3.5' />
                 Main
               </span>

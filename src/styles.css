@@ -263,6 +263,7 @@
 
 .dockview-theme-dark.dockview-theme-dark {
   --dv-tabs-and-actions-container-height: 32px;
+  --dv-tabs-and-actions-container-font-size: 14px;
 }
 
 .agent-center-subtabs .dv-tabs-and-actions-container {
