@@ -8,13 +8,14 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { PatchDiff } from '@pierre/diffs/react'
+
+import { registerAgentCenterDiffThemes } from './pierreTheme'
 import {
   ArrowDownIcon,
   ArrowUpIcon,
   CheckIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
-  ChevronRightIcon,
   GitBranchIcon,
   PlusIcon,
   RefreshCwIcon,
@@ -78,6 +79,8 @@ type OpenDiff = { path: string; diff: string; truncated: boolean; binary: boolea
 function diffName(path: string): string {
   return path.split('/').pop() ?? path
 }
+
+registerAgentCenterDiffThemes()
 
 const statusTone = (letter: string): string => {
   if (letter === 'D') return 'text-destructive'
@@ -154,7 +157,7 @@ function DiffView(props: { diff: string; truncated: boolean; binary: boolean }) 
           patch={props.diff}
           options={{
             diffStyle: layout,
-            theme: { dark: 'pierre-dark', light: 'pierre-light' },
+            theme: { dark: 'agent-center-dark', light: 'agent-center-light' },
             themeType: dark ? 'dark' : 'light',
             disableFileHeader: true,
             overflow: 'scroll',
