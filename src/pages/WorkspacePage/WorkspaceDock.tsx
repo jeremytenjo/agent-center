@@ -37,6 +37,15 @@ type WebsiteParams = {
   pinned?: boolean
 }
 type DockviewLayout = Parameters<DockviewApi['fromJSON']>[0]
+type ClosedTab = {
+  id: string
+  component: string
+  tabComponent?: string
+  title?: string
+  params?: Record<string, unknown>
+  renderer?: 'always' | 'onlyWhenVisible'
+  groupId?: string
+}
 
 function WebsiteTab(props: IDockviewPanelHeaderProps<WebsiteParams>) {
   const pinned = props.params.pinned === true
@@ -94,6 +103,17 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     )
     return () => subscription.dispose()
   }, [props.api])
+  useEffect(() => {
+    const bridge = window.agentCenterDesktop
+    if (!bridge?.onPreviewState || props.params.project) return
+    const previewId = `workspace-${props.api.id}`
+    return bridge.onPreviewState((next) => {
+      if (next.id !== previewId) return
+      const params = (props.api.getParameters() ?? {}) as WebsiteParams
+      if (params.url === next.url) return
+      props.api.updateParameters({ ...params, url: next.url })
+    })
+  }, [props.api, props.params.project])
   useEffect(() => {
     if (!props.params.project) return
     const controller = new AbortController()
@@ -333,6 +353,7 @@ export function WorkspaceDock(props: {
   const dock = useRef<DockviewApi | null>(null)
   const dockElement = useRef<HTMLDivElement>(null)
   const layoutReady = useRef(false)
+  const closedTabs = useRef<ClosedTab[]>([])
   const request = useRef(props.fileRequest)
   const handledRequest = useRef<number | null>(null)
   request.current = props.fileRequest
@@ -381,6 +402,53 @@ export function WorkspaceDock(props: {
       renderer: 'always',
     })
   }
+  function reopenClosedTab(): void {
+    if (!dock.current || !layoutReady.current) return
+    const closed = closedTabs.current.pop()
+    if (!closed) return
+    const existing = dock.current.getPanel(closed.id)
+    if (existing) {
+      existing.api.setActive()
+      return
+    }
+    const tabComponent =
+      closed.tabComponent ??
+      (closed.component === 'file'
+        ? 'fileTab'
+        : closed.component === 'website'
+          ? 'websiteTab'
+          : undefined)
+    const params =
+      closed.component === 'file' && closed.params
+        ? { ...closed.params, dirty: false }
+        : closed.params
+    const group = closed.groupId
+      ? dock.current.groups.find((candidate) => candidate.id === closed.groupId)
+      : undefined
+    const referenceGroup = group ?? dock.current.activeGroup
+    const panel = dock.current.addPanel({
+      id: closed.id,
+      component: closed.component,
+      ...(tabComponent ? { tabComponent } : {}),
+      title:
+        closed.title ??
+        (closed.component === 'file'
+          ? closed.id.slice('file:'.length).split('/').pop()
+          : 'New tab'),
+      ...(params ? { params } : {}),
+      ...(closed.renderer ? { renderer: closed.renderer } : {}),
+      ...(referenceGroup
+        ? {
+            position: {
+              referenceGroup: referenceGroup.id,
+              direction: 'within' as const,
+            },
+          }
+        : {}),
+    })
+    panel.api.setActive()
+  }
+
   const openRequestedFile = (): void => {
     if (
       !layoutReady.current ||
@@ -497,6 +565,14 @@ export function WorkspaceDock(props: {
         )
       }
     }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || !event.shiftKey || event.altKey) return
+      if (event.isComposing || event.repeat) return
+      if (event.key.toLowerCase() !== 't') return
+      event.preventDefault()
+      event.stopPropagation()
+      reopenClosedTab()
+    }
     const closeActiveTab = () => {
       const panel = dock.current?.activePanel
       if (!panel) return
@@ -508,11 +584,13 @@ export function WorkspaceDock(props: {
     window.addEventListener('workspace-add-website', addWebsite)
     window.addEventListener('workspace-open-file', handleOpenFile)
     window.addEventListener('workspace-close-active-website-tab', closeActiveTab)
+    window.addEventListener('keydown', handleKeyDown, true)
     return () => {
       window.removeEventListener('workspace-refresh-focused-preview', refresh)
       window.removeEventListener('workspace-add-website', addWebsite)
       window.removeEventListener('workspace-open-file', handleOpenFile)
       window.removeEventListener('workspace-close-active-website-tab', closeActiveTab)
+      window.removeEventListener('keydown', handleKeyDown, true)
     }
   }, [])
 
@@ -640,6 +718,33 @@ export function WorkspaceDock(props: {
           })
         }
         syncProjectPanel()
+        event.api.onDidRemovePanel((panel) => {
+          if (!layoutReady.current) return
+          try {
+            const state = panel.toJSON()
+            if (state.id === 'project' || state.pinned) return
+            let groupId: string | undefined
+            try {
+              groupId = panel.group?.id
+            } catch {
+              groupId = undefined
+            }
+            closedTabs.current.push({
+              id: state.id,
+              component:
+                state.contentComponent ??
+                (state.id.startsWith('file:') ? 'file' : 'website'),
+              ...(state.tabComponent ? { tabComponent: state.tabComponent } : {}),
+              ...(state.title ? { title: state.title } : {}),
+              ...(state.params ? { params: state.params } : {}),
+              ...(state.renderer ? { renderer: state.renderer } : {}),
+              ...(groupId ? { groupId } : {}),
+            })
+            if (closedTabs.current.length > 25) closedTabs.current.shift()
+          } catch {
+            /* Ignore panels that cannot be serialized. */
+          }
+        })
         event.api.onDidLayoutChange(() => {
           window.dispatchEvent(new Event('workspace-preview-update'))
           save()
