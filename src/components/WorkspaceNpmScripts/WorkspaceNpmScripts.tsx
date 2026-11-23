@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import useSWR from 'swr'
-import { PinIcon, PlayIcon, SearchIcon, SquareTerminalIcon, XIcon } from 'lucide-react'
+import { PlayIcon, SearchIcon, SquareTerminalIcon, XIcon } from 'lucide-react'
 
 import { Button } from '../ui/button'
+import { PinStateIcon } from '../ui/PinStateIcon'
 import { Input } from '../ui/input'
 import { cn } from '../../lib/utils'
 import { apiGet } from '../../utils/api'
@@ -287,11 +288,12 @@ export function WorkspaceNpmScripts(
                     title={isPinned ? 'Unpin script' : 'Pin script'}
                     onClick={() => togglePin(script.name)}
                   >
-                    <PinIcon
+                    <PinStateIcon
+                      pinned={isPinned}
                       className={cn(
                         'size-3.5',
                         isPinned
-                          ? 'fill-current text-foreground'
+                          ? 'text-foreground'
                           : 'text-muted-foreground',
                       )}
                     />

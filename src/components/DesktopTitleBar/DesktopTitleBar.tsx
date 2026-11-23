@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { CheckIcon, PinIcon } from 'lucide-react'
+import { CheckIcon } from 'lucide-react'
+import { PinStateIcon } from '../ui/PinStateIcon'
 import useSWR from 'swr'
 
 import { useHashRoute } from '../../hooks/useHashRoute'
@@ -313,7 +314,7 @@ export function DesktopTitleBar() {
         disabled={pending}
         onClick={() => void toggle().catch(() => undefined)}
       >
-        <PinIcon className='size-4' fill={pinned ? 'currentColor' : 'none'} />
+        <PinStateIcon className='size-4' pinned={pinned} />
       </Button>
     </div>
   )

@@ -2,14 +2,13 @@ import { type ReactNode } from 'react'
 import {
   CheckIcon,
   PencilIcon,
-  PinIcon,
-  PinOffIcon,
   Trash2Icon,
   Undo2Icon,
   XIcon,
 } from 'lucide-react'
 
 import { cn } from '../../lib/utils'
+import { PinStateIcon } from '../ui/PinStateIcon'
 
 export type ConversationRowStatus = 'working' | 'failed' | 'finished' | 'idle'
 
@@ -71,8 +70,9 @@ export function ConversationRow(props: {
               {props.title}
             </span>
             {props.pinned ? (
-              <PinIcon
-                aria-label='Pinned'
+              <PinStateIcon
+                pinned
+                label='Pinned'
                 className='size-3 shrink-0 text-muted-foreground'
               />
             ) : null}
@@ -115,14 +115,11 @@ export function ConversationRow(props: {
                   type='button'
                   aria-label={props.pinned ? 'Unpin conversation' : 'Pin conversation'}
                   title={props.pinned ? 'Unpin conversation' : 'Pin conversation'}
+                  aria-pressed={props.pinned === true}
                   className='rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground'
                   onClick={props.onTogglePin}
                 >
-                  {props.pinned ? (
-                    <PinOffIcon className='size-3' />
-                  ) : (
-                    <PinIcon className='size-3' />
-                  )}
+                  <PinStateIcon pinned={props.pinned === true} className='size-3' />
                 </button>
               ) : null}
             </>

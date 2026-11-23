@@ -20,12 +20,13 @@ import {
   type IDockviewHeaderActionsProps,
 } from 'dockview-react'
 import 'dockview-react/dist/styles/dockview.css'
-import { FileIcon, LoaderIcon, PinIcon, PlayIcon, PlusIcon, XIcon } from 'lucide-react'
+import { FileIcon, LoaderIcon, PlayIcon, PlusIcon, XIcon } from 'lucide-react'
 
 import { NativePreview } from '../../components/PreviewWorkspace/NativePreview'
 import { FileEdit } from '../../components/FileEdit/FileEdit'
 import { FileBreadcrumbs } from '../../components/FileEdit/FileBreadcrumbs'
 import { Button } from '../../components/ui/button'
+import { PinStateIcon } from '../../components/ui/PinStateIcon'
 import { apiUrl } from '../../utils/api'
 import { getProjectMedia } from '../../lib/projectMedia/projectMedia'
 import { getNpmScriptRunsSnapshot, subscribeNpmScriptRuns } from '../../lib/npmScriptRuns'
@@ -75,8 +76,9 @@ function WebsiteTab(props: IDockviewPanelHeaderProps<WebsiteParams>) {
   return (
     <div className='flex h-full max-w-72 items-center gap-2 [&_.dv-default-tab]:min-w-0 [&_.dv-default-tab-action]:shrink-0 [&_.dv-default-tab-content]:min-w-0 [&_.dv-default-tab-content]:truncate'>
       {pinned ? (
-        <PinIcon
-          aria-label='Pinned'
+        <PinStateIcon
+          pinned
+          label='Pinned'
           className='ml-1 size-3 shrink-0 text-muted-foreground'
         />
       ) : null}
@@ -424,7 +426,7 @@ function FileTab(props: IDockviewPanelHeaderProps<FileParams>) {
   return (
     <div className='flex h-full items-center gap-1 px-2'>
       {pinned ? (
-        <PinIcon aria-label='Pinned' className='size-3 shrink-0 text-muted-foreground' />
+        <PinStateIcon pinned label='Pinned' className='size-3 shrink-0 text-muted-foreground' />
       ) : null}
       <FileIcon className='size-3.5 text-muted-foreground' />
       <span className='max-w-48 truncate text-sm' title={props.params.path}>

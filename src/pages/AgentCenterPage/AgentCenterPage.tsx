@@ -35,13 +35,12 @@ import {
   CircleCheckIcon,
   GitBranchIcon,
   MoreHorizontalIcon,
-  PinIcon,
-  PinOffIcon,
   PlusIcon,
   SearchIcon,
   SettingsIcon,
 } from 'lucide-react'
 import { Button } from '../../components/ui/button'
+import { PinStateIcon } from '../../components/ui/PinStateIcon'
 import { Input } from '../../components/ui/input'
 import {
   AlertDialog,
@@ -1552,8 +1551,9 @@ export function AgentSidebar(props: {
                 {feature.title}
               </span>
               {feature.pinnedAt ? (
-                <PinIcon
-                  aria-label='Pinned'
+                <PinStateIcon
+                  pinned
+                  label='Pinned'
                   className='size-3 shrink-0 text-muted-foreground'
                 />
               ) : null}
@@ -1597,14 +1597,11 @@ export function AgentSidebar(props: {
             type='button'
             aria-label={feature.pinnedAt ? 'Unpin feature' : 'Pin feature'}
             title={feature.pinnedAt ? 'Unpin feature' : 'Pin feature'}
+            aria-pressed={Boolean(feature.pinnedAt)}
             className='rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground'
             onClick={() => void pinFeature(feature, !feature.pinnedAt)}
           >
-            {feature.pinnedAt ? (
-              <PinOffIcon className='size-3' />
-            ) : (
-              <PinIcon className='size-3' />
-            )}
+            <PinStateIcon pinned={Boolean(feature.pinnedAt)} className='size-3' />
           </button>
         </div>
       </div>

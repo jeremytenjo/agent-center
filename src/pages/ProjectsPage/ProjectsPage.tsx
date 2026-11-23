@@ -4,11 +4,11 @@ import {
   ArrowRightIcon,
   FolderGit2Icon,
   FolderOpenIcon,
-  PinIcon,
   PlusIcon,
 } from 'lucide-react'
 
 import { Button } from '../../components/ui/button'
+import { PinStateIcon } from '../../components/ui/PinStateIcon'
 import {
   Card,
   CardContent,
@@ -194,7 +194,7 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
                           void setPinned(project)
                         }}
                       >
-                        <PinIcon fill={project.pinned ? 'currentColor' : 'none'} />
+                        <PinStateIcon pinned={project.pinned === true} />
                       </Button>
                     </div>
                   </CardHeader>
