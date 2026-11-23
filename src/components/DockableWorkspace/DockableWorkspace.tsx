@@ -123,6 +123,18 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
     )
   }, [panelIds])
 
+  const addPanel = useCallback((api: DockviewApi, panel: DockableWorkspacePanel) => {
+    api.addPanel({
+      id: panel.id,
+      component: panel.id,
+      title: panel.label ?? (typeof panel.title === 'string' ? panel.title : panel.id),
+      position: panel.defaultPosition,
+      initialHeight: panel.initialHeight,
+      initialWidth: panel.initialWidth,
+      inactive: panel.inactive,
+      renderer: 'always',
+    })
+  }, [])
   const removeEmptyGroups = useCallback(() => {
     const api = apiRef.current
     if (!api) return
@@ -211,30 +223,13 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
       if (!valid) {
         event.api.clear()
         configRef.current.panels.forEach((panel) => {
-          event.api.addPanel({
-            id: panel.id,
-            component: panel.id,
-            title:
-              panel.label ?? (typeof panel.title === 'string' ? panel.title : panel.id),
-            position: panel.defaultPosition,
-            initialHeight: panel.initialHeight,
-            initialWidth: panel.initialWidth,
-            inactive: panel.inactive,
-            renderer: 'always',
-          })
+          addPanel(event.api, panel)
         })
       } else {
         configRef.current.panels
           .filter((panel) => !ids.includes(panel.id))
           .forEach((panel) => {
-            event.api.addPanel({
-              id: panel.id,
-              component: panel.id,
-              title: panel.label ?? panel.id,
-              position: panel.defaultPosition,
-              inactive: panel.inactive,
-              renderer: 'always',
-            })
+            addPanel(event.api, panel)
           })
       }
       removeEmptyGroups()
@@ -248,8 +243,34 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
       })
       schedule()
     },
-    [removeEmptyGroups, schedule],
+    [addPanel, removeEmptyGroups, schedule],
   )
+  useEffect(() => {
+    const api = apiRef.current
+    if (!api || restoringRef.current) return
+    const wanted = new Set(
+      configRef.current.panels.map((panel) => {
+        return panel.id
+      }),
+    )
+    api.panels
+      .filter((panel) => !wanted.has(panel.id))
+      .forEach((panel) => api.removePanel(panel))
+    removeEmptyGroups()
+    const present = new Set(
+      api.panels.map((panel) => {
+        return panel.id
+      }),
+    )
+    configRef.current.panels
+      .filter((panel) => !present.has(panel.id))
+      .forEach((panel) => addPanel(api, panel))
+    if (configRef.current.activePanel) {
+      const active = api.getPanel(configRef.current.activePanel)
+      if (active && api.activePanel?.id !== active.id) active.api.setActive()
+    }
+  }, [addPanel, panelIds, removeEmptyGroups])
+
   useEffect(() => {
     if (props.activePanel) apiRef.current?.getPanel(props.activePanel)?.api.setActive()
   }, [props.activePanel, props.activePanelKey])

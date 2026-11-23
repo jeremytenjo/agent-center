@@ -17,7 +17,9 @@ import { FilesPanel } from '../../components/FilesPanel/FilesPanel'
 import { SourceControlPanel } from '../../components/SourceControl/SourceControlPanel'
 import { TerminalDock } from '../../components/WorkspaceTerminal/TerminalDock'
 import { WorkspaceNpmScripts } from '../../components/WorkspaceNpmScripts/WorkspaceNpmScripts'
-import DockableWorkspace from '../../components/DockableWorkspace/DockableWorkspace'
+import DockableWorkspace, {
+  type DockableWorkspacePanel,
+} from '../../components/DockableWorkspace/DockableWorkspace'
 import {
   Dialog,
   DialogContent,
@@ -260,15 +262,88 @@ export function WorkspacePage(props: {
         })}
     </main>
   )
+  const featurePanel: DockableWorkspacePanel | null = featureRoute
+    ? {
+        id: 'feature',
+        title: (
+          <span className='inline-flex items-center gap-2'>
+            <LayersIcon aria-hidden='true' className='size-4' />
+            Feature
+            {selectedFeature ? (
+              <StatusBadge status={selectedFeature.feature.summary.status} />
+            ) : null}
+          </span>
+        ),
+        label: 'Feature',
+        defaultPosition: { referencePanel: 'main', direction: 'within' },
+        inactive: true,
+        content: (
+          <div className='p-6'>
+            {featureRoute.name === 'feature-history' ? (
+              <FeatureHistoryPage
+                key={featureRoute.featureId}
+                featureId={featureRoute.featureId}
+                refreshKey={props.refreshKey}
+                onBack={() =>
+                  props.navigate({
+                    to: `#/features/${featureRoute.featureId}/${featureRoute.from ?? 'summary'}`,
+                  })
+                }
+              />
+            ) : (
+              <FeatureDetailPage
+                key={featureRoute.featureId}
+                featureId={featureRoute.featureId}
+                tab={featureRoute.tab}
+                taskFilter={featureRoute.taskFilter}
+                taskId={featureRoute.taskId}
+                refreshKey={props.refreshKey}
+                embedded
+                onRefresh={props.onRefresh}
+                onBack={props.onProject}
+                onAgents={() =>
+                  window.dispatchEvent(
+                    new CustomEvent('workspace-show-panel', { detail: 'agents' }),
+                  )
+                }
+                onRemoved={() => {
+                  props.onRefresh()
+                  props.onProject()
+                }}
+                onTabChange={(tab) =>
+                  props.navigate({
+                    to: `#/features/${featureRoute.featureId}/${tab}`,
+                  })
+                }
+                onHistory={(tab) =>
+                  props.navigate({
+                    to: `#/features/${featureRoute.featureId}/history?from=${tab}`,
+                  })
+                }
+                onOpenTasks={(query) =>
+                  props.navigate({
+                    to: `#/features/${featureRoute.featureId}/tasks${query ? `?${query}` : ''}`,
+                  })
+                }
+                onReviewTaskChange={(taskId) =>
+                  props.navigate({
+                    to: `#/features/${featureRoute.featureId}/implement?task=${encodeURIComponent(taskId)}`,
+                  })
+                }
+              />
+            )}
+          </div>
+        ),
+      }
+    : null
+
   return (
     <div className='flex h-screen min-h-0 overflow-hidden bg-background text-foreground'>
       <DockableWorkspace
         storageKey='agent-center-workspace-sections-v1'
         className='min-h-0 min-w-0 flex-1'
-        activePanel={props.featureRoute ? 'feature' : undefined}
-        activePanelKey={
-          props.featureRoute ? JSON.stringify(props.featureRoute) : undefined
-        }
+        activePanel={featureRoute ? 'feature' : undefined}
+        activePanelKey={featureRoute ? JSON.stringify(featureRoute) : undefined}
         panels={[
           {
             id: 'agents',
@@ -308,82 +383,7 @@ export function WorkspacePage(props: {
             content: main,
             defaultPosition: { referencePanel: 'agents', direction: 'right' },
           },
-          {
-            id: 'feature',
-            title: (
-              <span className='inline-flex items-center gap-2'>
-                <LayersIcon aria-hidden='true' className='size-4' />
-                Feature
-                {selectedFeature ? (
-                  <StatusBadge status={selectedFeature.feature.summary.status} />
-                ) : null}
-              </span>
-            ),
-            label: 'Feature',
-            defaultPosition: { referencePanel: 'main', direction: 'within' },
-            inactive: true,
-            content: featureRoute ? (
-              <div className='p-6'>
-                {featureRoute.name === 'feature-history' ? (
-                  <FeatureHistoryPage
-                    key={featureRoute.featureId}
-                    featureId={featureRoute.featureId}
-                    refreshKey={props.refreshKey}
-                    onBack={() =>
-                      props.navigate({
-                        to: `#/features/${featureRoute.featureId}/${featureRoute.from ?? 'summary'}`,
-                      })
-                    }
-                  />
-                ) : (
-                  <FeatureDetailPage
-                    key={featureRoute.featureId}
-                    featureId={featureRoute.featureId}
-                    tab={featureRoute.tab}
-                    taskFilter={featureRoute.taskFilter}
-                    taskId={featureRoute.taskId}
-                    refreshKey={props.refreshKey}
-                    embedded
-                    onRefresh={props.onRefresh}
-                    onBack={props.onProject}
-                    onAgents={() =>
-                      window.dispatchEvent(
-                        new CustomEvent('workspace-show-panel', { detail: 'agents' }),
-                      )
-                    }
-                    onRemoved={() => {
-                      props.onRefresh()
-                      props.onProject()
-                    }}
-                    onTabChange={(tab) =>
-                      props.navigate({
-                        to: `#/features/${featureRoute.featureId}/${tab}`,
-                      })
-                    }
-                    onHistory={(tab) =>
-                      props.navigate({
-                        to: `#/features/${featureRoute.featureId}/history?from=${tab}`,
-                      })
-                    }
-                    onOpenTasks={(query) =>
-                      props.navigate({
-                        to: `#/features/${featureRoute.featureId}/tasks${query ? `?${query}` : ''}`,
-                      })
-                    }
-                    onReviewTaskChange={(taskId) =>
-                      props.navigate({
-                        to: `#/features/${featureRoute.featureId}/implement?task=${encodeURIComponent(taskId)}`,
-                      })
-                    }
-                  />
-                )}
-              </div>
-            ) : (
-              <p className='p-6 text-sm text-muted-foreground'>
-                Select a feature to view its details.
-              </p>
-            ),
-          },
+          ...(featurePanel ? [featurePanel] : []),
           {
             id: 'terminal',
             title: (

@@ -139,6 +139,56 @@ test('workspace terminal rejects connections from another origin', async () => {
   }
 })
 
+test('workspace-scoped session ids can open the terminal socket', async () => {
+  const server = await createServer({
+    configFile: false,
+    optimizeDeps: { noDiscovery: true, include: [] },
+    plugins: [terminalPlugin({ root: process.cwd() })],
+    server: { host: '127.0.0.1', port: 0 },
+  })
+  await server.listen()
+  const address = server.httpServer!.address()
+  assert.ok(address && typeof address !== 'string')
+  const origin = `http://127.0.0.1:${address.port}`
+  // The terminal client scopes a panel session to its workspace.
+  const sessionId = `probe-${randomUUID()}@main`
+  const socket = new WebSocket(
+    `${origin.replace('http:', 'ws:')}/api/workspace/terminal?session=${encodeURIComponent(sessionId)}&workspace=main&cols=80&rows=24`,
+    { origin },
+  )
+  let opened = false
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(
+        () => reject(new Error('Terminal connection timed out')),
+        10000,
+      )
+      socket.on('open', () => {
+        opened = true
+        socket.send(JSON.stringify({ type: 'dispose' }))
+        clearTimeout(timeout)
+        resolve()
+      })
+      socket.on('error', (error) => {
+        clearTimeout(timeout)
+        reject(error)
+      })
+      socket.on('close', () => {
+        clearTimeout(timeout)
+        if (opened) resolve()
+      })
+    })
+    assert.equal(opened, true)
+  } finally {
+    socket.terminate()
+    await server.close()
+    if (screenAvailable().available)
+      closeScreen({
+        name: terminalScreenName({ root: process.cwd(), id: sessionId }).name,
+      })
+  }
+})
+
 test('reconnecting a terminal restores output and the same shell state', async () => {
   const sessionId = `test-${randomUUID()}`
   const server = await createServer({

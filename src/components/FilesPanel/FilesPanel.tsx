@@ -4,12 +4,18 @@ import { ChevronRightIcon } from 'lucide-react'
 import { Button } from '../ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible'
 import { apiGet } from '../../utils/api'
+import { cn } from '../../lib/utils'
 import {
   scopedProjectPath,
   useActiveWorkspaceId,
 } from '../../lib/workspaceScope/workspaceScope'
 
-type Entry = { name: string; path: string; type: 'file' | 'directory' }
+type Entry = {
+  name: string
+  path: string
+  type: 'file' | 'directory'
+  ignored: boolean
+}
 function Directory(props: { path: string }) {
   const workspaceId = useActiveWorkspaceId()
   const { data, error, mutate } = useSWR<{ entries: Entry[] }>(
@@ -47,8 +53,13 @@ function TreeEntry(props: { entry: Entry }) {
       <Button
         variant='ghost'
         size='sm'
-        className='w-full justify-start rounded-none font-normal'
-        title={props.entry.path}
+        className={cn(
+          'w-full justify-start rounded-none font-normal',
+          props.entry.ignored && 'text-muted-foreground hover:text-muted-foreground',
+        )}
+        title={
+          props.entry.ignored ? `${props.entry.path} (ignored by Git)` : props.entry.path
+        }
         onClick={() => {
           window.dispatchEvent(
             new CustomEvent('workspace-show-panel', { detail: 'main' }),
@@ -60,6 +71,7 @@ function TreeEntry(props: { entry: Entry }) {
       >
         <span aria-hidden='true' className='size-3.5 shrink-0' />
         <span className='truncate'>{props.entry.name}</span>
+        {props.entry.ignored ? <span className='sr-only'> (ignored by Git)</span> : null}
       </Button>
     )
   return (
@@ -68,10 +80,21 @@ function TreeEntry(props: { entry: Entry }) {
         <Button
           variant='ghost'
           size='sm'
-          className='group w-full justify-start rounded-none font-normal'
+          className={cn(
+            'group w-full justify-start rounded-none font-normal',
+            props.entry.ignored && 'text-muted-foreground hover:text-muted-foreground',
+          )}
+          title={
+            props.entry.ignored
+              ? `${props.entry.path} (ignored by Git)`
+              : props.entry.path
+          }
         >
           <ChevronRightIcon className={open ? 'rotate-90' : ''} />
           <span className='truncate'>{props.entry.name}</span>
+          {props.entry.ignored ? (
+            <span className='sr-only'> (ignored by Git)</span>
+          ) : null}
         </Button>
       </CollapsibleTrigger>
       <CollapsibleContent>

@@ -63,7 +63,7 @@ export function terminalPlugin(props: {
       const url = new URL(request.url ?? '/', 'http://localhost')
       if (url.pathname !== '/api/workspace/terminal') return
       const id = url.searchParams.get('session')
-      if (id && !/^[a-zA-Z0-9-]{1,80}$/.test(id)) {
+      if (id && !/^[a-zA-Z0-9@._-]{1,120}$/.test(id)) {
         socket.destroy()
         return
       }

@@ -3,6 +3,7 @@ import { lstat, open, readdir, realpath } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { ERROR_CODES, FeatureManagerError } from '../../errors/FeatureManagerError'
+import { readIgnoredPaths } from './utils/readIgnoredPaths'
 
 const maxSize = 1024 * 1024
 function fail(props: { message: string; conflict?: boolean }): never {
@@ -48,22 +49,39 @@ async function readText(props: { handle: Awaited<ReturnType<typeof open>> }) {
   }
   return { text, version: version({ contents }).version }
 }
-export async function listProjectFiles(props: { root: string; path: string }) {
+export async function listProjectFiles(props: {
+  root: string
+  path: string
+  includeIgnored?: boolean
+}) {
   const { target } = await resolveProjectFile(props)
-  const entries = await readdir(target, { withFileTypes: true })
+  const entries = (await readdir(target, { withFileTypes: true })).filter(
+    (entry) =>
+      entry.name !== '.git' &&
+      !entry.isSymbolicLink() &&
+      (entry.isFile() || entry.isDirectory()),
+  )
+  const ignored = props.includeIgnored
+    ? (
+        await readIgnoredPaths({
+          root: props.root,
+          paths: entries.map((entry) =>
+            props.path ? `${props.path}/${entry.name}` : entry.name,
+          ),
+        })
+      ).ignored
+    : new Set<string>()
   return {
     entries: entries
-      .filter(
-        (entry) =>
-          entry.name !== '.git' &&
-          !entry.isSymbolicLink() &&
-          (entry.isFile() || entry.isDirectory()),
-      )
-      .map((entry) => ({
-        name: entry.name,
-        path: props.path ? `${props.path}/${entry.name}` : entry.name,
-        type: entry.isDirectory() ? ('directory' as const) : ('file' as const),
-      }))
+      .map((entry) => {
+        const path = props.path ? `${props.path}/${entry.name}` : entry.name
+        return {
+          name: entry.name,
+          path,
+          type: entry.isDirectory() ? ('directory' as const) : ('file' as const),
+          ignored: ignored.has(path),
+        }
+      })
       .sort((a, b) =>
         a.type === b.type
           ? a.name.localeCompare(b.name)

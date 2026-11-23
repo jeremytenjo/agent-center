@@ -3091,6 +3091,7 @@ export function agentCenterApiPlugin(props: {
             body: await listProjectFiles({
               root: await projectRoot(),
               path: url.searchParams.get('path') ?? '',
+              includeIgnored: true,
             }),
           })
           return
