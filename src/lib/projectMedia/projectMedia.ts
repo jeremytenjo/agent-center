@@ -1,7 +1,9 @@
-const mediaTypes: Record<
-  string,
-  { kind: 'image' | 'video' | 'audio' | 'pdf'; contentType: string }
-> = {
+export type ProjectMedia = {
+  kind: 'image' | 'video' | 'audio' | 'pdf'
+  contentType: string
+}
+
+const mediaTypes: Record<string, ProjectMedia> = {
   png: { kind: 'image', contentType: 'image/png' },
   jpg: { kind: 'image', contentType: 'image/jpeg' },
   jpeg: { kind: 'image', contentType: 'image/jpeg' },

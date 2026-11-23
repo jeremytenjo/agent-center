@@ -4,6 +4,7 @@ import { join } from 'node:path'
 
 import { approveDecision } from '../../src/core/approvals/approveDecision/approveDecision'
 import { approvePlan } from '../../src/core/approvals/approvePlan/approvePlan'
+import { clearProjectConfigCache } from '../../src/core/repositories/projectConfig/projectConfig'
 import { computePlanVersion } from '../../src/core/version/computePlanVersion/computePlanVersion'
 import {
   featureDefinitionSchema,
@@ -13,6 +14,14 @@ import {
 import { featureStateSchema, type FeatureState } from '../../src/schemas/state.schema'
 
 export const FIXED_TIME = '2026-01-15T12:00:00.000Z'
+
+export async function writeProjectConfig(props: {
+  root: string
+  source: string
+}): Promise<void> {
+  await writeFile(join(props.root, 'agent-center.config.ts'), props.source, 'utf8')
+  clearProjectConfigCache({ root: props.root })
+}
 
 export function baseFeatureInput(
   overrides: Partial<FeatureDefinitionInput> = {},

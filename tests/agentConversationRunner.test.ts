@@ -19,8 +19,9 @@ import {
   updateAgentConversationRuntime,
 } from '../src/core/agents/agentConversations/agentConversations'
 import { createAgentType } from '../src/core/agents/agentTypes/agentTypes'
-import { writeWorkspaceSettings } from '../src/core/repositories/workspaceSettings/workspaceSettings'
 import { createConversationRunner } from '../src/server/agents/conversationRunner/conversationRunner'
+
+import { writeProjectConfig } from './helpers/fixtures'
 
 // The default DeepSeek model is configured for an API key. Tests use a fake
 // CLI, so a placeholder key only satisfies the readiness check.
@@ -904,7 +905,10 @@ test('a conversation saved before the worktree setting keeps its isolated worktr
 
 test('resumes an existing Codex conversation in its new isolated Git worktree', async () => {
   const fixture = await createTempRoot()
-  await writeWorkspaceSettings({ root: fixture.root, agentWorktrees: true })
+  await writeProjectConfig({
+    root: fixture.root,
+    source: `export default { workspaces: { agentWorktrees: true } }\n`,
+  })
   const recordDir = join(fixture.root, 'codex-records')
   await mkdir(recordDir, { recursive: true })
   process.env.FAKE_CODEX_RECORD_DIR = recordDir
@@ -974,7 +978,10 @@ test('resumes an existing Codex conversation in its new isolated Git worktree', 
 
 test('resumes an existing DeepSeek session from its new Git worktree', async () => {
   const fixture = await createTempRoot()
-  await writeWorkspaceSettings({ root: fixture.root, agentWorktrees: true })
+  await writeProjectConfig({
+    root: fixture.root,
+    source: `export default { workspaces: { agentWorktrees: true } }\n`,
+  })
   const recordPath = join(fixture.root, 'dsh-record.json')
   process.env.FAKE_DSH_RECORD = recordPath
   const dsh = await writeExecutable({

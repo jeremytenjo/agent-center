@@ -1,11 +1,10 @@
-import { join } from 'node:path'
-
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
 import type { FeatureState } from '../../../schemas/state.schema'
 import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
 import { loadFeatureDefinition } from '../../loading/loadFeatureDefinition/loadFeatureDefinition'
 import type { LoaderDiagnostic } from '../../loading/staticModuleLoader/staticModuleLoader'
 import { resolveFeatureDirectory } from '../../repositories/featureRepository/resolveFeatureDirectory/resolveFeatureDirectory'
+import { resolveFeaturesRoot } from '../../repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { readFeatureState } from '../../repositories/stateRepository/stateRepository'
 import { computePlanVersion } from '../../version/computePlanVersion/computePlanVersion'
 
@@ -39,12 +38,13 @@ export async function loadFeatureBundle(props: {
   diagnostics: LoaderDiagnostic[]
 }> {
   enforceFeatureScope({ featureId: props.featureId })
+  const { featuresRoot } = await resolveFeaturesRoot({ root: props.root })
   const paths = await resolveFeatureDirectory({
-    featuresRoot: join(props.root, 'features'),
+    featuresRoot,
     featureId: props.featureId,
   })
   const loaded = await loadFeatureDefinition({
-    featuresRoot: join(props.root, 'features'),
+    featuresRoot,
     featureId: props.featureId,
   })
   if (!loaded.feature) {

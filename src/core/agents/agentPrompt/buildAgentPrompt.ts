@@ -1,3 +1,9 @@
+import {
+  generalAgentExclusion,
+  TASK_AGENT_BASE,
+  taskAgentBoundary,
+} from '../agentProfiles/agentProfiles'
+
 /**
  * The read-only instructions every generic agent conversation starts with.
  * The editable type prompt is appended after this block. Feature Manager keeps
@@ -16,24 +22,21 @@ export type AgentPromptParts = {
   typeName?: string
   typePrompt: string
   conversationTitle?: string
+  featuresPath: string
 }
 
 /**
  * Compose the stable base instructions with the conversation's prompt snapshot.
  * The snapshot is used as-is so later type edits cannot change this conversation.
  */
-import {
-  GENERAL_AGENT_EXCLUSION,
-  TASK_AGENT_BASE,
-  TASK_AGENT_BOUNDARY,
-} from '../agentProfiles/agentProfiles'
-
 export function buildAgentPrompt(props: AgentPromptParts): string {
   const typePrompt = props.typePrompt.trim()
   if (!typePrompt) throw new Error('This conversation has no agent prompt to run.')
   return [
     props.profile === 'task' ? TASK_AGENT_BASE : AGENT_PROMPT_BASE,
-    props.profile === 'task' ? TASK_AGENT_BOUNDARY : GENERAL_AGENT_EXCLUSION,
+    props.profile === 'task'
+      ? taskAgentBoundary({ featuresPath: props.featuresPath })
+      : generalAgentExclusion({ featuresPath: props.featuresPath }),
     props.typeName ? `Agent type: ${props.typeName}` : '',
     props.conversationTitle ? `Conversation: ${props.conversationTitle}` : '',
     'The agent type supplies the following instructions. Follow them within the rules above.',

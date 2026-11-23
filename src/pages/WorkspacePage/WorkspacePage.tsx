@@ -18,16 +18,13 @@ import { SourceControlPanel } from '../../components/SourceControl/SourceControl
 import { TerminalDock } from '../../components/WorkspaceTerminal/TerminalDock'
 import { WorkspaceNpmScripts } from '../../components/WorkspaceNpmScripts/WorkspaceNpmScripts'
 import DockableWorkspace from '../../components/DockableWorkspace/DockableWorkspace'
-import { Button } from '../../components/ui/button'
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
 } from '../../components/ui/dialog'
-import { Checkbox } from '../../components/ui/checkbox'
-import { Card, CardContent } from '../../components/ui/card'
-import { apiGet, apiPost } from '../../utils/api'
+import { apiGet } from '../../utils/api'
 import { cn } from '../../lib/utils'
 import {
   selectWorkspace,
@@ -43,8 +40,6 @@ import { FeatureDetailPage } from '../FeatureDetailPage/FeatureDetailPage'
 import { FeatureHistoryPage } from '../FeatureHistoryPage/FeatureHistoryPage'
 import type { FeatureDetailView } from '../../core/presentation/buildFeatureViews/buildFeatureViews'
 import { StatusBadge } from '../../components/ui/Ui'
-
-type WorkspaceSettings = { agentWorktrees: boolean; featureBranches: boolean }
 
 export function WorkspacePage(props: {
   mainAppUrl: string
@@ -137,19 +132,12 @@ export function WorkspacePage(props: {
     (project) =>
       project.path === workspaces?.workspaces.find((workspace) => workspace.main)?.path,
   )?.favicon
-  const [settingsOpen, setSettingsOpen] = useState(false)
   const [fileSearchOpen, setFileSearchOpen] = useState(false)
   const [fileRequest, setFileRequest] = useState<{ path: string; id: number } | null>(
     null,
   )
   const fileRequestId = useRef(0)
   const [npmScriptsOpen, setNpmScriptsOpen] = useState(false)
-  const [savingSettings, setSavingSettings] = useState(false)
-  const [settingsError, setSettingsError] = useState('')
-  const { data: settings, mutate: mutateSettings } = useSWR<WorkspaceSettings>(
-    '/api/workspace/settings',
-    (path: string) => apiGet<WorkspaceSettings>({ path }),
-  )
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (
@@ -236,66 +224,13 @@ export function WorkspacePage(props: {
   )
   const main = (
     <main className='flex h-full min-h-0 min-w-0 flex-col'>
-      {settingsOpen ? (
-        <div className='flex min-h-0 flex-1 flex-col gap-6 overflow-auto p-6'>
-          <div>
-            <Button variant='ghost' size='sm' onClick={() => setSettingsOpen(false)}>
-              Back to workspace
-            </Button>
-            <h1 className='mt-4 text-3xl font-medium'>Workspace settings</h1>
-            <p className='mt-2 text-sm text-muted-foreground'>
-              Configure how new agents work in Main.
-            </p>
-          </div>
-          <Card>
-            <CardContent className='flex flex-col gap-4 p-4'>
-              <div className='flex items-start gap-3'>
-                <Checkbox
-                  id='agent-worktrees'
-                  checked={settings?.agentWorktrees ?? false}
-                  disabled={!settings || savingSettings}
-                  onCheckedChange={(checked) => {
-                    setSavingSettings(true)
-                    setSettingsError('')
-                    void apiPost<WorkspaceSettings>({
-                      path: '/api/workspace/settings',
-                      body: { agentWorktrees: checked === true },
-                    })
-                      .then((result) => mutateSettings(result, false))
-                      .catch((failure) =>
-                        setSettingsError(
-                          failure instanceof Error ? failure.message : String(failure),
-                        ),
-                      )
-                      .finally(() => setSavingSettings(false))
-                  }}
-                />
-                <div>
-                  <label htmlFor='agent-worktrees' className='text-sm font-medium'>
-                    Give standalone conversations their own worktree
-                  </label>
-                  <p className='mt-1 text-xs text-muted-foreground'>
-                    Feature agents share their feature workspace. This setting applies to
-                    new standalone conversations.
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          {settingsError ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {settingsError}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
       {(workspaces?.workspaces ?? [])
         .filter(
           (workspace) =>
             visitedWorkspaces.includes(workspace.id) || workspace.id === workspaceId,
         )
         .map((workspace) => {
-          const active = workspace.id === workspaceId && !settingsOpen
+          const active = workspace.id === workspaceId
           const error = workspace.id === workspaceId ? devError : null
           return (
             <div
@@ -506,7 +441,6 @@ export function WorkspacePage(props: {
         open={fileSearchOpen}
         onOpenChange={setFileSearchOpen}
         onSelect={(path) => {
-          setSettingsOpen(false)
           window.dispatchEvent(
             new CustomEvent('workspace-show-panel', { detail: 'main' }),
           )

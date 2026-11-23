@@ -14,12 +14,7 @@ import {
   featureWorktreeExists,
   featureWorktreePath,
 } from '../src/core/features/featureWorktrees/featureWorktrees'
-import {
-  readWorkspaceSettings,
-  writeWorkspaceSettings,
-} from '../src/core/repositories/workspaceSettings/workspaceSettings'
-
-import { createTempRepository } from './helpers/fixtures'
+import { createTempRepository, writeProjectConfig } from './helpers/fixtures'
 
 const execFileAsync = promisify(execFile)
 const git = async (root: string, args: string[]): Promise<string> => {
@@ -133,19 +128,6 @@ test('a feature without git still drafts, and legacy settings do not disable fea
       true,
     )
 
-    await writeWorkspaceSettings({ root: fixture.root, featureBranches: false })
-    assert.equal(
-      (await readWorkspaceSettings({ root: fixture.root })).featureBranches,
-      false,
-    )
-    const optedOut = await createFeatureDraft({
-      root: fixture.root,
-      title: 'Still gets a branch',
-    })
-    assert.equal(
-      await featureWorktreeExists({ root: fixture.root, featureId: optedOut.featureId }),
-      true,
-    )
   } finally {
     await fixture.cleanup()
   }
@@ -174,7 +156,10 @@ test('new feature agents share the feature checkout even when legacy per-agent w
     )
     assert.equal(shared.agent.worktreeBranch, undefined)
 
-    await writeWorkspaceSettings({ root: fixture.root, agentWorktrees: true })
+    await writeProjectConfig({
+      root: fixture.root,
+      source: `export default { workspaces: { agentWorktrees: true } }\n`,
+    })
     const isolated = await resolveAgentRuntimeRoot({
       root: fixture.root,
       featureId: fixture.featureId,

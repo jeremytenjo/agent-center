@@ -1,5 +1,5 @@
 import { access, mkdir, writeFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 
 import {
   featureDefinitionSchema,
@@ -8,6 +8,7 @@ import {
 import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
 import { oneLineDescription, provisionalTitle } from '../../../lib/featureNaming'
 import { computePlanVersion } from '../../version/computePlanVersion/computePlanVersion'
+import { resolveFeaturesRoot } from '../../repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { ensureFeatureWorktree } from '../featureWorktrees/featureWorktrees'
 
 const MAX_SLUG_LENGTH = 60
@@ -93,7 +94,8 @@ export async function createFeatureDraft(props: {
       message: 'Keep the feature title under 160 characters.',
     })
   }
-  const featuresRoot = join(resolve(props.root), 'features')
+  const { featuresRoot } = await resolveFeaturesRoot({ root: props.root })
+  await mkdir(featuresRoot, { recursive: true })
   const featureId = await allocateFeatureId({
     featuresRoot,
     title,

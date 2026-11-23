@@ -78,6 +78,10 @@ test('creates, registers and reloads a project without overwriting an existing f
     const result = createProject({ file, legacyFile, directory })
     assert.equal(result.project.path, realpathSync(directory))
     assert.match(readFileSync(join(directory, 'README.md'), 'utf8'), /new-project/)
+    assert.match(
+      readFileSync(join(directory, 'agent-center.config.ts'), 'utf8'),
+      /features: \{ path: 'features' \}/,
+    )
     assert.equal(readProjects({ file, legacyFile }).projects[0]?.available, true)
     registerProject({ file, legacyFile, directory })
     assert.equal(readProjects({ file, legacyFile }).projects.length, 1)

@@ -81,10 +81,8 @@ test('loads the canonical project environment for a worktree preview', async () 
     'PREVIEW_VALUE=from-file\nPREVIEW_OVERRIDE=file\n',
   )
   await writeFile(
-    join(projectRoot, '.agent-center.local.json'),
-    JSON.stringify({
-      preview: { envFile: '.env.local', env: { PREVIEW_OVERRIDE: 'configured' } },
-    }),
+    join(root, 'agent-center.config.ts'),
+    `export default {\n  preview: {\n    envFile: '.env.local',\n    env: { PREVIEW_OVERRIDE: 'configured' },\n  },\n}\n`,
   )
   const previews = createAgentPreviews()
   try {
@@ -116,8 +114,8 @@ test('rejects environment files outside the canonical project', async () => {
   )
   await writeFile(outside, 'SECRET=value')
   await writeFile(
-    join(projectRoot, '.agent-center.local.json'),
-    JSON.stringify({ preview: { envFile: `../${basename(outside)}` } }),
+    join(root, 'agent-center.config.ts'),
+    `export default { preview: { envFile: ${JSON.stringify(`../${basename(outside)}`)} } }\n`,
   )
   const previews = createAgentPreviews()
   try {

@@ -3,9 +3,9 @@ import test from 'node:test'
 
 import { buildAgentPrompt } from '../src/core/agents/agentPrompt/buildAgentPrompt'
 import {
-  GENERAL_AGENT_EXCLUSION,
+  generalAgentExclusion,
   TASK_AGENT_BASE,
-  TASK_AGENT_BOUNDARY,
+  taskAgentBoundary,
 } from '../src/core/agents/agentProfiles/agentProfiles'
 
 test('a task conversation gets task instructions and the feature boundary', () => {
@@ -13,10 +13,11 @@ test('a task conversation gets task instructions and the feature boundary', () =
     profile: 'task',
     typeName: 'Task',
     typePrompt: 'Fix the failing test.',
+    featuresPath: 'features',
   })
   assert.ok(prompt.includes(TASK_AGENT_BASE))
-  assert.ok(prompt.includes(TASK_AGENT_BOUNDARY))
-  assert.ok(!prompt.includes(GENERAL_AGENT_EXCLUSION))
+  assert.ok(prompt.includes(taskAgentBoundary({ featuresPath: 'features' })))
+  assert.ok(!prompt.includes(generalAgentExclusion({ featuresPath: 'features' })))
   assert.match(prompt, /not a Feature Manager agent/)
 })
 
@@ -25,8 +26,9 @@ test('a general conversation keeps the general instructions only', () => {
     profile: 'general',
     typeName: 'Release notes',
     typePrompt: 'Write release notes.',
+    featuresPath: 'features',
   })
-  assert.ok(prompt.includes(GENERAL_AGENT_EXCLUSION))
+  assert.ok(prompt.includes(generalAgentExclusion({ featuresPath: 'features' })))
   assert.ok(!prompt.includes(TASK_AGENT_BASE))
-  assert.ok(!prompt.includes(TASK_AGENT_BOUNDARY))
+  assert.ok(!prompt.includes(taskAgentBoundary({ featuresPath: 'features' })))
 })

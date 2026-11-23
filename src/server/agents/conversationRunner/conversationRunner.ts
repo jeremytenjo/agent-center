@@ -33,6 +33,7 @@ import {
   type AgentConversationInboxAction,
 } from '../../../core/agents/agentConversations/agentConversations'
 import { buildAgentPrompt } from '../../../core/agents/agentPrompt/buildAgentPrompt'
+import { resolveFeaturesRoot } from '../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { deriveConversationTitle } from '../../../lib/conversationTitle/conversationTitle'
 import { decodeAttachments } from '../attachments/attachments'
 import {
@@ -86,6 +87,7 @@ type DshJob = {
   promptDirectory: string
   questionDirectory: string
   featureSnapshot: FeatureTreeSnapshot
+  featuresPath: string
   activities: ProviderActivity[]
   sequence: number
 }
@@ -193,13 +195,18 @@ export function createConversationRunner(props: {
       dshCommandOverride: props.dshCommand,
     })
 
-  const promptFor = (conversation: ResolvedConversation['conversation']): string =>
-    buildAgentPrompt({
+  const promptFor = async (
+    conversation: ResolvedConversation['conversation'],
+  ): Promise<string> => {
+    const { featuresPath } = await resolveFeaturesRoot({ root: props.root })
+    return buildAgentPrompt({
       profile: conversation.typeId === 'task' ? 'task' : 'general',
       typeName: conversation.typeName,
       typePrompt: conversation.systemPrompt,
+      featuresPath,
       ...(conversation.title ? { conversationTitle: conversation.title } : {}),
     })
+  }
 
   const writeDshPatch = async (
     model: AgentModelConfig,
@@ -255,7 +262,7 @@ export function createConversationRunner(props: {
             await restoreFeatureTree({ root: props.root, snapshot: job.featureSnapshot })
             props2 = {
               ...props2,
-              error: `This agent changed features/** (${featureWrites.join(', ')}). Those changes were reverted; features belong to Feature Manager.`,
+              error: `This agent changed ${job.featuresPath}/** (${featureWrites.join(', ')}). Those changes were reverted; features belong to Feature Manager.`,
             }
           }
         }
@@ -330,10 +337,11 @@ export function createConversationRunner(props: {
           ).path
         : props.root
     const featureSnapshot = await snapshotFeatureTree({ root: props.root })
+    const { featuresPath } = await resolveFeaturesRoot({ root: props.root })
     const promptDirectory = await mkdtemp(join(tmpdir(), 'fm-conversation-prompt-'))
     const questionDirectory = await mkdtemp(join(tmpdir(), 'fm-conversation-questions-'))
     const promptFile = join(promptDirectory, 'prompt.md')
-    await writeFile(promptFile, promptFor(args.conversation), { mode: 0o600 })
+    await writeFile(promptFile, await promptFor(args.conversation), { mode: 0o600 })
     const patch = await writeDshPatch(args.model, args.conversation.effort)
     const startRevision = await readGitRevision({ root: runtimeRoot })
     const changesBaseline = await readGitChanges({ root: runtimeRoot })
@@ -379,6 +387,7 @@ export function createConversationRunner(props: {
       promptDirectory,
       questionDirectory,
       featureSnapshot,
+      featuresPath,
       activities: [],
       sequence: 0,
     }
@@ -723,7 +732,7 @@ export function createConversationRunner(props: {
           cwd: runtimeRoot,
           model: args.model.model,
           approvalPolicy: 'never',
-          developerInstructions: promptFor(args.conversation),
+          developerInstructions: await promptFor(args.conversation),
         })
         const threadId = result?.thread?.id
         if (typeof threadId !== 'string' || !threadId)

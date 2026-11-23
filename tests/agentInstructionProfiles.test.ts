@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
-  GENERAL_AGENT_EXCLUSION,
+  generalAgentExclusion,
   resolveAgentInstructionProfile,
 } from '../src/core/agents/agentProfiles/agentProfiles'
 import {
@@ -51,8 +51,11 @@ test('custom types default to the general profile and carry the exclusion', asyn
       listed.types.find((type) => type.id === created.type.id)?.instructionProfile,
       'general',
     )
-    assert.match(GENERAL_AGENT_EXCLUSION, /not a Feature Manager agent/)
-    assert.match(GENERAL_AGENT_EXCLUSION, /features\/\*\*/)
+    assert.match(
+      generalAgentExclusion({ featuresPath: 'features' }),
+      /not a Feature Manager agent/,
+    )
+    assert.match(generalAgentExclusion({ featuresPath: 'features' }), /features\/\*\*/)
   } finally {
     await fixture.cleanup()
   }

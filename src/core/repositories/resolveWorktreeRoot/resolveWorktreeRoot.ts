@@ -15,7 +15,12 @@ export function resolveWorktreeRoot(props: {
     const root = realpathSync(props.root)
     const cwd = realpathSync(props.cwd)
     if (cwd === root) return undefined
-    if (!existsSync(join(cwd, 'features'))) return undefined
+    if (
+      !existsSync(join(cwd, 'features')) &&
+      !existsSync(join(cwd, 'agent-center.config.ts')) &&
+      !existsSync(join(cwd, 'integrations', 'agent-center'))
+    )
+      return undefined
     return cwd
   } catch {
     return undefined

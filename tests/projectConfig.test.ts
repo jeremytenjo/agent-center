@@ -1,0 +1,213 @@
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+
+import {
+  clearProjectConfigCache,
+  findProjectConfigFiles,
+  readProjectConfig,
+  toProjectConfigView,
+} from '../src/core/repositories/projectConfig/projectConfig'
+import { resolveFeaturesRoot } from '../src/core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
+
+const createRoot = async (): Promise<string> =>
+  mkdtemp(join(tmpdir(), 'agent-center-project-config-'))
+
+test('finds a config at the root or inside a vendored integration', async () => {
+  const root = await createRoot()
+  try {
+    await mkdir(join(root, 'integrations', 'agent-center'), { recursive: true })
+    await writeFile(
+      join(root, 'integrations', 'agent-center', 'agent-center.config.ts'),
+      `export default {\n  features: { path: 'product/features' },\n  preview: { script: 'web' },\n}\n`,
+    )
+    const found = await findProjectConfigFiles({ root })
+    assert.deepEqual(
+      found.files.map((file) => file.relativePath),
+      ['integrations/agent-center/agent-center.config.ts'],
+    )
+    const result = await readProjectConfig({ root, refresh: true })
+    assert.equal(result.source, 'config')
+    assert.equal(result.file, 'integrations/agent-center/agent-center.config.ts')
+    assert.equal(result.diagnostics.length, 0)
+    assert.equal(result.config.features?.path, 'product/features')
+    const resolved = await resolveFeaturesRoot({ root, refresh: true })
+    assert.equal(resolved.featuresPath, 'product/features')
+    assert.equal(resolved.featuresRoot, join(await realpath(root), 'product', 'features'))
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('does not search generated folders or follow symlinked directories', async () => {
+  const root = await createRoot()
+  const outside = await createRoot()
+  try {
+    await mkdir(join(root, 'node_modules', 'pkg'), { recursive: true })
+    await writeFile(
+      join(root, 'node_modules', 'pkg', 'agent-center.config.ts'),
+      `export default { features: { path: 'features' } }\n`,
+    )
+    await writeFile(
+      join(outside, 'agent-center.config.ts'),
+      `export default { features: { path: 'features' } }\n`,
+    )
+    await symlink(outside, join(root, 'linked'))
+    const found = await findProjectConfigFiles({ root })
+    assert.deepEqual(found.files, [])
+  } finally {
+    await rm(root, { recursive: true, force: true })
+    await rm(outside, { recursive: true, force: true })
+  }
+})
+
+test('rejects multiple config files and applies none', async () => {
+  const root = await createRoot()
+  try {
+    await writeFile(
+      join(root, 'agent-center.config.ts'),
+      `export default { features: { path: 'features' } }\n`,
+    )
+    await mkdir(join(root, 'integrations', 'agent-center'), { recursive: true })
+    await writeFile(
+      join(root, 'integrations', 'agent-center', 'agent-center.config.ts'),
+      `export default { features: { path: 'features' } }\n`,
+    )
+    const result = await readProjectConfig({ root, refresh: true })
+    assert.equal(result.source, 'default')
+    assert.match(result.diagnostics[0]!.message, /more than one/)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('loads declarative config data and rejects executable expressions', async () => {
+  const root = await createRoot()
+  try {
+    const path = join(root, 'agent-center.config.ts')
+    await writeFile(
+      path,
+      `import { defineAgentCenterConfig } from '@feature-manager/schemas/define'
+const featuresPath = 'docs/features'
+export default defineAgentCenterConfig({
+  preview: { script: 'web', envFile: '.env.local', env: { APP_MODE: 'development' } },
+  features: { path: featuresPath },
+  workspaces: { agentWorktrees: true },
+})
+`,
+    )
+    const valid = await readProjectConfig({ root, refresh: true })
+    assert.equal(valid.diagnostics.length, 0)
+    assert.equal(valid.config.features?.path, 'docs/features')
+    assert.equal(valid.config.workspaces?.agentWorktrees, true)
+    await writeFile(
+      path,
+      `export default { preview: { script: process.env.SCRIPT } }\n`,
+    )
+    const invalid = await readProjectConfig({ root, refresh: true })
+    assert.equal(invalid.source, 'config')
+    assert.ok(invalid.diagnostics.some((diagnostic) => diagnostic.code === 'FM100'))
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('rejects invalid schemas and missing default exports', async () => {
+  const root = await createRoot()
+  try {
+    const path = join(root, 'agent-center.config.ts')
+    await writeFile(path, `export default { preview: { command: 'npm' } }\n`)
+    const command = await readProjectConfig({ root, refresh: true })
+    assert.ok(command.diagnostics.some((diagnostic) => diagnostic.code === 'FM105'))
+    await writeFile(path, `export const value = 1\n`)
+    const missing = await readProjectConfig({ root, refresh: true })
+    assert.ok(missing.diagnostics.some((diagnostic) => diagnostic.code === 'FM103'))
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('ignores legacy JSON config files and warns about them', async () => {
+  const root = await createRoot()
+  try {
+    await writeFile(join(root, '.agent-center.json'), '{"preview":{"script":"dev"}}')
+    await writeFile(join(root, '.agent-center.local.json'), '{"preview":{}}')
+    await mkdir(join(root, '.feature-manager'), { recursive: true })
+    await writeFile(
+      join(root, '.feature-manager', 'workspace-settings.json'),
+      '{"agentWorktrees":true}',
+    )
+    const result = await readProjectConfig({ root, refresh: true })
+    assert.equal(result.source, 'default')
+    assert.equal(result.config.preview, undefined)
+    assert.ok(result.warnings.some((warning) => warning.includes('.agent-center.json')))
+    assert.ok(
+      result.warnings.some((warning) =>
+        warning.includes('workspace-settings.json'),
+      ),
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('redacts inline environment values from the API view', async () => {
+  const root = await createRoot()
+  try {
+    await writeFile(
+      join(root, 'agent-center.config.ts'),
+      `export default {\n  preview: { env: { SECRET_VALUE: 'do-not-leak' } },\n}\n`,
+    )
+    const result = await readProjectConfig({ root, refresh: true })
+    const view = toProjectConfigView({
+      result,
+      featuresPath: 'features',
+      featuresExists: false,
+    })
+    assert.deepEqual(view.config.preview.envKeys, ['SECRET_VALUE'])
+    assert.equal(JSON.stringify(view).includes('do-not-leak'), false)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('validates the features path and keeps it inside the project', async () => {
+  const root = await createRoot()
+  try {
+    await writeFile(
+      join(root, 'agent-center.config.ts'),
+      `export default { features: { path: '../outside' } }\n`,
+    )
+    await assert.rejects(
+      () => resolveFeaturesRoot({ root, refresh: true }),
+      /relative folder|inside the project/,
+    )
+    await writeFile(
+      join(root, 'agent-center.config.ts'),
+      `export default { features: { path: '.git/features' } }\n`,
+    )
+    await assert.rejects(
+      () => resolveFeaturesRoot({ root, refresh: true }),
+      /Do not store features under/,
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('refresh clears a cached empty discovery', async () => {
+  const root = await createRoot()
+  try {
+    assert.equal((await readProjectConfig({ root })).source, 'default')
+    await writeFile(
+      join(root, 'agent-center.config.ts'),
+      `export default { features: { path: 'features' } }\n`,
+    )
+    clearProjectConfigCache({ root })
+    assert.equal((await readProjectConfig({ root })).source, 'config')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

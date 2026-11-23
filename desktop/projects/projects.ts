@@ -338,7 +338,13 @@ function createProject(props: ProjectInput) {
   fs.mkdirSync(directory)
   execFileSync('git', ['init', directory], { stdio: 'pipe' })
   fs.writeFileSync(path.join(directory, 'README.md'), `# ${path.basename(directory)}\n`)
-  execFileSync('git', ['-C', directory, 'add', 'README.md'], { stdio: 'pipe' })
+  fs.writeFileSync(
+    path.join(directory, 'agent-center.config.ts'),
+    `// Agent Center project configuration.\nexport default {\n  features: { path: 'features' },\n}\n`,
+  )
+  execFileSync('git', ['-C', directory, 'add', 'README.md', 'agent-center.config.ts'], {
+    stdio: 'pipe',
+  })
   execFileSync('git', ['-C', directory, 'commit', '-m', 'Initial commit'], {
     stdio: 'pipe',
   })

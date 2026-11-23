@@ -4,6 +4,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/ta
 import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { AgentModelsPage } from '../AgentModelsPage/AgentModelsPage'
 import { KeyboardShortcutsSettings } from './KeyboardShortcutsSettings'
+import { ProjectConfigSettings } from './ProjectConfigSettings/ProjectConfigSettings'
 import { ProjectLogoSettings } from './ProjectLogoSettings/ProjectLogoSettings'
 
 export type AgentSettingsTab = 'ai-providers' | 'defaults' | 'shortcuts'
@@ -37,8 +38,8 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
         )}
         <h1 className='text-3xl font-medium'>Project settings</h1>
         <p className='max-w-2xl text-pretty text-sm text-muted-foreground'>
-          Configure the providers, models, defaults, and keyboard shortcuts used by this
-          project.
+          Configure the project file, providers, models, defaults, and keyboard
+          shortcuts used by this project.
         </p>
       </div>
 
@@ -80,6 +81,7 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
           <AgentModelsPage view='ai-providers' />
         </TabsContent>
         <TabsContent value='defaults' className='flex flex-col gap-6'>
+          <ProjectConfigSettings />
           <ProjectLogoSettings />
           <AgentModelsPage view='defaults' />
         </TabsContent>

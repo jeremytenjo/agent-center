@@ -14,6 +14,8 @@ import {
 } from '../../lib/workspaceScope/workspaceScope'
 
 import { registerAgentCenterDiffThemes } from './pierreTheme'
+import { BinaryView, type BinarySide } from './BinaryView'
+import type { ProjectMedia } from '../../lib/projectMedia/projectMedia'
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -48,7 +50,7 @@ import {
   DialogTitle,
 } from '../ui/dialog'
 import { Input } from '../ui/input'
-import { apiGet, apiPost } from '../../utils/api'
+import { apiGet, apiPost, apiUrl } from '../../utils/api'
 import { cn } from '../../lib/utils'
 
 type SourceControlFile = {
@@ -78,7 +80,15 @@ type SourceControlStatus = {
 
 type Feedback = { kind: 'success' | 'error' | 'info'; text: string }
 type Busy = 'status' | 'generate' | 'commit' | 'push' | 'discard' | 'branch' | null
-type OpenDiff = { path: string; diff: string; truncated: boolean; binary: boolean }
+type OpenDiff = {
+  path: string
+  diff: string
+  truncated: boolean
+  binary: boolean
+  media: ProjectMedia | null
+  workingAvailable: boolean
+  headAvailable: boolean
+}
 
 function diffName(path: string): string {
   return path.split('/').pop() ?? path
@@ -92,7 +102,16 @@ const statusTone = (letter: string): string => {
   return 'text-foreground'
 }
 
-function DiffView(props: { diff: string; truncated: boolean; binary: boolean }) {
+function DiffView(props: {
+  path: string
+  diff: string
+  truncated: boolean
+  binary: boolean
+  media: ProjectMedia | null
+  workingAvailable: boolean
+  headAvailable: boolean
+  mediaUrl: (side: BinarySide) => string
+}) {
   const [layout, setLayout] = useState<'unified' | 'split'>('unified')
   const [dark, setDark] = useState(() =>
     document.documentElement.classList.contains('dark'),
@@ -109,9 +128,13 @@ function DiffView(props: { diff: string; truncated: boolean; binary: boolean }) 
   }, [])
   if (props.binary)
     return (
-      <p className='text-sm text-muted-foreground'>
-        Binary file changes cannot be displayed as text.
-      </p>
+      <BinaryView
+        path={props.path}
+        media={props.media}
+        workingAvailable={props.workingAvailable}
+        headAvailable={props.headAvailable}
+        mediaUrl={props.mediaUrl}
+      />
     )
   if (!props.diff)
     return (
@@ -967,9 +990,20 @@ export function SourceControlPanel(props: {
                 className='flex min-h-0 flex-1 flex-col overflow-hidden p-3'
               >
                 <DiffView
+                  path={activeDiff.path}
                   diff={activeDiff.diff}
                   truncated={activeDiff.truncated}
                   binary={activeDiff.binary}
+                  media={activeDiff.media}
+                  workingAvailable={activeDiff.workingAvailable}
+                  headAvailable={activeDiff.headAvailable}
+                  mediaUrl={(side) =>
+                    apiUrl(
+                      sourcePath(
+                        `/media?path=${encodeURIComponent(activeDiff.path)}&side=${side}`,
+                      ),
+                    )
+                  }
                 />
               </div>
             </section>

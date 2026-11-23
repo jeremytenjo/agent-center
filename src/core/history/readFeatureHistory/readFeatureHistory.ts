@@ -3,6 +3,7 @@ import { relative } from 'node:path'
 import { promisify } from 'node:util'
 
 import { resolveFeatureDirectory } from '../../repositories/featureRepository/resolveFeatureDirectory/resolveFeatureDirectory'
+import { resolveFeaturesRoot } from '../../repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 
 const run = promisify(execFile)
 
@@ -25,8 +26,9 @@ export async function readFeatureHistory(props: {
   root: string
   featureId: string
 }): Promise<FeatureHistory> {
+  const { featuresRoot } = await resolveFeaturesRoot({ root: props.root })
   const paths = await resolveFeatureDirectory({
-    featuresRoot: `${props.root}/features`,
+    featuresRoot,
     featureId: props.featureId,
   })
   const featurePath = relative(props.root, paths.featureDirectory)

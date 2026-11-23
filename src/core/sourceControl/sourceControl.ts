@@ -1,7 +1,13 @@
 import { execFile } from 'node:child_process'
+import { readFile, stat } from 'node:fs/promises'
 import { promisify } from 'node:util'
 
+import { resolveProjectFile } from '../repositories/projectFiles/projectFiles'
+import { getProjectMedia, type ProjectMedia } from '../../lib/projectMedia/projectMedia'
+
 const execFileAsync = promisify(execFile)
+
+const maxMediaBytes = 25 * 1024 * 1024
 
 export type SourceControlFile = {
   path: string
@@ -55,6 +61,27 @@ const runGit = async (props: {
     throw new Error(result.stderr.trim() || result.stdout.trim() || 'Git command failed.')
   }
 }
+
+const runGitBuffer = (props: { root: string; args: string[] }): Promise<Buffer> =>
+  new Promise((resolve, reject) => {
+    execFile(
+      'git',
+      props.args,
+      {
+        cwd: props.root,
+        env: process.env,
+        encoding: 'buffer',
+        maxBuffer: maxMediaBytes,
+      },
+      (error, stdout, stderr) => {
+        if (error) {
+          reject(new Error(String(stderr).trim() || error.message))
+          return
+        }
+        resolve(Buffer.from(stdout))
+      },
+    )
+  })
 
 const fileLetter = (status: string, untracked: boolean): string => {
   if (untracked) return 'U'
@@ -171,10 +198,27 @@ export async function getSourceControlStatus(props: {
   }
 }
 
+export type SourceControlDiff = {
+  path: string
+  diff: string
+  truncated: boolean
+  binary: boolean
+  media: ProjectMedia | null
+  workingAvailable: boolean
+  headAvailable: boolean
+}
+
+const fileExists = async (props: { root: string; path: string }): Promise<boolean> => {
+  const resolved = await resolveProjectFile(props).catch(() => null)
+  if (!resolved) return false
+  const info = await stat(resolved.target).catch(() => null)
+  return info?.isFile() === true
+}
+
 export async function readSourceControlDiff(props: {
   root: string
   path: string
-}): Promise<{ path: string; diff: string; truncated: boolean; binary: boolean }> {
+}): Promise<SourceControlDiff> {
   if (!props.path || props.path.includes('\0'))
     throw new Error('Choose a changed file to inspect.')
   const status = await getSourceControlStatus({ root: props.root })
@@ -199,12 +243,63 @@ export async function readSourceControlDiff(props: {
         args: ['diff', '--no-color', '--no-ext-diff', 'HEAD', '--', file.path],
         allowFailure: true,
       })
+  const binary = /^(?:Binary files .* differ|GIT binary patch)$/m.test(diff.stdout)
+  const media = binary ? (getProjectMedia({ path: file.path }).media ?? null) : null
+  const workingAvailable = binary
+    ? await fileExists({ root: props.root, path: file.path })
+    : false
+  const headAvailable =
+    binary && !file.untracked
+      ? (
+          await runGit({
+            root: props.root,
+            args: ['cat-file', '-e', `HEAD:${file.path}`],
+            allowFailure: true,
+          })
+        ).ok
+      : false
   return {
     path: file.path,
     diff: diff.stdout.slice(0, 500_000),
     truncated: diff.stdout.length > 500_000,
-    binary: /^(?:Binary files .* differ|GIT binary patch)$/m.test(diff.stdout),
+    binary,
+    media,
+    workingAvailable,
+    headAvailable,
   }
+}
+
+export async function readSourceControlMedia(props: {
+  root: string
+  path: string
+  side: 'working' | 'head'
+}): Promise<{ content: Buffer; contentType: string }> {
+  const status = await getSourceControlStatus({ root: props.root })
+  const file = status.files.find((candidate) => candidate.path === props.path)
+  if (!file) throw new Error('That file is not in the current working-tree changes.')
+  const media = getProjectMedia({ path: file.path }).media
+  if (!media) throw new Error('That file does not have a previewable media type.')
+  if (props.side === 'head') {
+    if (file.untracked) throw new Error('This file has no previous version.')
+    const content = await runGitBuffer({
+      root: props.root,
+      args: ['show', `HEAD:${file.path}`],
+    }).catch(() => {
+      throw new Error('This file has no previous version.')
+    })
+    return { content, contentType: media.contentType }
+  }
+  const resolved = await resolveProjectFile({
+    root: props.root,
+    path: props.path,
+  }).catch(() => {
+    throw new Error('This file is not available in the working tree.')
+  })
+  const info = await stat(resolved.target).catch(() => null)
+  if (!info?.isFile()) throw new Error('This file is not available in the working tree.')
+  if (info.size > maxMediaBytes)
+    throw new Error('This file is too large to preview (limit 25 MB).')
+  return { content: await readFile(resolved.target), contentType: media.contentType }
 }
 
 export async function commitSourceControl(props: {

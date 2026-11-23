@@ -48,6 +48,7 @@ import {
 } from '../../../core/agents/agentModelSettings/agentModelSettings'
 import { buildFeatureBriefing } from '../../../core/agents/featureBriefing/buildFeatureBriefing'
 import { loadFeatureBundle } from '../../../core/features/loadFeatureBundle/loadFeatureBundle'
+import { resolveFeaturesRoot } from '../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { agentNameFromMessage } from '../../../lib/agentName'
 import { resolveAgentRuntimeRoot } from '../../../core/agents/agentRuntimeRoot/resolveAgentRuntimeRoot'
 import { assertFeatureWritable } from '../../../core/features/assertFeatureWritable/assertFeatureWritable'
@@ -138,9 +139,17 @@ const planFileChanges = async (props: {
   featureId: string
 }): Promise<string[]> => {
   try {
+    const { featuresPath } = await resolveFeaturesRoot({ root: props.root })
     const { stdout } = await execFileAsync(
       'git',
-      ['-C', props.root, 'status', '--porcelain', '--', `features/${props.featureId}`],
+      [
+        '-C',
+        props.root,
+        'status',
+        '--porcelain',
+        '--',
+        `${featuresPath}/${props.featureId}`,
+      ],
       { maxBuffer: 1024 * 1024 },
     )
     return stdout
@@ -221,6 +230,7 @@ const agentSystemInstructions = (props: {
   agentName: string
   agentGoal?: string
   feature: FeatureContext
+  featuresPath: string
   handoff?: string
 }): string =>
   [
@@ -232,7 +242,7 @@ const agentSystemInstructions = (props: {
     'Work only on this feature. Use Feature Manager to inspect its requirements, tasks, and state before feature-specific guidance or implementation. Follow the repository instructions and approval gates.',
     'Load the feature-agent skill at ' +
       (process.env.AGENT_CENTER_HOME ?? '.') +
-      '/.agents/skills/feature-agent/SKILL.md and follow it. Run Feature Manager with "$FM_CLI" (never edit features/** directly). Start from "$FM_CLI decision dossier <feature>". Propose decisions as drafts; never approve or accept them.',
+      `/.agents/skills/feature-agent/SKILL.md and follow it. Run Feature Manager with "$FM_CLI" (never edit ${props.featuresPath}/** directly). Start from "$FM_CLI decision dossier <feature>". Propose decisions as drafts; never approve or accept them.`,
     'When you create or save an image, show it inline in your reply using markdown image syntax: ![short description](path-or-url).',
     props.handoff ?? '',
   ]
@@ -336,9 +346,9 @@ export function createAgentRunner(props: {
       for (const attachment of files) {
         const data = attachment.data
         if (!directory) {
+          const { featuresRoot } = await resolveFeaturesRoot({ root: props.root })
           const parent = join(
-            props.root,
-            'features',
+            featuresRoot,
             args.featureId,
             '.feature-manager',
             'attachments',
@@ -471,7 +481,11 @@ export function createAgentRunner(props: {
     const runtimeRoot = args.runtimeRoot ?? props.root
     const startRevision = await readGitRevision({ root: runtimeRoot })
     const changesBaseline = await readGitChanges({ root: runtimeRoot })
-    const featureDirectory = join(props.root, 'features', args.featureId)
+    const { featuresRoot, featuresPath } = await resolveFeaturesRoot({
+      root: props.root,
+    })
+    const featureDirectory = join(featuresRoot, args.featureId)
+    const featurePath = `${featuresPath}/${args.featureId}`
     const sandboxDirectories = await worktreeSandboxDirectories({
       root: props.root,
       cwd: runtimeRoot,
@@ -504,6 +518,9 @@ export function createAgentRunner(props: {
           FM_QUESTION_DIR: questionDirectory,
           FM_ROOT: props.root,
           FM_FEATURE_ID: args.featureId,
+          FM_FEATURES_PATH: featuresPath,
+          FM_FEATURE_PATH: featurePath,
+          FM_FEATURE_DIR: featureDirectory,
           FM_AGENT_ID: args.agent.id,
           FM_AGENT_SESSION: args.agent.dshSessionId ?? args.agent.id,
           FM_FEATURE_TITLE: feature.title,
@@ -701,7 +718,11 @@ export function createAgentRunner(props: {
   }): Promise<Client> => {
     // The canonical feature directory is outside the agent worktree. Grant it as
     // an additional writable root so plan edits work with the Codex runtime too.
-    const featureDirectory = join(props.root, 'features', args.featureId)
+    const { featuresRoot, featuresPath } = await resolveFeaturesRoot({
+      root: props.root,
+    })
+    const featureDirectory = join(featuresRoot, args.featureId)
+    const featurePath = `${featuresPath}/${args.featureId}`
     const sandboxDirectories = await worktreeSandboxDirectories({
       root: props.root,
       cwd: args.cwd ?? props.root,
@@ -725,6 +746,9 @@ export function createAgentRunner(props: {
           ...args.connection.env,
           FM_ROOT: props.root,
           FM_FEATURE_ID: args.featureId,
+          FM_FEATURES_PATH: featuresPath,
+          FM_FEATURE_PATH: featurePath,
+          FM_FEATURE_DIR: featureDirectory,
           FM_CLI: join(
             process.env.AGENT_CENTER_HOME ??
               join(props.root, 'integrations', 'agent-center'),
@@ -1115,6 +1139,7 @@ export function createAgentRunner(props: {
           agentName: args.agent.name,
           agentGoal: args.agent.goal,
           feature: bundle.feature,
+          featuresPath: (await resolveFeaturesRoot({ root: props.root })).featuresPath,
           handoff,
         })
         const result = await client.call('thread/start', {
@@ -1449,6 +1474,7 @@ export function createAgentRunner(props: {
           agentName: resolved.agent.name,
           agentGoal: resolved.agent.goal,
           feature,
+          featuresPath: (await resolveFeaturesRoot({ root: props.root })).featuresPath,
         })
         const result = await client.call(
           run.threadId ? 'thread/resume' : 'thread/start',

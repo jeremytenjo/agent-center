@@ -1,6 +1,8 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
+import { resolveFeaturesRoot } from '../../repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
+
 const run = promisify(execFile)
 
 export async function readFeaturePlanDiff(props: {
@@ -8,7 +10,8 @@ export async function readFeaturePlanDiff(props: {
   featureId: string
   approvedAt?: string
 }): Promise<{ baseCommit: string | null; diff: string }> {
-  const featurePath = `features/${props.featureId}`
+  const { featuresPath } = await resolveFeaturesRoot({ root: props.root })
+  const featurePath = `${featuresPath}/${props.featureId}`
   const exclude = `:(exclude)${featurePath}/.feature-manager/state.json`
 
   let baseCommit: string | null = null

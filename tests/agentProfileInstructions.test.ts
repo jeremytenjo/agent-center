@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 
 import { buildAgentPrompt } from '../src/core/agents/agentPrompt/buildAgentPrompt'
-import { GENERAL_AGENT_EXCLUSION } from '../src/core/agents/agentProfiles/agentProfiles'
+import { generalAgentExclusion } from '../src/core/agents/agentProfiles/agentProfiles'
 
 const repositoryRoot = join(import.meta.dirname, '..')
 
@@ -12,8 +12,9 @@ test('the general prompt excludes feature work', () => {
   const prompt = buildAgentPrompt({
     typeName: 'Release notes',
     typePrompt: 'Write release notes.',
+    featuresPath: 'features',
   })
-  assert.ok(prompt.includes(GENERAL_AGENT_EXCLUSION))
+  assert.ok(prompt.includes(generalAgentExclusion({ featuresPath: 'features' })))
   assert.match(prompt, /not a Feature Manager agent/)
   assert.match(prompt, /features\/\*\*/)
 })

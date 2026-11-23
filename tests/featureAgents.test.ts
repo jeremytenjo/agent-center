@@ -17,11 +17,10 @@ import {
   readFeatureState,
 } from '../src/core/repositories/stateRepository/stateRepository'
 import { setDefaultAgentEffort } from '../src/core/agents/agentModelSettings/agentModelSettings'
-import { writeWorkspaceSettings } from '../src/core/repositories/workspaceSettings/workspaceSettings'
 import { createAgentRunner } from '../src/server/agents/agentRunner/agentRunner'
 import { featureWorktreePath } from '../src/core/features/featureWorktrees/featureWorktrees'
 
-import { createTempRepository } from './helpers/fixtures'
+import { createTempRepository, writeProjectConfig } from './helpers/fixtures'
 
 const initGitRepository = async (root: string): Promise<void> => {
   const { execFile } = await import('node:child_process')
@@ -380,7 +379,10 @@ test('runs a new feature agent in the shared feature workspace', async () => {
     })
     const agent = created.agents.find((candidate) => candidate.name === 'Isolated agent')
     assert.ok(agent)
-    await writeWorkspaceSettings({ root: fixture.root, agentWorktrees: true })
+    await writeProjectConfig({
+      root: fixture.root,
+      source: `export default { workspaces: { agentWorktrees: true } }\n`,
+    })
     await runner.sendFeature({
       featureId: fixture.featureId,
       agentId: agent.id,

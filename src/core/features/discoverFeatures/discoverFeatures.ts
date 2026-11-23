@@ -5,6 +5,7 @@ import { featureIdSchema } from '../../../schemas/ids'
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
 import { loadFeatureDefinition } from '../../loading/loadFeatureDefinition/loadFeatureDefinition'
 import type { LoaderDiagnostic } from '../../loading/staticModuleLoader/staticModuleLoader'
+import { resolveFeaturesRoot } from '../../repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 
 export type InvalidFeature = {
   featureId: string
@@ -12,14 +13,33 @@ export type InvalidFeature = {
 }
 
 export async function discoverFeatures(props: { root: string }): Promise<{
+  featuresRoot: string
   features: FeatureDefinition[]
   invalid: InvalidFeature[]
   diagnostics: LoaderDiagnostic[]
 }> {
-  const featuresRoot = join(props.root, 'features')
+  let resolved: Awaited<ReturnType<typeof resolveFeaturesRoot>>
+  try {
+    resolved = await resolveFeaturesRoot({ root: props.root })
+  } catch (error) {
+    return {
+      featuresRoot: join(props.root, 'features'),
+      features: [],
+      invalid: [],
+      diagnostics: [
+        {
+          code: 'FM105',
+          message: error instanceof Error ? error.message : String(error),
+          file: join(props.root, 'agent-center.config.ts'),
+        },
+      ],
+    }
+  }
+  const featuresRoot = resolved.featuresRoot
   const featuresInfo = await stat(featuresRoot).catch(() => null)
   if (!featuresInfo?.isDirectory()) {
     return {
+      featuresRoot,
       features: [],
       invalid: [],
       diagnostics: [
@@ -122,6 +142,7 @@ export async function discoverFeatures(props: { root: string }): Promise<{
     .sort((left, right) => left.id.localeCompare(right.id))
 
   return {
+    featuresRoot,
     features,
     invalid,
     diagnostics: [

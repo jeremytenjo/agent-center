@@ -14,6 +14,7 @@ import {
   listSourceControlBranches,
   pushSourceControl,
   readSourceControlDiff,
+  readSourceControlMedia,
   switchSourceControlBranch,
 } from '../src/core/sourceControl/sourceControl'
 
@@ -73,15 +74,79 @@ test('reports binary and truncated diffs without presenting them as complete tex
     await exec('git', ['config', 'user.name', 'Test user'], { cwd: fixture.root })
     await exec('git', ['add', '-A'], { cwd: fixture.root })
     await exec('git', ['commit', '-m', 'initialize'], { cwd: fixture.root })
+    const originalImage = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01,
+    ])
+    const changedImage = Buffer.from([...originalImage, 0x02])
+    await writeFile(join(fixture.root, 'image.png'), originalImage)
+    await exec('git', ['add', 'image.png'], { cwd: fixture.root })
+    await exec('git', ['commit', '-m', 'add image'], { cwd: fixture.root })
+    await writeFile(join(fixture.root, 'image.png'), changedImage)
+    await writeFile(join(fixture.root, 'untracked-image.png'), changedImage)
     await writeFile(join(fixture.root, 'binary.dat'), Buffer.from([0, 1, 2, 3]))
     await writeFile(join(fixture.root, 'large.txt'), 'long line of text\n'.repeat(40000))
     const binary = await readSourceControlDiff({ root: fixture.root, path: 'binary.dat' })
     const large = await readSourceControlDiff({ root: fixture.root, path: 'large.txt' })
     assert.equal(binary.binary, true)
     assert.equal(binary.truncated, false)
+    assert.equal(binary.media, null)
     assert.equal(large.binary, false)
     assert.equal(large.truncated, true)
+    assert.equal(large.media, null)
     assert.equal(large.diff.length, 500000)
+
+    const image = await readSourceControlDiff({
+      root: fixture.root,
+      path: 'image.png',
+    })
+    assert.equal(image.binary, true)
+    assert.deepEqual(image.media, { kind: 'image', contentType: 'image/png' })
+    assert.equal(image.workingAvailable, true)
+    assert.equal(image.headAvailable, true)
+    const workingImage = await readSourceControlMedia({
+      root: fixture.root,
+      path: 'image.png',
+      side: 'working',
+    })
+    assert.equal(workingImage.contentType, 'image/png')
+    assert.deepEqual(workingImage.content, changedImage)
+    const headImage = await readSourceControlMedia({
+      root: fixture.root,
+      path: 'image.png',
+      side: 'head',
+    })
+    assert.deepEqual(headImage.content, originalImage)
+
+    const addedImage = await readSourceControlDiff({
+      root: fixture.root,
+      path: 'untracked-image.png',
+    })
+    assert.equal(addedImage.workingAvailable, true)
+    assert.equal(addedImage.headAvailable, false)
+    await assert.rejects(
+      readSourceControlMedia({
+        root: fixture.root,
+        path: 'untracked-image.png',
+        side: 'head',
+      }),
+      /previous version/,
+    )
+    await assert.rejects(
+      readSourceControlMedia({
+        root: fixture.root,
+        path: 'binary.dat',
+        side: 'working',
+      }),
+      /previewable media type/,
+    )
+    await assert.rejects(
+      readSourceControlMedia({
+        root: fixture.root,
+        path: '../image.png',
+        side: 'working',
+      }),
+      /not in the current working-tree changes/,
+    )
   } finally {
     await fixture.cleanup()
   }

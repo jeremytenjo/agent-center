@@ -1,11 +1,14 @@
 import { mkdir, readFile, readdir, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, sep } from 'node:path'
 
+import { resolveFeaturesRoot } from '../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
+
 // Feature definitions and execution state belong to Feature Manager. A general
-// agent run must leave features/** exactly as it found it, including features
-// the app created after the last commit. The guard therefore compares the tree
-// against a snapshot taken before the turn instead of the repository baseline,
-// so unshipped features are never mistaken for the run's own writes.
+// agent run must leave the configured features tree exactly as it found it,
+// including features the app created after the last commit. The guard therefore
+// compares the tree against a snapshot taken before the turn instead of the
+// repository baseline, so unshipped features are never mistaken for the run's
+// own writes.
 const relativePath = (props: { root: string; absolute: string }): string =>
   relative(props.root, props.absolute).split(sep).join('/')
 
@@ -54,7 +57,8 @@ export async function snapshotFeatureTree(props: {
   root: string
 }): Promise<FeatureTreeSnapshot> {
   const snapshot: FeatureTreeSnapshot = { files: new Map(), directories: new Set() }
-  await walk({ root: props.root, directory: join(props.root, 'features'), snapshot })
+  const resolved = await resolveFeaturesRoot({ root: props.root })
+  await walk({ root: resolved.root, directory: resolved.featuresRoot, snapshot })
   return snapshot
 }
 

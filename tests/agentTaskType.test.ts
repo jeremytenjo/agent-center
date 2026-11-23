@@ -4,7 +4,7 @@ import test from 'node:test'
 import {
   resolveAgentInstructionProfile,
   TASK_AGENT_BASE,
-  TASK_AGENT_BOUNDARY,
+  taskAgentBoundary,
 } from '../src/core/agents/agentProfiles/agentProfiles'
 import {
   builtInTaskAgentType,
@@ -29,7 +29,7 @@ test('the built-in Task type is startable without a feature and owns the task pr
       .sort()
     assert.deepEqual(ids, ['feature-manager', 'task'])
     assert.match(TASK_AGENT_BASE, /one scoped task/)
-    assert.match(TASK_AGENT_BOUNDARY, /features\/\*\*/)
+    assert.match(taskAgentBoundary({ featuresPath: 'features' }), /features\/\*\*/)
   } finally {
     await fixture.cleanup()
   }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import useSWR from 'swr'
-import { ChevronRightIcon, FileIcon, FolderIcon } from 'lucide-react'
+import { ChevronRightIcon } from 'lucide-react'
 import { Button } from '../ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible'
 import { apiGet } from '../../utils/api'
@@ -58,7 +58,8 @@ function TreeEntry(props: { entry: Entry }) {
           )
         }}
       >
-        <FileIcon /> <span className='truncate'>{props.entry.name}</span>
+        <span aria-hidden='true' className='size-3.5 shrink-0' />
+        <span className='truncate'>{props.entry.name}</span>
       </Button>
     )
   return (
@@ -70,7 +71,6 @@ function TreeEntry(props: { entry: Entry }) {
           className='group w-full justify-start rounded-none font-normal'
         >
           <ChevronRightIcon className={open ? 'rotate-90' : ''} />
-          <FolderIcon />
           <span className='truncate'>{props.entry.name}</span>
         </Button>
       </CollapsibleTrigger>

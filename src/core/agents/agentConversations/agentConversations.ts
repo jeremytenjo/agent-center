@@ -16,7 +16,7 @@ import {
 import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
 import { resolveAgentTypeModelDefault } from '../agentModelSettings/agentModelSettings'
 import { readAgentTypes } from '../agentTypes/agentTypes'
-import { readWorkspaceSettings } from '../../repositories/workspaceSettings/workspaceSettings'
+import { readProjectConfig } from '../../repositories/projectConfig/projectConfig'
 
 import type { z } from 'zod'
 
@@ -259,6 +259,13 @@ export async function createAgentConversation(props: {
     })
   }
   const now = new Date().toISOString()
+  const projectConfig = await readProjectConfig({ root: props.root })
+  if (projectConfig.diagnostics.length > 0)
+    throw new FeatureManagerError({
+      code: ERROR_CODES.validationFailed,
+      message: projectConfig.diagnostics[0]!.message,
+      details: { diagnostics: projectConfig.diagnostics },
+    })
   // Settings-level defaults override the type definition, so a built-in type
   // can still be pointed at a different model or effort without editing it.
   const resolved = await resolveAgentTypeModelDefault({
@@ -276,7 +283,7 @@ export async function createAgentConversation(props: {
     systemPrompt: type.systemPrompt,
     modelId: input.modelId ?? resolved.modelId,
     effort: input.effort ?? resolved.effort,
-    agentWorktree: (await readWorkspaceSettings({ root: props.root })).agentWorktrees,
+    agentWorktree: projectConfig.config.workspaces?.agentWorktrees ?? false,
     ...(input.title ? { title: input.title } : {}),
     messages: [],
     createdAt: now,

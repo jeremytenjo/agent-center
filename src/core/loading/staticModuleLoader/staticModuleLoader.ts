@@ -29,6 +29,7 @@ const DEFINE_FUNCTIONS = new Set([
   'defineEvaluation',
   'defineProductionEvaluation',
   'defineDecision',
+  'defineAgentCenterConfig',
 ])
 
 const RESOLVE_EXTENSIONS = ['', '.ts', '.tsx', '/index.ts', '/index.tsx']
@@ -46,20 +47,24 @@ type ModuleState = {
 /**
  * A restricted static evaluator for declarative TypeScript definitions.
  *
- * It never compiles or executes feature code. It walks the TypeScript AST and
+ * It never compiles or executes project code. It walks the TypeScript AST and
  * accepts only literals, arrays, objects, local constants, local imports, and
- * the identity helpers exported by Feature Manager. Anything with side effects
+ * the identity helpers exported by Agent Center. Anything with side effects
  * produces a diagnostic instead.
  */
 export class StaticModuleLoader {
   private readonly allowedRoot: string
+  private readonly label: string
+  private readonly labelTitle: string
   private readonly modules = new Map<string, ModuleState>()
   private readonly sourceFiles = new Map<string, ts.SourceFile>()
   private readonly diagnostics: LoaderDiagnostic[] = []
   private readonly evaluationStack = new Set<string>()
 
-  constructor(props: { allowedRoot: string }) {
+  constructor(props: { allowedRoot: string; label?: string }) {
     this.allowedRoot = props.allowedRoot
+    this.label = props.label ?? 'feature definition'
+    this.labelTitle = `${this.label.charAt(0).toUpperCase()}${this.label.slice(1)}`
   }
 
   async loadEntry(props: { entryPath: string }): Promise<{
@@ -70,7 +75,7 @@ export class StaticModuleLoader {
     if (!entryPath) {
       this.addDiagnostic({
         code: 'FM102',
-        message: `Could not read feature entry file at ${props.entryPath}.`,
+        message: `Could not read ${this.label} entry file at ${props.entryPath}.`,
         file: props.entryPath,
       })
       return { exports: {}, diagnostics: this.diagnostics }
@@ -86,7 +91,7 @@ export class StaticModuleLoader {
       if (existing.status === 'loading') {
         this.addDiagnostic({
           code: 'FM102',
-          message: `Circular feature definition import detected at ${props.path}.`,
+          message: `Circular ${this.label} import detected at ${props.path}.`,
           file: props.path,
         })
       }
@@ -157,7 +162,7 @@ export class StaticModuleLoader {
           this.addDiagnostic({
             code: 'FM100',
             message:
-              'Only named const/let declarations with an initializer can be used in a feature definition.',
+              `Only named const/let declarations with an initializer can be used in a ${this.label}.`,
             file: props.file,
             line: this.lineOf({ sourceFile: props.sourceFile, node: declaration }),
           })
@@ -204,7 +209,7 @@ export class StaticModuleLoader {
         this.addDiagnostic({
           code: 'FM100',
           message:
-            'Feature definitions must be declarative. Executable functions, classes, and enums are not supported.',
+            `${this.labelTitle}s must be declarative. Executable functions, classes, and enums are not supported.`,
           file: props.file,
           line: this.lineOf({ sourceFile: props.sourceFile, node: statement }),
         })
@@ -216,7 +221,7 @@ export class StaticModuleLoader {
       this.addDiagnostic({
         code: 'FM100',
         message:
-          'Top-level expressions are not allowed in feature definitions; export declarative data instead.',
+          `Top-level expressions are not allowed in ${this.label}s; export declarative data instead.`,
         file: props.file,
         line: this.lineOf({ sourceFile: props.sourceFile, node: statement }),
       })
@@ -263,7 +268,7 @@ export class StaticModuleLoader {
         if (binding.imported === '*' || !DEFINE_FUNCTIONS.has(binding.imported)) {
           this.addDiagnostic({
             code: 'FM101',
-            message: `Only the Feature Manager definition helpers may be imported from ${specifier}.`,
+            message: `Only the Agent Center definition helpers may be imported from ${specifier}.`,
             file: props.file,
             line: this.lineOf({ sourceFile: props.sourceFile, node: props.declaration }),
           })
@@ -276,7 +281,7 @@ export class StaticModuleLoader {
       if (!specifier.startsWith('./') && !specifier.startsWith('../')) {
         this.addDiagnostic({
           code: 'FM101',
-          message: `Runtime import "${specifier}" is not allowed in a feature definition. Use a relative import or import types only.`,
+          message: `Runtime import "${specifier}" is not allowed in a ${this.label}. Use a relative import or import types only.`,
           file: props.file,
           line: this.lineOf({ sourceFile: props.sourceFile, node: props.declaration }),
         })
@@ -290,7 +295,7 @@ export class StaticModuleLoader {
       if (binding.imported === '*') {
         props.state.imports.set(binding.local, {
           kind: 'unsupported',
-          reason: 'Namespace imports are not supported in feature definitions.',
+          reason: `Namespace imports are not supported in ${this.label}s.`,
         })
         continue
       }
@@ -466,7 +471,7 @@ export class StaticModuleLoader {
           if (!Array.isArray(spread)) {
             this.addDiagnostic({
               code: 'FM100',
-              message: 'Only arrays can be spread inside a feature definition array.',
+              message: `Only arrays can be spread inside a ${this.label} array.`,
               file: props.file,
               line: this.lineOf({ sourceFile: props.sourceFile, node: element }),
             })
@@ -492,7 +497,7 @@ export class StaticModuleLoader {
             this.addDiagnostic({
               code: 'FM100',
               message:
-                'Computed property names are not supported in feature definitions.',
+                `Computed property names are not supported in ${this.label}s.`,
               file: props.file,
               line: this.lineOf({ sourceFile: props.sourceFile, node: property.name }),
             })
@@ -513,7 +518,7 @@ export class StaticModuleLoader {
           if (!spread || typeof spread !== 'object' || Array.isArray(spread)) {
             this.addDiagnostic({
               code: 'FM100',
-              message: 'Only objects can be spread inside a feature definition object.',
+              message: `Only objects can be spread inside a ${this.label} object.`,
               file: props.file,
               line: this.lineOf({ sourceFile: props.sourceFile, node: property }),
             })
@@ -525,7 +530,7 @@ export class StaticModuleLoader {
         this.addDiagnostic({
           code: 'FM100',
           message:
-            'Methods, getters, and setters are not supported in feature definitions.',
+            `Methods, getters, and setters are not supported in ${this.label}s.`,
           file: props.file,
           line: this.lineOf({ sourceFile: props.sourceFile, node: property }),
         })
@@ -546,7 +551,7 @@ export class StaticModuleLoader {
       if (node.operator === ts.SyntaxKind.ExclamationToken) return !operand
       this.addDiagnostic({
         code: 'FM100',
-        message: 'Unsupported unary expression in feature definition.',
+        message: `Unsupported unary expression in ${this.label}.`,
         file: props.file,
         line: this.lineOf({ sourceFile: props.sourceFile, node }),
       })
@@ -564,7 +569,7 @@ export class StaticModuleLoader {
       this.addDiagnostic({
         code: 'FM100',
         message:
-          'Only numeric or string concatenation is supported in feature definitions.',
+          `Only numeric or string concatenation is supported in ${this.label}s.`,
         file: props.file,
         line: this.lineOf({ sourceFile: props.sourceFile, node }),
       })
@@ -579,7 +584,7 @@ export class StaticModuleLoader {
         this.addDiagnostic({
           code: 'FM100',
           message:
-            'Only defineFeature, defineTask, defineRubric, defineEvaluation, defineProductionEvaluation, and defineDecision calls are supported.',
+            'Only defineFeature, defineTask, defineRubric, defineEvaluation, defineProductionEvaluation, defineDecision, and defineAgentCenterConfig calls are supported.',
           file: props.file,
           line: this.lineOf({ sourceFile: props.sourceFile, node }),
         })
@@ -599,7 +604,7 @@ export class StaticModuleLoader {
 
     this.addDiagnostic({
       code: 'FM100',
-      message: `Unsupported expression in feature definition: ${ts.SyntaxKind[node.kind]}. Only declarative data is allowed.`,
+      message: `Unsupported expression in ${this.label}: ${ts.SyntaxKind[node.kind]}. Only declarative data is allowed.`,
       file: props.file,
       line: this.lineOf({ sourceFile: props.sourceFile, node }),
     })
@@ -641,7 +646,7 @@ export class StaticModuleLoader {
     if (!binding) {
       this.addDiagnostic({
         code: 'FM103',
-        message: `Unknown identifier "${props.name}" in feature definition.`,
+        message: `Unknown identifier "${props.name}" in ${this.label}.`,
         file: props.file,
       })
       return undefined
@@ -663,7 +668,7 @@ export class StaticModuleLoader {
     if (!modulePath) {
       this.addDiagnostic({
         code: 'FM102',
-        message: `Could not resolve imported feature definition module ${binding.path}.`,
+        message: `Could not resolve imported ${this.label} module ${binding.path}.`,
         file: props.file,
       })
       return undefined
@@ -693,7 +698,7 @@ export class StaticModuleLoader {
       if (relativePath.startsWith('..') || isAbsolute(relativePath)) {
         this.addDiagnostic({
           code: 'FM102',
-          message: `Feature definition imports must stay inside ${this.allowedRoot}.`,
+          message: `${this.labelTitle} imports must stay inside ${this.allowedRoot}.`,
           file: path,
         })
         return null

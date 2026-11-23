@@ -49,7 +49,7 @@ export async function listFeatures(props: {
             {
               code: 'FM105',
               message: error instanceof Error ? error.message : String(error),
-              file: `${props.root}/features/${feature.id}`,
+              file: `${discovery.featuresRoot}/${feature.id}`,
             },
           ],
         })

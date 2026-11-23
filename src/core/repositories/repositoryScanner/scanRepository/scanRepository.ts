@@ -2,6 +2,7 @@ import { readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 import { FeatureManagerError, ERROR_CODES } from '../../../errors/FeatureManagerError'
+import { resolveFeaturesRoot } from '../../featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { extractImports } from '../extractImports/extractImports'
 
 export type ScannedImport = {
@@ -267,14 +268,19 @@ export async function scanRepositoryDirectories(props: {
   directories?: string[]
 }): Promise<{ directories: string[] }> {
   const root = await realpath(props.root)
-  const directories = props.directories ?? [
+  const defaults = new Set([
     'app',
     'app-components',
     'components',
     'data',
     'integrations',
     'features',
-  ]
+  ])
+  if (!props.directories) {
+    const configured = await resolveFeaturesRoot({ root: props.root }).catch(() => null)
+    if (configured) defaults.add(configured.featuresPath)
+  }
+  const directories = props.directories ?? [...defaults]
   const found: string[] = []
   for (const directory of directories) {
     const resolved = await resolveRepositoryPath({ root, path: directory }).catch(

@@ -1,9 +1,10 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { promisify } from 'node:util'
 
 import { resolveFeatureDirectory } from '../../repositories/featureRepository/resolveFeatureDirectory/resolveFeatureDirectory'
+import { resolveFeaturesRoot } from '../../repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { listProjectWorkspaces } from '../../repositories/listProjectWorkspaces/listProjectWorkspaces'
 import { ERROR_CODES, FeatureManagerError } from '../../errors/FeatureManagerError'
 
@@ -14,8 +15,9 @@ const run = async (props: { root: string; args: string[] }) =>
   ).stdout.trim()
 
 export async function inspectFeatureRemoval(props: { root: string; featureId: string }) {
+  const { featuresRoot } = await resolveFeaturesRoot({ root: props.root })
   await resolveFeatureDirectory({
-    featuresRoot: join(props.root, 'features'),
+    featuresRoot,
     featureId: props.featureId,
   })
   const isGit = await run({

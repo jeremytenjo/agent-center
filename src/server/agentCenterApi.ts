@@ -16,9 +16,11 @@ import {
 } from '../core/repositories/projectFiles/projectFiles'
 import { getProjectMedia } from '../lib/projectMedia/projectMedia'
 import {
-  readWorkspaceSettings,
-  writeWorkspaceSettings,
-} from '../core/repositories/workspaceSettings/workspaceSettings'
+  clearProjectConfigCache,
+  readProjectConfig,
+  toProjectConfigView,
+} from '../core/repositories/projectConfig/projectConfig'
+import { resolveFeaturesRoot } from '../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import {
   readKeyboardShortcuts,
   writeKeyboardShortcuts,
@@ -33,7 +35,7 @@ import {
 import { createReadStream, watch, type FSWatcher } from 'node:fs'
 import { readdir, readFile, realpath, stat } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { basename, extname, isAbsolute, join, relative, sep } from 'node:path'
+import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 import type { Connect, Plugin } from 'vite'
 import { z } from 'zod'
@@ -91,6 +93,7 @@ import {
   listSourceControlBranches,
   pushSourceControl,
   readSourceControlDiff,
+  readSourceControlMedia,
   switchSourceControlBranch,
 } from '../core/sourceControl/sourceControl'
 import { generateSourceControlMessage } from '../core/sourceControl/generateCommitMessage'
@@ -408,6 +411,7 @@ const renameFeatureBodySchema = z
 
 function planningPrompt(props: {
   featureId: string
+  featurePath: string
   title: string
   description?: string
   brief?: string
@@ -417,9 +421,7 @@ function planningPrompt(props: {
     props.description ? `\nOne-line description: ${props.description}` : '',
     props.brief ? `\nBrief from the human:\n${props.brief}` : '',
     '',
-    'The feature is new and exists only at `$FM_ROOT/features/' +
-      props.featureId +
-      '/` — it is not in your git worktree. Read that directory for the plan and edit it there.',
+    `The feature is new and exists only at \`${props.featurePath}/\` — it is not in your git worktree. Read that directory for the plan and edit it there.`,
     'Follow the feature-agent, feature-planner and feature-updater skills in ' +
       (process.env.AGENT_CENTER_HOME ?? '.') +
       '/.agents/skills/ to write the full plan: discovery, requirements, acceptance criteria, screens, flows, tasks with file scope, rubric, evaluations, and decision drafts.',
@@ -534,6 +536,33 @@ async function handleSourceControl(props: {
       throw new FeatureManagerError({
         code: ERROR_CODES.invalidArguments,
         message: error instanceof Error ? error.message : 'Could not read the diff.',
+      })
+    }
+    return
+  }
+  if (action === 'media' && request.method === 'GET') {
+    const side = url.searchParams.get('side') === 'head' ? 'head' : 'working'
+    try {
+      const media = await readSourceControlMedia({
+        root,
+        path: url.searchParams.get('path') ?? '',
+        side,
+      })
+      response.statusCode = 200
+      response.setHeader('Content-Type', media.contentType)
+      response.setHeader('Content-Length', media.content.length)
+      response.setHeader('X-Content-Type-Options', 'nosniff')
+      response.setHeader('Cache-Control', 'no-store')
+      if (media.contentType === 'image/svg+xml')
+        response.setHeader(
+          'Content-Security-Policy',
+          "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        )
+      response.end(media.content)
+    } catch (error) {
+      throw new FeatureManagerError({
+        code: ERROR_CODES.invalidArguments,
+        message: error instanceof Error ? error.message : 'Could not read the file.',
       })
     }
     return
@@ -3005,38 +3034,42 @@ export function agentCenterApiPlugin(props: {
           return
         }
 
-        if (url.pathname === '/api/workspace/settings' && request.method === 'GET') {
-          sendJson({
-            response,
-            status: 200,
-            body: await readWorkspaceSettings({ root: props.root }),
+        if (url.pathname === '/api/project/config' && request.method === 'GET') {
+          const root = await projectRoot()
+          const refresh = url.searchParams.get('refresh') === '1'
+          if (refresh) clearProjectConfigCache({ root })
+          const result = await readProjectConfig({
+            root,
+            ...(refresh ? { refresh: true } : {}),
           })
-          return
-        }
-        if (url.pathname === '/api/workspace/settings' && request.method === 'POST') {
-          const parsed = z
-            .object({
-              agentWorktrees: z.boolean().optional(),
-              featureBranches: z.boolean().optional(),
+          let featuresPath = 'features'
+          let featuresExists = false
+          const diagnostics = [...result.diagnostics]
+          try {
+            const resolved = await resolveFeaturesRoot({
+              root,
+              ...(refresh ? { refresh: true } : {}),
             })
-            .strict()
-            .safeParse(await readBody({ request }))
-          if (!parsed.success)
-            throw new FeatureManagerError({
-              code: ERROR_CODES.invalidArguments,
-              message: 'Choose how features and agents use branches.',
-            })
+            featuresPath = resolved.featuresPath
+            const info = await stat(resolved.featuresRoot).catch(() => null)
+            featuresExists = Boolean(info?.isDirectory())
+          } catch (error) {
+            if (isFeatureManagerError(error))
+              diagnostics.push({
+                code: error.code,
+                message: error.message,
+                file: result.file ?? 'agent-center.config.ts',
+              })
+            else throw error
+          }
           sendJson({
             response,
             status: 200,
-            body: await writeWorkspaceSettings({
-              root: props.root,
-              ...(parsed.data.agentWorktrees !== undefined
-                ? { agentWorktrees: parsed.data.agentWorktrees }
-                : {}),
-              ...(parsed.data.featureBranches !== undefined
-                ? { featureBranches: parsed.data.featureBranches }
-                : {}),
+            body: toProjectConfigView({
+              result,
+              featuresPath,
+              featuresExists,
+              diagnostics,
             }),
           })
           return
@@ -3465,6 +3498,9 @@ export function agentCenterApiPlugin(props: {
                 model: model.id,
                 message: planningPrompt({
                   featureId: created.featureId,
+                  featurePath: relative(props.root, created.featureDirectory)
+                    .split(sep)
+                    .join('/'),
                   title: created.feature.title,
                   ...(parsed.data.description
                     ? { description: parsed.data.description }
@@ -3683,9 +3719,9 @@ export function agentCenterApiPlugin(props: {
               code: ERROR_CODES.invalidArguments,
               message: 'Missing attachment name.',
             })
+          const { featuresRoot } = await resolveFeaturesRoot({ root: props.root })
           const parent = join(
-            props.root,
-            'features',
+            featuresRoot,
             featureId,
             '.feature-manager',
             'attachments',
@@ -3757,7 +3793,7 @@ export function agentCenterApiPlugin(props: {
           return
         }
         const agentSourceControl = url.pathname.match(
-          /^\/api\/features\/([a-z0-9-]+)\/chat-agents\/(agent-[a-z0-9-]+)\/source-control\/(status|diff|generate-message|commit|push|branches|branch|discard)$/,
+          /^\/api\/features\/([a-z0-9-]+)\/chat-agents\/(agent-[a-z0-9-]+)\/source-control\/(status|diff|media|generate-message|commit|push|branches|branch|discard)$/,
         )
         if (agentSourceControl) {
           const [, sourceFeatureId, sourceAgentId, sourceAction] = agentSourceControl
@@ -3790,7 +3826,7 @@ export function agentCenterApiPlugin(props: {
           return
         }
         const globalSourceControl = url.pathname.match(
-          /^\/api\/source-control\/(status|diff|generate-message|commit|push|branches|branch|discard)$/,
+          /^\/api\/source-control\/(status|diff|media|generate-message|commit|push|branches|branch|discard)$/,
         )
         if (globalSourceControl) {
           await handleSourceControl({
@@ -4465,7 +4501,7 @@ export function agentCenterApiPlugin(props: {
 
   return {
     name: 'feature-manager-api',
-    configureServer(server) {
+    async configureServer(server) {
       const setAgentCenterUrl = (): void => {
         const address = server.httpServer?.address()
         const port =
@@ -4477,9 +4513,25 @@ export function agentCenterApiPlugin(props: {
       setAgentCenterUrl()
       server.httpServer?.once('listening', setAgentCenterUrl)
       attach(server.middlewares)
-      server.watcher.add(join(props.root, 'features'))
+      const resolved = await resolveFeaturesRoot({ root: props.root }).catch(() => null)
+      const featuresRoot = resolved?.featuresRoot
+      const config = await readProjectConfig({ root: props.root }).catch(() => null)
+      const configPath = config?.file
+        ? resolve(props.root, config.file)
+        : undefined
+      if (featuresRoot) server.watcher.add(featuresRoot)
+      if (configPath) server.watcher.add(configPath)
       const onChange = (path: string): void => {
-        if (path.includes('/features/') || path.includes('\\features\\'))
+        const normalized = resolve(path)
+        if (configPath && normalized === configPath) {
+          clearProjectConfigCache({ root: props.root })
+          scheduleBroadcast(path)
+          return
+        }
+        if (
+          featuresRoot &&
+          (normalized === featuresRoot || normalized.startsWith(`${featuresRoot}${sep}`))
+        )
           scheduleBroadcast(path)
       }
       server.watcher.on('all', (_event, path) => onChange(path))
@@ -4491,15 +4543,17 @@ export function agentCenterApiPlugin(props: {
         conversationRunner.close()
       })
     },
-    configurePreviewServer(server) {
+    async configurePreviewServer(server) {
       attach(server.middlewares)
-      watcher = watch(
-        join(props.root, 'features'),
-        { recursive: true },
-        (_event, filename) => {
-          if (filename) scheduleBroadcast(filename)
-        },
-      )
+      const resolved = await resolveFeaturesRoot({ root: props.root }).catch(() => null)
+      if (resolved)
+        watcher = watch(
+          resolved.featuresRoot,
+          { recursive: true },
+          (_event, filename) => {
+            if (filename) scheduleBroadcast(filename)
+          },
+        )
       server.httpServer?.on('close', () => {
         closeWatcher()
         previews.close()

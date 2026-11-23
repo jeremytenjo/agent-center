@@ -4,6 +4,7 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { readFile, realpath } from 'node:fs/promises'
 import { parseEnv } from 'node:util'
 
+import { readProjectConfig } from '../../../core/repositories/projectConfig/projectConfig'
 import { preparePreviewInspector } from '../../inspector/preparePreviewInspector/preparePreviewInspector'
 
 type Preview = {
@@ -64,18 +65,10 @@ export function createAgentPreviews() {
             server.close(() => resolve(address.port))
           })
         }))
-      const config: { preview?: { command?: string; args?: string[] } } = await readFile(
-        join(props.root, '.agent-center.json'),
-        'utf8',
-      )
-        .then(
-          (value) =>
-            JSON.parse(value) as { preview?: { command?: string; args?: string[] } },
-        )
-        .catch((error: NodeJS.ErrnoException) => {
-          if (error.code === 'ENOENT') return {}
-          throw error
-        })
+      const projectConfig = await readProjectConfig({ root: props.root })
+      if (projectConfig.diagnostics.length > 0)
+        throw new Error(projectConfig.diagnostics[0]!.message)
+      const previewConfig = projectConfig.config.preview
       const manifest: { scripts?: Record<string, string> } = await readFile(
         join(props.root, 'package.json'),
         'utf8',
@@ -85,62 +78,41 @@ export function createAgentPreviews() {
           if (error.code === 'ENOENT') return {}
           throw error
         })
-      const script = manifest.scripts?.web
+      const packageScript = manifest.scripts?.web
         ? 'web'
         : manifest.scripts?.dev
           ? 'dev'
           : undefined
-      const previewConfig = config.preview
-      if (
-        previewConfig &&
-        (typeof previewConfig.command !== 'string' ||
-          !Array.isArray(previewConfig.args) ||
-          !previewConfig.args.every((arg) => typeof arg === 'string'))
-      )
-        throw new Error('Set preview.command and preview.args in .agent-center.json.')
-      if (!previewConfig && !script)
+      const script = previewConfig?.script ?? packageScript
+      if (previewConfig?.command) {
+        if (!previewConfig.args)
+          throw new Error('Set preview.command and preview.args together.')
+      } else if (script) {
+        if (!manifest.scripts?.[script])
+          throw new Error(
+            `Add the ${script} script to package.json or set preview.command in agent-center.config.ts.`,
+          )
+      } else
         throw new Error(
-          'Configure .agent-center.json or add a web or dev script to package.json.',
+          'Configure preview in agent-center.config.ts or add a web or dev script to package.json.',
         )
       const command = previewConfig?.command ?? 'npm'
-      const args = previewConfig
+      const args = previewConfig?.command
         ? previewConfig.args!.map((arg) => arg.replaceAll('{port}', String(port)))
         : ['run', script!, '--', '--port', String(port)]
-      const localConfig: { preview?: { env?: unknown; envFile?: unknown } } =
-        await readFile(
-          join(props.projectRoot ?? props.root, '.agent-center.local.json'),
-          'utf8',
-        )
-          .then(
-            (value) =>
-              JSON.parse(value) as { preview?: { env?: unknown; envFile?: unknown } },
-          )
-          .catch((error: NodeJS.ErrnoException) => {
-            if (error.code === 'ENOENT') return {}
-            throw error
-          })
-      const environment = localConfig.preview?.env
-      if (
-        environment !== undefined &&
-        (!environment ||
-          typeof environment !== 'object' ||
-          Array.isArray(environment) ||
-          !Object.values(environment).every((value) => typeof value === 'string'))
-      )
-        throw new Error(
-          'Set preview.env to an object of string values in .agent-center.local.json.',
-        )
+      const environment = previewConfig?.env
       let fileEnvironment: NodeJS.Dict<string> = {}
-      if (localConfig.preview?.envFile !== undefined) {
-        if (
-          typeof localConfig.preview.envFile !== 'string' ||
-          isAbsolute(localConfig.preview.envFile)
-        )
+      if (previewConfig?.envFile !== undefined) {
+        if (isAbsolute(previewConfig.envFile))
           throw new Error('Set preview.envFile to a relative path inside the project.')
         const projectDirectory = await realpath(props.projectRoot ?? props.root)
         const environmentFile = await realpath(
-          resolve(projectDirectory, localConfig.preview.envFile),
-        )
+          resolve(projectDirectory, previewConfig.envFile),
+        ).catch(() => {
+          throw new Error(
+            `The preview environment file was not found: ${previewConfig.envFile}.`,
+          )
+        })
         const relativeFile = relative(projectDirectory, environmentFile)
         if (
           !relativeFile ||
@@ -155,7 +127,7 @@ export function createAgentPreviews() {
         root: props.root,
         agentCenterUrl: process.env.AGENT_CENTER_URL ?? '',
         script,
-        custom: Boolean(previewConfig),
+        custom: Boolean(previewConfig?.command),
         settingsRoot: props.projectRoot ?? props.root,
       })
       if (inspector.warning) console.warn(`[agent-center] ${inspector.warning}`)

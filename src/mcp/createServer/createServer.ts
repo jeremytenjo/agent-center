@@ -13,7 +13,6 @@ export async function createFeatureManagerServer(props: {
 }): Promise<{
   server: McpServer
   root: string
-  featuresRoot: string
 }> {
   const repository = await resolveRepositoryRoot({
     cwd: props.cwd ?? process.cwd(),
@@ -52,5 +51,5 @@ export async function createFeatureManagerServer(props: {
     ...(worktreeRoot ? { worktreeRoot } : {}),
   })
 
-  return { server, root: repository.root, featuresRoot: repository.featuresRoot }
+  return { server, root: repository.root }
 }

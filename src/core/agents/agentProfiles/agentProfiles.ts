@@ -24,11 +24,13 @@ export function resolveAgentInstructionProfile(props: {
  * The read-only exclusion every general agent conversation starts with. Feature
  * workflows do not apply here, and the runner refuses feature writes.
  */
-export const GENERAL_AGENT_EXCLUSION = [
-  'You are not a Feature Manager agent. Do not plan, implement, verify, or archive a feature.',
-  'Do not use the feature-agent, feature-planner, feature-implementation, feature-review, or feature-archive skills.',
-  'Do not create, edit, or delete anything under features/**. That directory belongs to Feature Manager.',
-].join('\n')
+export function generalAgentExclusion(props: { featuresPath: string }): string {
+  return [
+    'You are not a Feature Manager agent. Do not plan, implement, verify, or archive a feature.',
+    'Do not use the feature-agent, feature-planner, feature-implementation, feature-review, or feature-archive skills.',
+    `Do not create, edit, or delete anything under ${props.featuresPath}/**. That directory belongs to Feature Manager.`,
+  ].join('\n')
+}
 
 /** Task profile instructions: finish one scoped thing and report it. */
 export const TASK_AGENT_BASE = [
@@ -37,7 +39,9 @@ export const TASK_AGENT_BASE = [
   'Report what you changed, what you ran, and anything you could not verify. Never claim a check passed unless it did.',
 ].join('\n')
 
-export const TASK_AGENT_BOUNDARY = [
-  'You are not a Feature Manager agent: no plans, no approvals, no rubrics, and no feature lifecycle.',
-  'Do not create, edit, or delete anything under features/**. That directory belongs to Feature Manager.',
-].join('\n')
+export function taskAgentBoundary(props: { featuresPath: string }): string {
+  return [
+    'You are not a Feature Manager agent: no plans, no approvals, no rubrics, and no feature lifecycle.',
+    `Do not create, edit, or delete anything under ${props.featuresPath}/**. That directory belongs to Feature Manager.`,
+  ].join('\n')
+}

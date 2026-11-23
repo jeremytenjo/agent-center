@@ -1,9 +1,9 @@
 import { rm } from 'node:fs/promises'
-import { join } from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
 import { resolveFeatureDirectory } from '../../repositories/featureRepository/resolveFeatureDirectory/resolveFeatureDirectory'
+import { resolveFeaturesRoot } from '../../repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { inspectFeatureRemoval } from '../inspectFeatureRemoval/inspectFeatureRemoval'
 import { ERROR_CODES, FeatureManagerError } from '../../errors/FeatureManagerError'
 
@@ -14,8 +14,9 @@ export async function removeFeature(props: {
   featureId: string
   expectedRevision?: string
 }): Promise<{ removedFeatureId: string; featureDirectory: string }> {
+  const { featuresRoot } = await resolveFeaturesRoot({ root: props.root })
   const resolved = await resolveFeatureDirectory({
-    featuresRoot: join(props.root, 'features'),
+    featuresRoot,
     featureId: props.featureId,
   })
   const inspection = await inspectFeatureRemoval({

@@ -5,6 +5,7 @@ import type {
   ProductionEvaluationDefinitionInput,
   RubricInput,
 } from './evaluation.schema'
+import type { ProjectConfigInput } from './projectConfig.schema'
 import type { TaskDefinitionInput } from './task.schema'
 
 /**
@@ -37,5 +38,11 @@ export function defineProductionEvaluation(
 }
 
 export function defineDecision(props: DecisionInput): DecisionInput {
+  return props
+}
+
+export function defineAgentCenterConfig(
+  props: ProjectConfigInput,
+): ProjectConfigInput {
   return props
 }

@@ -10,9 +10,7 @@ async function isDirectory(path: string): Promise<boolean> {
 
 async function findRepositoryRoot(props: { cwd: string }): Promise<string | null> {
   let current = resolve(props.cwd)
-  const visited: string[] = []
   for (let depth = 0; depth < 12; depth += 1) {
-    visited.push(current)
     if (await isDirectory(join(current, 'features'))) return current
     if (await isDirectory(join(current, 'integrations', 'agent-center'))) return current
     const parent = dirname(current)
@@ -25,7 +23,7 @@ async function findRepositoryRoot(props: { cwd: string }): Promise<string | null
 export async function resolveRepositoryRoot(props: {
   root?: string
   cwd?: string
-}): Promise<{ root: string; featuresRoot: string }> {
+}): Promise<{ root: string }> {
   const configured = props.root ?? process.env.FM_ROOT
   const candidate = configured
     ? resolve(props.cwd ?? process.cwd(), configured)
@@ -35,7 +33,7 @@ export async function resolveRepositoryRoot(props: {
     throw new FeatureManagerError({
       code: ERROR_CODES.repositoryBoundary,
       message:
-        'Could not find a repository root. Run from the repository or pass --root <path>. The root must contain a features/ directory.',
+        'Could not find a repository root. Run from the repository or pass --root <path>. The root must contain a features/ directory or an integrations/agent-center directory.',
       details: { cwd: props.cwd ?? process.cwd() },
     })
   }
@@ -49,5 +47,5 @@ export async function resolveRepositoryRoot(props: {
     })
   }
 
-  return { root, featuresRoot: join(root, 'features') }
+  return { root }
 }
