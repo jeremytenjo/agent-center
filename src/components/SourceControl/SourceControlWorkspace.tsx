@@ -51,25 +51,24 @@ function WorkspaceTab(props: IDockviewPanelHeaderProps) {
 
 const components = { panel: WorkspacePanel }
 
+type PanelPosition = {
+  referencePanel: string
+  direction: 'within' | 'left' | 'right' | 'above' | 'below'
+}
+
 function addWorkspacePanel(props: {
   api: DockviewApi
   panel: SourceControlWorkspacePanel
   activeId: string
-  referencePanel?: string
-}): void {
-  const reference =
-    props.referencePanel && props.api.getPanel(props.referencePanel)
-      ? props.referencePanel
-      : undefined
-  props.api.addPanel({
+  position?: PanelPosition
+}) {
+  return props.api.addPanel({
     id: props.panel.id,
     component: 'panel',
     title: props.panel.title,
     renderer: 'always',
     inactive: props.panel.id !== props.activeId,
-    ...(reference
-      ? { position: { referencePanel: reference, direction: 'within' as const } }
-      : {}),
+    ...(props.position ? { position: props.position } : {}),
   })
 }
 
@@ -84,6 +83,7 @@ export function SourceControlWorkspace(props: {
   const ready = useRef(false)
   const disposables = useRef<{ dispose: () => void }[]>([])
   const effectGeneration = useRef(0)
+  const lastPreviewId = useRef<string | null>(null)
   const panelsRef = useRef(props.panels)
   panelsRef.current = props.panels
   const activeRef = useRef(props.activeId)
@@ -96,6 +96,23 @@ export function SourceControlWorkspace(props: {
   const panelMap = Object.fromEntries(props.panels.map((panel) => [panel.id, panel]))
   const panelIds = props.panels.map((panel) => panel.id).join('\u0000')
 
+  const placementFor = (
+    api: DockviewApi,
+    panel: SourceControlWorkspacePanel,
+  ): PanelPosition | undefined => {
+    if (panel.id === changesPanelId) return undefined
+    const activePanel = api.activeGroup?.activePanel
+    if (activePanel && activePanel.id !== changesPanelId)
+      return { referencePanel: activePanel.id, direction: 'within' }
+    const lastPreview = lastPreviewId.current
+      ? api.getPanel(lastPreviewId.current)
+      : undefined
+    if (lastPreview) return { referencePanel: lastPreview.id, direction: 'within' }
+    const preview = api.panels.find((candidate) => candidate.id !== changesPanelId)
+    if (preview) return { referencePanel: preview.id, direction: 'within' }
+    return { referencePanel: changesPanelId, direction: 'right' }
+  }
+
   const onReady = (event: DockviewReadyEvent): void => {
     dock.current = event.api
     const changes = panelsRef.current.find((panel) => panel.id === changesPanelId)
@@ -107,23 +124,26 @@ export function SourceControlWorkspace(props: {
       })
     panelsRef.current
       .filter((panel) => panel.id !== changesPanelId)
-      .forEach((panel) =>
-        addWorkspacePanel({
+      .forEach((panel) => {
+        const added = addWorkspacePanel({
           api: event.api,
           panel,
           activeId: activeRef.current,
-          ...(changes ? { referencePanel: changes.id } : {}),
-        }),
-      )
+          position: placementFor(event.api, panel),
+        })
+        lastPreviewId.current = added.id
+      })
     ready.current = true
     disposables.current.forEach((disposable) => disposable.dispose())
     disposables.current = [
       event.api.onDidActivePanelChange((active) => {
         if (!active.panel || active.panel.id === activeRef.current) return
+        if (active.panel.id !== changesPanelId) lastPreviewId.current = active.panel.id
         onActiveChangeRef.current(active.panel.id)
       }),
       event.api.onDidRemovePanel((panel) => {
         if (panel.id === changesPanelId) return
+        if (panel.id === lastPreviewId.current) lastPreviewId.current = null
         onCloseRef.current(panel.id)
       }),
     ]
@@ -136,17 +156,17 @@ export function SourceControlWorkspace(props: {
     if (!api || !ready.current) return
     const ids = new Set(panelsRef.current.map((panel) => panel.id))
     api.panels.filter((panel) => !ids.has(panel.id)).forEach((panel) => panel.api.close())
-    const reference = api.activeGroup?.activePanel?.id ?? changesPanelId
     panelsRef.current
       .filter((panel) => !api.getPanel(panel.id))
-      .forEach((panel) =>
-        addWorkspacePanel({
+      .forEach((panel) => {
+        const added = addWorkspacePanel({
           api,
           panel,
           activeId: activeRef.current,
-          referencePanel: reference,
-        }),
-      )
+          position: placementFor(api, panel),
+        })
+        if (added.id !== changesPanelId) lastPreviewId.current = added.id
+      })
   }, [panelIds])
 
   useEffect(() => {
