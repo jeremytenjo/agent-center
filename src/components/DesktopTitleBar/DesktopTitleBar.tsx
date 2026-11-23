@@ -56,7 +56,7 @@ function BreadcrumbMenu(props: {
           tabIndex={0}
           aria-current={props.current ? 'page' : undefined}
           className={cn(
-            'rounded-sm hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-[state=open]:text-foreground',
+            'inline-flex max-w-full items-center rounded-sm hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-[state=open]:text-foreground',
             props.current && 'text-foreground',
           )}
           onPointerEnter={(event) => {
@@ -87,7 +87,7 @@ function BreadcrumbMenu(props: {
             navigate()
           }}
         >
-          <span className='inline-flex min-w-0 items-center gap-1.5'>
+          <span className='inline-flex min-w-0 items-center gap-1.5 leading-4'>
             {props.leading}
             <span className='truncate'>{props.label}</span>
           </span>
