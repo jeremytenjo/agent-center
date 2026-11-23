@@ -1,0 +1,2 @@
+BEFORE true
+PASS: unsaved editor survives workspace switch; project panel selection remains

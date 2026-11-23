@@ -22,7 +22,12 @@ import {
   persistExistingSessionCookies,
   watchSessionCookies,
 } from './sessionPersistence/sessionPersistence'
-import { readProjects, registerProject, createProject } from './projects/projects'
+import {
+  readProjects,
+  registerProject,
+  createProject,
+  setProjectLogoPattern,
+} from './projects/projects'
 import { prepareProjectSettings } from './projects/projectSettings'
 import {
   readWindowPreferences,
@@ -608,6 +613,11 @@ if (hasSingleInstanceLock)
     ipcMain.handle('project:list', (event) => {
       if (event.sender !== window.webContents) throw new Error('Invalid sender')
       return readProjects(projectFiles())
+    })
+    ipcMain.handle('project:set-logo-pattern', (event, pattern: unknown) => {
+      if (event.sender !== window.webContents || !project || typeof pattern !== 'string')
+        throw new Error('Invalid project logo pattern.')
+      return setProjectLogoPattern({ ...projectFiles(), directory: project, pattern })
     })
     ipcMain.handle('project:home', async (event) => {
       if (event.sender !== window.webContents) throw new Error('Invalid sender')

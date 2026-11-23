@@ -82,6 +82,18 @@ export async function readProjectFile(props: { root: string; path: string }) {
     await handle.close()
   }
 }
+export async function openProjectMedia(props: { root: string; path: string }) {
+  const { target } = await resolveProjectFile(props)
+  const handle = await open(target, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
+  try {
+    const info = await handle.stat()
+    if (!info.isFile()) fail({ message: 'Only regular files can be previewed.' })
+    return { handle, size: info.size }
+  } catch (error) {
+    await handle.close()
+    throw error
+  }
+}
 export async function saveProjectFile(props: {
   root: string
   path: string

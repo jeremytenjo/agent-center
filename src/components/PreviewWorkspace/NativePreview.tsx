@@ -25,8 +25,15 @@ declare global {
           | { scope: 'workspace' | 'sections' | 'terminal'; workspaceId: string },
       ) => Promise<void>
       listProjects: () => Promise<{
-        projects: { name: string; path: string; available: boolean; favicon?: string }[]
+        projects: {
+          name: string
+          path: string
+          available: boolean
+          favicon?: string
+          logoPattern?: string
+        }[]
       }>
+      setProjectLogoPattern: (pattern: string) => Promise<{ pattern: string }>
       openProject: (path: string) => Promise<void>
       createProject: () => Promise<unknown>
       showProjects: () => Promise<void>

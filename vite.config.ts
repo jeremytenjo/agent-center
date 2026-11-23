@@ -1,5 +1,6 @@
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { readFile } from 'node:fs/promises'
 
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -18,9 +19,19 @@ export default defineConfig(async ({ mode }) => {
     integrationDirectory,
     ...(process.env.FM_ROOT ? { configured: process.env.FM_ROOT } : {}),
   })
-  const env = loadEnv(mode, process.cwd(), '')
+  const env = loadEnv(mode, repositoryRoot, '')
+  let dependencies: Record<string, unknown> | undefined
+  try {
+    const manifest = JSON.parse(
+      await readFile(resolve(repositoryRoot, 'package.json'), 'utf8'),
+    )
+    dependencies = { ...manifest.devDependencies, ...manifest.dependencies }
+  } catch {
+    // Projects without a package manifest retain the configured default.
+  }
   const mainAppUrl = resolveMainAppUrl({
     configured: env.VITE_APP_URL ?? process.env.VITE_APP_URL,
+    dependencies,
   }).url
   const workspaceRoots = createWorkspaceRoots({ root: repositoryRoot })
   return {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -163,6 +163,66 @@ test('the workspace boundary rejects a path outside the checkout', async () => {
         const traversal = await getJson(`${base}/api/project/file?path=../secret.txt`)
         assert.equal(traversal.status, 400)
         assert.match(traversal.body.error.message, /Invalid project path/)
+      },
+    })
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('media previews respect workspace boundaries and support byte ranges', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'agent-center-media-'))
+  const root = join(directory, 'project')
+  const worktree = join(directory, 'feature')
+  try {
+    git(['init', '-b', 'main', root])
+    await writeFile(join(root, 'clip.mp4'), 'main-video')
+    await writeFile(join(root, 'image.png'), Buffer.from([137, 80, 78, 71]))
+    commit(root, 'initial')
+    git(['-C', root, 'worktree', 'add', '-b', 'feature/media', worktree])
+    await writeFile(join(worktree, 'clip.mp4'), 'feature-video')
+    await symlink(join(directory, 'secret.png'), join(root, 'link.png'))
+    await writeFile(join(directory, 'secret.png'), 'secret')
+    await withServer({
+      root,
+      run: async (base) => {
+        const listed = await getJson(`${base}/api/project/workspaces`)
+        const linked = listed.body.workspaces.find((workspace: any) => !workspace.main)
+        const image = await fetch(`${base}/api/project/media?path=image.png`)
+        assert.equal(image.status, 200)
+        assert.equal(image.headers.get('content-type'), 'image/png')
+        assert.deepEqual(
+          Buffer.from(await image.arrayBuffer()),
+          Buffer.from([137, 80, 78, 71]),
+        )
+        const video = await fetch(
+          `${base}/api/project/media?path=clip.mp4&workspace=${linked.id}`,
+          { headers: { Range: 'bytes=0-6' } },
+        )
+        assert.equal(video.status, 206)
+        assert.equal(video.headers.get('content-range'), 'bytes 0-6/13')
+        assert.equal(await video.text(), 'feature')
+        assert.equal(
+          (
+            await fetch(`${base}/api/project/media?path=clip.mp4`, {
+              headers: { Range: 'bytes=100-' },
+            })
+          ).status,
+          416,
+        )
+        assert.equal(
+          (await fetch(`${base}/api/project/media?path=../secret.png`)).status,
+          400,
+        )
+        assert.equal((await fetch(`${base}/api/project/media?path=link.png`)).status, 400)
+        assert.equal(
+          (await fetch(`${base}/api/project/media?path=secret.txt`)).status,
+          404,
+        )
+        assert.equal(
+          (await fetch(`${base}/api/project/media?path=file.constructor`)).status,
+          404,
+        )
       },
     })
   } finally {

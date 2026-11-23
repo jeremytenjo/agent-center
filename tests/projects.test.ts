@@ -14,6 +14,7 @@ import {
   createProject,
   readProjects,
   registerProject,
+  setProjectLogoPattern,
 } from '../desktop/projects/projects'
 
 test('creates, registers and reloads a project without overwriting an existing folder', () => {
@@ -80,7 +81,89 @@ test('reads the configured project favicon and ignores paths outside the project
       JSON.stringify({ expo: { web: { favicon: '../outside.png' } } }),
     )
     writeFileSync(join(root, 'outside.png'), 'private')
-    assert.equal(readProjects({ file, legacyFile }).projects[0]?.favicon, undefined)
+    assert.equal(
+      readProjects({ file, legacyFile }).projects[0]?.favicon,
+      'data:image/png;base64,iVBORw==',
+    )
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('project logo patterns support globs and regular expressions without leaving the project', () => {
+  const root = mkdtempSync(join(tmpdir(), 'agent-center-logo-pattern-'))
+  const project = join(root, 'project')
+  const file = join(root, 'projects.json')
+  const legacyFile = join(root, 'legacy.json')
+  mkdirSync(join(project, '.git'), { recursive: true })
+  mkdirSync(join(project, 'assets', 'brand'), { recursive: true })
+  try {
+    writeFileSync(join(project, 'assets', 'brand', 'favicon.png'), 'favicon')
+    writeFileSync(join(project, 'assets', 'brand', 'logo.svg'), '<svg/>')
+    registerProject({ file, legacyFile, directory: project })
+    assert.equal(
+      readProjects({ file, legacyFile }).projects[0]?.favicon,
+      `data:image/png;base64,${Buffer.from('favicon').toString('base64')}`,
+    )
+    setProjectLogoPattern({
+      file,
+      legacyFile,
+      directory: project,
+      pattern: 'assets/**/logo.*',
+    })
+    assert.equal(
+      readProjects({ file, legacyFile }).projects[0]?.favicon,
+      `data:image/svg+xml;base64,${Buffer.from('<svg/>').toString('base64')}`,
+    )
+    registerProject({ file, legacyFile, directory: project })
+    assert.equal(
+      readProjects({ file, legacyFile }).projects[0]?.logoPattern,
+      'assets/**/logo.*',
+    )
+    setProjectLogoPattern({
+      file,
+      legacyFile,
+      directory: project,
+      pattern: 'regex:^assets/.*/favicon\\.png$',
+    })
+    assert.equal(
+      readProjects({ file, legacyFile }).projects[0]?.favicon,
+      `data:image/png;base64,${Buffer.from('favicon').toString('base64')}`,
+    )
+    assert.throws(
+      () =>
+        setProjectLogoPattern({
+          file,
+          legacyFile,
+          directory: project,
+          pattern: '**/missing.png',
+        }),
+      /No readable project image matches/,
+    )
+    assert.equal(
+      readProjects({ file, legacyFile }).projects[0]?.logoPattern,
+      'regex:^assets/.*/favicon\\.png$',
+    )
+    assert.throws(
+      () =>
+        setProjectLogoPattern({
+          file,
+          legacyFile,
+          directory: project,
+          pattern: '../outside.png',
+        }),
+      /project-relative/,
+    )
+    assert.throws(
+      () =>
+        setProjectLogoPattern({
+          file,
+          legacyFile,
+          directory: project,
+          pattern: 'regex:[',
+        }),
+      /valid regular expression/,
+    )
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

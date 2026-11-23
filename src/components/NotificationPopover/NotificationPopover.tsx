@@ -15,6 +15,7 @@ import { Button } from '../ui/button'
 import { Skeleton } from '../ui/skeleton'
 import { cn } from '../../lib/utils'
 import { apiGet, apiPost } from '../../utils/api'
+import { formatNotificationBody } from './utils/formatNotificationBody/formatNotificationBody'
 
 export type NotificationScopeView =
   | { kind: 'global' }
@@ -308,8 +309,8 @@ export function NotificationPopover(props: {
                       />
                     </span>
                     {notification.body ? (
-                      <span className='line-clamp-2 text-[11px] text-muted-foreground text-pretty'>
-                        {notification.body}
+                      <span className='whitespace-pre-wrap break-words text-[11px] text-muted-foreground'>
+                        {formatNotificationBody({ body: notification.body }).body}
                       </span>
                     ) : null}
                     <span className='flex items-center gap-1.5 text-[10px] text-muted-foreground'>

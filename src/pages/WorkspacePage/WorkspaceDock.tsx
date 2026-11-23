@@ -24,7 +24,10 @@ import { FileIcon, LoaderIcon, PinIcon, PlayIcon, PlusIcon, XIcon } from 'lucide
 
 import { NativePreview } from '../../components/PreviewWorkspace/NativePreview'
 import { FileEdit } from '../../components/FileEdit/FileEdit'
+import { FileBreadcrumbs } from '../../components/FileEdit/FileBreadcrumbs'
 import { Button } from '../../components/ui/button'
+import { apiUrl } from '../../utils/api'
+import { getProjectMedia } from '../../lib/projectMedia/projectMedia'
 import { getNpmScriptRunsSnapshot, subscribeNpmScriptRuns } from '../../lib/npmScriptRuns'
 import { restartWorkspaceDevServer } from '../../lib/workspaceServers'
 import { MAIN_WORKSPACE_ID } from '../../lib/workspaceScope/workspaceScope'
@@ -337,6 +340,63 @@ function closePanel(props: { panel: IDockviewPanel; workspaceId?: string }): voi
   props.panel.api.close()
 }
 function FilePanel(props: IDockviewPanelProps<FileParams>) {
+  const workspaceId = useContext(WorkspaceIdentityContext)
+  const { media } = getProjectMedia({ path: props.params.path })
+  const [failed, setFailed] = useState(false)
+  useEffect(() => setFailed(false), [props.params.path, workspaceId])
+  if (media) {
+    const source = apiUrl(
+      `/api/project/media?path=${encodeURIComponent(props.params.path)}&workspace=${encodeURIComponent(workspaceId)}`,
+    )
+    const filename = props.params.path.split('/').pop() ?? props.params.path
+    return (
+      <div className='flex size-full min-h-0 flex-col'>
+        <div className='border-b border-border px-3 py-2'>
+          <FileBreadcrumbs path={props.params.path} />
+        </div>
+        {failed ? (
+          <p role='alert' className='p-4 text-sm text-destructive'>
+            Could not preview this file.
+          </p>
+        ) : media.kind === 'pdf' ? (
+          <iframe
+            title={filename}
+            src={source}
+            className='min-h-0 w-full flex-1 border-0'
+          />
+        ) : (
+          <div className='flex min-h-0 flex-1 items-center justify-center overflow-auto p-4'>
+            {media.kind === 'image' ? (
+              <img
+                src={source}
+                alt={filename}
+                onError={() => setFailed(true)}
+                className='max-h-full max-w-full object-contain'
+              />
+            ) : media.kind === 'video' ? (
+              <video
+                src={source}
+                controls
+                preload='metadata'
+                onError={() => setFailed(true)}
+                className='max-h-full max-w-full'
+                aria-label={filename}
+              />
+            ) : (
+              <audio
+                src={source}
+                controls
+                preload='metadata'
+                onError={() => setFailed(true)}
+                className='w-full max-w-xl'
+                aria-label={filename}
+              />
+            )}
+          </div>
+        )}
+      </div>
+    )
+  }
   return (
     <FileEdit
       path={props.params.path}

@@ -1,30 +1,113 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { execFileSync } from 'node:child_process'
-type Project = { name: string; path: string }
+import { execFileSync, spawnSync } from 'node:child_process'
+type Project = { name: string; path: string; logoPattern?: string }
 type Files = { file: string; legacyFile: string }
 type ProjectInput = Files & { directory: string }
 
-function readFavicon(props: { directory: string }) {
-  let configured
+const defaultLogoPattern = '**/**/favicon.*'
+
+function validateLogoPattern(props: { pattern: string }): { pattern: string } {
+  const pattern = props.pattern.trim() || defaultLogoPattern
+  if (pattern.length > 256 || pattern.includes('\0'))
+    throw new Error('Use a pattern of at most 256 characters.')
+  if (pattern.startsWith('regex:')) {
+    try {
+      new RegExp(pattern.slice(6), 'i')
+    } catch {
+      throw new Error('Enter a valid regular expression after regex:.')
+    }
+  } else if (
+    path.isAbsolute(pattern) ||
+    pattern.includes('\\') ||
+    pattern
+      .split('/')
+      .some((part) => part === '..' || part === '.git' || part === '.feature-manager')
+  ) {
+    throw new Error('Use a project-relative pattern without parent folders.')
+  }
+  return { pattern }
+}
+
+function findLogoCandidates(props: { directory: string; pattern: string }): {
+  paths: string[]
+} {
+  const paths: string[] = []
+  let inspected = 0
+  const visit = (directory: string, prefix: string, depth: number): void => {
+    if (depth > 12 || inspected >= 20000) return
+    let entries: fs.Dirent[]
+    try {
+      entries = fs
+        .readdirSync(directory, { withFileTypes: true })
+        .sort((a, b) => a.name.localeCompare(b.name))
+    } catch {
+      return
+    }
+    entries.forEach((entry) => {
+      if (inspected++ >= 20000 || entry.isSymbolicLink()) return
+      if (entry.isDirectory()) {
+        if (!['.git', '.feature-manager', 'node_modules'].includes(entry.name))
+          visit(path.join(directory, entry.name), `${prefix}${entry.name}/`, depth + 1)
+      } else if (entry.isFile() && /\.(png|ico|jpe?g|webp|svg)$/i.test(entry.name))
+        paths.push(`${prefix}${entry.name}`)
+    })
+  }
+  visit(props.directory, '', 0)
+  if (props.pattern.startsWith('regex:')) {
+    const result = spawnSync(
+      process.execPath,
+      [
+        '-e',
+        `const fs=require('node:fs');const x=JSON.parse(fs.readFileSync(0,'utf8'));const r=new RegExp(x.pattern,'i');process.stdout.write(JSON.stringify(x.paths.filter(p=>r.test(p))));`,
+      ],
+      {
+        input: JSON.stringify({ pattern: props.pattern.slice(6), paths }),
+        encoding: 'utf8',
+        timeout: 1500,
+        maxBuffer: 8 * 1024 * 1024,
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+      },
+    )
+    try {
+      return { paths: result.status === 0 ? JSON.parse(result.stdout) : [] }
+    } catch {
+      return { paths: [] }
+    }
+  }
+  let expression = '^'
+  const parts = props.pattern.split('/')
+  parts.forEach((part, index) => {
+    if (part === '**') expression += index < parts.length - 1 ? '(?:[^/]+/)*' : '.*'
+    else {
+      expression += part
+        .split('')
+        .map((character) =>
+          character === '*'
+            ? '[^/]*'
+            : character === '?'
+              ? '[^/]'
+              : character.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+        )
+        .join('')
+      if (index < parts.length - 1) expression += '/'
+    }
+  })
+  const matcher = new RegExp(`${expression}$`, 'i')
+  return { paths: paths.filter((candidate) => matcher.test(candidate)) }
+}
+
+function readFavicon(props: { directory: string; logoPattern?: string }) {
+  let pattern = defaultLogoPattern
   try {
-    configured = JSON.parse(
-      fs.readFileSync(path.join(props.directory, 'app.json'), 'utf8'),
-    ).expo?.web?.favicon
-  } catch {}
-  const candidates = [
-    configured,
-    'public/favicon.ico',
-    'public/favicon.png',
-    'public/favicon.svg',
-    'app/favicon.ico',
-    'app/favicon.png',
-    'src/app/favicon.ico',
-    'favicon.ico',
-    'favicon.png',
-    'favicon.svg',
-    'assets/images/favicon.png',
-  ].filter((value) => typeof value === 'string')
+    pattern = validateLogoPattern({
+      pattern:
+        typeof props.logoPattern === 'string' ? props.logoPattern : defaultLogoPattern,
+    }).pattern
+  } catch {
+    /* Invalid saved settings use the default. */
+  }
+  const candidates = findLogoCandidates({ directory: props.directory, pattern }).paths
   const types: Record<string, string> = {
     '.png': 'image/png',
     '.ico': 'image/x-icon',
@@ -78,7 +161,7 @@ function readProjects(props: Files) {
     projects: projects.map((item) => ({
       ...item,
       available: fs.existsSync(path.join(item.path, '.git')),
-      ...readFavicon({ directory: item.path }),
+      ...readFavicon({ directory: item.path, logoPattern: item.logoPattern }),
     })),
   }
 }
@@ -86,12 +169,56 @@ function registerProject(props: ProjectInput) {
   const directory = fs.realpathSync(props.directory)
   if (!fs.existsSync(path.join(directory, '.git')))
     throw new Error('Choose a Git repository.')
-  const projects = readProjects({ file: props.file, legacyFile: props.legacyFile })
-    .projects.filter((item) => item.path !== directory)
-    .map((item) => ({ name: item.name, path: item.path }))
-  projects.unshift({ path: directory, name: path.basename(directory) })
+  const existing = readProjects({
+    file: props.file,
+    legacyFile: props.legacyFile,
+  }).projects
+  const logoPattern = existing.find((item) => item.path === directory)?.logoPattern
+  const projects = existing
+    .filter((item) => item.path !== directory)
+    .map((item) => ({
+      name: item.name,
+      path: item.path,
+      ...(item.logoPattern ? { logoPattern: item.logoPattern } : {}),
+    }))
+  projects.unshift({
+    path: directory,
+    name: path.basename(directory),
+    ...(logoPattern ? { logoPattern } : {}),
+  })
   fs.writeFileSync(props.file, JSON.stringify({ projects }, null, 2))
   return { project: projects[0] }
+}
+function setProjectLogoPattern(props: ProjectInput & { pattern: string }) {
+  const pattern = validateLogoPattern({ pattern: props.pattern }).pattern
+  const directory = fs.realpathSync(props.directory)
+  const projects = readProjects({
+    file: props.file,
+    legacyFile: props.legacyFile,
+  }).projects
+  if (!projects.some((item) => item.path === directory))
+    throw new Error('The project is not registered.')
+  if (!readFavicon({ directory, logoPattern: pattern }).favicon)
+    throw new Error('No readable project image matches this pattern.')
+  fs.writeFileSync(
+    props.file,
+    JSON.stringify(
+      {
+        projects: projects.map((item) => ({
+          name: item.name,
+          path: item.path,
+          ...(item.path === directory
+            ? { logoPattern: pattern }
+            : item.logoPattern
+              ? { logoPattern: item.logoPattern }
+              : {}),
+        })),
+      },
+      null,
+      2,
+    ),
+  )
+  return { pattern }
 }
 function createProject(props: ProjectInput) {
   const directory = path.resolve(props.directory)
@@ -111,4 +238,4 @@ function createProject(props: ProjectInput) {
   })
   return registerProject({ ...props, directory })
 }
-export { readProjects, registerProject, createProject }
+export { readProjects, registerProject, createProject, setProjectLogoPattern }

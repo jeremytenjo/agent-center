@@ -10,8 +10,10 @@ import { createWorkspaceRoots, type WorkspaceRoots } from './workspaces/workspac
 import { searchProjectFiles } from '../core/repositories/searchProjectFiles/searchProjectFiles'
 import {
   listProjectFiles,
+  openProjectMedia,
   readProjectFile,
 } from '../core/repositories/projectFiles/projectFiles'
+import { getProjectMedia } from '../lib/projectMedia/projectMedia'
 import {
   readWorkspaceSettings,
   writeWorkspaceSettings,
@@ -3052,6 +3054,71 @@ export function agentCenterApiPlugin(props: {
               path: url.searchParams.get('path') ?? '',
             }),
           })
+          return
+        }
+        if (url.pathname === '/api/project/media' && request.method === 'GET') {
+          const path = url.searchParams.get('path') ?? ''
+          const { media } = getProjectMedia({ path })
+          if (!media) {
+            sendJson({
+              response,
+              status: 404,
+              body: { error: { message: 'Unsupported media type.' } },
+            })
+            return
+          }
+          const { handle, size } = await openProjectMedia({
+            root: await projectRoot(),
+            path,
+          })
+          let start = 0
+          let end = size - 1
+          const rangeHeader = request.headers.range
+          if (rangeHeader) {
+            const range = rangeHeader.match(/^bytes=(\d*)-(\d*)$/)
+            if (range && (range[1] || range[2]) && size > 0) {
+              if (range[1]) {
+                start = Number(range[1])
+                if (range[2]) end = Math.min(Number(range[2]), end)
+              } else {
+                start = Math.max(0, size - Number(range[2]))
+              }
+            } else {
+              start = size
+            }
+            if (
+              !Number.isSafeInteger(start) ||
+              !Number.isSafeInteger(end) ||
+              start > end ||
+              start >= size
+            ) {
+              await handle.close()
+              response.statusCode = 416
+              response.setHeader('Content-Range', `bytes */${size}`)
+              response.end()
+              return
+            }
+            response.statusCode = 206
+            response.setHeader('Content-Range', `bytes ${start}-${end}/${size}`)
+          }
+          response.setHeader('Content-Type', media.contentType)
+          response.setHeader('X-Content-Type-Options', 'nosniff')
+          response.setHeader('Cache-Control', 'no-store')
+          response.setHeader('Accept-Ranges', 'bytes')
+          response.setHeader('Content-Length', Math.max(0, end - start + 1))
+          if (media.contentType === 'image/svg+xml')
+            response.setHeader(
+              'Content-Security-Policy',
+              "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+            )
+          if (size === 0) {
+            await handle.close()
+            response.end()
+            return
+          }
+          const stream = handle.createReadStream({ start, end })
+          stream.on('error', () => response.destroy())
+          stream.pipe(response)
           return
         }
         if (url.pathname === '/api/project/file' && request.method === 'GET') {

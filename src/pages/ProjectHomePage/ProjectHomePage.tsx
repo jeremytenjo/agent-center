@@ -22,7 +22,6 @@ export function ProjectHomePage(props: {
         onHome={props.onWorkspace}
         onNewFeature={() => setCreateOpen(true)}
         onSettings={props.onSettings}
-        onWorkspace={props.onWorkspace}
       />
       <main className='flex w-full flex-col gap-7 px-6 py-10'>
         <FeaturesListPage

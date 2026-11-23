@@ -4,6 +4,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/ta
 import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { AgentModelsPage } from '../AgentModelsPage/AgentModelsPage'
 import { KeyboardShortcutsSettings } from './KeyboardShortcutsSettings'
+import { ProjectLogoSettings } from './ProjectLogoSettings/ProjectLogoSettings'
 
 export type AgentSettingsTab = 'ai-providers' | 'defaults' | 'shortcuts'
 
@@ -78,7 +79,8 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
         <TabsContent value='ai-providers'>
           <AgentModelsPage view='ai-providers' />
         </TabsContent>
-        <TabsContent value='defaults'>
+        <TabsContent value='defaults' className='flex flex-col gap-6'>
+          <ProjectLogoSettings />
           <AgentModelsPage view='defaults' />
         </TabsContent>
         <TabsContent value='shortcuts'>
