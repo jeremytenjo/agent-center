@@ -22,12 +22,22 @@ import {
   DialogTitle,
 } from '../ui/dialog'
 
-type KeyDef = { code: string; label: string; units?: number }
+type KeyDef = { code: string; label: string; name?: string; units?: number }
 
 function keyboardRows(mac: boolean): KeyDef[][] {
   const modifier = mac
-    ? { meta: '⌘', shift: '⇧', alt: '⌥', ctrl: '⌃' }
-    : { meta: 'Win', shift: 'Shift', alt: 'Alt', ctrl: 'Ctrl' }
+    ? {
+        meta: { label: '⌘', name: 'Command' },
+        shift: { label: '⇧', name: 'Shift' },
+        alt: { label: '⌥', name: 'Option' },
+        ctrl: { label: '⌃', name: 'Control' },
+      }
+    : {
+        meta: { label: 'Win', name: 'Windows' },
+        shift: { label: 'Shift' },
+        alt: { label: 'Alt' },
+        ctrl: { label: 'Ctrl', name: 'Control' },
+      }
   return [
     [
       { code: 'Escape', label: 'Esc' },
@@ -60,7 +70,7 @@ function keyboardRows(mac: boolean): KeyDef[][] {
       { code: 'Enter', label: 'Enter', units: 2.25 },
     ],
     [
-      { code: 'ShiftLeft', label: modifier.shift, units: 2.25 },
+      { code: 'ShiftLeft', ...modifier.shift, units: 2.25 },
       ...'ZXCVBNM'.split('').map((letter) => ({
         code: `Key${letter}`,
         label: letter,
@@ -68,16 +78,16 @@ function keyboardRows(mac: boolean): KeyDef[][] {
       { code: 'Comma', label: ',' },
       { code: 'Period', label: '.' },
       { code: 'Slash', label: '/' },
-      { code: 'ShiftRight', label: modifier.shift, units: 2.25 },
+      { code: 'ShiftRight', ...modifier.shift, units: 2.25 },
     ],
     [
-      { code: 'ControlLeft', label: modifier.ctrl, units: 1.25 },
-      { code: 'AltLeft', label: modifier.alt, units: 1.25 },
-      { code: 'MetaLeft', label: modifier.meta, units: 1.25 },
-      { code: 'Space', label: 'Space', units: 6.5 },
-      { code: 'MetaRight', label: modifier.meta, units: 1.25 },
-      { code: 'AltRight', label: modifier.alt, units: 1.25 },
-      { code: 'ControlRight', label: modifier.ctrl, units: 1.25 },
+      { code: 'ControlLeft', ...modifier.ctrl, units: 1.5 },
+      { code: 'AltLeft', ...modifier.alt, units: 1.5 },
+      { code: 'MetaLeft', ...modifier.meta, units: 1.5 },
+      { code: 'Space', label: 'Space', units: 5 },
+      { code: 'MetaRight', ...modifier.meta, units: 1.5 },
+      { code: 'AltRight', ...modifier.alt, units: 1.5 },
+      { code: 'ControlRight', ...modifier.ctrl, units: 1.5 },
     ],
   ]
 }
@@ -113,7 +123,14 @@ function KeyboardModel(props: { pressed: Set<string>; mac: boolean }) {
                         : '0 4px 0 var(--border), 0 7px 12px rgb(0 0 0 / 0.28)',
                     }}
                   >
-                    {key.label}
+                    <span className='flex items-baseline justify-center gap-1 whitespace-nowrap'>
+                      <span className={key.name ? 'text-[11px]' : undefined}>
+                        {key.label}
+                      </span>
+                      {key.name && key.name !== key.label ? (
+                        <span className='text-[8px] opacity-70'>{key.name}</span>
+                      ) : null}
+                    </span>
                   </div>
                 )
               })}
@@ -161,7 +178,8 @@ function PressedKeys(props: { pressed: Set<string>; mac: boolean }) {
   const labels = useMemo(() => {
     const names = new Map<string, string>()
     for (const row of keyboardRows(props.mac))
-      for (const key of row) names.set(key.code, key.label)
+      for (const key of row)
+        names.set(key.code, key.name ? `${key.label} ${key.name}` : key.label)
     return [...props.pressed].map((code) => names.get(code) ?? code)
   }, [props.mac, props.pressed])
   return (
