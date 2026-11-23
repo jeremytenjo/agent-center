@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react'
-import { FileQuestionIcon, ImageOffIcon } from 'lucide-react'
+import {
+  FileQuestionIcon,
+  ImageOffIcon,
+  RotateCcwIcon,
+  ZoomInIcon,
+  ZoomOutIcon,
+} from 'lucide-react'
+import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
 
 import type { ProjectMedia } from '../../lib/projectMedia/projectMedia'
 import { cn } from '../../lib/utils'
@@ -28,24 +35,73 @@ function MediaImage(props: {
 }) {
   return (
     <figure className='flex min-h-0 min-w-0 flex-1 flex-col gap-1'>
-      <figcaption className='text-[11px] font-medium text-muted-foreground'>
-        {props.label}
-      </figcaption>
-      <div className='flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-auto rounded-lg border border-border bg-muted/20 p-2'>
-        {props.failed ? (
-          <span className='flex items-center gap-1.5 text-xs text-muted-foreground'>
-            <ImageOffIcon aria-hidden='true' className='size-4' />
-            Preview unavailable
-          </span>
-        ) : (
-          <img
-            src={props.src}
-            alt={`${props.name} ${props.label.toLowerCase()}`}
-            onError={props.onError}
-            className='max-h-full max-w-full object-contain'
-          />
-        )}
-      </div>
+      {props.failed ? (
+        <>
+          <figcaption className='text-[11px] font-medium text-muted-foreground'>
+            {props.label}
+          </figcaption>
+          <div className='flex min-h-0 min-w-0 flex-1 items-center justify-center rounded-lg border border-border bg-muted/20 p-2'>
+            <span className='flex items-center gap-1.5 text-xs text-muted-foreground'>
+              <ImageOffIcon aria-hidden='true' className='size-4' />
+              Preview unavailable
+            </span>
+          </div>
+        </>
+      ) : (
+        <TransformWrapper key={props.src} initialScale={1} minScale={1} maxScale={8}>
+          {({ zoomIn, zoomOut, resetTransform }) => (
+            <>
+              <figcaption className='flex items-center justify-between gap-2 text-[11px] font-medium text-muted-foreground'>
+                {props.label}
+                <span
+                  className='flex items-center gap-1'
+                  role='group'
+                  aria-label={`${props.label} image zoom`}
+                >
+                  <Button
+                    variant='ghost'
+                    size='icon-xs'
+                    aria-label={`Zoom out ${props.label} image`}
+                    onClick={() => zoomOut()}
+                  >
+                    <ZoomOutIcon />
+                  </Button>
+                  <Button
+                    variant='ghost'
+                    size='icon-xs'
+                    aria-label={`Reset ${props.label} image zoom`}
+                    onClick={() => resetTransform()}
+                  >
+                    <RotateCcwIcon />
+                  </Button>
+                  <Button
+                    variant='ghost'
+                    size='icon-xs'
+                    aria-label={`Zoom in ${props.label} image`}
+                    onClick={() => zoomIn()}
+                  >
+                    <ZoomInIcon />
+                  </Button>
+                </span>
+              </figcaption>
+              <div className='flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-lg border border-border bg-muted/20 p-2'>
+                <TransformComponent
+                  wrapperClass='!h-full !w-full'
+                  contentClass='!h-full !w-full flex items-center justify-center'
+                >
+                  <img
+                    src={props.src}
+                    alt={`${props.name} ${props.label.toLowerCase()}`}
+                    onError={props.onError}
+                    draggable={false}
+                    className='max-h-full max-w-full object-contain'
+                  />
+                </TransformComponent>
+              </div>
+            </>
+          )}
+        </TransformWrapper>
+      )}
     </figure>
   )
 }
