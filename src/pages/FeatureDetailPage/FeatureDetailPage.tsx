@@ -72,6 +72,15 @@ const TasksTab = lazy(() =>
 )
 
 type FeatureResponse = { feature: FeatureDetailView }
+type RemovalPreview = {
+  revision: string
+  branches: {
+    name: string
+    unmergedCommits: string[] | null
+    changedFiles: string[] | null
+  }[]
+  worktrees: { path: string; branch: string | null; changes: string[] }[]
+}
 
 type AgentSummary = {
   id: string
@@ -190,6 +199,19 @@ export function FeatureDetailPage(props: {
   const [removeOpen, setRemoveOpen] = useState(false)
   const [removing, setRemoving] = useState(false)
   const [removeError, setRemoveError] = useState<string | null>(null)
+  const {
+    data: removalPreview,
+    error: previewError,
+    isLoading: previewLoading,
+    isValidating: previewRefreshing,
+    mutate: refreshRemoval,
+  } = useSWR<RemovalPreview>(
+    removeOpen
+      ? `/api/features/${encodeURIComponent(props.featureId)}/removal-preview`
+      : null,
+    (path: string) => apiGet<RemovalPreview>({ path }),
+    { revalidateOnMount: true, revalidateOnFocus: false },
+  )
   const [renameOpen, setRenameOpen] = useState(false)
   const [renameValue, setRenameValue] = useState('')
   const [renameBusy, setRenameBusy] = useState(false)
@@ -279,17 +301,19 @@ export function FeatureDetailPage(props: {
   }
   const blockingErrors = detail.validation.errors
   const removeFeature = async (): Promise<void> => {
+    if (!removalPreview) return
     setRemoving(true)
     setRemoveError(null)
     try {
       await apiDelete<{ removedFeatureId: string }>({
         path: `/api/features/${encodeURIComponent(feature.id)}`,
-        body: { confirm: true, featureId: feature.id },
+        body: { confirm: true, featureId: feature.id, revision: removalPreview.revision },
       })
       setRemoveOpen(false)
       props.onRemoved()
     } catch (error) {
       setRemoveError(error instanceof Error ? error.message : String(error))
+      void refreshRemoval()
     } finally {
       setRemoving(false)
     }
@@ -557,8 +581,8 @@ export function FeatureDetailPage(props: {
               <div className='border border-destructive/30 p-3'>
                 <h3 className='text-sm font-medium text-destructive'>Danger zone</h3>
                 <p className='mt-1 text-xs text-muted-foreground'>
-                  Removing the feature deletes its definitions and local execution state.
-                  This cannot be undone from Agent Center.
+                  Removing the feature deletes its definitions, local execution state,
+                  branches, and worktrees. This cannot be undone from Agent Center.
                 </p>
                 <Button
                   variant='outline'
@@ -679,11 +703,99 @@ export function FeatureDetailPage(props: {
                 <AlertDialogTitle>Remove {feature.title}?</AlertDialogTitle>
                 <AlertDialogDescription>
                   This permanently deletes{' '}
-                  <span className='font-mono'>features/{feature.id}</span> and its local
-                  execution state. The change is visible to git, but it cannot be undone
-                  from Agent Center.
+                  <span className='font-mono'>features/{feature.id}</span>, its local
+                  state, the listed branches and worktrees, and all uncommitted work in
+                  those worktrees. Commits listed below exist on these branches but not on
+                  local main. They may become inaccessible after deletion.
                 </AlertDialogDescription>
               </AlertDialogHeader>
+              {previewLoading ? (
+                <p role='status'>Checking branches and worktrees…</p>
+              ) : previewError ? (
+                <p role='alert' className='text-sm text-destructive'>
+                  {previewError instanceof Error
+                    ? previewError.message
+                    : String(previewError)}
+                </p>
+              ) : removalPreview ? (
+                <div className='flex max-h-64 flex-col gap-3 overflow-auto text-sm'>
+                  <div>
+                    <strong>Branches</strong>
+                    {removalPreview.branches.length === 0 ? (
+                      <p className='text-muted-foreground'>No local feature branches.</p>
+                    ) : (
+                      <ul className='flex flex-col gap-2'>
+                        {removalPreview.branches.map((branch) => (
+                          <li key={branch.name}>
+                            <span className='break-all font-mono'>{branch.name}</span>
+                            {branch.unmergedCommits === null ? (
+                              <p className='text-destructive'>
+                                Local main is unavailable; unmerged commits cannot be
+                                determined.
+                              </p>
+                            ) : branch.unmergedCommits.length ? (
+                              <>
+                                <p>Unmerged commits:</p>
+                                <ul className='pl-4 text-muted-foreground'>
+                                  {branch.unmergedCommits.map((commit) => (
+                                    <li key={commit}>{commit}</li>
+                                  ))}
+                                </ul>
+                                <p>Changed files:</p>
+                                <ul className='pl-4 text-muted-foreground'>
+                                  {branch.changedFiles?.map((file) => (
+                                    <li key={file} className='break-all font-mono'>
+                                      {file}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </>
+                            ) : (
+                              <p className='text-muted-foreground'>
+                                No commits unique to this branch relative to local main.
+                              </p>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                  <div>
+                    <strong>Worktrees</strong>
+                    {removalPreview.worktrees.length === 0 ? (
+                      <p className='text-muted-foreground'>No feature worktrees.</p>
+                    ) : (
+                      <ul className='flex flex-col gap-2'>
+                        {removalPreview.worktrees.map((worktree) => (
+                          <li key={worktree.path}>
+                            <span className='break-all font-mono'>{worktree.path}</span>
+                            {worktree.changes.length ? (
+                              <ul className='pl-4 text-muted-foreground'>
+                                {worktree.changes.map((change, index) => (
+                                  <li
+                                    key={`${index}-${change}`}
+                                    className='break-all font-mono'
+                                  >
+                                    {change}
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p className='text-muted-foreground'>
+                                No tracked or untracked changes.
+                              </p>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                  <p className='text-muted-foreground'>
+                    Ignored files in these worktrees will also be deleted. Changes already
+                    on local main are retained.
+                  </p>
+                </div>
+              ) : null}
               {removeError ? (
                 <p className='text-sm text-destructive' role='alert'>
                   {removeError}
@@ -693,7 +805,13 @@ export function FeatureDetailPage(props: {
                 <AlertDialogCancel disabled={removing}>Cancel</AlertDialogCancel>
                 <AlertDialogAction
                   variant='destructive'
-                  disabled={removing}
+                  disabled={
+                    removing ||
+                    previewLoading ||
+                    previewRefreshing ||
+                    Boolean(previewError) ||
+                    !removalPreview
+                  }
                   onClick={(event) => {
                     event.preventDefault()
                     void removeFeature()

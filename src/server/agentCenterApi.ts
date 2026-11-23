@@ -81,6 +81,7 @@ import { loadFeatureBundle } from '../core/features/loadFeatureBundle/loadFeatur
 import { createFeatureDraft } from '../core/features/createFeatureDraft/createFeatureDraft'
 import { renameFeature } from '../core/features/renameFeature/renameFeature'
 import { removeFeature } from '../core/features/removeFeature/removeFeature'
+import { inspectFeatureRemoval } from '../core/features/inspectFeatureRemoval/inspectFeatureRemoval'
 import { listComposerFiles, listComposerSkills } from '../core/composer/composerItems'
 import { setFeaturePinned } from '../core/features/setFeaturePinned/setFeaturePinned'
 import {
@@ -329,6 +330,7 @@ const removeFeatureBodySchema = z
   .object({
     confirm: z.literal(true),
     featureId: z.string(),
+    revision: z.string().length(64),
   })
   .strict()
 
@@ -3824,6 +3826,12 @@ export function agentCenterApiPlugin(props: {
           return
         }
 
+        const removalPreview = url.pathname.match(/^\/api\/features\/([a-z0-9-]+)\/removal-preview$/)
+        if (removalPreview && request.method === 'GET') {
+          const inspection = await inspectFeatureRemoval({ root: props.root, featureId: removalPreview[1] })
+          sendJson({ response, status: 200, body: inspection })
+          return
+        }
         const featureMatch = url.pathname.match(/^\/api\/features\/([a-z0-9-]+)$/)
         if (featureMatch && request.method === 'DELETE') {
           const parsed = removeFeatureBodySchema.safeParse(await readBody({ request }))
@@ -3834,9 +3842,22 @@ export function agentCenterApiPlugin(props: {
                 'Removing a feature requires confirm: true and the matching featureId.',
             })
           }
+          const inspection = await inspectFeatureRemoval({ root: props.root, featureId: featureMatch[1] })
+          if (inspection.revision !== parsed.data.revision)
+            throw new FeatureManagerError({ code: ERROR_CODES.conflict, message: 'The feature worktrees or branches changed. Review the updated removal details.' })
+          const agents = await listFeatureAgents({ root: props.root, featureId: featureMatch[1] })
+          for (const agent of agents.agents) {
+            if (agent.workingSince) await runner.stopAgent({ featureId: featureMatch[1], agentId: agent.id })
+            previews.stop({ key: `feature:${featureMatch[1]}:${agent.id}` })
+          }
+          for (const workspace of inspection.worktrees) {
+            await devServers.stop(workspace.id)
+            props.terminalLifecycle?.stopWorkspace?.(await workspaces.resolveRoot(workspace.id))
+          }
           const removed = await removeFeature({
             root: props.root,
             featureId: featureMatch[1],
+            expectedRevision: inspection.revision,
           })
           sendJson({ response, status: 200, body: removed })
           return
