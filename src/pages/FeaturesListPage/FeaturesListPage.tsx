@@ -1,5 +1,6 @@
 import { GitBranchIcon } from 'lucide-react'
 import useSWR from 'swr'
+import { useEffect } from 'react'
 
 import type { FeatureSummaryView } from '../../core/presentation/buildFeatureViews/buildFeatureViews'
 import { apiGet } from '../../utils/api'
@@ -33,6 +34,17 @@ export function FeaturesListPage(props: {
   )
   const { data: workspaces, error, mutate } = useWorkspaces()
   const activeWorkspaceId = useActiveWorkspaceId()
+  useEffect(() => {
+    if (!props.embedded || (!workspaces && !error)) return
+    let second = 0
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => window.agentCenterDesktop?.projectHomeReady())
+    })
+    return () => {
+      cancelAnimationFrame(first)
+      cancelAnimationFrame(second)
+    }
+  }, [props.embedded, workspaces, error])
 
   if (error && !workspaces)
     return (

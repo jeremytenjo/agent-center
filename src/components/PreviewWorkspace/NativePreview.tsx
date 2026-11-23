@@ -35,6 +35,7 @@ declare global {
           pinned?: boolean
         }[]
       }>
+      projectHomeReady: () => void
       setProjectLogoPattern: (pattern: string) => Promise<{ pattern: string }>
       setProjectLogoPath: (path: string) => Promise<{ logoPath: string }>
       setProjectPinned: (path: string, pinned: boolean) => Promise<{ pinned: boolean }>

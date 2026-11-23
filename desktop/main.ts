@@ -49,6 +49,34 @@ let tray: Tray
 let isQuitting = false
 let sessionFlushStarted = false
 const views = new Map<string, WebContentsView>()
+let projectTransition: WebContentsView | undefined
+let projectTransitionTimer: ReturnType<typeof setTimeout> | undefined
+function clearProjectTransition() {
+  if (projectTransitionTimer) clearTimeout(projectTransitionTimer)
+  projectTransitionTimer = undefined
+  if (!projectTransition) return
+  window.contentView.removeChildView(projectTransition)
+  projectTransition.webContents.close()
+  projectTransition = undefined
+}
+async function showProjectTransition() {
+  clearProjectTransition()
+  const image = await window.webContents.capturePage()
+  if (image.isEmpty()) return
+  const view = new WebContentsView({ webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } })
+  const html = `<html style="height:100%"><head><meta name="color-scheme" content="dark"></head><body style="margin:0;height:100%;background:#0f0f0f"><img style="width:100%;height:100%;object-fit:fill" src="${image.toDataURL()}"></body></html>`
+  try {
+    await view.webContents.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
+    const bounds = window.getContentBounds()
+    view.setBounds({ x: 0, y: 0, width: bounds.width, height: bounds.height })
+    window.contentView.addChildView(view)
+    projectTransition = view
+    projectTransitionTimer = setTimeout(clearProjectTransition, 15000)
+  } catch (error) {
+    view.webContents.close()
+    throw error
+  }
+}
 const previewEmulations = new Map<string, { width: number; height: number }>()
 
 function applyPreviewEmulation(id: string, view: WebContentsView): void {
@@ -322,7 +350,7 @@ async function stopServer() {
     } catch {}
   }
 }
-async function openProject(directory: string, isHome = false) {
+async function openProject(directory: string, isHome = false, preserveTransition = false) {
   if (!isHome && !existsSync(path.join(directory, '.git')))
     throw new Error('Choose a Git project directory.')
   const settingsRoot = prepareProjectSettings({ userData, directory }).root
@@ -361,11 +389,14 @@ async function openProject(directory: string, isHome = false) {
       throw new Error('Agent Center server stopped during startup.')
     try {
       if ((await fetch(`${url}/api/health`)).ok) {
+        if (preserveTransition) await showProjectTransition().catch(() => undefined)
         await window.loadURL(url + (isHome ? '/#/projects' : '/#/'))
         if (!isHome) registerProject({ ...projectFiles(), directory })
         return
       }
-    } catch {}
+    } catch {
+      if (preserveTransition) clearProjectTransition()
+    }
     await new Promise((resolve) => setTimeout(resolve, 150))
   }
   throw new Error('Agent Center server did not start.')
@@ -508,6 +539,11 @@ if (hasSingleInstanceLock)
       },
     })
     installApplicationMenu()
+    window.on('resize', () => {
+      if (!projectTransition) return
+      const bounds = window.getContentBounds()
+      projectTransition.setBounds({ x: 0, y: 0, width: bounds.width, height: bounds.height })
+    })
     window.webContents.on('context-menu', (_event, params) => {
       const template: Electron.MenuItemConstructorOptions[] = []
       if (params.isEditable) {
@@ -641,7 +677,10 @@ if (hasSingleInstanceLock)
         !readProjects(projectFiles()).projects.some((item) => item.path === directory)
       )
         throw new Error('Project is not registered.')
-      await openProject(directory)
+      await openProject(directory, false, true)
+    })
+    ipcMain.on('project:home-ready', (event) => {
+      if (event.sender === window.webContents) clearProjectTransition()
     })
     ipcMain.handle('project:create', async (event) => {
       if (event.sender !== window.webContents) throw new Error('Invalid sender')
@@ -969,7 +1008,10 @@ if (hasSingleInstanceLock)
     window.webContents.on('did-start-navigation', (details) => {
       if (details.isMainFrame && !details.isSameDocument) closeViews()
     })
-    window.webContents.on('render-process-gone', () => closeViews())
+    window.webContents.on('render-process-gone', () => {
+      closeViews()
+      clearProjectTransition()
+    })
     let closing = false
     window.on('close', (event) => {
       if (!isQuitting) {
@@ -981,6 +1023,7 @@ if (hasSingleInstanceLock)
       event.preventDefault()
       closing = true
       closeViews()
+      clearProjectTransition()
       void stopServer().finally(() => window.destroy())
     })
     window.on('closed', () => app.quit())
