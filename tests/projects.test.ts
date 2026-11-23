@@ -15,6 +15,7 @@ import {
   readProjects,
   registerProject,
   setProjectLogoPattern,
+  setProjectLogoPath,
 } from '../desktop/projects/projects'
 
 test('creates, registers and reloads a project without overwriting an existing folder', () => {
@@ -143,6 +144,45 @@ test('project logo patterns support globs and regular expressions without leavin
     assert.equal(
       readProjects({ file, legacyFile }).projects[0]?.logoPattern,
       'regex:^assets/.*/favicon\\.png$',
+    )
+    writeFileSync(join(project, 'assets', 'brand', 'logo[1].png'), 'chosen')
+    setProjectLogoPath({
+      file,
+      legacyFile,
+      directory: project,
+      logoPath: 'assets/brand/logo[1].png',
+    })
+    assert.equal(
+      readProjects({ file, legacyFile }).projects[0]?.logoPath,
+      'assets/brand/logo[1].png',
+    )
+    assert.equal(
+      readProjects({ file, legacyFile }).projects[0]?.favicon,
+      `data:image/png;base64,${Buffer.from('chosen').toString('base64')}`,
+    )
+    assert.throws(
+      () =>
+        setProjectLogoPath({
+          file,
+          legacyFile,
+          directory: project,
+          logoPath: '../outside.png',
+        }),
+      /inside the project/,
+    )
+    assert.throws(
+      () =>
+        setProjectLogoPath({
+          file,
+          legacyFile,
+          directory: project,
+          logoPath: 'assets/missing.png',
+        }),
+      /could not be read/,
+    )
+    assert.equal(
+      readProjects({ file, legacyFile }).projects[0]?.logoPath,
+      'assets/brand/logo[1].png',
     )
     assert.throws(
       () =>

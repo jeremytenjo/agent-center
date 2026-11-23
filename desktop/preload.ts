@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   listProjects: () => ipcRenderer.invoke('project:list'),
   setProjectLogoPattern: (pattern: string) =>
     ipcRenderer.invoke('project:set-logo-pattern', pattern),
+  setProjectLogoPath: (path: string) => ipcRenderer.invoke('project:set-logo-path', path),
   openProject: (directory: string) => ipcRenderer.invoke('project:open', directory),
   createProject: () => ipcRenderer.invoke('project:create'),
   showProjects: () => ipcRenderer.invoke('project:home'),

@@ -31,9 +31,11 @@ declare global {
           available: boolean
           favicon?: string
           logoPattern?: string
+          logoPath?: string
         }[]
       }>
       setProjectLogoPattern: (pattern: string) => Promise<{ pattern: string }>
+      setProjectLogoPath: (path: string) => Promise<{ logoPath: string }>
       openProject: (path: string) => Promise<void>
       createProject: () => Promise<unknown>
       showProjects: () => Promise<void>

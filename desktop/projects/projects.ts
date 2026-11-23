@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
-type Project = { name: string; path: string; logoPattern?: string }
+type Project = { name: string; path: string; logoPattern?: string; logoPath?: string }
 type Files = { file: string; legacyFile: string }
 type ProjectInput = Files & { directory: string }
 
@@ -97,7 +97,11 @@ function findLogoCandidates(props: { directory: string; pattern: string }): {
   return { paths: paths.filter((candidate) => matcher.test(candidate)) }
 }
 
-function readFavicon(props: { directory: string; logoPattern?: string }) {
+function readFavicon(props: {
+  directory: string
+  logoPattern?: string
+  logoPath?: string
+}) {
   let pattern = defaultLogoPattern
   try {
     pattern = validateLogoPattern({
@@ -107,7 +111,9 @@ function readFavicon(props: { directory: string; logoPattern?: string }) {
   } catch {
     /* Invalid saved settings use the default. */
   }
-  const candidates = findLogoCandidates({ directory: props.directory, pattern }).paths
+  const candidates = props.logoPath
+    ? [props.logoPath]
+    : findLogoCandidates({ directory: props.directory, pattern }).paths
   const types: Record<string, string> = {
     '.png': 'image/png',
     '.ico': 'image/x-icon',
@@ -161,7 +167,11 @@ function readProjects(props: Files) {
     projects: projects.map((item) => ({
       ...item,
       available: fs.existsSync(path.join(item.path, '.git')),
-      ...readFavicon({ directory: item.path, logoPattern: item.logoPattern }),
+      ...readFavicon({
+        directory: item.path,
+        logoPattern: item.logoPattern,
+        logoPath: item.logoPath,
+      }),
     })),
   }
 }
@@ -174,17 +184,20 @@ function registerProject(props: ProjectInput) {
     legacyFile: props.legacyFile,
   }).projects
   const logoPattern = existing.find((item) => item.path === directory)?.logoPattern
+  const logoPath = existing.find((item) => item.path === directory)?.logoPath
   const projects = existing
     .filter((item) => item.path !== directory)
     .map((item) => ({
       name: item.name,
       path: item.path,
       ...(item.logoPattern ? { logoPattern: item.logoPattern } : {}),
+      ...(item.logoPath ? { logoPath: item.logoPath } : {}),
     }))
   projects.unshift({
     path: directory,
     name: path.basename(directory),
     ...(logoPattern ? { logoPattern } : {}),
+    ...(logoPath ? { logoPath } : {}),
   })
   fs.writeFileSync(props.file, JSON.stringify({ projects }, null, 2))
   return { project: projects[0] }
@@ -212,6 +225,9 @@ function setProjectLogoPattern(props: ProjectInput & { pattern: string }) {
             : item.logoPattern
               ? { logoPattern: item.logoPattern }
               : {}),
+          ...(item.path !== directory && item.logoPath
+            ? { logoPath: item.logoPath }
+            : {}),
         })),
       },
       null,
@@ -219,6 +235,56 @@ function setProjectLogoPattern(props: ProjectInput & { pattern: string }) {
     ),
   )
   return { pattern }
+}
+function setProjectLogoPath(props: ProjectInput & { logoPath: string }) {
+  const directory = fs.realpathSync(props.directory)
+  const logoPath = props.logoPath
+  if (
+    !logoPath ||
+    path.isAbsolute(logoPath) ||
+    logoPath.includes('\\') ||
+    logoPath.includes('\0') ||
+    logoPath
+      .split('/')
+      .some(
+        (part) =>
+          !part ||
+          part === '.' ||
+          part === '..' ||
+          part === '.git' ||
+          part === '.feature-manager' ||
+          part === 'node_modules',
+      )
+  )
+    throw new Error('Choose an image inside the project.')
+  const projects = readProjects({
+    file: props.file,
+    legacyFile: props.legacyFile,
+  }).projects
+  if (!projects.some((item) => item.path === directory))
+    throw new Error('The project is not registered.')
+  if (!readFavicon({ directory, logoPath }).favicon)
+    throw new Error('The selected project image could not be read.')
+  fs.writeFileSync(
+    props.file,
+    JSON.stringify(
+      {
+        projects: projects.map((item) => ({
+          name: item.name,
+          path: item.path,
+          ...(item.path === directory
+            ? { logoPath }
+            : {
+                ...(item.logoPath ? { logoPath: item.logoPath } : {}),
+                ...(item.logoPattern ? { logoPattern: item.logoPattern } : {}),
+              }),
+        })),
+      },
+      null,
+      2,
+    ),
+  )
+  return { logoPath }
 }
 function createProject(props: ProjectInput) {
   const directory = path.resolve(props.directory)
@@ -238,4 +304,10 @@ function createProject(props: ProjectInput) {
   })
   return registerProject({ ...props, directory })
 }
-export { readProjects, registerProject, createProject, setProjectLogoPattern }
+export {
+  readProjects,
+  registerProject,
+  createProject,
+  setProjectLogoPattern,
+  setProjectLogoPath,
+}

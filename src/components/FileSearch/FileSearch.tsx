@@ -16,17 +16,24 @@ export function FileSearch(props: {
   open: boolean
   onOpenChange: (open: boolean) => void
   onSelect: (path: string) => void
+  workspaceId?: string
+  accept?: (path: string) => boolean
 }) {
   const workspaceId = useActiveWorkspaceId()
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(0)
   const prefix = `file-search-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const { data, error, isLoading } = useSWR<{ files: string[]; truncated: boolean }>(
-    props.open ? scopedProjectPath('/api/project/file-search', workspaceId) : null,
+    props.open
+      ? scopedProjectPath('/api/project/file-search', props.workspaceId ?? workspaceId)
+      : null,
     (path: string) => apiGet<{ files: string[]; truncated: boolean }>({ path }),
     { revalidateOnMount: true },
   )
-  const results = rankFileSearch({ files: data?.files ?? [], query }).files
+  const results = rankFileSearch({
+    files: (data?.files ?? []).filter((file) => !props.accept || props.accept(file)),
+    query,
+  }).files
   const active = Math.min(selected, Math.max(0, results.length - 1))
   useEffect(() => {
     if (!props.open) {

@@ -27,6 +27,7 @@ import {
   registerProject,
   createProject,
   setProjectLogoPattern,
+  setProjectLogoPath,
 } from './projects/projects'
 import { prepareProjectSettings } from './projects/projectSettings'
 import {
@@ -618,6 +619,11 @@ if (hasSingleInstanceLock)
       if (event.sender !== window.webContents || !project || typeof pattern !== 'string')
         throw new Error('Invalid project logo pattern.')
       return setProjectLogoPattern({ ...projectFiles(), directory: project, pattern })
+    })
+    ipcMain.handle('project:set-logo-path', (event, logoPath: unknown) => {
+      if (event.sender !== window.webContents || !project || typeof logoPath !== 'string')
+        throw new Error('Invalid project logo path.')
+      return setProjectLogoPath({ ...projectFiles(), directory: project, logoPath })
     })
     ipcMain.handle('project:home', async (event) => {
       if (event.sender !== window.webContents) throw new Error('Invalid sender')

@@ -1,5 +1,5 @@
 import useSWR from 'swr'
-import { FolderGit2Icon, PlusIcon } from 'lucide-react'
+import { PlusIcon, SettingsIcon } from 'lucide-react'
 
 import { Button } from '../ui/button'
 import { apiGet } from '../../utils/api'
@@ -20,14 +20,6 @@ export function ProjectHeader(props: {
   const { data } = useSWR<WorkspacesResponse>('/api/project/workspaces', (path: string) =>
     apiGet<WorkspacesResponse>({ path }),
   )
-  const { data: projects } = useSWR(
-    'desktop:projects',
-    async () => (await window.agentCenterDesktop?.listProjects()) ?? { projects: [] },
-  )
-  const favicon = projects?.projects.find(
-    (project) =>
-      project.path === data?.workspaces.find((workspace) => workspace.main)?.path,
-  )?.favicon
   const name = data?.name ?? 'Project'
   const settings = props.current === 'settings'
   return (
@@ -72,11 +64,7 @@ export function ProjectHeader(props: {
             aria-current={settings ? 'page' : undefined}
             onClick={props.onSettings}
           >
-            {favicon ? (
-              <img src={favicon} alt='' className='size-full rounded-md object-contain' />
-            ) : (
-              <FolderGit2Icon />
-            )}
+            <SettingsIcon />
           </Button>
         </div>
       </div>
