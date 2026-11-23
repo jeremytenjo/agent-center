@@ -31,6 +31,8 @@ export type FeatureSummaryView = {
   merge: { status: 'merged' | 'unmerged' | 'unknown'; reason: string }
   owners: string[]
   tags: string[]
+  /** Feature-agent worktree branches recorded for this feature. */
+  branches: string[]
   approval: {
     approved: boolean
     stale: boolean
@@ -221,6 +223,14 @@ export function buildFeatureSummary(props: {
       pinnedAt: props.state.pinnedAt,
       owners: props.feature.metadata.owners,
       tags: props.feature.metadata.tags,
+      branches: [
+        ...new Set([
+          `fm/${props.feature.id}/feature`,
+          ...(props.state.featureAgents ?? [])
+            .map((agent) => agent.worktreeBranch)
+            .filter((branch): branch is string => Boolean(branch)),
+        ]),
+      ].sort(),
       approval: {
         approved: props.validation.planApproval.approved,
         stale: props.validation.planApproval.stale,

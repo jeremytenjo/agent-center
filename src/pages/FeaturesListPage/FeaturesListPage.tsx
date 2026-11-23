@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { PlusIcon } from 'lucide-react'
+import { GitBranchIcon, PlusIcon } from 'lucide-react'
 import useSWR from 'swr'
 
 import type { FeatureSummaryView } from '../../core/presentation/buildFeatureViews/buildFeatureViews'
@@ -125,6 +125,9 @@ export function FeaturesListPage(props: {
                 <TableHead>
                   <Skeleton className='h-4 w-24' />
                 </TableHead>
+                <TableHead className='w-[240px]'>
+                  <Skeleton className='h-4 w-16' />
+                </TableHead>
                 <TableHead className='w-[120px]'>
                   <Skeleton className='h-4 w-14' />
                 </TableHead>
@@ -138,6 +141,9 @@ export function FeaturesListPage(props: {
                   </TableCell>
                   <TableCell>
                     <Skeleton className='h-4 w-4/5' />
+                  </TableCell>
+                  <TableCell>
+                    <Skeleton className='h-5 w-36' />
                   </TableCell>
                   <TableCell>
                     <Skeleton className='h-5 w-16 rounded-full' />
@@ -272,6 +278,7 @@ export function FeaturesListPage(props: {
               <TableRow>
                 <TableHead className='w-[320px]'>Feature</TableHead>
                 <TableHead>Description</TableHead>
+                <TableHead className='w-[240px]'>Branch</TableHead>
                 <TableHead className='w-[120px]'>Status</TableHead>
               </TableRow>
             </TableHeader>
@@ -295,6 +302,24 @@ export function FeaturesListPage(props: {
                   </TableCell>
                   <TableCell className='whitespace-normal text-sm text-muted-foreground'>
                     {feature.description}
+                  </TableCell>
+                  <TableCell className='whitespace-normal'>
+                    {feature.branches.length > 0 ? (
+                      <div className='flex max-w-[240px] flex-wrap gap-1'>
+                        {feature.branches.map((branch) => (
+                          <span
+                            key={branch}
+                            className='inline-flex max-w-full min-w-0 items-center gap-1 rounded-md border border-border/70 bg-muted/40 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground'
+                            title={branch}
+                          >
+                            <GitBranchIcon className='size-3 shrink-0' />
+                            <span className='truncate'>{branch}</span>
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className='text-xs text-muted-foreground'>—</span>
+                    )}
                   </TableCell>
                   <TableCell>
                     <StatusBadge status={feature.status} />
