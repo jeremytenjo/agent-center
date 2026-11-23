@@ -28,6 +28,7 @@ import {
   createProject,
   setProjectLogoPattern,
   setProjectLogoPath,
+  setProjectPinned,
 } from './projects/projects'
 import { prepareProjectSettings } from './projects/projectSettings'
 import {
@@ -614,6 +615,11 @@ if (hasSingleInstanceLock)
     ipcMain.handle('project:list', (event) => {
       if (event.sender !== window.webContents) throw new Error('Invalid sender')
       return readProjects(projectFiles())
+    })
+    ipcMain.handle('project:set-pinned', (event, directory: unknown, pinned: unknown) => {
+      if (event.sender !== window.webContents || typeof directory !== 'string' || typeof pinned !== 'boolean')
+        throw new Error('Invalid project pin request.')
+      return setProjectPinned({ ...projectFiles(), directory, pinned })
     })
     ipcMain.handle('project:set-logo-pattern', (event, pattern: unknown) => {
       if (event.sender !== window.webContents || !project || typeof pattern !== 'string')

@@ -1,6 +1,12 @@
 import { useState } from 'react'
 import useSWR from 'swr'
-import { ArrowRightIcon, FolderGit2Icon, FolderOpenIcon, PlusIcon } from 'lucide-react'
+import {
+  ArrowRightIcon,
+  FolderGit2Icon,
+  FolderOpenIcon,
+  PinIcon,
+  PlusIcon,
+} from 'lucide-react'
 
 import { Button } from '../../components/ui/button'
 import {
@@ -19,7 +25,13 @@ import {
 } from '../../components/ui/empty'
 import { apiGet } from '../../utils/api'
 
-type Project = { name: string; path: string; available: boolean; favicon?: string }
+type Project = {
+  name: string
+  path: string
+  available: boolean
+  favicon?: string
+  pinned?: boolean
+}
 
 export function ProjectsPage(props: { onCurrentProject: () => void }) {
   const {
@@ -73,6 +85,18 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
       await window.agentCenterDesktop?.openProject(path)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure))
+      setBusy(false)
+    }
+  }
+  const setPinned = async (project: Project): Promise<void> => {
+    setBusy(true)
+    setError(null)
+    try {
+      await window.agentCenterDesktop?.setProjectPinned(project.path, !project.pinned)
+      await mutate()
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure))
+    } finally {
       setBusy(false)
     }
   }
@@ -157,6 +181,21 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
                           {project.path}
                         </CardDescription>
                       </div>
+                      <Button
+                        variant='ghost'
+                        size='icon'
+                        className='ml-auto shrink-0'
+                        aria-label={`${project.pinned ? 'Unpin' : 'Pin'} ${project.name}`}
+                        title={project.pinned ? 'Unpin project' : 'Pin project'}
+                        aria-pressed={project.pinned === true}
+                        disabled={busy}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          void setPinned(project)
+                        }}
+                      >
+                        <PinIcon fill={project.pinned ? 'currentColor' : 'none'} />
+                      </Button>
                     </div>
                   </CardHeader>
                   <CardContent>

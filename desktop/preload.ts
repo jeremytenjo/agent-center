@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   saveLayout: (layout: unknown, scope?: unknown) =>
     ipcRenderer.invoke('layout:save', layout, scope),
   listProjects: () => ipcRenderer.invoke('project:list'),
+  setProjectPinned: (path: string, pinned: boolean) =>
+    ipcRenderer.invoke('project:set-pinned', path, pinned),
   setProjectLogoPattern: (pattern: string) =>
     ipcRenderer.invoke('project:set-logo-pattern', pattern),
   setProjectLogoPath: (path: string) => ipcRenderer.invoke('project:set-logo-path', path),

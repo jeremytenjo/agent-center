@@ -1,7 +1,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
-type Project = { name: string; path: string; logoPattern?: string; logoPath?: string }
+type Project = {
+  name: string
+  path: string
+  logoPattern?: string
+  logoPath?: string
+  pinned?: boolean
+}
 type Files = { file: string; legacyFile: string }
 type ProjectInput = Files & { directory: string }
 
@@ -164,15 +170,17 @@ function readProjects(props: Files) {
     } catch {}
   }
   return {
-    projects: projects.map((item) => ({
-      ...item,
-      available: fs.existsSync(path.join(item.path, '.git')),
-      ...readFavicon({
-        directory: item.path,
-        logoPattern: item.logoPattern,
-        logoPath: item.logoPath,
-      }),
-    })),
+    projects: projects
+      .map((item) => ({
+        ...item,
+        available: fs.existsSync(path.join(item.path, '.git')),
+        ...readFavicon({
+          directory: item.path,
+          logoPattern: item.logoPattern,
+          logoPath: item.logoPath,
+        }),
+      }))
+      .sort((a, b) => Number(b.pinned === true) - Number(a.pinned === true)),
   }
 }
 function registerProject(props: ProjectInput) {
@@ -185,6 +193,7 @@ function registerProject(props: ProjectInput) {
   }).projects
   const logoPattern = existing.find((item) => item.path === directory)?.logoPattern
   const logoPath = existing.find((item) => item.path === directory)?.logoPath
+  const pinned = existing.find((item) => item.path === directory)?.pinned
   const projects = existing
     .filter((item) => item.path !== directory)
     .map((item) => ({
@@ -192,12 +201,14 @@ function registerProject(props: ProjectInput) {
       path: item.path,
       ...(item.logoPattern ? { logoPattern: item.logoPattern } : {}),
       ...(item.logoPath ? { logoPath: item.logoPath } : {}),
+      ...(item.pinned ? { pinned: true } : {}),
     }))
   projects.unshift({
     path: directory,
     name: path.basename(directory),
     ...(logoPattern ? { logoPattern } : {}),
     ...(logoPath ? { logoPath } : {}),
+    ...(pinned ? { pinned: true } : {}),
   })
   fs.writeFileSync(props.file, JSON.stringify({ projects }, null, 2))
   return { project: projects[0] }
@@ -220,6 +231,7 @@ function setProjectLogoPattern(props: ProjectInput & { pattern: string }) {
         projects: projects.map((item) => ({
           name: item.name,
           path: item.path,
+          ...(item.pinned ? { pinned: true } : {}),
           ...(item.path === directory
             ? { logoPattern: pattern }
             : item.logoPattern
@@ -272,6 +284,7 @@ function setProjectLogoPath(props: ProjectInput & { logoPath: string }) {
         projects: projects.map((item) => ({
           name: item.name,
           path: item.path,
+          ...(item.pinned ? { pinned: true } : {}),
           ...(item.path === directory
             ? { logoPath }
             : {
@@ -285,6 +298,33 @@ function setProjectLogoPath(props: ProjectInput & { logoPath: string }) {
     ),
   )
   return { logoPath }
+}
+function setProjectPinned(props: Files & { directory: string; pinned: boolean }) {
+  const projects = readProjects({
+    file: props.file,
+    legacyFile: props.legacyFile,
+  }).projects
+  if (!projects.some((item) => item.path === props.directory))
+    throw new Error('The project is not registered.')
+  fs.writeFileSync(
+    props.file,
+    JSON.stringify(
+      {
+        projects: projects.map((item) => ({
+          name: item.name,
+          path: item.path,
+          ...(item.logoPath ? { logoPath: item.logoPath } : {}),
+          ...(item.logoPattern ? { logoPattern: item.logoPattern } : {}),
+          ...((item.path === props.directory ? props.pinned : item.pinned)
+            ? { pinned: true }
+            : {}),
+        })),
+      },
+      null,
+      2,
+    ),
+  )
+  return { pinned: props.pinned }
 }
 function createProject(props: ProjectInput) {
   const directory = path.resolve(props.directory)
@@ -310,4 +350,5 @@ export {
   createProject,
   setProjectLogoPattern,
   setProjectLogoPath,
+  setProjectPinned,
 }

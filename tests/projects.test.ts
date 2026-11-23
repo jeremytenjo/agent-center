@@ -16,7 +16,51 @@ import {
   registerProject,
   setProjectLogoPattern,
   setProjectLogoPath,
+  setProjectPinned,
 } from '../desktop/projects/projects'
+
+test('pinned projects stay first and retain their pin when reopened or their logo changes', () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'agent-center-pinned-projects-')))
+  const file = join(root, 'projects.json')
+  const legacyFile = join(root, 'legacy.json')
+  const first = join(root, 'first')
+  const second = join(root, 'second')
+  try {
+    mkdirSync(join(first, '.git'), { recursive: true })
+    mkdirSync(join(second, '.git'), { recursive: true })
+    writeFileSync(join(first, 'logo.png'), 'logo')
+    registerProject({ file, legacyFile, directory: first })
+    registerProject({ file, legacyFile, directory: second })
+    setProjectPinned({ file, legacyFile, directory: first, pinned: true })
+    assert.deepEqual(
+      readProjects({ file, legacyFile }).projects.map((project) => project.name),
+      ['first', 'second'],
+    )
+    registerProject({ file, legacyFile, directory: second })
+    setProjectLogoPath({ file, legacyFile, directory: first, logoPath: 'logo.png' })
+    registerProject({ file, legacyFile, directory: first })
+    assert.equal(readProjects({ file, legacyFile }).projects[0]?.pinned, true)
+    setProjectPinned({ file, legacyFile, directory: first, pinned: false })
+    assert.notEqual(
+      readProjects({ file, legacyFile }).projects.find(
+        (project) => project.name === 'first',
+      )?.pinned,
+      true,
+    )
+    assert.throws(
+      () =>
+        setProjectPinned({
+          file,
+          legacyFile,
+          directory: join(root, 'unknown'),
+          pinned: true,
+        }),
+      /not registered/,
+    )
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
 
 test('creates, registers and reloads a project without overwriting an existing folder', () => {
   const root = mkdtempSync(join(tmpdir(), 'agent-center-projects-'))
