@@ -6,6 +6,7 @@ import {
   type ProjectWorkspace,
 } from '../core/repositories/listProjectWorkspaces/listProjectWorkspaces'
 import { createDevServers } from './workspaces/devServers'
+import { removeProjectWorktree } from '../core/repositories/removeProjectWorktree/removeProjectWorktree'
 import { createWorkspaceRoots, type WorkspaceRoots } from './workspaces/workspaceRoots'
 import { searchProjectFiles } from '../core/repositories/searchProjectFiles/searchProjectFiles'
 import {
@@ -3225,6 +3226,17 @@ export function agentCenterApiPlugin(props: {
               })),
             },
           })
+          return
+        }
+
+        if (url.pathname === '/api/project/workspaces/remove' && request.method === 'POST') {
+          const input = z.object({ workspaceId: z.string().min(1) }).strict().parse(await readBody({ request }))
+          const server = devServers.get(input.workspaceId)
+          if (server && (server.status === 'running' || server.status === 'starting'))
+            throw new FeatureManagerError({ code: ERROR_CODES.conflict, message: 'Stop the workspace dev server before removing its worktree.' })
+          const result = await removeProjectWorktree({ root: props.root, workspaceId: input.workspaceId })
+          await workspaces.list({ fresh: true })
+          sendJson({ response, status: 200, body: result })
           return
         }
 

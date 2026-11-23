@@ -29,6 +29,7 @@ export type BranchPruneEntry = {
 export async function pruneMergedWorktrees(props: {
   root: string
   featureId?: string
+  agentId?: string
   dryRun?: boolean
 }): Promise<{ entries: BranchPruneEntry[] }> {
   const listing = await listFeatures({ root: props.root })
@@ -46,7 +47,7 @@ export async function pruneMergedWorktrees(props: {
     summaries.map(async (summary): Promise<BranchPruneEntry[]> => {
       const bundle = await loadFeatureBundle({ root: props.root, featureId: summary.id })
       const agents = readFeatureAgents({ state: bundle.state }).agents.filter((agent) =>
-        Boolean(agent.worktreeBranch),
+        Boolean(agent.worktreeBranch) && (!props.agentId || agent.id === props.agentId),
       )
       if (agents.length === 0) return []
       if (summary.merge.status !== 'merged') {

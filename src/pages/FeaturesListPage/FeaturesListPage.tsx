@@ -1,14 +1,32 @@
-import { GitBranchIcon } from 'lucide-react'
+import { GitBranchIcon, Trash2Icon } from 'lucide-react'
 import useSWR from 'swr'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 
 import type { FeatureSummaryView } from '../../core/presentation/buildFeatureViews/buildFeatureViews'
-import { apiGet } from '../../utils/api'
+import { apiGet, apiPost } from '../../utils/api'
+import { Button } from '../../components/ui/button'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '../../components/ui/alert-dialog'
 import { ErrorState, StatusBadge } from '../../components/ui/Ui'
 import { Badge } from '../../components/ui/badge'
 import { Skeleton } from '../../components/ui/skeleton'
-import { selectWorkspace, useWorkspaces } from '../../lib/workspaceServers'
-import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
+import {
+  selectWorkspace,
+  useWorkspaces,
+  type WorkspaceSummary,
+} from '../../lib/workspaceServers'
+import {
+  setActiveWorkspaceId,
+  useActiveWorkspaceId,
+} from '../../lib/workspaceScope/workspaceScope'
 import { writeAgentCenterParams } from '../../lib/agentFeatureUrl'
 import {
   Table,
@@ -34,6 +52,9 @@ export function FeaturesListPage(props: {
   )
   const { data: workspaces, error, mutate } = useWorkspaces()
   const activeWorkspaceId = useActiveWorkspaceId()
+  const [removing, setRemoving] = useState<WorkspaceSummary | null>(null)
+  const [removeError, setRemoveError] = useState('')
+  const [removeBusy, setRemoveBusy] = useState(false)
   useEffect(() => {
     if (!props.embedded || (!workspaces && !error)) return
     let second = 0
@@ -65,18 +86,21 @@ export function FeaturesListPage(props: {
               <TableHead>Branch</TableHead>
               <TableHead>Description</TableHead>
               <TableHead>Status</TableHead>
+              <TableHead>
+                <span className='sr-only'>Actions</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {!workspaces ? (
               <TableRow>
-                <TableCell colSpan={4}>
+                <TableCell colSpan={5}>
                   <Skeleton className='h-5 w-40' />
                 </TableCell>
               </TableRow>
             ) : workspaces.workspaces.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={4} className='text-muted-foreground'>
+                <TableCell colSpan={5} className='text-muted-foreground'>
                   No workspaces available.
                 </TableCell>
               </TableRow>
@@ -131,6 +155,22 @@ export function FeaturesListPage(props: {
                     <TableCell>
                       {feature ? <StatusBadge status={feature.status} /> : '—'}
                     </TableCell>
+                    <TableCell className='text-right'>
+                      {!workspace.main ? (
+                        <Button
+                          variant='ghost'
+                          size='icon'
+                          aria-label={`Remove ${workspace.name} worktree`}
+                          title='Remove worktree'
+                          onClick={() => {
+                            setRemoveError('')
+                            setRemoving(workspace)
+                          }}
+                        >
+                          <Trash2Icon />
+                        </Button>
+                      ) : null}
+                    </TableCell>
                   </TableRow>
                 )
               })
@@ -138,6 +178,58 @@ export function FeaturesListPage(props: {
           </TableBody>
         </Table>
       </div>
+      <AlertDialog
+        open={Boolean(removing)}
+        onOpenChange={(open) => {
+          if (!open && !removeBusy) setRemoving(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove worktree?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Remove the checkout for {removing?.name}. Close its terminals first.
+              Worktrees with uncommitted changes or running dev servers cannot be removed.
+              Merged agent worktrees and their merged branches may be removed under
+              feature cleanup rules; other branches are kept.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {removeError ? (
+            <p role='alert' className='text-sm text-destructive'>
+              {removeError}
+            </p>
+          ) : null}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={removeBusy}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={removeBusy}
+              onClick={(event) => {
+                event.preventDefault()
+                if (!removing) return
+                setRemoveBusy(true)
+                setRemoveError('')
+                void apiPost({
+                  path: '/api/project/workspaces/remove',
+                  body: { workspaceId: removing.id },
+                })
+                  .then(async () => {
+                    if (activeWorkspaceId === removing.id) setActiveWorkspaceId('main')
+                    await mutate()
+                    setRemoving(null)
+                  })
+                  .catch((failure: unknown) =>
+                    setRemoveError(
+                      failure instanceof Error ? failure.message : String(failure),
+                    ),
+                  )
+                  .finally(() => setRemoveBusy(false))
+              }}
+            >
+              {removeBusy ? 'Removing…' : 'Remove worktree'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

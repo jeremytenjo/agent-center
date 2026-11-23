@@ -229,3 +229,49 @@ test('media previews respect workspace boundaries and support byte ranges', asyn
     await rm(directory, { recursive: true, force: true })
   }
 })
+
+test('removing a workspace preserves its branch and refuses dirty or main checkouts', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'agent-center-remove-workspace-'))
+  const root = join(directory, 'project')
+  const worktree = join(directory, 'worktree')
+  try {
+    git(['init', '-b', 'main', root])
+    await writeFile(join(root, 'file.txt'), 'original\n')
+    commit(root, 'initial')
+    git(['-C', root, 'worktree', 'add', '-b', 'feature/safe-removal', worktree])
+    await withServer({
+      root,
+      run: async (base) => {
+        const listed = await getJson(`${base}/api/project/workspaces`)
+        const workspace = listed.body.workspaces.find((item: any) => !item.main)
+        const main = await postJson(`${base}/api/project/workspaces/remove`, {
+          workspaceId: 'main',
+        })
+        assert.equal(main.status, 409)
+        await writeFile(join(worktree, 'file.txt'), 'uncommitted\n')
+        const dirty = await postJson(`${base}/api/project/workspaces/remove`, {
+          workspaceId: workspace.id,
+        })
+        assert.equal(dirty.status, 409)
+        assert.match(dirty.body.error.message, /uncommitted/)
+        await writeFile(join(worktree, 'file.txt'), 'original\n')
+        const removed = await postJson(`${base}/api/project/workspaces/remove`, {
+          workspaceId: workspace.id,
+        })
+        assert.equal(removed.status, 200)
+        git([
+          '-C',
+          root,
+          'show-ref',
+          '--verify',
+          '--quiet',
+          'refs/heads/feature/safe-removal',
+        ])
+        const after = await getJson(`${base}/api/project/workspaces`)
+        assert.equal(after.body.workspaces.length, 1)
+      },
+    })
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
