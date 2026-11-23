@@ -24,6 +24,7 @@ import {
 
 function BreadcrumbMenu(props: {
   label: string
+  leading?: ReactNode
   href?: string
   current?: boolean
   children: ReactNode
@@ -86,7 +87,10 @@ function BreadcrumbMenu(props: {
             navigate()
           }}
         >
-          {props.label}
+          <span className='inline-flex min-w-0 items-center gap-1.5'>
+            {props.leading}
+            <span className='truncate'>{props.label}</span>
+          </span>
         </a>
       </DropdownMenuTrigger>
       <DropdownMenuContent
@@ -128,6 +132,9 @@ export function DesktopTitleBar() {
   const otherProjects = (projects?.projects ?? []).filter(
     (project) => project.path !== currentPath,
   )
+  const projectFavicon = (projects?.projects ?? []).find(
+    (project) => project.path === currentPath,
+  )?.favicon
   const activeWorkspace = (data?.workspaces ?? []).find((workspace) =>
     activeWorkspaceId === 'main' ? workspace.main : workspace.id === activeWorkspaceId,
   )
@@ -149,6 +156,16 @@ export function DesktopTitleBar() {
           label={data.name}
           href={route.name !== 'home' ? withAgentCenterParams('#/') : undefined}
           current={route.name === 'home'}
+          leading={
+            projectFavicon ? (
+              <img
+                src={projectFavicon}
+                alt=''
+                aria-hidden='true'
+                className='size-4 shrink-0 rounded-sm object-contain'
+              />
+            ) : undefined
+          }
         >
           {route.name !== 'home' ? (
             <DropdownMenuItem asChild>
@@ -173,6 +190,14 @@ export function DesktopTitleBar() {
                   })
               }}
             >
+              {project.favicon ? (
+                <img
+                  src={project.favicon}
+                  alt=''
+                  aria-hidden='true'
+                  className='size-4 shrink-0 rounded-sm object-contain'
+                />
+              ) : null}
               <span className='truncate'>{project.name}</span>
               {!project.available ? (
                 <span className='ml-auto text-xs text-muted-foreground'>Unavailable</span>
