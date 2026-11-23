@@ -28,6 +28,7 @@ export function terminalPlugin(props: {
   root: string
   /** Resolves the workspace a terminal session runs in; defaults to the root. */
   resolveWorkspaceRoot?: (id: string | null) => Promise<string>
+  lifecycle?: { stopWorkspace?: (root: string) => void }
 }): Plugin {
   const attach = (server: HttpServer) => {
     const sessions = new Map<
@@ -40,8 +41,19 @@ export function terminalPlugin(props: {
         rows: number
         screenName?: string
         timer?: ReturnType<typeof setTimeout>
+        cwd: string
       }
     >()
+    if (props.lifecycle) props.lifecycle.stopWorkspace = (root) => {
+      sessions.forEach((session, id) => {
+        if (session.cwd !== root) return
+        sessions.delete(id)
+        if (session.timer) clearTimeout(session.timer)
+        if (session.screenName) closeScreen({ name: session.screenName })
+        try { session.terminal.kill() } catch { /* Already exited. */ }
+        session.clients.forEach((client) => client.close())
+      })
+    }
     const sockets = new WebSocketServer({ noServer: true, maxPayload: 65536 })
     const upgrade = async (
       request: import('node:http').IncomingMessage,
@@ -150,6 +162,7 @@ export function terminalPlugin(props: {
               history: '',
               cols,
               rows,
+              cwd,
               screenName,
             }
             sessions.set(id, session)

@@ -55,18 +55,7 @@ export async function removeProjectWorktree(props: {
       throw conflict('Archive the feature before removing its shared workspace.')
   }
   try {
-    const status = await git('git', [
-      '-C',
-      workspace.path,
-      'status',
-      '--porcelain',
-      '--untracked-files=all',
-    ])
-    if (status.stdout.trim())
-      throw conflict(
-        'This worktree has uncommitted changes. Commit or move them before removing it.',
-      )
-    await git('git', ['-C', props.root, 'worktree', 'remove', workspace.path])
+    await git('git', ['-C', props.root, 'worktree', 'remove', '--force', workspace.path])
   } catch (error) {
     if (error instanceof FeatureManagerError) throw error
     throw conflict(

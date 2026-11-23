@@ -188,10 +188,9 @@ export function FeaturesListPage(props: {
           <AlertDialogHeader>
             <AlertDialogTitle>Remove worktree?</AlertDialogTitle>
             <AlertDialogDescription>
-              Remove the checkout for {removing?.name}. Close its terminals first.
-              Worktrees with uncommitted changes or running dev servers cannot be removed.
-              Merged agent worktrees and their merged branches may be removed under
-              feature cleanup rules; other branches are kept.
+              Remove the checkout for {removing?.name} and discard its uncommitted
+              changes. Its managed dev server and connected terminals will stop.
+              Feature-managed worktrees follow feature cleanup rules. Other branches are kept.
             </AlertDialogDescription>
           </AlertDialogHeader>
           {removeError ? (

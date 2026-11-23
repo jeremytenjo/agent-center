@@ -653,6 +653,7 @@ export function agentCenterApiPlugin(props: {
   /** The project's own development server; Main keeps using this origin. */
   mainAppUrl?: string
   workspaces?: WorkspaceRoots
+  terminalLifecycle?: { stopWorkspace?: (root: string) => void }
 }): Plugin {
   const previews = createAgentPreviews()
   const workspaces = props.workspaces ?? createWorkspaceRoots({ root: props.root })
@@ -3231,9 +3232,11 @@ export function agentCenterApiPlugin(props: {
 
         if (url.pathname === '/api/project/workspaces/remove' && request.method === 'POST') {
           const input = z.object({ workspaceId: z.string().min(1) }).strict().parse(await readBody({ request }))
-          const server = devServers.get(input.workspaceId)
-          if (server && (server.status === 'running' || server.status === 'starting'))
-            throw new FeatureManagerError({ code: ERROR_CODES.conflict, message: 'Stop the workspace dev server before removing its worktree.' })
+          const target = await workspaces.resolve(input.workspaceId)
+          if (target.main)
+            throw new FeatureManagerError({ code: ERROR_CODES.conflict, message: 'The main project checkout cannot be removed.' })
+          await devServers.stop(input.workspaceId)
+          props.terminalLifecycle?.stopWorkspace?.(await workspaces.resolveRoot(input.workspaceId))
           const result = await removeProjectWorktree({ root: props.root, workspaceId: input.workspaceId })
           await workspaces.list({ fresh: true })
           sendJson({ response, status: 200, body: result })

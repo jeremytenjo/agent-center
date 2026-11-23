@@ -230,7 +230,7 @@ test('media previews respect workspace boundaries and support byte ranges', asyn
   }
 })
 
-test('removing a workspace preserves its branch and refuses dirty or main checkouts', async () => {
+test('removing a dirty workspace preserves its branch and refuses the main checkout', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'agent-center-remove-workspace-'))
   const root = join(directory, 'project')
   const worktree = join(directory, 'worktree')
@@ -249,12 +249,6 @@ test('removing a workspace preserves its branch and refuses dirty or main checko
         })
         assert.equal(main.status, 409)
         await writeFile(join(worktree, 'file.txt'), 'uncommitted\n')
-        const dirty = await postJson(`${base}/api/project/workspaces/remove`, {
-          workspaceId: workspace.id,
-        })
-        assert.equal(dirty.status, 409)
-        assert.match(dirty.body.error.message, /uncommitted/)
-        await writeFile(join(worktree, 'file.txt'), 'original\n')
         const removed = await postJson(`${base}/api/project/workspaces/remove`, {
           workspaceId: workspace.id,
         })

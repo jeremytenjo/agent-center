@@ -34,6 +34,7 @@ export default defineConfig(async ({ mode }) => {
     dependencies,
   }).url
   const workspaceRoots = createWorkspaceRoots({ root: repositoryRoot })
+  const terminalLifecycle: { stopWorkspace?: (root: string) => void } = {}
   return {
     plugins: [
       react(),
@@ -42,10 +43,12 @@ export default defineConfig(async ({ mode }) => {
         root: repositoryRoot,
         mainAppUrl,
         workspaces: workspaceRoots,
+        terminalLifecycle,
       }),
       terminalPlugin({
         root: repositoryRoot,
         resolveWorkspaceRoot: (id) => workspaceRoots.resolveRoot(id),
+        lifecycle: terminalLifecycle,
       }),
     ],
     server: {
