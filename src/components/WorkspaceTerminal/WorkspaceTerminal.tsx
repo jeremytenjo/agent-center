@@ -110,13 +110,28 @@ export function WorkspaceTerminal(props: {
       scheduleResize()
     }
     // Dockview can reveal a terminal panel without changing the xterm element's
-    // size. Refit when a section becomes active so rows always fill the panel.
+    // size. Refit on the next few frames so rows always fill the panel after
+    // tabs, splitters, or the window settle.
+    let burstFrame = 0
+    const fitBurst = () => {
+      if (disposed) return
+      let remaining = 8
+      const tick = () => {
+        burstFrame = 0
+        if (disposed) return
+        resize()
+        remaining -= 1
+        if (remaining > 0) burstFrame = requestAnimationFrame(tick)
+      }
+      burstFrame = requestAnimationFrame(tick)
+    }
     const refit = () => {
       if (disposed) return
-      requestAnimationFrame(resize)
+      if (!burstFrame) fitBurst()
     }
     window.addEventListener('workspace-show-panel', refit)
     window.addEventListener('workspace-preview-update', refit)
+    window.addEventListener('resize', refit)
     const initialRefit = window.setTimeout(refit, 250)
     const themeObserver = new MutationObserver(() => {
       terminal.options.theme = theme()
@@ -127,6 +142,7 @@ export function WorkspaceTerminal(props: {
     })
     const observer = new ResizeObserver(resize)
     observer.observe(element.current)
+    if (element.current.parentElement) observer.observe(element.current.parentElement)
     void document.fonts.ready.then(() => {
       if (!disposed) resize()
     })
@@ -192,7 +208,9 @@ export function WorkspaceTerminal(props: {
       window.removeEventListener('workspace-terminal-close', closeSession)
       window.removeEventListener('workspace-show-panel', refit)
       window.removeEventListener('workspace-preview-update', refit)
+      window.removeEventListener('resize', refit)
       window.clearTimeout(initialRefit)
+      if (burstFrame) cancelAnimationFrame(burstFrame)
       observer.disconnect()
       themeObserver.disconnect()
       if (resizeTimer) clearTimeout(resizeTimer)

@@ -332,6 +332,7 @@ export function WorkspacePage(props: {
               </span>
             ),
             label: 'Terminal',
+            scrollable: false,
             content: <TerminalDock />,
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,

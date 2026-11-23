@@ -275,7 +275,7 @@ export function TerminalDock() {
     }
   }, [])
   return (
-    <div ref={element} className='size-full min-h-0 min-w-0'>
+    <div ref={element} className='size-full min-h-0 min-w-0 overflow-hidden'>
       <AddTerminalContext.Provider value={add}>
         <DockviewReact
           className='size-full agent-center-subtabs'
