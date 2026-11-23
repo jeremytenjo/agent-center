@@ -223,6 +223,8 @@ export function SourceControlPanel(props: {
   const branchListRef = useRef<HTMLDivElement>(null)
   const [newBranch, setNewBranch] = useState('')
   const [newBranchOpen, setNewBranchOpen] = useState(false)
+  const [branchError, setBranchError] = useState('')
+  const [branchesLoading, setBranchesLoading] = useState(false)
   const [discardOpen, setDiscardOpen] = useState(false)
 
   const loadStatus = useCallback(async (): Promise<void> => {
@@ -241,11 +243,19 @@ export function SourceControlPanel(props: {
   }, [sourcePath])
 
   useEffect(() => {
-    if (!props.open) return
+    if (!props.open) {
+      setBranchOpen(false)
+      return
+    }
     setDiffTabs([])
     setActiveTab('changes')
     setBranchOpen(false)
     setBranches(null)
+    setBranchesLoading(false)
+    setBranchError('')
+    setNewBranchOpen(false)
+    setNewBranch('')
+    setBranchQuery('')
     void loadStatus()
   }, [loadStatus, props.open])
 
@@ -261,10 +271,10 @@ export function SourceControlPanel(props: {
   }, [loadStatus, props.open, props.inline])
 
   const loadBranches = async (): Promise<void> => {
-    const opening = !branchOpen
-    setBranchOpen(opening)
-    if (opening) setActiveTab('changes')
+    setBranchOpen(true)
+    setBranchError('')
     if (branches) return
+    setBranchesLoading(true)
     try {
       setBranches(
         await apiGet<{ current: string; branches: string[] }>({
@@ -272,10 +282,9 @@ export function SourceControlPanel(props: {
         }),
       )
     } catch (failure) {
-      setFeedback({
-        kind: 'error',
-        text: failure instanceof Error ? failure.message : String(failure),
-      })
+      setBranchError(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setBranchesLoading(false)
     }
   }
 
@@ -418,6 +427,7 @@ export function SourceControlPanel(props: {
   const switchBranch = async (name: string, create = false): Promise<void> => {
     setBusy('branch')
     setFeedback(null)
+    setBranchError('')
     try {
       setStatus(
         await apiPost<SourceControlStatus>({
@@ -428,6 +438,8 @@ export function SourceControlPanel(props: {
       setBranches(null)
       setBranchOpen(false)
       setNewBranch('')
+      setNewBranchOpen(false)
+      setBranchQuery('')
       resetDiffTabs()
       notifySourceControlChanged()
       setFeedback({
@@ -435,6 +447,7 @@ export function SourceControlPanel(props: {
         text: create ? `Created and checked out ${name}.` : `Switched to ${name}.`,
       })
     } catch (failure) {
+      setBranchError(failure instanceof Error ? failure.message : String(failure))
       setFeedback({
         kind: 'error',
         text: failure instanceof Error ? failure.message : String(failure),
@@ -442,6 +455,13 @@ export function SourceControlPanel(props: {
     } finally {
       setBusy(null)
     }
+  }
+
+  const createBranch = (): void => {
+    const name = newBranch.trim()
+    if (!name) return
+    setNewBranchOpen(false)
+    void switchBranch(name, true)
   }
 
   const notifySourceControlChanged = (): void => {
@@ -456,86 +476,12 @@ export function SourceControlPanel(props: {
     activeTab === 'changes' || diffTabs.some((tab) => tab.path === activeTab)
       ? activeTab
       : 'changes'
+  const filteredBranches = (branches?.branches ?? []).filter((branch) =>
+    branch.toLowerCase().includes(branchQuery.trim().toLowerCase()),
+  )
 
   const changesContent = (
     <div className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4'>
-      {branchOpen ? (
-        <div className='flex flex-col gap-2 rounded-lg border border-border bg-muted/20 p-3'>
-          <p className='text-xs font-medium'>Branches</p>
-          <div className='flex items-center gap-2'>
-            <Input
-              ref={branchSearchRef}
-              value={branchQuery}
-              onChange={(event) => setBranchQuery(event.target.value)}
-              placeholder='Search branches'
-              className='h-8 min-w-0 flex-1 text-xs'
-              disabled={disabled}
-              aria-label='Search branches'
-              onKeyDown={(event) => {
-                if (event.key === 'ArrowDown') {
-                  event.preventDefault()
-                  focusBranch(1)
-                } else if (event.key === 'Escape') {
-                  setBranchQuery('')
-                }
-              }}
-            />
-            <Button
-              type='button'
-              size='icon'
-              variant='outline'
-              className='size-8 shrink-0'
-              aria-label='New branch'
-              title='New branch'
-              disabled={disabled}
-              onClick={() => setNewBranchOpen(true)}
-            >
-              <PlusIcon className='size-3.5' />
-            </Button>
-          </div>
-          <div
-            ref={branchListRef}
-            role='listbox'
-            aria-label='Branches'
-            onKeyDown={(event) => {
-              if (event.key === 'ArrowDown') {
-                event.preventDefault()
-                focusBranch(1)
-              } else if (event.key === 'ArrowUp') {
-                event.preventDefault()
-                focusBranch(-1)
-              } else if (event.key === 'Escape') {
-                event.preventDefault()
-                branchSearchRef.current?.focus()
-              }
-            }}
-            className='flex max-h-40 flex-col gap-0.5 overflow-y-auto'
-          >
-            {branches?.branches
-              .filter((branch) =>
-                branch.toLowerCase().includes(branchQuery.trim().toLowerCase()),
-              )
-              .map((branch) => (
-                <button
-                  key={branch}
-                  type='button'
-                  disabled={disabled || branch === status?.branch}
-                  onClick={() => void switchBranch(branch)}
-                  className={cn(
-                    'flex items-center justify-between rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted disabled:opacity-50',
-                    branch === status?.branch && 'bg-muted text-foreground',
-                  )}
-                >
-                  <span className='truncate'>{branch}</span>
-                  {branch === status?.branch ? (
-                    <CheckIcon aria-label='Current branch' className='size-3' />
-                  ) : null}
-                </button>
-              ))}
-          </div>
-        </div>
-      ) : null}
-
       {feedback ? (
         <p
           role='status'
@@ -880,6 +826,7 @@ export function SourceControlPanel(props: {
       {props.inline ? (
         <section
           aria-label='Source control'
+          data-source-control
           className='flex h-full min-h-0 flex-col bg-background'
         >
           {content}
@@ -888,6 +835,7 @@ export function SourceControlPanel(props: {
         <Dialog open={props.open} onOpenChange={props.onOpenChange}>
           <DialogContent
             showCloseButton={false}
+            data-source-control
             className='top-0 left-auto right-0 h-dvh w-full max-w-xl translate-x-0 translate-y-0 grid-rows-[auto_minmax(0,1fr)] gap-0 rounded-none rounded-l-xl p-0 sm:max-w-xl'
           >
             {content}
@@ -895,45 +843,138 @@ export function SourceControlPanel(props: {
         </Dialog>
       )}
 
-      <Dialog open={newBranchOpen} onOpenChange={setNewBranchOpen}>
-        <DialogContent className='sm:max-w-sm'>
+      <Dialog
+        open={branchOpen}
+        onOpenChange={(open) => {
+          setBranchOpen(open)
+          if (open) return
+          setNewBranchOpen(false)
+          setNewBranch('')
+          setBranchQuery('')
+          setBranchError('')
+        }}
+      >
+        <DialogContent
+          data-source-control
+          data-source-control-modal
+          className='sm:max-w-md'
+        >
           <DialogHeader>
-            <DialogTitle>New branch</DialogTitle>
-            <DialogDescription>Create and switch to a new branch.</DialogDescription>
+            <DialogTitle>Switch branch</DialogTitle>
+            <DialogDescription>
+              Choose the branch this workspace checks out.
+            </DialogDescription>
           </DialogHeader>
           <div className='flex items-center gap-2'>
             <Input
+              ref={branchSearchRef}
               autoFocus
-              value={newBranch}
-              onChange={(event) => setNewBranch(event.target.value)}
-              placeholder='Branch name'
-              className='h-8 text-xs'
+              value={branchQuery}
+              onChange={(event) => setBranchQuery(event.target.value)}
+              placeholder='Search branches'
+              className='h-8 min-w-0 flex-1 text-xs'
               disabled={disabled}
+              aria-label='Search branches'
               onKeyDown={(event) => {
-                if (event.key === 'Enter' && newBranch.trim()) {
+                if (event.key === 'ArrowDown') {
                   event.preventDefault()
-                  setNewBranchOpen(false)
-                  void switchBranch(newBranch.trim(), true)
+                  focusBranch(1)
                 }
               }}
             />
             <Button
               type='button'
-              size='sm'
-              disabled={disabled || !newBranch.trim()}
+              size='icon'
+              variant='outline'
+              className='size-8 shrink-0'
+              aria-label='New branch'
+              title='New branch'
+              disabled={disabled}
               onClick={() => {
-                setNewBranchOpen(false)
-                void switchBranch(newBranch.trim(), true)
+                if (newBranchOpen) setNewBranch('')
+                setNewBranchOpen(!newBranchOpen)
               }}
             >
-              Create
+              <PlusIcon className='size-3.5' />
             </Button>
+          </div>
+          {newBranchOpen ? (
+            <div className='flex items-center gap-2'>
+              <Input
+                autoFocus
+                value={newBranch}
+                onChange={(event) => setNewBranch(event.target.value)}
+                placeholder='Branch name'
+                className='h-8 min-w-0 flex-1 text-xs'
+                disabled={disabled}
+                aria-label='New branch name'
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter') return
+                  event.preventDefault()
+                  createBranch()
+                }}
+              />
+              <Button
+                type='button'
+                size='sm'
+                disabled={disabled || !newBranch.trim()}
+                onClick={createBranch}
+              >
+                Create
+              </Button>
+            </div>
+          ) : null}
+          {branchError ? (
+            <p role='alert' className='text-xs text-destructive'>
+              {branchError}
+            </p>
+          ) : null}
+          <div
+            ref={branchListRef}
+            role='listbox'
+            aria-label='Branches'
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowDown') {
+                event.preventDefault()
+                focusBranch(1)
+              } else if (event.key === 'ArrowUp') {
+                event.preventDefault()
+                focusBranch(-1)
+              }
+            }}
+            className='flex max-h-80 flex-col gap-0.5 overflow-y-auto'
+          >
+            {branchesLoading ? (
+              <p className='px-2 py-3 text-xs text-muted-foreground'>Loading branches…</p>
+            ) : !branches ? null : filteredBranches.length === 0 ? (
+              <p className='px-2 py-3 text-xs text-muted-foreground'>
+                No matching branches.
+              </p>
+            ) : (
+              filteredBranches.map((branch) => (
+                <button
+                  key={branch}
+                  type='button'
+                  disabled={disabled || branch === status?.branch}
+                  onClick={() => void switchBranch(branch)}
+                  className={cn(
+                    'flex items-center justify-between rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted disabled:opacity-50',
+                    branch === status?.branch && 'bg-muted text-foreground',
+                  )}
+                >
+                  <span className='truncate'>{branch}</span>
+                  {branch === status?.branch ? (
+                    <CheckIcon aria-label='Current branch' className='size-3' />
+                  ) : null}
+                </button>
+              ))
+            )}
           </div>
         </DialogContent>
       </Dialog>
 
       <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent data-source-control data-source-control-modal>
           <AlertDialogHeader>
             <AlertDialogTitle>Discard all changes?</AlertDialogTitle>
             <AlertDialogDescription>

@@ -177,6 +177,24 @@ export function SourceControlWorkspace(props: {
   }, [panelIds, props.activeId])
 
   useEffect(() => {
+    const closeActiveTab = (): void => {
+      const api = dock.current
+      if (!api || !ready.current) return
+      const active = api.activePanel
+      const target =
+        active && active.id !== changesPanelId
+          ? active
+          : lastPreviewId.current
+            ? api.getPanel(lastPreviewId.current)
+            : undefined
+      target?.api.close()
+    }
+    window.addEventListener('source-control-close-active-tab', closeActiveTab)
+    return () =>
+      window.removeEventListener('source-control-close-active-tab', closeActiveTab)
+  }, [])
+
+  useEffect(() => {
     const generation = ++effectGeneration.current
     return () => {
       // StrictMode replays effects without remounting DockviewReact. Keep the

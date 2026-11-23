@@ -99,6 +99,15 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
     if (now - closeRequestAt.current < 80) return
     closeRequestAt.current = now
     const active = apiRef.current?.activePanel?.id
+    const focused = document.activeElement
+    if (focused instanceof Element && focused.closest('[data-source-control-modal]'))
+      return
+    const sourceControlFocused =
+      focused instanceof Element && Boolean(focused.closest('[data-source-control]'))
+    if (active === 'source-code' || sourceControlFocused) {
+      window.dispatchEvent(new Event('source-control-close-active-tab'))
+      return
+    }
     if (active === 'main')
       window.dispatchEvent(new Event('workspace-close-active-website-tab'))
     else if (active === 'terminal')
