@@ -16,6 +16,7 @@ export function ProjectHeader(props: {
   onHome: () => void
   onNewFeature: () => void
   onSettings: () => void
+  onWorkspace?: () => void
 }) {
   const { data } = useSWR<WorkspacesResponse>('/api/project/workspaces', (path: string) =>
     apiGet<WorkspacesResponse>({ path }),
@@ -60,6 +61,11 @@ export function ProjectHeader(props: {
           )}
         </nav>
         <div className='flex items-center gap-3'>
+          {props.onWorkspace ? (
+            <Button variant='outline' onClick={props.onWorkspace}>
+              Workspace
+            </Button>
+          ) : null}
           <Button onClick={props.onNewFeature}>
             <PlusIcon data-icon='inline-start' />
             New feature

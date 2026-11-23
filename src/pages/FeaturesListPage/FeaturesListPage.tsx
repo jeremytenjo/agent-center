@@ -51,6 +51,8 @@ export function FeaturesListPage(props: {
   onOpenFeature: (featureId: string, status: FeatureSummaryView['status']) => void
   onCreateFeature: () => void
   refreshKey?: number
+  /** Render inside the project page without its standalone page chrome. */
+  embedded?: boolean
 }) {
   const initialFilters = readFeatureListFilters()
   const [search, setSearch] = useState(initialFilters.search)
@@ -154,9 +156,14 @@ export function FeaturesListPage(props: {
     <div className='flex flex-col gap-8'>
       <header className='flex flex-col justify-between gap-4 sm:flex-row sm:items-start'>
         <div>
-          <Breadcrumbs
-            items={[{ label: 'Agent Center', href: '#/' }, { label: 'Feature Manager' }]}
-          />
+          {props.embedded ? null : (
+            <Breadcrumbs
+              items={[
+                { label: 'Agent Center', href: '#/' },
+                { label: 'Feature Manager' },
+              ]}
+            />
+          )}
           <h1 className='text-3xl font-medium tracking-tight text-balance sm:text-4xl'>
             Features
           </h1>
@@ -165,10 +172,12 @@ export function FeaturesListPage(props: {
             software.
           </p>
         </div>
-        <Button className='shrink-0 gap-1.5' onClick={props.onCreateFeature}>
-          <PlusIcon aria-hidden='true' />
-          Create feature
-        </Button>
+        {props.embedded ? null : (
+          <Button className='shrink-0 gap-1.5' onClick={props.onCreateFeature}>
+            <PlusIcon aria-hidden='true' />
+            Create feature
+          </Button>
+        )}
       </header>
 
       {(data?.invalid.length ?? 0) > 0 ? (

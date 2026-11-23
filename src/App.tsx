@@ -42,6 +42,12 @@ export function App() {
     setPreviewOpen(false)
   }, [route])
 
+  // The project page owns the features list in the desktop app. Keep old
+  // feature-manager links working by sending them to that page.
+  useEffect(() => {
+    if (window.agentCenterDesktop && route.name === 'features') navigate({ to: '#/' })
+  }, [navigate, route.name])
+
   useEffect(() => {
     const open = (event: Event): void => {
       setPreviewTarget((event as CustomEvent<PreviewTarget>).detail)
@@ -88,6 +94,12 @@ export function App() {
         onWorkspace={() => navigate({ to: '#/workspace' })}
         onSettings={() => navigate({ to: '#/agent-center/settings/defaults' })}
         onFeature={openCreatedFeature}
+        refreshKey={refreshKey}
+        onOpenFeature={(featureId, status) =>
+          navigate({
+            to: `#/features/${featureId}/${status === 'review' ? 'implement' : 'summary'}`,
+          })
+        }
       />
     )
   if (route.name === 'workspace' && window.agentCenterDesktop)
@@ -127,6 +139,10 @@ export function App() {
         />
       </div>
     )
+
+  // Desktop uses the project page for the feature list; wait for the redirect
+  // rather than flashing the standalone page.
+  if (route.name === 'features' && window.agentCenterDesktop) return null
 
   return (
     <AppShell
