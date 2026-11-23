@@ -92,7 +92,8 @@ function projectTransitionHtml(): string {
   @media (prefers-reduced-motion: reduce) { .bar, .skeleton, .action, .icon, .title, .pill, .empty { animation: none; } }
 </style>
 </head>
-<body>
+<body aria-busy="true">
+  <span role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Loading project…</span>
   <div class="header">
     <div class="crumbs">
       <div class="logo"></div>
@@ -421,6 +422,7 @@ async function openProject(
   if (!isHome && !existsSync(path.join(directory, '.git')))
     throw new Error('Choose a Git project directory.')
   const settingsRoot = prepareProjectSettings({ userData, directory }).root
+  if (preserveTransition) await showProjectTransition().catch(() => undefined)
   closeViews()
   await stopServer()
   project = directory
@@ -452,20 +454,20 @@ async function openProject(
   const url = `http://127.0.0.1:${port}`
   serverUrl = url
   for (let count = 0; count < 100; count++) {
-    if (server.exitCode !== null)
+    if (server.exitCode !== null) {
+      if (preserveTransition) clearProjectTransition()
       throw new Error('Agent Center server stopped during startup.')
+    }
     try {
       if ((await fetch(`${url}/api/health`)).ok) {
-        if (preserveTransition) await showProjectTransition().catch(() => undefined)
         await window.loadURL(url + (isHome ? '/#/projects' : '/#/'))
         if (!isHome) registerProject({ ...projectFiles(), directory })
         return
       }
-    } catch {
-      if (preserveTransition) clearProjectTransition()
-    }
+    } catch {}
     await new Promise((resolve) => setTimeout(resolve, 150))
   }
+  if (preserveTransition) clearProjectTransition()
   throw new Error('Agent Center server did not start.')
 }
 function projectFiles() {

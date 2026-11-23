@@ -5,15 +5,6 @@ import { ArrowRightIcon, FolderGit2Icon, FolderOpenIcon, PlusIcon } from 'lucide
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { PinStateIcon } from '../../components/ui/PinStateIcon'
-import { Skeleton } from '../../components/ui/skeleton'
-import { WorkspacesSkeletonRows } from '../../components/WorkspacesSkeleton/WorkspacesSkeleton'
-import {
-  Table,
-  TableBody,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '../../components/ui/table'
 import {
   Card,
   CardContent,
@@ -54,7 +45,6 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
   const projects = data?.projects ?? []
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [opening, setOpening] = useState<Project | null>(null)
   const [search, setSearch] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
   const resultRefs = useRef(new Map<string, HTMLButtonElement>())
@@ -95,12 +85,10 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
     }
     setBusy(true)
     setError(null)
-    setOpening(projects.find((project) => project.path === path) ?? null)
     try {
       await window.agentCenterDesktop?.openProject(path)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure))
-      setOpening(null)
       setBusy(false)
     }
   }
@@ -116,50 +104,6 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
       setBusy(false)
     }
   }
-
-  if (opening)
-    return (
-      <div className='min-h-screen bg-background text-foreground' aria-busy='true'>
-        <header className='border-b border-border'>
-          <div className='flex w-full flex-wrap items-center justify-between gap-4 px-6 py-5'>
-            <nav aria-label='Breadcrumb' className='flex items-center gap-3'>
-              <img src='/agent-center-logo.png' alt='' className='size-7' />
-              <span>Home</span>
-              <span aria-hidden='true'>/</span>
-              <span aria-current='page'>{opening.name}</span>
-            </nav>
-            <div className='flex items-center gap-3' aria-hidden='true'>
-              <Skeleton className='h-9 w-32 rounded-full' />
-              <Skeleton className='size-9' />
-            </div>
-          </div>
-        </header>
-        <main className='flex w-full flex-col gap-7 px-6 py-10'>
-          <h1 className='text-3xl font-medium tracking-tight'>Workspaces</h1>
-          <p role='status' className='sr-only'>
-            Opening {opening.name}…
-          </p>
-          <div className='overflow-hidden rounded-xl border border-border bg-card'>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Workspace</TableHead>
-                  <TableHead>Branch</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>
-                    <span className='sr-only'>Actions</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                <WorkspacesSkeletonRows rows={5} />
-              </TableBody>
-            </Table>
-          </div>
-        </main>
-      </div>
-    )
 
   return (
     <div className='min-h-screen bg-background text-foreground'>
