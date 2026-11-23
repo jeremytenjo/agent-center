@@ -54,8 +54,12 @@ type ClosedTab = {
   renderer?: 'always' | 'onlyWhenVisible'
   groupId?: string
 }
+const WorkspaceIdentityContext = createContext('main')
+const previewIdFor = (props: { workspaceId: string; panelId: string }): string =>
+  `workspace-${props.workspaceId}-${props.panelId}`
 
 function WebsiteTab(props: IDockviewPanelHeaderProps<WebsiteParams>) {
+  const workspaceId = useContext(WorkspaceIdentityContext)
   const pinned = props.params.pinned === true
   const [favicon, setFavicon] = useState(props.params.favicon)
   useEffect(() => {
@@ -87,19 +91,29 @@ function WebsiteTab(props: IDockviewPanelHeaderProps<WebsiteParams>) {
         params={props.params}
         tabLocation={props.tabLocation}
         hideClose={props.params.project === true || pinned}
+        closeActionOverride={() => {
+          window.agentCenterDesktop?.removePreview(
+            previewIdFor({ workspaceId, panelId: props.api.id }),
+          )
+          props.api.close()
+        }}
       />
     </div>
   )
 }
 
 function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
+  const workspaceId = useContext(WorkspaceIdentityContext)
   const initialUrl = useRef(props.params.url)
   const runs = useSyncExternalStore(
     subscribeNpmScriptRuns,
     getNpmScriptRunsSnapshot,
     getNpmScriptRunsSnapshot,
   )
-  const devRunning = runs.some((run) => run.script === 'dev')
+  const devRunning = runs.some(
+    (run) =>
+      run.script === 'dev' && run.workspaceId === (props.params.workspaceId ?? 'main'),
+  )
   const devStarting = props.params.starting === true
   const workspaceName = props.params.workspaceName ?? props.api.title
   const [visible, setVisible] = useState(props.api.isVisible)
@@ -116,14 +130,14 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   useEffect(() => {
     const bridge = window.agentCenterDesktop
     if (!bridge?.onPreviewState || props.params.project) return
-    const previewId = `workspace-${props.api.id}`
+    const previewId = previewIdFor({ workspaceId, panelId: props.api.id })
     return bridge.onPreviewState((next) => {
       if (next.id !== previewId) return
       const params = (props.api.getParameters() ?? {}) as WebsiteParams
       if (params.url === next.url) return
       props.api.updateParameters({ ...params, url: next.url })
     })
-  }, [props.api, props.params.project])
+  }, [props.api, props.params.project, workspaceId])
   useEffect(() => {
     if (!props.params.project || !props.params.url) return
     const controller = new AbortController()
@@ -153,18 +167,24 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   const frame = useRef<HTMLIFrameElement>(null)
   useEffect(() => {
     const refresh = (event: Event) => {
-      if ((event as CustomEvent<string>).detail !== props.api.id) return
+      if (
+        (event as CustomEvent<string>).detail !==
+        previewIdFor({ workspaceId, panelId: props.api.id })
+      )
+        return
       if (status !== 'running') {
         setAttempt((value) => value + 1)
         return
       }
       if (window.agentCenterDesktop)
-        window.agentCenterDesktop.reloadPreview(`workspace-${props.api.id}`)
+        window.agentCenterDesktop.reloadPreview(
+          previewIdFor({ workspaceId, panelId: props.api.id }),
+        )
       else if (frame.current) frame.current.src = frame.current.src
     }
     window.addEventListener('workspace-refresh-preview', refresh)
     return () => window.removeEventListener('workspace-refresh-preview', refresh)
-  }, [props.api.id, status])
+  }, [props.api.id, status, workspaceId])
   if (devStarting && status !== 'running') {
     return (
       <div className='flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground'>
@@ -235,7 +255,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
       </div>
     )
   }
-  const previewId = `workspace-${props.api.id}`
+  const previewId = previewIdFor({ workspaceId, panelId: props.api.id })
   return (
     <div className='flex size-full min-h-0 flex-col'>
       {window.agentCenterDesktop ? (
@@ -247,6 +267,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
             id={previewId}
             url={props.params.project ? props.params.url : initialUrl.current}
             visible={visible}
+            retainOnUnmount
             onMetadata={({ title, favicon }) => {
               if (title?.trim() && title !== 'about:blank' && !props.params.project)
                 props.api.setTitle(title.trim())
@@ -302,13 +323,17 @@ type FileParams = {
   dirty?: boolean
   pinned?: boolean
 }
-function closePanel(props: { panel: IDockviewPanel }): void {
+function closePanel(props: { panel: IDockviewPanel; workspaceId?: string }): void {
   if ((props.panel.params as { pinned?: boolean } | undefined)?.pinned) return
   if (
     (props.panel.params as FileParams | undefined)?.dirty &&
     !window.confirm('Discard unsaved changes?')
   )
     return
+  if (props.workspaceId && props.panel.view.contentComponent === 'website')
+    window.agentCenterDesktop?.removePreview(
+      previewIdFor({ workspaceId: props.workspaceId, panelId: props.panel.id }),
+    )
   props.panel.api.close()
 }
 function FilePanel(props: IDockviewPanelProps<FileParams>) {
@@ -384,6 +409,7 @@ function AddWebsiteAction(props: IDockviewHeaderActionsProps) {
 }
 
 export function WorkspaceDock(props: {
+  active?: boolean
   projectName: string
   projectUrl: string
   projectFavicon?: string
@@ -396,6 +422,8 @@ export function WorkspaceDock(props: {
   onFileRequestHandled?: (id: number) => void
 }) {
   const dock = useRef<DockviewApi | null>(null)
+  const active = useRef(props.active !== false)
+  active.current = props.active !== false
   const dockElement = useRef<HTMLDivElement>(null)
   const layoutReady = useRef(false)
   const closedTabs = useRef<ClosedTab[]>([])
@@ -431,9 +459,13 @@ export function WorkspaceDock(props: {
   useEffect(() => {
     openRequestedFile()
   }, [props.fileRequest])
+  useEffect(() => {
+    window.dispatchEvent(new Event('workspace-preview-update'))
+    if (props.active !== false) openRequestedFile()
+  }, [props.active])
 
   const openFile = (path: string, line?: number, column?: number): void => {
-    if (!path || !dock.current || !layoutReady.current) return
+    if (!path || !dock.current || !layoutReady.current || !active.current) return
     const id = `file:${path}`
     const existing = dock.current.getPanel(id)
     if (existing) {
@@ -456,7 +488,7 @@ export function WorkspaceDock(props: {
     })
   }
   function reopenClosedTab(): void {
-    if (!dock.current || !layoutReady.current) return
+    if (!active.current || !dock.current || !layoutReady.current) return
     const closed = closedTabs.current.pop()
     if (!closed) return
     const existing = dock.current.getPanel(closed.id)
@@ -505,6 +537,7 @@ export function WorkspaceDock(props: {
   const openRequestedFile = (): void => {
     if (
       !layoutReady.current ||
+      !active.current ||
       !request.current ||
       handledRequest.current === request.current.id
     )
@@ -587,8 +620,9 @@ export function WorkspaceDock(props: {
 
   useEffect(() => {
     return window.agentCenterDesktop?.onPreviewState((state) => {
-      if (!state.id.startsWith('workspace-')) return
-      const panel = dock.current?.getPanel(state.id.slice('workspace-'.length))
+      const prefix = `workspace-${props.workspaceId ?? 'main'}-`
+      if (!state.id.startsWith(prefix)) return
+      const panel = dock.current?.getPanel(state.id.slice(prefix.length))
       if (!panel || panel.view.contentComponent !== 'website') return
       const params = (panel.params ?? {}) as WebsiteParams
       const { url } = getPersistablePreviewUrl({
@@ -604,14 +638,23 @@ export function WorkspaceDock(props: {
 
   useEffect(() => {
     const refresh = () => {
+      if (!active.current) return
       const panel = dock.current?.activePanel
       if (!panel) return
       window.dispatchEvent(
-        new CustomEvent('workspace-refresh-preview', { detail: panel.id }),
+        new CustomEvent('workspace-refresh-preview', {
+          detail: previewIdFor({
+            workspaceId: props.workspaceId ?? 'main',
+            panelId: panel.id,
+          }),
+        }),
       )
     }
-    const addWebsite = () => addWebsiteTab()
+    const addWebsite = () => {
+      if (active.current) addWebsiteTab()
+    }
     const handleOpenFile = (event: Event) => {
+      if (!active.current) return
       const detail = (event as CustomEvent<unknown>).detail
       if (typeof detail === 'string') {
         openFile(detail)
@@ -631,6 +674,7 @@ export function WorkspaceDock(props: {
       }
     }
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (!active.current) return
       if (!(event.metaKey || event.ctrlKey) || !event.shiftKey || event.altKey) return
       if (event.isComposing || event.repeat) return
       if (event.key.toLowerCase() !== 't') return
@@ -639,11 +683,12 @@ export function WorkspaceDock(props: {
       reopenClosedTab()
     }
     const closeActiveTab = () => {
+      if (!active.current) return
       const panel = dock.current?.activePanel
       if (!panel) return
       const params = (panel.params ?? {}) as WebsiteParams
       if (params.project || params.pinned) return
-      closePanel({ panel })
+      closePanel({ panel, workspaceId: props.workspaceId ?? 'main' })
     }
     window.addEventListener('workspace-refresh-focused-preview', refresh)
     window.addEventListener('workspace-add-website', addWebsite)
@@ -692,14 +737,17 @@ export function WorkspaceDock(props: {
     const snapshot = { version: 1, layout: dock.current.toJSON() }
     try {
       window.localStorage.setItem(
-        'agent-center-workspace-preview-v1',
+        `agent-center-workspace-preview-v1:${props.workspaceId ?? 'main'}`,
         JSON.stringify(snapshot),
       )
     } catch {
       /* Keep the current layout. */
     }
     void Promise.resolve(
-      window.agentCenterDesktop?.saveLayout(snapshot, 'workspace'),
+      window.agentCenterDesktop?.saveLayout(snapshot, {
+        scope: 'workspace',
+        workspaceId: props.workspaceId ?? 'main',
+      }),
     ).catch(() => undefined)
   }
 
@@ -724,7 +772,11 @@ export function WorkspaceDock(props: {
       'separator',
       {
         label: 'Close tab',
-        action: () => closePanel({ panel: props.panel }),
+        action: () =>
+          closePanel({
+            panel: props.panel,
+            workspaceId: project.current.workspaceId ?? 'main',
+          }),
         disabled: props.panel.id === 'project' || pinned,
       },
     ]
@@ -735,7 +787,9 @@ export function WorkspaceDock(props: {
       try {
         let layout: DockviewLayout | null = null
         try {
-          const local = window.localStorage.getItem('agent-center-workspace-preview-v1')
+          const local = window.localStorage.getItem(
+            `agent-center-workspace-preview-v1:${props.workspaceId ?? 'main'}`,
+          )
           const stored = local ? readWorkspaceLayout({ value: JSON.parse(local) }) : null
           layout = stored ? (stored.layout as unknown as DockviewLayout) : null
         } catch {
@@ -743,7 +797,10 @@ export function WorkspaceDock(props: {
         }
         try {
           const stored = readWorkspaceLayout({
-            value: await window.agentCenterDesktop?.loadLayout('workspace'),
+            value: await window.agentCenterDesktop?.loadLayout({
+              scope: 'workspace',
+              workspaceId: props.workspaceId ?? 'main',
+            }),
           })
           if (stored) layout = stored.layout as unknown as DockviewLayout
         } catch {
@@ -833,17 +890,19 @@ export function WorkspaceDock(props: {
   return (
     <div className='flex min-h-0 flex-1 flex-col'>
       <div ref={dockElement} className='min-h-0 flex-1'>
-        <AddWebsiteContext.Provider value={addWebsiteTab}>
-          <DockviewReact
-            className='size-full agent-center-subtabs'
-            theme={themeDark}
-            components={components}
-            tabComponents={tabComponents}
-            rightHeaderActionsComponent={AddWebsiteAction}
-            getTabContextMenuItems={(params) => tabMenuItems({ panel: params.panel })}
-            onReady={ready}
-          />
-        </AddWebsiteContext.Provider>
+        <WorkspaceIdentityContext.Provider value={props.workspaceId ?? 'main'}>
+          <AddWebsiteContext.Provider value={addWebsiteTab}>
+            <DockviewReact
+              className='size-full agent-center-subtabs'
+              theme={themeDark}
+              components={components}
+              tabComponents={tabComponents}
+              rightHeaderActionsComponent={AddWebsiteAction}
+              getTabContextMenuItems={(params) => tabMenuItems({ panel: params.panel })}
+              onReady={ready}
+            />
+          </AddWebsiteContext.Provider>
+        </WorkspaceIdentityContext.Provider>
       </div>
     </div>
   )

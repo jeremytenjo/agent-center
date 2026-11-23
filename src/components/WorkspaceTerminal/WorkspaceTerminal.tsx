@@ -168,12 +168,13 @@ export function WorkspaceTerminal(props: {
           startNpmScriptRun({
             script: props.script,
             panelId: props.sessionKey,
+            workspaceId,
             startedAt: Date.now(),
           })
         if (message.type === 'data') terminal.write(message.data)
         if (message.type === 'error') setError(message.message)
         if (message.type === 'exit') {
-          stopNpmScriptRun(props.sessionKey)
+          stopNpmScriptRun(props.sessionKey, workspaceId)
           setError(
             typeof message.exitCode === 'number'
               ? `Shell exited with code ${message.exitCode}.`
@@ -189,7 +190,7 @@ export function WorkspaceTerminal(props: {
     })
     socket.addEventListener('close', () => {
       if (!disposed) {
-        stopNpmScriptRun(props.sessionKey)
+        stopNpmScriptRun(props.sessionKey, workspaceId)
         setError((current) => current || 'Terminal disconnected.')
       }
     })

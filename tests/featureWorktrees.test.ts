@@ -6,15 +6,11 @@ import { promisify } from 'node:util'
 import test from 'node:test'
 
 import { resolveAgentRuntimeRoot } from '../src/core/agents/agentRuntimeRoot/resolveAgentRuntimeRoot'
-import {
-  featureAgentWorktreePath,
-  worktreeSandboxDirectories,
-} from '../src/core/agents/agentWorktrees/agentWorktrees'
+import { worktreeSandboxDirectories } from '../src/core/agents/agentWorktrees/agentWorktrees'
 import { createFeatureAgent } from '../src/core/agents/featureAgents/featureAgents'
 import { createFeatureDraft } from '../src/core/features/createFeatureDraft/createFeatureDraft'
 import {
   ensureFeatureWorktree,
-  featureWorktreeBranch,
   featureWorktreeExists,
   featureWorktreePath,
 } from '../src/core/features/featureWorktrees/featureWorktrees'
@@ -106,7 +102,7 @@ test('a feature branch lives beside its agents and keeps its own checkout', asyn
   }
 })
 
-test('a feature without git still drafts, and an opted-out workspace cuts no branch', async () => {
+test('a feature without git still drafts, and legacy settings do not disable feature branches', async () => {
   const fixture = await createTempRepository()
   try {
     const plain = await ensureFeatureWorktree({
@@ -144,18 +140,18 @@ test('a feature without git still drafts, and an opted-out workspace cuts no bra
     )
     const optedOut = await createFeatureDraft({
       root: fixture.root,
-      title: 'Skips the branch',
+      title: 'Still gets a branch',
     })
     assert.equal(
       await featureWorktreeExists({ root: fixture.root, featureId: optedOut.featureId }),
-      false,
+      true,
     )
   } finally {
     await fixture.cleanup()
   }
 })
 
-test('agents share the feature checkout until the workspace opts into per-agent worktrees', async () => {
+test('new feature agents share the feature checkout even when legacy per-agent worktrees are enabled', async () => {
   const fixture = await createTempRepository()
   try {
     await initGit(fixture.root)
@@ -184,23 +180,8 @@ test('agents share the feature checkout until the workspace opts into per-agent 
       featureId: fixture.featureId,
       agent,
     })
-    assert.equal(
-      isolated.root,
-      featureAgentWorktreePath({
-        root: fixture.root,
-        featureId: fixture.featureId,
-        agentId: agent.id,
-      }),
-    )
-    assert.equal(isolated.agent.worktreeBranch, `fm/${fixture.featureId}/${agent.id}`)
-    // The agent branch is stacked on the feature branch, not on main.
-    assert.equal(
-      await git(fixture.root, ['rev-parse', isolated.agent.worktreeBranch as string]),
-      await git(fixture.root, [
-        'rev-parse',
-        featureWorktreeBranch({ featureId: fixture.featureId }),
-      ]),
-    )
+    assert.equal(isolated.root, shared.root)
+    assert.equal(isolated.agent.worktreeBranch, undefined)
   } finally {
     await fixture.cleanup()
   }

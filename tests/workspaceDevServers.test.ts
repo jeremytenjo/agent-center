@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -70,6 +71,9 @@ test('a worktree dev server boots on its own port and stops on request', async (
     await devServers.stop('worktree-example')
     assert.equal(devServers.get('worktree-example')?.status, 'stopped')
   } finally {
+    await Promise.all(
+      devServers.views().map((server) => devServers.stop(server.workspaceId)),
+    )
     devServers.close()
     await rm(root, { recursive: true, force: true })
   }
@@ -109,6 +113,9 @@ test('a script that rejects --port still boots on the allocated port', async () 
     assert.equal(running.port, started.port)
     assert.match(running.log, /Retrying without --port/)
   } finally {
+    await Promise.all(
+      devServers.views().map((server) => devServers.stop(server.workspaceId)),
+    )
     devServers.close()
     await rm(root, { recursive: true, force: true })
   }
@@ -126,7 +133,123 @@ test('a workspace without a dev script reports why it cannot boot', async () => 
     assert.equal(started.status, 'error')
     assert.match(started.message ?? '', /no dev script/)
   } finally {
+    await Promise.all(
+      devServers.views().map((server) => devServers.stop(server.workspaceId)),
+    )
     devServers.close()
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a running server reconnects after the API server closes', async () => {
+  const root = await project({ dev: true })
+  const first = createDevServers({ root, basePort: 39_400 })
+  let restored: ReturnType<typeof createDevServers> | undefined
+  try {
+    const started = await first.start({
+      workspaceId: 'feature-one',
+      root,
+      name: 'Feature one',
+    })
+    await waitFor({
+      check: () => first.get('feature-one')?.status === 'running',
+      label: 'first server',
+    })
+    first.close()
+    restored = createDevServers({ root, basePort: 39_400 })
+    await waitFor({
+      check: () => restored?.get('feature-one')?.status === 'running',
+      label: 'restored server',
+    })
+    assert.equal(restored.get('feature-one')?.port, started.port)
+    assert.equal((await fetch(started.url)).status, 200)
+    assert.equal(
+      (await restored.start({ workspaceId: 'feature-one', root, name: 'Feature one' }))
+        .port,
+      started.port,
+    )
+  } finally {
+    await restored?.stop('feature-one')
+    restored?.close()
+    first.close()
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('concurrent workspaces receive distinct ports', async () => {
+  const root = await project({ dev: true })
+  const servers = createDevServers({ root, basePort: 39_500 })
+  try {
+    const [first, second] = await Promise.all([
+      servers.start({ workspaceId: 'feature-one', root, name: 'One' }),
+      servers.start({ workspaceId: 'feature-two', root, name: 'Two' }),
+    ])
+    assert.notEqual(first.port, second.port)
+    await waitFor({
+      check: () =>
+        servers.get('feature-one')?.status === 'running' &&
+        servers.get('feature-two')?.status === 'running',
+      label: 'both servers',
+    })
+  } finally {
+    await Promise.all(servers.views().map((server) => servers.stop(server.workspaceId)))
+    servers.close()
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a dev server survives termination of its API server process', async () => {
+  const root = await project({ dev: true })
+  const moduleUrl = new URL('../src/server/workspaces/devServers.ts', import.meta.url)
+    .href
+  const child = spawn(
+    process.execPath,
+    [
+      '--import',
+      'tsx',
+      '--input-type=module',
+      '-e',
+      `
+    import { createDevServers } from ${JSON.stringify(moduleUrl)};
+    const servers = createDevServers({ root: process.env.TEST_ROOT, basePort: 39600 });
+    const server = await servers.start({ workspaceId: 'feature-one', root: process.env.TEST_ROOT, name: 'One' });
+    console.log(JSON.stringify(server));
+    setInterval(() => {}, 1000);
+  `,
+    ],
+    {
+      cwd: process.cwd(),
+      env: { ...process.env, TEST_ROOT: root },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  )
+  let restored: ReturnType<typeof createDevServers> | undefined
+  try {
+    let output = ''
+    child.stdout.on('data', (chunk: Buffer) => {
+      output += chunk.toString()
+    })
+    await waitFor({ check: () => output.includes('\n'), label: 'supervisor launch' })
+    const started = JSON.parse(output.trim()) as { url: string; port: number }
+    await waitFor({
+      check: async () =>
+        fetch(started.url)
+          .then((response) => response.ok)
+          .catch(() => false),
+      label: 'server response',
+    })
+    child.kill('SIGKILL')
+    await new Promise<void>((done) => child.once('exit', () => done()))
+    restored = createDevServers({ root, basePort: 39_600 })
+    await waitFor({
+      check: () => restored?.get('feature-one')?.status === 'running',
+      label: 'reattached server',
+    })
+    assert.equal(restored.get('feature-one')?.port, started.port)
+  } finally {
+    child.kill('SIGKILL')
+    await restored?.stop('feature-one')
+    restored?.close()
     await rm(root, { recursive: true, force: true })
   }
 })

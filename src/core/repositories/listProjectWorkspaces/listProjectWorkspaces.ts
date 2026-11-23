@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { realpath } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
 import { promisify } from 'node:util'
+import { discoverFeatures } from '../../features/discoverFeatures/discoverFeatures'
 
 const git = promisify(execFile)
 
@@ -39,6 +40,7 @@ export async function listProjectWorkspaces(props: { root: string }): Promise<{
   ])
   const root = await realpath(props.root)
   const records = stdout.split('\0\0').filter(Boolean)
+  const { features } = await discoverFeatures({ root: props.root })
   const workspaces = await Promise.all(
     records.map(async (record): Promise<ProjectWorkspace> => {
       const fields = record.split('\0')
@@ -49,6 +51,7 @@ export async function listProjectWorkspaces(props: { root: string }): Promise<{
         .replace(/^refs\/heads\//, '')
       const head = fields.find((field) => field.startsWith('HEAD '))?.slice(5)
       const main = resolve(path) === root
+      const feature = features.find((item) => branch === `fm/${item.id}/feature`)
       let lastModified: string | null = null
       if (head && !/^0+$/.test(head)) {
         try {
@@ -64,7 +67,7 @@ export async function listProjectWorkspaces(props: { root: string }): Promise<{
         id: projectWorkspaceId({ path, main }),
         path,
         branch: branch ?? null,
-        name: main ? 'Main' : (branch ?? basename(path)),
+        name: main ? 'Main' : (feature?.title ?? branch ?? basename(path)),
         main,
         lastModified,
       }

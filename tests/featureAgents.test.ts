@@ -19,10 +19,7 @@ import {
 import { setDefaultAgentEffort } from '../src/core/agents/agentModelSettings/agentModelSettings'
 import { writeWorkspaceSettings } from '../src/core/repositories/workspaceSettings/workspaceSettings'
 import { createAgentRunner } from '../src/server/agents/agentRunner/agentRunner'
-import {
-  featureAgentWorktreeBranch,
-  featureAgentWorktreePath,
-} from '../src/core/agents/agentWorktrees/agentWorktrees'
+import { featureWorktreePath } from '../src/core/features/featureWorktrees/featureWorktrees'
 
 import { createTempRepository } from './helpers/fixtures'
 
@@ -364,7 +361,7 @@ test('surfaces a codex approval and answers it', async () => {
   }
 })
 
-test('runs a new feature agent inside its own git worktree when the workspace opts in', async () => {
+test('runs a new feature agent in the shared feature workspace', async () => {
   const fixture = await createTempRepository()
   await initGitRepository(fixture.root)
   const executable = join(fixture.root, 'fake-codex')
@@ -389,10 +386,9 @@ test('runs a new feature agent inside its own git worktree when the workspace op
       agentId: agent.id,
       message: 'Work in isolation',
     })
-    const expected = featureAgentWorktreePath({
+    const expected = featureWorktreePath({
       root: fixture.root,
       featureId: fixture.featureId,
-      agentId: agent.id,
     })
     assert.equal((await readFile(cwdFile, 'utf8')).trim(), expected)
     const threadStart = JSON.parse(await readFile(threadFile, 'utf8')) as {
@@ -414,7 +410,7 @@ test('runs a new feature agent inside its own git worktree when the workspace op
     })
     assert.equal(
       listed.agents.find((candidate) => candidate.id === agent.id)?.worktreeBranch,
-      featureAgentWorktreeBranch({ featureId: fixture.featureId, agentId: agent.id }),
+      undefined,
     )
   } finally {
     delete process.env.FAKE_CODEX_CWD

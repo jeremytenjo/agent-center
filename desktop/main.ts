@@ -552,26 +552,48 @@ if (hasSingleInstanceLock)
     tray.on('right-click', () => {
       void showTrayMenu()
     })
-    const layoutPath = (scope: 'preview' | 'workspace' | 'sections' | 'terminal') =>
+    const layoutPath = (
+      scope: 'preview' | 'workspace' | 'sections' | 'terminal',
+      workspaceId?: string,
+    ) =>
       path.join(
         app.getPath('userData'),
-        `layout-${scope === 'workspace' ? 'workspace-' : scope === 'sections' ? 'sections-' : scope === 'terminal' ? 'terminal-' : ''}${createHash('sha256').update(project).digest('hex')}.json`,
+        `layout-${scope === 'workspace' ? 'workspace-' : scope === 'sections' ? 'sections-' : scope === 'terminal' ? 'terminal-' : ''}${createHash(
+          'sha256',
+        )
+          .update(project)
+          .update(workspaceId && workspaceId !== 'main' ? `\0${workspaceId}` : '')
+          .digest('hex')}.json`,
       )
     const layoutScope = (
       value: unknown,
     ): 'preview' | 'workspace' | 'sections' | 'terminal' =>
-      value === 'workspace'
+      (typeof value === 'object' && value !== null
+        ? (value as { scope?: unknown }).scope
+        : value) === 'workspace'
         ? 'workspace'
-        : value === 'sections'
+        : (typeof value === 'object' && value !== null
+              ? (value as { scope?: unknown }).scope
+              : value) === 'sections'
           ? 'sections'
-          : value === 'terminal'
+          : (typeof value === 'object' && value !== null
+                ? (value as { scope?: unknown }).scope
+                : value) === 'terminal'
             ? 'terminal'
             : 'preview'
+    const layoutWorkspace = (value: unknown): string | undefined =>
+      typeof value === 'object' &&
+      value !== null &&
+      typeof (value as { workspaceId?: unknown }).workspaceId === 'string'
+        ? (value as { workspaceId: string }).workspaceId.slice(0, 128)
+        : undefined
     ipcMain.handle('layout:load', (event, scope) => {
       if (event.sender !== window.webContents || !project)
         throw new Error('Invalid sender')
       try {
-        return JSON.parse(readFileSync(layoutPath(layoutScope(scope)), 'utf8'))
+        return JSON.parse(
+          readFileSync(layoutPath(layoutScope(scope), layoutWorkspace(scope)), 'utf8'),
+        )
       } catch {
         return null
       }
@@ -581,7 +603,7 @@ if (hasSingleInstanceLock)
         throw new Error('Invalid sender')
       const data = JSON.stringify(layout)
       if (data.length > 1000000) throw new Error('Layout is too large')
-      writeFileSync(layoutPath(layoutScope(scope)), data)
+      writeFileSync(layoutPath(layoutScope(scope), layoutWorkspace(scope)), data)
     })
     ipcMain.handle('project:list', (event) => {
       if (event.sender !== window.webContents) throw new Error('Invalid sender')
@@ -648,6 +670,7 @@ if (hasSingleInstanceLock)
       if (url.href !== 'about:blank' && !['http:', 'https:'].includes(url.protocol))
         throw new Error('Preview must use an HTTP or HTTPS URL')
       let view = views.get(props.id)
+      const retained = Boolean(view)
       if (!view) {
         view = new WebContentsView({
           webPreferences: {
@@ -773,7 +796,15 @@ if (hasSingleInstanceLock)
           return { action: 'deny' }
         })
       }
-      await view.webContents.loadURL(url.href)
+      let sameOrigin = false
+      if (retained && props.id.startsWith('workspace-')) {
+        try {
+          sameOrigin = new URL(view.webContents.getURL()).origin === url.origin
+        } catch {
+          /* Load the requested URL. */
+        }
+      }
+      if (!retained || !sameOrigin) await view.webContents.loadURL(url.href)
       sendPreviewState(props.id, view)
     })
     ipcMain.handle('preview:navigate', async (event, props) => {

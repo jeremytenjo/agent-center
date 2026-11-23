@@ -38,6 +38,8 @@ export type DockableWorkspaceProps = {
   panels: DockableWorkspacePanel[]
   storageKey: string
   className?: string
+  activePanel?: string
+  activePanelKey?: string
 }
 
 const PanelContext = createContext<Record<string, DockableWorkspacePanel>>({})
@@ -236,6 +238,8 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
           })
       }
       removeEmptyGroups()
+      if (configRef.current.activePanel)
+        event.api.getPanel(configRef.current.activePanel)?.api.setActive()
       restoringRef.current = false
       listenerRef.current?.dispose()
       listenerRef.current = event.api.onDidLayoutChange(() => {
@@ -246,6 +250,9 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
     },
     [removeEmptyGroups, schedule],
   )
+  useEffect(() => {
+    if (props.activePanel) apiRef.current?.getPanel(props.activePanel)?.api.setActive()
+  }, [props.activePanel, props.activePanelKey])
   useEffect(() => {
     const bridge = window.agentCenterDesktop
     if (!bridge) return

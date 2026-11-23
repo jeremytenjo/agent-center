@@ -12,10 +12,10 @@ import { PlusIcon, TerminalIcon } from 'lucide-react'
 import { Button } from '../ui/button'
 import { WorkspaceTerminal } from './WorkspaceTerminal'
 import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
+import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 import { readWorkspaceLayout } from '../../pages/WorkspacePage/utils/workspaceLayout'
 import { prepareTerminalLayout } from './utils/prepareTerminalLayout/prepareTerminalLayout'
 import {
-  clearNpmScriptRuns,
   getNpmScriptRun,
   startNpmScriptRun,
   stopNpmScriptRun,
@@ -78,6 +78,7 @@ function AddTerminalAction() {
 const components = { terminal: TerminalPanel }
 
 export function TerminalDock() {
+  const workspaceId = useActiveWorkspaceId()
   const element = useRef<HTMLDivElement>(null)
   const dock = useRef<DockviewApi | null>(null)
   const ready = useRef(false)
@@ -121,7 +122,7 @@ export function TerminalDock() {
         return
       }
       if (props.script) {
-        const existing = getNpmScriptRun(props.script)
+        const existing = getNpmScriptRun(props.script, workspaceId)
         if (existing) {
           const panel = dock.current.panels.find((item) => item.id === existing.panelId)
           if (panel) {
@@ -131,7 +132,7 @@ export function TerminalDock() {
             )
             return
           }
-          stopNpmScriptRun(existing.panelId)
+          stopNpmScriptRun(existing.panelId, workspaceId)
         }
       }
       const panelId = crypto.randomUUID()
@@ -146,13 +147,18 @@ export function TerminalDock() {
         },
       })
       if (props.script)
-        startNpmScriptRun({ script: props.script, panelId, startedAt: Date.now() })
+        startNpmScriptRun({
+          script: props.script,
+          panelId,
+          workspaceId,
+          startedAt: Date.now(),
+        })
       panel.api.setActive()
       window.dispatchEvent(
         new CustomEvent('workspace-show-panel', { detail: 'terminal' }),
       )
     },
-    [],
+    [workspaceId],
   )
   const save = () => {
     if (
@@ -169,12 +175,12 @@ export function TerminalDock() {
       layout: prepareTerminalLayout({ layout: dock.current.toJSON() }).layout,
     }
     try {
-      localStorage.setItem(storageKey, JSON.stringify(snapshot))
+      localStorage.setItem(`${storageKey}:${workspaceId}`, JSON.stringify(snapshot))
     } catch {
       /* Keep the active layout. */
     }
     void window.agentCenterDesktop
-      ?.saveLayout(snapshot, 'terminal')
+      ?.saveLayout(snapshot, { scope: 'terminal', workspaceId })
       .catch(() => undefined)
   }
   const onReady = (event: DockviewReadyEvent) => {
@@ -182,13 +188,16 @@ export function TerminalDock() {
     void (async () => {
       let layout = null
       try {
-        const value = localStorage.getItem(storageKey)
+        const value = localStorage.getItem(`${storageKey}:${workspaceId}`)
         if (value) layout = readWorkspaceLayout({ value: JSON.parse(value) })
       } catch {
         /* Use the default layout. */
       }
       try {
-        const value = await window.agentCenterDesktop?.loadLayout('terminal')
+        const value = await window.agentCenterDesktop?.loadLayout({
+          scope: 'terminal',
+          workspaceId,
+        })
         const saved = readWorkspaceLayout({ value })
         if (saved) layout = saved
       } catch {
@@ -217,7 +226,7 @@ export function TerminalDock() {
       pending.forEach((run) => runScript(run))
       event.api.onDidLayoutChange(save)
       event.api.onDidRemovePanel((panel) => {
-        stopNpmScriptRun(panel.id)
+        stopNpmScriptRun(panel.id, workspaceId)
         if (ready.current && event.api.panels.length === 0) add()
       })
       save()
@@ -266,7 +275,6 @@ export function TerminalDock() {
     return () => {
       window.removeEventListener('pagehide', finish)
       finish()
-      clearNpmScriptRuns()
       queueMicrotask(() => {
         if (effectGeneration.current !== generation) return
         ready.current = false

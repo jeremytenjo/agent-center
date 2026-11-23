@@ -9,7 +9,6 @@ import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerErr
 import { oneLineDescription, provisionalTitle } from '../../../lib/featureNaming'
 import { computePlanVersion } from '../../version/computePlanVersion/computePlanVersion'
 import { ensureFeatureWorktree } from '../featureWorktrees/featureWorktrees'
-import { readWorkspaceSettings } from '../../repositories/workspaceSettings/workspaceSettings'
 
 const MAX_SLUG_LENGTH = 60
 
@@ -157,12 +156,16 @@ export async function createFeatureDraft(props: {
     `import { defineFeature } from '@feature-manager/schemas/define'\n\nexport default defineFeature(${JSON.stringify(feature, null, 2)})\n`,
     'utf8',
   )
-  // A feature owns a branch and checkout from the start. Draft creation still
-  // succeeds outside git or when the branch cannot be cut, so the plan is never
-  // blocked on repository state.
-  const settings = await readWorkspaceSettings({ root: props.root })
-  if (settings.featureBranches)
-    await ensureFeatureWorktree({ root: props.root, featureId }).catch(() => undefined)
+  // Preserve the draft if workspace creation fails and report how to recover it.
+  try {
+    await ensureFeatureWorktree({ root: props.root, featureId })
+  } catch (error) {
+    throw new FeatureManagerError({
+      code: ERROR_CODES.conflict,
+      message: `The draft "${featureId}" was saved, but its workspace could not be created: ${error instanceof Error ? error.message : String(error)}`,
+      details: { featureId },
+    })
+  }
 
   return {
     featureId,

@@ -143,6 +143,10 @@ export function DesktopTitleBar() {
     void selectWorkspace(workspace).catch((error: unknown) => {
       setWorkspaceError(error instanceof Error ? error.message : String(error))
     })
+    const featureId = workspace.branch?.match(/^fm\/([a-z0-9-]+)\/feature$/)?.[1]
+    window.location.hash = featureId
+      ? `#/features/${featureId}/summary?agentFeature=${encodeURIComponent(featureId)}`
+      : '#/workspace'
   }
 
   const items: BreadcrumbItem[] = [
@@ -215,7 +219,11 @@ export function DesktopTitleBar() {
       ),
     })
   }
-  if (route.name === 'workspace')
+  if (
+    route.name === 'workspace' ||
+    route.name === 'feature' ||
+    route.name === 'feature-history'
+  )
     items.push({
       label: activeWorkspace?.name ?? 'Main',
       content: (
@@ -259,15 +267,7 @@ export function DesktopTitleBar() {
         </BreadcrumbMenu>
       ),
     })
-  if (route.name === 'features') items.push({ label: 'Feature Manager' })
-  if (route.name === 'feature' || route.name === 'feature-history') {
-    items.push({
-      label: 'Feature Manager',
-      href: withAgentCenterParams('#/feature-manager'),
-    })
-    items.push({ label: route.featureId })
-    if (route.name === 'feature-history') items.push({ label: 'History' })
-  }
+  if (route.name === 'feature-history') items.push({ label: 'History' })
   if (route.name === 'agent-settings') items.push({ label: 'Settings' })
   if (route.name === 'agent-types') items.push({ label: 'Agent types' })
 

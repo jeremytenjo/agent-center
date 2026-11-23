@@ -176,6 +176,7 @@ export function FeatureDetailPage(props: {
   taskId?: string
   refreshKey: number
   agentsOpen?: boolean
+  embedded?: boolean
   onRefresh: () => void
   onBack: () => void
   onAgents: () => void
@@ -894,6 +895,7 @@ export function FeatureDetailPage(props: {
       <SectionApprovalBar
         detail={detail}
         sidebarOpen={props.agentsOpen}
+        embedded={props.embedded}
         prompt={activeFooter.prompt}
         {...(activeFooter.section ? { section: activeFooter.section } : {})}
         {...(activeFooter.label ? { label: activeFooter.label } : {})}

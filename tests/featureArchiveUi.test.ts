@@ -10,7 +10,7 @@ test('the shared status badge renders and tones an archived feature', () => {
   assert.doesNotMatch(markup, /undefined/)
 })
 
-test('the features list asks for archived features only behind the archived filter', async () => {
+test('the branch table includes archived features', async () => {
   const { readFile } = await import('node:fs/promises')
   const { join } = await import('node:path')
   const source = await readFile(
@@ -24,7 +24,5 @@ test('the features list asks for archived features only behind the archived filt
     ),
     'utf8',
   )
-  assert.match(source, /includeArchived/)
-  assert.match(source, /'archived'/)
   assert.match(source, /includeArchived=true/)
 })

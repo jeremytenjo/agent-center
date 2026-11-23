@@ -51,7 +51,7 @@ export function useWorkspaces() {
       refreshInterval: (data?: WorkspacesResponse) =>
         data?.workspaces.some((workspace) => workspace.dev?.status === 'starting')
           ? 800
-          : 0,
+          : 5000,
     },
   )
 }

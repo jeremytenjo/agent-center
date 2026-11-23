@@ -102,7 +102,12 @@ export function App() {
         }
       />
     )
-  if (route.name === 'workspace' && window.agentCenterDesktop)
+  if (
+    window.agentCenterDesktop &&
+    (route.name === 'workspace' ||
+      route.name === 'feature' ||
+      route.name === 'feature-history')
+  )
     return (
       <>
         <WorkspacePage
@@ -110,6 +115,14 @@ export function App() {
           onProjects={() => navigate({ to: '#/projects' })}
           onProject={() => navigate({ to: '#/' })}
           onCreateFeature={() => setCreateFeatureOpen(true)}
+          featureRoute={
+            route.name === 'feature' || route.name === 'feature-history'
+              ? route
+              : undefined
+          }
+          refreshKey={refreshKey}
+          onRefresh={refresh}
+          navigate={navigate}
         />
         <NewFeatureDialog
           open={createFeatureOpen}

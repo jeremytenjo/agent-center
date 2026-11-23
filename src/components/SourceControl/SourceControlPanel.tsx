@@ -8,6 +8,10 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { PatchDiff } from '@pierre/diffs/react'
+import {
+  scopedProjectPath,
+  useActiveWorkspaceId,
+} from '../../lib/workspaceScope/workspaceScope'
 
 import { registerAgentCenterDiffThemes } from './pierreTheme'
 import {
@@ -180,6 +184,14 @@ export function SourceControlPanel(props: {
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [busy, setBusy] = useState<Busy>(null)
   const basePath = props.basePath ?? '/api/source-control'
+  const workspaceId = useActiveWorkspaceId()
+  const sourcePath = useCallback(
+    (path: string): string => {
+      const fullPath = `${basePath}${path}`
+      return props.basePath ? fullPath : scopedProjectPath(fullPath, workspaceId)
+    },
+    [basePath, props.basePath, workspaceId],
+  )
   const [diffTabs, setDiffTabs] = useState<OpenDiff[]>([])
   const [activeDiffPath, setActiveDiffPath] = useState<string | null>(null)
   const [diffHeight, setDiffHeight] = useState<number | null>(null)
@@ -199,7 +211,7 @@ export function SourceControlPanel(props: {
   const loadStatus = useCallback(async (): Promise<void> => {
     setBusy((current) => current ?? 'status')
     try {
-      setStatus(await apiGet<SourceControlStatus>({ path: `${basePath}/status` }))
+      setStatus(await apiGet<SourceControlStatus>({ path: sourcePath('/status') }))
       setFeedback(null)
     } catch (failure) {
       setFeedback({
@@ -209,7 +221,7 @@ export function SourceControlPanel(props: {
     } finally {
       setBusy((current) => (current === 'status' ? null : current))
     }
-  }, [basePath])
+  }, [sourcePath])
 
   useEffect(() => {
     if (!props.open) return
@@ -237,7 +249,7 @@ export function SourceControlPanel(props: {
     try {
       setBranches(
         await apiGet<{ current: string; branches: string[] }>({
-          path: `${basePath}/branches`,
+          path: sourcePath('/branches'),
         }),
       )
     } catch (failure) {
@@ -256,7 +268,7 @@ export function SourceControlPanel(props: {
     setFeedback(null)
     try {
       const next = await apiGet<OpenDiff>({
-        path: `${basePath}/diff?path=${encodeURIComponent(file.path)}`,
+        path: sourcePath(`/diff?path=${encodeURIComponent(file.path)}`),
       })
       setDiffTabs((tabs) =>
         tabs.some((tab) => tab.path === next.path) ? tabs : [...tabs, next],
@@ -297,7 +309,7 @@ export function SourceControlPanel(props: {
     setFeedback(null)
     try {
       const result = await apiPost<{ message: string }>({
-        path: `${basePath}/generate-message`,
+        path: sourcePath('/generate-message'),
         body: {},
       })
       setMessage(result.message)
@@ -322,7 +334,7 @@ export function SourceControlPanel(props: {
     try {
       setStatus(
         await apiPost<SourceControlStatus>({
-          path: `${basePath}/commit`,
+          path: sourcePath('/commit'),
           body: { message: message.trim() },
         }),
       )
@@ -344,7 +356,7 @@ export function SourceControlPanel(props: {
     setFeedback(null)
     try {
       setStatus(
-        await apiPost<SourceControlStatus>({ path: `${basePath}/push`, body: {} }),
+        await apiPost<SourceControlStatus>({ path: sourcePath('/push'), body: {} }),
       )
       notifySourceControlChanged()
       setFeedback({ kind: 'success', text: 'Pushed to the upstream branch.' })
@@ -364,7 +376,7 @@ export function SourceControlPanel(props: {
     setFeedback(null)
     try {
       setStatus(
-        await apiPost<SourceControlStatus>({ path: `${basePath}/discard`, body: {} }),
+        await apiPost<SourceControlStatus>({ path: sourcePath('/discard'), body: {} }),
       )
       notifySourceControlChanged()
       setFeedback({ kind: 'success', text: 'Working-tree changes discarded.' })
@@ -400,7 +412,7 @@ export function SourceControlPanel(props: {
     try {
       setStatus(
         await apiPost<SourceControlStatus>({
-          path: `${basePath}/branch`,
+          path: sourcePath('/branch'),
           body: { name, create },
         }),
       )

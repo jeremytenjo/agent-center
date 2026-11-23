@@ -1,13 +1,11 @@
 import type { FeatureAgent } from '../../../schemas/state.schema'
-import { readWorkspaceSettings } from '../../repositories/workspaceSettings/workspaceSettings'
 import { ensureAgentWorktree } from '../agentWorktrees/agentWorktrees'
-import { setFeatureAgentWorktree } from '../featureAgents/featureAgents'
 import { ensureFeatureWorktree } from '../../features/featureWorktrees/featureWorktrees'
 
 /**
- * Chooses where an agent runs. A feature owns one branch and checkout, so its
- * agents share that checkout by default; the workspace setting opts each agent
- * into its own branch off the feature branch instead.
+ * Chooses where an agent runs. New agents share their feature's branch and
+ * checkout. Previously assigned per-agent worktrees remain available so their
+ * unmerged work is never moved or discarded implicitly.
  *
  * A pruned workspace (a merged feature whose worktree was cleaned up) stays
  * pruned: the agent runs at the repository root instead of silently recreating
@@ -32,38 +30,10 @@ export async function resolveAgentRuntimeRoot(props: {
       : { root: props.root, agent: props.agent }
   }
 
-  const settings = await readWorkspaceSettings({ root: props.root })
-  if (settings.agentWorktrees) {
-    // Keep the per-agent branch stacked on the feature branch so the feature
-    // still has a single place its work accumulates.
-    const feature = await ensureFeatureWorktree({
-      root: props.root,
-      featureId: props.featureId,
-    }).catch(() => null)
-    const worktree = await ensureAgentWorktree({
-      root: props.root,
-      featureId: props.featureId,
-      agentId: props.agent.id,
-      ...(feature?.isolated ? { from: feature.branch } : {}),
-    })
-    if (!worktree.isolated || !worktree.branch)
-      return { root: props.root, agent: props.agent }
-    await setFeatureAgentWorktree({
-      root: props.root,
-      featureId: props.featureId,
-      agentId: props.agent.id,
-      worktreeBranch: worktree.branch,
-    })
-    return {
-      root: worktree.path,
-      agent: { ...props.agent, worktreeBranch: worktree.branch },
-    }
-  }
-
   const feature = await ensureFeatureWorktree({
     root: props.root,
     featureId: props.featureId,
-  }).catch(() => null)
+  })
   if (feature?.isolated) return { root: feature.path, agent: props.agent }
   return { root: props.root, agent: props.agent }
 }

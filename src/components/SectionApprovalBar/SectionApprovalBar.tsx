@@ -19,10 +19,12 @@ import {
 import { Separator } from '../ui/separator'
 import { Badge } from '../ui/Ui'
 import { SectionApprovalButton } from '../SectionApprovalButton/SectionApprovalButton'
+import { cn } from '../../lib/utils'
 
 export function SectionApprovalBar(props: {
   detail: FeatureDetailView
   sidebarOpen?: boolean
+  embedded?: boolean
   section?: FeatureSection
   label?: string
   prompt: string
@@ -60,7 +62,12 @@ export function SectionApprovalBar(props: {
 
   return (
     <div
-      className={`pointer-events-none fixed bottom-4 z-30 flex justify-center px-4 ${props.sidebarOpen ? 'left-[var(--agent-sidebar-width,24rem)] right-0' : 'left-0 right-0'}`}
+      className={cn(
+        'pointer-events-none bottom-4 z-30 flex justify-center px-4',
+        props.embedded ? 'sticky' : 'fixed right-0',
+        !props.embedded &&
+          (props.sidebarOpen ? 'left-[var(--agent-sidebar-width,24rem)]' : 'left-0'),
+      )}
     >
       <div className='pointer-events-auto flex w-full max-w-3xl items-center justify-between gap-3 overflow-x-auto rounded-xl border border-border bg-card/95 px-3 py-2 shadow-lg backdrop-blur-sm'>
         <div className='flex min-w-0 flex-1 flex-col gap-0.5'>

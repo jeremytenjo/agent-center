@@ -8,11 +8,21 @@ declare global {
       isAlwaysOnTop: () => Promise<boolean>
       toggleAlwaysOnTop: () => Promise<boolean>
       loadLayout: (
-        scope?: 'preview' | 'workspace' | 'sections' | 'terminal',
+        scope?:
+          | 'preview'
+          | 'workspace'
+          | 'sections'
+          | 'terminal'
+          | { scope: 'workspace' | 'sections' | 'terminal'; workspaceId: string },
       ) => Promise<unknown>
       saveLayout: (
         layout: unknown,
-        scope?: 'preview' | 'workspace' | 'sections' | 'terminal',
+        scope?:
+          | 'preview'
+          | 'workspace'
+          | 'sections'
+          | 'terminal'
+          | { scope: 'workspace' | 'sections' | 'terminal'; workspaceId: string },
       ) => Promise<void>
       listProjects: () => Promise<{
         projects: { name: string; path: string; available: boolean; favicon?: string }[]
@@ -77,6 +87,7 @@ export function NativePreview(props: {
   id: string
   url: string
   visible?: boolean
+  retainOnUnmount?: boolean
   onMetadata?: (metadata: PreviewMetadata) => void
 }) {
   const element = useRef<HTMLDivElement>(null)
@@ -231,9 +242,17 @@ export function NativePreview(props: {
       window.removeEventListener('resize', schedule)
       window.removeEventListener('workspace-preview-update', schedule)
       window.removeEventListener('scroll', schedule, true)
-      bridge.removePreview(props.id)
+      if (props.retainOnUnmount) {
+        bridge.setPreviewBounds({
+          id: props.id,
+          bounds: { x: 0, y: 0, width: 0, height: 0 },
+          visible: false,
+        })
+      } else {
+        bridge.removePreview(props.id)
+      }
     }
-  }, [props.id, props.url])
+  }, [props.id, props.url, props.retainOnUnmount])
   return (
     <div ref={element} className='relative min-h-0 w-full flex-1'>
       {poster ? (

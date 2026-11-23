@@ -112,6 +112,13 @@ test('project panels read the selected worktree and keep Main on the checkout', 
         )
         assert.equal(fromQuery.body.text, 'worktree content\n')
 
+        const mainStatus = await getJson(`${base}/api/source-control/status`)
+        const featureStatus = await getJson(
+          `${base}/api/source-control/status?workspace=${linked.id}`,
+        )
+        assert.equal(mainStatus.body.branch, 'main')
+        assert.equal(featureStatus.body.branch, 'feature/example')
+
         const npmScripts = await getJson(`${base}/api/project/npm-scripts`, {
           'X-Fm-Workspace': linked.id,
         })

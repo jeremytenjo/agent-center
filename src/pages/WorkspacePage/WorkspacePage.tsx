@@ -6,6 +6,7 @@ import {
   GlobeIcon,
   FolderIcon,
   ListChecksIcon,
+  LayersIcon,
   TerminalIcon,
 } from 'lucide-react'
 
@@ -27,8 +28,21 @@ import {
 import { Checkbox } from '../../components/ui/checkbox'
 import { Card, CardContent } from '../../components/ui/card'
 import { apiGet, apiPost } from '../../utils/api'
-import { startWorkspaceDevServer, useWorkspaces } from '../../lib/workspaceServers'
-import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
+import { cn } from '../../lib/utils'
+import {
+  selectWorkspace,
+  startWorkspaceDevServer,
+  useWorkspaces,
+} from '../../lib/workspaceServers'
+import {
+  setActiveWorkspaceId,
+  useActiveWorkspaceId,
+} from '../../lib/workspaceScope/workspaceScope'
+import type { Route } from '../../hooks/useHashRoute'
+import { FeatureDetailPage } from '../FeatureDetailPage/FeatureDetailPage'
+import { FeatureHistoryPage } from '../FeatureHistoryPage/FeatureHistoryPage'
+import type { FeatureDetailView } from '../../core/presentation/buildFeatureViews/buildFeatureViews'
+import { StatusBadge } from '../../components/ui/Ui'
 
 type WorkspaceSettings = { agentWorktrees: boolean; featureBranches: boolean }
 
@@ -37,22 +51,68 @@ export function WorkspacePage(props: {
   onProjects: () => void
   onProject: () => void
   onCreateFeature: () => void
+  featureRoute?: Extract<Route, { name: 'feature' | 'feature-history' }>
+  refreshKey: number
+  onRefresh: () => void
+  navigate: (props: { to: string }) => void
 }) {
+  const [lastFeatureRoute, setLastFeatureRoute] = useState(props.featureRoute)
+  useEffect(() => {
+    if (props.featureRoute) setLastFeatureRoute(props.featureRoute)
+  }, [props.featureRoute])
   const workspaceId = useActiveWorkspaceId()
+  const [visitedWorkspaces, setVisitedWorkspaces] = useState<string[]>([workspaceId])
+  useEffect(() => {
+    setVisitedWorkspaces((current) =>
+      current.includes(workspaceId) ? current : [...current, workspaceId],
+    )
+  }, [workspaceId])
   const { data: workspaces } = useWorkspaces()
   const activeWorkspace = workspaces?.workspaces.find((workspace) =>
     workspaceId === 'main' ? workspace.main : workspace.id === workspaceId,
   )
+  useEffect(() => {
+    if (workspaces && !activeWorkspace && workspaceId !== 'main')
+      setActiveWorkspaceId('main')
+  }, [workspaces, activeWorkspace, workspaceId])
+  const workspaceFeatureId = activeWorkspace?.branch?.match(
+    /^fm\/([a-z0-9-]+)\/feature$/,
+  )?.[1]
+  const requestedFeatureRoute =
+    props.featureRoute ??
+    (lastFeatureRoute?.featureId === workspaceFeatureId
+      ? lastFeatureRoute
+      : workspaceFeatureId
+        ? {
+            name: 'feature' as const,
+            featureId: workspaceFeatureId,
+            tab: 'summary' as const,
+          }
+        : undefined)
+  const featureRoute =
+    requestedFeatureRoute &&
+    activeWorkspace?.branch === `fm/${requestedFeatureRoute.featureId}/feature`
+      ? requestedFeatureRoute
+      : undefined
+  const featurePath = featureRoute
+    ? `/api/features/${encodeURIComponent(featureRoute.featureId)}`
+    : null
+  const { data: selectedFeature } = useSWR<{ feature: FeatureDetailView }>(
+    featurePath ? [featurePath, props.refreshKey] : null,
+    ([path]: [string, number]) => apiGet({ path }),
+    { refreshInterval: 20_000 },
+  )
+  useEffect(() => {
+    if (!props.featureRoute || !workspaces) return
+    const workspace = workspaces.workspaces.find(
+      (item) => item.branch === `fm/${props.featureRoute?.featureId}/feature`,
+    )
+    if (workspace && workspace.id !== workspaceId) void selectWorkspace(workspace)
+  }, [props.featureRoute?.featureId, workspaces, workspaceId])
   const dev = activeWorkspace && !activeWorkspace.main ? activeWorkspace.dev : null
   // Main is served by the project's own development server; a worktree needs
   // the dev process Agent Center boots for it.
-  const previewUrl = activeWorkspace?.main
-    ? (workspaces?.baseUrl ?? props.mainAppUrl)
-    : (dev?.url ?? '')
   const [devError, setDevError] = useState<string | null>(null)
-  const previewStarting =
-    Boolean(activeWorkspace && !activeWorkspace.main) && !dev && !devError
-  const previewMessage = dev?.message ?? devError ?? undefined
   const startRequested = useRef<string | null>(null)
   useEffect(() => {
     if (!activeWorkspace || activeWorkspace.main) return
@@ -167,6 +227,8 @@ export function WorkspacePage(props: {
       workspace={{
         projectName: workspaces?.name ?? 'Project',
         name: activeWorkspace?.name ?? 'Main',
+        id: workspaceId,
+        featureId: workspaceFeatureId ?? null,
         onProjects: props.onProjects,
         onProject: props.onProject,
       }}
@@ -187,40 +249,6 @@ export function WorkspacePage(props: {
           </div>
           <Card>
             <CardContent className='flex flex-col gap-4 p-4'>
-              <div className='flex items-start gap-3'>
-                <Checkbox
-                  id='feature-branches'
-                  checked={settings?.featureBranches ?? true}
-                  disabled={!settings || savingSettings}
-                  onCheckedChange={(checked) => {
-                    setSavingSettings(true)
-                    setSettingsError('')
-                    void apiPost<WorkspaceSettings>({
-                      path: '/api/workspace/settings',
-                      body: { featureBranches: checked === true },
-                    })
-                      .then((result) => mutateSettings(result, false))
-                      .catch((failure) =>
-                        setSettingsError(
-                          failure instanceof Error ? failure.message : String(failure),
-                        ),
-                      )
-                      .finally(() => setSavingSettings(false))
-                  }}
-                />
-                <div>
-                  <label htmlFor='feature-branches' className='text-sm font-medium'>
-                    Give every feature its own branch
-                  </label>
-                  <p className='mt-1 text-xs text-muted-foreground'>
-                    On by default: creating a feature cuts{' '}
-                    <code className='text-xs'>fm/&lt;feature&gt;/feature</code> in a
-                    checkout under{' '}
-                    <code className='text-xs'>.feature-manager/worktrees</code>. Its
-                    agents work there together.
-                  </p>
-                </div>
-              </div>
               <div className='flex items-start gap-3'>
                 <Checkbox
                   id='agent-worktrees'
@@ -244,12 +272,11 @@ export function WorkspacePage(props: {
                 />
                 <div>
                   <label htmlFor='agent-worktrees' className='text-sm font-medium'>
-                    Give each agent its own worktree
+                    Give standalone conversations their own worktree
                   </label>
                   <p className='mt-1 text-xs text-muted-foreground'>
-                    Off by default, so agents share the feature branch. Turn it on to
-                    branch every agent off the feature instead. Changes apply to new agent
-                    runs.
+                    Feature agents share their feature workspace. This setting applies to
+                    new standalone conversations.
                   </p>
                 </div>
               </div>
@@ -261,29 +288,52 @@ export function WorkspacePage(props: {
             </p>
           ) : null}
         </div>
-      ) : (
-        <WorkspaceDock
-          projectName={activeWorkspace?.name ?? workspaces?.name ?? 'Project preview'}
-          projectUrl={previewUrl || props.mainAppUrl}
-          projectFavicon={projectFavicon}
-          workspaceId={activeWorkspace?.id}
-          workspaceName={activeWorkspace?.name}
-          projectStarting={previewStarting}
-          projectMessage={previewMessage}
-          fileRequest={fileRequest}
-          onFileRequestHandled={(id) =>
-            setFileRequest((current) => (current?.id === id ? null : current))
-          }
-        />
-      )}
+      ) : null}
+      {(workspaces?.workspaces ?? [])
+        .filter(
+          (workspace) =>
+            visitedWorkspaces.includes(workspace.id) || workspace.id === workspaceId,
+        )
+        .map((workspace) => {
+          const active = workspace.id === workspaceId && !settingsOpen
+          const error = workspace.id === workspaceId ? devError : null
+          return (
+            <div
+              key={workspace.id}
+              hidden={!active}
+              className={cn('min-h-0 flex-1', active ? 'flex flex-col' : 'hidden')}
+            >
+              <WorkspaceDock
+                active={active}
+                projectName={workspace.name}
+                projectUrl={
+                  (workspace.main ? workspaces?.baseUrl : workspace.dev?.url) ||
+                  props.mainAppUrl
+                }
+                projectFavicon={projectFavicon}
+                workspaceId={workspace.id}
+                workspaceName={workspace.name}
+                projectStarting={!workspace.main && !workspace.dev && !error}
+                projectMessage={workspace.dev?.message ?? error ?? undefined}
+                fileRequest={active ? fileRequest : null}
+                onFileRequestHandled={(id) =>
+                  setFileRequest((current) => (current?.id === id ? null : current))
+                }
+              />
+            </div>
+          )
+        })}
     </main>
   )
   return (
     <div className='flex h-screen min-h-0 overflow-hidden bg-background text-foreground'>
       <DockableWorkspace
-        key={workspaceId}
         storageKey='agent-center-workspace-sections-v1'
         className='min-h-0 min-w-0 flex-1'
+        activePanel={props.featureRoute ? 'feature' : undefined}
+        activePanelKey={
+          props.featureRoute ? JSON.stringify(props.featureRoute) : undefined
+        }
         panels={[
           {
             id: 'agents',
@@ -306,7 +356,7 @@ export function WorkspacePage(props: {
               </span>
             ),
             label: 'Files',
-            content: <FilesPanel />,
+            content: <FilesPanel key={workspaceId} />,
             defaultPosition: { referencePanel: 'agents', direction: 'within' },
             inactive: true,
           },
@@ -324,6 +374,82 @@ export function WorkspacePage(props: {
             defaultPosition: { referencePanel: 'agents', direction: 'right' },
           },
           {
+            id: 'feature',
+            title: (
+              <span className='inline-flex items-center gap-2'>
+                <LayersIcon aria-hidden='true' className='size-4' />
+                Feature
+                {selectedFeature ? (
+                  <StatusBadge status={selectedFeature.feature.summary.status} />
+                ) : null}
+              </span>
+            ),
+            label: 'Feature',
+            defaultPosition: { referencePanel: 'main', direction: 'within' },
+            inactive: true,
+            content: featureRoute ? (
+              <div className='p-6'>
+                {featureRoute.name === 'feature-history' ? (
+                  <FeatureHistoryPage
+                    key={featureRoute.featureId}
+                    featureId={featureRoute.featureId}
+                    refreshKey={props.refreshKey}
+                    onBack={() =>
+                      props.navigate({
+                        to: `#/features/${featureRoute.featureId}/${featureRoute.from ?? 'summary'}`,
+                      })
+                    }
+                  />
+                ) : (
+                  <FeatureDetailPage
+                    key={featureRoute.featureId}
+                    featureId={featureRoute.featureId}
+                    tab={featureRoute.tab}
+                    taskFilter={featureRoute.taskFilter}
+                    taskId={featureRoute.taskId}
+                    refreshKey={props.refreshKey}
+                    embedded
+                    onRefresh={props.onRefresh}
+                    onBack={props.onProject}
+                    onAgents={() =>
+                      window.dispatchEvent(
+                        new CustomEvent('workspace-show-panel', { detail: 'agents' }),
+                      )
+                    }
+                    onRemoved={() => {
+                      props.onRefresh()
+                      props.onProject()
+                    }}
+                    onTabChange={(tab) =>
+                      props.navigate({
+                        to: `#/features/${featureRoute.featureId}/${tab}`,
+                      })
+                    }
+                    onHistory={(tab) =>
+                      props.navigate({
+                        to: `#/features/${featureRoute.featureId}/history?from=${tab}`,
+                      })
+                    }
+                    onOpenTasks={(query) =>
+                      props.navigate({
+                        to: `#/features/${featureRoute.featureId}/tasks${query ? `?${query}` : ''}`,
+                      })
+                    }
+                    onReviewTaskChange={(taskId) =>
+                      props.navigate({
+                        to: `#/features/${featureRoute.featureId}/implement?task=${encodeURIComponent(taskId)}`,
+                      })
+                    }
+                  />
+                )}
+              </div>
+            ) : (
+              <p className='p-6 text-sm text-muted-foreground'>
+                Select a feature to view its details.
+              </p>
+            ),
+          },
+          {
             id: 'terminal',
             title: (
               <span className='inline-flex items-center gap-2'>
@@ -333,7 +459,7 @@ export function WorkspacePage(props: {
             ),
             label: 'Terminal',
             scrollable: false,
-            content: <TerminalDock />,
+            content: <TerminalDock key={workspaceId} />,
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,
           },
@@ -346,7 +472,9 @@ export function WorkspacePage(props: {
               </span>
             ),
             label: 'Source Code',
-            content: <SourceControlPanel inline open onOpenChange={() => {}} />,
+            content: (
+              <SourceControlPanel key={workspaceId} inline open onOpenChange={() => {}} />
+            ),
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,
           },
@@ -359,7 +487,7 @@ export function WorkspacePage(props: {
               </span>
             ),
             label: 'NPM Scripts',
-            content: <WorkspaceNpmScripts />,
+            content: <WorkspaceNpmScripts key={workspaceId} />,
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,
           },

@@ -2,6 +2,7 @@ export type NpmScriptRun = {
   script: string
   panelId: string
   startedAt: number
+  workspaceId: string
 }
 
 const runs = new Map<string, NpmScriptRun>()
@@ -22,21 +23,25 @@ export function getNpmScriptRunsSnapshot(): NpmScriptRun[] {
   return snapshot
 }
 
-export function getNpmScriptRun(script: string): NpmScriptRun | undefined {
+export function getNpmScriptRun(
+  script: string,
+  workspaceId: string,
+): NpmScriptRun | undefined {
   for (const run of runs.values()) {
-    if (run.script === script) return run
+    if (run.script === script && run.workspaceId === workspaceId) return run
   }
   return undefined
 }
 
 export function startNpmScriptRun(run: NpmScriptRun): void {
-  if (runs.has(run.panelId)) return
-  runs.set(run.panelId, run)
+  const key = `${run.workspaceId}:${run.panelId}`
+  if (runs.has(key)) return
+  runs.set(key, run)
   publish()
 }
 
-export function stopNpmScriptRun(panelId: string): void {
-  if (runs.delete(panelId)) publish()
+export function stopNpmScriptRun(panelId: string, workspaceId: string): void {
+  if (runs.delete(`${workspaceId}:${panelId}`)) publish()
 }
 
 export function clearNpmScriptRuns(): void {

@@ -29,7 +29,6 @@ import type {
 } from 'react'
 import {
   ArrowLeftIcon,
-  ArrowUpRightIcon,
   CheckIcon,
   ChevronRightIcon,
   CircleAlertIcon,
@@ -122,7 +121,6 @@ import {
   readAgentChatParam,
   readAgentConversationParam,
   readAgentFeatureParam,
-  withAgentCenterParams,
   writeAgentCenterParams,
   writeAgentConversationParam,
 } from '../../lib/agentFeatureUrl'
@@ -597,6 +595,8 @@ export function AgentSidebar(props: {
   workspace?: {
     projectName: string
     name: string
+    id: string
+    featureId: string | null
     onProjects: () => void
     onProject: () => void
   }
@@ -642,6 +642,7 @@ export function AgentSidebar(props: {
   })
   const [selectedFeature, setSelectedFeature] = useState<ListedFeature | null>(null)
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null)
+  const appliedWorkspace = useRef<string | null>(null)
   const [search, setSearch] = useState('')
   const [messageMatches, setMessageMatches] = useState<Map<string, string>>(new Map())
   const agentConversationQuery = search.trim()
@@ -690,6 +691,31 @@ export function AgentSidebar(props: {
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(
     () => readAgentConversationParam(),
   )
+  useEffect(() => {
+    if (!props.workspace || !features || appliedWorkspace.current === props.workspace.id)
+      return
+    const feature = props.workspace.featureId
+      ? features.find((item) => item.id === props.workspace?.featureId)
+      : null
+    if (props.workspace.featureId && !feature) {
+      setSelectedFeature(null)
+      setSelectedAgentId(null)
+      setSelectedConversationId(null)
+      return
+    }
+    appliedWorkspace.current = props.workspace.id
+    setSelectedFeature(feature ?? null)
+    setSelectedAgentId(null)
+    setSelectedConversationId(null)
+    setUrlFeatureId(feature?.id ?? null)
+    setUrlAgentId(null)
+    writeAgentConversationParam({ conversationId: null }, { replace: true })
+    writeAgentCenterParams(
+      { featureId: feature?.id ?? null, agentId: null },
+      { replace: true },
+    )
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+  }, [props.workspace?.id, props.workspace?.featureId, features])
   const [typePickerOpen, setTypePickerOpen] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<ListedAgent | null>(null)
   const [deletingAgent, setDeletingAgent] = useState(false)
@@ -1801,22 +1827,6 @@ export function AgentSidebar(props: {
                 <PlusIcon aria-hidden='true' className='size-3' />
                 {creatingAgent ? 'Creating…' : 'New agent'}
               </Button>
-              <Button
-                asChild
-                variant='outline'
-                size='icon-sm'
-                className='size-7 shrink-0'
-                aria-label='Open feature page'
-                title='Open feature page'
-              >
-                <a
-                  href={withAgentCenterParams(
-                    `#/features/${encodeURIComponent(selectedFeature.id)}/summary`,
-                  )}
-                >
-                  <ArrowUpRightIcon aria-hidden='true' className='size-3.5' />
-                </a>
-              </Button>
             </>
           ) : null}
           {(selectedConversationId && !selectedFeature && !selectedAgentId) ||
@@ -1871,24 +1881,6 @@ export function AgentSidebar(props: {
               >
                 <MoreHorizontalIcon />
               </Button>
-              {selectedFeature ? (
-                <Button
-                  asChild
-                  variant='outline'
-                  size='icon-sm'
-                  className='size-7 shrink-0'
-                  aria-label='Open feature page'
-                  title='Open feature page'
-                >
-                  <a
-                    href={withAgentCenterParams(
-                      `#/features/${encodeURIComponent(selectedFeature.id)}/summary`,
-                    )}
-                  >
-                    <ArrowUpRightIcon aria-hidden='true' className='size-3.5' />
-                  </a>
-                </Button>
-              ) : null}
               <Button
                 type='button'
                 variant='outline'

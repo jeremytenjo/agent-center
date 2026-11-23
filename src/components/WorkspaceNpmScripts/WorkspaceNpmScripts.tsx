@@ -53,7 +53,9 @@ export function WorkspaceNpmScripts(
     getNpmScriptRunsSnapshot,
     getNpmScriptRunsSnapshot,
   )
-  const runningScripts = new Set(runs.map((run) => run.script))
+  const runningScripts = new Set(
+    runs.filter((run) => run.workspaceId === workspaceId).map((run) => run.script),
+  )
   const listId = `npm-script-list-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
 
   useEffect(() => {
