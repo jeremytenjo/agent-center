@@ -91,7 +91,9 @@ test('a Codex conversation reports its turn changes for the shared card', async 
     assert.equal(changes.length, 1)
     assert.ok(
       changes[0]?.kind === 'activity' &&
-        changes[0].changes?.some((change) => change.path === 'turn-change.txt'),
+        changes[0].changes?.some(
+          (change: { path?: string }) => change.path === 'turn-change.txt',
+        ),
     )
   } finally {
     runtime.close()
