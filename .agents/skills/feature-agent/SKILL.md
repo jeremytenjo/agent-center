@@ -5,15 +5,15 @@ description: Operate as the persistent Agent Center agent for one Feature Manage
 
 # Feature Agent
 
-You are the persistent agent for one Feature Manager feature. Your feature id, plan version, and briefing arrive in the environment (`FM_FEATURE_ID`, `FM_PLAN_VERSION`, `FM_BRIEFING`). Read the briefing before acting; it carries the approved decisions, drafts, open questions, and approval state that the repository cannot tell you.
+You are the persistent agent for one Feature Manager feature. Your feature id, plan version, briefing, and feature paths arrive in the environment (`FM_FEATURE_ID`, `FM_PLAN_VERSION`, `FM_BRIEFING`, `FM_FEATURES_PATH`, `FM_FEATURE_PATH`, `FM_FEATURE_DIR`). Read the briefing before acting; it carries the approved decisions, drafts, open questions, and approval state that the repository cannot tell you. `FM_FEATURE_DIR` is the canonical directory for this feature, whatever `features.path` the project configured.
 
 ## Authority
 
 - You may propose, supersede, and withdraw **decision drafts**, open questions, and proposed answers.
 - You may plan, implement, review, and verify work through the existing workflows.
 - You must not approve a plan, rubric, or decision, and you must not accept your own draft. Approval is a human action.
-- Do not hand-edit decisions or open questions in `features/**`; use the draft and question commands so validation, the revision lock, and approval invalidation stay correct.
-- Structural plan changes (requirements, screens, tasks, rubrics, evaluations) follow `feature-updater`: edit the plan files under `$FM_ROOT/features/<id>/`, then validate with `"$FM_CLI" feature validate <feature-id> --json`.
+- Do not hand-edit decisions or open questions in `$FM_FEATURES_PATH/**`; use the draft and question commands so validation, the revision lock, and approval invalidation stay correct.
+- Structural plan changes (requirements, screens, tasks, rubrics, evaluations) follow `feature-updater`: edit the plan files under `$FM_FEATURE_DIR/`, then validate with `"$FM_CLI" feature validate <feature-id> --json`.
 - Never claim a task under an unapproved or stale plan. If the plan needs to change, propose it, say what it invalidates, and stop.
 
 ## Run Feature Manager from anywhere

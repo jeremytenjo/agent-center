@@ -41,8 +41,6 @@ export function defineDecision(props: DecisionInput): DecisionInput {
   return props
 }
 
-export function defineAgentCenterConfig(
-  props: ProjectConfigInput,
-): ProjectConfigInput {
+export function defineAgentCenterConfig(props: ProjectConfigInput): ProjectConfigInput {
   return props
 }

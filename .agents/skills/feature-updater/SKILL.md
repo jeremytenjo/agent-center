@@ -30,7 +30,7 @@ Use `.agents/skills/feature-planner/SKILL.md` to clarify ambiguous product inten
    npm run fm -- status --json
    ```
 
-   Inspect the affected files under `features/<feature-id>/`. Do not read the whole repository unless the change requires it.
+   Inspect the affected files under `$FM_FEATURE_DIR/` (`$FM_FEATURES_PATH/<feature-id>/`). Do not read the whole repository unless the change requires it.
 
 3. **Apply the safety gate.**
 
@@ -69,7 +69,7 @@ Use `.agents/skills/feature-planner/SKILL.md` to clarify ambiguous product inten
 
 6. **Edit the plan safely.**
 
-   - Change only `features/<feature-id>/`. Inside an Agent Center feature agent, the plan lives at `$FM_ROOT/features/<feature-id>/`, not in the agent worktree; edit that path and validate with `"$FM_CLI" feature validate <feature-id> --json`.
+   - Change only `$FM_FEATURE_DIR/`. Inside an Agent Center feature agent, the plan lives at `$FM_FEATURE_DIR/`, not in the agent worktree; edit that path and validate with `"$FM_CLI" feature validate <feature-id> --json`.
    - Preserve existing IDs unless the ID itself is wrong.
    - Bump a rubric version when approved criteria change.
    - Supersede decisions rather than rewriting approved ones. Record decision changes as drafts, not source edits:
@@ -94,7 +94,7 @@ Use `.agents/skills/feature-planner/SKILL.md` to clarify ambiguous product inten
 8. **Show the diff.**
 
    ```bash
-   git diff -- features/<feature-id>
+   git diff -- "$FM_FEATURE_PATH"
    ```
 
    Summarize:

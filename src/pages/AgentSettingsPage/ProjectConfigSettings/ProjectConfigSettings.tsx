@@ -131,8 +131,8 @@ export function ProjectConfigSettings() {
           <div className='rounded-lg border border-border bg-muted/30 p-3 text-sm'>
             <p className='font-medium'>No project config yet</p>
             <p className='mt-1 text-muted-foreground'>
-              Add <code>agent-center.config.ts</code> anywhere in the project, for
-              example under <code>integrations/agent-center/</code>.
+              Add <code>agent-center.config.ts</code> anywhere in the project, for example
+              under <code>integrations/agent-center/</code>.
             </p>
             <pre className='mt-3 overflow-auto text-xs'>
               {`export default {\n  preview: { script: 'web', envFile: '.env.local' },\n  features: { path: 'features' },\n  workspaces: { agentWorktrees: false },\n}`}

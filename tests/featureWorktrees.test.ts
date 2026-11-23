@@ -97,7 +97,7 @@ test('a feature branch lives beside its agents and keeps its own checkout', asyn
   }
 })
 
-test('a feature without git still drafts, and legacy settings do not disable feature branches', async () => {
+test('a feature without git still drafts, and feature branches are always created', async () => {
   const fixture = await createTempRepository()
   try {
     const plain = await ensureFeatureWorktree({
@@ -127,7 +127,6 @@ test('a feature without git still drafts, and legacy settings do not disable fea
       }),
       true,
     )
-
   } finally {
     await fixture.cleanup()
   }

@@ -7,7 +7,7 @@ description: Discover a product problem, define a Feature Manager feature, plan 
 
 ## Outcome
 
-Create or update authoritative TypeScript feature definitions under `features/<feature-id>/` and validate them. Do **not** implement the feature.
+Create or update authoritative TypeScript feature definitions under `$FM_FEATURE_DIR/` (`$FM_FEATURES_PATH/<feature-id>/`) and validate them. Do **not** implement the feature.
 
 A feature is approved only when a human has reviewed the problem, users, outcome, critical assumptions, acceptance criteria, rubrics, evaluation methods, and decisions. The planning agent can propose everything, but it must never approve its own success criteria.
 
@@ -86,7 +86,7 @@ Ask the user to choose when the answer is not already in the repository. If the 
 12. **Write small TypeScript files.** A feature may be split:
 
     ```text
-    features/<feature-id>/
+    $FM_FEATURES_PATH/<feature-id>/
     ├── feature.ts
     ├── discovery.ts
     ├── requirements.ts

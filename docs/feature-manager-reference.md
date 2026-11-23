@@ -1,6 +1,6 @@
 # Feature Manager
 
-> **Naming:** Agent Center is the product. Feature Manager is the planning and verification subsystem it exposes; the package, CLI, MCP server, and `features/` data keep the Feature Manager name.
+> **Naming:** Agent Center is the product. Feature Manager is the planning and verification subsystem it exposes; the package, CLI, MCP server, and feature data keep the Feature Manager name.
 
 Feature Manager is an agent-first system for discovering, planning, implementing, visualizing, and verifying software features. The standalone UI is built with **React, Tailwind CSS v4, and shadcn/ui** (`radix-nova` preset). One authoritative feature model powers:
 
@@ -44,10 +44,12 @@ npm run agent-center:test    # focused Node tests
 npm run fm -- --help            # CLI help
 ```
 
-## Repository layout
+## Project layout
+
+Projects configure Agent Center with one declarative `agent-center.config.ts`, found anywhere inside the project. Its `features.path` defaults to `features` and is always resolved from the project root. State and attachments stay under the configured folder.
 
 ```text
-features/
+<features.path>/
 └── user-onboarding/
     ├── feature.ts
     ├── discovery.ts
@@ -69,8 +71,8 @@ features/
 
 - Feature definitions are declarative TypeScript.
 - `.feature-manager/state.json` holds execution state, human approvals, and append-only evaluation history.
-- `features/user-onboarding/` is a realistic example. Its approval record is **seeded demo data** (`Example reviewer (seeded demo)`), not a real product approval. Replace it before using the example as an implementation contract.
-- `features/test-lab/` is an intentionally unapproved, high-risk fixture for testing approval, risk, scope, and model inversion. Approve it only after reviewing it as a human; it is not a production feature.
+- `<features.path>/user-onboarding/` is a realistic example. Its approval record is **seeded demo data** (`Example reviewer (seeded demo)`), not a real product approval. Replace it before using the example as an implementation contract.
+- `<features.path>/test-lab/` is an intentionally unapproved, high-risk fixture for testing approval, risk, scope, and model inversion. Approve it only after reviewing it as a human; it is not a production feature.
 
 ## TypeScript definition system
 
@@ -178,7 +180,7 @@ npm run fm -- branch prune --feature user-onboarding --json
 
 **Create feature** on the Features page (top right) or in the Agent Center sidebar opens one dialog. It asks for a brief and, optionally, the model and effort to plan with; both default to the **Create feature model** in Agent Center settings. The provisional name and list description are derived from the brief, and the planning agent sets the final name from the finished plan with `fm feature rename ... --title ...`. The name stays editable from the pencil beside the feature title. Renaming changes `title`, which changes the plan version and makes the current approval stale.
 
-Global options: `--root <path>`, `--json`, `--help`, `--version`. The root may also be set with `FM_ROOT`. Without either, the CLI walks up to the nearest directory containing `features/` or the integration.
+Global options: `--root <path>`, `--json`, `--help`, `--version`. The root may also be set with `FM_ROOT`. Without either, the CLI walks up to the nearest directory containing `features/` or an `integrations/agent-center` directory. The project's `agent-center.config.ts` is discovered inside that root and may set a different `features.path`.
 
 Human output is the default. `--json` uses stable envelopes. Errors return:
 
@@ -434,7 +436,7 @@ The model list, per-model command overrides, enabled state, and default model li
 
 Each feature can have multiple named agents. Select a feature in Agent Center and use the agent selector under the title to switch conversations. The plus button creates an agent with a name and model; the more button renames it or deletes it. Each agent keeps its own model, Codex thread or DeepSeek session, and transcript, so separate lines of work do not share context.
 
-The active agent is the feature's default agent: task launches use its thread and model, and new conversations start there. Each turn receives a generated briefing (plan version, approval state, decisions, drafts, open questions, and its authority) and runs with `FM_ROOT` pointing at the canonical repository, so Feature Manager commands are authoritative even when the agent works in a worktree. `$FM_CLI` is the launcher to use; it resolves the CLI from the canonical root and the agent's sandbox is granted write access only to its own `features/<id>/` directory. Task launches require a Codex agent; switch to one when the feature's active agent uses the DeepSeek harness. Existing single-agent state is migrated into `Agent 1` on first read, while the legacy feature-agent fields stay synchronized to the active agent for compatibility.
+The active agent is the feature's default agent: task launches use its thread and model, and new conversations start there. Each turn receives a generated briefing (plan version, approval state, decisions, drafts, open questions, and its authority) and runs with `FM_ROOT` pointing at the canonical repository, so Feature Manager commands are authoritative even when the agent works in a worktree. `$FM_CLI` is the launcher to use; it resolves the CLI from the canonical root and the agent's sandbox is granted write access only to its own `<features.path>/<id>/` directory. Task launches require a Codex agent; switch to one when the feature's active agent uses the DeepSeek harness. Existing single-agent state is migrated into `Agent 1` on first read, while the legacy feature-agent fields stay synchronized to the active agent for compatibility.
 
 The model can be changed at any time from the composer. Changing it hands the conversation to the new model: the current transcript is persisted, the previous runtime thread or session is closed, and the new runtime starts from that transcript. If the agent is still responding, or a task run is active, wait for it to finish before changing the model.
 Each provider configuration has a default model and a **Show in composer** switch per model. The composer lists only the models that are shown. The **Global default** model and effort are used for new agents and tasks. The separate **Create feature model** card sets the planning model and effort used when creating a feature; the create dialog can override it for one feature.
@@ -492,9 +494,9 @@ POST /api/agent-conversations/:id/stop
 
 Approval routes require `confirmHuman: true`, an approver name, and the explicit review checklist. The UI uses these routes. All filesystem access is server-side, and feature ids are validated before resolving paths.
 
-The server reads from disk on each request, so CLI/MCP mutations and external file changes appear on the next read. It also watches `features/` and broadcasts SSE invalidation events.
+The server reads from disk on each request, so CLI/MCP mutations and external file changes appear on the next read. It also watches the configured `features.path` and broadcasts SSE invalidation events.
 
-Feature removal is UI-only. The Settings modal opens the destructive confirmation, then sends `confirm: true` with the matching feature id. The server resolves and deletes only `features/<id>/` inside the configured root; MCP exposes no removal tool.
+Feature removal is UI-only. The Settings modal opens the destructive confirmation, then sends `confirm: true` with the matching feature id. The server resolves and deletes only `<features.path>/<id>/` inside the configured root; MCP exposes no removal tool.
 
 ## Agent types and conversations
 

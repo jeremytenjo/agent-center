@@ -16,11 +16,9 @@ export const projectConfigSchema = z
         env: z.record(z.string().min(1).max(256), z.string().max(8192)).optional(),
       })
       .strict()
-      .refine(
-        (value) =>
-          (value.command === undefined) === (value.args === undefined),
-        { message: 'Set preview.command and preview.args together.' },
-      )
+      .refine((value) => (value.command === undefined) === (value.args === undefined), {
+        message: 'Set preview.command and preview.args together.',
+      })
       .refine((value) => !(value.script && value.command), {
         message: 'Set preview.script or preview.command, not both.',
       })

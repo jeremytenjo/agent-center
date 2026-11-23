@@ -19,19 +19,41 @@ The workspace Terminal tab opens a shell in the project's root directory. Use th
 
 Select an agent and choose **Preview**. Agent Center starts the project's `web` npm script, or `dev` when no `web` script exists, with `--port <port>`. It displays the result in an Electron browser view. Additional tabs can use the same agent server. The project must have its dependencies and development environment configured. General and feature agents use individual Git worktrees.
 
-For a project that needs a different command, add a tracked `.agent-center.json` in the project root. `{port}` is replaced with the assigned port:
+## Project configuration
 
-```json
-{ "preview": { "command": "npm", "args": ["run", "start", "--", "--port", "{port}"] } }
+A project is configured by one tracked `agent-center.config.ts`. Add it at the project root or anywhere inside the project, including a vendored integration such as `integrations/agent-center/agent-center.config.ts`. Agent Center finds it recursively, skips generated folders, and requires exactly one config file. Relative paths always resolve from the project root, not the config file's directory.
+
+```ts
+import { defineAgentCenterConfig } from '@feature-manager/schemas/define'
+
+export default defineAgentCenterConfig({
+  preview: {
+    // Use either script, or command + args. Not both.
+    script: 'web',
+    command: 'npm',
+    args: ['run', 'start', '--', '--port', '{port}'],
+    envFile: '.env.local',
+    env: { APP_MODE: 'development' },
+  },
+  features: {
+    // Feature definitions and state stay in this project.
+    path: 'features',
+  },
+  workspaces: {
+    // New standalone conversations get their own worktree.
+    agentWorktrees: false,
+  },
+})
 ```
 
-For local preview environment values, add `.agent-center.local.json` to the project root and ensure it is excluded from Git. The optional `envFile` is read from the canonical project, not the worktree, so ignored local environment files do not need to be copied into every agent's checkout. Inline `env` entries override values from the file:
+- `preview.script` runs that npm script with `--port <port>`. `preview.command` and `preview.args` run a command directly; `{port}` is replaced with the assigned port.
+- `preview.envFile` is read from the canonical project, not the worktree, so ignored local environment files do not need to be copied into every agent's checkout. Inline `preview.env` values override the file. Store secrets in the ignored environment file and keep them out of the tracked config.
+- `features.path` is relative to the project root and must stay inside it. Feature definitions, `.feature-manager/state.json`, attachments, and plan diffs all live under it. Changing the path does not move existing data.
+- `workspaces.agentWorktrees` controls whether new standalone conversations get their own worktree. Feature agents keep sharing their feature workspace.
 
-```json
-{ "preview": { "envFile": ".env.local", "env": { "APP_MODE": "development" } } }
-```
+The file is parsed statically and never executed. Literals, local constants, relative imports inside the project, and `defineAgentCenterConfig` are supported; functions, `process.env`, and other expressions produce diagnostics. Project settings shows the discovered file, effective values, and diagnostics.
 
-Agent Center passes these values to the preview process. Store secrets only in ignored local files and keep them out of `.agent-center.json`. The configured environment file must be inside the project. Dock layouts and entered routes are saved per project. Some authentication flows require an external browser.
+`.agent-center.json` and `.agent-center.local.json` are no longer read. Remove them after moving their settings to `agent-center.config.ts`. The configured environment file must be inside the project. Dock layouts and entered routes are saved per project. Some authentication flows require an external browser.
 
 Existing agent sessions retain their session identifiers when assigned a worktree. Worktrees start from committed project code: uncommitted changes in the original checkout remain there and are not copied into an agent's worktree. Previously pruned feature workspaces stay pruned.
 

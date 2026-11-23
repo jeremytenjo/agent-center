@@ -178,7 +178,7 @@ Use the reference template at `references/feature-brief-template.md` when helpfu
 1. Present the brief in chat. Ask the user to confirm or correct the problem, outcome, scope, and non-goals.
 2. Revise until the brief is accepted.
 3. If the user wants to proceed, resolve every open question first. A Feature Manager `draft` must not contain an unresolved open question. If the user cannot answer, do not create the draft; keep the work at the brief stage.
-4. Load `feature-implementation-planning` and use the accepted brief as input to create the feature at `features/<feature-id>/`.
+4. Load `feature-implementation-planning` and use the accepted brief as input to create the feature at `$FM_FEATURES_PATH/<feature-id>/`.
 5. The planning skill creates the full discovery, requirements, criteria, tasks, rubrics, and evaluations. This skill does not create those definitions.
 6. Do not approve the plan, rubric, or decisions. A human must do that in the UI or with an explicit human approval command.
 7. If the brief changes materially after planning, treat it as a plan change and re-present it for human approval.

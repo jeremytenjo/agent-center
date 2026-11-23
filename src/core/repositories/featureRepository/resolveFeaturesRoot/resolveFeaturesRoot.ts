@@ -85,11 +85,7 @@ export async function resolveFeaturesRoot(props: {
 
   const lexical = resolve(projectRoot, normalized)
   const lexicalRelative = relative(projectRoot, lexical)
-  if (
-    !lexicalRelative ||
-    lexicalRelative.startsWith('..') ||
-    isAbsolute(lexicalRelative)
-  )
+  if (!lexicalRelative || lexicalRelative.startsWith('..') || isAbsolute(lexicalRelative))
     throw invalidPath({
       file: result.file,
       message: 'The folder must stay inside the project.',

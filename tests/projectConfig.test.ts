@@ -102,10 +102,7 @@ export default defineAgentCenterConfig({
     assert.equal(valid.diagnostics.length, 0)
     assert.equal(valid.config.features?.path, 'docs/features')
     assert.equal(valid.config.workspaces?.agentWorktrees, true)
-    await writeFile(
-      path,
-      `export default { preview: { script: process.env.SCRIPT } }\n`,
-    )
+    await writeFile(path, `export default { preview: { script: process.env.SCRIPT } }\n`)
     const invalid = await readProjectConfig({ root, refresh: true })
     assert.equal(invalid.source, 'config')
     assert.ok(invalid.diagnostics.some((diagnostic) => diagnostic.code === 'FM100'))
@@ -144,9 +141,7 @@ test('ignores legacy JSON config files and warns about them', async () => {
     assert.equal(result.config.preview, undefined)
     assert.ok(result.warnings.some((warning) => warning.includes('.agent-center.json')))
     assert.ok(
-      result.warnings.some((warning) =>
-        warning.includes('workspace-settings.json'),
-      ),
+      result.warnings.some((warning) => warning.includes('workspace-settings.json')),
     )
   } finally {
     await rm(root, { recursive: true, force: true })

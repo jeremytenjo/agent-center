@@ -152,6 +152,16 @@ test('resolveWorktreeRoot only reports a distinct checkout with a features direc
       resolveWorktreeRoot({ root: fixture.root, cwd: other }),
       realpathSync(other),
     )
+    const configured = join(fixture.root, 'configured-checkout')
+    await mkdir(configured, { recursive: true })
+    await writeFile(
+      join(configured, 'agent-center.config.ts'),
+      `export default { features: { path: 'product/features' } }\n`,
+    )
+    assert.equal(
+      resolveWorktreeRoot({ root: fixture.root, cwd: configured }),
+      realpathSync(configured),
+    )
     const plain = join(fixture.root, 'plain')
     await mkdir(plain, { recursive: true })
     assert.equal(resolveWorktreeRoot({ root: fixture.root, cwd: plain }), undefined)

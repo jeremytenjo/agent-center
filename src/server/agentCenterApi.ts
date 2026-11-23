@@ -3042,25 +3042,27 @@ export function agentCenterApiPlugin(props: {
             root,
             ...(refresh ? { refresh: true } : {}),
           })
-          let featuresPath = 'features'
+          let featuresPath = result.config.features?.path ?? 'features'
           let featuresExists = false
           const diagnostics = [...result.diagnostics]
-          try {
-            const resolved = await resolveFeaturesRoot({
-              root,
-              ...(refresh ? { refresh: true } : {}),
-            })
-            featuresPath = resolved.featuresPath
-            const info = await stat(resolved.featuresRoot).catch(() => null)
-            featuresExists = Boolean(info?.isDirectory())
-          } catch (error) {
-            if (isFeatureManagerError(error))
-              diagnostics.push({
-                code: error.code,
-                message: error.message,
-                file: result.file ?? 'agent-center.config.ts',
+          if (result.diagnostics.length === 0) {
+            try {
+              const resolved = await resolveFeaturesRoot({
+                root,
+                ...(refresh ? { refresh: true } : {}),
               })
-            else throw error
+              featuresPath = resolved.featuresPath
+              const info = await stat(resolved.featuresRoot).catch(() => null)
+              featuresExists = Boolean(info?.isDirectory())
+            } catch (error) {
+              if (isFeatureManagerError(error))
+                diagnostics.push({
+                  code: error.code,
+                  message: error.message,
+                  file: result.file ?? 'agent-center.config.ts',
+                })
+              else throw error
+            }
           }
           sendJson({
             response,
@@ -3265,14 +3267,28 @@ export function agentCenterApiPlugin(props: {
           return
         }
 
-        if (url.pathname === '/api/project/workspaces/remove' && request.method === 'POST') {
-          const input = z.object({ workspaceId: z.string().min(1) }).strict().parse(await readBody({ request }))
+        if (
+          url.pathname === '/api/project/workspaces/remove' &&
+          request.method === 'POST'
+        ) {
+          const input = z
+            .object({ workspaceId: z.string().min(1) })
+            .strict()
+            .parse(await readBody({ request }))
           const target = await workspaces.resolve(input.workspaceId)
           if (target.main)
-            throw new FeatureManagerError({ code: ERROR_CODES.conflict, message: 'The main project checkout cannot be removed.' })
+            throw new FeatureManagerError({
+              code: ERROR_CODES.conflict,
+              message: 'The main project checkout cannot be removed.',
+            })
           await devServers.stop(input.workspaceId)
-          props.terminalLifecycle?.stopWorkspace?.(await workspaces.resolveRoot(input.workspaceId))
-          const result = await removeProjectWorktree({ root: props.root, workspaceId: input.workspaceId })
+          props.terminalLifecycle?.stopWorkspace?.(
+            await workspaces.resolveRoot(input.workspaceId),
+          )
+          const result = await removeProjectWorktree({
+            root: props.root,
+            workspaceId: input.workspaceId,
+          })
           await workspaces.list({ fresh: true })
           sendJson({ response, status: 200, body: result })
           return
@@ -3720,12 +3736,7 @@ export function agentCenterApiPlugin(props: {
               message: 'Missing attachment name.',
             })
           const { featuresRoot } = await resolveFeaturesRoot({ root: props.root })
-          const parent = join(
-            featuresRoot,
-            featureId,
-            '.feature-manager',
-            'attachments',
-          )
+          const parent = join(featuresRoot, featureId, '.feature-manager', 'attachments')
           const ref = url.searchParams.get('ref')
           let found: { path: string; mtimeMs: number } | null = null
           if (ref) {
@@ -3862,9 +3873,14 @@ export function agentCenterApiPlugin(props: {
           return
         }
 
-        const removalPreview = url.pathname.match(/^\/api\/features\/([a-z0-9-]+)\/removal-preview$/)
+        const removalPreview = url.pathname.match(
+          /^\/api\/features\/([a-z0-9-]+)\/removal-preview$/,
+        )
         if (removalPreview && request.method === 'GET') {
-          const inspection = await inspectFeatureRemoval({ root: props.root, featureId: removalPreview[1] })
+          const inspection = await inspectFeatureRemoval({
+            root: props.root,
+            featureId: removalPreview[1],
+          })
           sendJson({ response, status: 200, body: inspection })
           return
         }
@@ -3878,17 +3894,30 @@ export function agentCenterApiPlugin(props: {
                 'Removing a feature requires confirm: true and the matching featureId.',
             })
           }
-          const inspection = await inspectFeatureRemoval({ root: props.root, featureId: featureMatch[1] })
+          const inspection = await inspectFeatureRemoval({
+            root: props.root,
+            featureId: featureMatch[1],
+          })
           if (inspection.revision !== parsed.data.revision)
-            throw new FeatureManagerError({ code: ERROR_CODES.conflict, message: 'The feature worktrees or branches changed. Review the updated removal details.' })
-          const agents = await listFeatureAgents({ root: props.root, featureId: featureMatch[1] })
+            throw new FeatureManagerError({
+              code: ERROR_CODES.conflict,
+              message:
+                'The feature worktrees or branches changed. Review the updated removal details.',
+            })
+          const agents = await listFeatureAgents({
+            root: props.root,
+            featureId: featureMatch[1],
+          })
           for (const agent of agents.agents) {
-            if (agent.workingSince) await runner.stopAgent({ featureId: featureMatch[1], agentId: agent.id })
+            if (agent.workingSince)
+              await runner.stopAgent({ featureId: featureMatch[1], agentId: agent.id })
             previews.stop({ key: `feature:${featureMatch[1]}:${agent.id}` })
           }
           for (const workspace of inspection.worktrees) {
             await devServers.stop(workspace.id)
-            props.terminalLifecycle?.stopWorkspace?.(await workspaces.resolveRoot(workspace.id))
+            props.terminalLifecycle?.stopWorkspace?.(
+              await workspaces.resolveRoot(workspace.id),
+            )
           }
           const removed = await removeFeature({
             root: props.root,
@@ -4516,8 +4545,11 @@ export function agentCenterApiPlugin(props: {
       const resolved = await resolveFeaturesRoot({ root: props.root }).catch(() => null)
       const featuresRoot = resolved?.featuresRoot
       const config = await readProjectConfig({ root: props.root }).catch(() => null)
-      const configPath = config?.file
-        ? resolve(props.root, config.file)
+      const configFile = config?.file
+      const configPath = configFile
+        ? await realpath(resolve(props.root, configFile)).catch(() =>
+            resolve(props.root, configFile),
+          )
         : undefined
       if (featuresRoot) server.watcher.add(featuresRoot)
       if (configPath) server.watcher.add(configPath)

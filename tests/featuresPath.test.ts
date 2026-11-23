@@ -151,12 +151,10 @@ test('plan diffs use the configured folder', async () => {
       '-m',
       'initial',
     ])
-    await writeFile(
-      join(root, 'product', 'features', 'diff-feature', 'notes.md'),
-      'changed\n',
-    )
+    const featureFile = join(root, 'product', 'features', 'diff-feature', 'feature.ts')
+    await writeFile(featureFile, `${await readFile(featureFile, 'utf8')}\n// changed\n`)
     const diff = await readFeaturePlanDiff({ root, featureId: 'diff-feature' })
-    assert.match(diff.diff, /product\/features\/diff-feature\/notes\.md/)
+    assert.match(diff.diff, /product\/features\/diff-feature\/feature\.ts/)
   } finally {
     await rm(root, { recursive: true, force: true })
   }

@@ -178,10 +178,7 @@ function legacyWarnings(props: { root: string }): Promise<string[]> {
   ).then((warnings) => warnings.filter((warning): warning is string => Boolean(warning)))
 }
 
-async function readConfigFile(props: {
-  root: string
-  file: ProjectConfigFile
-}): Promise<{
+async function readConfigFile(props: { root: string; file: ProjectConfigFile }): Promise<{
   config: ProjectConfig
   diagnostics: ProjectConfigDiagnostic[]
 }> {

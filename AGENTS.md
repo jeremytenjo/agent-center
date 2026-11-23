@@ -6,8 +6,9 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center; Feature Ma
 
 - Agent Center is the product; Feature Manager is its planning and verification subsystem, shipped as an Electron host and Vite application in this repository.
 - The UI talks to repository data only through the Vite server API. Filesystem access stays server-side.
-- Feature definitions live under the repository root `features/`. They may import the definition helpers from `@feature-manager/schemas/define`, but the integration must not read feature files from the browser.
-- Do not add Backlog.md, SQLite, or a new backend service. Execution state, approvals, and evaluation history live in `features/<id>/.feature-manager/state.json`.
+- Feature definitions live under the project's configured `features.path` in `agent-center.config.ts` (default `features/`). They may import the definition helpers from `@feature-manager/schemas/define`, but the integration must not read feature files from the browser.
+- Do not add Backlog.md, SQLite, or a new backend service. Execution state, approvals, and evaluation history live in `<features.path>/<id>/.feature-manager/state.json`.
+- Project configuration is declarative and statically parsed. Never execute `agent-center.config.ts`; it may live anywhere inside the project and exactly one file is allowed.
 - Repository access must stay inside the configured root. Never accept a repository root from an MCP tool input; fix it at server startup with `--root` or `FM_ROOT`.
 
 ## Shared core
@@ -54,7 +55,7 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center; Feature Ma
 ## Agents
 
 - The DSH feature agent receives a generated briefing (`buildFeatureBriefing`), the `feature-agent` skill, and `$FM_CLI`. Do not replace that with a static prompt that duplicates feature facts.
-- The spawn grants `--add-dir features/<id>` plus the agent worktree's git metadata (its linked git directory and the canonical `objects`, `refs`, and `logs` roots) so Feature Manager writes work and the agent can commit in its own worktree while the rest of the canonical checkout stays read-only. Without those roots `git add`/`commit` fail on `index.lock` inside the worktree. A dirty plan path in the agent's worktree is reported in the chat.
+- The spawn grants `--add-dir <features.path>/<id>` plus the agent worktree's git metadata (its linked git directory and the canonical `objects`, `refs`, and `logs` roots) so Feature Manager writes work and the agent can commit in its own worktree while the rest of the canonical checkout stays read-only. Without those roots `git add`/`commit` fail on `index.lock` inside the worktree. A dirty plan path in the agent's worktree is reported in the chat.
 - A feature is archived by the merge that ships it: `archiveFeature` records the actor, time, and reason, settles the agents, and prunes merged workspaces. An archived feature is read-only through one `assertFeatureWritable` guard; only `unarchiveFeature` with a human and a reason changes it. Never bypass the guard or edit archive state by hand.
 - Never give the agent an approval or accept tool. Its mutation surface is propose, supersede, withdraw, open question, and propose answer.
 - An implementation run owns the feature end to end: claim before writing, work every ready task to verified with evidence, merge the verified revisions into local `main`, and archive the feature. It is not done at a verified task or at a status report.

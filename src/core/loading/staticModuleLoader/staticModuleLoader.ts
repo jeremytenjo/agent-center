@@ -161,8 +161,7 @@ export class StaticModuleLoader {
         if (!ts.isIdentifier(declaration.name) || !declaration.initializer) {
           this.addDiagnostic({
             code: 'FM100',
-            message:
-              `Only named const/let declarations with an initializer can be used in a ${this.label}.`,
+            message: `Only named const/let declarations with an initializer can be used in a ${this.label}.`,
             file: props.file,
             line: this.lineOf({ sourceFile: props.sourceFile, node: declaration }),
           })
@@ -208,8 +207,7 @@ export class StaticModuleLoader {
       if (exported) {
         this.addDiagnostic({
           code: 'FM100',
-          message:
-            `${this.labelTitle}s must be declarative. Executable functions, classes, and enums are not supported.`,
+          message: `${this.labelTitle}s must be declarative. Executable functions, classes, and enums are not supported.`,
           file: props.file,
           line: this.lineOf({ sourceFile: props.sourceFile, node: statement }),
         })
@@ -220,8 +218,7 @@ export class StaticModuleLoader {
     if (ts.isExpressionStatement(statement)) {
       this.addDiagnostic({
         code: 'FM100',
-        message:
-          `Top-level expressions are not allowed in ${this.label}s; export declarative data instead.`,
+        message: `Top-level expressions are not allowed in ${this.label}s; export declarative data instead.`,
         file: props.file,
         line: this.lineOf({ sourceFile: props.sourceFile, node: statement }),
       })
@@ -496,8 +493,7 @@ export class StaticModuleLoader {
           if (!name) {
             this.addDiagnostic({
               code: 'FM100',
-              message:
-                `Computed property names are not supported in ${this.label}s.`,
+              message: `Computed property names are not supported in ${this.label}s.`,
               file: props.file,
               line: this.lineOf({ sourceFile: props.sourceFile, node: property.name }),
             })
@@ -529,8 +525,7 @@ export class StaticModuleLoader {
         }
         this.addDiagnostic({
           code: 'FM100',
-          message:
-            `Methods, getters, and setters are not supported in ${this.label}s.`,
+          message: `Methods, getters, and setters are not supported in ${this.label}s.`,
           file: props.file,
           line: this.lineOf({ sourceFile: props.sourceFile, node: property }),
         })
@@ -568,8 +563,7 @@ export class StaticModuleLoader {
       }
       this.addDiagnostic({
         code: 'FM100',
-        message:
-          `Only numeric or string concatenation is supported in ${this.label}s.`,
+        message: `Only numeric or string concatenation is supported in ${this.label}s.`,
         file: props.file,
         line: this.lineOf({ sourceFile: props.sourceFile, node }),
       })
