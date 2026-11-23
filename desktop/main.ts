@@ -59,14 +59,77 @@ function clearProjectTransition() {
   projectTransition.webContents.close()
   projectTransition = undefined
 }
+function projectTransitionHtml(): string {
+  return `<!doctype html>
+<html lang="en" style="height:100%">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<title>Loading project</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: #0f0f0f; color: #f4f4f5; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  .header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px; border-bottom: 1px solid #262626; }
+  .crumbs { display: flex; align-items: center; gap: 12px; }
+  .logo { width: 28px; height: 28px; border-radius: 8px; background: #27272a; }
+  .bar, .skeleton { background: #242424; border-radius: 6px; animation: pulse 1.4s ease-in-out infinite; }
+  .bar { height: 12px; }
+  .actions { display: flex; gap: 12px; }
+  .action { width: 120px; height: 36px; border-radius: 999px; background: #242424; animation: pulse 1.4s ease-in-out infinite; }
+  .icon { width: 36px; height: 36px; border-radius: 10px; background: #242424; animation: pulse 1.4s ease-in-out infinite; }
+  main { padding: 40px 24px; max-width: 1200px; }
+  .title { width: 220px; height: 30px; border-radius: 8px; background: #242424; animation: pulse 1.4s ease-in-out infinite; }
+  .card { margin-top: 28px; overflow: hidden; border: 1px solid #262626; border-radius: 12px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 14px 16px; text-align: left; border-bottom: 1px solid #1f1f1f; }
+  th { color: #a1a1aa; font-size: 12px; font-weight: 500; }
+  td:last-child, th:last-child { width: 56px; }
+  .skeleton { height: 12px; }
+  .pill { width: 64px; height: 20px; border-radius: 999px; background: #242424; animation: pulse 1.4s ease-in-out infinite; }
+  .empty { width: 100%; height: 12px; background: #242424; border-radius: 6px; animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .bar, .skeleton, .action, .icon, .title, .pill, .empty { animation: none; } }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="crumbs">
+      <div class="logo"></div>
+      <div class="bar" style="width: 48px"></div>
+      <div class="bar" style="width: 8px; opacity: .5"></div>
+      <div class="bar" style="width: 96px"></div>
+    </div>
+    <div class="actions">
+      <div class="action"></div>
+      <div class="icon"></div>
+    </div>
+  </div>
+  <main>
+    <div class="title"></div>
+    <div class="card">
+      <table>
+        <thead><tr><th>Workspace</th><th>Branch</th><th>Description</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          ${Array.from({ length: 5 }, () => `<tr><td><div class="skeleton" style="width: 160px"></div></td><td><div class="skeleton" style="width: 208px"></div></td><td><div class="skeleton" style="width: 224px"></div></td><td><div class="pill"></div></td><td><div class="empty"></div></td></tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+  </main>
+</body>
+</html>`
+}
+
 async function showProjectTransition() {
   clearProjectTransition()
-  const image = await window.webContents.capturePage()
-  if (image.isEmpty()) return
-  const view = new WebContentsView({ webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } })
-  const html = `<html style="height:100%"><head><meta name="color-scheme" content="dark"></head><body style="margin:0;height:100%;background:#0f0f0f"><img style="width:100%;height:100%;object-fit:fill" src="${image.toDataURL()}"></body></html>`
+  const view = new WebContentsView({
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+  })
+  const html = projectTransitionHtml()
   try {
-    await view.webContents.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
+    await view.webContents.loadURL(
+      `data:text/html;charset=utf-8,${encodeURIComponent(html)}`,
+    )
     const bounds = window.getContentBounds()
     view.setBounds({ x: 0, y: 0, width: bounds.width, height: bounds.height })
     window.contentView.addChildView(view)
@@ -350,7 +413,11 @@ async function stopServer() {
     } catch {}
   }
 }
-async function openProject(directory: string, isHome = false, preserveTransition = false) {
+async function openProject(
+  directory: string,
+  isHome = false,
+  preserveTransition = false,
+) {
   if (!isHome && !existsSync(path.join(directory, '.git')))
     throw new Error('Choose a Git project directory.')
   const settingsRoot = prepareProjectSettings({ userData, directory }).root
@@ -425,7 +492,8 @@ async function chooseProject() {
     title: 'Open project',
     properties: ['openDirectory'],
   })
-  if (!result.canceled && result.filePaths[0]) await openProject(result.filePaths[0])
+  if (!result.canceled && result.filePaths[0])
+    await openProject(result.filePaths[0], false, true)
 }
 async function showTrayMenu() {
   let previews = []
@@ -457,7 +525,7 @@ async function showTrayMenu() {
     openProject: (directory) => {
       window.show()
       window.focus()
-      if (directory !== project) void openProject(directory).catch(report)
+      if (directory !== project) void openProject(directory, false, true).catch(report)
     },
     controlPreview: (key, action) => {
       if (!serverUrl) return
@@ -542,7 +610,12 @@ if (hasSingleInstanceLock)
     window.on('resize', () => {
       if (!projectTransition) return
       const bounds = window.getContentBounds()
-      projectTransition.setBounds({ x: 0, y: 0, width: bounds.width, height: bounds.height })
+      projectTransition.setBounds({
+        x: 0,
+        y: 0,
+        width: bounds.width,
+        height: bounds.height,
+      })
     })
     window.webContents.on('context-menu', (_event, params) => {
       const template: Electron.MenuItemConstructorOptions[] = []
@@ -653,7 +726,11 @@ if (hasSingleInstanceLock)
       return readProjects(projectFiles())
     })
     ipcMain.handle('project:set-pinned', (event, directory: unknown, pinned: unknown) => {
-      if (event.sender !== window.webContents || typeof directory !== 'string' || typeof pinned !== 'boolean')
+      if (
+        event.sender !== window.webContents ||
+        typeof directory !== 'string' ||
+        typeof pinned !== 'boolean'
+      )
         throw new Error('Invalid project pin request.')
       return setProjectPinned({ ...projectFiles(), directory, pinned })
     })

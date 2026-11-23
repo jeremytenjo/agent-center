@@ -24,7 +24,7 @@ import {
   featureDefinitionSchema,
   type FeatureDefinition,
 } from '../src/schemas/feature.schema'
-import { resolveNotificationTarget } from '../src/pages/AgentCenterPage/AgentCenterPage'
+import { resolveNotificationTarget } from '../src/lib/notificationTarget/notificationTarget'
 
 import { createTempRepository } from './helpers/fixtures'
 

@@ -18,6 +18,7 @@ import {
 import { ErrorState, StatusBadge } from '../../components/ui/Ui'
 import { Badge } from '../../components/ui/badge'
 import { Skeleton } from '../../components/ui/skeleton'
+import { WorkspacesSkeletonRows } from '../../components/WorkspacesSkeleton/WorkspacesSkeleton'
 import {
   selectWorkspace,
   useWorkspaces,
@@ -78,7 +79,10 @@ export function FeaturesListPage(props: {
   return (
     <div className='flex flex-col gap-6'>
       <h1 className='text-3xl font-medium tracking-tight'>Workspaces</h1>
-      <div className='overflow-hidden rounded-xl border border-border bg-card'>
+      <div
+        className='overflow-hidden rounded-xl border border-border bg-card'
+        aria-busy={!workspaces || !features}
+      >
         <Table>
           <TableHeader>
             <TableRow>
@@ -93,11 +97,7 @@ export function FeaturesListPage(props: {
           </TableHeader>
           <TableBody>
             {!workspaces ? (
-              <TableRow>
-                <TableCell colSpan={5}>
-                  <Skeleton className='h-5 w-40' />
-                </TableCell>
-              </TableRow>
+              <WorkspacesSkeletonRows rows={5} />
             ) : workspaces.workspaces.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={5} className='text-muted-foreground'>
@@ -150,10 +150,22 @@ export function FeaturesListPage(props: {
                       )}
                     </TableCell>
                     <TableCell className='whitespace-normal text-muted-foreground'>
-                      {feature?.description ?? '—'}
+                      {features ? (
+                        (feature?.description ?? '—')
+                      ) : (
+                        <Skeleton className='h-4 w-48' />
+                      )}
                     </TableCell>
                     <TableCell>
-                      {feature ? <StatusBadge status={feature.status} /> : '—'}
+                      {features ? (
+                        feature ? (
+                          <StatusBadge status={feature.status} />
+                        ) : (
+                          '—'
+                        )
+                      ) : (
+                        <Skeleton className='h-5 w-16 rounded-full' />
+                      )}
                     </TableCell>
                     <TableCell className='text-right'>
                       {!workspace.main ? (
@@ -190,7 +202,8 @@ export function FeaturesListPage(props: {
             <AlertDialogDescription>
               Remove the checkout for {removing?.name} and discard its uncommitted
               changes. Its managed dev server and connected terminals will stop.
-              Feature-managed worktrees follow feature cleanup rules. Other branches are kept.
+              Feature-managed worktrees follow feature cleanup rules. Other branches are
+              kept.
             </AlertDialogDescription>
           </AlertDialogHeader>
           {removeError ? (

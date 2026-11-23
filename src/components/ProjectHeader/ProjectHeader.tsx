@@ -2,6 +2,7 @@ import useSWR from 'swr'
 import { PlusIcon, SettingsIcon } from 'lucide-react'
 
 import { Button } from '../ui/button'
+import { Skeleton } from '../ui/skeleton'
 import { apiGet } from '../../utils/api'
 
 type WorkspacesResponse = {
@@ -42,13 +43,15 @@ export function ProjectHeader(props: {
                 onClick={props.onHome}
                 className='rounded-sm hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring'
               >
-                {name}
+                {data ? name : <Skeleton className='h-4 w-24' />}
               </button>
               <span aria-hidden='true'>/</span>
               <span aria-current='page'>Settings</span>
             </>
-          ) : (
+          ) : data ? (
             <span aria-current='page'>{name}</span>
+          ) : (
+            <Skeleton className='h-4 w-24' />
           )}
         </nav>
         <div className='flex items-center gap-3'>

@@ -6,10 +6,10 @@ import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { PinStateIcon } from '../../components/ui/PinStateIcon'
 import { Skeleton } from '../../components/ui/skeleton'
+import { WorkspacesSkeletonRows } from '../../components/WorkspacesSkeleton/WorkspacesSkeleton'
 import {
   Table,
   TableBody,
-  TableCell,
   TableHead,
   TableHeader,
   TableRow,
@@ -147,25 +147,13 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
                   <TableHead>Branch</TableHead>
                   <TableHead>Description</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead>
+                    <span className='sr-only'>Actions</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {[0, 1, 2].map((row) => (
-                  <TableRow key={row}>
-                    <TableCell>
-                      <Skeleton className='h-4 w-32' />
-                    </TableCell>
-                    <TableCell>
-                      <Skeleton className='h-4 w-40' />
-                    </TableCell>
-                    <TableCell>
-                      <Skeleton className='h-4 w-48' />
-                    </TableCell>
-                    <TableCell>
-                      <Skeleton className='h-4 w-16' />
-                    </TableCell>
-                  </TableRow>
-                ))}
+                <WorkspacesSkeletonRows rows={5} />
               </TableBody>
             </Table>
           </div>

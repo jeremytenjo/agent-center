@@ -95,6 +95,7 @@ import { useReviewerIdentity } from '../../hooks/useReviewerIdentity'
 import { resolveAgentModel } from '../../lib/agentModels'
 import { sortFeaturesByStatus } from '../../lib/featureSort'
 import { matchesSearchQuery } from '../../lib/searchText'
+import { resolveNotificationTarget } from '../../lib/notificationTarget/notificationTarget'
 import {
   agentConversationTimestamp,
   featureConversationTimestamp,
@@ -231,20 +232,6 @@ type MergeReviewActionResponse = {
 }
 
 /** Resolve a notification to the agent conversation it belongs to. */
-export function resolveNotificationTarget(props: {
-  notification: { featureId: string; agentId?: string }
-  features: { id: string; agents: { id: string }[] }[]
-}): { featureId: string; agentId: string | null } | undefined {
-  const feature = props.features.find(
-    (candidate) => candidate.id === props.notification.featureId,
-  )
-  if (!feature) return undefined
-  const agent = props.notification.agentId
-    ? feature.agents.find((candidate) => candidate.id === props.notification.agentId)
-    : undefined
-  return { featureId: feature.id, agentId: agent?.id ?? null }
-}
-
 const mergeReviewStatusLabel: Record<MergeReviewView['status'], string> = {
   'awaiting-approval': 'Awaiting approval',
   approved: 'Approved',
