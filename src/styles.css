@@ -167,6 +167,15 @@
   body {
     @apply min-h-screen bg-background text-foreground antialiased;
   }
+  /* The desktop shell owns its scroll areas; the document itself must not
+     scroll or show a second, outermost scrollbar. */
+  html.desktop-shell,
+  html.desktop-shell body,
+  html.desktop-shell #root {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
   html {
     @apply font-sans;
   }

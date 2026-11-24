@@ -5,6 +5,7 @@ import './styles.css'
 import { setProjectStorageScope } from './lib/projectStorage/projectStorage'
 
 async function start(): Promise<void> {
+  if (window.agentCenterDesktop) document.documentElement.classList.add('desktop-shell')
   const root = document.getElementById('root')
   if (!root) throw new Error('Root element not found.')
   const scope = await fetch('/api/project/storage-scope')
