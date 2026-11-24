@@ -291,10 +291,16 @@ function normalizeBrowserHistoryEntry(value: unknown): BrowserHistoryEntry | nul
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password)
     return null
   let favicon: string | undefined
-  if (typeof entry.favicon === 'string' && entry.favicon.length <= 2000) {
+  if (typeof entry.favicon === 'string' && entry.favicon.length <= 262144) {
     try {
       const parsed = new URL(entry.favicon)
-      if (['http:', 'https:', 'data:'].includes(parsed.protocol)) favicon = entry.favicon
+      if (
+        (['http:', 'https:'].includes(parsed.protocol) && entry.favicon.length <= 2000) ||
+        (parsed.protocol === 'data:' &&
+          (entry.favicon.length <= 2000 ||
+            /^data:image\/(?:png|gif|jpeg|webp);base64,/i.test(entry.favicon)))
+      )
+        favicon = entry.favicon
     } catch {
       /* Ignore malformed favicons. */
     }
@@ -831,8 +837,11 @@ if (hasSingleInstanceLock)
       const entry = normalizeBrowserHistoryEntry(props?.entry)
       if (!entry || typeof props?.favorite !== 'boolean')
         throw new Error('Invalid favorite')
-      const entries = readBrowserFavorites().filter((item) => item.url !== entry.url)
-      if (props.favorite) entries.push(entry)
+      const entries = readBrowserFavorites()
+      const index = entries.findIndex((item) => item.url === entry.url)
+      if (props.favorite && index >= 0) entries[index] = entry
+      else if (props.favorite) entries.push(entry)
+      else if (index >= 0) entries.splice(index, 1)
       if (entries.length > 150) throw new Error('Favorite limit reached')
       writeFileSync(
         path.join(userData, 'browser-favorites.json'),

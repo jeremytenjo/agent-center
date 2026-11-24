@@ -45,8 +45,18 @@ import {
   setBrowserFavorite,
   subscribeBrowserFavorites,
 } from '../../lib/browserFavorites'
-import { safeFavicon } from '../../lib/browserHistory'
+import {
+  getBrowserHistorySnapshot,
+  loadBrowserHistory,
+  safeFavicon,
+  subscribeBrowserHistory,
+} from '../../lib/browserHistory'
 import { resolvePreviewScript } from './utils/previewScript'
+import {
+  includeMainPreviewFavorite,
+  mainPreviewFavorite,
+} from './utils/mainPreviewFavorite'
+import type { BrowserHistoryEntry } from '../../lib/browserHistory'
 
 type WebsiteParams = {
   url: string
@@ -71,30 +81,58 @@ type ClosedTab = {
   groupId?: string
 }
 const WorkspaceIdentityContext = createContext('main')
+const MainPreviewFavoriteContext = createContext<BrowserHistoryEntry | null>(null)
 const previewIdFor = (props: { workspaceId: string; panelId: string }): string =>
   `workspace-${props.workspaceId}-${props.panelId}`
 
+function FavoriteFavicon(props: { url: string; favicon?: string }) {
+  const [failed, setFailed] = useState(false)
+  const source = safeFavicon(props.favicon) ?? new URL('/favicon.ico', props.url).href
+  useEffect(() => setFailed(false), [source])
+  if (failed) return <GlobeIcon />
+  return (
+    <img
+      src={source}
+      alt=''
+      className='size-4 shrink-0'
+      onError={() => setFailed(true)}
+    />
+  )
+}
+
 function NewTabFavorites(props: { previewId: string }) {
+  const mainFavorite = useContext(MainPreviewFavoriteContext)
   const favorites = useSyncExternalStore(
     subscribeBrowserFavorites,
     getBrowserFavoritesSnapshot,
     getBrowserFavoritesSnapshot,
   )
+  const history = useSyncExternalStore(
+    subscribeBrowserHistory,
+    getBrowserHistorySnapshot,
+    getBrowserHistorySnapshot,
+  )
   const [error, setError] = useState('')
+  const visibleFavorites = includeMainPreviewFavorite({
+    favorites,
+    main: mainFavorite,
+    history,
+  }).favorites
   useEffect(() => {
     void loadBrowserFavorites()
+    void loadBrowserHistory()
   }, [])
   return (
     <div className='flex min-h-0 min-w-0 flex-1 flex-col items-center overflow-auto p-8'>
       <div className='flex w-full max-w-2xl flex-col gap-4'>
         <h2 className='text-sm font-medium text-muted-foreground'>Favorites</h2>
-        {favorites.length === 0 ? (
+        {visibleFavorites.length === 0 ? (
           <p className='text-sm text-muted-foreground'>
             Add a website to favorites to see it here.
           </p>
         ) : (
-          <ul className='grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4'>
-            {favorites.map((entry) => (
+          <ul className='grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-2'>
+            {visibleFavorites.map((entry) => (
               <li
                 key={entry.url}
                 className='flex min-w-0 items-center gap-1 rounded-lg border border-border bg-card p-1'
@@ -102,7 +140,7 @@ function NewTabFavorites(props: { previewId: string }) {
                 <Button
                   variant='ghost'
                   className='h-auto min-w-0 flex-1 justify-start gap-2 rounded-md px-2 py-2'
-                  title={entry.url}
+                  title={`${entry.title} — ${entry.url}`}
                   onClick={() => {
                     setError('')
                     void window.agentCenterDesktop
@@ -114,34 +152,28 @@ function NewTabFavorites(props: { previewId: string }) {
                       )
                   }}
                 >
-                  {safeFavicon(entry.favicon) ? (
-                    <img
-                      src={safeFavicon(entry.favicon)}
-                      alt=''
-                      className='size-4 shrink-0'
-                    />
-                  ) : (
-                    <GlobeIcon />
-                  )}
+                  <FavoriteFavicon url={entry.url} favicon={entry.favicon} />
                   <span className='truncate'>{entry.title}</span>
                 </Button>
-                <Button
-                  variant='ghost'
-                  size='icon-xs'
-                  aria-label={`Remove ${entry.title} from favorites`}
-                  title='Remove from favorites'
-                  onClick={() => {
-                    setError('')
-                    void setBrowserFavorite({ entry, favorite: false }).catch(
-                      (failure: unknown) =>
-                        setError(
-                          failure instanceof Error ? failure.message : String(failure),
-                        ),
-                    )
-                  }}
-                >
-                  <XIcon />
-                </Button>
+                {entry.url === mainFavorite?.url ? null : (
+                  <Button
+                    variant='ghost'
+                    size='icon-xs'
+                    aria-label={`Remove ${entry.title} from favorites`}
+                    title='Remove from favorites'
+                    onClick={() => {
+                      setError('')
+                      void setBrowserFavorite({ entry, favorite: false }).catch(
+                        (failure: unknown) =>
+                          setError(
+                            failure instanceof Error ? failure.message : String(failure),
+                          ),
+                      )
+                    }}
+                  >
+                    <XIcon />
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
@@ -203,6 +235,7 @@ function WebsiteTab(props: IDockviewPanelHeaderProps<WebsiteParams>) {
 
 function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   const workspaceId = useContext(WorkspaceIdentityContext)
+  const mainFavorite = useContext(MainPreviewFavoriteContext)
   const initialUrl = useRef(props.params.url)
   const runs = useSyncExternalStore(
     subscribeNpmScriptRuns,
@@ -419,7 +452,11 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   return (
     <div className='flex size-full min-h-0 flex-col'>
       {window.agentCenterDesktop ? (
-        <WebsiteToolbar previewId={previewId} initialUrl={props.params.url} />
+        <WebsiteToolbar
+          previewId={previewId}
+          initialUrl={props.params.url}
+          mainFavoriteUrl={mainFavorite?.url}
+        />
       ) : null}
       <div className='flex min-h-0 flex-1'>
         {window.agentCenterDesktop && props.params.url === 'about:blank' ? (
@@ -644,6 +681,8 @@ export function WorkspaceDock(props: {
   active?: boolean
   projectName: string
   projectUrl: string
+  mainProjectUrl: string
+  mainProjectName: string
   projectFavicon?: string
   /** The selected worktree's id, so the panel can control its dev server. */
   workspaceId?: string
@@ -1123,17 +1162,27 @@ export function WorkspaceDock(props: {
     <div className='flex min-h-0 flex-1 flex-col'>
       <div ref={dockElement} className='min-h-0 flex-1'>
         <WorkspaceIdentityContext.Provider value={props.workspaceId ?? 'main'}>
-          <AddWebsiteContext.Provider value={addWebsiteTab}>
-            <DockviewReact
-              className='size-full agent-center-subtabs'
-              theme={themeDark}
-              components={components}
-              tabComponents={tabComponents}
-              rightHeaderActionsComponent={AddWebsiteAction}
-              getTabContextMenuItems={(params) => tabMenuItems({ panel: params.panel })}
-              onReady={ready}
-            />
-          </AddWebsiteContext.Provider>
+          <MainPreviewFavoriteContext.Provider
+            value={
+              mainPreviewFavorite({
+                url: props.mainProjectUrl,
+                title: `${props.mainProjectName} · Main`,
+                favicon: props.projectFavicon,
+              }).favorite
+            }
+          >
+            <AddWebsiteContext.Provider value={addWebsiteTab}>
+              <DockviewReact
+                className='size-full agent-center-subtabs'
+                theme={themeDark}
+                components={components}
+                tabComponents={tabComponents}
+                rightHeaderActionsComponent={AddWebsiteAction}
+                getTabContextMenuItems={(params) => tabMenuItems({ panel: params.panel })}
+                onReady={ready}
+              />
+            </AddWebsiteContext.Provider>
+          </MainPreviewFavoriteContext.Provider>
         </WorkspaceIdentityContext.Provider>
       </div>
     </div>

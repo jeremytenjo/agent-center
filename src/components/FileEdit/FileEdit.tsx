@@ -11,6 +11,7 @@ import { FileBreadcrumbs } from './FileBreadcrumbs'
 import { fileEditLanguage } from './fileEditLanguage'
 import { fileEditTheme } from './fileEditTheme'
 import { inlineDiagnostics } from './inlineDiagnostics/inlineDiagnostics'
+import { definitionHover } from './definitionHover/definitionHover'
 import {
   computeInlineChangeHunks,
   computeInlineChanges,
@@ -118,6 +119,27 @@ export function FileEdit(props: {
               basicSetup,
               fileEditTheme,
               inlineChanges,
+              ...definitionHover({
+                resolve: async (lookup) => {
+                  if (!/\.[cm]?[jt]sx?$/i.test(props.path)) return false
+                  const workspaceId = getActiveWorkspaceId()
+                  const result = await apiPost<{
+                    definition: { path: string; line: number; column: number } | null
+                  }>({
+                    path: '/api/project/file-definition',
+                    body: {
+                      path: props.path,
+                      text: lookup.text,
+                      position: lookup.position,
+                    },
+                  })
+                  return (
+                    !cancelled &&
+                    getActiveWorkspaceId() === workspaceId &&
+                    Boolean(result.definition)
+                  )
+                },
+              }).extensions,
               EditorView.domEventHandlers({
                 mousedown(event, editor) {
                   if (event.button !== 0) return false

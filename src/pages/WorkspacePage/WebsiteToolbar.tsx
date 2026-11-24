@@ -70,7 +70,11 @@ function SiteFavicon(props: { favicon?: string }) {
   )
 }
 
-export function WebsiteToolbar(props: { previewId: string; initialUrl: string }) {
+export function WebsiteToolbar(props: {
+  previewId: string
+  initialUrl: string
+  mainFavoriteUrl?: string
+}) {
   const bridge = window.agentCenterDesktop
   const [state, setState] = useState<PreviewState>({
     id: props.previewId,
@@ -116,11 +120,12 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
     getBrowserFavoritesSnapshot,
     getBrowserFavoritesSnapshot,
   )
-  const favorite = favorites.some((entry) => entry.url === state.url)
+  const mainFavorite = state.url === props.mainFavoriteUrl
+  const favorite = mainFavorite || favorites.some((entry) => entry.url === state.url)
   const canFavorite = /^https?:\/\//i.test(state.url)
 
   const updateFavorite = (value: boolean): void => {
-    if (!canFavorite) return
+    if (!canFavorite || mainFavorite) return
     void setBrowserFavorite({
       entry: {
         url: state.url,
@@ -203,6 +208,21 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
       favicon: pageFavicon || undefined,
     })
   }, [state.url, pageTitle, pageFavicon])
+
+  useEffect(() => {
+    if (mainFavorite || (!pageTitle && !pageFavicon)) return
+    const existing = favorites.find((entry) => entry.url === state.url)
+    if (!existing) return
+    const hostname = new URL(existing.url).hostname
+    const currentTitle = pageTitle.trim().slice(0, 500)
+    const title = currentTitle && currentTitle !== hostname ? currentTitle : existing.title
+    const favicon = safeFavicon(pageFavicon) ?? existing.favicon
+    if (title === existing.title && favicon === existing.favicon) return
+    void setBrowserFavorite({
+      entry: { ...existing, title, favicon },
+      favorite: true,
+    }).catch(() => undefined)
+  }, [state.url, pageTitle, pageFavicon, favorites, mainFavorite])
 
   useEffect(() => {
     if (!bridge) return
@@ -665,10 +685,22 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
           type='button'
           variant='ghost'
           size='icon-sm'
-          aria-label={favorite ? 'Remove from favorites' : 'Add to favorites'}
-          title={favorite ? 'Remove from favorites' : 'Add to favorites'}
+          aria-label={
+            mainFavorite
+              ? 'Main preview is always a favorite'
+              : favorite
+                ? 'Remove from favorites'
+                : 'Add to favorites'
+          }
+          title={
+            mainFavorite
+              ? 'Main preview is always a favorite'
+              : favorite
+                ? 'Remove from favorites'
+                : 'Add to favorites'
+          }
           aria-pressed={favorite}
-          disabled={!canFavorite}
+          disabled={!canFavorite || mainFavorite}
           onClick={() => updateFavorite(!favorite)}
         >
           <StarIcon fill={favorite ? 'currentColor' : 'none'} />

@@ -15,6 +15,12 @@ export const fileEditTheme = [
       '.cm-scroller': { overflow: 'auto', fontFamily: 'var(--font-mono)' },
       '.cm-content': { caretColor: 'var(--foreground)' },
       '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--foreground)' },
+      '.cm-definition-link': {
+        color: 'var(--chart-1)',
+        textDecoration: 'underline',
+        textUnderlineOffset: '3px',
+        cursor: 'pointer',
+      },
       '.cm-gutters': {
         color: 'var(--muted-foreground)',
         backgroundColor: 'var(--background)',

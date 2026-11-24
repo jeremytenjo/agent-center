@@ -14,10 +14,17 @@ let snapshot: BrowserHistoryEntry[] = entries
 let loadPromise: Promise<void> | null = null
 
 export function safeFavicon(favicon?: string): string | undefined {
-  if (!favicon || favicon.length > 2000) return
+  if (!favicon || favicon.length > 262144) return
   try {
     const parsed = new URL(favicon)
-    if (['http:', 'https:', 'data:'].includes(parsed.protocol)) return favicon
+    if (['http:', 'https:'].includes(parsed.protocol) && favicon.length <= 2000)
+      return favicon
+    if (
+      parsed.protocol === 'data:' &&
+      (favicon.length <= 2000 ||
+        /^data:image\/(?:png|gif|jpeg|webp);base64,/i.test(favicon))
+    )
+      return favicon
   } catch {
     /* Ignore malformed favicons. */
   }

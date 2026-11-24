@@ -244,6 +244,8 @@ export function WorkspacePage(props: {
               <WorkspaceDock
                 active={active}
                 projectName={workspace.name}
+                mainProjectUrl={workspaces?.baseUrl || props.mainAppUrl}
+                mainProjectName={workspaces?.name ?? 'Project'}
                 projectUrl={
                   (workspace.main ? workspaces?.baseUrl : workspace.dev?.url) ||
                   props.mainAppUrl
