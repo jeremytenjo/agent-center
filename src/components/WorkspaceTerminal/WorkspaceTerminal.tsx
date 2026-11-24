@@ -19,8 +19,20 @@ export function WorkspaceTerminal(props: {
   const sessionId = `${props.sessionKey}@${workspaceId}`
   const [attempt, setAttempt] = useState(0)
   const [error, setError] = useState('')
+  const [measured, setMeasured] = useState(Boolean(props.command || props.script))
   useEffect(() => {
-    if (!element.current) return
+    if (!element.current || measured) return
+    const check = () => {
+      if (element.current && element.current.clientWidth > 0 && element.current.clientHeight > 0)
+        setMeasured(true)
+    }
+    const observer = new ResizeObserver(check)
+    observer.observe(element.current)
+    check()
+    return () => observer.disconnect()
+  }, [measured])
+  useEffect(() => {
+    if (!element.current || !measured) return
     let disposed = false
     setError('')
     const theme = () => {
@@ -222,6 +234,7 @@ export function WorkspaceTerminal(props: {
     }
   }, [
     attempt,
+    measured,
     props.command,
     props.exitAfterCommand,
     props.script,

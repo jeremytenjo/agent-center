@@ -341,6 +341,18 @@ export function WorkspacePage(props: {
     <div className='flex h-screen min-h-0 overflow-hidden bg-background text-foreground'>
       <DockableWorkspace
         storageKey='agent-center-workspace-sections-v1'
+        layoutVersion={2}
+        migrateLayout={(props) => {
+          const files = props.api.getPanel('files')
+          const agents = props.api.getPanel('agents')
+          const main = props.api.getPanel('main')
+          if (files && agents && main && files.api.group === agents.api.group)
+            files.api.moveTo({
+              group: main.api.group,
+              position: 'right',
+              skipSetActive: true,
+            })
+        }}
         className='min-h-0 min-w-0 flex-1'
         activePanel={featureRoute ? 'feature' : undefined}
         activePanelKey={featureRoute ? JSON.stringify(featureRoute) : undefined}
@@ -358,19 +370,6 @@ export function WorkspacePage(props: {
             initialWidth: 360,
           },
           {
-            id: 'files',
-            title: (
-              <span className='inline-flex items-center gap-2'>
-                <FolderIcon aria-hidden='true' className='size-4' />
-                Files
-              </span>
-            ),
-            label: 'Files',
-            content: <FilesPanel key={workspaceId} />,
-            defaultPosition: { referencePanel: 'agents', direction: 'within' },
-            inactive: true,
-          },
-          {
             id: 'main',
             title: (
               <span className='inline-flex items-center gap-1.5'>
@@ -382,6 +381,20 @@ export function WorkspacePage(props: {
             scrollable: false,
             content: main,
             defaultPosition: { referencePanel: 'agents', direction: 'right' },
+          },
+          {
+            id: 'files',
+            title: (
+              <span className='inline-flex items-center gap-2'>
+                <FolderIcon aria-hidden='true' className='size-4' />
+                Files
+              </span>
+            ),
+            label: 'Files',
+            content: <FilesPanel key={workspaceId} />,
+            defaultPosition: { referencePanel: 'main', direction: 'right' },
+            initialWidth: 300,
+            inactive: true,
           },
           ...(featurePanel ? [featurePanel] : []),
           {

@@ -40,6 +40,8 @@ export type DockableWorkspaceProps = {
   className?: string
   activePanel?: string
   activePanelKey?: string
+  layoutVersion?: number
+  migrateLayout?: (props: { api: DockviewApi }) => void
 }
 
 const PanelContext = createContext<Record<string, DockableWorkspacePanel>>({})
@@ -163,7 +165,7 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
     persistingRef.current = true
     try {
       removeEmptyGroups()
-      const layout = api.toJSON()
+      const layout = { ...api.toJSON(), layoutVersion: configRef.current.layoutVersion }
       const serialized = JSON.stringify(layout)
       if (serialized === lastSavedRef.current) return
       const result = saveDockableWorkspaceLayout({
@@ -217,6 +219,8 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
         }
         if (saved) {
           event.api.fromJSON(saved as unknown as Parameters<DockviewApi['fromJSON']>[0])
+          if (saved.layoutVersion !== configRef.current.layoutVersion)
+            configRef.current.migrateLayout?.({ api: event.api })
           restored = true
           lastSavedRef.current = ''
         }
