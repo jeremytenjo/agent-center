@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 
 import type { ProviderUsage } from '../../core/agents/providerUsage/providerUsage'
@@ -6,10 +7,16 @@ import type {
   AgentModelSummary,
 } from '../../schemas/agentModel.schema'
 import { apiGet } from '../../utils/api'
+import { agentCenterSettingsLink } from '../../lib/agentFeatureUrl'
 import { ProviderLogo } from '../ProviderLogo/ProviderLogo'
 import { formatProviderUsage, selectUsageProviders } from './utils/providerUsageDisplay'
 
 function ProviderStatus(props: { model: AgentModelSummary }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000)
+    return () => clearInterval(timer)
+  }, [])
   const supported =
     (props.model.provider === 'deepseek' && props.model.auth.type === 'api-key') ||
     (props.model.provider === 'openai' &&
@@ -27,7 +34,7 @@ function ProviderStatus(props: { model: AgentModelSummary }) {
     : error
       ? 'Usage unavailable'
       : data?.usage
-        ? formatProviderUsage({ usage: data.usage }).text
+        ? formatProviderUsage({ usage: data.usage, now }).text
         : isLoading
           ? 'Loading…'
           : 'Usage unavailable'
@@ -41,15 +48,23 @@ function ProviderStatus(props: { model: AgentModelSummary }) {
           )
           .join(' · ')
       : ''
+  const settings = agentCenterSettingsLink()
+  const description = `${props.model.providerName}: ${details}${resetDetails ? ` · ${resetDetails}` : ''}`
   return (
-    <span
-      className='inline-flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground tabular-nums'
-      title={`${props.model.providerName}: ${details}${resetDetails ? ` · ${resetDetails}` : ''}`}
-      aria-label={`${props.model.providerName}: ${details}${resetDetails ? ` · ${resetDetails}` : ''}`}
+    <a
+      href={settings.href}
+      target={settings.target}
+      rel={settings.target ? 'noreferrer' : undefined}
+      title={`${description} · Open provider settings`}
+      aria-label={`Open AI provider settings. ${description}`}
+      className='inline-flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground tabular-nums transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none [app-region:no-drag]'
     >
-      <ProviderLogo provider={props.model.provider} className='size-3.5 text-foreground' />
+      <ProviderLogo
+        provider={props.model.provider}
+        className='size-3.5 text-foreground'
+      />
       <span className='truncate'>{details}</span>
-    </span>
+    </a>
   )
 }
 
