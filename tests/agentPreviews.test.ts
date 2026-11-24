@@ -130,3 +130,33 @@ test('rejects environment files outside the canonical project', async () => {
     await rm(outside, { force: true })
   }
 })
+
+test('runs npmScript without extra arguments and provides the allocated port', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'agent-preview-npm-script-'))
+  await writeFile(
+    join(root, 'package.json'),
+    JSON.stringify({ scripts: { dev: 'node server.cjs' } }),
+  )
+  await writeFile(
+    join(root, 'agent-center.config.ts'),
+    `export default { preview: { npmScript: 'dev' } }`,
+  )
+  await writeFile(
+    join(root, 'server.cjs'),
+    `const http = require('node:http'); http.createServer((req, res) => res.end(JSON.stringify(process.argv.slice(2)))).listen(Number(process.env.PORT), '127.0.0.1');`,
+  )
+  const previews = createAgentPreviews()
+  try {
+    const started = await previews.start({ key: 'npm-script', root })
+    let status = await previews.status({ key: 'npm-script' })
+    for (let attempt = 0; attempt < 30 && status.state === 'starting'; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      status = await previews.status({ key: 'npm-script' })
+    }
+    assert.equal(status.state, 'running')
+    assert.deepEqual(await (await fetch(`http://127.0.0.1:${started.port}`)).json(), [])
+  } finally {
+    previews.close()
+    await rm(root, { recursive: true, force: true })
+  }
+})

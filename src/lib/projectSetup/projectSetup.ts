@@ -137,8 +137,11 @@ export function deriveProjectSetupIssues(props: {
       })
     }
   }
-  const configuredScript = props.config?.config.preview.npmScript ?? props.config?.config.preview.script
-  const hasDevScript = Boolean(props.scripts?.some((script) => script.name === (configuredScript ?? 'dev')))
+  const configuredScript =
+    props.config?.config.preview.npmScript ?? props.config?.config.preview.script
+  const hasDevScript = Boolean(
+    props.scripts?.some((script) => script.name === (configuredScript ?? 'dev')),
+  )
   const hasPreviewCommand = Boolean(props.config?.config.preview.command)
   if (props.config && props.scripts && !hasDevScript && !hasPreviewCommand) {
     issues.push({

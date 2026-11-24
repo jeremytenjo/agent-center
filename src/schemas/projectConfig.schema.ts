@@ -20,9 +20,14 @@ export const projectConfigSchema = z
       .refine((value) => (value.command === undefined) === (value.args === undefined), {
         message: 'Set preview.command and preview.args together.',
       })
-      .refine((value) => [value.npmScript, value.script, value.command].filter(Boolean).length <= 1, {
-        message: 'Set only one of preview.npmScript, preview.script, or preview.command.',
-      })
+      .refine(
+        (value) =>
+          [value.npmScript, value.script, value.command].filter(Boolean).length <= 1,
+        {
+          message:
+            'Set only one of preview.npmScript, preview.script, or preview.command.',
+        },
+      )
       .optional(),
     features: z
       .object({

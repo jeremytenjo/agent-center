@@ -206,3 +206,58 @@ test('refresh clears a cached empty discovery', async () => {
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test('ignores unrelated asset files when applying the discovery budget', async () => {
+  const root = await createRoot()
+  try {
+    await Promise.all(
+      Array.from({ length: 30 }, (_, index) =>
+        writeFile(join(root, `asset-${index}.jpg`), ''),
+      ),
+    )
+    await mkdir(join(root, 'integration'))
+    await writeFile(
+      join(root, 'integration', 'agent-center.config.ts'),
+      `export default { preview: { npmScript: 'dev' } }`,
+    )
+    const found = await findProjectConfigFiles({ root, maxEntries: 2 })
+    assert.deepEqual(found.diagnostics, [])
+    assert.deepEqual(
+      found.files.map((file) => file.relativePath),
+      ['integration/agent-center.config.ts'],
+    )
+    const config = await readProjectConfig({ root })
+    assert.equal(config.config.preview?.npmScript, 'dev')
+    assert.equal(
+      toProjectConfigView({
+        result: config,
+        featuresPath: 'features',
+        featuresExists: false,
+      }).config.preview.npmScript,
+      'dev',
+    )
+    await mkdir(join(root, 'another'))
+    const bounded = await findProjectConfigFiles({ root, maxEntries: 1 })
+    assert.match(bounded.diagnostics[0]?.message ?? '', /Stopped looking/)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('accepts npmScript and rejects conflicting preview command options', async () => {
+  const root = await createRoot()
+  try {
+    const path = join(root, 'agent-center.config.ts')
+    await writeFile(path, `export default { preview: { npmScript: 'dev' } }`)
+    assert.deepEqual((await readProjectConfig({ root, refresh: true })).diagnostics, [])
+    for (const extra of ["script: 'web'", "command: 'npm', args: ['run', 'dev']"]) {
+      await writeFile(path, `export default { preview: { npmScript: 'dev', ${extra} } }`)
+      assert.match(
+        (await readProjectConfig({ root, refresh: true })).diagnostics[0]?.message ?? '',
+        /Set only one/,
+      )
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

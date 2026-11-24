@@ -6,7 +6,14 @@ import type { ProjectConfigView } from '../src/schemas/projectConfig.schema'
 
 const base: ProjectConfigView = {
   config: {
-    preview: { command: null, args: null, script: null, npmScript: null, envFile: null, envKeys: [] },
+    preview: {
+      command: null,
+      args: null,
+      script: null,
+      npmScript: null,
+      envFile: null,
+      envKeys: [],
+    },
     features: { path: 'features', exists: false },
     workspaces: { agentWorktrees: null },
   },
@@ -63,4 +70,25 @@ test('reports config diagnostics and accepts a configured preview command', () =
     ['config'],
   )
   assert.match(issues[0]?.detail ?? '', /Unexpected token/)
+})
+
+test('accepts an explicitly configured npm script and reports a missing one', () => {
+  const config: ProjectConfigView = {
+    ...base,
+    source: 'config',
+    config: {
+      ...base.config,
+      preview: { ...base.config.preview, npmScript: 'start-web' },
+    },
+  }
+  assert.deepEqual(
+    deriveProjectSetupIssues({ config, isRepo: true, scripts: [{ name: 'start-web' }] }),
+    [],
+  )
+  assert.deepEqual(
+    deriveProjectSetupIssues({ config, isRepo: true, scripts: [{ name: 'dev' }] }).map(
+      (issue) => issue.id,
+    ),
+    ['dev'],
+  )
 })
