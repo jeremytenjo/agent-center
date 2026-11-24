@@ -11,6 +11,7 @@ import {
 import { GlobeIcon } from 'lucide-react'
 
 import type { GitRemoteHost, GitRemoteLink } from '../../lib/gitRemote/gitRemote'
+import { openWorkspaceBrowser } from '../../lib/workspaceBrowser/workspaceBrowser'
 import { Button } from '../ui/button'
 
 const hostIcons: Partial<Record<GitRemoteHost, SimpleIcon>> = {
@@ -60,6 +61,18 @@ export function RemoteRepositoryLink(props: { link: GitRemoteLink }) {
         rel='noopener noreferrer'
         aria-label={label}
         title={label}
+        onClick={(event) => {
+          if (
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey
+          )
+            return
+          if (openWorkspaceBrowser({ url: props.link.branchUrl }).handled)
+            event.preventDefault()
+        }}
       >
         <GitHostIcon host={props.link.host} />
       </a>

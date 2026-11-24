@@ -11,6 +11,7 @@ import {
   parseProcessList,
 } from './foregroundProcess/foregroundProcess'
 import { readPreviewEnvironment } from './previewEnvironment/previewEnvironment'
+import { createEditorHelper } from '../inspector/createEditorHelper/createEditorHelper'
 import {
   closeScreen,
   openScreen,
@@ -36,6 +37,7 @@ export function terminalPlugin(props: {
   resolveWorkspaceRoot?: (id: string | null) => Promise<string>
   lifecycle?: { stopWorkspace?: (root: string) => void }
 }): Plugin {
+  const editorHelper = createEditorHelper()
   const attach = (server: HttpServer) => {
     const sessions = new Map<
       string,
@@ -116,6 +118,7 @@ export function terminalPlugin(props: {
         socket.destroy()
         return
       }
+      let agentCenterUrl = ''
       try {
         const origin = new URL(request.headers.origin ?? '')
         if (
@@ -123,6 +126,7 @@ export function terminalPlugin(props: {
           !['127.0.0.1', 'localhost', '[::1]'].includes(origin.hostname)
         )
           throw new Error('Invalid origin')
+        agentCenterUrl = origin.origin
       } catch {
         socket.destroy()
         return
@@ -160,6 +164,7 @@ export function terminalPlugin(props: {
           rows,
           cwd,
           url.searchParams.get('preview') === '1',
+          agentCenterUrl,
         ),
       )
     }
@@ -177,6 +182,7 @@ export function terminalPlugin(props: {
         rows: number,
         cwd: string,
         preview: boolean,
+        agentCenterUrl: string,
       ) => {
         let session = sessions.get(id)
         let reattached = Boolean(session)
@@ -190,6 +196,11 @@ export function terminalPlugin(props: {
             if (session) reattached = true
           }
           if (!session) {
+            env = {
+              ...env,
+              CODE_EDITOR: editorHelper.path,
+              AGENT_CENTER_INSPECTOR_URL: agentCenterUrl,
+            }
             prepareHelper()
             const pty: typeof import('node-pty') = require('node-pty')
             const shell =

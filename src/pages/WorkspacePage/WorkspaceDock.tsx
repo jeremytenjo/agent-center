@@ -38,6 +38,7 @@ import {
 import { requestPreviewTerminalRun } from '../../lib/previewTerminalRun'
 import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
 import { getPersistablePreviewUrl, readWorkspaceLayout } from './utils/workspaceLayout'
+import { pendingWorkspaceBrowserUrlKey } from '../../lib/workspaceBrowser/workspaceBrowser'
 import { WebsiteToolbar } from './WebsiteToolbar'
 import {
   getBrowserFavoritesSnapshot,
@@ -659,7 +660,7 @@ function FileTab(props: IDockviewPanelHeaderProps<FileParams>) {
 }
 const components = { website: WebsitePanel, file: FilePanel }
 const tabComponents = { websiteTab: WebsiteTab, fileTab: FileTab }
-const AddWebsiteContext = createContext<(groupId?: string) => void>(() => {})
+const AddWebsiteContext = createContext<(props: { groupId?: string }) => void>(() => {})
 
 function AddWebsiteAction(props: IDockviewHeaderActionsProps) {
   const open = useContext(AddWebsiteContext)
@@ -670,7 +671,7 @@ function AddWebsiteAction(props: IDockviewHeaderActionsProps) {
       className='mr-1.5'
       aria-label='Add website tab'
       title='Add website tab'
-      onClick={() => open(props.group.id)}
+      onClick={() => open({ groupId: props.group.id })}
     >
       <PlusIcon />
     </Button>
@@ -922,7 +923,26 @@ export function WorkspaceDock(props: {
       )
     }
     const addWebsite = () => {
-      if (active.current) addWebsiteTab()
+      if (active.current) addWebsiteTab({})
+    }
+    const openBrowserUrl = (event: Event) => {
+      if (!active.current || !dock.current || !layoutReady.current) return
+      const detail = (event as CustomEvent<{ url?: unknown }>).detail
+      if (!detail || typeof detail.url !== 'string') return
+      let url: URL
+      try {
+        url = new URL(detail.url)
+      } catch {
+        return
+      }
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') return
+      event.preventDefault()
+      addWebsiteTab({
+        url: url.href,
+        title: url.hostname,
+        groupId: dock.current?.getPanel('project')?.api.group.id,
+      })
+      window.dispatchEvent(new CustomEvent('workspace-show-panel', { detail: 'main' }))
     }
     const handleOpenFile = (event: Event) => {
       if (!active.current) return
@@ -963,6 +983,7 @@ export function WorkspaceDock(props: {
     }
     window.addEventListener('workspace-refresh-focused-preview', refresh)
     window.addEventListener('workspace-add-website', addWebsite)
+    window.addEventListener('workspace-open-browser-url', openBrowserUrl)
     window.addEventListener('workspace-open-file', handleOpenFile)
     window.addEventListener('workspace-close-active-website-tab', closeActiveTab)
     window.addEventListener('workspace-reopen-closed-tab', reopenClosedTab)
@@ -970,6 +991,7 @@ export function WorkspaceDock(props: {
     return () => {
       window.removeEventListener('workspace-refresh-focused-preview', refresh)
       window.removeEventListener('workspace-add-website', addWebsite)
+      window.removeEventListener('workspace-open-browser-url', openBrowserUrl)
       window.removeEventListener('workspace-open-file', handleOpenFile)
       window.removeEventListener('workspace-close-active-website-tab', closeActiveTab)
       window.removeEventListener('workspace-reopen-closed-tab', reopenClosedTab)
@@ -977,18 +999,23 @@ export function WorkspaceDock(props: {
     }
   }, [])
 
-  const addWebsiteTab = (groupId?: string): void => {
+  const addWebsiteTab = (props: {
+    groupId?: string
+    url?: string
+    title?: string
+  }): void => {
     if (!dock.current || !layoutReady.current) return
     const panel = dock.current.addPanel({
       id: crypto.randomUUID(),
       component: 'website',
       tabComponent: 'websiteTab',
-      title: 'New tab',
-      params: { url: 'about:blank' },
-      ...(groupId
-        ? { position: { referenceGroup: groupId, direction: 'within' as const } }
+      title: props.title ?? 'New tab',
+      params: { url: props.url ?? 'about:blank' },
+      ...(props.groupId
+        ? { position: { referenceGroup: props.groupId, direction: 'within' as const } }
         : {}),
     })
+    if (props.url) return
     const focusAddress = (attempt = 0): void => {
       const input = panel.view.content.element.querySelector<HTMLInputElement>(
         'input[aria-label="Content tab address"]',
@@ -1051,6 +1078,33 @@ export function WorkspaceDock(props: {
         disabled: props.panel.id === 'project' || pinned,
       },
     ]
+  }
+
+  const openPendingBrowserUrl = (): void => {
+    let pending: string | null = null
+    try {
+      pending = window.sessionStorage.getItem(pendingWorkspaceBrowserUrlKey)
+    } catch {
+      return
+    }
+    if (!pending) return
+    try {
+      window.sessionStorage.removeItem(pendingWorkspaceBrowserUrlKey)
+    } catch {
+      return
+    }
+    let url: URL
+    try {
+      url = new URL(pending)
+    } catch {
+      return
+    }
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return
+    addWebsiteTab({
+      url: url.href,
+      title: url.hostname,
+      groupId: dock.current?.getPanel('project')?.api.group.id,
+    })
   }
 
   const restore = (event: DockviewReadyEvent): void => {
@@ -1145,6 +1199,7 @@ export function WorkspaceDock(props: {
           save()
         })
         layoutReady.current = true
+        openPendingBrowserUrl()
         openRequestedFile()
         save()
       } catch {

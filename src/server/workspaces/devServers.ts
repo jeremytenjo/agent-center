@@ -16,6 +16,7 @@ import { join, resolve, sep } from 'node:path'
 
 import { ERROR_CODES, FeatureManagerError } from '../../core/errors/FeatureManagerError'
 import { linkWorkspaceDependencies } from '../../core/repositories/workspaceDependencies/workspaceDependencies'
+import { createEditorHelper } from '../inspector/createEditorHelper/createEditorHelper'
 
 export type DevServerStatus = 'starting' | 'running' | 'stopped' | 'error'
 export type DevServerView = {
@@ -87,6 +88,7 @@ run(process.env.AC_DEV_PORT_ARG === '1');
 `
 
 export function createDevServers(props: { root: string; basePort: number }) {
+  const editorHelper = createEditorHelper()
   const servers = new Map<string, DevServer>()
   const pending = new Map<string, Promise<DevServerView>>()
   let allocation: Promise<void> = Promise.resolve()
@@ -271,6 +273,7 @@ export function createDevServers(props: { root: string; basePort: number }) {
     workspaceId: string
     root: string
     name: string
+    agentCenterUrl?: string
   }): Promise<DevServerView> => {
     const existing = servers.get(input.workspaceId)
     if (existing && ['starting', 'running'].includes(view(existing).status))
@@ -346,6 +349,12 @@ export function createDevServers(props: { root: string; basePort: number }) {
             PORT: String(port),
             BROWSER: 'none',
             AC_DEV_PORT_ARG: namesItsOwnPort(script) ? '0' : '1',
+            ...(input.agentCenterUrl
+              ? {
+                  CODE_EDITOR: editorHelper.path,
+                  AGENT_CENTER_INSPECTOR_URL: input.agentCenterUrl,
+                }
+              : {}),
           },
           detached: true,
           stdio: ['ignore', fd, fd],

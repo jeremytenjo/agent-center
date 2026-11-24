@@ -17,6 +17,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { buildTrayMenu } from './tray/tray'
+import { readInspectorRequest } from './inspectorRequest/inspectorRequest'
 import {
   flushWebSession,
   persistExistingSessionCookies,
@@ -51,6 +52,26 @@ let sessionFlushStarted = false
 const views = new Map<string, WebContentsView>()
 let projectTransition: WebContentsView | undefined
 let projectTransitionTimer: ReturnType<typeof setTimeout> | undefined
+/**
+ * Code Inspector asks its dev server to launch the editor with a request shaped
+ * like `/?file=<absolute path>&line=<n>&column=<n>`. Intercept that request from
+ * preview views so inspected files open in Agent Center even when the preview's
+ * dev server was started outside the app.
+ */
+async function openInspectedFile(props: {
+  file: string
+  line?: number
+  column?: number
+}): Promise<void> {
+  if (!serverUrl) return
+  await fetch(`${serverUrl}/api/inspector/open`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(props),
+    signal: AbortSignal.timeout(3000),
+  }).catch(() => undefined)
+}
+
 function clearProjectTransition() {
   if (projectTransitionTimer) clearTimeout(projectTransitionTimer)
   projectTransitionTimer = undefined
@@ -615,6 +636,32 @@ if (hasSingleInstanceLock)
     const webSession = session.defaultSession
     watchSessionCookies({ session: webSession })
     await persistExistingSessionCookies({ session: webSession }).catch(() => undefined)
+    webSession.webRequest.onBeforeRequest(
+      {
+        urls: ['http://127.0.0.1:*/*', 'http://localhost:*/*'],
+        types: ['xhr', 'image'],
+      },
+      (details, callback) => {
+        if (details.resourceType !== 'xhr' && details.resourceType !== 'image') {
+          callback({ cancel: false })
+          return
+        }
+        const previewView = [...views.values()].some(
+          (view) => view.webContents.id === details.webContentsId,
+        )
+        if (!previewView) {
+          callback({ cancel: false })
+          return
+        }
+        const request = readInspectorRequest({ url: details.url }).request
+        if (!request) {
+          callback({ cancel: false })
+          return
+        }
+        callback({ cancel: true })
+        void openInspectedFile(request)
+      },
+    )
     if (process.platform === 'darwin')
       app.dock?.setIcon(path.join(home, 'public', 'agent-center-logo.png'))
     window = new BrowserWindow({

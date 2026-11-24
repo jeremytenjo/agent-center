@@ -3366,6 +3366,10 @@ export function agentCenterApiPlugin(props: {
             return
           }
           if (input.action === 'restart') await devServers.stop(workspace.id)
+          const host = request.headers.host ?? ''
+          const agentCenterUrl = /^(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(host)
+            ? `http://${host}`
+            : undefined
           sendJson({
             response,
             status: 200,
@@ -3374,6 +3378,7 @@ export function agentCenterApiPlugin(props: {
                 workspaceId: workspace.id,
                 root: workspace.path,
                 name: workspace.name,
+                ...(agentCenterUrl ? { agentCenterUrl } : {}),
               }),
             },
           })
