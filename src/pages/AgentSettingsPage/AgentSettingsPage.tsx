@@ -6,6 +6,7 @@ import { AgentModelsPage } from '../AgentModelsPage/AgentModelsPage'
 import { KeyboardShortcutsSettings } from './KeyboardShortcutsSettings'
 import { ProjectConfigSettings } from './ProjectConfigSettings/ProjectConfigSettings'
 import { ProjectLogoSettings } from './ProjectLogoSettings/ProjectLogoSettings'
+import { ProjectSetupBanner } from '../../components/ProjectSetup/ProjectSetupBanner'
 
 export type AgentSettingsTab = 'ai-providers' | 'defaults' | 'shortcuts'
 
@@ -42,6 +43,7 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
           used by this project.
         </p>
       </div>
+      <ProjectSetupBanner />
 
       <Tabs
         value={props.tab}

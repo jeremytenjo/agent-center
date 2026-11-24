@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+import { deriveProjectSetupIssues } from '../src/lib/projectSetup/projectSetup'
+import type { ProjectConfigView } from '../src/schemas/projectConfig.schema'
+
+const base: ProjectConfigView = {
+  config: {
+    preview: { command: null, args: null, script: null, envFile: null, envKeys: [] },
+    features: { path: 'features', exists: false },
+    workspaces: { agentWorktrees: null },
+  },
+  source: 'default',
+  file: null,
+  diagnostics: [],
+  warnings: [],
+}
+
+test('reports every setup issue for an unconfigured project', () => {
+  const issues = deriveProjectSetupIssues({
+    config: base,
+    isRepo: false,
+    scripts: [],
+  })
+  assert.deepEqual(
+    issues.map((issue) => issue.id),
+    ['git', 'config', 'features', 'dev'],
+  )
+})
+
+test('reports nothing for a configured project', () => {
+  const issues = deriveProjectSetupIssues({
+    config: {
+      ...base,
+      source: 'config',
+      config: { ...base.config, features: { path: 'features', exists: true } },
+    },
+    isRepo: true,
+    scripts: [{ name: 'dev' }],
+  })
+  assert.deepEqual(issues, [])
+})
+
+test('reports config diagnostics and accepts a configured preview command', () => {
+  const issues = deriveProjectSetupIssues({
+    config: {
+      ...base,
+      source: 'config',
+      diagnostics: [
+        { code: 'FM105', message: 'Unexpected token', file: 'agent-center.config.ts' },
+      ],
+      config: {
+        ...base.config,
+        features: { path: 'features', exists: true },
+        preview: { ...base.config.preview, command: 'npm run preview' },
+      },
+    },
+    isRepo: true,
+    scripts: [],
+  })
+  assert.deepEqual(
+    issues.map((issue) => issue.id),
+    ['config'],
+  )
+  assert.match(issues[0]?.detail ?? '', /Unexpected token/)
+})

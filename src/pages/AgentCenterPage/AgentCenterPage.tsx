@@ -38,6 +38,7 @@ import {
   PlusIcon,
   SearchIcon,
   SettingsIcon,
+  WrenchIcon,
 } from 'lucide-react'
 import { Button } from '../../components/ui/button'
 import { PinStateIcon } from '../../components/ui/PinStateIcon'
@@ -86,6 +87,8 @@ import {
 } from '../../components/AgentComposer/AgentComposer'
 import { AgentConversationPane } from '../../components/AgentConversationPane/AgentConversationPane'
 import { AgentTypePicker } from '../../components/AgentTypePicker/AgentTypePicker'
+import { useProjectSetup } from '../../hooks/useProjectSetup/useProjectSetup'
+import { startProjectSetupChat } from '../../lib/projectSetup/projectSetup'
 import {
   NotificationPopover,
   type NotificationItem,
@@ -1109,6 +1112,27 @@ export function AgentSidebar(props: {
       .then(() => load())
       .catch(() => undefined)
   }
+  const setup = useProjectSetup()
+  const [startingSetup, setStartingSetup] = useState(false)
+  const startSetup = async (): Promise<void> => {
+    if (startingSetup) return
+    setStartingSetup(true)
+    setActionError(null)
+    try {
+      const result = await startProjectSetupChat({
+        ...(props.workspace?.projectName
+          ? { projectName: props.workspace.projectName }
+          : {}),
+        issues: setup.issues,
+      })
+      openConversation(result.conversationId)
+      void load()
+    } catch (failure) {
+      setActionError(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setStartingSetup(false)
+    }
+  }
   const openConversation = (conversationId: string): void => {
     setActionError(null)
     setSearch('')
@@ -2114,6 +2138,34 @@ export function AgentSidebar(props: {
             <p role='alert' className='text-xs text-destructive'>
               {actionError}
             </p>
+          ) : null}
+          {setup.needsSetup ? (
+            <div className='rounded-xl border border-warning/30 bg-warning/10 p-3'>
+              <div className='flex items-start gap-2'>
+                <WrenchIcon
+                  aria-hidden='true'
+                  className='mt-0.5 size-3.5 shrink-0 text-warning'
+                />
+                <div className='min-w-0 flex-1'>
+                  <p className='text-xs font-medium'>Set up this project</p>
+                  <p className='mt-0.5 text-[11px] text-muted-foreground'>
+                    {setup.issues.length === 1
+                      ? setup.issues[0]?.title
+                      : `${setup.issues.length} setup issues found`}
+                  </p>
+                </div>
+              </div>
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                className='mt-2 w-full'
+                disabled={startingSetup}
+                onClick={() => void startSetup()}
+              >
+                {startingSetup ? 'Starting…' : 'Chat with setup agent'}
+              </Button>
+            </div>
           ) : null}
           {search && conversationEntries.length > 0 ? (
             <button
