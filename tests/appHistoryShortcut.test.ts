@@ -1,70 +1,70 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { blocksAppHistoryShortcut } from '../desktop/appHistoryGuard/appHistoryGuard'
+import { readAppHistoryShortcut } from '../desktop/appHistoryShortcut/appHistoryShortcut'
 
-test('blocks Cmd+Left and Cmd+Right outside text fields', () => {
-  assert.equal(
-    blocksAppHistoryShortcut({
+test('maps Cmd+Left and Cmd+Right to app history outside text fields', () => {
+  assert.deepEqual(
+    readAppHistoryShortcut({
       key: 'ArrowLeft',
       meta: true,
       shift: false,
       alt: false,
       editableFocus: false,
     }),
-    true,
+    { action: 'back' },
   )
-  assert.equal(
-    blocksAppHistoryShortcut({
+  assert.deepEqual(
+    readAppHistoryShortcut({
       key: 'ArrowRight',
       meta: true,
       shift: false,
       alt: false,
       editableFocus: false,
     }),
-    true,
+    { action: 'forward' },
   )
 })
 
 test('leaves editing keys and other combinations alone', () => {
-  assert.equal(
-    blocksAppHistoryShortcut({
+  assert.deepEqual(
+    readAppHistoryShortcut({
       key: 'ArrowLeft',
       meta: true,
       shift: false,
       alt: false,
       editableFocus: true,
     }),
-    false,
+    { action: null },
   )
-  assert.equal(
-    blocksAppHistoryShortcut({
+  assert.deepEqual(
+    readAppHistoryShortcut({
       key: 'ArrowLeft',
       meta: false,
       shift: false,
       alt: false,
       editableFocus: false,
     }),
-    false,
+    { action: null },
   )
-  assert.equal(
-    blocksAppHistoryShortcut({
+  assert.deepEqual(
+    readAppHistoryShortcut({
       key: 'ArrowRight',
       meta: true,
       shift: true,
       alt: false,
       editableFocus: false,
     }),
-    false,
+    { action: null },
   )
-  assert.equal(
-    blocksAppHistoryShortcut({
+  assert.deepEqual(
+    readAppHistoryShortcut({
       key: 'a',
       meta: true,
       shift: false,
       alt: false,
       editableFocus: false,
     }),
-    false,
+    { action: null },
   )
 })

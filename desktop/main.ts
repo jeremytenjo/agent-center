@@ -19,7 +19,7 @@ import { createHash } from 'node:crypto'
 import { buildTrayMenu } from './tray/tray'
 import { readInspectorRequest } from './inspectorRequest/inspectorRequest'
 import { readPreviewHistoryShortcut } from './previewHistoryShortcut/previewHistoryShortcut'
-import { blocksAppHistoryShortcut } from './appHistoryGuard/appHistoryGuard'
+import { readAppHistoryShortcut } from './appHistoryShortcut/appHistoryShortcut'
 import {
   flushWebSession,
   persistExistingSessionCookies,
@@ -738,16 +738,20 @@ if (hasSingleInstanceLock)
       if (event.sender === window.webContents) appEditableFocus = editable === true
     })
     window.webContents.on('before-input-event', (event, input) => {
-      if (
-        blocksAppHistoryShortcut({
-          key: input.key,
-          meta: input.meta,
-          shift: input.shift,
-          alt: input.alt,
-          editableFocus: appEditableFocus,
-        })
-      )
-        event.preventDefault()
+      const action = readAppHistoryShortcut({
+        key: input.key,
+        meta: input.meta,
+        shift: input.shift,
+        alt: input.alt,
+        editableFocus: appEditableFocus,
+      }).action
+      if (!action) return
+      const history = window.webContents.navigationHistory
+      const canNavigate = action === 'back' ? history.canGoBack() : history.canGoForward()
+      if (!canNavigate) return
+      event.preventDefault()
+      if (action === 'back') history.goBack()
+      else history.goForward()
     })
     const trayIcon = nativeImage
       .createFromPath(path.join(home, 'public', 'agent-center-logo.png'))
