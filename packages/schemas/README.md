@@ -12,7 +12,22 @@ export default defineAgentCenterConfig({
 
 `defineAgentCenterConfig` is an identity helper. Agent Center statically parses the
 object literal and never executes the config, so the helper only provides types
-and editor completions inside the project.
+and editor completions inside the project. Feature definitions use the same
+module and pattern:
+
+```ts
+import { defineFeature } from '@feature-manager/schemas/define'
+
+export default defineFeature({ ... })
+```
+
+The module exports `defineAgentCenterConfig`, `defineFeature`, `defineTask`,
+`defineRubric`, `defineEvaluation`, `defineProductionEvaluation`, and
+`defineDecision`.
+
+`define.d.ts` is generated from the Zod schemas in `src/schemas/` by
+`npm run contracts:generate` in the Agent Center repository. Do not edit it by
+hand.
 
 ## How projects get it
 

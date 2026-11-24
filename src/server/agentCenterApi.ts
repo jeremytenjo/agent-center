@@ -718,6 +718,9 @@ export function agentCenterApiPlugin(props: {
   /** `packages/schemas` in the Agent Center installation projects import types from. */
   schemasPackageDirectory?: string
 }): Plugin {
+  const schemasPackageDirectory =
+    props.schemasPackageDirectory ??
+    join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'packages', 'schemas')
   const previews = createAgentPreviews()
   const workspaces = props.workspaces ?? createWorkspaceRoots({ root: props.root })
   const devServers = createDevServers({
@@ -3226,6 +3229,12 @@ export function agentCenterApiPlugin(props: {
               else throw error
             }
           }
+          await ensureProjectSchemaPackage({
+            root,
+            configFile: result.file ? resolve(root, result.file) : null,
+            featuresDirectory: featuresExists ? join(root, featuresPath) : null,
+            sourceDirectory: schemasPackageDirectory,
+          }).catch(() => null)
           sendJson({
             response,
             status: 200,
@@ -4777,15 +4786,8 @@ export function agentCenterApiPlugin(props: {
       await ensureProjectSchemaPackage({
         root: props.root,
         configFile: configPath ?? null,
-        sourceDirectory:
-          props.schemasPackageDirectory ??
-          join(
-            dirname(fileURLToPath(import.meta.url)),
-            '..',
-            '..',
-            'packages',
-            'schemas',
-          ),
+        featuresDirectory: resolved?.featuresRoot ?? null,
+        sourceDirectory: schemasPackageDirectory,
       }).catch(() => null)
       if (featuresRoot) server.watcher.add(featuresRoot)
       if (configPath) server.watcher.add(configPath)

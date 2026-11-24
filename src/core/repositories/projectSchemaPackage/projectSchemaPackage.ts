@@ -98,6 +98,7 @@ async function readStamp(props: { file: string }): Promise<{
 export async function ensureProjectSchemaPackage(props: {
   root: string
   configFile: string | null
+  featuresDirectory?: string | null
   sourceDirectory: string
 }): Promise<ProjectSchemaPackageResult> {
   const target = join(props.root, 'node_modules', PACKAGE_NAME)
@@ -107,13 +108,14 @@ export async function ensureProjectSchemaPackage(props: {
     }
 
   const configSource = await readFile(props.configFile, 'utf8').catch(() => null)
-  if (
-    configSource === null ||
-    !(
-      configSource.includes(`'${MODULE_SPECIFIER}'`) ||
-      configSource.includes(`"${MODULE_SPECIFIER}"`)
-    )
-  )
+  const referenced =
+    configSource !== null &&
+    (configSource.includes(`'${MODULE_SPECIFIER}'`) ||
+      configSource.includes(`"${MODULE_SPECIFIER}"`))
+  const featuresDirectory = props.featuresDirectory
+    ? await stat(props.featuresDirectory).catch(() => null)
+    : null
+  if (!referenced && !featuresDirectory?.isDirectory())
     return {
       schemaPackage: { status: 'skipped', reason: 'not-referenced', target },
     }

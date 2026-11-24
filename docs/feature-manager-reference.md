@@ -76,6 +76,8 @@ Projects configure Agent Center with one declarative `agent-center.config.ts`, f
 
 ## TypeScript definition system
 
+Agent Center ships `@feature-manager/schemas/define`. When a project's config or feature definition imports it, Agent Center installs a stamped, types-only copy so editors and `tsc` resolve the helpers; the definitions are still parsed statically and never executed. `npm run contracts:generate` in the Agent Center repository regenerates the public types from the Zod schemas.
+
 ```ts
 import { defineFeature, defineTask } from '@feature-manager/schemas/define'
 

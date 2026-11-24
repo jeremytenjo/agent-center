@@ -1,43 +1,16 @@
-import type { DecisionInput } from './decision.schema'
-import type { FeatureDefinitionInput } from './feature.schema'
-import type {
-  EvaluationDefinitionInput,
-  ProductionEvaluationDefinitionInput,
-  RubricInput,
-} from './evaluation.schema'
-import type { TaskDefinitionInput } from './task.schema'
-
-export { defineAgentCenterConfig } from '../../packages/schemas/define.js'
-
 /**
- * Identity helpers. They give feature definitions full TypeScript inference and
- * editor support without executing anything. Feature Manager statically parses
- * the object literal passed to them, then validates the result with Zod.
+ * Identity helpers. They give authored configs and feature definitions full
+ * TypeScript inference and editor support without executing anything.
+ *
+ * The declarations and functions are owned by `packages/schemas`, which Agent
+ * Center also installs into managed projects. Do not reimplement them here.
  */
-export function defineFeature(props: FeatureDefinitionInput): FeatureDefinitionInput {
-  return props
-}
-
-export function defineTask(props: TaskDefinitionInput): TaskDefinitionInput {
-  return props
-}
-
-export function defineRubric(props: RubricInput): RubricInput {
-  return props
-}
-
-export function defineEvaluation(
-  props: EvaluationDefinitionInput,
-): EvaluationDefinitionInput {
-  return props
-}
-
-export function defineProductionEvaluation(
-  props: ProductionEvaluationDefinitionInput,
-): ProductionEvaluationDefinitionInput {
-  return props
-}
-
-export function defineDecision(props: DecisionInput): DecisionInput {
-  return props
-}
+export {
+  defineAgentCenterConfig,
+  defineDecision,
+  defineEvaluation,
+  defineFeature,
+  defineProductionEvaluation,
+  defineRubric,
+  defineTask,
+} from '../../packages/schemas/define.js'

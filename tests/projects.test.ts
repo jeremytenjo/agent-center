@@ -80,7 +80,16 @@ test('creates, registers and reloads a project without overwriting an existing f
     assert.match(readFileSync(join(directory, 'README.md'), 'utf8'), /new-project/)
     assert.match(
       readFileSync(join(directory, 'agent-center.config.ts'), 'utf8'),
+      /defineAgentCenterConfig/,
+    )
+    assert.match(
+      readFileSync(join(directory, 'agent-center.config.ts'), 'utf8'),
       /features: \{ path: 'features' \}/,
+    )
+    assert.match(readFileSync(join(directory, '.gitignore'), 'utf8'), /node_modules\//)
+    assert.match(
+      readFileSync(join(directory, '.gitignore'), 'utf8'),
+      /\.feature-manager\//,
     )
     assert.equal(readProjects({ file, legacyFile }).projects[0]?.available, true)
     registerProject({ file, legacyFile, directory })

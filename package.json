@@ -13,6 +13,7 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5174",
     "typecheck": "tsc --noEmit",
+    "contracts:generate": "tsx scripts/contracts/generateContracts.ts",
     "test": "node --import tsx --test tests/*.test.ts",
     "test:watch": "node --import tsx --test --watch tests/*.test.ts",
     "fm": "tsx src/cli/fm.ts",

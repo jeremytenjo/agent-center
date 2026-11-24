@@ -155,3 +155,21 @@ test('skips projects that do not reference the helper', async () => {
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test('installs for projects that already have feature definitions', async () => {
+  const root = await createRoot()
+  try {
+    const configFile = join(root, 'agent-center.config.ts')
+    await writeFile(configFile, `export default { features: { path: 'features' } }\n`)
+    await mkdir(join(root, 'features'), { recursive: true })
+    const result = await ensureProjectSchemaPackage({
+      root,
+      configFile,
+      featuresDirectory: join(root, 'features'),
+      sourceDirectory: schemasDirectory,
+    })
+    assert.equal(result.schemaPackage.status, 'installed')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

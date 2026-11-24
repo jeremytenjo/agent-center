@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -100,6 +100,38 @@ test('reports multiple config files instead of choosing one', async () => {
         }
         assert.equal(body.source, 'default')
         assert.match(body.diagnostics[0]!.message, /more than one/)
+      },
+    })
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('installs the authoring contract when the config imports it', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'agent-center-config-api-contract-'))
+  try {
+    await writeFile(
+      join(root, 'agent-center.config.ts'),
+      `import { defineAgentCenterConfig } from '@feature-manager/schemas/define'\n\nexport default defineAgentCenterConfig({ preview: { npmScript: 'dev' } })\n`,
+    )
+    await withServer({
+      root,
+      run: async (base) => {
+        const response = await fetch(`${base}/api/project/config?refresh=1`)
+        assert.equal(response.status, 200)
+        const body = (await response.json()) as {
+          source: string
+          diagnostics: unknown[]
+        }
+        assert.equal(body.source, 'config')
+        assert.deepEqual(body.diagnostics, [])
+        const manifest = JSON.parse(
+          await readFile(
+            join(root, 'node_modules', '@feature-manager', 'schemas', 'package.json'),
+            'utf8',
+          ),
+        ) as { name: string }
+        assert.equal(manifest.name, '@feature-manager/schemas')
       },
     })
   } finally {

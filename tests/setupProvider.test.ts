@@ -85,6 +85,9 @@ test('turns each missing setup item into one assistant message', () => {
   assert.match(result.messages[1]!, /Should agents use separate worktrees\?/)
   assert.doesNotMatch(result.messages[1]!, /features/i)
   assert.match(result.messages[1]!, /I’ll create the config/)
+  assert.match(result.messages[1]!, /defineAgentCenterConfig/)
+  assert.match(result.messages[1]!, /PORT/)
+  assert.match(result.messages[1]!, /@feature-manager\/schemas\/define/)
 })
 
 test('does not ask config questions when only other setup work remains', () => {

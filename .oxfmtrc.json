@@ -11,5 +11,11 @@
   "arrowParens": "always",
   "bracketSameLine": false,
   "bracketSpacing": true,
-  "ignorePatterns": ["dist/**", "desktop/.build/**", "coverage/**", "features/**"]
+  "ignorePatterns": [
+    "dist/**",
+    "desktop/.build/**",
+    "coverage/**",
+    "features/**",
+    "packages/schemas/define.d.ts"
+  ]
 }

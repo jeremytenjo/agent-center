@@ -96,3 +96,19 @@ test('accepts an explicitly configured npm script and reports a missing one', ()
     ['dev'],
   )
 })
+
+test('accepts the web script fallback for previews', () => {
+  const issues = deriveProjectSetupIssues({
+    config: {
+      ...base,
+      source: 'config',
+      config: {
+        ...base.config,
+        features: { path: 'features', fullPath: '/repo/features', exists: true },
+      },
+    },
+    isRepo: true,
+    scripts: [{ name: 'web' }],
+  })
+  assert.deepEqual(issues, [])
+})

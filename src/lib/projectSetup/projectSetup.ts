@@ -29,7 +29,9 @@ export function projectSetupMessages(props: { issues: ProjectSetupIssue[] }): {
         '2. Which npm script starts the dev server? The default is `dev` (`npm run dev`).',
         '3. Should agents use separate worktrees? The default is a shared workspace.',
         '',
-        'I’ll use `preview.npmScript` for an npm script, or `preview.command` + `preview.args` for an advanced command. I’ll set `workspaces.agentWorktrees` only when you choose separate worktrees.',
+        'I’ll use `preview.npmScript` for an npm script that serves the port in `PORT`, or `preview.command` + `preview.args` with `{port}` when the script uses a fixed port. I’ll set `workspaces.agentWorktrees` only when you choose separate worktrees.',
+        '',
+        "I’ll write the file with Agent Center’s helper so it gets types and editor support: `import { defineAgentCenterConfig } from '@feature-manager/schemas/define'`, then `export default defineAgentCenterConfig({ ... })`.",
         '',
         'Reply with your answers. I’ll create the config at that location, verify that Agent Center loads it, and tell you what I wrote.',
       ].join('\n'),
@@ -158,8 +160,12 @@ export function deriveProjectSetupIssues(props: {
   }
   const configuredScript =
     props.config?.config.preview.npmScript ?? props.config?.config.preview.script
+  // Previews prefer the project's `web` script and fall back to `dev`.
+  const fallbackScript = props.scripts?.some((script) => script.name === 'web')
+    ? 'web'
+    : 'dev'
   const hasDevScript = Boolean(
-    props.scripts?.some((script) => script.name === (configuredScript ?? 'dev')),
+    props.scripts?.some((script) => script.name === (configuredScript ?? fallbackScript)),
   )
   const hasPreviewCommand = Boolean(props.config?.config.preview.command)
   if (props.config && props.scripts && !hasDevScript && !hasPreviewCommand) {
