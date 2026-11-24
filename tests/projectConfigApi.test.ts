@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -33,6 +33,7 @@ test('serves the project config without exposing environment values', async () =
   try {
     await mkdir(join(root, 'integrations', 'agent-center'), { recursive: true })
     await mkdir(join(root, 'product', 'features'), { recursive: true })
+    const realRoot = await realpath(root)
     await writeFile(
       join(root, 'integrations', 'agent-center', 'agent-center.config.ts'),
       `export default {\n  preview: {\n    script: 'web',\n    envFile: '.env.local',\n    env: { SECRET: 'do-not-leak' },\n  },\n  features: { path: 'product/features' },\n  workspaces: { agentWorktrees: true },\n}\n`,
@@ -45,16 +46,22 @@ test('serves the project config without exposing environment values', async () =
         const body = (await response.json()) as {
           source: string
           file: string | null
+          configFile: string | null
           config: {
             preview: { envKeys: string[]; script: string | null }
-            features: { path: string; exists: boolean }
+            features: { path: string; fullPath: string; exists: boolean }
             workspaces: { agentWorktrees: boolean | null }
           }
           diagnostics: unknown[]
         }
         assert.equal(body.source, 'config')
         assert.equal(body.file, 'integrations/agent-center/agent-center.config.ts')
+        assert.equal(
+          body.configFile,
+          join(realRoot, 'integrations/agent-center/agent-center.config.ts'),
+        )
         assert.equal(body.config.features.path, 'product/features')
+        assert.equal(body.config.features.fullPath, join(realRoot, 'product/features'))
         assert.equal(body.config.features.exists, true)
         assert.equal(body.config.preview.script, 'web')
         assert.deepEqual(body.config.preview.envKeys, ['SECRET'])

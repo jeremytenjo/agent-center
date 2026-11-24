@@ -3217,6 +3217,7 @@ export function agentCenterApiPlugin(props: {
             response,
             status: 200,
             body: toProjectConfigView({
+              root,
               result,
               featuresPath,
               featuresExists,
@@ -3417,7 +3418,9 @@ export function agentCenterApiPlugin(props: {
           url.pathname === '/api/project/setup-assistant' &&
           request.method === 'POST'
         ) {
-          const parsed = setupAssistantSettingsSchema.safeParse(await readBody({ request }))
+          const parsed = setupAssistantSettingsSchema.safeParse(
+            await readBody({ request }),
+          )
           if (!parsed.success || parsed.data.visible === null)
             throw new FeatureManagerError({
               code: ERROR_CODES.invalidArguments,

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { ChevronDownIcon, ChevronUpIcon, Undo2Icon, XIcon } from 'lucide-react'
 import { EditorView, keymap } from '@codemirror/view'
 import { EditorSelection, EditorState } from '@codemirror/state'
@@ -65,6 +65,9 @@ export function FileEdit(props: {
   line?: number
   column?: number
   onDirtyChange: (dirty: boolean) => void
+  /** Lets a host render its own Save action for this editor. */
+  saveRef?: RefObject<(() => void) | null>
+  onSaved?: () => void
 }) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
@@ -460,6 +463,7 @@ export function FileEdit(props: {
       dirtyCallback.current(changed)
       if (view.current) forceLinting(view.current)
       setError('')
+      props.onSaved?.()
     } catch (failure) {
       if (view.current === editor) {
         const message = failure instanceof Error ? failure.message : String(failure)
@@ -479,6 +483,14 @@ export function FileEdit(props: {
   saveRef.current = () => {
     void save()
   }
+  useEffect(() => {
+    const ref = props.saveRef
+    if (!ref) return
+    ref.current = () => saveRef.current()
+    return () => {
+      ref.current = null
+    }
+  }, [props.saveRef])
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
       if (dirty) event.preventDefault()

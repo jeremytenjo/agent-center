@@ -157,11 +157,14 @@ test('redacts inline environment values from the API view', async () => {
     )
     const result = await readProjectConfig({ root, refresh: true })
     const view = toProjectConfigView({
+      root,
       result,
       featuresPath: 'features',
       featuresExists: false,
     })
     assert.deepEqual(view.config.preview.envKeys, ['SECRET_VALUE'])
+    assert.equal(view.configFile, join(root, 'agent-center.config.ts'))
+    assert.equal(view.config.features.fullPath, join(root, 'features'))
     assert.equal(JSON.stringify(view).includes('do-not-leak'), false)
   } finally {
     await rm(root, { recursive: true, force: true })
@@ -230,6 +233,7 @@ test('ignores unrelated asset files when applying the discovery budget', async (
     assert.equal(config.config.preview?.npmScript, 'dev')
     assert.equal(
       toProjectConfigView({
+        root,
         result: config,
         featuresPath: 'features',
         featuresExists: false,

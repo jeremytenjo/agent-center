@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { CheckIcon } from 'lucide-react'
+import { CheckIcon, EllipsisIcon } from 'lucide-react'
 import { PinStateIcon } from '../ui/PinStateIcon'
 import { ProviderUsageStatus } from '../ProviderUsageStatus/ProviderUsageStatus'
 import useSWR from 'swr'
 
 import { useHashRoute } from '../../hooks/useHashRoute'
+import { useSetupAssistantVisibility } from '../../hooks/useSetupAssistantVisibility/useSetupAssistantVisibility'
 import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { cn } from 'cn'
 import { Breadcrumbs, type BreadcrumbItem } from '../Breadcrumbs/Breadcrumbs'
@@ -116,6 +117,20 @@ export function DesktopTitleBar() {
   const [workspaceError, setWorkspaceError] = useState('')
   const { route } = useHashRoute()
   const activeWorkspaceId = useActiveWorkspaceId()
+  const setupAssistant = useSetupAssistantVisibility()
+  const setupAssistantRef = useRef(setupAssistant)
+  setupAssistantRef.current = setupAssistant
+  useEffect(() => {
+    return window.agentCenterDesktop?.onTitleBarMenuAction?.((action) => {
+      if (action === 'toggle-setup-assistant') {
+        const current = setupAssistantRef.current
+        void current.setVisible(!current.visible).catch(() => undefined)
+        return
+      }
+      if (action === 'project-settings')
+        window.location.hash = withAgentCenterParams('#/agent-center/settings/defaults')
+    })
+  }, [])
   const { data, error: loadError } = useWorkspaces()
   const { data: projects, error: projectsError } = useSWR(
     'desktop:projects',
@@ -298,6 +313,23 @@ export function DesktopTitleBar() {
           onClick={() => void toggle().catch(() => undefined)}
         >
           <PinStateIcon className='size-4' pinned={pinned} />
+        </Button>
+        <Button
+          type='button'
+          variant='titlebar'
+          size='icon-xs'
+          className='[app-region:no-drag]'
+          aria-label='More actions'
+          title='More actions'
+          onClick={() =>
+            window.agentCenterDesktop?.showTitleBarMenu?.({
+              setupAssistantVisible: setupAssistant.visible,
+              setupAssistantEnabled: route.name !== 'projects' && !setupAssistant.loading,
+              projectSettingsEnabled: route.name !== 'projects',
+            })
+          }
+        >
+          <EllipsisIcon className='size-4' />
         </Button>
       </div>
     </div>

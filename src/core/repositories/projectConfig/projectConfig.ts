@@ -1,6 +1,6 @@
 import { realpathSync } from 'node:fs'
 import { readdir, realpath, stat } from 'node:fs/promises'
-import { isAbsolute, relative, resolve, sep } from 'node:path'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 import {
   projectConfigSchema,
@@ -291,6 +291,7 @@ export function clearProjectConfigCache(props: { root?: string } = {}): void {
 }
 
 export function toProjectConfigView(props: {
+  root: string
   result: ProjectConfigResult
   featuresPath: string
   featuresExists: boolean
@@ -309,6 +310,7 @@ export function toProjectConfigView(props: {
       },
       features: {
         path: props.featuresPath,
+        fullPath: join(props.root, props.featuresPath),
         exists: props.featuresExists,
       },
       workspaces: {
@@ -317,6 +319,7 @@ export function toProjectConfigView(props: {
     },
     source: props.result.source,
     file: props.result.file,
+    configFile: props.result.file ? join(props.root, props.result.file) : null,
     diagnostics: [...props.result.diagnostics, ...(props.diagnostics ?? [])],
     warnings: props.result.warnings,
   }

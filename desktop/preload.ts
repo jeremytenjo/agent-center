@@ -4,6 +4,13 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   isAlwaysOnTop: () => ipcRenderer.invoke('window:is-always-on-top'),
   toggleAlwaysOnTop: () => ipcRenderer.invoke('window:toggle-always-on-top'),
   focusWindow: () => ipcRenderer.send('window:focus'),
+  showTitleBarMenu: (props: unknown) => ipcRenderer.send('window:title-menu', props),
+  onTitleBarMenuAction: (callback: (action: string) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, action: string) =>
+      callback(action)
+    ipcRenderer.on('window:title-menu-action', listener)
+    return () => ipcRenderer.removeListener('window:title-menu-action', listener)
+  },
   loadLayout: (scope?: unknown) => ipcRenderer.invoke('layout:load', scope),
   saveLayout: (layout: unknown, scope?: unknown) =>
     ipcRenderer.invoke('layout:save', layout, scope),

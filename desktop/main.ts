@@ -739,6 +739,42 @@ if (hasSingleInstanceLock)
       window.focus()
       window.webContents.focus()
     })
+    ipcMain.on(
+      'window:title-menu',
+      (
+        event,
+        props?: {
+          setupAssistantVisible?: boolean
+          setupAssistantEnabled?: boolean
+          projectSettingsEnabled?: boolean
+        },
+      ) => {
+        if (event.sender !== window.webContents) return
+        const menu = Menu.buildFromTemplate([
+          {
+            label:
+              props?.setupAssistantVisible === true
+                ? 'Disable setup assistant'
+                : 'Enable setup assistant',
+            enabled: props?.setupAssistantEnabled !== false,
+            click: () =>
+              window.webContents.send(
+                'window:title-menu-action',
+                'toggle-setup-assistant',
+              ),
+          },
+          { type: 'separator' },
+          {
+            label: 'Project settings',
+            enabled: props?.projectSettingsEnabled !== false,
+            click: () =>
+              window.webContents.send('window:title-menu-action', 'project-settings'),
+          },
+          { label: 'Reload', click: () => window.webContents.reload() },
+        ])
+        menu.popup({ window })
+      },
+    )
     ipcMain.on('app:editable-focus', (event, editable) => {
       if (event.sender === window.webContents) appEditableFocus = editable === true
     })

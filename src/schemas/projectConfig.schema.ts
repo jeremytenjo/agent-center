@@ -73,6 +73,7 @@ export const projectConfigViewSchema = z
         features: z
           .object({
             path: z.string(),
+            fullPath: z.string(),
             exists: z.boolean(),
           })
           .strict(),
@@ -85,6 +86,7 @@ export const projectConfigViewSchema = z
       .strict(),
     source: z.enum(['config', 'default']),
     file: z.string().nullable(),
+    configFile: z.string().nullable(),
     diagnostics: z.array(projectConfigDiagnosticSchema),
     warnings: z.array(z.string()),
   })

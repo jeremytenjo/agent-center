@@ -14,11 +14,12 @@ const base: ProjectConfigView = {
       envFile: null,
       envKeys: [],
     },
-    features: { path: 'features', exists: false },
+    features: { path: 'features', fullPath: '/repo/features', exists: false },
     workspaces: { agentWorktrees: null },
   },
   source: 'default',
   file: null,
+  configFile: null,
   diagnostics: [],
   warnings: [],
 }
@@ -40,7 +41,10 @@ test('reports nothing for a configured project', () => {
     config: {
       ...base,
       source: 'config',
-      config: { ...base.config, features: { path: 'features', exists: true } },
+      config: {
+        ...base.config,
+        features: { path: 'features', fullPath: '/repo/features', exists: true },
+      },
     },
     isRepo: true,
     scripts: [{ name: 'dev' }],
@@ -58,7 +62,7 @@ test('reports config diagnostics and accepts a configured preview command', () =
       ],
       config: {
         ...base.config,
-        features: { path: 'features', exists: true },
+        features: { path: 'features', fullPath: '/repo/features', exists: true },
         preview: { ...base.config.preview, command: 'npm run preview' },
       },
     },

@@ -19,9 +19,15 @@ export function AppShell(props: {
   lastUpdated?: string | null
 }) {
   return (
-    <div className='flex min-h-screen bg-background'>
+    <div
+      className={
+        window.agentCenterDesktop
+          ? 'flex h-full min-h-0 overflow-hidden bg-background'
+          : 'flex min-h-screen bg-background'
+      }
+    >
       {props.sidebar}
-      <div className='flex min-w-0 flex-1 flex-col'>
+      <div className='flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto'>
         <header className='sticky top-0 z-20 border-b border-border bg-background/95'>
           <div className='mx-auto flex w-full max-w-[1440px] items-center justify-between gap-4 px-4 py-3 sm:px-5 lg:px-6'>
             {props.headerStart ?? (
