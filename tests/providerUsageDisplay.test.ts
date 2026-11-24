@@ -74,6 +74,24 @@ test('selects one enabled default model for each configured provider', () => {
   )
 })
 
+test('skips providers that are not set up yet', () => {
+  const settings = {
+    ...defaultAgentModelSettings,
+    configuredProviders: ['OpenAI', 'DeepSeek'],
+    models: defaultAgentModelSettings.models.map((model) => ({
+      ...model,
+      hasApiKey: false,
+      ready: model.provider === 'openai',
+      commandAvailable: true,
+      resolvedCommand: 'test',
+    })),
+  } as AgentModelSettingsView
+  assert.deepEqual(
+    selectUsageProviders({ settings }).models.map((model) => model.providerName),
+    ['OpenAI'],
+  )
+})
+
 test('shows the time until reset when a usage window is exhausted', () => {
   const now = Date.UTC(2026, 0, 1, 12, 0, 0)
   const resetsAt = (now + (2 * 60 + 14) * 60_000) / 1000

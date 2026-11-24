@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { WrenchIcon } from 'lucide-react'
+import { PlusIcon, SettingsIcon, WrenchIcon } from 'lucide-react'
 
 import { AgentConversationPane } from '../AgentConversationPane/AgentConversationPane'
+import { Button } from '../ui/button'
 import { useProjectSetup } from '../../hooks/useProjectSetup/useProjectSetup'
 import { useSetupProvider } from '../../hooks/useSetupProvider/useSetupProvider'
 import { startProjectSetupChat } from '../../lib/projectSetup/projectSetup'
+import { agentCenterSettingsLink } from '../../lib/agentFeatureUrl'
 
 /** Full-height rail that talks to the project setup agent. */
 export function ProjectSetupSidebar() {
@@ -38,6 +40,7 @@ export function ProjectSetupSidebar() {
   }, [conversationId, provider.ready, setup.needsSetup])
 
   if (!setup.needsSetup) return null
+  const settings = agentCenterSettingsLink()
 
   return (
     <aside
@@ -47,6 +50,15 @@ export function ProjectSetupSidebar() {
       <div className='flex shrink-0 items-center gap-2'>
         <WrenchIcon aria-hidden='true' className='size-4 text-warning' />
         <h2 className='text-sm font-medium'>Setup assistant</h2>
+        <Button asChild variant='ghost' size='icon-sm' className='ml-auto'>
+          <a
+            href='#/agent-center/settings/defaults'
+            aria-label='Project settings'
+            title='Project settings'
+          >
+            <SettingsIcon />
+          </a>
+        </Button>
       </div>
       {error ? (
         <p role='alert' className='shrink-0 text-xs text-pretty text-destructive'>
@@ -57,12 +69,28 @@ export function ProjectSetupSidebar() {
           Checking the AI provider…
         </p>
       ) : !provider.ready ? (
-        <p className='text-xs text-pretty text-muted-foreground'>
-          Add an AI provider in project settings to chat with the setup agent.
-        </p>
+        <div className='flex flex-col gap-2'>
+          <p className='text-xs text-pretty text-muted-foreground'>
+            Add an AI provider in project settings to chat with the setup agent.
+          </p>
+          <Button asChild variant='outline' size='sm' className='w-fit'>
+            <a
+              href={settings.href}
+              target={settings.target}
+              rel={settings.target ? 'noreferrer' : undefined}
+            >
+              <PlusIcon data-icon='inline-start' />
+              Add AI provider
+            </a>
+          </Button>
+        </div>
       ) : conversationId ? (
         <div className='flex min-h-0 flex-1 flex-col'>
-          <AgentConversationPane conversationId={conversationId} autoFocus={false} />
+          <AgentConversationPane
+            conversationId={conversationId}
+            autoFocus={false}
+            onSettled={setup.refresh}
+          />
         </div>
       ) : (
         <p role='status' className='text-xs text-muted-foreground'>

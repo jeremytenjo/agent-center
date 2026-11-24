@@ -48,6 +48,7 @@ export type AgentConversationPaneProps = {
   conversationId: string
   onBack?: () => void
   autoFocus?: boolean
+  onSettled?: () => void
 }
 
 type ConversationInspection = {
@@ -114,6 +115,8 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   )
   const conversation = inspection.data?.conversation
   const busy = Boolean(inspection.data?.busy)
+  const onSettled = useRef(props.onSettled)
+  onSettled.current = props.onSettled
   const [draft, setDraft] = useState(() =>
     readAgentDraft('conversation', props.conversationId),
   )
@@ -209,6 +212,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     const busy = Boolean(inspection.data?.busy)
     const finishedWhileOpen = wasBusy.current && !busy
     wasBusy.current = busy
+    if (finishedWhileOpen) onSettled.current?.()
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
     if (!conversation.unread && !finishedWhileOpen) return
     void apiPost({

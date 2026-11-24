@@ -18,6 +18,7 @@ export function useProjectSetup(): {
   issues: ProjectSetupIssue[]
   needsSetup: boolean
   loading: boolean
+  refresh: () => void
 } {
   const config = useSWR<ProjectConfigView>(
     '/api/project/config',
@@ -43,5 +44,10 @@ export function useProjectSetup(): {
     issues,
     needsSetup: issues.length > 0,
     loading: !config.data || !source.data || !scripts.data,
+    refresh: () => {
+      void config.mutate()
+      void source.mutate()
+      void scripts.mutate()
+    },
   }
 }

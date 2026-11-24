@@ -9,7 +9,7 @@ export function selectUsageProviders(props: { settings: AgentModelSettingsView }
 } {
   const providers = new Map<string, AgentModelSummary>()
   props.settings.models
-    .filter((model) => model.enabled)
+    .filter((model) => model.enabled && model.ready)
     .forEach((model) => {
       if (
         !providers.has(model.providerName) ||
