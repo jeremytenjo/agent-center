@@ -27,7 +27,7 @@ export function ProjectHeader(props: {
     <header className='border-b border-border'>
       <div className='flex w-full flex-wrap items-center justify-between gap-4 px-6 py-5'>
         <nav aria-label='Breadcrumb' className='flex items-center gap-3'>
-          <img src='/agent-center-logo.png' alt='' className='size-7' />
+          <img src='/agent-center-logo.png' alt='' className='size-4 shrink-0 object-contain' />
           <button
             type='button'
             onClick={props.onProjects}

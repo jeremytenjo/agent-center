@@ -66,7 +66,6 @@ export const agentModelSettingsSchema = z
       .default({}),
     models: z.array(agentModelConfigSchema).min(1),
   })
-  .strict()
   .superRefine((settings, context) => {
     const ids = new Set<string>()
     for (const model of settings.models) {

@@ -506,6 +506,21 @@ test('lists only providers the project has configured', async () => {
   }
 })
 
+test('tolerates settings written with future fields', async () => {
+  const fixture = await createTempRepository()
+  try {
+    await mkdir(join(fixture.root, '.feature-manager'), { recursive: true })
+    await writeFile(
+      join(fixture.root, '.feature-manager', 'agent-models.json'),
+      JSON.stringify({ ...defaultAgentModelSettings, futureProviderField: true }),
+    )
+    const view = await listAgentModelSettings({ root: fixture.root })
+    assert.deepEqual(view.configuredProviders, ['DeepSeek'])
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
 test('keeps providers enabled in settings created before provider opt-in', async () => {
   const fixture = await createTempRepository()
   try {

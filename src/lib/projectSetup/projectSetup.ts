@@ -55,6 +55,7 @@ function clearLegacySetupDraft(props: { conversationId: string }): void {
 /** Finds the existing setup conversation or starts a new Task agent for it. */
 export async function startProjectSetupChat(props: {
   issues: ProjectSetupIssue[]
+  fresh?: boolean
 }): Promise<{ conversationId: string }> {
   const settings = await apiGet<AgentModelSettingsView>({
     path: '/api/agent-models',
@@ -68,14 +69,16 @@ export async function startProjectSetupChat(props: {
   const modelId = provider.model.id
   const effort = provider.model.defaultEffort ?? settings.defaultEffort
   const messages = projectSetupMessages({ issues: props.issues }).messages
-  const existing = await apiGet<{
-    conversations: {
-      id: string
-      title?: string
-      archivedAt?: string
-      messages?: unknown[]
-    }[]
-  }>({ path: '/api/agent-conversations' }).catch(() => ({ conversations: [] }))
+  const existing = props.fresh
+    ? { conversations: [] }
+    : await apiGet<{
+        conversations: {
+          id: string
+          title?: string
+          archivedAt?: string
+          messages?: unknown[]
+        }[]
+      }>({ path: '/api/agent-conversations' }).catch(() => ({ conversations: [] }))
   const found = existing.conversations.find(
     (conversation) => conversation.title === 'Project setup' && !conversation.archivedAt,
   )

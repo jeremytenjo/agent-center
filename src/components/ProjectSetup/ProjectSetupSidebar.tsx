@@ -1,12 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
-import { SettingsIcon, WrenchIcon } from 'lucide-react'
+import { RefreshCwIcon, SettingsIcon, WrenchIcon } from 'lucide-react'
 
 import { AgentConversationPane } from '../AgentConversationPane/AgentConversationPane'
 import { SetupProviderPicker } from './SetupProviderPicker/SetupProviderPicker'
 import { Button } from '../ui/button'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '../ui/alert-dialog'
 import { useProjectSetup } from '../../hooks/useProjectSetup/useProjectSetup'
 import { useSetupProvider } from '../../hooks/useSetupProvider/useSetupProvider'
 import { startProjectSetupChat } from '../../lib/projectSetup/projectSetup'
+import { apiPost } from '../../utils/api'
 
 /** Full-height rail that talks to the project setup agent. */
 export function ProjectSetupSidebar() {
@@ -14,7 +25,29 @@ export function ProjectSetupSidebar() {
   const provider = useSetupProvider()
   const [conversationId, setConversationId] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [restartOpen, setRestartOpen] = useState(false)
+  const [restarting, setRestarting] = useState(false)
   const request = useRef<Promise<string> | null>(null)
+
+  const restart = async (): Promise<void> => {
+    if (restarting) return
+    setRestartOpen(false)
+    setRestarting(true)
+    setError('')
+    try {
+      if (conversationId)
+        await apiPost({
+          path: `/api/agent-conversations/${encodeURIComponent(conversationId)}/title`,
+          body: { title: 'Project setup (previous)' },
+        }).catch(() => undefined)
+      const result = await startProjectSetupChat({ issues: setup.issues, fresh: true })
+      setConversationId(result.conversationId)
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setRestarting(false)
+    }
+  }
 
   useEffect(() => {
     if (!setup.needsSetup || !provider.ready || conversationId !== null) return
@@ -49,15 +82,28 @@ export function ProjectSetupSidebar() {
       <div className='flex shrink-0 items-center gap-2'>
         <WrenchIcon aria-hidden='true' className='size-4 text-warning' />
         <h2 className='text-sm font-medium'>Setup assistant</h2>
-        <Button asChild variant='ghost' size='icon-sm' className='ml-auto'>
-          <a
-            href='#/agent-center/settings/defaults'
-            aria-label='Project settings'
-            title='Project settings'
+        <div className='ml-auto flex items-center gap-0.5'>
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-sm'
+            aria-label='Restart setup assistant'
+            title='Restart setup assistant'
+            disabled={restarting || !provider.ready || !conversationId}
+            onClick={() => setRestartOpen(true)}
           >
-            <SettingsIcon />
-          </a>
-        </Button>
+            <RefreshCwIcon className={restarting ? 'animate-spin' : undefined} />
+          </Button>
+          <Button asChild variant='ghost' size='icon-sm'>
+            <a
+              href='#/agent-center/settings/defaults'
+              aria-label='Project settings'
+              title='Project settings'
+            >
+              <SettingsIcon />
+            </a>
+          </Button>
+        </div>
       </div>
       {error ? (
         <p role='alert' className='shrink-0 text-xs text-pretty text-destructive'>
@@ -72,6 +118,7 @@ export function ProjectSetupSidebar() {
       ) : conversationId ? (
         <div className='flex min-h-0 flex-1 flex-col'>
           <AgentConversationPane
+            key={conversationId}
             conversationId={conversationId}
             autoFocus={false}
             onSettled={setup.refresh}
@@ -82,6 +129,21 @@ export function ProjectSetupSidebar() {
           Starting the setup conversation…
         </p>
       )}
+      <AlertDialog open={restartOpen} onOpenChange={setRestartOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Restart setup assistant?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This starts a fresh setup conversation. The current thread stays in Agents
+              as “Project setup (previous)”, including any unfinished work.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void restart()}>Restart</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </aside>
   )
 }
