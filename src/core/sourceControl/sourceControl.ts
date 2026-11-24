@@ -4,6 +4,7 @@ import { promisify } from 'node:util'
 
 import { resolveProjectFile } from '../repositories/projectFiles/projectFiles'
 import { getProjectMedia, type ProjectMedia } from '../../lib/projectMedia/projectMedia'
+import { buildGitRemoteLink, type GitRemoteLink } from '../../lib/gitRemote/gitRemote'
 
 const execFileAsync = promisify(execFile)
 
@@ -34,6 +35,7 @@ export type SourceControlStatus = {
   files: SourceControlFile[]
   changedFiles: number
   commits: SourceControlCommit[]
+  remoteLink: GitRemoteLink | null
 }
 
 type GitResult = { ok: boolean; stdout: string; stderr: string }
@@ -114,6 +116,94 @@ const parseFiles = (stdout: string): SourceControlFile[] => {
   return files.sort((left, right) => left.path.localeCompare(right.path))
 }
 
+const readRemoteUrls = async (props: {
+  root: string
+  names: string[]
+}): Promise<{ name: string; url: string }[]> => {
+  const resolved = await Promise.all(
+    props.names.map(async (name) => {
+      const result = await runGit({
+        root: props.root,
+        args: ['remote', 'get-url', name],
+        allowFailure: true,
+      })
+      return result.ok && result.stdout.trim()
+        ? { name, url: result.stdout.trim() }
+        : null
+    }),
+  )
+  return resolved.filter((candidate) => candidate !== null)
+}
+
+const readTrackedBranch = (props: {
+  branch: string
+  upstream: string | null
+}): string => {
+  if (!props.upstream) return props.branch
+  const separator = props.upstream.indexOf('/')
+  if (separator < 0) return props.branch
+  return props.upstream.slice(separator + 1)
+}
+
+const readRemoteLink = async (props: {
+  root: string
+  branch: string
+  upstream: string | null
+}): Promise<{ remoteLink: GitRemoteLink | null }> => {
+  const names: string[] = []
+  if (props.branch && props.branch !== 'HEAD') {
+    const configured = await runGit({
+      root: props.root,
+      args: ['config', '--get', `branch.${props.branch}.remote`],
+      allowFailure: true,
+    })
+    const name = configured.ok ? configured.stdout.trim() : ''
+    if (name && name !== '.') names.push(name)
+  }
+  const trackedBranch = readTrackedBranch({
+    branch: props.branch,
+    upstream: props.upstream,
+  })
+  const linkFor = (candidates: { name: string; url: string }[]) =>
+    candidates
+      .map(
+        (candidate) =>
+          buildGitRemoteLink({
+            remote: candidate.name,
+            url: candidate.url,
+            branch: trackedBranch,
+          }).link,
+      )
+      .find((link) => link !== null) ?? null
+  const preferred = linkFor(
+    await readRemoteUrls({
+      root: props.root,
+      names: Array.from(new Set([...names, 'origin'])),
+    }),
+  )
+  if (preferred) return { remoteLink: preferred }
+  const remotes = await runGit({
+    root: props.root,
+    args: ['remote'],
+    allowFailure: true,
+  })
+  if (!remotes.ok) return { remoteLink: null }
+  const fallback = linkFor(
+    await readRemoteUrls({
+      root: props.root,
+      names: Array.from(
+        new Set(
+          remotes.stdout
+            .split('\n')
+            .map((line) => line.trim())
+            .filter(Boolean),
+        ),
+      ),
+    }),
+  )
+  return { remoteLink: fallback }
+}
+
 export async function getSourceControlStatus(props: {
   root: string
 }): Promise<SourceControlStatus> {
@@ -132,6 +222,7 @@ export async function getSourceControlStatus(props: {
       files: [],
       changedFiles: 0,
       commits: [],
+      remoteLink: null,
     }
   }
   const branchResult = await runGit({
@@ -149,6 +240,11 @@ export async function getSourceControlStatus(props: {
     upstreamResult.ok && upstreamResult.stdout.trim()
       ? upstreamResult.stdout.trim()
       : null
+  const { remoteLink } = await readRemoteLink({
+    root: props.root,
+    branch,
+    upstream,
+  })
   let ahead = 0
   let behind = 0
   if (upstream) {
@@ -195,6 +291,7 @@ export async function getSourceControlStatus(props: {
     files,
     changedFiles: files.length,
     commits,
+    remoteLink,
   }
 }
 

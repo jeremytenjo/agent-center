@@ -151,3 +151,106 @@ test('reports binary and truncated diffs without presenting them as complete tex
     await fixture.cleanup()
   }
 })
+
+test('links the current branch through its configured remote', async () => {
+  const fixture = await createTempRepository()
+  try {
+    await exec('git', ['init'], { cwd: fixture.root })
+    await exec('git', ['config', 'user.email', 'test@example.com'], { cwd: fixture.root })
+    await exec('git', ['config', 'user.name', 'Test user'], { cwd: fixture.root })
+    await exec('git', ['add', '-A'], { cwd: fixture.root })
+    await exec('git', ['commit', '-m', 'test: initialize repository'], {
+      cwd: fixture.root,
+    })
+    await exec(
+      'git',
+      ['remote', 'add', 'origin', 'https://token:secret@github.com/acme/widgets.git'],
+      { cwd: fixture.root },
+    )
+    const status = await getSourceControlStatus({ root: fixture.root })
+    assert.equal(status.remoteLink?.remote, 'origin')
+    assert.equal(status.remoteLink?.host, 'github')
+    assert.equal(status.remoteLink?.repositoryUrl, 'https://github.com/acme/widgets')
+    assert.equal(
+      status.remoteLink?.branchUrl,
+      `https://github.com/acme/widgets/tree/${status.branch}`,
+    )
+    assert.doesNotMatch(status.remoteLink?.branchUrl ?? '', /token|secret/)
+
+    await exec(
+      'git',
+      ['remote', 'add', 'upstream', 'https://gitlab.com/acme/platform.git'],
+      { cwd: fixture.root },
+    )
+    await exec('git', ['config', `branch.${status.branch}.remote`, 'upstream'], {
+      cwd: fixture.root,
+    })
+    const configured = await getSourceControlStatus({ root: fixture.root })
+    assert.equal(configured.remoteLink?.remote, 'upstream')
+    assert.equal(configured.remoteLink?.host, 'gitlab')
+    assert.equal(
+      configured.remoteLink?.branchUrl,
+      `https://gitlab.com/acme/platform/-/tree/${status.branch}`,
+    )
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
+test('omits the repository link when no host remote is configured', async () => {
+  const fixture = await createTempRepository()
+  try {
+    await exec('git', ['init'], { cwd: fixture.root })
+    await exec('git', ['config', 'user.email', 'test@example.com'], { cwd: fixture.root })
+    await exec('git', ['config', 'user.name', 'Test user'], { cwd: fixture.root })
+    await exec('git', ['add', '-A'], { cwd: fixture.root })
+    await exec('git', ['commit', '-m', 'test: initialize repository'], {
+      cwd: fixture.root,
+    })
+    const status = await getSourceControlStatus({ root: fixture.root })
+    assert.equal(status.remoteLink, null)
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
+test('links the tracked remote branch instead of the local branch name', async () => {
+  const fixture = await createTempRepository()
+  try {
+    await exec('git', ['init'], { cwd: fixture.root })
+    await exec('git', ['config', 'user.email', 'test@example.com'], { cwd: fixture.root })
+    await exec('git', ['config', 'user.name', 'Test user'], { cwd: fixture.root })
+    await exec('git', ['add', '-A'], { cwd: fixture.root })
+    await exec('git', ['commit', '-m', 'test: initialize repository'], {
+      cwd: fixture.root,
+    })
+    await exec(
+      'git',
+      ['remote', 'add', 'origin', 'https://github.com/acme/widgets.git'],
+      { cwd: fixture.root },
+    )
+    const head = await exec('git', ['rev-parse', 'HEAD'], { cwd: fixture.root })
+    await exec('git', ['update-ref', 'refs/remotes/origin/hotfix', head.stdout.trim()], {
+      cwd: fixture.root,
+    })
+    const local = await exec('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
+      cwd: fixture.root,
+    })
+    const branch = local.stdout.trim()
+    await exec('git', ['config', `branch.${branch}.remote`, 'origin'], {
+      cwd: fixture.root,
+    })
+    await exec('git', ['config', `branch.${branch}.merge`, 'refs/heads/hotfix'], {
+      cwd: fixture.root,
+    })
+    const status = await getSourceControlStatus({ root: fixture.root })
+    assert.equal(status.upstream, 'origin/hotfix')
+    assert.equal(status.remoteLink?.branch, 'hotfix')
+    assert.equal(
+      status.remoteLink?.branchUrl,
+      'https://github.com/acme/widgets/tree/hotfix',
+    )
+  } finally {
+    await fixture.cleanup()
+  }
+})
