@@ -66,3 +66,24 @@ test('links provider usage to the AI provider settings page', () => {
   assert.match(html, /Open AI provider settings/)
   assert.match(html, /app-region:no-drag/)
 })
+
+test('links to provider configuration when the project has no ready provider', () => {
+  const unconfigured = {
+    ...settings,
+    models: settings.models.map((model) => ({
+      ...model,
+      ready: false,
+      hasApiKey: false,
+    })),
+  }
+  const html = renderToStaticMarkup(
+    createElement(
+      SWRConfig,
+      { value: { fallback: { '/api/agent-models': unconfigured } } },
+      createElement(ProviderUsageStatus),
+    ),
+  )
+  assert.match(html, /Configure AI providers/)
+  assert.match(html, /href="#\/agent-center\/settings\/ai-providers"/)
+  assert.doesNotMatch(html, /1.97 USD left/)
+})

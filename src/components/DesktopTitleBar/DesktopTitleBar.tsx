@@ -285,7 +285,7 @@ export function DesktopTitleBar() {
         </span>
       ) : null}
       <div className='ml-auto flex min-w-0 items-center gap-2'>
-        <ProviderUsageStatus />
+        {route.name === 'projects' ? null : <ProviderUsageStatus />}
         <Button
           type='button'
           variant='titlebar'

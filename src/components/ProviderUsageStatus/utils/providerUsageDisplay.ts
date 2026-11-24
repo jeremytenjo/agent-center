@@ -20,6 +20,14 @@ export function selectUsageProviders(props: { settings: AgentModelSettingsView }
   return { models: [...providers.values()] }
 }
 
+export function hasConfiguredProvider(props: { settings: AgentModelSettingsView }): {
+  configured: boolean
+} {
+  return {
+    configured: props.settings.models.some((model) => model.enabled && model.ready),
+  }
+}
+
 /** A short countdown for a usage window that has no use left. */
 export function formatResetCountdown(props: { resetsAt: number; now: number }): string {
   const remaining = props.resetsAt * 1000 - props.now

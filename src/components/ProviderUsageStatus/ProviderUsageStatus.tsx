@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import useSWR from 'swr'
+import { SettingsIcon } from 'lucide-react'
 
 import type { ProviderUsage } from '../../core/agents/providerUsage/providerUsage'
 import type {
@@ -9,7 +10,11 @@ import type {
 import { apiGet } from '../../utils/api'
 import { agentCenterSettingsLink } from '../../lib/agentFeatureUrl'
 import { ProviderLogo } from '../ProviderLogo/ProviderLogo'
-import { formatProviderUsage, selectUsageProviders } from './utils/providerUsageDisplay'
+import {
+  formatProviderUsage,
+  hasConfiguredProvider,
+  selectUsageProviders,
+} from './utils/providerUsageDisplay'
 
 function ProviderStatus(props: { model: AgentModelSummary }) {
   const [now, setNow] = useState(() => Date.now())
@@ -68,13 +73,32 @@ function ProviderStatus(props: { model: AgentModelSummary }) {
   )
 }
 
+function ConfigureProviders() {
+  const settings = agentCenterSettingsLink()
+  return (
+    <a
+      href={settings.href}
+      target={settings.target}
+      rel={settings.target ? 'noreferrer' : undefined}
+      title='Configure an AI provider to use Agent Center'
+      aria-label='Configure AI providers'
+      className='inline-flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none [app-region:no-drag]'
+    >
+      <SettingsIcon aria-hidden='true' className='size-3.5' />
+      Configure AI providers
+    </a>
+  )
+}
+
 export function ProviderUsageStatus() {
   const { data } = useSWR<AgentModelSettingsView>(
     '/api/agent-models',
     (path: string) => apiGet({ path }),
     { refreshInterval: 30_000, revalidateOnFocus: true, shouldRetryOnError: false },
   )
-  const providers = data ? selectUsageProviders({ settings: data }).models : []
+  if (!data) return null
+  if (!hasConfiguredProvider({ settings: data }).configured) return <ConfigureProviders />
+  const providers = selectUsageProviders({ settings: data }).models
   if (!providers.length) return null
   return (
     <div

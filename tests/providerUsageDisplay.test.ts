@@ -4,6 +4,7 @@ import test from 'node:test'
 import {
   formatProviderUsage,
   formatResetCountdown,
+  hasConfiguredProvider,
   selectUsageProviders,
 } from '../src/components/ProviderUsageStatus/utils/providerUsageDisplay'
 import { defaultAgentModelSettings } from '../src/lib/agentModels'
@@ -28,6 +29,25 @@ test('formats remaining usage and available balances', () => {
     }).text,
     '12.50 USD left',
   )
+})
+
+test('detects when a project has no ready provider', () => {
+  const settings = {
+    ...defaultAgentModelSettings,
+    models: defaultAgentModelSettings.models.map((model) => ({
+      ...model,
+      hasApiKey: false,
+      ready: false,
+      commandAvailable: true,
+      resolvedCommand: 'test',
+    })),
+  } as AgentModelSettingsView
+  assert.equal(hasConfiguredProvider({ settings }).configured, false)
+  settings.models = settings.models.map((model) => ({
+    ...model,
+    ready: true,
+  }))
+  assert.equal(hasConfiguredProvider({ settings }).configured, true)
 })
 
 test('selects one enabled default model for each configured provider', () => {
