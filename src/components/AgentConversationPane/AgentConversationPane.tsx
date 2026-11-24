@@ -47,6 +47,7 @@ import { composerFocusEvent } from '../../lib/composerFocus/composerFocus'
 export type AgentConversationPaneProps = {
   conversationId: string
   onBack?: () => void
+  autoFocus?: boolean
 }
 
 type ConversationInspection = {
@@ -718,7 +719,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
           stopAvailable={busy}
           stopping={stopping}
           onStop={() => void stop()}
-          autoFocus
+          autoFocus={props.autoFocus !== false}
           textareaRef={composerRef}
           ariaLabel='Message this agent'
           placeholder='Ask this agent anything…'

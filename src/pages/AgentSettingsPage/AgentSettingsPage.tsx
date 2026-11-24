@@ -43,7 +43,7 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
           used by this project.
         </p>
       </div>
-      <ProjectSetupBanner />
+      {window.agentCenterDesktop ? null : <ProjectSetupBanner />}
 
       <Tabs
         value={props.tab}

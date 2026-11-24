@@ -62,7 +62,7 @@ export function ProjectSetupSidebar() {
         </p>
       ) : conversationId ? (
         <div className='flex min-h-0 flex-1 flex-col'>
-          <AgentConversationPane conversationId={conversationId} />
+          <AgentConversationPane conversationId={conversationId} autoFocus={false} />
         </div>
       ) : (
         <p role='status' className='text-xs text-muted-foreground'>

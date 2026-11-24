@@ -12,7 +12,7 @@ import { NewFeatureDialog } from './components/NewFeatureDialog/NewFeatureDialog
 import { AgentSettingsPage } from './pages/AgentSettingsPage/AgentSettingsPage'
 import { AgentTypesPage } from './pages/AgentTypesPage/AgentTypesPage'
 import { AppShell } from './components/AppShell/AppShell'
-import { ProjectHeader } from './components/ProjectHeader/ProjectHeader'
+import { ProjectPageLayout } from './components/ProjectPageLayout/ProjectPageLayout'
 import { ProjectSettingsHeader } from './components/ProjectSettingsHeader/ProjectSettingsHeader'
 import { FeatureDetailPage } from './pages/FeatureDetailPage/FeatureDetailPage'
 import { FeatureHistoryPage } from './pages/FeatureHistoryPage/FeatureHistoryPage'
@@ -134,14 +134,13 @@ export function App() {
 
   if (route.name === 'agent-settings' && window.agentCenterDesktop)
     return (
-      <div className='min-h-screen bg-background text-foreground'>
-        <ProjectHeader
-          current='settings'
-          onProjects={() => navigate({ to: '#/projects' })}
-          onHome={goHome}
-          onNewFeature={() => setCreateFeatureOpen(true)}
-          onSettings={() => undefined}
-        />
+      <ProjectPageLayout
+        current='settings'
+        onProjects={() => navigate({ to: '#/projects' })}
+        onHome={goHome}
+        onNewFeature={() => setCreateFeatureOpen(true)}
+        onSettings={() => undefined}
+      >
         <main className='px-6 py-10'>
           <AgentSettingsPage tab={route.tab} />
         </main>
@@ -150,7 +149,7 @@ export function App() {
           onOpenChange={setCreateFeatureOpen}
           onCreated={openCreatedFeature}
         />
-      </div>
+      </ProjectPageLayout>
     )
 
   // Desktop uses the project page for the feature list; wait for the redirect
