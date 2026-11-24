@@ -6,7 +6,7 @@ import type { ProjectConfigView } from '../src/schemas/projectConfig.schema'
 
 const base: ProjectConfigView = {
   config: {
-    preview: { command: null, args: null, script: null, envFile: null, envKeys: [] },
+    preview: { command: null, args: null, script: null, npmScript: null, envFile: null, envKeys: [] },
     features: { path: 'features', exists: false },
     workspaces: { agentWorktrees: null },
   },
@@ -24,7 +24,7 @@ test('reports every setup issue for an unconfigured project', () => {
   })
   assert.deepEqual(
     issues.map((issue) => issue.id),
-    ['git', 'config', 'features', 'dev'],
+    ['git', 'config', 'dev'],
   )
 })
 

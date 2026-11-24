@@ -15,13 +15,13 @@ const checks = [
     id: 'config',
     label: 'Project configuration',
     message:
-      'Help me set up or fix this project’s agent-center.config.ts. Inspect the existing project and configuration first, ask for any settings you need, and verify the result.',
+      'Help me set up or fix this project’s agent-center.config.ts. Inspect the existing project and configuration first. Prefer preview: { npmScript: \'dev\' } when the dev npm script is appropriate; command and args are available for advanced configurations. Ask for any settings you need and verify the result.',
   },
   {
     id: 'dev',
     label: 'Dev or preview command',
     message:
-      'Help me set up a dev or preview command for this project. Inspect the project first, determine what is needed, and verify the configuration.',
+      'Help me set up a dev or preview command for this project. Inspect the project first, prefer preview.npmScript for an npm script, determine what is needed, and verify the configuration.',
   },
 ] as const
 

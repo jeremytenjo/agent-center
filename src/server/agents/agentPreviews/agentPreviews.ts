@@ -99,7 +99,9 @@ export function createAgentPreviews() {
       const command = previewConfig?.command ?? 'npm'
       const args = previewConfig?.command
         ? previewConfig.args!.map((arg) => arg.replaceAll('{port}', String(port)))
-        : ['run', script!, '--', '--port', String(port)]
+        : previewConfig?.npmScript
+          ? ['run', script!]
+          : ['run', script!, '--', '--port', String(port)]
       const environment = previewConfig?.env
       let fileEnvironment: NodeJS.Dict<string> = {}
       if (previewConfig?.envFile !== undefined) {
@@ -127,7 +129,7 @@ export function createAgentPreviews() {
         root: props.root,
         agentCenterUrl: process.env.AGENT_CENTER_URL ?? '',
         script,
-        custom: Boolean(previewConfig?.command),
+        custom: Boolean(previewConfig?.command || previewConfig?.npmScript),
         settingsRoot: props.projectRoot ?? props.root,
       })
       if (inspector.warning) console.warn(`[agent-center] ${inspector.warning}`)
@@ -137,6 +139,7 @@ export function createAgentPreviews() {
           ...process.env,
           CI: '1',
           BROWSER: 'none',
+          ...(previewConfig?.npmScript ? { PORT: String(port) } : {}),
           EXPO_PUBLIC_AGENT_CENTER_PREVIEW: '1',
           ...fileEnvironment,
           ...(environment as Record<string, string> | undefined),

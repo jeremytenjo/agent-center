@@ -28,10 +28,7 @@ import { defineAgentCenterConfig } from '@feature-manager/schemas/define'
 
 export default defineAgentCenterConfig({
   preview: {
-    // Use either script, or command + args. Not both.
-    script: 'web',
-    command: 'npm',
-    args: ['run', 'start', '--', '--port', '{port}'],
+    npmScript: 'dev',
     envFile: '.env.local',
     env: { APP_MODE: 'development' },
   },
@@ -46,7 +43,7 @@ export default defineAgentCenterConfig({
 })
 ```
 
-- `preview.script` runs that npm script with `--port <port>`. `preview.command` and `preview.args` run a command directly; `{port}` is replaced with the assigned port.
+- `preview.npmScript` runs the named package.json script, for example `npm run dev`. Agent previews provide their allocated port through `PORT`; the script must honor it to use an agent preview. The legacy `preview.script` option remains available and appends `--port <port>`. For advanced commands, use `preview.command` and `preview.args` together; `{port}` is replaced with the assigned port. Choose only one of these options.
 - `preview.envFile` is read from the canonical project, not the worktree, so ignored local environment files do not need to be copied into every agent's checkout. Inline `preview.env` values override the file. Store secrets in the ignored environment file and keep them out of the tracked config.
 - `features.path` is relative to the project root and must stay inside it. Feature definitions, `.feature-manager/state.json`, attachments, and plan diffs all live under it. Changing the path does not move existing data.
 - `workspaces.agentWorktrees` controls whether new standalone conversations get their own worktree. Feature agents keep sharing their feature workspace.
