@@ -113,3 +113,13 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   removePreview: (id: string) => ipcRenderer.send('preview:remove', id),
   reloadPreview: (id: string) => ipcRenderer.send('preview:reload', id),
 })
+
+const reportEditableFocus = (): void => {
+  const active = document.activeElement
+  const editable =
+    active instanceof HTMLElement &&
+    (active.matches('input, textarea, select') || active.isContentEditable)
+  ipcRenderer.send('app:editable-focus', editable)
+}
+document.addEventListener('focusin', reportEditableFocus, true)
+document.addEventListener('focusout', () => setTimeout(reportEditableFocus, 0), true)

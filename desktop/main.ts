@@ -19,6 +19,7 @@ import { createHash } from 'node:crypto'
 import { buildTrayMenu } from './tray/tray'
 import { readInspectorRequest } from './inspectorRequest/inspectorRequest'
 import { readPreviewHistoryShortcut } from './previewHistoryShortcut/previewHistoryShortcut'
+import { blocksAppHistoryShortcut } from './appHistoryGuard/appHistoryGuard'
 import {
   flushWebSession,
   persistExistingSessionCookies,
@@ -50,6 +51,7 @@ let serverUrl: string | undefined
 let tray: Tray
 let isQuitting = false
 let sessionFlushStarted = false
+let appEditableFocus = false
 const views = new Map<string, WebContentsView>()
 let projectTransition: WebContentsView | undefined
 let projectTransitionTimer: ReturnType<typeof setTimeout> | undefined
@@ -732,6 +734,21 @@ if (hasSingleInstanceLock)
       if (event.sender !== window.webContents) throw new Error('Invalid window')
       return window.isAlwaysOnTop()
     })
+    ipcMain.on('app:editable-focus', (event, editable) => {
+      if (event.sender === window.webContents) appEditableFocus = editable === true
+    })
+    window.webContents.on('before-input-event', (event, input) => {
+      if (
+        blocksAppHistoryShortcut({
+          key: input.key,
+          meta: input.meta,
+          shift: input.shift,
+          alt: input.alt,
+          editableFocus: appEditableFocus,
+        })
+      )
+        event.preventDefault()
+    })
     const trayIcon = nativeImage
       .createFromPath(path.join(home, 'public', 'agent-center-logo.png'))
       .resize({ width: 18, height: 18 })
@@ -941,11 +958,15 @@ if (hasSingleInstanceLock)
             alt: input.alt,
           }).action
           if (historyShortcut) {
-            event.preventDefault()
             const history = view?.webContents.navigationHistory
-            if (historyShortcut === 'back') {
-              if (history?.canGoBack()) history.goBack()
-            } else if (history?.canGoForward()) history.goForward()
+            const canNavigate =
+              historyShortcut === 'back'
+                ? Boolean(history?.canGoBack())
+                : Boolean(history?.canGoForward())
+            if (!canNavigate) return
+            event.preventDefault()
+            if (historyShortcut === 'back') history?.goBack()
+            else history?.goForward()
             return
           }
           const key = input.key.toLowerCase()
