@@ -73,6 +73,7 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center; Feature Ma
 - A conversation snapshots the type name, prompt, model, and effort at creation. Never rewrite an existing conversation from a type edit: changes are forward-only, and a referenced type is archived rather than deleted.
 - A custom prompt is configuration, not a security boundary. Custom conversations run in their own project worktrees with normal shell and file tools; do not add per-type tool allowlists or sandboxes without an approved decision.
 - Feature conversations and custom agent conversations share one sidebar conversation list (`D-06`): feature rows open their agents, agent rows open their chat, and the New conversation action belongs to the list header. Do not reintroduce a separate Agent conversations section.
+- The setup assistant is a chat. Manually added assistant messages may carry persisted CTAs (`ctas` on the message) that render as actions in the thread; setup questions belong in the conversation, not in separate setup panels. Provider CTAs open the connection flow from the chat.
 
 ## UI
 

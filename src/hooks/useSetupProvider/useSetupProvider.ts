@@ -8,6 +8,8 @@ import { apiGet } from '../../utils/api'
 export function useSetupProvider(): {
   ready: boolean
   loading: boolean
+  modelId: string | null
+  effort: string | null
   refresh: () => void
 } {
   const { data, isLoading, mutate } = useSWR<AgentModelSettingsView>(
@@ -15,9 +17,12 @@ export function useSetupProvider(): {
     (path: string) => apiGet<AgentModelSettingsView>({ path }),
     { revalidateOnFocus: true, shouldRetryOnError: false },
   )
+  const provider = readSetupProvider(data)
   return {
-    ready: readSetupProvider(data).ready,
+    ready: provider.ready,
     loading: !data && isLoading,
+    modelId: provider.model?.id ?? null,
+    effort: provider.model?.defaultEffort ?? data?.defaultEffort ?? null,
     refresh: () => void mutate(),
   }
 }

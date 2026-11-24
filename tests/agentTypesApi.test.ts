@@ -7,6 +7,8 @@ import { createServer } from 'vite'
 import { appendAgentConversationMessages } from '../src/core/agents/agentConversations/agentConversations'
 import { importProviderModel } from '../src/core/agents/agentModelSettings/agentModelSettings'
 import { agentCenterApiPlugin } from '../src/server/agentCenterApi'
+import { startProjectSetupChat } from '../src/lib/projectSetup/projectSetup'
+import { setApiBase } from '../src/utils/api'
 import { createTempRepository } from './helpers/fixtures'
 
 process.env.DEEPSEEK_API_KEY ??= 'test-key'
@@ -789,6 +791,59 @@ test('stop ends an active conversation turn through the API', async () => {
   }
 })
 
+test('stores CTA actions on manually added setup messages', async () => {
+  const fixture = await createTempRepository()
+  try {
+    await withServer({
+      root: fixture.root,
+      run: async (base) => {
+        const created = await postJson(`${base}/api/agent-conversations`, {
+          typeId: 'task',
+          title: 'Project setup',
+        })
+        assert.equal(created.status, 201)
+        const id = created.body.conversation.id as string
+        const message = {
+          text: 'Which AI provider should this project use?',
+          ctas: [
+            {
+              id: 'openai',
+              label: 'OpenAI',
+              description: 'Sign in with Codex',
+              action: 'setup-provider:openai',
+              tone: 'primary',
+            },
+            {
+              id: 'deepseek',
+              label: 'DeepSeek',
+              description: 'Use an API key',
+              action: 'setup-provider:deepseek',
+            },
+          ],
+        }
+        const seeded = await postJson(
+          `${base}/api/agent-conversations/${id}/setup-messages`,
+          { messages: [message] },
+        )
+        assert.equal(seeded.status, 200)
+        const stored = seeded.body.conversation.messages.at(-1) as {
+          text: string
+          ctas: unknown
+        }
+        assert.equal(stored.text, message.text)
+        assert.deepEqual(stored.ctas, message.ctas)
+        const again = await postJson(
+          `${base}/api/agent-conversations/${id}/setup-messages`,
+          { messages: [message] },
+        )
+        assert.equal(again.body.conversation.messages.length, 1)
+      },
+    })
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
 test('records each setup issue as one assistant message', async () => {
   const fixture = await createTempRepository()
   try {
@@ -837,6 +892,49 @@ test('records each setup issue as one assistant message', async () => {
           { messages: ['Hello'] },
         )
         assert.equal(rejected.status, 400)
+      },
+    })
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
+test('starts the setup chat without a provider and seeds the provider CTAs', async () => {
+  const fixture = await createTempRepository()
+  try {
+    await withServer({
+      root: fixture.root,
+      run: async (base) => {
+        setApiBase(base)
+        try {
+          const result = await startProjectSetupChat({
+            issues: [],
+            needsProvider: true,
+          })
+          const response = await fetch(
+            `${base}/api/agent-conversations/${result.conversationId}`,
+          )
+          assert.equal(response.status, 200)
+          const body = (await response.json()) as {
+            conversation: {
+              messages: { text: string; ctas?: { action: string }[] }[]
+            }
+          }
+          const providerMessage = body.conversation.messages.find(
+            (message) => message.ctas?.length,
+          )
+          assert.ok(providerMessage)
+          assert.match(
+            providerMessage.text,
+            /Which AI provider should this project use\?/,
+          )
+          assert.deepEqual(
+            providerMessage.ctas?.map((cta) => cta.action),
+            ['setup-provider:openai', 'setup-provider:deepseek'],
+          )
+        } finally {
+          setApiBase('')
+        }
       },
     })
   } finally {

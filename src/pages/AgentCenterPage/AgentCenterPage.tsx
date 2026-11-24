@@ -1121,7 +1121,10 @@ export function AgentSidebar(props: {
     setStartingSetup(true)
     setActionError(null)
     try {
-      const result = await startProjectSetupChat({ issues: setup.issues })
+      const result = await startProjectSetupChat({
+        issues: setup.issues,
+        needsProvider: !setupProvider.ready,
+      })
       openConversation(result.conversationId)
       void load()
     } catch (failure) {

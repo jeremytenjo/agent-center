@@ -3,6 +3,7 @@ import test from 'node:test'
 
 import {
   projectSetupMessages,
+  providerSetupMessage,
   readSetupProvider,
 } from '../src/lib/projectSetup/projectSetup'
 import type {
@@ -134,4 +135,16 @@ test('welcomes support questions when project setup is complete', () => {
   assert.match(result.messages[0]!, /Everything is set up/)
   assert.match(result.messages[0]!, /Project settings/)
   assert.match(result.messages[0]!, /updates, migrations/)
+})
+
+test('the provider question is a message with project actions', () => {
+  assert.match(providerSetupMessage.text, /Which AI provider should this project use\?/)
+  assert.deepEqual(
+    providerSetupMessage.ctas?.map((cta) => cta.action),
+    ['setup-provider:openai', 'setup-provider:deepseek'],
+  )
+  assert.deepEqual(
+    providerSetupMessage.ctas?.map((cta) => cta.label),
+    ['OpenAI', 'DeepSeek'],
+  )
 })

@@ -7,6 +7,7 @@ import {
   ConversationThread,
   groupConversationItems,
 } from '../src/components/ConversationThread/ConversationThread'
+import { ConversationMessage } from '../src/components/ConversationMessage/ConversationMessage'
 import { ConversationFileChanges } from '../src/components/ConversationFileChanges/ConversationFileChanges'
 import {
   OPTIMISTIC_ATTACHMENTS_ONLY_TEXT,
@@ -259,4 +260,50 @@ test('an empty conversation shows the empty state only without messages', () => 
   )
   assert.doesNotMatch(queued, /Send the first message to start this conversation\./)
   assert.match(queued, /First message/)
+})
+
+test('agent messages render persisted CTA actions', () => {
+  const item: ConversationItem = {
+    id: 'm1',
+    type: 'agentMessage',
+    text: 'Which AI provider should this project use?',
+    ctas: [
+      {
+        id: 'openai',
+        label: 'OpenAI',
+        description: 'Sign in with Codex',
+        action: 'setup-provider:openai',
+        tone: 'primary',
+      },
+      {
+        id: 'deepseek',
+        label: 'DeepSeek',
+        description: 'Use an API key',
+        action: 'setup-provider:deepseek',
+      },
+    ],
+  }
+  const markup = renderToStaticMarkup(
+    createElement(ConversationMessage, {
+      item,
+      featureId: '',
+      agentId: null,
+      compact: true,
+      onCta: () => undefined,
+    }),
+  )
+  assert.match(markup, /OpenAI/)
+  assert.match(markup, /Sign in with Codex/)
+  assert.match(markup, /DeepSeek/)
+  assert.match(markup, /Use an API key/)
+  assert.doesNotMatch(markup, /disabled=""/)
+  const withoutHandler = renderToStaticMarkup(
+    createElement(ConversationMessage, {
+      item,
+      featureId: '',
+      agentId: null,
+      compact: true,
+    }),
+  )
+  assert.match(withoutHandler, /disabled=""/)
 })

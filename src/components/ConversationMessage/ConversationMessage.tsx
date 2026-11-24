@@ -301,7 +301,7 @@ export function ConversationMessage(props: {
                   key={cta.id}
                   type='button'
                   variant={cta.tone === 'primary' ? 'default' : 'outline'}
-                  className='h-auto w-full justify-start px-3 py-2 text-left'
+                  className='h-auto w-full max-w-xs justify-start px-3 py-2 text-left'
                   disabled={!props.onCta}
                   onClick={() => props.onCta?.(cta)}
                 >
