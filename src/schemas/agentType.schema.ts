@@ -125,6 +125,11 @@ export const agentConversationCtaSchema = z
   })
   .strict()
 
+/**
+ * Stored conversations are written by whichever build is running. Older
+ * processes must be able to read and re-save newer optional fields instead of
+ * rejecting the whole conversation, so persisted state is not strict.
+ */
 export const agentConversationMessageSchema = z
   .object({
     id: z.string().min(1).max(80),
@@ -139,7 +144,7 @@ export const agentConversationMessageSchema = z
       .optional(),
     createdAt: z.string(),
   })
-  .strict()
+  .passthrough()
 
 export const agentConversationInputSchema = z
   .object({
@@ -192,7 +197,7 @@ export const agentConversationSchema = z
     createdAt: z.string(),
     updatedAt: z.string(),
   })
-  .strict()
+  .passthrough()
 
 export type AgentType = z.infer<typeof agentTypeSchema>
 export type AgentTypeInput = z.infer<typeof agentTypeInputSchema>

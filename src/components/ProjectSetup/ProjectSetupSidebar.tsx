@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { RefreshCwIcon, SettingsIcon, WrenchIcon, XIcon } from 'lucide-react'
 
 import {
@@ -26,6 +26,20 @@ import {
 } from '../../lib/projectSetup/projectSetup'
 import { apiPost } from '../../utils/api'
 
+const setupWidthKey = 'fm:setup-assistant-width'
+const minimumSetupWidth = 280
+const maximumSetupWidth = 560
+const defaultSetupWidth = 320
+
+const clampSetupWidth = (value: number): number => {
+  if (typeof window === 'undefined')
+    return Math.max(minimumSetupWidth, Math.min(maximumSetupWidth, value))
+  return Math.max(
+    minimumSetupWidth,
+    Math.min(value, Math.min(maximumSetupWidth, window.innerWidth - 360)),
+  )
+}
+
 /** Full-height rail that talks to the project setup agent. */
 export function ProjectSetupSidebar() {
   const setup = useProjectSetup()
@@ -37,11 +51,70 @@ export function ProjectSetupSidebar() {
   const [restarting, setRestarting] = useState(false)
   const [closing, setClosing] = useState(false)
   const [closeError, setCloseError] = useState('')
+  const [sidebarWidth, setSidebarWidth] = useState(() => {
+    if (typeof window === 'undefined') return defaultSetupWidth
+    try {
+      const stored = Number(window.localStorage.getItem(setupWidthKey))
+      return clampSetupWidth(
+        Number.isFinite(stored) && stored > 0 ? stored : defaultSetupWidth,
+      )
+    } catch {
+      return defaultSetupWidth
+    }
+  })
   const request = useRef<Promise<string> | null>(null)
   const conversationPane = useRef<AgentConversationPaneHandle>(null)
   const [canSend, setCanSend] = useState(false)
   const completionRecorded = useRef<string | null>(null)
   const completionPending = useRef<string | null>(null)
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(setupWidthKey, String(sidebarWidth))
+    } catch {
+      /* optional */
+    }
+  }, [sidebarWidth])
+
+  useEffect(() => {
+    const onResize = (): void => setSidebarWidth((current) => clampSetupWidth(current))
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
+  const startResize = (event: PointerEvent<HTMLDivElement>): void => {
+    if (event.button !== 0) return
+    event.preventDefault()
+    const startX = event.clientX
+    const startWidth = sidebarWidth
+    const onMove = (move: globalThis.PointerEvent): void =>
+      setSidebarWidth(clampSetupWidth(startWidth + move.clientX - startX))
+    const onUp = (): void => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp, { once: true })
+  }
+
+  const resizeWithKeyboard = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault()
+      setSidebarWidth((current) => clampSetupWidth(current - 16))
+    }
+    if (event.key === 'ArrowRight') {
+      event.preventDefault()
+      setSidebarWidth((current) => clampSetupWidth(current + 16))
+    }
+    if (event.key === 'Home') {
+      event.preventDefault()
+      setSidebarWidth(minimumSetupWidth)
+    }
+    if (event.key === 'End') {
+      event.preventDefault()
+      setSidebarWidth(maximumSetupWidth)
+    }
+  }
 
   const restart = async (): Promise<void> => {
     if (restarting) return
@@ -147,7 +220,8 @@ export function ProjectSetupSidebar() {
   return (
     <aside
       aria-label='Project setup'
-      className='flex w-80 shrink-0 flex-col gap-3 self-stretch overflow-hidden border-r border-border bg-muted/20 p-4'
+      style={{ width: sidebarWidth }}
+      className='relative flex shrink-0 flex-col gap-3 self-stretch overflow-hidden border-r border-border bg-muted/20 p-4'
     >
       <div className='flex shrink-0 items-center gap-2'>
         <WrenchIcon aria-hidden='true' className='size-4 text-warning' />
@@ -246,6 +320,24 @@ export function ProjectSetupSidebar() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <div
+        role='separator'
+        aria-orientation='vertical'
+        aria-label='Resize the setup assistant'
+        aria-valuemin={minimumSetupWidth}
+        aria-valuemax={
+          typeof window === 'undefined'
+            ? maximumSetupWidth
+            : Math.min(maximumSetupWidth, window.innerWidth - 360)
+        }
+        aria-valuenow={sidebarWidth}
+        tabIndex={0}
+        onPointerDown={startResize}
+        onKeyDown={resizeWithKeyboard}
+        onDoubleClick={() => setSidebarWidth(defaultSetupWidth)}
+        title='Drag to resize the setup assistant'
+        className='absolute inset-y-0 right-0 z-20 w-1.5 cursor-col-resize touch-none bg-transparent transition-colors hover:bg-primary/30 focus-visible:bg-primary/40 focus-visible:outline-none'
+      />
     </aside>
   )
 }

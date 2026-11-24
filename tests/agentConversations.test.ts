@@ -57,6 +57,51 @@ const typeInput = (
   ...overrides,
 })
 
+test('reads conversations written by a newer build without rejecting new fields', async () => {
+  const fixture = await createTempRoot()
+  try {
+    const { type } = await createAgentType({ root: fixture.root, input: typeInput() })
+    const conversation = await createAgentConversation({
+      root: fixture.root,
+      input: { typeId: type.id, title: 'Forward compatible' },
+    })
+    const file = conversationPath(fixture.root, conversation.id)
+    const stored = JSON.parse(await readFile(file, 'utf8')) as Record<string, unknown> & {
+      messages: { id: string; role: string; text: string; createdAt: string }[]
+    }
+    stored.futureConversationField = { enabled: true }
+    stored.messages = [
+      {
+        id: 'm1',
+        role: 'agent',
+        text: 'Hello',
+        createdAt: new Date().toISOString(),
+      },
+    ]
+    ;(stored.messages[0] as Record<string, unknown>).futureMessageField = 'cta'
+    await writeFile(file, JSON.stringify(stored))
+
+    const read = (await getAgentConversation({
+      root: fixture.root,
+      id: conversation.id,
+    })) as unknown as Record<string, unknown> & { messages: Record<string, unknown>[] }
+    assert.deepEqual(read.futureConversationField, { enabled: true })
+    assert.equal(read.messages[0]?.futureMessageField, 'cta')
+
+    await appendAgentConversationMessages({
+      root: fixture.root,
+      id: conversation.id,
+      messages: [{ role: 'user', text: 'Next' }],
+    })
+    const after = JSON.parse(await readFile(file, 'utf8')) as {
+      messages: Record<string, unknown>[]
+    }
+    assert.equal(after.messages[0]?.futureMessageField, 'cta')
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
 test('creates a conversation with a prompt, model, and effort snapshot', async () => {
   const fixture = await createTempRoot()
   try {
