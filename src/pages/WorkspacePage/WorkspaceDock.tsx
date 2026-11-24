@@ -189,20 +189,6 @@ function NewTabFavorites(props: { previewId: string }) {
               </span>
             </li>
           ))}
-          <li className='flex min-w-0 flex-col items-center'>
-            <button
-              type='button'
-              aria-label='Add website'
-              title='Add website'
-              onClick={() => window.dispatchEvent(new Event('workspace-add-website'))}
-              className='flex aspect-square w-full items-center justify-center rounded-2xl border border-dashed border-border text-muted-foreground transition-colors hover:border-foreground/25 hover:bg-muted/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none'
-            >
-              <PlusIcon aria-hidden='true' className='size-6' />
-            </button>
-            <span className='mt-2 w-full truncate text-center text-xs text-muted-foreground'>
-              Add website
-            </span>
-          </li>
         </ul>
         {error ? (
           <p role='alert' className='text-sm text-destructive'>
