@@ -4,6 +4,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import { Button } from '../ui/button'
 import { startNpmScriptRun, stopNpmScriptRun } from '../../lib/npmScriptRuns'
+import { clearTerminalActivity, setTerminalActivity } from '../../lib/terminalActivity'
 import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 
 const sentCommands = new Set<string>()
@@ -179,6 +180,7 @@ export function WorkspaceTerminal(props: {
       sendResize()
     })
     socket.addEventListener('message', (event) => {
+      if (disposed) return
       try {
         const message = JSON.parse(event.data)
         if (message.type === 'session') {
@@ -196,12 +198,21 @@ export function WorkspaceTerminal(props: {
         if (
           message.type === 'process' &&
           (typeof message.title === 'string' || message.title === null)
-        )
+        ) {
           onProcessChange.current?.(message.title)
+          setTerminalActivity({
+            workspaceId,
+            panelId: props.sessionKey,
+            title: message.title,
+            longRunning: message.longRunning === true,
+          })
+        }
         if (message.type === 'error') setError(message.message)
         if (message.type === 'exit') {
+          if (disposed) return
           sentCommands.delete(sessionId)
           onProcessChange.current?.(null)
+          clearTerminalActivity({ workspaceId, panelId: props.sessionKey })
           stopNpmScriptRun(props.sessionKey, workspaceId)
           setError(
             typeof message.exitCode === 'number'
@@ -217,10 +228,10 @@ export function WorkspaceTerminal(props: {
       if (!disposed) setError('Unable to connect to the terminal.')
     })
     socket.addEventListener('close', () => {
-      if (!disposed) {
-        stopNpmScriptRun(props.sessionKey, workspaceId)
-        setError((current) => current || 'Terminal disconnected.')
-      }
+      if (disposed) return
+      clearTerminalActivity({ workspaceId, panelId: props.sessionKey })
+      stopNpmScriptRun(props.sessionKey, workspaceId)
+      setError((current) => current || 'Terminal disconnected.')
     })
     const closeSession = (event: Event) => {
       if ((event as CustomEvent<string>).detail !== props.sessionKey) return
@@ -235,6 +246,7 @@ export function WorkspaceTerminal(props: {
     })
     return () => {
       disposed = true
+      clearTerminalActivity({ workspaceId, panelId: props.sessionKey })
       window.removeEventListener('workspace-terminal-close', closeSession)
       window.removeEventListener('workspace-show-panel', refit)
       window.removeEventListener('workspace-preview-update', refit)

@@ -56,6 +56,7 @@ export const agentModelSettingsSchema = z
     commitMessageEffort: z.string().trim().min(1).max(40).optional(),
     planningModelId: z.string().min(1).max(64).optional(),
     planningEffort: z.string().trim().min(1).max(40).optional(),
+    codexAccountId: z.string().trim().min(1).max(64).nullable().default(null),
     providerDefaults: z
       .record(z.string().trim().min(1).max(40), z.string().min(1))
       .default({}),
@@ -157,8 +158,10 @@ export type AgentModelSummary = Omit<AgentModelConfig, 'apiKey'> & {
   ready: boolean
   commandAvailable: boolean
   resolvedCommand: string
+  signedIn?: boolean
 }
 export type AgentModelSettingsView = {
+  codexAccountId: string | null
   defaultModelId: string
   defaultEffort: string
   commitMessageModelId: string

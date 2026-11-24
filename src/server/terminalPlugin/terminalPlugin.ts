@@ -10,6 +10,10 @@ import {
   findForegroundProcess,
   parseProcessList,
 } from './foregroundProcess/foregroundProcess'
+import {
+  trackTerminalProcess,
+  type TerminalProcessActivity,
+} from './processActivity/processActivity'
 import { readPreviewEnvironment } from './previewEnvironment/previewEnvironment'
 import { createEditorHelper } from '../inspector/createEditorHelper/createEditorHelper'
 import {
@@ -50,7 +54,7 @@ export function terminalPlugin(props: {
         screenName?: string
         timer?: ReturnType<typeof setTimeout>
         cwd: string
-        processTitle?: string | null
+        activity?: TerminalProcessActivity
       }
     >()
     let processPollRunning = false
@@ -77,11 +81,22 @@ export function terminalPlugin(props: {
               pid: session.terminal.pid,
               screenName: session.screenName,
             })
-            if (session.processTitle === title) return
-            session.processTitle = title
+            const { activity, changed } = trackTerminalProcess({
+              previous: session.activity,
+              title,
+              now: Date.now(),
+            })
+            if (!changed) return
+            session.activity = activity
             session.clients.forEach((client) => {
               if (client.readyState === WebSocket.OPEN)
-                client.send(JSON.stringify({ type: 'process', title }))
+                client.send(
+                  JSON.stringify({
+                    type: 'process',
+                    title: activity.title,
+                    longRunning: activity.longRunning,
+                  }),
+                )
             })
           })
         },
@@ -277,8 +292,14 @@ export function terminalPlugin(props: {
         current.timer = undefined
         current.clients.add(client)
         client.send(JSON.stringify({ type: 'session', reattached }))
-        if (current.processTitle !== undefined)
-          client.send(JSON.stringify({ type: 'process', title: current.processTitle }))
+        if (current.activity)
+          client.send(
+            JSON.stringify({
+              type: 'process',
+              title: current.activity.title,
+              longRunning: current.activity.longRunning,
+            }),
+          )
         pollProcesses()
         if (current.history)
           client.send(JSON.stringify({ type: 'data', data: current.history }))

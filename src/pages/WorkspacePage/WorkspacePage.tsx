@@ -7,7 +7,6 @@ import {
   FolderIcon,
   ListChecksIcon,
   LayersIcon,
-  TerminalIcon,
 } from 'lucide-react'
 
 import { AgentSidebar } from '../AgentCenterPage/AgentCenterPage'
@@ -16,6 +15,7 @@ import { FileSearch } from '../../components/FileSearch/FileSearch'
 import { FilesPanel } from '../../components/FilesPanel/FilesPanel'
 import { SourceControlPanel } from '../../components/SourceControl/SourceControlPanel'
 import { TerminalDock } from '../../components/WorkspaceTerminal/TerminalDock'
+import { TerminalTabTitle } from '../../components/WorkspaceTerminal/TerminalTabTitle/TerminalTabTitle'
 import { WorkspaceNpmScripts } from '../../components/WorkspaceNpmScripts/WorkspaceNpmScripts'
 import DockableWorkspace, {
   type DockableWorkspacePanel,
@@ -411,12 +411,7 @@ export function WorkspacePage(props: {
           ...(featurePanel ? [featurePanel] : []),
           {
             id: 'terminal',
-            title: (
-              <span className='inline-flex items-center gap-2'>
-                <TerminalIcon aria-hidden='true' className='size-4' />
-                Terminal
-              </span>
-            ),
+            title: <TerminalTabTitle />,
             label: 'Terminal',
             scrollable: false,
             content: <TerminalDock key={workspaceId} />,

@@ -29,6 +29,7 @@ const model: AgentModelSummary = {
 }
 
 const settings: AgentModelSettingsView = {
+  codexAccountId: null,
   defaultModelId: model.id,
   defaultEffort: 'medium',
   commitMessageModelId: model.id,

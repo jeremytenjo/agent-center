@@ -16,6 +16,7 @@ import {
   defaultAgentModelSettings,
   knownModelEfforts,
 } from '../../../lib/agentModels'
+import { applyCodexAccountEnv, listCodexAccounts } from '../codexAccounts/codexAccounts'
 import {
   agentModelConfigSchema,
   agentModelInputSchema,
@@ -41,18 +42,23 @@ export function resolveCodexCommand(props: { override?: string | null } = {}): s
   if (props.override) return props.override
   if (process.env.FM_CODEX_COMMAND) return process.env.FM_CODEX_COMMAND
   if (process.platform === 'darwin') {
-    const codexHome = process.env.CODEX_HOME ?? join(homedir(), '.codex')
-    const bundled = join(
-      codexHome,
-      'plugins',
-      '.plugin-appserver',
-      'codex-cli',
-      'CodexCLI.app',
-      'Contents',
-      'MacOS',
-      'codex',
-    )
-    if (existsSync(bundled)) return bundled
+    for (const codexHome of new Set([
+      process.env.CODEX_HOME,
+      join(homedir(), '.codex'),
+    ])) {
+      if (!codexHome) continue
+      const bundled = join(
+        codexHome,
+        'plugins',
+        '.plugin-appserver',
+        'codex-cli',
+        'CodexCLI.app',
+        'Contents',
+        'MacOS',
+        'codex',
+      )
+      if (existsSync(bundled)) return bundled
+    }
   }
   return 'codex'
 }
@@ -133,12 +139,20 @@ export function summarizeAgentModel(props: {
   const hasApiKey = envKey ? Boolean(props.model.apiKey || process.env[envKey]) : false
   const command = agentModelCommand({ model: props.model })
   const commandAvailable = isCommandAvailable({ command })
+  const codexHome = process.env.CODEX_HOME ?? join(homedir(), '.codex')
+  const codexSignedIn = existsSync(join(codexHome, 'auth.json'))
+  const cliReady =
+    props.model.auth.type === 'cli' &&
+    (props.model.runtime === 'codex' ? codexSignedIn : true)
   return {
     ...model,
     hasApiKey,
     commandAvailable,
     resolvedCommand: command,
-    ready: commandAvailable && (props.model.auth.type === 'cli' || hasApiKey),
+    ready: commandAvailable && (cliReady || hasApiKey),
+    ...(props.model.runtime === 'codex' && props.model.auth.type === 'cli'
+      ? { signedIn: codexSignedIn }
+      : {}),
   }
 }
 
@@ -307,6 +321,7 @@ function normalizeSettings(props: { settings: AgentModelSettings }): AgentModelS
 function settingsView(props: { settings: AgentModelSettings }): AgentModelSettingsView {
   const settings = normalizeSettings({ settings: props.settings })
   return {
+    codexAccountId: settings.codexAccountId ?? null,
     defaultModelId: settings.defaultModelId,
     defaultEffort: settings.defaultEffort,
     commitMessageModelId: settings.commitMessageModelId ?? settings.defaultModelId,
@@ -331,8 +346,12 @@ export async function readAgentModelSettings(props: {
   try {
     raw = await readFile(file, 'utf8')
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      await applyCodexAccountEnv({
+        accountId: defaultAgentModelSettings.codexAccountId,
+      }).catch(() => undefined)
       return { settings: defaultAgentModelSettings, file }
+    }
     throw error
   }
   let parsed: unknown
@@ -348,6 +367,9 @@ export async function readAgentModelSettings(props: {
     throw new Error(
       `Agent model settings are invalid: ${result.error.issues.map((issue) => issue.message).join('; ')}`,
     )
+  await applyCodexAccountEnv({ accountId: result.data.codexAccountId }).catch(
+    () => undefined,
+  )
   return { settings: result.data, file }
 }
 
@@ -869,4 +891,21 @@ export async function setDefaultAgentModel(props: {
   const next = { ...settings, defaultModelId: props.id }
   await writeAgentModelSettings({ root: props.root, settings: next })
   return settingsView({ settings: next })
+}
+
+export async function setCodexAccountId(props: {
+  root: string
+  accountId: string | null
+}): Promise<AgentModelSettingsView> {
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  if (props.accountId) {
+    const { accounts } = await listCodexAccounts()
+    if (!accounts.some((account) => account.id === props.accountId))
+      throw new Error('Choose an existing Codex account.')
+  }
+  await writeAgentModelSettings({
+    root: props.root,
+    settings: { ...settings, codexAccountId: props.accountId },
+  })
+  return listAgentModelSettings({ root: props.root })
 }

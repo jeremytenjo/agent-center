@@ -44,6 +44,7 @@ import {
 } from '../../components/ui/select'
 import { Skeleton } from '../../components/ui/skeleton'
 import { ProviderLogo } from '../../components/ProviderLogo/ProviderLogo'
+import { CodexAccountsCard } from '../../components/CodexAccounts/CodexAccountsCard'
 import type {
   AgentModelSettingsView,
   AgentModelSummary,
@@ -142,6 +143,12 @@ function ModelStatus(props: { model: AgentModelSummary }) {
   if (!props.model.commandAvailable) return <Badge tone='warn'>CLI not found</Badge>
   if (props.model.auth.type === 'api-key' && !props.model.hasApiKey)
     return <Badge tone='warn'>Needs API key</Badge>
+  if (
+    props.model.runtime === 'codex' &&
+    props.model.auth.type === 'cli' &&
+    props.model.signedIn === false
+  )
+    return <Badge tone='warn'>Sign-in required</Badge>
   return <Badge tone='good'>Ready</Badge>
 }
 
@@ -1124,6 +1131,9 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
             </PopoverPrimitive.Portal>
           </PopoverPrimitive.Root>
         </header>
+      ) : null}
+      {view === 'ai-providers' ? (
+        <CodexAccountsCard onChanged={() => void load()} />
       ) : null}
       {error ? (
         <p role='alert' className='text-sm text-destructive'>

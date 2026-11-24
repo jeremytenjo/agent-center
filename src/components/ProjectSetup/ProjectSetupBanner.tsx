@@ -11,10 +11,12 @@ import {
   DialogTitle,
 } from '../ui/dialog'
 import { useProjectSetup } from '../../hooks/useProjectSetup/useProjectSetup'
+import { useSetupProvider } from '../../hooks/useSetupProvider/useSetupProvider'
 import { startProjectSetupChat } from '../../lib/projectSetup/projectSetup'
 
 export function ProjectSetupBanner() {
   const setup = useProjectSetup()
+  const provider = useSetupProvider()
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState('')
   const [conversationId, setConversationId] = useState<string | null>(null)
@@ -51,15 +53,21 @@ export function ProjectSetupBanner() {
             </p>
           ) : null}
         </div>
-        <Button
-          type='button'
-          size='sm'
-          className='shrink-0'
-          disabled={starting}
-          onClick={() => void start()}
-        >
-          {starting ? 'Starting…' : 'Set up with agent'}
-        </Button>
+        {provider.loading ? null : provider.ready ? (
+          <Button
+            type='button'
+            size='sm'
+            className='shrink-0'
+            disabled={starting}
+            onClick={() => void start()}
+          >
+            {starting ? 'Starting…' : 'Set up with agent'}
+          </Button>
+        ) : (
+          <Button asChild size='sm' variant='outline' className='shrink-0'>
+            <a href='#/agent-center/settings/ai-providers'>Add AI provider</a>
+          </Button>
+        )}
       </div>
       <Dialog
         open={conversationId !== null}

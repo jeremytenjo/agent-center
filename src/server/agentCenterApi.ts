@@ -116,6 +116,7 @@ import {
   resolveAgentTypeModelDefault,
   setAgentModelDefaultEffort,
   setAgentTypeDefault,
+  setCodexAccountId,
   setCommitMessageEffort,
   setCommitMessageModel,
   setDefaultAgentEffort,
@@ -129,6 +130,11 @@ import {
   updateProviderConnection,
 } from '../core/agents/agentModelSettings/agentModelSettings'
 import { readProviderUsage } from '../core/agents/providerUsage/providerUsage'
+import {
+  createCodexAccount,
+  listCodexAccounts,
+  readCodexAccountStatus,
+} from '../core/agents/codexAccounts/codexAccounts'
 import {
   discoverProviderModels,
   listAvailableProviderModels,
@@ -982,6 +988,65 @@ export function agentCenterApiPlugin(props: {
             response,
             status: 200,
             body: await listAgentModelSettings({ root: props.root }),
+          })
+          return
+        }
+        if (url.pathname === '/api/codex-accounts' && request.method === 'GET') {
+          const { settings } = await readAgentModelSettings({ root: props.root })
+          const { accounts } = await listCodexAccounts()
+          const statuses = await Promise.all(
+            accounts.map(async (account) => ({
+              id: account.id,
+              ...(await readCodexAccountStatus({ home: account.home })),
+            })),
+          )
+          sendJson({
+            response,
+            status: 200,
+            body: {
+              accounts,
+              selectedId: settings.codexAccountId ?? 'machine',
+              statuses,
+            },
+          })
+          return
+        }
+        if (url.pathname === '/api/codex-accounts' && request.method === 'POST') {
+          const parsed = z
+            .object({ name: z.string().trim().min(1).max(40) })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Name the account with 1–40 characters.',
+            })
+          sendJson({
+            response,
+            status: 201,
+            body: await createCodexAccount({ name: parsed.data.name }),
+          })
+          return
+        }
+        if (url.pathname === '/api/codex-accounts/select' && request.method === 'POST') {
+          const parsed = z
+            .object({ accountId: z.string().trim().min(1).max(64).nullable() })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose an existing Codex account.',
+            })
+          sendJson({
+            response,
+            status: 200,
+            body: {
+              settings: await setCodexAccountId({
+                root: props.root,
+                accountId: parsed.data.accountId,
+              }),
+            },
           })
           return
         }

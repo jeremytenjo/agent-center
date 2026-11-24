@@ -88,6 +88,7 @@ import {
 import { AgentConversationPane } from '../../components/AgentConversationPane/AgentConversationPane'
 import { AgentTypePicker } from '../../components/AgentTypePicker/AgentTypePicker'
 import { useProjectSetup } from '../../hooks/useProjectSetup/useProjectSetup'
+import { useSetupProvider } from '../../hooks/useSetupProvider/useSetupProvider'
 import { startProjectSetupChat } from '../../lib/projectSetup/projectSetup'
 import {
   NotificationPopover,
@@ -1113,6 +1114,7 @@ export function AgentSidebar(props: {
       .catch(() => undefined)
   }
   const setup = useProjectSetup()
+  const setupProvider = useSetupProvider()
   const [startingSetup, setStartingSetup] = useState(false)
   const startSetup = async (): Promise<void> => {
     if (startingSetup) return
@@ -2155,16 +2157,27 @@ export function AgentSidebar(props: {
                   </p>
                 </div>
               </div>
-              <Button
-                type='button'
-                variant='outline'
-                size='sm'
-                className='mt-2 w-full'
-                disabled={startingSetup}
-                onClick={() => void startSetup()}
-              >
-                {startingSetup ? 'Starting…' : 'Chat with setup agent'}
-              </Button>
+              {setupProvider.loading ? null : setupProvider.ready ? (
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  className='mt-2 w-full'
+                  disabled={startingSetup}
+                  onClick={() => void startSetup()}
+                >
+                  {startingSetup ? 'Starting…' : 'Chat with setup agent'}
+                </Button>
+              ) : (
+                <div className='mt-2 flex flex-col gap-1.5'>
+                  <p className='text-[11px] text-muted-foreground'>
+                    Add an AI provider to chat with the setup agent.
+                  </p>
+                  <Button asChild variant='outline' size='sm' className='w-full'>
+                    <a href='#/agent-center/settings/ai-providers'>Add AI provider</a>
+                  </Button>
+                </div>
+              )}
             </div>
           ) : null}
           {search && conversationEntries.length > 0 ? (

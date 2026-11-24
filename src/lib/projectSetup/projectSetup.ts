@@ -1,6 +1,10 @@
 import { writeAgentDraft } from '../agentDrafts'
 import { apiGet, apiPost } from '../../utils/api'
 import type { ProjectConfigView } from '../../schemas/projectConfig.schema'
+import type {
+  AgentModelSettingsView,
+  AgentModelSummary,
+} from '../../schemas/agentModel.schema'
 
 export type ProjectSetupIssue = {
   id: 'git' | 'config' | 'features' | 'dev'
@@ -25,6 +29,15 @@ export async function startProjectSetupChat(props: {
   projectName?: string
   issues: ProjectSetupIssue[]
 }): Promise<{ conversationId: string }> {
+  const settings = await apiGet<AgentModelSettingsView>({
+    path: '/api/agent-models',
+  }).catch(() => null)
+  const provider = readSetupProvider(settings ?? undefined)
+  if (!settings || !provider.model || !provider.ready) {
+    throw new Error(
+      'Add an AI provider in project settings before starting the setup agent.',
+    )
+  }
   const prompt = projectSetupPrompt({
     ...(props.projectName ? { projectName: props.projectName } : {}),
     issues: props.issues,
@@ -36,12 +49,20 @@ export async function startProjectSetupChat(props: {
     (conversation) => conversation.title === 'Project setup' && !conversation.archivedAt,
   )
   if (found) {
+    await apiPost({
+      path: `/api/agent-conversations/${encodeURIComponent(found.id)}/model`,
+      body: { modelId: settings.defaultModelId, effort: settings.defaultEffort },
+    }).catch(() => undefined)
     writeAgentDraft('conversation', found.id, prompt)
     return { conversationId: found.id }
   }
   const created = await apiPost<{ conversation: { id: string } }>({
     path: '/api/agent-conversations',
-    body: { typeId: 'task' },
+    body: {
+      typeId: 'task',
+      modelId: settings.defaultModelId,
+      effort: settings.defaultEffort,
+    },
   })
   const conversationId = created.conversation.id
   await apiPost({
@@ -102,4 +123,15 @@ export function deriveProjectSetupIssues(props: {
     })
   }
   return issues
+}
+
+export function readSetupProvider(settings: AgentModelSettingsView | undefined): {
+  model: AgentModelSummary | null
+  ready: boolean
+} {
+  const model =
+    settings?.models.find(
+      (candidate) => candidate.id === settings.defaultModelId && candidate.enabled,
+    ) ?? null
+  return { model, ready: Boolean(model?.ready) }
 }
