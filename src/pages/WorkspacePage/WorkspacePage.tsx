@@ -352,19 +352,22 @@ export function WorkspacePage(props: {
       <ProjectSetupSidebar />
       <DockableWorkspace
         storageKey='agent-center-workspace-sections-v1'
-        layoutVersion={4}
+        layoutVersion={5}
         migrateLayout={(props) => {
           const files = props.api.getPanel('files')
           const main = props.api.getPanel('main')
           if (!files || !main) return
           const group = main.api.group
-          const mainIndex = group.panels.findIndex((panel) => panel.id === 'main')
+          const terminal = props.api.getPanel('terminal')
+          const anchor = terminal?.api.group === group ? terminal : main
+          const anchorIndex = group.panels.findIndex((panel) => panel.id === anchor.id)
           const filesIndex = group.panels.findIndex((panel) => panel.id === 'files')
-          if (files.api.group === group && filesIndex === mainIndex + 1) return
+          const targetIndex = anchorIndex + 1
+          if (files.api.group === group && filesIndex === targetIndex) return
           files.api.moveTo({
             group,
             position: 'center',
-            index: mainIndex + 1,
+            index: targetIndex,
             skipSetActive: true,
           })
         }}
@@ -397,6 +400,16 @@ export function WorkspacePage(props: {
             content: main,
             defaultPosition: { referencePanel: 'agents', direction: 'right' },
           },
+          ...(featurePanel ? [featurePanel] : []),
+          {
+            id: 'terminal',
+            title: <TerminalTabTitle />,
+            label: 'Terminal',
+            scrollable: false,
+            content: <TerminalDock key={workspaceId} />,
+            defaultPosition: { referencePanel: 'main', direction: 'within' },
+            inactive: true,
+          },
           {
             id: 'files',
             title: (
@@ -407,16 +420,6 @@ export function WorkspacePage(props: {
             ),
             label: 'Files',
             content: <FilesPanel key={workspaceId} />,
-            defaultPosition: { referencePanel: 'main', direction: 'within' },
-            inactive: true,
-          },
-          ...(featurePanel ? [featurePanel] : []),
-          {
-            id: 'terminal',
-            title: <TerminalTabTitle />,
-            label: 'Terminal',
-            scrollable: false,
-            content: <TerminalDock key={workspaceId} />,
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,
           },
