@@ -163,6 +163,8 @@ type ListedAgentConversation = {
   title?: string
   modelId: string
   effort: string
+  workspaceId?: string
+  workspaceBranch?: string
   messageCount: number
   workingSince?: string
   lastError?: string
@@ -582,6 +584,7 @@ export function AgentSidebar(props: {
     projectName: string
     name: string
     id: string
+    branch: string | null
     featureId: string | null
     onProjects: () => void
     onProject: () => void
@@ -607,7 +610,23 @@ export function AgentSidebar(props: {
     { refreshInterval: 3000, revalidateOnFocus: true },
   )
   const features = agentsData?.features ?? null
-  const agentConversations = agentsData?.agentConversations ?? null
+  const agentConversations = useMemo(() => {
+    const data = agentsData?.agentConversations
+    if (!data || !props.workspace) return data ?? null
+    return {
+      ...data,
+      groups: data.groups.map((group) => ({
+        ...group,
+        conversations: group.conversations.filter((conversation) => {
+          if (!conversation.workspaceId) return props.workspace?.id === 'main'
+          return (
+            conversation.workspaceId === props.workspace?.id &&
+            (conversation.workspaceBranch ?? null) === props.workspace?.branch
+          )
+        }),
+      })),
+    }
+  }, [agentsData?.agentConversations, props.workspace?.id, props.workspace?.branch])
   const error = agentsRequestError
     ? agentsRequestError instanceof Error
       ? agentsRequestError.message
@@ -678,8 +697,8 @@ export function AgentSidebar(props: {
     () => readAgentConversationParam(),
   )
   useEffect(() => {
-    if (!props.workspace || !features || appliedWorkspace.current === props.workspace.id)
-      return
+    const workspaceKey = `${props.workspace?.id}:${props.workspace?.branch ?? ''}`
+    if (!props.workspace || !features || appliedWorkspace.current === workspaceKey) return
     const feature = props.workspace.featureId
       ? features.find((item) => item.id === props.workspace?.featureId)
       : null
@@ -689,7 +708,7 @@ export function AgentSidebar(props: {
       setSelectedConversationId(null)
       return
     }
-    appliedWorkspace.current = props.workspace.id
+    appliedWorkspace.current = workspaceKey
     setSelectedFeature(feature ?? null)
     setSelectedAgentId(null)
     setSelectedConversationId(null)
@@ -701,7 +720,7 @@ export function AgentSidebar(props: {
       { replace: true },
     )
     window.dispatchEvent(new HashChangeEvent('hashchange'))
-  }, [props.workspace?.id, props.workspace?.featureId, features])
+  }, [props.workspace?.id, props.workspace?.branch, props.workspace?.featureId, features])
   const [typePickerOpen, setTypePickerOpen] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<ListedAgent | null>(null)
   const [deletingAgent, setDeletingAgent] = useState(false)
@@ -941,7 +960,11 @@ export function AgentSidebar(props: {
 
   const query = search.trim().toLowerCase()
   const filteredFeatures = useMemo(() => {
-    const sorted = sortFeaturesByStatus(features ?? [])
+    const sorted = sortFeaturesByStatus(
+      props.workspace
+        ? (features ?? []).filter((feature) => feature.id === props.workspace?.featureId)
+        : (features ?? []),
+    )
     if (!query) return sorted
     return sorted.filter(
       (feature) =>
@@ -951,7 +974,14 @@ export function AgentSidebar(props: {
           search,
         ),
     )
-  }, [features, query, search, messageMatches])
+  }, [
+    features,
+    query,
+    search,
+    messageMatches,
+    props.workspace?.featureId,
+    Boolean(props.workspace),
+  ])
   const conversationEntries = useMemo<
     Array<SidebarConversationEntry<ListedFeature, ListedAgentConversation>>
   >(

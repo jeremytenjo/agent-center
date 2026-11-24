@@ -132,6 +132,8 @@ export const agentConversationInputSchema = z
     title: agentConversationTitleSchema.optional(),
     modelId: agentModelIdSchema.optional(),
     effort: agentEffortSchema.optional(),
+    workspaceId: z.string().min(1).max(200).optional(),
+    workspaceBranch: z.string().min(1).max(500).optional(),
   })
   .strict()
 
@@ -160,6 +162,8 @@ export const agentConversationSchema = z
     modelId: agentModelIdSchema,
     effort: agentEffortSchema,
     agentWorktree: z.boolean().optional(),
+    workspaceId: z.string().min(1).max(200).optional(),
+    workspaceBranch: z.string().min(1).max(500).optional(),
     title: agentConversationTitleSchema.optional(),
     unread: z.boolean().optional(),
     pinnedAt: z.string().optional(),

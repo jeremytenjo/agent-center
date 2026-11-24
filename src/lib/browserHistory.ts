@@ -24,7 +24,7 @@ export function safeFavicon(favicon?: string): string | undefined {
   return undefined
 }
 
-function normalizeEntry(value: unknown): BrowserHistoryEntry | null {
+export function normalizeBrowserHistoryEntry(value: unknown): BrowserHistoryEntry | null {
   if (!value || typeof value !== 'object') return null
   const entry = value as Record<string, unknown>
   if (typeof entry.url !== 'string' || typeof entry.title !== 'string') return null
@@ -87,7 +87,7 @@ function readCache(): BrowserHistoryEntry[] {
     return mergeEntries(
       [],
       value
-        .map(normalizeEntry)
+        .map(normalizeBrowserHistoryEntry)
         .filter((entry): entry is BrowserHistoryEntry => Boolean(entry)),
     )
   } catch {
@@ -127,7 +127,7 @@ export function loadBrowserHistory(): Promise<void> {
     .then((payload) => {
       const remote = Array.isArray(payload?.entries)
         ? payload.entries
-            .map(normalizeEntry)
+            .map(normalizeBrowserHistoryEntry)
             .filter((entry): entry is BrowserHistoryEntry => Boolean(entry))
         : []
       entries = mergeEntries(entries, remote)
@@ -143,7 +143,7 @@ export function recordBrowserHistory(input: {
   favicon?: string
   visitedAt?: number
 }): void {
-  const entry = normalizeEntry({
+  const entry = normalizeBrowserHistoryEntry({
     url: input.url,
     title: input.title ?? '',
     favicon: input.favicon,

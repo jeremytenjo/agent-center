@@ -8,6 +8,11 @@ import { join } from 'node:path'
 import { createServer } from 'vite'
 import WebSocket from 'ws'
 import { terminalPlugin } from '../src/server/terminalPlugin/terminalPlugin'
+import { readPreviewEnvironment } from '../src/server/terminalPlugin/previewEnvironment/previewEnvironment'
+import {
+  findForegroundProcess,
+  parseProcessList,
+} from '../src/server/terminalPlugin/foregroundProcess/foregroundProcess'
 import { prepareTerminalLayout } from '../src/components/WorkspaceTerminal/utils/prepareTerminalLayout/prepareTerminalLayout'
 import {
   closeScreen,
@@ -22,6 +27,119 @@ test('persisting terminal layout keeps script identity without mutating live com
   assert.deepEqual(snapshot.panels?.dev?.params, { script: 'dev' })
   assert.equal(live.panels.dev.params.command, 'npm run dev')
 })
+
+test('identifies the foreground command of the matching terminal session', () => {
+  const output = [
+    '100 1 100 0 ?? SCREEN -dmS agent-center-example zsh -l',
+    '101 100 101 101 ttys001 login -pflq user zsh -l',
+    '102 101 102 120 ttys001 -zsh',
+    '120 102 120 120 ttys001 npm run dev',
+    '121 120 120 120 ttys001 node /project/node_modules/.bin/vite',
+    '130 102 130 120 ttys001 sleep 60',
+    '200 1 200 0 ?? SCREEN -dmS agent-center-other zsh -l',
+    '201 200 201 201 ttys002 -zsh',
+  ].join('\n')
+  const processes = parseProcessList({ output }).processes
+  assert.equal(
+    findForegroundProcess({ processes, pid: 999, screenName: 'agent-center-example' })
+      .title,
+    'npm run dev',
+  )
+  assert.equal(
+    findForegroundProcess({ processes, pid: 999, screenName: 'agent-center-other' })
+      .title,
+    null,
+  )
+  assert.equal(
+    findForegroundProcess({ processes, pid: 999, screenName: 'unknown' }).title,
+    null,
+  )
+})
+
+test('terminal layout stores the original title instead of a running command', () => {
+  const live = {
+    panels: { one: { title: 'npm run dev', params: { defaultTitle: 'Terminal 1' } } },
+  }
+  assert.equal(
+    prepareTerminalLayout({ layout: live }).layout.panels?.one?.title,
+    'Terminal 1',
+  )
+  assert.equal(live.panels.one.title, 'npm run dev')
+})
+
+test('preview terminals receive configured environment', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'terminal-preview-env-'))
+  try {
+    await writeFile(
+      join(root, '.env.local'),
+      'AC_PREVIEW_TEST=file\nAC_PREVIEW_ONLY=present\n',
+    )
+    await writeFile(
+      join(root, 'agent-center.config.ts'),
+      "export default { preview: { envFile: '.env.local', env: { AC_PREVIEW_TEST: 'configured' } } }",
+    )
+    const { env } = await readPreviewEnvironment({ root })
+    assert.equal(env.AC_PREVIEW_TEST, 'configured')
+    assert.equal(env.AC_PREVIEW_ONLY, 'present')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test(
+  'reports a running npm command and clears it after completion',
+  { skip: !screenAvailable().available },
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), 'terminal-process-title-'))
+    const sessionId = `title-${randomUUID()}`
+    await writeFile(
+      join(root, 'package.json'),
+      JSON.stringify({ scripts: { hold: 'node -e "setTimeout(() => {}, 4500)"' } }),
+    )
+    const server = await createServer({
+      configFile: false,
+      optimizeDeps: { noDiscovery: true, include: [] },
+      plugins: [terminalPlugin({ root })],
+      server: { host: '127.0.0.1', port: 0 },
+    })
+    await server.listen()
+    const address = server.httpServer!.address()
+    assert.ok(address && typeof address !== 'string')
+    const origin = `http://127.0.0.1:${address.port}`
+    const socket = new WebSocket(
+      `${origin.replace('http:', 'ws:')}/api/workspace/terminal?session=${sessionId}`,
+      { origin },
+    )
+    try {
+      await new Promise<void>((resolve, reject) => {
+        let running = false
+        const timeout = setTimeout(
+          () => reject(new Error('Did not observe command start and finish')),
+          15000,
+        )
+        socket.on('error', reject)
+        socket.on('open', () =>
+          socket.send(JSON.stringify({ type: 'input', data: 'npm run hold\n' })),
+        )
+        socket.on('message', (data) => {
+          const message = JSON.parse(data.toString())
+          if (message.type === 'error') reject(new Error(message.message))
+          if (message.type !== 'process') return
+          if (message.title === 'npm run hold') running = true
+          if (running && message.title === null) {
+            clearTimeout(timeout)
+            resolve()
+          }
+        })
+      })
+    } finally {
+      socket.terminate()
+      await server.close()
+      closeScreen({ name: terminalScreenName({ root, id: sessionId }).name })
+      await rm(root, { recursive: true, force: true })
+    }
+  },
+)
 
 test('npm run dev executes from the configured project checkout', async () => {
   const root = await mkdtemp(join(tmpdir(), 'workspace-dev-'))

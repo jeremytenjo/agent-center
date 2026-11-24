@@ -39,3 +39,21 @@ test('file search matches filenames and paths, including fuzzy input', () => {
   ])
   assert.deepEqual(rankFileSearch({ files, query: 'no-match' }).files, [])
 })
+
+test('ranks filenames with omitted separators ahead of path matches', () => {
+  const files = [
+    ...Array.from(
+      { length: 60 },
+      (_, index) => `.feature-manager/worktrees/agentcenter/config/component-${index}.ts`,
+    ),
+    'integrations/agent-center/agent-center.config.ts',
+  ]
+  assert.equal(
+    rankFileSearch({ files, query: 'agentcenterconfig' }).files[0],
+    'integrations/agent-center/agent-center.config.ts',
+  )
+  assert.equal(
+    rankFileSearch({ files, query: 'agent-center.config' }).files[0],
+    'integrations/agent-center/agent-center.config.ts',
+  )
+})

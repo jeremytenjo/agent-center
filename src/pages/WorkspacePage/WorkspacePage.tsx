@@ -218,6 +218,7 @@ export function WorkspacePage(props: {
         projectName: workspaces?.name ?? 'Project',
         name: activeWorkspace?.name ?? 'Main',
         id: workspaceId,
+        branch: activeWorkspace?.branch ?? null,
         featureId: workspaceFeatureId ?? null,
         onProjects: props.onProjects,
         onProject: props.onProject,
@@ -341,15 +342,22 @@ export function WorkspacePage(props: {
     <div className='flex h-screen min-h-0 overflow-hidden bg-background text-foreground'>
       <DockableWorkspace
         storageKey='agent-center-workspace-sections-v1'
-        layoutVersion={2}
+        layoutVersion={3}
         migrateLayout={(props) => {
           const files = props.api.getPanel('files')
           const agents = props.api.getPanel('agents')
           const main = props.api.getPanel('main')
-          if (files && agents && main && files.api.group === agents.api.group)
+          if (
+            files &&
+            agents &&
+            main &&
+            files.api.group !== main.api.group &&
+            (files.api.group === agents.api.group || files.api.group.panels.length === 1)
+          )
             files.api.moveTo({
               group: main.api.group,
-              position: 'right',
+              position: 'center',
+              index: 1,
               skipSetActive: true,
             })
         }}
@@ -392,8 +400,7 @@ export function WorkspacePage(props: {
             ),
             label: 'Files',
             content: <FilesPanel key={workspaceId} />,
-            defaultPosition: { referencePanel: 'main', direction: 'right' },
-            initialWidth: 300,
+            defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,
           },
           ...(featurePanel ? [featurePanel] : []),

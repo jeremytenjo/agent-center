@@ -20,21 +20,33 @@ import {
   type IDockviewHeaderActionsProps,
 } from 'dockview-react'
 import 'dockview-react/dist/styles/dockview.css'
-import { FileIcon, LoaderIcon, PlayIcon, PlusIcon, XIcon } from 'lucide-react'
+import { FileIcon, GlobeIcon, LoaderIcon, PlayIcon, PlusIcon, XIcon } from 'lucide-react'
 
 import { NativePreview } from '../../components/PreviewWorkspace/NativePreview'
 import { FileEdit } from '../../components/FileEdit/FileEdit'
 import { FileBreadcrumbs } from '../../components/FileEdit/FileBreadcrumbs'
 import { Button } from '../../components/ui/button'
 import { PinStateIcon } from '../../components/ui/PinStateIcon'
-import { apiUrl } from '../../utils/api'
+import { apiGet, apiUrl } from '../../utils/api'
 import { getProjectMedia } from '../../lib/projectMedia/projectMedia'
 import { getNpmScriptRunsSnapshot, subscribeNpmScriptRuns } from '../../lib/npmScriptRuns'
 import { restartWorkspaceDevServer } from '../../lib/workspaceServers'
-import { MAIN_WORKSPACE_ID } from '../../lib/workspaceScope/workspaceScope'
+import {
+  getActiveWorkspaceId,
+  MAIN_WORKSPACE_ID,
+} from '../../lib/workspaceScope/workspaceScope'
+import { requestPreviewTerminalRun } from '../../lib/previewTerminalRun'
 import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
 import { getPersistablePreviewUrl, readWorkspaceLayout } from './utils/workspaceLayout'
 import { WebsiteToolbar } from './WebsiteToolbar'
+import {
+  getBrowserFavoritesSnapshot,
+  loadBrowserFavorites,
+  setBrowserFavorite,
+  subscribeBrowserFavorites,
+} from '../../lib/browserFavorites'
+import { safeFavicon } from '../../lib/browserHistory'
+import { resolvePreviewScript } from './utils/previewScript'
 
 type WebsiteParams = {
   url: string
@@ -61,6 +73,88 @@ type ClosedTab = {
 const WorkspaceIdentityContext = createContext('main')
 const previewIdFor = (props: { workspaceId: string; panelId: string }): string =>
   `workspace-${props.workspaceId}-${props.panelId}`
+
+function NewTabFavorites(props: { previewId: string }) {
+  const favorites = useSyncExternalStore(
+    subscribeBrowserFavorites,
+    getBrowserFavoritesSnapshot,
+    getBrowserFavoritesSnapshot,
+  )
+  const [error, setError] = useState('')
+  useEffect(() => {
+    void loadBrowserFavorites()
+  }, [])
+  return (
+    <div className='flex min-h-0 min-w-0 flex-1 flex-col items-center overflow-auto p-8'>
+      <div className='flex w-full max-w-2xl flex-col gap-4'>
+        <h2 className='text-sm font-medium text-muted-foreground'>Favorites</h2>
+        {favorites.length === 0 ? (
+          <p className='text-sm text-muted-foreground'>
+            Add a website to favorites to see it here.
+          </p>
+        ) : (
+          <ul className='grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4'>
+            {favorites.map((entry) => (
+              <li
+                key={entry.url}
+                className='flex min-w-0 items-center gap-1 rounded-lg border border-border bg-card p-1'
+              >
+                <Button
+                  variant='ghost'
+                  className='h-auto min-w-0 flex-1 justify-start gap-2 rounded-md px-2 py-2'
+                  title={entry.url}
+                  onClick={() => {
+                    setError('')
+                    void window.agentCenterDesktop
+                      ?.navigatePreview(props.previewId, entry.url)
+                      .catch((failure: unknown) =>
+                        setError(
+                          failure instanceof Error ? failure.message : String(failure),
+                        ),
+                      )
+                  }}
+                >
+                  {safeFavicon(entry.favicon) ? (
+                    <img
+                      src={safeFavicon(entry.favicon)}
+                      alt=''
+                      className='size-4 shrink-0'
+                    />
+                  ) : (
+                    <GlobeIcon />
+                  )}
+                  <span className='truncate'>{entry.title}</span>
+                </Button>
+                <Button
+                  variant='ghost'
+                  size='icon-xs'
+                  aria-label={`Remove ${entry.title} from favorites`}
+                  title='Remove from favorites'
+                  onClick={() => {
+                    setError('')
+                    void setBrowserFavorite({ entry, favorite: false }).catch(
+                      (failure: unknown) =>
+                        setError(
+                          failure instanceof Error ? failure.message : String(failure),
+                        ),
+                    )
+                  }}
+                >
+                  <XIcon />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {error ? (
+          <p role='alert' className='text-sm text-destructive'>
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  )
+}
 
 function WebsiteTab(props: IDockviewPanelHeaderProps<WebsiteParams>) {
   const workspaceId = useContext(WorkspaceIdentityContext)
@@ -115,9 +209,13 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     getNpmScriptRunsSnapshot,
     getNpmScriptRunsSnapshot,
   )
+  const [previewScript, setPreviewScript] = useState('dev')
+  const [previewCommand, setPreviewCommand] = useState('npm run dev')
+  const autoStartRequested = useRef(false)
   const devRunning = runs.some(
     (run) =>
-      run.script === 'dev' && run.workspaceId === (props.params.workspaceId ?? 'main'),
+      run.script === previewScript &&
+      run.workspaceId === (props.params.workspaceId ?? 'main'),
   )
   const devStarting = props.params.starting === true
   const workspaceName = props.params.workspaceName ?? props.api.title
@@ -126,6 +224,59 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     props.params.project ? 'checking' : 'running',
   )
   const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    if (
+      !props.params.project ||
+      workspaceId !== MAIN_WORKSPACE_ID ||
+      !visible ||
+      status !== 'unavailable' ||
+      devRunning ||
+      autoStartRequested.current ||
+      getActiveWorkspaceId() !== workspaceId
+    )
+      return
+    let cancelled = false
+    void Promise.all([
+      apiGet<{
+        config: {
+          preview: {
+            script: string | null
+            command: string | null
+            args: string[] | null
+          }
+        }
+        diagnostics: unknown[]
+      }>({ path: '/api/project/config?workspace=main' }),
+      apiGet<{ scripts: { name: string }[] }>({
+        path: '/api/project/npm-scripts?workspace=main',
+      }),
+    ])
+      .then(([config, scripts]) => {
+        if (
+          cancelled ||
+          autoStartRequested.current ||
+          config.diagnostics.length ||
+          getActiveWorkspaceId() !== workspaceId
+        )
+          return
+        const { script, command } = resolvePreviewScript({
+          configured: config.config.preview.script,
+          customCommand: config.config.preview.command,
+          args: config.config.preview.args,
+          port: new URL(props.params.url).port,
+          scripts: scripts.scripts.map((item) => item.name),
+        })
+        if (!script || !command) return
+        autoStartRequested.current = true
+        setPreviewScript(script)
+        setPreviewCommand(command)
+        requestPreviewTerminalRun({ workspaceId, title: command, command, script })
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [props.params.project, workspaceId, visible, status, devRunning])
   useEffect(() => {
     const subscription = props.api.onDidVisibilityChange((event) =>
       setVisible(event.isVisible),
@@ -238,7 +389,11 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
                   onClick={() =>
                     window.dispatchEvent(
                       new CustomEvent('workspace-terminal-run', {
-                        detail: { title: 'dev', command: 'npm run dev', script: 'dev' },
+                        detail: {
+                          title: previewCommand,
+                          command: previewCommand,
+                          script: previewScript,
+                        },
                       }),
                     )
                   }
@@ -267,32 +422,43 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
         <WebsiteToolbar previewId={previewId} initialUrl={props.params.url} />
       ) : null}
       <div className='flex min-h-0 flex-1'>
+        {window.agentCenterDesktop && props.params.url === 'about:blank' ? (
+          <NewTabFavorites previewId={previewId} />
+        ) : null}
         {window.agentCenterDesktop ? (
-          <NativePreview
-            id={previewId}
-            url={props.params.project ? props.params.url : initialUrl.current}
-            visible={visible}
-            retainOnUnmount
-            onMetadata={({ title, favicon }) => {
-              if (title?.trim() && title !== 'about:blank' && !props.params.project)
-                props.api.setTitle(title.trim())
-              if (favicon !== undefined) {
-                try {
-                  const icon = new URL(favicon)
-                  if (!['http:', 'https:', 'data:'].includes(icon.protocol)) return
-                  props.api.updateParameters({
-                    ...props.api.getParameters(),
-                    favicon: icon.href,
-                  })
-                } catch {
-                  props.api.updateParameters({
-                    ...props.api.getParameters(),
-                    favicon: undefined,
-                  })
+          <div
+            className={
+              props.params.url === 'about:blank'
+                ? 'hidden'
+                : 'flex min-h-0 min-w-0 flex-1'
+            }
+          >
+            <NativePreview
+              id={previewId}
+              url={props.params.project ? props.params.url : initialUrl.current}
+              visible={visible && props.params.url !== 'about:blank'}
+              retainOnUnmount
+              onMetadata={({ title, favicon }) => {
+                if (title?.trim() && title !== 'about:blank' && !props.params.project)
+                  props.api.setTitle(title.trim())
+                if (favicon !== undefined) {
+                  try {
+                    const icon = new URL(favicon)
+                    if (!['http:', 'https:', 'data:'].includes(icon.protocol)) return
+                    props.api.updateParameters({
+                      ...props.api.getParameters(),
+                      favicon: icon.href,
+                    })
+                  } catch {
+                    props.api.updateParameters({
+                      ...props.api.getParameters(),
+                      favicon: undefined,
+                    })
+                  }
                 }
-              }
-            }}
-          />
+              }}
+            />
+          </div>
         ) : (
           <iframe
             ref={frame}
@@ -426,7 +592,11 @@ function FileTab(props: IDockviewPanelHeaderProps<FileParams>) {
   return (
     <div className='flex h-full items-center gap-1 px-2'>
       {pinned ? (
-        <PinStateIcon pinned label='Pinned' className='size-3 shrink-0 text-muted-foreground' />
+        <PinStateIcon
+          pinned
+          label='Pinned'
+          className='size-3 shrink-0 text-muted-foreground'
+        />
       ) : null}
       <FileIcon className='size-3.5 text-muted-foreground' />
       <span className='max-w-48 truncate text-sm' title={props.params.path}>

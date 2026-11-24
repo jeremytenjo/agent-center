@@ -12,7 +12,9 @@ export function WorkspaceTerminal(props: {
   sessionKey: string
   command?: string
   script?: string
+  preview?: boolean
   exitAfterCommand?: boolean
+  onProcessChange?: (title: string | null) => void
 }) {
   const element = useRef<HTMLDivElement>(null)
   const workspaceId = useActiveWorkspaceId()
@@ -20,10 +22,16 @@ export function WorkspaceTerminal(props: {
   const [attempt, setAttempt] = useState(0)
   const [error, setError] = useState('')
   const [measured, setMeasured] = useState(Boolean(props.command || props.script))
+  const onProcessChange = useRef(props.onProcessChange)
+  onProcessChange.current = props.onProcessChange
   useEffect(() => {
     if (!element.current || measured) return
     const check = () => {
-      if (element.current && element.current.clientWidth > 0 && element.current.clientHeight > 0)
+      if (
+        element.current &&
+        element.current.clientWidth > 0 &&
+        element.current.clientHeight > 0
+      )
         setMeasured(true)
     }
     const observer = new ResizeObserver(check)
@@ -75,18 +83,19 @@ export function WorkspaceTerminal(props: {
     if (element.current.clientWidth > 0 && element.current.clientHeight > 0) fit.fit()
     const resumeOnly = Boolean(props.script && !props.command && attempt === 0)
     const socket = new WebSocket(
-      `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/api/workspace/terminal?session=${encodeURIComponent(sessionId)}&workspace=${encodeURIComponent(workspaceId)}&cols=${terminal.cols}&rows=${terminal.rows}${resumeOnly ? '&resume=1' : ''}`,
+      `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/api/workspace/terminal?session=${encodeURIComponent(sessionId)}&workspace=${encodeURIComponent(workspaceId)}&cols=${terminal.cols}&rows=${terminal.rows}${resumeOnly ? '&resume=1' : ''}${props.preview ? '&preview=1' : ''}`,
     )
     let lastCols = 0
     let lastRows = 0
     let resizeTimer: ReturnType<typeof setTimeout> | undefined
     let commandTimer: ReturnType<typeof setTimeout> | undefined
+    let reattached = false
     const command = props.command?.trim()
     const scheduleCommand = () => {
       commandTimer = setTimeout(() => {
         commandTimer = undefined
         if (socket.readyState !== WebSocket.OPEN) return
-        if (sentCommands.has(sessionId)) return
+        if (reattached || sentCommands.has(sessionId)) return
         sentCommands.add(sessionId)
         const exitSequence = /Win/i.test(navigator.platform) ? ' & exit' : '; exit'
         socket.send(
@@ -164,18 +173,18 @@ export function WorkspaceTerminal(props: {
         element.current.clientWidth === 0 ||
         element.current.clientHeight === 0
       ) {
-        // The terminal may open inside a hidden dock panel. The command still
-        // needs to run once the script terminal is created.
-        if (command && !sentCommands.has(sessionId)) scheduleCommand()
         return
       }
       fit.fit()
       sendResize()
-      if (command && !sentCommands.has(sessionId)) scheduleCommand()
     })
     socket.addEventListener('message', (event) => {
       try {
         const message = JSON.parse(event.data)
+        if (message.type === 'session') {
+          reattached = message.reattached === true
+          if (!reattached && command && !sentCommands.has(sessionId)) scheduleCommand()
+        }
         if (message.type === 'session' && message.reattached && props.script)
           startNpmScriptRun({
             script: props.script,
@@ -184,8 +193,15 @@ export function WorkspaceTerminal(props: {
             startedAt: Date.now(),
           })
         if (message.type === 'data') terminal.write(message.data)
+        if (
+          message.type === 'process' &&
+          (typeof message.title === 'string' || message.title === null)
+        )
+          onProcessChange.current?.(message.title)
         if (message.type === 'error') setError(message.message)
         if (message.type === 'exit') {
+          sentCommands.delete(sessionId)
+          onProcessChange.current?.(null)
           stopNpmScriptRun(props.sessionKey, workspaceId)
           setError(
             typeof message.exitCode === 'number'
@@ -208,6 +224,7 @@ export function WorkspaceTerminal(props: {
     })
     const closeSession = (event: Event) => {
       if ((event as CustomEvent<string>).detail !== props.sessionKey) return
+      sentCommands.delete(sessionId)
       if (socket.readyState === WebSocket.OPEN)
         socket.send(JSON.stringify({ type: 'dispose' }))
     }
@@ -237,6 +254,7 @@ export function WorkspaceTerminal(props: {
     measured,
     props.command,
     props.exitAfterCommand,
+    props.preview,
     props.script,
     props.sessionKey,
     sessionId,

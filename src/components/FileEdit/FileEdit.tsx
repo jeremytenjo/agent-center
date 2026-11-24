@@ -5,6 +5,7 @@ import { EditorSelection, EditorState } from '@codemirror/state'
 import { basicSetup } from 'codemirror'
 import { forceLinting, lintGutter, lintKeymap, linter } from '@codemirror/lint'
 import { apiGet, apiPost } from '../../utils/api'
+import { getActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 import { Button } from '../ui/button'
 import { FileBreadcrumbs } from './FileBreadcrumbs'
 import { fileEditLanguage } from './fileEditLanguage'
@@ -50,10 +51,12 @@ export function FileEdit(props: {
   const dirtyCallback = useRef(props.onDirtyChange)
   dirtyCallback.current = props.onDirtyChange
   const saveRef = useRef<() => void>(() => {})
+  const definitionRequest = useRef(0)
   const [dirty, setDirty] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [diagnosticError, setDiagnosticError] = useState('')
+  const [definitionStatus, setDefinitionStatus] = useState('')
   const [changePopup, setChangePopup] = useState<{
     hunk: InlineChangeHunk
     index: number
@@ -118,6 +121,60 @@ export function FileEdit(props: {
               EditorView.domEventHandlers({
                 mousedown(event, editor) {
                   if (event.button !== 0) return false
+                  if (
+                    event.altKey &&
+                    !event.ctrlKey &&
+                    !event.metaKey &&
+                    !event.shiftKey
+                  ) {
+                    const target = event.target
+                    if (!(target instanceof HTMLElement) || !target.closest('.cm-line'))
+                      return false
+                    const position = editor.posAtCoords({
+                      x: event.clientX,
+                      y: event.clientY,
+                    })
+                    if (position === null) return false
+                    event.preventDefault()
+                    const text = editor.state.sliceDoc()
+                    const workspaceId = getActiveWorkspaceId()
+                    const requestId = ++definitionRequest.current
+                    setDefinitionStatus('Looking up definition…')
+                    void apiPost<{
+                      definition: { path: string; line: number; column: number } | null
+                    }>({
+                      path: '/api/project/file-definition',
+                      body: { path: props.path, text, position },
+                    })
+                      .then((result) => {
+                        if (
+                          cancelled ||
+                          definitionRequest.current !== requestId ||
+                          editor.state.sliceDoc() !== text ||
+                          getActiveWorkspaceId() !== workspaceId
+                        )
+                          return
+                        if (!result.definition) {
+                          setDefinitionStatus('No definition found in this workspace.')
+                          return
+                        }
+                        setDefinitionStatus('')
+                        window.dispatchEvent(
+                          new CustomEvent('workspace-open-file', {
+                            detail: result.definition,
+                          }),
+                        )
+                      })
+                      .catch(() => {
+                        if (
+                          !cancelled &&
+                          definitionRequest.current === requestId &&
+                          getActiveWorkspaceId() === workspaceId
+                        )
+                          setDefinitionStatus('Definition lookup is unavailable.')
+                      })
+                    return true
+                  }
                   const target = event.target
                   if (!(target instanceof HTMLElement)) return false
                   const lineElement = target.closest('.cm-line')
@@ -187,6 +244,7 @@ export function FileEdit(props: {
               ]),
               EditorView.updateListener.of((update) => {
                 if (!update.docChanged) return
+                setDefinitionStatus('')
                 setChangePopup(null)
                 const changed = update.state.sliceDoc() !== saved.current
                 setDirty(changed)
@@ -396,6 +454,11 @@ export function FileEdit(props: {
       {diagnosticError ? (
         <p role='status' className='px-3 py-2 text-xs text-muted-foreground'>
           {diagnosticError}
+        </p>
+      ) : null}
+      {definitionStatus ? (
+        <p role='status' className='px-3 py-2 text-xs text-muted-foreground'>
+          {definitionStatus}
         </p>
       ) : null}
       <div ref={host} className='min-h-0 flex-1 overflow-hidden text-sm' />

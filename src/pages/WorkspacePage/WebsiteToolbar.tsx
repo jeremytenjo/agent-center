@@ -15,6 +15,7 @@ import {
   GlobeIcon,
   RefreshCwIcon,
   SearchIcon,
+  StarIcon,
   WrenchIcon,
   XIcon,
 } from 'lucide-react'
@@ -41,6 +42,12 @@ import {
   type BrowserHistoryEntry,
 } from '../../lib/browserHistory'
 import { cn } from '../../lib/utils'
+import {
+  getBrowserFavoritesSnapshot,
+  loadBrowserFavorites,
+  setBrowserFavorite,
+  subscribeBrowserFavorites,
+} from '../../lib/browserFavorites'
 import { isSearchSuggestionQuery } from '../../lib/addressSuggestions'
 import { apiGet } from '../../utils/api'
 import { browserAddress } from './utils/websiteAddress'
@@ -104,6 +111,28 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
     getBrowserHistorySnapshot,
     getBrowserHistorySnapshot,
   )
+  const favorites = useSyncExternalStore(
+    subscribeBrowserFavorites,
+    getBrowserFavoritesSnapshot,
+    getBrowserFavoritesSnapshot,
+  )
+  const favorite = favorites.some((entry) => entry.url === state.url)
+  const canFavorite = /^https?:\/\//i.test(state.url)
+
+  const updateFavorite = (value: boolean): void => {
+    if (!canFavorite) return
+    void setBrowserFavorite({
+      entry: {
+        url: state.url,
+        title: pageTitle,
+        favicon: pageFavicon,
+        visitedAt: Date.now(),
+      },
+      favorite: value,
+    }).catch((failure: unknown) =>
+      setError(failure instanceof Error ? failure.message : String(failure)),
+    )
+  }
 
   useEffect(() => {
     if (!bridge) return
@@ -163,6 +192,7 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
 
   useEffect(() => {
     void loadBrowserHistory()
+    void loadBrowserFavorites()
   }, [])
 
   useEffect(() => {
@@ -332,6 +362,7 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
       else if (action.action === 'find') setFindOpen(true)
       else if (action.action === 'device-emulation') toggleEmulation()
       else if (action.action === 'clear-storage') setClearOpen(true)
+      else if (action.action === 'add-favorite') updateFavorite(true)
     })
   }, [bridge, props.previewId, toggleEmulation])
 
@@ -630,6 +661,18 @@ export function WebsiteToolbar(props: { previewId: string; initialUrl: string })
             </div>
           ) : null}
         </div>
+        <Button
+          type='button'
+          variant='ghost'
+          size='icon-sm'
+          aria-label={favorite ? 'Remove from favorites' : 'Add to favorites'}
+          title={favorite ? 'Remove from favorites' : 'Add to favorites'}
+          aria-pressed={favorite}
+          disabled={!canFavorite}
+          onClick={() => updateFavorite(!favorite)}
+        >
+          <StarIcon fill={favorite ? 'currentColor' : 'none'} />
+        </Button>
         <Button
           type='button'
           variant={state.devToolsOpen ? 'secondary' : 'ghost'}

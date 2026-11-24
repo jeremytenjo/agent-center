@@ -70,15 +70,17 @@ function projectTransitionHtml(): string {
   * { box-sizing: border-box; }
   html, body { height: 100%; }
   body { margin: 0; background: #0f0f0f; color: #f4f4f5; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  .titlebar { height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 80px; background: #191919; border-bottom: 1px solid #262626; }
+  .titlebar-spacer { flex: 1; }
   .header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px; border-bottom: 1px solid #262626; }
   .crumbs { display: flex; align-items: center; gap: 12px; }
   .logo { width: 28px; height: 28px; border-radius: 8px; background: #27272a; }
   .bar, .skeleton { background: #242424; border-radius: 6px; animation: pulse 1.4s ease-in-out infinite; }
   .bar { height: 12px; }
   .actions { display: flex; gap: 12px; }
-  .action { width: 120px; height: 36px; border-radius: 999px; background: #242424; animation: pulse 1.4s ease-in-out infinite; }
-  .icon { width: 36px; height: 36px; border-radius: 10px; background: #242424; animation: pulse 1.4s ease-in-out infinite; }
-  main { padding: 40px 24px; max-width: 1200px; }
+  .action { width: 120px; height: 32px; border-radius: 999px; background: #242424; animation: pulse 1.4s ease-in-out infinite; }
+  .icon { width: 32px; height: 32px; border-radius: 10px; background: #242424; animation: pulse 1.4s ease-in-out infinite; }
+  main { padding: 40px 24px; width: 100%; }
   .title { width: 220px; height: 30px; border-radius: 8px; background: #242424; animation: pulse 1.4s ease-in-out infinite; }
   .card { margin-top: 28px; overflow: hidden; border: 1px solid #262626; border-radius: 12px; }
   table { width: 100%; border-collapse: collapse; }
@@ -94,6 +96,7 @@ function projectTransitionHtml(): string {
 </head>
 <body aria-busy="true">
   <span role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Loading project…</span>
+  ${process.platform === 'darwin' ? '<div class="titlebar" aria-hidden="true"><div class="bar" style="width: 72px"></div><div class="bar" style="width: 8px"></div><div class="bar" style="width: 96px"></div><div class="titlebar-spacer"></div><div class="bar" style="width: 16px"></div></div>' : ''}
   <div class="header">
     <div class="crumbs">
       <div class="logo"></div>
@@ -224,7 +227,8 @@ function showPreviewPageMenu(
       label: 'Add to Favorites',
       accelerator: 'CmdOrCtrl+D',
       registerAccelerator: false,
-      enabled: false,
+      enabled: /^https?:/i.test(content.getURL()),
+      click: () => notify('add-favorite'),
     },
     { label: 'Site Permissions', enabled: false },
     { label: 'Clear Storage (Global)', click: () => notify('clear-storage') },
@@ -257,6 +261,21 @@ type BrowserHistoryEntry = {
 
 function browserHistoryPath(): string {
   return path.join(userData, 'browser-history.json')
+}
+
+function readBrowserFavorites(): BrowserHistoryEntry[] {
+  try {
+    const value: unknown = JSON.parse(
+      readFileSync(path.join(userData, 'browser-favorites.json'), 'utf8'),
+    )
+    if (!Array.isArray(value)) return []
+    return value
+      .map(normalizeBrowserHistoryEntry)
+      .filter((entry): entry is BrowserHistoryEntry => Boolean(entry))
+      .slice(0, 150)
+  } catch {
+    return []
+  }
 }
 
 function normalizeBrowserHistoryEntry(value: unknown): BrowserHistoryEntry | null {
@@ -802,6 +821,25 @@ if (hasSingleInstanceLock)
       if (!entry) throw new Error('Invalid history entry')
       writeBrowserHistory(mergeBrowserHistory(readBrowserHistory(), [entry]))
       return null
+    })
+    ipcMain.handle('browser-favorites:load', (event) => {
+      if (event.sender !== window.webContents) throw new Error('Invalid sender')
+      return { entries: readBrowserFavorites() }
+    })
+    ipcMain.handle('browser-favorites:set', (event, props) => {
+      if (event.sender !== window.webContents) throw new Error('Invalid sender')
+      const entry = normalizeBrowserHistoryEntry(props?.entry)
+      if (!entry || typeof props?.favorite !== 'boolean')
+        throw new Error('Invalid favorite')
+      const entries = readBrowserFavorites().filter((item) => item.url !== entry.url)
+      if (props.favorite) entries.push(entry)
+      if (entries.length > 150) throw new Error('Favorite limit reached')
+      writeFileSync(
+        path.join(userData, 'browser-favorites.json'),
+        JSON.stringify(entries),
+        'utf8',
+      )
+      return { entries }
     })
     ipcMain.handle('preview:create', async (event, props) => {
       if (event.sender !== window.webContents || typeof props.id !== 'string')

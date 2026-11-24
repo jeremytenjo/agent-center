@@ -2,9 +2,15 @@ import { chmodSync, existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { execFile } from 'node:child_process'
 import type { HttpServer, Plugin } from 'vite'
 import { WebSocket, WebSocketServer } from 'ws'
 import type { IPty } from 'node-pty'
+import {
+  findForegroundProcess,
+  parseProcessList,
+} from './foregroundProcess/foregroundProcess'
+import { readPreviewEnvironment } from './previewEnvironment/previewEnvironment'
 import {
   closeScreen,
   openScreen,
@@ -42,18 +48,61 @@ export function terminalPlugin(props: {
         screenName?: string
         timer?: ReturnType<typeof setTimeout>
         cwd: string
+        processTitle?: string | null
       }
     >()
-    if (props.lifecycle) props.lifecycle.stopWorkspace = (root) => {
-      sessions.forEach((session, id) => {
-        if (session.cwd !== root) return
-        sessions.delete(id)
-        if (session.timer) clearTimeout(session.timer)
-        if (session.screenName) closeScreen({ name: session.screenName })
-        try { session.terminal.kill() } catch { /* Already exited. */ }
-        session.clients.forEach((client) => client.close())
-      })
+    let processPollRunning = false
+    const pollProcesses = () => {
+      if (
+        process.platform === 'win32' ||
+        processPollRunning ||
+        ![...sessions.values()].some((session) => session.clients.size > 0)
+      )
+        return
+      processPollRunning = true
+      execFile(
+        'ps',
+        ['-axo', 'pid=,ppid=,pgid=,tpgid=,tty=,command='],
+        { timeout: 5000, maxBuffer: 4_000_000 },
+        (error, output) => {
+          processPollRunning = false
+          if (error) return
+          const { processes } = parseProcessList({ output })
+          sessions.forEach((session) => {
+            if (!session.clients.size) return
+            const { title } = findForegroundProcess({
+              processes,
+              pid: session.terminal.pid,
+              screenName: session.screenName,
+            })
+            if (session.processTitle === title) return
+            session.processTitle = title
+            session.clients.forEach((client) => {
+              if (client.readyState === WebSocket.OPEN)
+                client.send(JSON.stringify({ type: 'process', title }))
+            })
+          })
+        },
+      )
     }
+    const processTimer = setInterval(pollProcesses, 2000)
+    processTimer.unref()
+    server.on('close', () => clearInterval(processTimer))
+    if (props.lifecycle)
+      props.lifecycle.stopWorkspace = (root) => {
+        sessions.forEach((session, id) => {
+          if (session.cwd !== root) return
+          sessions.delete(id)
+          if (session.timer) clearTimeout(session.timer)
+          if (session.screenName) closeScreen({ name: session.screenName })
+          try {
+            session.terminal.kill()
+          } catch {
+            /* Already exited. */
+          }
+          session.clients.forEach((client) => client.close())
+        })
+      }
     const sockets = new WebSocketServer({ noServer: true, maxPayload: 65536 })
     const upgrade = async (
       request: import('node:http').IncomingMessage,
@@ -110,6 +159,7 @@ export function terminalPlugin(props: {
           cols,
           rows,
           cwd,
+          url.searchParams.get('preview') === '1',
         ),
       )
     }
@@ -118,7 +168,7 @@ export function terminalPlugin(props: {
     })
     sockets.on(
       'connection',
-      (
+      async (
         client: WebSocket,
         id: string,
         persistent: boolean,
@@ -126,11 +176,19 @@ export function terminalPlugin(props: {
         cols: number,
         rows: number,
         cwd: string,
+        preview: boolean,
       ) => {
         let session = sessions.get(id)
         let reattached = Boolean(session)
         let createdScreen: string | undefined
         try {
+          let env = process.env
+          if (!session && preview) {
+            env = (await readPreviewEnvironment({ root: cwd })).env
+            if (client.readyState !== WebSocket.OPEN) return
+            session = sessions.get(id)
+            if (session) reattached = true
+          }
           if (!session) {
             prepareHelper()
             const pty: typeof import('node-pty') = require('node-pty')
@@ -143,7 +201,7 @@ export function terminalPlugin(props: {
                 ? terminalScreenName({ root: cwd, id }).name
                 : undefined
             const screen = screenName
-              ? openScreen({ root: cwd, name: screenName, resumeOnly })
+              ? openScreen({ root: cwd, name: screenName, resumeOnly, env })
               : undefined
             if (screen && !screen.attached) createdScreen = screenName
             if (resumeOnly && !screen)
@@ -154,7 +212,7 @@ export function terminalPlugin(props: {
               cwd,
               cols,
               rows,
-              env: { ...process.env, TERM: 'xterm-256color' } as Record<string, string>,
+              env: { ...env, TERM: 'xterm-256color' } as Record<string, string>,
             })
             session = {
               terminal,
@@ -208,6 +266,9 @@ export function terminalPlugin(props: {
         current.timer = undefined
         current.clients.add(client)
         client.send(JSON.stringify({ type: 'session', reattached }))
+        if (current.processTitle !== undefined)
+          client.send(JSON.stringify({ type: 'process', title: current.processTitle }))
+        pollProcesses()
         if (current.history)
           client.send(JSON.stringify({ type: 'data', data: current.history }))
         const terminal = current.terminal

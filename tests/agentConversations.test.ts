@@ -98,6 +98,30 @@ test('creates a conversation with a prompt, model, and effort snapshot', async (
   }
 })
 
+test('preserves workspace and branch in conversation summaries', async () => {
+  const fixture = await createTempRoot()
+  try {
+    const { type } = await createAgentType({ root: fixture.root, input: typeInput() })
+    const conversation = await createAgentConversation({
+      root: fixture.root,
+      input: {
+        typeId: type.id,
+        workspaceId: 'worktree-123',
+        workspaceBranch: 'feature/example',
+      },
+    })
+    const stored = await getAgentConversation({ root: fixture.root, id: conversation.id })
+    const groups = groupAgentConversationsByType({
+      types: [type],
+      conversations: [stored],
+    })
+    assert.equal(groups[0]?.conversations[0]?.workspaceId, 'worktree-123')
+    assert.equal(groups[0]?.conversations[0]?.workspaceBranch, 'feature/example')
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
 test('a new conversation starts with the agent type default from settings', async () => {
   const fixture = await createTempRoot()
   try {

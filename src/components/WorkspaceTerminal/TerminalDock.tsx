@@ -16,6 +16,10 @@ import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 import { readWorkspaceLayout } from '../../pages/WorkspacePage/utils/workspaceLayout'
 import { prepareTerminalLayout } from './utils/prepareTerminalLayout/prepareTerminalLayout'
 import {
+  subscribePreviewTerminalRun,
+  takePreviewTerminalRun,
+} from '../../lib/previewTerminalRun'
+import {
   getNpmScriptRun,
   startNpmScriptRun,
   stopNpmScriptRun,
@@ -23,15 +27,23 @@ import {
 
 const storageKey = 'agent-center-terminal-layout-v1'
 const AddTerminalContext = createContext<() => void>(() => {})
-type TerminalParams = { command?: string; script?: string }
+type TerminalParams = {
+  command?: string
+  script?: string
+  defaultTitle?: string
+  preview?: boolean
+}
 
 function TerminalPanel(props: IDockviewPanelProps<TerminalParams>) {
+  const defaultTitle = useRef(props.params.defaultTitle ?? props.api.title ?? 'Terminal')
   return (
     <WorkspaceTerminal
       sessionKey={props.api.id}
       command={props.params.command}
       script={props.params.script}
+      preview={props.params.preview}
       exitAfterCommand={Boolean(props.params.script)}
+      onProcessChange={(title) => props.api.setTitle(title ?? defaultTitle.current)}
     />
   )
 }
@@ -83,7 +95,15 @@ export function TerminalDock() {
   const dock = useRef<DockviewApi | null>(null)
   const ready = useRef(false)
   const effectGeneration = useRef(0)
-  const pendingRuns = useRef<{ title: string; command: string; script?: string }[]>([])
+  const pendingRuns = useRef<
+    {
+      title: string
+      command: string
+      script?: string
+      background?: boolean
+      preview?: boolean
+    }[]
+  >([])
   useDockviewTabNavigation({ api: dock, container: element })
   const add = () => {
     if (!dock.current || !ready.current) return
@@ -91,6 +111,7 @@ export function TerminalDock() {
       id: crypto.randomUUID(),
       component: 'terminal',
       title: `Terminal ${dock.current.panels.length + 1}`,
+      params: { defaultTitle: `Terminal ${dock.current.panels.length + 1}` },
       renderer: 'always',
     })
   }
@@ -116,7 +137,13 @@ export function TerminalDock() {
     }
   }, [])
   const runScript = useCallback(
-    (props: { title: string; command: string; script?: string }) => {
+    (props: {
+      title: string
+      command: string
+      script?: string
+      background?: boolean
+      preview?: boolean
+    }) => {
       if (!dock.current || !ready.current) {
         pendingRuns.current.push(props)
         return
@@ -126,6 +153,7 @@ export function TerminalDock() {
         if (existing) {
           const panel = dock.current.panels.find((item) => item.id === existing.panelId)
           if (panel) {
+            if (props.background) return
             panel.api.setActive()
             window.dispatchEvent(
               new CustomEvent('workspace-show-panel', { detail: 'terminal' }),
@@ -135,7 +163,31 @@ export function TerminalDock() {
           stopNpmScriptRun(existing.panelId, workspaceId)
         }
       }
-      const panelId = crypto.randomUUID()
+      const restored = props.preview
+        ? (dock.current.getPanel('preview-dev') ??
+          dock.current.panels.find(
+            (panel) =>
+              (panel.params as TerminalParams | undefined)?.script === props.script,
+          ))
+        : undefined
+      const panelId =
+        restored?.id ?? (props.preview ? 'preview-dev' : crypto.randomUUID())
+      if (restored && props.preview) {
+        if (props.script)
+          startNpmScriptRun({
+            script: props.script,
+            panelId,
+            workspaceId,
+            startedAt: Date.now(),
+          })
+        restored.api.updateParameters({
+          ...restored.api.getParameters(),
+          command: props.command,
+          script: props.script,
+          preview: true,
+        })
+        return
+      }
       const panel = dock.current.addPanel({
         id: panelId,
         component: 'terminal',
@@ -143,6 +195,8 @@ export function TerminalDock() {
         renderer: 'always',
         params: {
           command: props.command,
+          defaultTitle: props.title,
+          ...(props.preview ? { preview: true } : {}),
           ...(props.script ? { script: props.script } : {}),
         },
       })
@@ -153,10 +207,12 @@ export function TerminalDock() {
           workspaceId,
           startedAt: Date.now(),
         })
-      panel.api.setActive()
-      window.dispatchEvent(
-        new CustomEvent('workspace-show-panel', { detail: 'terminal' }),
-      )
+      if (!props.background) {
+        panel.api.setActive()
+        window.dispatchEvent(
+          new CustomEvent('workspace-show-panel', { detail: 'terminal' }),
+        )
+      }
     },
     [workspaceId],
   )
@@ -218,12 +274,15 @@ export function TerminalDock() {
           id: 'terminal-default',
           component: 'terminal',
           title: 'Terminal 1',
+          params: { defaultTitle: 'Terminal 1' },
           renderer: 'always',
         })
       ready.current = true
       const pending = pendingRuns.current
       pendingRuns.current = []
       pending.forEach((run) => runScript(run))
+      const preview = takePreviewTerminalRun({ workspaceId }).request
+      if (preview) runScript({ ...preview, background: true, preview: true })
       event.api.onDidLayoutChange(save)
       event.api.onDidRemovePanel((panel) => {
         stopNpmScriptRun(panel.id, workspaceId)
@@ -245,6 +304,17 @@ export function TerminalDock() {
       if (timer) clearTimeout(timer)
     }
   }, [])
+
+  useEffect(() => {
+    const start = () => {
+      if (!ready.current) return
+      const preview = takePreviewTerminalRun({ workspaceId }).request
+      if (preview) runScript({ ...preview, background: true, preview: true })
+    }
+    const unsubscribe = subscribePreviewTerminalRun(start)
+    start()
+    return unsubscribe
+  }, [runScript, workspaceId])
 
   useEffect(() => {
     const run = (event: Event) => {

@@ -2,14 +2,79 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createServer } from 'vite'
 import { agentCenterApiPlugin } from '../src/server/agentCenterApi'
-import { mkdtemp, rm, writeFile, readFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, rm, symlink, writeFile, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { readProjectFile } from '../src/core/repositories/projectFiles/projectFiles'
 import {
   diagnoseProjectFile,
+  findProjectDefinition,
   formatAndSaveProjectFile,
 } from '../src/server/fileEditing/fileEditing'
+
+test('definition lookup resolves imports and unsaved edits within the workspace', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'file-definition-'))
+  const outside = await mkdtemp(join(tmpdir(), 'file-definition-outside-'))
+  try {
+    await mkdir(join(root, 'src'))
+    await writeFile(
+      join(root, 'tsconfig.json'),
+      JSON.stringify({
+        compilerOptions: { baseUrl: '.', paths: { '@/*': ['src/*'] } },
+        include: ['src/*.ts'],
+      }),
+    )
+    await writeFile(
+      join(root, 'src', 'library.ts'),
+      'export function helper() { return 1 }\n',
+    )
+    await writeFile(join(root, 'src', 'entry.ts'), 'export {}\n')
+    const text = "import { helper } from '@/library'\nhelper()\n"
+    assert.deepEqual(
+      await findProjectDefinition({
+        root,
+        path: 'src/entry.ts',
+        text,
+        position: text.lastIndexOf('helper') + 1,
+      }),
+      {
+        definition: { path: 'src/library.ts', line: 1, column: 17 },
+      },
+    )
+    const local = 'const value = 1\nvalue\n'
+    assert.deepEqual(
+      await findProjectDefinition({
+        root,
+        path: 'src/entry.ts',
+        text: local,
+        position: local.lastIndexOf('value') + 1,
+      }),
+      {
+        definition: { path: 'src/entry.ts', line: 1, column: 7 },
+      },
+    )
+    await writeFile(join(outside, 'secret.ts'), 'export const secret = 1\n')
+    await symlink(join(outside, 'secret.ts'), join(root, 'src', 'secret.ts'))
+    const unsafe = "import { secret } from './secret'\nsecret\n"
+    assert.equal(
+      (
+        await findProjectDefinition({
+          root,
+          path: 'src/entry.ts',
+          text: unsafe,
+          position: unsafe.lastIndexOf('secret') + 1,
+        })
+      ).definition?.path,
+      'src/entry.ts',
+    )
+    await assert.rejects(
+      findProjectDefinition({ root, path: '../secret.ts', text: unsafe, position: 0 }),
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+    await rm(outside, { recursive: true, force: true })
+  }
+})
 
 test('format on save respects project configuration and protects external changes', async () => {
   const root = await mkdtemp(join(tmpdir(), 'file-edit-'))

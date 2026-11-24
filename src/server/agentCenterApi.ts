@@ -1,6 +1,10 @@
 import { createAgentPreviews } from './agents/agentPreviews/agentPreviews'
 import { getBrowserSuggestions } from './browserSuggestions/browserSuggestions'
-import { diagnoseProjectFile, formatAndSaveProjectFile } from './fileEditing/fileEditing'
+import {
+  diagnoseProjectFile,
+  findProjectDefinition,
+  formatAndSaveProjectFile,
+} from './fileEditing/fileEditing'
 import {
   listProjectWorkspaces,
   type ProjectWorkspace,
@@ -1972,9 +1976,16 @@ export function agentCenterApiPlugin(props: {
           })
           const effort = parsed.data.effort ?? typeDefault.effort
           assertSupportedEffort({ model, effort })
+          const workspace = await workspaces.resolve(requestedWorkspace)
           const conversation = await createAgentConversation({
             root: props.root,
-            input: { ...parsed.data, modelId: model.id, effort },
+            input: {
+              ...parsed.data,
+              modelId: model.id,
+              effort,
+              workspaceId: workspace.id,
+              ...(workspace.branch ? { workspaceBranch: workspace.branch } : {}),
+            },
           })
           sendJson({ response, status: 201, body: { conversation } })
           return
@@ -3185,6 +3196,30 @@ export function agentCenterApiPlugin(props: {
             response,
             status: 200,
             body: await formatAndSaveProjectFile({ root: await projectRoot(), ...input }),
+          })
+          return
+        }
+        if (
+          url.pathname === '/api/project/file-definition' &&
+          request.method === 'POST'
+        ) {
+          const input = z
+            .object({
+              path: z.string().min(1),
+              text: z.string(),
+              position: z.number().int().nonnegative(),
+            })
+            .strict()
+            .parse(await readBody({ request, maxBytes: 6 * 1024 * 1024 + 4096 }))
+          if (Buffer.byteLength(input.text, 'utf8') > 1024 * 1024)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'File is too large to check.',
+            })
+          sendJson({
+            response,
+            status: 200,
+            body: await findProjectDefinition({ root: await projectRoot(), ...input }),
           })
           return
         }

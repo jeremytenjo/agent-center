@@ -46,6 +46,8 @@ export type AgentConversationSummary = {
   title?: string
   modelId: string
   effort: string
+  workspaceId?: string
+  workspaceBranch?: string
   messageCount: number
   workingSince?: string
   lastError?: string
@@ -284,6 +286,8 @@ export async function createAgentConversation(props: {
     modelId: input.modelId ?? resolved.modelId,
     effort: input.effort ?? resolved.effort,
     agentWorktree: projectConfig.config.workspaces?.agentWorktrees ?? false,
+    ...(input.workspaceId ? { workspaceId: input.workspaceId } : {}),
+    ...(input.workspaceBranch ? { workspaceBranch: input.workspaceBranch } : {}),
     ...(input.title ? { title: input.title } : {}),
     messages: [],
     createdAt: now,
@@ -475,6 +479,10 @@ export function summarizeAgentConversation(props: {
     ...(conversation.title ? { title: conversation.title } : {}),
     modelId: conversation.modelId,
     effort: conversation.effort,
+    ...(conversation.workspaceId ? { workspaceId: conversation.workspaceId } : {}),
+    ...(conversation.workspaceBranch
+      ? { workspaceBranch: conversation.workspaceBranch }
+      : {}),
     messageCount: conversation.messages.length,
     ...(conversation.workingSince ? { workingSince: conversation.workingSince } : {}),
     ...(conversation.lastError ? { lastError: conversation.lastError } : {}),

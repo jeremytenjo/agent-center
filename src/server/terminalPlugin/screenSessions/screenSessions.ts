@@ -58,7 +58,12 @@ export function screenExists(props: { name: string }): { exists: boolean } {
       ) ?? false,
   }
 }
-export function openScreen(props: { root: string; name: string; resumeOnly: boolean }): {
+export function openScreen(props: {
+  root: string
+  name: string
+  resumeOnly: boolean
+  env?: NodeJS.ProcessEnv
+}): {
   attached: boolean
   executable: string
   args: string[]
@@ -83,7 +88,7 @@ export function openScreen(props: { root: string; name: string; resumeOnly: bool
       ['-c', config.path, '-U', '-dmS', props.name, shell, '-l'],
       {
         cwd: props.root,
-        env: process.env,
+        env: props.env ?? process.env,
         encoding: 'utf8',
         timeout: 5000,
       },

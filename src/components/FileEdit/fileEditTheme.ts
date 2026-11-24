@@ -20,7 +20,10 @@ export const fileEditTheme = [
         backgroundColor: 'var(--background)',
         border: 'none',
       },
-      '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'var(--muted)' },
+      '.cm-activeLine': {
+        backgroundColor: 'color-mix(in srgb, var(--foreground) 4%, transparent)',
+      },
+      '.cm-activeLineGutter': { backgroundColor: 'var(--muted)' },
       '.cm-inline-change-added': {
         backgroundColor: 'color-mix(in srgb, var(--success) 12%, transparent)',
         boxShadow: 'inset 2px 0 0 var(--success)',

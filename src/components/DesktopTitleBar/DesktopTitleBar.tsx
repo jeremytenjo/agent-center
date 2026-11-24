@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CheckIcon } from 'lucide-react'
 import { PinStateIcon } from '../ui/PinStateIcon'
+import { ProviderUsageStatus } from '../ProviderUsageStatus/ProviderUsageStatus'
 import useSWR from 'swr'
 
 import { useHashRoute } from '../../hooks/useHashRoute'
@@ -10,7 +11,6 @@ import { Breadcrumbs, type BreadcrumbItem } from '../Breadcrumbs/Breadcrumbs'
 import {
   selectWorkspace,
   useWorkspaces,
-  type WorkspaceDevServer,
   type WorkspaceSummary,
 } from '../../lib/workspaceServers'
 import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
@@ -107,14 +107,6 @@ function BreadcrumbMenu(props: {
       </DropdownMenuContent>
     </DropdownMenu>
   )
-}
-
-function devServerLabel(dev: WorkspaceDevServer | null): string {
-  if (!dev) return 'Run dev server'
-  if (dev.status === 'starting') return 'Starting…'
-  if (dev.status === 'running') return `Running on :${dev.port}`
-  if (dev.status === 'stopped') return 'Stopped'
-  return 'Failed to start'
 }
 
 export function DesktopTitleBar() {
@@ -250,17 +242,6 @@ export function DesktopTitleBar() {
                     )}
                   />
                   <span className='min-w-0 truncate'>{workspace.name}</span>
-                  <span
-                    className={cn(
-                      'ml-auto shrink-0 text-xs',
-                      workspace.dev?.status === 'error'
-                        ? 'text-destructive'
-                        : 'text-muted-foreground',
-                    )}
-                    title={workspace.dev?.message ?? undefined}
-                  >
-                    {workspace.main ? 'Project checkout' : devServerLabel(workspace.dev)}
-                  </span>
                 </DropdownMenuItem>
               )
             })
@@ -303,19 +284,22 @@ export function DesktopTitleBar() {
           {projectError || workspaceError}
         </span>
       ) : null}
-      <Button
-        type='button'
-        variant='titlebar'
-        size='icon-xs'
-        className='ml-auto [app-region:no-drag]'
-        aria-label='Keep window on top'
-        aria-pressed={pinned}
-        title={pinned ? 'Unpin window' : 'Keep window on top'}
-        disabled={pending}
-        onClick={() => void toggle().catch(() => undefined)}
-      >
-        <PinStateIcon className='size-4' pinned={pinned} />
-      </Button>
+      <div className='ml-auto flex min-w-0 items-center gap-2'>
+        <ProviderUsageStatus />
+        <Button
+          type='button'
+          variant='titlebar'
+          size='icon-xs'
+          className='[app-region:no-drag]'
+          aria-label='Keep window on top'
+          aria-pressed={pinned}
+          title={pinned ? 'Unpin window' : 'Keep window on top'}
+          disabled={pending}
+          onClick={() => void toggle().catch(() => undefined)}
+        >
+          <PinStateIcon className='size-4' pinned={pinned} />
+        </Button>
+      </div>
     </div>
   )
 }

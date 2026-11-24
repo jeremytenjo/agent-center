@@ -45,6 +45,11 @@ declare global {
       chooseProject: () => Promise<void>
       createPreview: (props: { id: string; url: string }) => Promise<void>
       loadBrowserHistory: () => Promise<{ entries: BrowserHistoryEntry[] }>
+      loadBrowserFavorites: () => Promise<{ entries: BrowserHistoryEntry[] }>
+      setBrowserFavorite: (
+        entry: BrowserHistoryEntry,
+        favorite: boolean,
+      ) => Promise<{ entries: BrowserHistoryEntry[] }>
       capturePreview: (id: string) => Promise<string>
       showPreviewPageMenu: (id: string, position?: { x: number; y: number }) => void
       onPreviewMenuAction: (
