@@ -9,6 +9,23 @@ import {
   writeSetupAssistantSettings,
 } from '../src/core/repositories/setupAssistantSettings/setupAssistantSettings'
 import { agentCenterApiPlugin } from '../src/server/agentCenterApi'
+import { resolveSetupAssistantVisibility } from '../src/hooks/useSetupAssistantVisibility/useSetupAssistantVisibility'
+
+test('assistant stays visible by default and honors a manual close', () => {
+  assert.equal(resolveSetupAssistantVisibility({ settings: undefined }).visible, true)
+  assert.equal(
+    resolveSetupAssistantVisibility({ settings: { visible: null } }).visible,
+    true,
+  )
+  assert.equal(
+    resolveSetupAssistantVisibility({ settings: { visible: true } }).visible,
+    true,
+  )
+  assert.equal(
+    resolveSetupAssistantVisibility({ settings: { visible: false } }).visible,
+    false,
+  )
+})
 
 test('setup assistant visibility persists per project and defaults to automatic', async () => {
   const first = await mkdtemp(join(tmpdir(), 'setup-assistant-first-'))

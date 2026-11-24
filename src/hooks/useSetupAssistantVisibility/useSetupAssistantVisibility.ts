@@ -2,6 +2,12 @@ import useSWR from 'swr'
 import type { SetupAssistantSettings } from '../../schemas/setupAssistantSettings.schema'
 import { apiGet, apiPost } from '../../utils/api'
 
+export function resolveSetupAssistantVisibility(props: {
+  settings: SetupAssistantSettings | undefined
+}): { visible: boolean } {
+  return { visible: props.settings?.visible ?? true }
+}
+
 export function useSetupAssistantVisibility(): {
   visible: boolean
   loading: boolean
@@ -14,7 +20,7 @@ export function useSetupAssistantVisibility(): {
     { shouldRetryOnError: false },
   )
   return {
-    visible: settings.data?.visible ?? true,
+    visible: resolveSetupAssistantVisibility({ settings: settings.data }).visible,
     loading: !settings.data && !settings.error,
     error: settings.error instanceof Error ? settings.error.message : null,
     setVisible: async (visible) => {

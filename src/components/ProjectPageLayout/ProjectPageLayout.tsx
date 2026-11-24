@@ -13,7 +13,7 @@ export function ProjectPageLayout(props: {
   children: ReactNode
 }) {
   return (
-    <div className='flex h-full min-h-screen bg-background text-foreground'>
+    <div className='flex h-screen min-h-0 overflow-hidden bg-background text-foreground'>
       <ProjectSetupSidebar />
       <div className='flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto'>
         <ProjectHeader

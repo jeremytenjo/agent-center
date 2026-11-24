@@ -13,8 +13,8 @@ export type AgentSettingsTab = 'ai-providers' | 'defaults' | 'shortcuts'
 
 const SETTINGS_TABS: { id: AgentSettingsTab; label: string }[] = [
   { id: 'defaults', label: 'Defaults' },
-  { id: 'ai-providers', label: 'AI providers' },
-  { id: 'shortcuts', label: 'Keyboard shortcuts' },
+  { id: 'ai-providers', label: 'AI Providers' },
+  { id: 'shortcuts', label: 'Keyboard Shortcuts' },
 ]
 
 export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {

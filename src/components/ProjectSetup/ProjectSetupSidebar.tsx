@@ -73,6 +73,7 @@ export function ProjectSetupSidebar() {
     if (
       !visibility.visible ||
       visibility.loading ||
+      setup.loading ||
       !provider.ready ||
       conversationId !== null
     )
@@ -96,7 +97,13 @@ export function ProjectSetupSidebar() {
     return () => {
       cancelled = true
     }
-  }, [conversationId, provider.ready, visibility.visible, visibility.loading])
+  }, [
+    conversationId,
+    provider.ready,
+    setup.loading,
+    visibility.visible,
+    visibility.loading,
+  ])
 
   useEffect(() => {
     if (
