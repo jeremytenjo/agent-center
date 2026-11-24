@@ -271,23 +271,23 @@ test('agent type defaults are set from the settings endpoint and used by new con
 
         const stored = await postJson(`${base}/api/agent-models/type-default`, {
           typeId,
-          modelId: 'gpt-6.1-terra',
+          modelId: 'deepseek-flash',
           effort: 'high',
         })
         assert.equal(stored.status, 200)
         assert.deepEqual(stored.body.typeDefaults[typeId], {
-          modelId: 'gpt-6.1-terra',
+          modelId: 'deepseek-flash',
           effort: 'high',
         })
 
         const settings = await getJson(`${base}/api/agent-models`)
         assert.deepEqual(settings.body.typeDefaults[typeId], {
-          modelId: 'gpt-6.1-terra',
+          modelId: 'deepseek-flash',
           effort: 'high',
         })
 
         const conversation = await postJson(`${base}/api/agent-conversations`, { typeId })
-        assert.equal(conversation.body.conversation.modelId, 'gpt-6.1-terra')
+        assert.equal(conversation.body.conversation.modelId, 'deepseek-flash')
         assert.equal(conversation.body.conversation.effort, 'high')
 
         const unknown = await postJson(`${base}/api/agent-models/type-default`, {

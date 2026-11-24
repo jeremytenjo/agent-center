@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useSWR from 'swr'
-import { ArrowLeftIcon, MessageSquareIcon } from 'lucide-react'
+import { ArrowLeftIcon } from 'lucide-react'
 
 import type {
   ConversationApproval,
@@ -616,11 +616,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
         }
         scrollRef={messagesRef}
         empty={
-          <div className='flex flex-1 flex-col items-center justify-center gap-2 py-8 text-center'>
-            <MessageSquareIcon
-              aria-hidden='true'
-              className='size-5 text-muted-foreground'
-            />
+          <div className='flex flex-1 flex-col items-center justify-center py-8 text-center'>
             <p className='text-sm text-muted-foreground'>
               Send the first message to start this conversation.
             </p>

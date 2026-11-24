@@ -16,7 +16,10 @@ import {
   mutateFeatureState,
   readFeatureState,
 } from '../src/core/repositories/stateRepository/stateRepository'
-import { setDefaultAgentEffort } from '../src/core/agents/agentModelSettings/agentModelSettings'
+import {
+  importProviderModel,
+  setDefaultAgentEffort,
+} from '../src/core/agents/agentModelSettings/agentModelSettings'
 import { createAgentRunner } from '../src/server/agents/agentRunner/agentRunner'
 import { featureWorktreePath } from '../src/core/features/featureWorktrees/featureWorktrees'
 
@@ -168,6 +171,12 @@ test('generates an agent name from its goal', async () => {
 test('stores reasoning effort per agent and defaults to medium', async () => {
   const fixture = await createTempRepository()
   try {
+    await importProviderModel({
+      root: fixture.root,
+      providerName: 'OpenAI',
+      modelId: 'gpt-6.1-terra',
+      label: 'GPT-6.1 Terra',
+    })
     await createFeatureAgent({
       root: fixture.root,
       featureId: fixture.featureId,

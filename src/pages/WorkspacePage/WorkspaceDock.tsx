@@ -54,7 +54,11 @@ import {
   safeFavicon,
   subscribeBrowserHistory,
 } from '../../lib/browserHistory'
-import { resolvePreviewScript } from './utils/previewScript'
+import {
+  resolvePreviewScript,
+  shouldStartPreview,
+  type PreviewStatus,
+} from './utils/previewScript'
 import {
   includeMainPreviewFavorite,
   mainPreviewFavorite,
@@ -266,7 +270,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   const devStarting = props.params.starting === true
   const workspaceName = props.params.workspaceName ?? props.api.title
   const [visible, setVisible] = useState(props.api.isVisible)
-  const [status, setStatus] = useState<'checking' | 'running' | 'unavailable'>(
+  const [status, setStatus] = useState<PreviewStatus>(
     props.params.project ? 'checking' : 'running',
   )
   const [attempt, setAttempt] = useState(0)
@@ -275,7 +279,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
       !props.params.project ||
       workspaceId !== MAIN_WORKSPACE_ID ||
       !visible ||
-      devRunning ||
+      !shouldStartPreview({ status, devRunning }) ||
       autoStartRequested.current ||
       getActiveWorkspaceId() !== workspaceId
     )
@@ -321,7 +325,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     return () => {
       cancelled = true
     }
-  }, [props.params.project, workspaceId, visible, devRunning])
+  }, [props.params.project, workspaceId, visible, devRunning, status])
   useEffect(() => {
     const subscription = props.api.onDidVisibilityChange((event) =>
       setVisible(event.isVisible),

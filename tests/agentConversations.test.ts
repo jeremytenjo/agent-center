@@ -150,12 +150,12 @@ test('a new conversation starts with the agent type default from settings', asyn
   try {
     const { type } = await createAgentType({
       root: fixture.root,
-      input: typeInput({ defaultModelId: 'gpt-6.1-terra', defaultEffort: 'low' }),
+      input: typeInput({ defaultModelId: 'deepseek-flash', defaultEffort: 'low' }),
     })
     await setAgentTypeDefault({
       root: fixture.root,
       typeId: type.id,
-      modelId: 'gpt-6.1-terra',
+      modelId: 'deepseek-flash',
       effort: 'high',
     })
 
@@ -163,15 +163,15 @@ test('a new conversation starts with the agent type default from settings', asyn
       root: fixture.root,
       input: { typeId: type.id },
     })
-    assert.equal(conversation.modelId, 'gpt-6.1-terra')
+    assert.equal(conversation.modelId, 'deepseek-flash')
     assert.equal(conversation.effort, 'high')
 
     // An explicit choice still wins over the type default.
     const explicit = await createAgentConversation({
       root: fixture.root,
-      input: { typeId: type.id, modelId: 'gpt-5.6-luna', effort: 'low' },
+      input: { typeId: type.id, modelId: 'deepseek-flash', effort: 'low' },
     })
-    assert.equal(explicit.modelId, 'gpt-5.6-luna')
+    assert.equal(explicit.modelId, 'deepseek-flash')
     assert.equal(explicit.effort, 'low')
   } finally {
     await fixture.cleanup()

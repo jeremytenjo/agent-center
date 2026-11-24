@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { resolvePreviewScript } from '../src/pages/WorkspacePage/utils/previewScript'
+import {
+  resolvePreviewScript,
+  shouldStartPreview,
+} from '../src/pages/WorkspacePage/utils/previewScript'
 import {
   requestPreviewTerminalRun,
   takePreviewTerminalRun,
@@ -67,4 +70,11 @@ test('queues a preview terminal request until its workspace consumes it', () => 
   )
   assert.equal(takePreviewTerminalRun({ workspaceId: 'main' }).request, null)
   unsubscribe()
+})
+
+test('does not start a dev server over one that already serves the preview', () => {
+  assert.equal(shouldStartPreview({ status: 'checking', devRunning: false }), false)
+  assert.equal(shouldStartPreview({ status: 'running', devRunning: false }), false)
+  assert.equal(shouldStartPreview({ status: 'unavailable', devRunning: true }), false)
+  assert.equal(shouldStartPreview({ status: 'unavailable', devRunning: false }), true)
 })
