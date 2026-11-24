@@ -7,7 +7,7 @@ import type {
 } from '../../schemas/agentModel.schema'
 
 export type ProjectSetupIssue = {
-  id: 'git' | 'config' | 'features' | 'dev'
+  id: 'git' | 'config' | 'dev'
   title: string
   detail: string
 }
@@ -24,10 +24,9 @@ export function projectSetupMessages(props: { issues: ProjectSetupIssue[] }): {
         '',
         '1. Where should the file live? The project root is the default.',
         '2. What command starts the dev server? For example, `npm run dev`.',
-        '3. Which folder should hold features? The default is `features`.',
-        '4. Should agents use separate worktrees? The default is a shared workspace.',
+        '3. Should agents use separate worktrees? The default is a shared workspace.',
         '',
-        'I’ll write the minimal file with `features.path`, `preview.script` (or `preview.command` + `preview.args`), and `workspaces.agentWorktrees` only when you choose separate worktrees.',
+        'I’ll write the minimal file with `preview.script` (or `preview.command` + `preview.args`), and `workspaces.agentWorktrees` only when you choose separate worktrees.',
         '',
         'Reply with your answers. I’ll create the config at that location, verify that Agent Center loads it, and tell you what I wrote.',
       ].join('\n'),
@@ -135,13 +134,6 @@ export function deriveProjectSetupIssues(props: {
         detail: props.config.diagnostics
           .map((diagnostic) => diagnostic.message)
           .join(' '),
-      })
-    }
-    if (!props.config.config.features.exists) {
-      issues.push({
-        id: 'features',
-        title: 'No features directory',
-        detail: `Create the ${props.config.config.features.path} directory to start planning features.`,
       })
     }
   }

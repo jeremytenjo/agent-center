@@ -73,32 +73,27 @@ test('turns each missing setup item into one assistant message', () => {
         title: 'No agent-center.config.ts',
         detail: 'Add a project config so Agent Center knows the preview settings.',
       },
-      {
-        id: 'features',
-        title: 'No features directory',
-        detail: 'Create the features directory to start planning features.',
-      },
     ],
   })
-  assert.deepEqual(result.messages.slice(0, 2), [
+  assert.deepEqual(result.messages.slice(0, 1), [
     '**No agent-center.config.ts**\n\nAdd a project config so Agent Center knows the preview settings.',
-    '**No features directory**\n\nCreate the features directory to start planning features.',
   ])
-  assert.equal(result.messages.length, 3)
-  assert.match(result.messages[2]!, /Where should the file live\?/)
-  assert.match(result.messages[2]!, /What command starts the dev server\?/)
-  assert.match(result.messages[2]!, /Which folder should hold features\?/)
-  assert.match(result.messages[2]!, /Should agents use separate worktrees\?/)
-  assert.match(result.messages[2]!, /I’ll create the config/)
+  assert.equal(result.messages.length, 2)
+  assert.match(result.messages[1]!, /Where should the file live\?/)
+  assert.match(result.messages[1]!, /What command starts the dev server\?/)
+  assert.match(result.messages[1]!, /Should agents use separate worktrees\?/)
+  assert.doesNotMatch(result.messages[1]!, /features/i)
+  assert.match(result.messages[1]!, /I’ll create the config/)
 })
 
 test('does not ask config questions when only other setup work remains', () => {
   const result = projectSetupMessages({
     issues: [
       {
-        id: 'features',
-        title: 'No features directory',
-        detail: 'Create the features directory to start planning features.',
+        id: 'dev',
+        title: 'No dev or preview script',
+        detail:
+          'Add a dev script or configure preview.command so the project can run in the browser.',
       },
     ],
   })
