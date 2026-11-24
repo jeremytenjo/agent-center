@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { readAppHistoryShortcut } from '../desktop/appHistoryShortcut/appHistoryShortcut'
+import {
+  isAppHistoryUrl,
+  readAppHistoryShortcut,
+} from '../desktop/appHistoryShortcut/appHistoryShortcut'
 
 test('maps Cmd+Left and Cmd+Right to app history outside text fields', () => {
   assert.deepEqual(
@@ -67,4 +70,16 @@ test('leaves editing keys and other combinations alone', () => {
     }),
     { action: null },
   )
+})
+
+test('only restores entries from the app itself', () => {
+  const appUrl = 'http://127.0.0.1:53790'
+  assert.equal(
+    isAppHistoryUrl({ url: 'http://127.0.0.1:53790/#/workspace', appUrl }),
+    true,
+  )
+  assert.equal(isAppHistoryUrl({ url: 'http://127.0.0.1:53790/', appUrl }), true)
+  assert.equal(isAppHistoryUrl({ url: 'about:blank', appUrl }), false)
+  assert.equal(isAppHistoryUrl({ url: 'http://127.0.0.1:537901/', appUrl }), false)
+  assert.equal(isAppHistoryUrl({ url: '', appUrl }), false)
 })

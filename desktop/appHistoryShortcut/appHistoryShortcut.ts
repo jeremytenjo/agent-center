@@ -16,3 +16,13 @@ export function readAppHistoryShortcut(props: {
   if (key === 'arrowright') return { action: 'forward' }
   return { action: null }
 }
+
+/** Only entries from the app's own origin are safe to restore. */
+export function isAppHistoryUrl(props: { url: string; appUrl: string }): boolean {
+  if (!props.url || !props.appUrl) return false
+  return (
+    props.url === props.appUrl ||
+    props.url.startsWith(`${props.appUrl}/`) ||
+    props.url.startsWith(`${props.appUrl}#`)
+  )
+}

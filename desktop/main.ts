@@ -19,7 +19,10 @@ import { createHash } from 'node:crypto'
 import { buildTrayMenu } from './tray/tray'
 import { readInspectorRequest } from './inspectorRequest/inspectorRequest'
 import { readPreviewHistoryShortcut } from './previewHistoryShortcut/previewHistoryShortcut'
-import { readAppHistoryShortcut } from './appHistoryShortcut/appHistoryShortcut'
+import {
+  isAppHistoryUrl,
+  readAppHistoryShortcut,
+} from './appHistoryShortcut/appHistoryShortcut'
 import {
   flushWebSession,
   persistExistingSessionCookies,
@@ -746,10 +749,12 @@ if (hasSingleInstanceLock)
         editableFocus: appEditableFocus,
       }).action
       if (!action) return
-      const history = window.webContents.navigationHistory
-      const canNavigate = action === 'back' ? history.canGoBack() : history.canGoForward()
-      if (!canNavigate) return
       event.preventDefault()
+      const history = window.webContents.navigationHistory
+      const index = history.getActiveIndex()
+      const entry = history.getEntryAtIndex(action === 'back' ? index - 1 : index + 1)
+      if (!entry?.url || !serverUrl) return
+      if (!isAppHistoryUrl({ url: entry.url, appUrl: serverUrl })) return
       if (action === 'back') history.goBack()
       else history.goForward()
     })
