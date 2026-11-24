@@ -64,6 +64,7 @@
     "react-markdown": "10.1.0",
     "react-zoom-pan-pinch": "^4.4.0",
     "remark-gfm": "4.0.1",
+    "simple-icons": "^16.38.1",
     "swr": "2.5.1",
     "typescript": "6.0.2",
     "ws": "8.23.0",

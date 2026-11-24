@@ -993,6 +993,9 @@ if (hasSingleInstanceLock)
       }
       if (!retained || !sameOrigin) await view.webContents.loadURL(url.href)
       sendPreviewState(props.id, view)
+      const title = view.webContents.getTitle()
+      if (title && !window.isDestroyed())
+        window.webContents.send('preview:metadata', { id: props.id, title })
     })
     ipcMain.handle('preview:navigate', async (event, props) => {
       if (
