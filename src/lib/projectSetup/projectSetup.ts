@@ -184,7 +184,11 @@ export function readSetupProvider(settings: AgentModelSettingsView | undefined):
   ready: boolean
 } {
   const models = settings?.models.filter((model) => model.enabled) ?? []
-  const ready = models.find((model) => model.ready) ?? null
-  const preferred = models.find((model) => model.id === settings?.defaultModelId) ?? null
-  return { model: ready ?? preferred, ready: Boolean(ready) }
+  const ready = models.filter((model) => model.ready)
+  const model =
+    ready.find((candidate) => candidate.id === settings?.defaultModelId) ??
+    ready[0] ??
+    models.find((candidate) => candidate.id === settings?.defaultModelId) ??
+    null
+  return { model, ready: ready.length > 0 }
 }

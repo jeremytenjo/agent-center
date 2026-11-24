@@ -20,11 +20,23 @@ test('setup actions appear only for incomplete checks after the provider is read
   const withoutProvider = render({ providerReady: false, canSend: false })
   assert.doesNotMatch(withoutProvider, /Start Project configuration/)
   const ready = render({ providerReady: true, canSend: true })
-  assert.match(ready, /1 of 3 complete/)
+  assert.match(ready, /2 of 4 complete/)
+  assert.match(ready, /AI provider/)
   assert.match(ready, /aria-label="Start Project configuration"/)
-  assert.match(ready, /aria-label="Start Dev or preview command"/)
+  assert.match(ready, /aria-label="Start Dev command"/)
   assert.doesNotMatch(ready, /aria-label="Start Git repository"/)
   assert.doesNotMatch(ready, /disabled=""/)
+})
+
+test('the AI provider is its own setup step', () => {
+  const missing = render({ providerReady: false, canSend: false })
+  assert.match(missing, /1 of 4 complete/)
+  assert.match(missing, /AI provider/)
+  assert.match(missing, /Incomplete/)
+  assert.doesNotMatch(missing, /Start AI provider/)
+  const ready = render({ providerReady: true, canSend: false })
+  assert.match(ready, /2 of 4 complete/)
+  assert.doesNotMatch(ready, /Start AI provider/)
 })
 
 test('setup actions are disabled while the conversation cannot send', () => {
@@ -49,5 +61,5 @@ test('each action sends a specific setup request', () => {
   visit(tree)
   assert.equal(sent.length, 2)
   assert.match(sent[0], /agent-center\.config\.ts/)
-  assert.match(sent[1], /dev or preview command/)
+  assert.match(sent[1], /dev command/)
 })

@@ -626,12 +626,15 @@ export async function setProviderApiKey(props: {
   if (targets.length === 0) throw new Error('This provider does not use an API key.')
   const targetIds = new Set(targets.map((model) => model.id))
   const next = normalizeSettings({
-    settings: {
-      ...settings,
-      models: settings.models.map((model) =>
-        targetIds.has(model.id) ? { ...model, apiKey } : model,
-      ),
-    },
+    settings: addConfiguredProvider({
+      settings: {
+        ...settings,
+        models: settings.models.map((model) =>
+          targetIds.has(model.id) ? { ...model, apiKey } : model,
+        ),
+      },
+      providerName,
+    }),
   })
   await writeAgentModelSettings({ root: props.root, settings: next })
   return settingsView({ settings: next })

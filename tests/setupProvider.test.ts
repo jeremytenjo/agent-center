@@ -47,6 +47,28 @@ test('uses the ready default model as the setup provider', () => {
   assert.equal(readSetupProvider(settings).model?.id, 'deepseek-flash')
 })
 
+test('prefers the project default when several providers are ready', () => {
+  const other: AgentModelSummary = {
+    ...model,
+    id: 'gpt-6.1-terra',
+    label: 'GPT-6.1 Terra',
+    shortName: 'Terra',
+    description: 'OpenAI model.',
+    provider: 'openai',
+    providerName: 'OpenAI',
+    model: 'gpt-6.1-terra',
+    runtime: 'codex',
+    auth: { type: 'cli' },
+  }
+  const result = readSetupProvider({
+    ...settings,
+    defaultModelId: other.id,
+    models: [model, other],
+  })
+  assert.equal(result.ready, true)
+  assert.equal(result.model?.id, other.id)
+})
+
 test('requires a provider when the default model is missing or not ready', () => {
   assert.equal(readSetupProvider(undefined).ready, false)
   assert.equal(

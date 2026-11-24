@@ -6,13 +6,35 @@ import { ProviderLogo } from '../../ProviderLogo/ProviderLogo'
 import { Button } from '../../ui/button'
 import { Input } from '../../ui/input'
 import { apiPost } from '../../../utils/api'
+import type { AgentModelSettingsView } from '../../../schemas/agentModel.schema'
 
 type ProviderChoice = 'openai' | 'deepseek'
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
-/** Inline provider setup shown while the setup assistant has no usable model. */
+/** Apply the chosen provider to the project, not just to the setup chat. */
+async function selectProjectModel(props: {
+  settings: AgentModelSettingsView
+  providerName: string
+}): Promise<void> {
+  const preferredId = props.settings.providerDefaults[props.providerName]
+  const model =
+    props.settings.models.find((candidate) => candidate.id === preferredId) ??
+    props.settings.models.find(
+      (candidate) => candidate.providerName === props.providerName && candidate.enabled,
+    ) ??
+    props.settings.models.find(
+      (candidate) => candidate.providerName === props.providerName,
+    )
+  if (!model) return
+  await apiPost({
+    path: `/api/agent-models/${encodeURIComponent(model.id)}/default`,
+    body: {},
+  })
+}
+
+/** Inline provider setup shown while the project has no usable model. */
 export function SetupProviderPicker(props: { onChanged: () => void }) {
   const [choice, setChoice] = useState<ProviderChoice | null>(null)
   const [apiKey, setApiKey] = useState('')
@@ -24,7 +46,7 @@ export function SetupProviderPicker(props: { onChanged: () => void }) {
     setBusy(true)
     setError('')
     try {
-      await apiPost({
+      const settings = await apiPost<AgentModelSettingsView>({
         path: '/api/agent-models/import',
         body: {
           providerName: 'OpenAI',
@@ -33,6 +55,7 @@ export function SetupProviderPicker(props: { onChanged: () => void }) {
           makeDefault: true,
         },
       })
+      await selectProjectModel({ settings, providerName: 'OpenAI' })
       setChoice('openai')
       props.onChanged()
     } catch (failure) {
@@ -48,10 +71,11 @@ export function SetupProviderPicker(props: { onChanged: () => void }) {
     setBusy(true)
     setError('')
     try {
-      await apiPost({
+      const settings = await apiPost<AgentModelSettingsView>({
         path: '/api/agent-models/provider-key',
         body: { providerName: 'DeepSeek', apiKey: key },
       })
+      await selectProjectModel({ settings, providerName: 'DeepSeek' })
       setApiKey('')
       props.onChanged()
     } catch (failure) {
@@ -136,7 +160,7 @@ export function SetupProviderPicker(props: { onChanged: () => void }) {
   return (
     <div className='flex flex-col gap-2'>
       <p className='text-xs text-pretty text-muted-foreground'>
-        Which AI provider should the setup assistant use?
+        Which AI provider should this project use?
       </p>
       <Button
         type='button'

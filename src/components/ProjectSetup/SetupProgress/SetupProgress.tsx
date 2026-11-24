@@ -15,15 +15,17 @@ const checks = [
     id: 'config',
     label: 'Project configuration',
     message:
-      "Help me set up or fix this project’s agent-center.config.ts. Inspect the existing project and configuration first. Prefer preview: { npmScript: 'dev' } when the dev npm script is appropriate; command and args are available for advanced configurations. Ask for any settings you need and verify the result.",
+      "Help me set up or fix this project’s agent-center.config.ts. Inspect the existing project and configuration first. Write the file with defineAgentCenterConfig from '@feature-manager/schemas/define' so it gets types and editor support. Prefer preview: { npmScript: 'dev' } when the dev npm script serves PORT; command and args are available for advanced configurations. Ask for any settings you need and verify the result.",
   },
   {
     id: 'dev',
-    label: 'Dev or preview command',
+    label: 'Dev command',
     message:
-      'Help me set up a dev or preview command for this project. Inspect the project first, prefer preview.npmScript for an npm script, determine what is needed, and verify the configuration.',
+      'Help me set up a dev command for this project. Inspect the project first. Prefer preview.npmScript when the script serves the port in PORT; when it uses a fixed port, use preview.command and preview.args with {port}. Verify the configuration.',
   },
 ] as const
+
+const providerCheck = { id: 'provider', label: 'AI provider' } as const
 
 export function SetupProgress(props: {
   issues: ProjectSetupIssue[]
@@ -31,9 +33,11 @@ export function SetupProgress(props: {
   canSend: boolean
   onStart: (message: string) => void
 }) {
-  const completed = checks.filter(
+  const completedChecks = checks.filter(
     (check) => !props.issues.some((issue) => issue.id === check.id),
   ).length
+  const completed = completedChecks + (props.providerReady ? 1 : 0)
+  const total = checks.length + 1
   return (
     <section
       aria-label='Setup progress'
@@ -42,13 +46,13 @@ export function SetupProgress(props: {
       <div className='flex items-center justify-between gap-2 text-xs'>
         <h3 className='font-medium'>Setup progress</h3>
         <span className='text-muted-foreground'>
-          {completed} of {checks.length} complete
+          {completed} of {total} complete
         </span>
       </div>
       <Progress
-        value={(completed / checks.length) * 100}
+        value={(completed / total) * 100}
         aria-label='Setup progress'
-        aria-valuetext={`${completed} of ${checks.length} complete`}
+        aria-valuetext={`${completed} of ${total} complete`}
       />
       <ul className='flex flex-col gap-2'>
         {checks.map((check) => {
@@ -83,6 +87,23 @@ export function SetupProgress(props: {
             </li>
           )
         })}
+        <li key={providerCheck.id} className='flex items-center gap-2 text-xs'>
+          {props.providerReady ? (
+            <CheckCircle2Icon
+              aria-hidden='true'
+              className='size-4 shrink-0 text-success'
+            />
+          ) : (
+            <CircleIcon
+              aria-hidden='true'
+              className='size-4 shrink-0 text-muted-foreground'
+            />
+          )}
+          <span className='min-w-0 flex-1'>{providerCheck.label}</span>
+          <span className='sr-only'>
+            {props.providerReady ? 'Complete' : 'Incomplete'}
+          </span>
+        </li>
       </ul>
     </section>
   )

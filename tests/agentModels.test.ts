@@ -61,6 +61,23 @@ const waitFor = async (props: { check: () => Promise<boolean> }): Promise<void> 
   throw new Error('Timed out waiting for the DeepSeek conversation.')
 }
 
+test('saving a provider API key configures that provider for the project', async () => {
+  const fixture = await createTempRepository()
+  try {
+    const before = await listAgentModelSettings({ root: fixture.root })
+    assert.deepEqual(before.configuredProviders, [])
+    const after = await setProviderApiKey({
+      root: fixture.root,
+      providerName: 'DeepSeek',
+      apiKey: 'sk-test',
+    })
+    assert.ok(after.configuredProviders.includes('DeepSeek'))
+    assert.ok(after.models.some((model) => model.providerName === 'DeepSeek'))
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true })
+  }
+})
+
 test('stores a model and effort default per agent type, and clamps them', async () => {
   const fixture = await createTempRepository()
   try {
