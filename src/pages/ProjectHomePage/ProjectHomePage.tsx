@@ -16,9 +16,9 @@ export function ProjectHomePage(props: {
 }) {
   const [createOpen, setCreateOpen] = useState(false)
   return (
-    <div className='flex min-h-screen bg-background text-foreground'>
+    <div className='flex h-full min-h-screen bg-background text-foreground'>
       <ProjectSetupSidebar />
-      <div className='flex min-w-0 flex-1 flex-col'>
+      <div className='flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto'>
         <ProjectHeader
           current='workspace'
           onProjects={props.onProjects}

@@ -1,4 +1,4 @@
-import { writeAgentDraft } from '../agentDrafts'
+import { readAgentDraft, writeAgentDraft } from '../agentDrafts'
 import { apiGet, apiPost } from '../../utils/api'
 import type { ProjectConfigView } from '../../schemas/projectConfig.schema'
 import type {
@@ -43,7 +43,12 @@ export async function startProjectSetupChat(props: {
     issues: props.issues,
   })
   const existing = await apiGet<{
-    conversations: { id: string; title?: string; archivedAt?: string }[]
+    conversations: {
+      id: string
+      title?: string
+      archivedAt?: string
+      messages?: unknown[]
+    }[]
   }>({ path: '/api/agent-conversations' }).catch(() => ({ conversations: [] }))
   const found = existing.conversations.find(
     (conversation) => conversation.title === 'Project setup' && !conversation.archivedAt,
@@ -53,7 +58,12 @@ export async function startProjectSetupChat(props: {
       path: `/api/agent-conversations/${encodeURIComponent(found.id)}/model`,
       body: { modelId: settings.defaultModelId, effort: settings.defaultEffort },
     }).catch(() => undefined)
-    writeAgentDraft('conversation', found.id, prompt)
+    if (
+      Array.isArray(found.messages) &&
+      found.messages.length === 0 &&
+      !readAgentDraft('conversation', found.id).trim()
+    )
+      writeAgentDraft('conversation', found.id, prompt)
     return { conversationId: found.id }
   }
   const created = await apiPost<{ conversation: { id: string } }>({

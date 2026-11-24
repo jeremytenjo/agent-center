@@ -46,7 +46,7 @@ import { composerFocusEvent } from '../../lib/composerFocus/composerFocus'
 
 export type AgentConversationPaneProps = {
   conversationId: string
-  onBack: () => void
+  onBack?: () => void
 }
 
 type ConversationInspection = {
@@ -482,16 +482,18 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   if (inspection.error && !conversation) {
     return (
       <div className='flex min-h-0 flex-1 flex-col gap-3'>
-        <Button
-          type='button'
-          variant='ghost'
-          size='sm'
-          className='w-fit px-1.5'
-          onClick={props.onBack}
-        >
-          <ArrowLeftIcon aria-hidden='true' data-icon='inline-start' />
-          Agent conversations
-        </Button>
+        {props.onBack ? (
+          <Button
+            type='button'
+            variant='ghost'
+            size='sm'
+            className='w-fit px-1.5'
+            onClick={props.onBack}
+          >
+            <ArrowLeftIcon aria-hidden='true' data-icon='inline-start' />
+            Agent conversations
+          </Button>
+        ) : null}
         {/not found|no longer exists|could not be found|does not exist/i.test(
           messageOf(inspection.error),
         ) ? (
