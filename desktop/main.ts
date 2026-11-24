@@ -90,6 +90,19 @@ function clearProjectTransition() {
   projectTransition.webContents.close()
   projectTransition = undefined
 }
+let agentCenterLogo: string | undefined
+/** The transition is a data URL page, so the header logo ships inline. */
+function agentCenterLogoDataUrl(): string {
+  if (agentCenterLogo !== undefined) return agentCenterLogo
+  try {
+    agentCenterLogo = `data:image/png;base64,${readFileSync(
+      path.join(home, 'public', 'agent-center-logo.png'),
+    ).toString('base64')}`
+  } catch {
+    agentCenterLogo = ''
+  }
+  return agentCenterLogo
+}
 async function showProjectTransition(props: { projectName: string }) {
   clearProjectTransition()
   const view = new WebContentsView({
@@ -98,6 +111,7 @@ async function showProjectTransition(props: { projectName: string }) {
   const html = projectTransitionHtml({
     projectName: props.projectName,
     platform: process.platform,
+    logoDataUrl: agentCenterLogoDataUrl(),
   })
   try {
     await view.webContents.loadURL(

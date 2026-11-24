@@ -262,12 +262,8 @@ export async function createAgentConversation(props: {
   }
   const now = new Date().toISOString()
   const projectConfig = await readProjectConfig({ root: props.root })
-  if (projectConfig.diagnostics.length > 0)
-    throw new FeatureManagerError({
-      code: ERROR_CODES.validationFailed,
-      message: projectConfig.diagnostics[0]!.message,
-      details: { diagnostics: projectConfig.diagnostics },
-    })
+  // A project that needs setup can still start a general conversation: the setup
+  // agent runs here. Diagnostics leave the config at its defaults.
   // Settings-level defaults override the type definition, so a built-in type
   // can still be pointed at a different model or effort without editing it.
   const resolved = await resolveAgentTypeModelDefault({

@@ -98,6 +98,29 @@ test('creates a conversation with a prompt, model, and effort snapshot', async (
   }
 })
 
+test('starts a general conversation while the project config needs setup', async () => {
+  const fixture = await createTempRoot()
+  try {
+    await writeFile(
+      join(fixture.root, 'agent-center.config.ts'),
+      'export default { unknownSetting: true }\n',
+    )
+    const { type } = await createAgentType({ root: fixture.root, input: typeInput() })
+    const conversation = await createAgentConversation({
+      root: fixture.root,
+      input: { typeId: type.id },
+    })
+    assert.equal(conversation.agentWorktree, false)
+    const stored = await getAgentConversation({
+      root: fixture.root,
+      id: conversation.id,
+    })
+    assert.deepEqual(stored, conversation)
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
 test('preserves workspace and branch in conversation summaries', async () => {
   const fixture = await createTempRoot()
   try {
