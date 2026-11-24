@@ -115,6 +115,33 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
     else if (active === 'terminal')
       window.dispatchEvent(new Event('workspace-close-active-terminal-tab'))
   }, [])
+  const cycleFocusedTabs = useCallback((cycle: { direction: 'next' | 'previous' }) => {
+    window.dispatchEvent(
+      new CustomEvent('workspace-cycle-inner-tab', {
+        detail: { direction: cycle.direction },
+        cancelable: true,
+      }),
+    )
+  }, [])
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!event.ctrlKey || event.metaKey || event.altKey) return
+      if (event.key !== 'Tab' || event.defaultPrevented || event.isComposing) return
+      event.preventDefault()
+      event.stopPropagation()
+      cycleFocusedTabs({
+        direction: event.shiftKey ? 'previous' : 'next',
+      })
+    }
+    const unsubscribe = window.agentCenterDesktop?.onPreviewCycleSectionTab?.(
+      (direction) => cycleFocusedTabs({ direction }),
+    )
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true)
+      unsubscribe?.()
+    }
+  }, [cycleFocusedTabs])
   const panels = Object.fromEntries(
     props.panels.map((panel) => {
       return [panel.id, panel]

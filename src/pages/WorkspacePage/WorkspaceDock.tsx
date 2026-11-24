@@ -38,6 +38,7 @@ import {
 import { requestPreviewTerminalRun } from '../../lib/previewTerminalRun'
 import { cn } from '../../lib/utils'
 import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
+import { useDockTabCycle } from '../../hooks/useDockTabCycle/useDockTabCycle'
 import { getPersistablePreviewUrl, readWorkspaceLayout } from './utils/workspaceLayout'
 import { pendingWorkspaceBrowserUrlKey } from '../../lib/workspaceBrowser/workspaceBrowser'
 import { WebsiteToolbar } from './WebsiteToolbar'
@@ -707,6 +708,7 @@ export function WorkspaceDock(props: {
   const active = useRef(props.active !== false)
   active.current = props.active !== false
   const dockElement = useRef<HTMLDivElement>(null)
+  useDockTabCycle({ api: dock, container: dockElement })
   const layoutReady = useRef(false)
   const closedTabs = useRef<ClosedTab[]>([])
   const request = useRef(props.fileRequest)

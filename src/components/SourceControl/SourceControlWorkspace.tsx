@@ -11,6 +11,7 @@ import {
 import 'dockview-react/dist/styles/dockview.css'
 
 import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
+import { useDockTabCycle } from '../../hooks/useDockTabCycle/useDockTabCycle'
 
 export type SourceControlWorkspacePanel = {
   id: string
@@ -81,6 +82,7 @@ export function SourceControlWorkspace(props: {
   const container = useRef<HTMLDivElement>(null)
   const dock = useRef<DockviewApi | null>(null)
   const ready = useRef(false)
+  useDockTabCycle({ api: dock, container })
   const disposables = useRef<{ dispose: () => void }[]>([])
   const effectGeneration = useRef(0)
   const lastPreviewId = useRef<string | null>(null)

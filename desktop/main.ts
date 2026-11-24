@@ -940,6 +940,14 @@ if (hasSingleInstanceLock)
             view?.webContents.reload()
             return
           }
+          if (key === 'tab') {
+            event.preventDefault()
+            window.webContents.focus()
+            window.webContents.send('preview:cycle-section-tab', {
+              direction: input.shift ? 'previous' : 'next',
+            })
+            return
+          }
           if (key === 'f') {
             event.preventDefault()
             window.webContents.focus()

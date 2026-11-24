@@ -65,6 +65,9 @@ declare global {
         callback: (request: { id: string }) => void,
       ) => () => void
       onPreviewReopenTab: (callback: () => void) => () => void
+      onPreviewCycleSectionTab: (
+        callback: (direction: 'next' | 'previous') => void,
+      ) => () => void
       onCloseActiveTab: (callback: () => void) => () => void
       onOpenNpmScriptsRequest: (callback: (request: { id: string }) => void) => () => void
       onOpenFileSearchRequest: (callback: () => void) => () => void

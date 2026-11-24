@@ -12,6 +12,7 @@ import { PlusIcon, TerminalIcon } from 'lucide-react'
 import { Button } from '../ui/button'
 import { WorkspaceTerminal } from './WorkspaceTerminal'
 import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
+import { useDockTabCycle } from '../../hooks/useDockTabCycle/useDockTabCycle'
 import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 import { readWorkspaceLayout } from '../../pages/WorkspacePage/utils/workspaceLayout'
 import { prepareTerminalLayout } from './utils/prepareTerminalLayout/prepareTerminalLayout'
@@ -95,6 +96,7 @@ export function TerminalDock() {
   const dock = useRef<DockviewApi | null>(null)
   const ready = useRef(false)
   const effectGeneration = useRef(0)
+  useDockTabCycle({ api: dock, container: element })
   const pendingRuns = useRef<
     {
       title: string

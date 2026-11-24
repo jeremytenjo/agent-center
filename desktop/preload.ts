@@ -75,6 +75,14 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
     ipcRenderer.on('preview:reopen-closed-tab', listener)
     return () => ipcRenderer.removeListener('preview:reopen-closed-tab', listener)
   },
+  onPreviewCycleSectionTab: (callback: (direction: 'next' | 'previous') => void) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      props?: { direction?: unknown },
+    ) => callback(props?.direction === 'previous' ? 'previous' : 'next')
+    ipcRenderer.on('preview:cycle-section-tab', listener)
+    return () => ipcRenderer.removeListener('preview:cycle-section-tab', listener)
+  },
   onCloseActiveTab: (callback: () => void) => {
     const listener = () => callback()
     ipcRenderer.on('app:close-active-tab', listener)
