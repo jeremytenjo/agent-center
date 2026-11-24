@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict'
+import { Children, createElement, isValidElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import test from 'node:test'
+
+import { SetupProgress } from '../src/components/ProjectSetup/SetupProgress/SetupProgress'
+import type { ProjectSetupIssue } from '../src/lib/projectSetup/projectSetup'
+
+const issues: ProjectSetupIssue[] = [
+  { id: 'config', title: 'No agent-center.config.ts', detail: 'Add a config.' },
+  { id: 'dev', title: 'No dev or preview script', detail: 'Add a command.' },
+]
+
+const render = (props: { providerReady: boolean; canSend: boolean }): string =>
+  renderToStaticMarkup(
+    createElement(SetupProgress, { issues, ...props, onStart: () => undefined }),
+  )
+
+test('setup actions appear only for incomplete checks after the provider is ready', () => {
+  const withoutProvider = render({ providerReady: false, canSend: false })
+  assert.doesNotMatch(withoutProvider, /Start Project configuration/)
+  const ready = render({ providerReady: true, canSend: true })
+  assert.match(ready, /1 of 3 complete/)
+  assert.match(ready, /aria-label="Start Project configuration"/)
+  assert.match(ready, /aria-label="Start Dev or preview command"/)
+  assert.doesNotMatch(ready, /aria-label="Start Git repository"/)
+  assert.doesNotMatch(ready, /disabled=""/)
+})
+
+test('setup actions are disabled while the conversation cannot send', () => {
+  const busy = render({ providerReady: true, canSend: false })
+  assert.equal((busy.match(/disabled=""/g) ?? []).length, 2)
+})
+
+test('each action sends a specific setup request', () => {
+  const sent: string[] = []
+  const tree = SetupProgress({
+    issues,
+    providerReady: true,
+    canSend: true,
+    onStart: (message) => sent.push(message),
+  })
+  const visit = (node: unknown): void => {
+    if (!isValidElement<{ children?: React.ReactNode; onClick?: () => void }>(node))
+      return
+    node.props.onClick?.()
+    Children.forEach(node.props.children, visit)
+  }
+  visit(tree)
+  assert.equal(sent.length, 2)
+  assert.match(sent[0], /agent-center\.config\.ts/)
+  assert.match(sent[1], /dev or preview command/)
+})

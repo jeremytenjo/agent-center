@@ -23,10 +23,10 @@ export function projectSetupMessages(props: { issues: ProjectSetupIssue[] }): {
         'I can create a minimal `agent-center.config.ts` for this project. To set it up I need:',
         '',
         '1. Where should the file live? The project root is the default.',
-        '2. What command starts the dev server? For example, `npm run dev`.',
+        '2. Which npm script starts the dev server? The default is `dev` (`npm run dev`).',
         '3. Should agents use separate worktrees? The default is a shared workspace.',
         '',
-        'I’ll write the minimal file with `preview.script` (or `preview.command` + `preview.args`), and `workspaces.agentWorktrees` only when you choose separate worktrees.',
+        'I’ll use `preview.npmScript` for an npm script, or `preview.command` + `preview.args` for an advanced command. I’ll set `workspaces.agentWorktrees` only when you choose separate worktrees.',
         '',
         'Reply with your answers. I’ll create the config at that location, verify that Agent Center loads it, and tell you what I wrote.',
       ].join('\n'),
@@ -137,7 +137,8 @@ export function deriveProjectSetupIssues(props: {
       })
     }
   }
-  const hasDevScript = Boolean(props.scripts?.some((script) => script.name === 'dev'))
+  const configuredScript = props.config?.config.preview.npmScript ?? props.config?.config.preview.script
+  const hasDevScript = Boolean(props.scripts?.some((script) => script.name === (configuredScript ?? 'dev')))
   const hasPreviewCommand = Boolean(props.config?.config.preview.command)
   if (props.config && props.scripts && !hasDevScript && !hasPreviewCommand) {
     issues.push({

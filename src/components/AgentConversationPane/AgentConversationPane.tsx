@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import type { Ref } from 'react'
 import useSWR from 'swr'
 import { ArrowLeftIcon } from 'lucide-react'
 
@@ -49,6 +57,12 @@ export type AgentConversationPaneProps = {
   onBack?: () => void
   autoFocus?: boolean
   onSettled?: () => void
+  onSendAvailabilityChange?: (available: boolean) => void
+  ref?: Ref<AgentConversationPaneHandle>
+}
+
+export type AgentConversationPaneHandle = {
+  sendMessage: (message: string) => Promise<boolean>
 }
 
 type ConversationInspection = {
@@ -131,6 +145,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   const [modelId, setModelId] = useState('')
   const [effort, setEffort] = useState('')
   const [sending, setSending] = useState(false)
+  const sendingRef = useRef(false)
   const [stopping, setStopping] = useState(false)
   const [questionBusy, setQuestionBusy] = useState(false)
   const [questionError, setQuestionError] = useState<string | null>(null)
@@ -238,7 +253,8 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   const send = async (override?: { text: string; files: File[] }): Promise<boolean> => {
     const text = (override?.text ?? draft).trim()
     const files = override?.files ?? attachments
-    if ((!text && !files.length) || sending || busy) return false
+    if ((!text && !files.length) || sendingRef.current || busy) return false
+    sendingRef.current = true
     const optimisticId = optimistic.append({ text, files })
     if (!override) {
       setDraft('')
@@ -261,9 +277,23 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
       queuePaused.current = true
       return false
     } finally {
+      sendingRef.current = false
       setSending(false)
     }
   }
+
+  const canSend =
+    Boolean(conversation) && !busy && !sending && !inspection.data?.ownershipUncertain
+  useImperativeHandle(props.ref, () => ({
+    sendMessage: async (message) => {
+      if (!canSend) return false
+      return send({ text: message, files: [] })
+    },
+  }))
+  useEffect(() => {
+    props.onSendAvailabilityChange?.(canSend)
+    return () => props.onSendAvailabilityChange?.(false)
+  }, [canSend, props.onSendAvailabilityChange])
 
   const submitMessage = (): void => {
     if (!busy && !sending) {

@@ -81,7 +81,7 @@ const configError = (props: { message: string }): ProjectConfigDiagnostic => ({
  * Find every agent-center.config.ts inside the project. The file can live at
  * any depth, including a vendored integration directory. Heavy and generated
  * directories are skipped, symlinks are never followed, and a bounded search
- * reports a diagnostic instead of pretending the project has no config.
+ * counts traversable directories and config candidates rather than unrelated files.
  */
 export async function findProjectConfigFiles(props: {
   root: string
@@ -110,19 +110,24 @@ export async function findProjectConfigFiles(props: {
     }
     entries.sort((left, right) => left.name.localeCompare(right.name))
     for (const entry of entries) {
+      if (entry.isSymbolicLink()) continue
+      const absolutePath = resolve(current.directory, entry.name)
+      if (entry.isDirectory()) {
+        if (EXCLUDED_DIRECTORIES.has(entry.name)) continue
+        if (inspected >= maxEntries) {
+          limitReached = true
+          break
+        }
+        inspected += 1
+        queue.push({ directory: absolutePath, depth: current.depth + 1 })
+        continue
+      }
+      if (!entry.isFile() || entry.name !== CONFIG_FILE_NAME) continue
       if (inspected >= maxEntries) {
         limitReached = true
         break
       }
       inspected += 1
-      if (entry.isSymbolicLink()) continue
-      const absolutePath = resolve(current.directory, entry.name)
-      if (entry.isDirectory()) {
-        if (EXCLUDED_DIRECTORIES.has(entry.name)) continue
-        queue.push({ directory: absolutePath, depth: current.depth + 1 })
-        continue
-      }
-      if (!entry.isFile() || entry.name !== CONFIG_FILE_NAME) continue
       const real = await realpath(absolutePath).catch(() => null)
       if (!real) continue
       files.push({
@@ -136,7 +141,7 @@ export async function findProjectConfigFiles(props: {
   if (limitReached)
     diagnostics.push(
       configError({
-        message: `Stopped looking for ${CONFIG_FILE_NAME} after ${maxEntries} entries. Run Agent Center from the project root or remove generated folders from the search.`,
+        message: `Stopped looking for ${CONFIG_FILE_NAME} after ${maxEntries} directories and config files. Run Agent Center from the project root or remove generated folders from the search.`,
       }),
     )
 
@@ -298,6 +303,7 @@ export function toProjectConfigView(props: {
         command: preview?.command ?? null,
         args: preview?.args ?? null,
         script: preview?.script ?? null,
+        npmScript: preview?.npmScript ?? null,
         envFile: preview?.envFile ?? null,
         envKeys: Object.keys(preview?.env ?? {}).sort(),
       },

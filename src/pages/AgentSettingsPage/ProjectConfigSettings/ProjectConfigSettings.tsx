@@ -18,6 +18,7 @@ import { apiGet } from '../../../utils/api'
 const previewLabel = (view: ProjectConfigView): string => {
   const preview = view.config.preview
   if (preview.command) return `${preview.command} ${(preview.args ?? []).join(' ')}`
+  if (preview.npmScript) return `npm run ${preview.npmScript}`
   if (preview.script) return `npm run ${preview.script}`
   return 'Auto: web or dev npm script'
 }
@@ -135,7 +136,7 @@ export function ProjectConfigSettings() {
               under <code>integrations/agent-center/</code>.
             </p>
             <pre className='mt-3 overflow-auto text-xs'>
-              {`export default {\n  preview: { script: 'web', envFile: '.env.local' },\n  features: { path: 'features' },\n  workspaces: { agentWorktrees: false },\n}`}
+              {`export default {\n  preview: { npmScript: 'dev', envFile: '.env.local' },\n  features: { path: 'features' },\n  workspaces: { agentWorktrees: false },\n}`}
             </pre>
           </div>
         ) : null}

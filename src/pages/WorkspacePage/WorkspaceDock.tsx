@@ -291,6 +291,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
         config: {
           preview: {
             script: string | null
+            npmScript: string | null
             command: string | null
             args: string[] | null
           }
@@ -310,7 +311,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
         )
           return
         const { script, command } = resolvePreviewScript({
-          configured: config.config.preview.script,
+          configured: config.config.preview.npmScript ?? config.config.preview.script,
           customCommand: config.config.preview.command,
           args: config.config.preview.args,
           port: new URL(props.params.url).port,

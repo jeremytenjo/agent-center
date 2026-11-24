@@ -10,6 +10,7 @@ export const projectConfigSchema = z
     preview: z
       .object({
         script: z.string().trim().min(1).max(64).optional(),
+        npmScript: z.string().trim().min(1).max(64).optional(),
         command: z.string().trim().min(1).max(256).optional(),
         args: z.array(z.string().max(2048)).max(64).optional(),
         envFile: z.string().trim().min(1).max(1024).optional(),
@@ -19,8 +20,8 @@ export const projectConfigSchema = z
       .refine((value) => (value.command === undefined) === (value.args === undefined), {
         message: 'Set preview.command and preview.args together.',
       })
-      .refine((value) => !(value.script && value.command), {
-        message: 'Set preview.script or preview.command, not both.',
+      .refine((value) => [value.npmScript, value.script, value.command].filter(Boolean).length <= 1, {
+        message: 'Set only one of preview.npmScript, preview.script, or preview.command.',
       })
       .optional(),
     features: z
@@ -59,6 +60,7 @@ export const projectConfigViewSchema = z
             command: z.string().nullable(),
             args: z.array(z.string()).nullable(),
             script: z.string().nullable(),
+            npmScript: z.string().nullable(),
             envFile: z.string().nullable(),
             envKeys: z.array(z.string()),
           })

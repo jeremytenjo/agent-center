@@ -83,7 +83,7 @@ export function createAgentPreviews() {
         : manifest.scripts?.dev
           ? 'dev'
           : undefined
-      const script = previewConfig?.script ?? packageScript
+      const script = previewConfig?.npmScript ?? previewConfig?.script ?? packageScript
       if (previewConfig?.command) {
         if (!previewConfig.args)
           throw new Error('Set preview.command and preview.args together.')
