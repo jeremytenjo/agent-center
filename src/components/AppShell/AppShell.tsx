@@ -34,7 +34,7 @@ export function AppShell(props: {
                   src='/agent-center-logo.png'
                   alt=''
                   aria-hidden='true'
-                  className='size-5 shrink-0 object-contain'
+                  className='size-3 shrink-0 object-contain'
                 />
                 <span>Agent Center</span>
               </button>

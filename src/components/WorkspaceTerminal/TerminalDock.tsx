@@ -294,6 +294,23 @@ export function TerminalDock() {
     })()
   }
   useEffect(() => {
+    const target = element.current
+    if (!target || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return
+        if (!dock.current || !ready.current) return
+        const run = getNpmScriptRun('dev', workspaceId)
+        const panel = run ? dock.current.getPanel(run.panelId) : undefined
+        if (panel) panel.api.setActive()
+      },
+      { threshold: 0.2 },
+    )
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [workspaceId])
+
+  useEffect(() => {
     if (!element.current || typeof ResizeObserver === 'undefined') return
     let timer: ReturnType<typeof setTimeout> | undefined
     const observer = new ResizeObserver(() => {

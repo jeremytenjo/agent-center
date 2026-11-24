@@ -110,7 +110,7 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
       <header className='border-b border-border'>
         <div className='flex w-full flex-wrap items-center justify-between gap-4 px-6 py-5'>
           <div className='flex items-center gap-3'>
-            <img src='/agent-center-logo.png' alt='' className='size-7' />
+            <img src='/agent-center-logo.png' alt='' className='size-3 shrink-0 object-contain' />
             <span className='font-medium'>Agent Center</span>
           </div>
           <div className='flex flex-wrap items-center gap-2'>
