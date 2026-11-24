@@ -18,6 +18,7 @@ import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { buildTrayMenu } from './tray/tray'
 import { readInspectorRequest } from './inspectorRequest/inspectorRequest'
+import { readPreviewHistoryShortcut } from './previewHistoryShortcut/previewHistoryShortcut'
 import {
   flushWebSession,
   persistExistingSessionCookies,
@@ -933,6 +934,20 @@ if (hasSingleInstanceLock)
             return
           }
           if (input.alt) return
+          const historyShortcut = readPreviewHistoryShortcut({
+            key: input.key,
+            meta: input.meta,
+            shift: input.shift,
+            alt: input.alt,
+          }).action
+          if (historyShortcut) {
+            event.preventDefault()
+            const history = view?.webContents.navigationHistory
+            if (historyShortcut === 'back') {
+              if (history?.canGoBack()) history.goBack()
+            } else if (history?.canGoForward()) history.goForward()
+            return
+          }
           const key = input.key.toLowerCase()
           if (key === 'f12') {
             event.preventDefault()
