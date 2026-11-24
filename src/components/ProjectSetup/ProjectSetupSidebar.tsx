@@ -1,9 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { RefreshCwIcon, SettingsIcon, WrenchIcon } from 'lucide-react'
+import {
+  CheckCircle2Icon,
+  CircleIcon,
+  RefreshCwIcon,
+  SettingsIcon,
+  WrenchIcon,
+} from 'lucide-react'
 
 import { AgentConversationPane } from '../AgentConversationPane/AgentConversationPane'
 import { SetupProviderPicker } from './SetupProviderPicker/SetupProviderPicker'
 import { Button } from '../ui/button'
+import { Progress } from '../ui/progress'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,6 +35,14 @@ export function ProjectSetupSidebar() {
   const [restartOpen, setRestartOpen] = useState(false)
   const [restarting, setRestarting] = useState(false)
   const request = useRef<Promise<string> | null>(null)
+  const checks = [
+    { id: 'git', label: 'Git repository' },
+    { id: 'config', label: 'Project configuration' },
+    { id: 'dev', label: 'Dev or preview command' },
+  ] as const
+  const completed = checks.filter(
+    (check) => !setup.issues.some((issue) => issue.id === check.id),
+  ).length
 
   const restart = async (): Promise<void> => {
     if (restarting) return
@@ -110,6 +125,46 @@ export function ProjectSetupSidebar() {
           </Button>
         </div>
       </div>
+      {!setup.loading && (
+        <section
+          aria-label='Setup progress'
+          className='flex shrink-0 flex-col gap-3 border-b border-border pb-3'
+        >
+          <div className='flex items-center justify-between gap-2 text-xs'>
+            <h3 className='font-medium'>Setup progress</h3>
+            <span className='text-muted-foreground'>
+              {completed} of {checks.length} complete
+            </span>
+          </div>
+          <Progress
+            value={(completed / checks.length) * 100}
+            aria-label='Setup progress'
+            aria-valuetext={`${completed} of ${checks.length} complete`}
+          />
+          <ul className='flex flex-col gap-2'>
+            {checks.map((check) => {
+              const done = !setup.issues.some((issue) => issue.id === check.id)
+              return (
+                <li key={check.id} className='flex items-center gap-2 text-xs'>
+                  {done ? (
+                    <CheckCircle2Icon
+                      aria-hidden='true'
+                      className='size-4 shrink-0 text-success'
+                    />
+                  ) : (
+                    <CircleIcon
+                      aria-hidden='true'
+                      className='size-4 shrink-0 text-muted-foreground'
+                    />
+                  )}
+                  <span>{check.label}</span>
+                  <span className='sr-only'>{done ? 'Complete' : 'Incomplete'}</span>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
       {error ? (
         <p role='alert' className='shrink-0 text-xs text-pretty text-destructive'>
           {error}

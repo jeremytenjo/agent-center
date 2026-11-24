@@ -2006,8 +2006,8 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {deleteTarget?.label}?</AlertDialogTitle>
             <AlertDialogDescription>
-              The model is removed from Agent Center. The saved API key is deleted with
-              it. This cannot be undone.
+              The model is removed from this project. Its saved API key is removed from
+              this model in this project. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
