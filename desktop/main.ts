@@ -42,6 +42,10 @@ import {
 } from './projects/projects'
 import { prepareProjectSettings } from './projects/projectSettings'
 import {
+  createProjectSwitchQueue,
+  projectIsolation,
+} from './projects/projectIsolation/projectIsolation'
+import {
   readWindowPreferences,
   writeWindowPreferences,
 } from './windowPreferences/windowPreferences'
@@ -243,7 +247,7 @@ type BrowserHistoryEntry = {
 }
 
 function browserHistoryPath(): string {
-  return path.join(userData, 'browser-history.json')
+  return projectIsolation({ userData, project }).historyFile
 }
 
 function readBrowserFavorites(): BrowserHistoryEntry[] {
@@ -346,6 +350,7 @@ function readBrowserHistory(): BrowserHistoryEntry[] {
 
 function writeBrowserHistory(entries: BrowserHistoryEntry[]): void {
   try {
+    mkdirSync(path.dirname(browserHistoryPath()), { recursive: true })
     writeFileSync(browserHistoryPath(), JSON.stringify(entries.slice(0, 150)), 'utf8')
   } catch {
     /* History remains available for this session. */
@@ -422,7 +427,17 @@ async function stopServer() {
     } catch {}
   }
 }
-async function openProject(
+const projectSwitch = createProjectSwitchQueue()
+
+function openProject(
+  directory: string,
+  isHome = false,
+  preserveTransition = false,
+): Promise<void> {
+  return projectSwitch.enqueue(() => switchProject(directory, isHome, preserveTransition))
+}
+
+async function switchProject(
   directory: string,
   isHome = false,
   preserveTransition = false,
@@ -596,43 +611,53 @@ function installApplicationMenu(): void {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
 
+const previewSessions = new Set<Electron.Session>()
+
+function projectPreviewSession(): Electron.Session {
+  const webSession = session.fromPartition(
+    projectIsolation({ userData, project }).previewPartition,
+  )
+  if (previewSessions.has(webSession)) return webSession
+  previewSessions.add(webSession)
+  webSession.setUserAgent(
+    previewUserAgent({
+      platform: process.platform,
+      chrome: process.versions.chrome,
+    }),
+  )
+  watchSessionCookies({ session: webSession })
+  void persistExistingSessionCookies({ session: webSession }).catch(() => undefined)
+  webSession.webRequest.onBeforeRequest(
+    {
+      urls: ['http://127.0.0.1:*/*', 'http://localhost:*/*'],
+      types: ['xhr', 'image'],
+    },
+    (details, callback) => {
+      if (details.resourceType !== 'xhr' && details.resourceType !== 'image') {
+        callback({ cancel: false })
+        return
+      }
+      const previewView = [...views.values()].some(
+        (view) => view.webContents.id === details.webContentsId,
+      )
+      if (!previewView) {
+        callback({ cancel: false })
+        return
+      }
+      const request = readInspectorRequest({ url: details.url }).request
+      if (!request) {
+        callback({ cancel: false })
+        return
+      }
+      callback({ cancel: true })
+      void openInspectedFile(request)
+    },
+  )
+  return webSession
+}
+
 if (hasSingleInstanceLock)
   app.whenReady().then(async () => {
-    const webSession = session.defaultSession
-    webSession.setUserAgent(
-      previewUserAgent({
-        platform: process.platform,
-        chrome: process.versions.chrome,
-      }),
-    )
-    watchSessionCookies({ session: webSession })
-    await persistExistingSessionCookies({ session: webSession }).catch(() => undefined)
-    webSession.webRequest.onBeforeRequest(
-      {
-        urls: ['http://127.0.0.1:*/*', 'http://localhost:*/*'],
-        types: ['xhr', 'image'],
-      },
-      (details, callback) => {
-        if (details.resourceType !== 'xhr' && details.resourceType !== 'image') {
-          callback({ cancel: false })
-          return
-        }
-        const previewView = [...views.values()].some(
-          (view) => view.webContents.id === details.webContentsId,
-        )
-        if (!previewView) {
-          callback({ cancel: false })
-          return
-        }
-        const request = readInspectorRequest({ url: details.url }).request
-        if (!request) {
-          callback({ cancel: false })
-          return
-        }
-        callback({ cancel: true })
-        void openInspectedFile(request)
-      },
-    )
     if (process.platform === 'darwin')
       app.dock?.setIcon(path.join(home, 'public', 'agent-center-logo.png'))
     window = new BrowserWindow({
@@ -782,8 +807,13 @@ if (hasSingleInstanceLock)
         ? (value as { workspaceId: string }).workspaceId.slice(0, 128)
         : undefined
     ipcMain.handle('layout:load', (event, scope) => {
-      if (event.sender !== window.webContents || !project)
-        throw new Error('Invalid sender')
+      if (
+        event.sender !== window.webContents ||
+        !project ||
+        !serverUrl ||
+        !event.senderFrame?.url.startsWith(serverUrl + '/')
+      )
+        throw new Error('Project is switching.')
       try {
         return JSON.parse(
           readFileSync(layoutPath(layoutScope(scope), layoutWorkspace(scope)), 'utf8'),
@@ -793,8 +823,13 @@ if (hasSingleInstanceLock)
       }
     })
     ipcMain.handle('layout:save', (event, layout, scope) => {
-      if (event.sender !== window.webContents || !project)
-        throw new Error('Invalid sender')
+      if (
+        event.sender !== window.webContents ||
+        !project ||
+        !serverUrl ||
+        !event.senderFrame?.url.startsWith(serverUrl + '/')
+      )
+        throw new Error('Project is switching.')
       const data = JSON.stringify(layout)
       if (data.length > 1000000) throw new Error('Layout is too large')
       writeFileSync(layoutPath(layoutScope(scope), layoutWorkspace(scope)), data)
@@ -853,17 +888,33 @@ if (hasSingleInstanceLock)
       await chooseProject()
     })
     ipcMain.handle('browser-history:load', (event) => {
-      if (event.sender !== window.webContents) throw new Error('Invalid sender')
+      if (
+        event.sender !== window.webContents ||
+        !serverUrl ||
+        !event.senderFrame?.url.startsWith(serverUrl + '/')
+      )
+        throw new Error('Project is switching.')
       return { entries: readBrowserHistory() }
     })
     ipcMain.on('preview:page-menu', (event, props) => {
-      if (event.sender !== window.webContents || typeof props?.id !== 'string') return
+      if (
+        event.sender !== window.webContents ||
+        !serverUrl ||
+        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        typeof props?.id !== 'string'
+      )
+        return
       const view = views.get(props.id)
       if (!view) return
       showPreviewPageMenu(props.id, view)
     })
     ipcMain.handle('preview:capture', async (event, id) => {
-      if (event.sender !== window.webContents || typeof id !== 'string')
+      if (
+        event.sender !== window.webContents ||
+        !serverUrl ||
+        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        typeof id !== 'string'
+      )
         throw new Error('Invalid sender')
       const view = views.get(id)
       if (!view) return ''
@@ -871,7 +922,12 @@ if (hasSingleInstanceLock)
       return image.isEmpty() ? '' : image.toDataURL()
     })
     ipcMain.handle('browser-history:record', (event, props) => {
-      if (event.sender !== window.webContents) throw new Error('Invalid sender')
+      if (
+        event.sender !== window.webContents ||
+        !serverUrl ||
+        !event.senderFrame?.url.startsWith(serverUrl + '/')
+      )
+        throw new Error('Project is switching.')
       const entry = normalizeBrowserHistoryEntry(
         (props as { entry?: unknown } | undefined)?.entry,
       )
@@ -880,11 +936,21 @@ if (hasSingleInstanceLock)
       return null
     })
     ipcMain.handle('browser-favorites:load', (event) => {
-      if (event.sender !== window.webContents) throw new Error('Invalid sender')
+      if (
+        event.sender !== window.webContents ||
+        !serverUrl ||
+        !event.senderFrame?.url.startsWith(serverUrl + '/')
+      )
+        throw new Error('Project is switching.')
       return { entries: readBrowserFavorites() }
     })
     ipcMain.handle('browser-favorites:set', (event, props) => {
-      if (event.sender !== window.webContents) throw new Error('Invalid sender')
+      if (
+        event.sender !== window.webContents ||
+        !serverUrl ||
+        !event.senderFrame?.url.startsWith(serverUrl + '/')
+      )
+        throw new Error('Project is switching.')
       const entry = normalizeBrowserHistoryEntry(props?.entry)
       if (!entry || typeof props?.favorite !== 'boolean')
         throw new Error('Invalid favorite')
@@ -900,7 +966,12 @@ if (hasSingleInstanceLock)
       return { entries }
     })
     ipcMain.handle('preview:create', async (event, props) => {
-      if (event.sender !== window.webContents || typeof props.id !== 'string')
+      if (
+        event.sender !== window.webContents ||
+        !serverUrl ||
+        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        typeof props.id !== 'string'
+      )
         throw new Error('Invalid preview')
       const url = new URL(props.url)
       if (url.href !== 'about:blank' && !['http:', 'https:'].includes(url.protocol))
@@ -910,6 +981,7 @@ if (hasSingleInstanceLock)
       if (!view) {
         view = new WebContentsView({
           webPreferences: {
+            session: projectPreviewSession(),
             nodeIntegration: false,
             contextIsolation: true,
             sandbox: true,
@@ -1089,6 +1161,8 @@ if (hasSingleInstanceLock)
     ipcMain.handle('preview:navigate', async (event, props) => {
       if (
         event.sender !== window.webContents ||
+        !serverUrl ||
+        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
         typeof props?.id !== 'string' ||
         typeof props.url !== 'string'
       )
@@ -1102,23 +1176,47 @@ if (hasSingleInstanceLock)
       sendPreviewState(props.id, view)
     })
     ipcMain.on('preview:back', (event, props) => {
-      if (event.sender !== window.webContents || typeof props?.id !== 'string') return
+      if (
+        event.sender !== window.webContents ||
+        !serverUrl ||
+        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        typeof props?.id !== 'string'
+      )
+        return
       const content = views.get(props.id)?.webContents
       if (content && content.navigationHistory.getActiveIndex() > 0)
         void content.executeJavaScript('history.back()').catch(() => undefined)
     })
     ipcMain.on('preview:forward', (event, props) => {
-      if (event.sender !== window.webContents || typeof props?.id !== 'string') return
+      if (
+        event.sender !== window.webContents ||
+        !serverUrl ||
+        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        typeof props?.id !== 'string'
+      )
+        return
       const content = views.get(props.id)?.webContents
       if (content?.navigationHistory.canGoForward()) content.navigationHistory.goForward()
     })
     ipcMain.on('preview:toggle-devtools', (event, props) => {
-      if (event.sender !== window.webContents || typeof props?.id !== 'string') return
+      if (
+        event.sender !== window.webContents ||
+        !serverUrl ||
+        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        typeof props?.id !== 'string'
+      )
+        return
       const content = views.get(props.id)?.webContents
       if (content) togglePreviewDevTools(content)
     })
     ipcMain.on('preview:zoom', (event, props) => {
-      if (event.sender !== window.webContents || typeof props?.id !== 'string') return
+      if (
+        event.sender !== window.webContents ||
+        !serverUrl ||
+        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        typeof props?.id !== 'string'
+      )
+        return
       const content = views.get(props.id)?.webContents
       if (!content) return
       const action = props.action
@@ -1130,6 +1228,8 @@ if (hasSingleInstanceLock)
     ipcMain.on('preview:find', (event, props) => {
       if (
         event.sender !== window.webContents ||
+        !serverUrl ||
+        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
         typeof props?.id !== 'string' ||
         typeof props.text !== 'string'
       )
@@ -1147,16 +1247,33 @@ if (hasSingleInstanceLock)
       })
     })
     ipcMain.on('preview:stop-find', (event, props) => {
-      if (event.sender !== window.webContents || typeof props?.id !== 'string') return
+      if (
+        event.sender !== window.webContents ||
+        !serverUrl ||
+        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        typeof props?.id !== 'string'
+      )
+        return
       views.get(props.id)?.webContents.stopFindInPage('clearSelection')
     })
     ipcMain.on('preview:open-external', (event, props) => {
-      if (event.sender !== window.webContents || typeof props?.id !== 'string') return
+      if (
+        event.sender !== window.webContents ||
+        !serverUrl ||
+        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        typeof props?.id !== 'string'
+      )
+        return
       const target = views.get(props.id)?.webContents.getURL()
       if (target && /^https?:/i.test(target)) void shell.openExternal(target)
     })
     ipcMain.handle('preview:clear-storage', async (event, props) => {
-      if (event.sender !== window.webContents || typeof props?.id !== 'string')
+      if (
+        event.sender !== window.webContents ||
+        !serverUrl ||
+        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        typeof props?.id !== 'string'
+      )
         throw new Error('Invalid preview')
       const view = views.get(props.id)
       if (!view) throw new Error('Preview is not available')
@@ -1170,7 +1287,12 @@ if (hasSingleInstanceLock)
       return null
     })
     ipcMain.on('preview:bounds', (event, props) => {
-      if (event.sender !== window.webContents) return
+      if (
+        event.sender !== window.webContents ||
+        !serverUrl ||
+        !event.senderFrame?.url.startsWith(serverUrl + '/')
+      )
+        return
       const view = views.get(props.id)
       if (!view) return
       const b = props.bounds
@@ -1189,7 +1311,13 @@ if (hasSingleInstanceLock)
       if (previewEmulations.has(props.id)) applyPreviewEmulation(props.id, view)
     })
     ipcMain.on('preview:emulate', (event, props) => {
-      if (event.sender !== window.webContents || typeof props?.id !== 'string') return
+      if (
+        event.sender !== window.webContents ||
+        !serverUrl ||
+        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        typeof props?.id !== 'string'
+      )
+        return
       const view = views.get(props.id)
       if (!view) return
       if (!props.enabled) {
@@ -1212,11 +1340,22 @@ if (hasSingleInstanceLock)
       applyPreviewEmulation(props.id, view)
     })
     ipcMain.on('preview:reload', (event, id) => {
-      if (event.sender !== window.webContents || typeof id !== 'string') return
+      if (
+        event.sender !== window.webContents ||
+        !serverUrl ||
+        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        typeof id !== 'string'
+      )
+        return
       views.get(id)?.webContents.reload()
     })
     ipcMain.on('preview:remove', (event, id) => {
-      if (event.sender !== window.webContents) return
+      if (
+        event.sender !== window.webContents ||
+        !serverUrl ||
+        !event.senderFrame?.url.startsWith(serverUrl + '/')
+      )
+        return
       previewEmulations.delete(id)
       const view = views.get(id)
       if (view) {
@@ -1262,7 +1401,11 @@ app.on('before-quit', (event) => {
   if (sessionFlushStarted || !app.isReady()) return
   sessionFlushStarted = true
   event.preventDefault()
-  void flushWebSession({ session: session.defaultSession }).finally(() => app.quit())
+  void Promise.all(
+    [session.defaultSession, ...previewSessions].map((current) =>
+      flushWebSession({ session: current }),
+    ),
+  ).finally(() => app.quit())
 })
 process.on('SIGTERM', () => app.quit())
 app.on('activate', () => {

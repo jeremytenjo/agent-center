@@ -1,3 +1,4 @@
+import { projectStorageKey } from '../../lib/projectStorage/projectStorage'
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import useSWR from 'swr'
 import { PlayIcon, SearchIcon, SquareTerminalIcon, XIcon } from 'lucide-react'
@@ -12,13 +13,14 @@ import { getNpmScriptRunsSnapshot, subscribeNpmScriptRuns } from '../../lib/npmS
 
 type NpmScript = { name: string; command: string }
 
-const PIN_STORAGE_KEY = 'agent-center.npm-pinned-scripts'
+const pinStorageKey = (): string =>
+  projectStorageKey({ key: 'agent-center.npm-pinned-scripts' })
 
 function readPinnedScripts(): Set<string> {
   if (typeof window === 'undefined') return new Set()
   try {
     const value: unknown = JSON.parse(
-      window.localStorage.getItem(PIN_STORAGE_KEY) ?? '[]',
+      window.localStorage.getItem(pinStorageKey()) ?? '[]',
     )
     if (!Array.isArray(value)) return new Set()
     return new Set(value.filter((name): name is string => typeof name === 'string'))
@@ -68,7 +70,7 @@ export function WorkspaceNpmScripts(
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(PIN_STORAGE_KEY, JSON.stringify([...pinned]))
+      window.localStorage.setItem(pinStorageKey(), JSON.stringify([...pinned]))
     } catch {
       // Pinning still works for this session when storage is unavailable.
     }
@@ -292,9 +294,7 @@ export function WorkspaceNpmScripts(
                       pinned={isPinned}
                       className={cn(
                         'size-3.5',
-                        isPinned
-                          ? 'text-foreground'
-                          : 'text-muted-foreground',
+                        isPinned ? 'text-foreground' : 'text-muted-foreground',
                       )}
                     />
                   </Button>

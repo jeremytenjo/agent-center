@@ -1,3 +1,4 @@
+import { projectStorageKey } from '../../lib/projectStorage/projectStorage'
 import { createContext, useCallback, useContext, useEffect, useRef } from 'react'
 import {
   DockviewDefaultTab,
@@ -233,7 +234,10 @@ export function TerminalDock() {
       layout: prepareTerminalLayout({ layout: dock.current.toJSON() }).layout,
     }
     try {
-      localStorage.setItem(`${storageKey}:${workspaceId}`, JSON.stringify(snapshot))
+      localStorage.setItem(
+        projectStorageKey({ key: `${storageKey}:${workspaceId}` }),
+        JSON.stringify(snapshot),
+      )
     } catch {
       /* Keep the active layout. */
     }
@@ -246,7 +250,9 @@ export function TerminalDock() {
     void (async () => {
       let layout = null
       try {
-        const value = localStorage.getItem(`${storageKey}:${workspaceId}`)
+        const value = localStorage.getItem(
+          projectStorageKey({ key: `${storageKey}:${workspaceId}` }),
+        )
         if (value) layout = readWorkspaceLayout({ value: JSON.parse(value) })
       } catch {
         /* Use the default layout. */

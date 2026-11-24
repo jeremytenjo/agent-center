@@ -41,6 +41,7 @@ import { createReadStream, watch, type FSWatcher } from 'node:fs'
 import { readdir, readFile, realpath, stat } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { createHash } from 'node:crypto'
 
 import type { Connect, Plugin } from 'vite'
 import { z } from 'zod'
@@ -3168,6 +3169,15 @@ export function agentCenterApiPlugin(props: {
           return
         }
 
+        if (url.pathname === '/api/project/storage-scope' && request.method === 'GET') {
+          const root = await projectRoot()
+          sendJson({
+            response,
+            status: 200,
+            body: { scope: createHash('sha256').update(root).digest('hex') },
+          })
+          return
+        }
         if (url.pathname === '/api/project/config' && request.method === 'GET') {
           const root = await projectRoot()
           const refresh = url.searchParams.get('refresh') === '1'

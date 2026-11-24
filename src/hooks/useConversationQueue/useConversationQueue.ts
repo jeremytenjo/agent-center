@@ -1,3 +1,4 @@
+import { projectStorageKey } from '../../lib/projectStorage/projectStorage'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SetStateAction } from 'react'
 import type { ComposerQueuedMessage } from '../../components/AgentComposer/AgentComposer'
@@ -138,6 +139,7 @@ export function useConversationQueue(props: { queueKey: string | null }): {
   const current = useRef(state)
   useEffect(() => {
     let cancelled = false
+    const scopedKey = props.queueKey ? projectStorageKey({ key: props.queueKey }) : null
     const initial: QueueState = {
       key: props.queueKey,
       messages: [],
@@ -147,7 +149,7 @@ export function useConversationQueue(props: { queueKey: string | null }): {
     current.current = initial
     setState(initial)
     if (props.queueKey)
-      void readQueue({ key: props.queueKey })
+      void readQueue({ key: scopedKey! })
         .then(({ messages }) => {
           if (cancelled) return
           const loaded = { key: props.queueKey, messages, ready: true, error: null }
@@ -182,7 +184,10 @@ export function useConversationQueue(props: { queueKey: string | null }): {
       const next = { ...current.current, messages }
       current.current = next
       setState(next)
-      void writeQueue({ key: props.queueKey, messages }).catch(() => {
+      void writeQueue({
+        key: projectStorageKey({ key: props.queueKey }),
+        messages,
+      }).catch(() => {
         if (current.current.key !== props.queueKey) return
         const failed = {
           ...current.current,

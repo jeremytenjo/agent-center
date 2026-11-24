@@ -1,3 +1,4 @@
+import { projectStorageKey } from '../../lib/projectStorage/projectStorage'
 import {
   createContext,
   useContext,
@@ -1051,7 +1052,9 @@ export function WorkspaceDock(props: {
     const snapshot = { version: 1, layout: dock.current.toJSON() }
     try {
       window.localStorage.setItem(
-        `agent-center-workspace-preview-v1:${props.workspaceId ?? 'main'}`,
+        projectStorageKey({
+          key: `agent-center-workspace-preview-v1:${props.workspaceId ?? 'main'}`,
+        }),
         JSON.stringify(snapshot),
       )
     } catch {
@@ -1099,13 +1102,17 @@ export function WorkspaceDock(props: {
   const openPendingBrowserUrl = (): void => {
     let pending: string | null = null
     try {
-      pending = window.sessionStorage.getItem(pendingWorkspaceBrowserUrlKey)
+      pending = window.sessionStorage.getItem(
+        projectStorageKey({ key: pendingWorkspaceBrowserUrlKey }),
+      )
     } catch {
       return
     }
     if (!pending) return
     try {
-      window.sessionStorage.removeItem(pendingWorkspaceBrowserUrlKey)
+      window.sessionStorage.removeItem(
+        projectStorageKey({ key: pendingWorkspaceBrowserUrlKey }),
+      )
     } catch {
       return
     }
@@ -1129,7 +1136,9 @@ export function WorkspaceDock(props: {
         let layout: DockviewLayout | null = null
         try {
           const local = window.localStorage.getItem(
-            `agent-center-workspace-preview-v1:${props.workspaceId ?? 'main'}`,
+            projectStorageKey({
+              key: `agent-center-workspace-preview-v1:${props.workspaceId ?? 'main'}`,
+            }),
           )
           const stored = local ? readWorkspaceLayout({ value: JSON.parse(local) }) : null
           layout = stored ? (stored.layout as unknown as DockviewLayout) : null

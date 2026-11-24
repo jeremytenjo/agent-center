@@ -105,14 +105,6 @@ export async function resolveCodexAccount(props: {
   )
 }
 
-/** Points Codex at the project's account home for every later CLI run. */
-export async function applyCodexAccountEnv(props: {
-  accountId: string | null | undefined
-}): Promise<void> {
-  const account = await resolveCodexAccount({ accountId: props.accountId })
-  process.env.CODEX_HOME = account.home
-}
-
 export async function readCodexAccountStatus(props: { home: string }): Promise<{
   signedIn: boolean
   detail: string

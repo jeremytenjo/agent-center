@@ -1,26 +1,33 @@
+import { projectStorageKey } from './projectStorage/projectStorage'
 import { normalizeBrowserHistoryEntry, type BrowserHistoryEntry } from './browserHistory'
 
-const cacheKey = 'agent-center.browser-favorites'
+const cacheKey = (): string =>
+  projectStorageKey({ key: 'agent-center.browser-favorites' })
 const listeners = new Set<() => void>()
 let entries: BrowserHistoryEntry[] = []
 let loading: Promise<void> | undefined
 
-try {
-  if (typeof window !== 'undefined') {
-    const saved: unknown = JSON.parse(window.localStorage.getItem(cacheKey) ?? '[]')
-    if (Array.isArray(saved))
-      entries = saved
-        .map(normalizeBrowserHistoryEntry)
-        .filter((entry): entry is BrowserHistoryEntry => Boolean(entry))
+let initialized = false
+function initialize(): void {
+  if (initialized) return
+  initialized = true
+  try {
+    if (typeof window !== 'undefined') {
+      const saved: unknown = JSON.parse(window.localStorage.getItem(cacheKey()) ?? '[]')
+      if (Array.isArray(saved))
+        entries = saved
+          .map(normalizeBrowserHistoryEntry)
+          .filter((entry): entry is BrowserHistoryEntry => Boolean(entry))
+    }
+  } catch {
+    /* Ignore a corrupt cache. */
   }
-} catch {
-  /* Ignore a corrupt cache. */
 }
 
 function publish(props: { entries: BrowserHistoryEntry[] }): void {
   entries = props.entries
   try {
-    window.localStorage.setItem(cacheKey, JSON.stringify(entries))
+    window.localStorage.setItem(cacheKey(), JSON.stringify(entries))
   } catch {
     /* Keep the in-memory list. */
   }
@@ -33,10 +40,12 @@ export function subscribeBrowserFavorites(listener: () => void): () => void {
 }
 
 export function getBrowserFavoritesSnapshot(): BrowserHistoryEntry[] {
+  initialize()
   return entries
 }
 
 export function loadBrowserFavorites(): Promise<void> {
+  initialize()
   if (loading) return loading
   const bridge = window.agentCenterDesktop
   if (!bridge?.loadBrowserFavorites) return Promise.resolve()

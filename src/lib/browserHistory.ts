@@ -1,3 +1,4 @@
+import { projectStorageKey } from './projectStorage/projectStorage'
 export type BrowserHistoryEntry = {
   url: string
   title: string
@@ -5,11 +6,12 @@ export type BrowserHistoryEntry = {
   visitedAt: number
 }
 
-const CACHE_KEY = 'agent-center.browser-history'
+const cacheKey = (): string => projectStorageKey({ key: 'agent-center.browser-history' })
 const LIMIT = 150
 
 const listeners = new Set<() => void>()
-let entries: BrowserHistoryEntry[] = readCache()
+let entries: BrowserHistoryEntry[] = []
+let initialized = false
 let snapshot: BrowserHistoryEntry[] = entries
 let loadPromise: Promise<void> | null = null
 
@@ -89,7 +91,7 @@ function mergeEntries(
 function readCache(): BrowserHistoryEntry[] {
   if (typeof window === 'undefined') return []
   try {
-    const value: unknown = JSON.parse(window.localStorage.getItem(CACHE_KEY) ?? '[]')
+    const value: unknown = JSON.parse(window.localStorage.getItem(cacheKey()) ?? '[]')
     if (!Array.isArray(value)) return []
     return mergeEntries(
       [],
@@ -104,7 +106,7 @@ function readCache(): BrowserHistoryEntry[] {
 
 function writeCache(): void {
   try {
-    window.localStorage.setItem(CACHE_KEY, JSON.stringify(entries))
+    window.localStorage.setItem(cacheKey(), JSON.stringify(entries))
   } catch {
     /* History remains available for this session. */
   }
@@ -117,16 +119,25 @@ function publish(): void {
   listeners.forEach((listener) => listener())
 }
 
+function initialize(): void {
+  if (initialized) return
+  initialized = true
+  entries = readCache()
+  snapshot = entries
+}
+
 export function subscribeBrowserHistory(listener: () => void): () => void {
   listeners.add(listener)
   return () => listeners.delete(listener)
 }
 
 export function getBrowserHistorySnapshot(): BrowserHistoryEntry[] {
+  initialize()
   return snapshot
 }
 
 export function loadBrowserHistory(): Promise<void> {
+  initialize()
   if (loadPromise) return loadPromise
   const bridge = window.agentCenterDesktop
   if (!bridge?.loadBrowserHistory) return Promise.resolve()
@@ -150,6 +161,7 @@ export function recordBrowserHistory(input: {
   favicon?: string
   visitedAt?: number
 }): void {
+  initialize()
   const entry = normalizeBrowserHistoryEntry({
     url: input.url,
     title: input.title ?? '',

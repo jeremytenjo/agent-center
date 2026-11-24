@@ -1,3 +1,4 @@
+import { projectStorageKey } from '../../lib/projectStorage/projectStorage'
 const fallbackLayoutWidth = 1200
 const fallbackLayoutHeight = 800
 
@@ -115,7 +116,10 @@ export function saveDockableWorkspaceLayout(props: SaveDockableWorkspaceLayoutPr
   })
   if (!layoutResult.layout) return { saved: false }
   try {
-    window.localStorage.setItem(props.storageKey, JSON.stringify(layoutResult.layout))
+    window.localStorage.setItem(
+      projectStorageKey({ key: props.storageKey }),
+      JSON.stringify(layoutResult.layout),
+    )
     return { saved: true }
   } catch {
     return { saved: false }
@@ -127,7 +131,9 @@ export type LoadDockableWorkspaceLayoutProps = { storageKey: string }
 export function loadDockableWorkspaceLayout(props: LoadDockableWorkspaceLayoutProps) {
   if (typeof window === 'undefined') return { layout: null }
   try {
-    const stored = window.localStorage.getItem(props.storageKey)
+    const stored = window.localStorage.getItem(
+      projectStorageKey({ key: props.storageKey }),
+    )
     if (!stored) return { layout: null }
     const parsed: unknown = JSON.parse(stored)
     const layoutResult = normalizeDockableWorkspaceLayout({ layout: parsed })

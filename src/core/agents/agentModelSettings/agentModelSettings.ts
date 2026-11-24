@@ -16,7 +16,7 @@ import {
   defaultAgentModelSettings,
   knownModelEfforts,
 } from '../../../lib/agentModels'
-import { applyCodexAccountEnv, listCodexAccounts } from '../codexAccounts/codexAccounts'
+import { resolveCodexAccount, listCodexAccounts } from '../codexAccounts/codexAccounts'
 import {
   agentModelConfigSchema,
   agentModelInputSchema,
@@ -26,6 +26,9 @@ import {
   type AgentModelSettingsView,
   type AgentModelSummary,
 } from '../../../schemas/agentModel.schema'
+
+const codexHomeKey = Symbol('projectCodexHome')
+type ModelWithCodexHome = AgentModelConfig & { [codexHomeKey]?: string }
 
 export type AgentModelConnection = {
   command: string
@@ -139,7 +142,10 @@ export function summarizeAgentModel(props: {
   const hasApiKey = envKey ? Boolean(props.model.apiKey || process.env[envKey]) : false
   const command = agentModelCommand({ model: props.model })
   const commandAvailable = isCommandAvailable({ command })
-  const codexHome = process.env.CODEX_HOME ?? join(homedir(), '.codex')
+  const codexHome =
+    (props.model as ModelWithCodexHome)[codexHomeKey] ??
+    process.env.CODEX_HOME ??
+    join(homedir(), '.codex')
   const codexSignedIn = existsSync(join(codexHome, 'auth.json'))
   const cliReady =
     props.model.auth.type === 'cli' &&
@@ -187,6 +193,8 @@ export function createAgentModelConnection(props: {
       : resolveDshCommand({ override: props.dshCommandOverride ?? props.model.command })
   const env: NodeJS.ProcessEnv = { ...process.env }
   let secret = ''
+  const codexHome = (props.model as ModelWithCodexHome)[codexHomeKey]
+  if (props.model.runtime === 'codex' && codexHome) env.CODEX_HOME = codexHome
   if (props.model.auth.type === 'api-key') {
     const key = props.model.apiKey ?? process.env[props.model.auth.envKey]
     if (!key)
@@ -200,6 +208,7 @@ export function createAgentModelConnection(props: {
     props.model.runtime,
     command,
     props.model.auth.type,
+    props.model.runtime === 'codex' ? (codexHome ?? '') : '',
     secret ? createHash('sha256').update(secret).digest('hex') : '',
   ].join('|')
   return { command, env, signature }
@@ -347,6 +356,9 @@ function normalizeSettings(props: { settings: AgentModelSettings }): AgentModelS
 function settingsView(props: { settings: AgentModelSettings }): AgentModelSettingsView {
   const settings = normalizeSettings({ settings: props.settings })
   const configuredProviders = settings.configuredProviders ?? []
+  const codexHome = settings.models
+    .map((model) => (model as ModelWithCodexHome)[codexHomeKey])
+    .find(Boolean)
   return {
     codexAccountId: settings.codexAccountId ?? null,
     configuredProviders,
@@ -368,7 +380,11 @@ function settingsView(props: { settings: AgentModelSettings }): AgentModelSettin
     typeDefaults: settings.typeDefaults,
     models: settings.models
       .filter((model) => configuredProviders.includes(model.providerName))
-      .map((model) => summarizeAgentModel({ model })),
+      .map((model) =>
+        summarizeAgentModel({
+          model: { ...model, [codexHomeKey]: codexHome } as ModelWithCodexHome,
+        }),
+      ),
   }
 }
 
@@ -381,10 +397,19 @@ export async function readAgentModelSettings(props: {
     raw = await readFile(file, 'utf8')
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      await applyCodexAccountEnv({
+      const account = await resolveCodexAccount({
         accountId: defaultAgentModelSettings.codexAccountId,
-      }).catch(() => undefined)
-      return { settings: defaultAgentModelSettings, file }
+      })
+      return {
+        settings: {
+          ...defaultAgentModelSettings,
+          models: defaultAgentModelSettings.models.map((model) => ({
+            ...model,
+            [codexHomeKey]: account.home,
+          })),
+        },
+        file,
+      }
     }
     throw error
   }
@@ -401,10 +426,17 @@ export async function readAgentModelSettings(props: {
     throw new Error(
       `Agent model settings are invalid: ${result.error.issues.map((issue) => issue.message).join('; ')}`,
     )
-  await applyCodexAccountEnv({ accountId: result.data.codexAccountId }).catch(
-    () => undefined,
-  )
-  return { settings: result.data, file }
+  const account = await resolveCodexAccount({ accountId: result.data.codexAccountId })
+  return {
+    settings: {
+      ...result.data,
+      models: result.data.models.map((model) => ({
+        ...model,
+        [codexHomeKey]: account.home,
+      })),
+    },
+    file,
+  }
 }
 
 export async function writeAgentModelSettings(props: {

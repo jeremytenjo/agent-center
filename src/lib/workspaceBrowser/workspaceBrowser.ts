@@ -1,3 +1,4 @@
+import { projectStorageKey } from '../projectStorage/projectStorage'
 export const pendingWorkspaceBrowserUrlKey = 'agent-center-pending-browser-url'
 
 /**
@@ -17,7 +18,10 @@ export function openWorkspaceBrowser(props: { url: string }): { handled: boolean
   if (!window.agentCenterDesktop || window.location.hash.startsWith('#/workspace'))
     return { handled: false }
   try {
-    window.sessionStorage.setItem(pendingWorkspaceBrowserUrlKey, props.url)
+    window.sessionStorage.setItem(
+      projectStorageKey({ key: pendingWorkspaceBrowserUrlKey }),
+      props.url,
+    )
   } catch {
     return { handled: false }
   }

@@ -1,19 +1,21 @@
+import { projectStorageKey } from '../projectStorage/projectStorage'
 import { useSyncExternalStore } from 'react'
 
 export const MAIN_WORKSPACE_ID = 'main'
 
-const storageKey = 'agent-center.active-workspace'
+const storageKey = (): string =>
+  projectStorageKey({ key: 'agent-center.active-workspace' })
 
 const readStoredWorkspace = (): string => {
   if (typeof window === 'undefined') return MAIN_WORKSPACE_ID
   try {
-    return window.sessionStorage.getItem(storageKey) || MAIN_WORKSPACE_ID
+    return window.sessionStorage.getItem(storageKey()) || MAIN_WORKSPACE_ID
   } catch {
     return MAIN_WORKSPACE_ID
   }
 }
 
-let activeWorkspaceId = readStoredWorkspace()
+let activeWorkspaceId: string | null = null
 const listeners = new Set<() => void>()
 
 const normalize = (id: string | null | undefined): string => {
@@ -23,15 +25,16 @@ const normalize = (id: string | null | undefined): string => {
 
 /** The workspace id (`main` or a worktree id) the project panels read. */
 export function getActiveWorkspaceId(): string {
+  activeWorkspaceId ??= readStoredWorkspace()
   return activeWorkspaceId
 }
 
 export function setActiveWorkspaceId(id: string | null | undefined): void {
   const next = normalize(id)
-  if (next === activeWorkspaceId) return
+  if (next === getActiveWorkspaceId()) return
   activeWorkspaceId = next
   try {
-    window.sessionStorage.setItem(storageKey, next)
+    window.sessionStorage.setItem(storageKey(), next)
   } catch {
     /* Keep the in-memory selection. */
   }
@@ -57,7 +60,10 @@ export function useActiveWorkspaceId(): string {
  * A request path whose cache entry belongs to the active workspace, so a
  * switch never serves the previous worktree's listing.
  */
-export function scopedProjectPath(path: string, id: string = activeWorkspaceId): string {
+export function scopedProjectPath(
+  path: string,
+  id: string = getActiveWorkspaceId(),
+): string {
   if (id === MAIN_WORKSPACE_ID) return path
   return `${path}${path.includes('?') ? '&' : '?'}workspace=${encodeURIComponent(id)}`
 }

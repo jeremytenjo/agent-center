@@ -2,23 +2,37 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import './styles.css'
-import { App } from './App'
-import { DesktopTitleBar } from './components/DesktopTitleBar/DesktopTitleBar'
+import { setProjectStorageScope } from './lib/projectStorage/projectStorage'
 
-const root = document.getElementById('root')
-if (!root) throw new Error('Root element not found.')
+async function start(): Promise<void> {
+  const root = document.getElementById('root')
+  if (!root) throw new Error('Root element not found.')
+  const scope = await fetch('/api/project/storage-scope')
+    .then(async (response) => {
+      if (!response.ok) throw new Error('Project scope unavailable')
+      return ((await response.json()) as { scope: string }).scope
+    })
+    .catch(() => `unavailable-${crypto.randomUUID()}`)
+  setProjectStorageScope({ scope })
+  const [{ App }, { DesktopTitleBar }] = await Promise.all([
+    import('./App'),
+    import('./components/DesktopTitleBar/DesktopTitleBar'),
+  ])
 
-createRoot(root).render(
-  <StrictMode>
-    {window.agentCenterDesktop?.isMac ? (
-      <div className='flex h-screen min-h-0 flex-col overflow-hidden'>
-        <DesktopTitleBar />
-        <div className='min-h-0 flex-1 overflow-auto [&_.h-screen]:h-full [&_.min-h-screen]:min-h-full'>
-          <App />
+  createRoot(root).render(
+    <StrictMode>
+      {window.agentCenterDesktop?.isMac ? (
+        <div className='flex h-screen min-h-0 flex-col overflow-hidden'>
+          <DesktopTitleBar />
+          <div className='min-h-0 flex-1 overflow-auto [&_.h-screen]:h-full [&_.min-h-screen]:min-h-full'>
+            <App />
+          </div>
         </div>
-      </div>
-    ) : (
-      <App />
-    )}
-  </StrictMode>,
-)
+      ) : (
+        <App />
+      )}
+    </StrictMode>,
+  )
+}
+
+void start()

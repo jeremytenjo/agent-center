@@ -1,3 +1,4 @@
+import { resolveCodexAccount } from '../codexAccounts/codexAccounts'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 
@@ -232,7 +233,13 @@ export async function discoverProviderModels(
       props.command?.trim() ||
       (saved?.runtime === 'codex' ? saved.command : null) ||
       resolveCodexCommand()
-    const result = await readCodexData({ command, cwd: props.root, method: 'model/list' })
+    const account = await resolveCodexAccount({ accountId: settings.codexAccountId })
+    const result = await readCodexData({
+      command,
+      cwd: props.root,
+      method: 'model/list',
+      env: { ...process.env, CODEX_HOME: account.home },
+    })
     return codexModels(Array.isArray(result?.data) ? (result.data as CodexModel[]) : [])
   }
   if (props.provider === 'deepseek') {

@@ -3,9 +3,7 @@ import { createRoot, type Root } from 'react-dom/client'
 
 import '../styles.css'
 
-import { EmbeddedWorkspace } from './EmbeddedWorkspace'
-import { AgentSidebar } from '../pages/AgentCenterPage/AgentCenterPage'
-import { NewFeatureDialog } from '../components/NewFeatureDialog/NewFeatureDialog'
+import { setProjectStorageScope } from '../lib/projectStorage/projectStorage'
 import { configureEmbeddedApp } from '../lib/agentFeatureUrl'
 import { setApiBase } from '../utils/api'
 
@@ -19,25 +17,7 @@ export type AgentSidebarEmbedOptions = {
   appContainer?: HTMLElement
 }
 
-const roots = new WeakMap<HTMLElement, Root>()
-
-function EmbeddedSidebar() {
-  const [open, setOpen] = useState(false)
-  const [createdFeatureId, setCreatedFeatureId] = useState<string | null>(null)
-  return createElement(
-    'div',
-    { className: 'dark bg-background text-foreground', style: { height: '100%' } },
-    createElement(AgentSidebar, {
-      onCreateFeature: () => setOpen(true),
-      createdFeatureId,
-    }),
-    createElement(NewFeatureDialog, {
-      open,
-      onOpenChange: setOpen,
-      onCreated: setCreatedFeatureId,
-    }),
-  )
-}
+const roots = new WeakMap<HTMLElement, { root: Root; cancel: () => void }>()
 
 /**
  * Mount the Agent Center agents sidebar into a host app on the web. The host
@@ -50,22 +30,69 @@ export function mount(options: AgentSidebarEmbedOptions): { unmount: () => void 
   setApiBase(apiBase)
   configureEmbeddedApp({ standaloneUrl })
   const existing = roots.get(options.container)
-  if (existing) existing.unmount()
-  const root = createRoot(options.container)
-  roots.set(options.container, root)
-  root.render(createElement(EmbeddedSidebar))
-  let workspaceRoot: Root | undefined
-  if (options.workspaceContainer && options.appContainer) {
-    workspaceRoot = createRoot(options.workspaceContainer)
-    workspaceRoot.render(
-      createElement(EmbeddedWorkspace, { appContainer: options.appContainer }),
-    )
+  if (existing) {
+    existing.cancel()
+    existing.root.unmount()
   }
+  const root = createRoot(options.container)
+  let workspaceRoot: Root | undefined
+  let cancelled = false
+  roots.set(options.container, {
+    root,
+    cancel: () => {
+      cancelled = true
+      workspaceRoot?.unmount()
+    },
+  })
+  void (async () => {
+    const scope = await fetch(`${apiBase}/api/project/storage-scope`)
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Project scope unavailable')
+        return ((await response.json()) as { scope: string }).scope
+      })
+      .catch(() => `unavailable-${crypto.randomUUID()}`)
+    if (cancelled) return
+    setProjectStorageScope({ scope })
+    const [{ AgentSidebar }, { NewFeatureDialog }, { EmbeddedWorkspace }] =
+      await Promise.all([
+        import('../pages/AgentCenterPage/AgentCenterPage'),
+        import('../components/NewFeatureDialog/NewFeatureDialog'),
+        import('./EmbeddedWorkspace'),
+      ])
+    if (cancelled) return
+    function EmbeddedSidebar() {
+      const [open, setOpen] = useState(false)
+      const [createdFeatureId, setCreatedFeatureId] = useState<string | null>(null)
+      return createElement(
+        'div',
+        { className: 'dark bg-background text-foreground', style: { height: '100%' } },
+        createElement(AgentSidebar, {
+          onCreateFeature: () => setOpen(true),
+          createdFeatureId,
+        }),
+        createElement(NewFeatureDialog, {
+          open,
+          onOpenChange: setOpen,
+          onCreated: setCreatedFeatureId,
+        }),
+      )
+    }
+
+    root.render(createElement(EmbeddedSidebar))
+    if (options.workspaceContainer && options.appContainer) {
+      workspaceRoot = createRoot(options.workspaceContainer)
+      workspaceRoot.render(
+        createElement(EmbeddedWorkspace, { appContainer: options.appContainer }),
+      )
+    }
+  })()
+
   return {
     unmount: () => {
+      cancelled = true
       workspaceRoot?.unmount()
       root.unmount()
-      roots.delete(options.container)
+      if (roots.get(options.container)?.root === root) roots.delete(options.container)
     },
   }
 }
