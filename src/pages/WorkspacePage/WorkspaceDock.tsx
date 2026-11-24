@@ -274,7 +274,6 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
       !props.params.project ||
       workspaceId !== MAIN_WORKSPACE_ID ||
       !visible ||
-      status !== 'unavailable' ||
       devRunning ||
       autoStartRequested.current ||
       getActiveWorkspaceId() !== workspaceId
@@ -321,7 +320,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     return () => {
       cancelled = true
     }
-  }, [props.params.project, workspaceId, visible, status, devRunning])
+  }, [props.params.project, workspaceId, visible, devRunning])
   useEffect(() => {
     const subscription = props.api.onDidVisibilityChange((event) =>
       setVisible(event.isVisible),

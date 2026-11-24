@@ -13,11 +13,15 @@ import {
 import type { ChildProcess } from 'node:child_process'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { buildTrayMenu } from './tray/tray'
 import { readInspectorRequest } from './inspectorRequest/inspectorRequest'
+import { projectTransitionHtml } from './projectTransition/projectTransition'
+import { readPreviewPopupAction } from './previewPopup/previewPopup'
+import { previewUserAgent } from './previewUserAgent/previewUserAgent'
+import { browserFavoritesPath } from './browserFavoritesPath/browserFavoritesPath'
 import { readPreviewHistoryShortcut } from './previewHistoryShortcut/previewHistoryShortcut'
 import {
   isAppHistoryUrl,
@@ -86,77 +90,15 @@ function clearProjectTransition() {
   projectTransition.webContents.close()
   projectTransition = undefined
 }
-function projectTransitionHtml(): string {
-  return `<!doctype html>
-<html lang="en" style="height:100%">
-<head>
-<meta charset="utf-8">
-<meta name="color-scheme" content="dark">
-<title>Loading project</title>
-<style>
-  * { box-sizing: border-box; }
-  html, body { height: 100%; }
-  body { margin: 0; background: #0f0f0f; color: #f4f4f5; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-  .titlebar { height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 80px; background: #191919; border-bottom: 1px solid #262626; }
-  .titlebar-spacer { flex: 1; }
-  .header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px; border-bottom: 1px solid #262626; }
-  .crumbs { display: flex; align-items: center; gap: 12px; }
-  .logo { width: 28px; height: 28px; border-radius: 8px; background: #27272a; }
-  .bar, .skeleton { background: #242424; border-radius: 6px; animation: pulse 1.4s ease-in-out infinite; }
-  .bar { height: 12px; }
-  .actions { display: flex; gap: 12px; }
-  .action { width: 120px; height: 32px; border-radius: 999px; background: #242424; animation: pulse 1.4s ease-in-out infinite; }
-  .icon { width: 32px; height: 32px; border-radius: 10px; background: #242424; animation: pulse 1.4s ease-in-out infinite; }
-  main { padding: 40px 24px; width: 100%; }
-  .title { width: 220px; height: 30px; border-radius: 8px; background: #242424; animation: pulse 1.4s ease-in-out infinite; }
-  .card { margin-top: 28px; overflow: hidden; border: 1px solid #262626; border-radius: 12px; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { padding: 14px 16px; text-align: left; border-bottom: 1px solid #1f1f1f; }
-  th { color: #a1a1aa; font-size: 12px; font-weight: 500; }
-  td:last-child, th:last-child { width: 56px; }
-  .skeleton { height: 12px; }
-  .pill { width: 64px; height: 20px; border-radius: 999px; background: #242424; animation: pulse 1.4s ease-in-out infinite; }
-  .empty { width: 100%; height: 12px; background: #242424; border-radius: 6px; animation: pulse 1.4s ease-in-out infinite; }
-  @keyframes pulse { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
-  @media (prefers-reduced-motion: reduce) { .bar, .skeleton, .action, .icon, .title, .pill, .empty { animation: none; } }
-</style>
-</head>
-<body aria-busy="true">
-  <span role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Loading project…</span>
-  ${process.platform === 'darwin' ? '<div class="titlebar" aria-hidden="true"><div class="bar" style="width: 72px"></div><div class="bar" style="width: 8px"></div><div class="bar" style="width: 96px"></div><div class="titlebar-spacer"></div><div class="bar" style="width: 16px"></div></div>' : ''}
-  <div class="header">
-    <div class="crumbs">
-      <div class="logo"></div>
-      <div class="bar" style="width: 48px"></div>
-      <div class="bar" style="width: 8px; opacity: .5"></div>
-      <div class="bar" style="width: 96px"></div>
-    </div>
-    <div class="actions">
-      <div class="action"></div>
-      <div class="icon"></div>
-    </div>
-  </div>
-  <main>
-    <div class="title"></div>
-    <div class="card">
-      <table>
-        <thead><tr><th>Workspace</th><th>Branch</th><th>Description</th><th>Status</th><th></th></tr></thead>
-        <tbody>
-          ${Array.from({ length: 5 }, () => `<tr><td><div class="skeleton" style="width: 160px"></div></td><td><div class="skeleton" style="width: 208px"></div></td><td><div class="skeleton" style="width: 224px"></div></td><td><div class="pill"></div></td><td><div class="empty"></div></td></tr>`).join('')}
-        </tbody>
-      </table>
-    </div>
-  </main>
-</body>
-</html>`
-}
-
-async function showProjectTransition() {
+async function showProjectTransition(props: { projectName: string }) {
   clearProjectTransition()
   const view = new WebContentsView({
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
   })
-  const html = projectTransitionHtml()
+  const html = projectTransitionHtml({
+    projectName: props.projectName,
+    platform: process.platform,
+  })
   try {
     await view.webContents.loadURL(
       `data:text/html;charset=utf-8,${encodeURIComponent(html)}`,
@@ -293,7 +235,7 @@ function browserHistoryPath(): string {
 function readBrowserFavorites(): BrowserHistoryEntry[] {
   try {
     const value: unknown = JSON.parse(
-      readFileSync(path.join(userData, 'browser-favorites.json'), 'utf8'),
+      readFileSync(browserFavoritesPath({ userData, project }), 'utf8'),
     )
     if (!Array.isArray(value)) return []
     return value
@@ -474,7 +416,10 @@ async function openProject(
   if (!isHome && !existsSync(path.join(directory, '.git')))
     throw new Error('Choose a Git project directory.')
   const settingsRoot = prepareProjectSettings({ userData, directory }).root
-  if (preserveTransition) await showProjectTransition().catch(() => undefined)
+  if (preserveTransition)
+    await showProjectTransition({ projectName: path.basename(directory) }).catch(
+      () => undefined,
+    )
   closeViews()
   await stopServer()
   project = directory
@@ -640,6 +585,12 @@ function installApplicationMenu(): void {
 if (hasSingleInstanceLock)
   app.whenReady().then(async () => {
     const webSession = session.defaultSession
+    webSession.setUserAgent(
+      previewUserAgent({
+        platform: process.platform,
+        chrome: process.versions.chrome,
+      }),
+    )
     watchSessionCookies({ session: webSession })
     await persistExistingSessionCookies({ session: webSession }).catch(() => undefined)
     webSession.webRequest.onBeforeRequest(
@@ -917,11 +868,9 @@ if (hasSingleInstanceLock)
       else if (props.favorite) entries.push(entry)
       else if (index >= 0) entries.splice(index, 1)
       if (entries.length > 150) throw new Error('Favorite limit reached')
-      writeFileSync(
-        path.join(userData, 'browser-favorites.json'),
-        JSON.stringify(entries),
-        'utf8',
-      )
+      const file = browserFavoritesPath({ userData, project })
+      mkdirSync(path.dirname(file), { recursive: true })
+      writeFileSync(file, JSON.stringify(entries), 'utf8')
       return { entries }
     })
     ipcMain.handle('preview:create', async (event, props) => {
@@ -1070,9 +1019,23 @@ if (hasSingleInstanceLock)
             sendMetadata({ favicon: '' })
           }
         })
-        view.webContents.setWindowOpenHandler(({ url: target }) => {
-          if (/^https?:/.test(target)) void shell.openExternal(target)
-          return { action: 'deny' }
+        view.webContents.setWindowOpenHandler(({ url: target, disposition }) => {
+          const action = readPreviewPopupAction({ url: target, disposition }).action
+          if (action === 'external') void shell.openExternal(target)
+          if (action !== 'window') return { action: 'deny' }
+          return {
+            action: 'allow',
+            overrideBrowserWindowOptions: {
+              width: 520,
+              height: 720,
+              autoHideMenuBar: true,
+              webPreferences: {
+                nodeIntegration: false,
+                contextIsolation: true,
+                sandbox: true,
+              },
+            },
+          }
         })
       }
       let sameOrigin = false

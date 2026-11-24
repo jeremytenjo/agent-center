@@ -340,28 +340,31 @@ export function WorkspacePage(props: {
       }
     : null
 
+  // Match the default split (about 30% for Agents) to the window size.
+  const agentsInitialWidth =
+    typeof window === 'undefined'
+      ? 432
+      : Math.round(Math.min(520, Math.max(360, window.innerWidth * 0.3)))
+
   return (
     <div className='flex h-screen min-h-0 overflow-hidden bg-background text-foreground'>
       <DockableWorkspace
         storageKey='agent-center-workspace-sections-v1'
-        layoutVersion={3}
+        layoutVersion={4}
         migrateLayout={(props) => {
           const files = props.api.getPanel('files')
-          const agents = props.api.getPanel('agents')
           const main = props.api.getPanel('main')
-          if (
-            files &&
-            agents &&
-            main &&
-            files.api.group !== main.api.group &&
-            (files.api.group === agents.api.group || files.api.group.panels.length === 1)
-          )
-            files.api.moveTo({
-              group: main.api.group,
-              position: 'center',
-              index: 1,
-              skipSetActive: true,
-            })
+          if (!files || !main) return
+          const group = main.api.group
+          const mainIndex = group.panels.findIndex((panel) => panel.id === 'main')
+          const filesIndex = group.panels.findIndex((panel) => panel.id === 'files')
+          if (files.api.group === group && filesIndex === mainIndex + 1) return
+          files.api.moveTo({
+            group,
+            position: 'center',
+            index: mainIndex + 1,
+            skipSetActive: true,
+          })
         }}
         className='min-h-0 min-w-0 flex-1'
         activePanel={featureRoute ? 'feature' : undefined}
@@ -377,7 +380,7 @@ export function WorkspacePage(props: {
             ),
             label: 'Agents',
             content: sidebar,
-            initialWidth: 360,
+            initialWidth: agentsInitialWidth,
           },
           {
             id: 'main',
