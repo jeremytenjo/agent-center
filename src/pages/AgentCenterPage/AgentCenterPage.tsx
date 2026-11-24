@@ -1864,35 +1864,6 @@ export function AgentSidebar(props: {
               </Button>
             </>
           ) : null}
-          {(selectedConversationId && !selectedFeature && !selectedAgentId) ||
-          (selectedAgentId && activeFeatureId) ? (
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              onClick={() =>
-                window.dispatchEvent(
-                  new CustomEvent('fm:open-preview', {
-                    detail:
-                      selectedAgentId && activeFeatureId
-                        ? {
-                            kind: 'feature',
-                            id: activeFeatureId,
-                            agentId: selectedAgentId,
-                            name: selectedAgentName ?? 'Agent',
-                          }
-                        : {
-                            kind: 'conversation',
-                            id: selectedConversationId,
-                            name: selectedConversation?.title ?? 'Agent',
-                          },
-                  }),
-                )
-              }
-            >
-              Preview
-            </Button>
-          ) : null}
           {selectedAgentId ? (
             <>
               {activeFeatureId ? (

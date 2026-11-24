@@ -186,6 +186,10 @@ export function WorkspacePage(props: {
             },
           }),
         )
+        // The inspected line is opened from the preview, so the click leaves
+        // focus there or in another window. Take it back so the editor keeps
+        // the caret the reveal just placed.
+        window.agentCenterDesktop?.focusWindow?.()
       } catch {
         /* Ignore malformed events. */
       }

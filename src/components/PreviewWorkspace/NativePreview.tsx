@@ -7,6 +7,8 @@ declare global {
       isMac: boolean
       isAlwaysOnTop: () => Promise<boolean>
       toggleAlwaysOnTop: () => Promise<boolean>
+      /** Bring the app window and its UI web contents forward. */
+      focusWindow?: () => void
       loadLayout: (
         scope?:
           | 'preview'

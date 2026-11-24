@@ -5,6 +5,7 @@ import test from 'node:test'
 import { createServer } from 'vite'
 
 import { appendAgentConversationMessages } from '../src/core/agents/agentConversations/agentConversations'
+import { importProviderModel } from '../src/core/agents/agentModelSettings/agentModelSettings'
 import { agentCenterApiPlugin } from '../src/server/agentCenterApi'
 import { createTempRepository } from './helpers/fixtures'
 
@@ -263,6 +264,12 @@ test('conversation inbox actions read, pin, and settle through the API', async (
 test('agent type defaults are set from the settings endpoint and used by new conversations', async () => {
   const fixture = await createTempRepository()
   try {
+    await importProviderModel({
+      root: fixture.root,
+      providerName: 'DeepSeek',
+      modelId: 'deepseek-flash',
+      label: 'DeepSeek-V4.1 Flash',
+    })
     await withServer({
       root: fixture.root,
       run: async (base) => {

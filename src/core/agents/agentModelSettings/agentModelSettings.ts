@@ -209,13 +209,7 @@ function addConfiguredProvider(props: {
   settings: AgentModelSettings
   providerName: string
 }): AgentModelSettings {
-  const current = props.settings.configuredProviders ?? [
-    ...new Set(
-      props.settings.models
-        .filter((model) => model.enabled)
-        .map((model) => model.providerName),
-    ),
-  ]
+  const current = props.settings.configuredProviders ?? []
   return {
     ...props.settings,
     configuredProviders: [...new Set([...current, props.providerName])],
@@ -243,9 +237,9 @@ function normalizeSettings(props: { settings: AgentModelSettings }): AgentModelS
   const availableProviders = new Set(models.map((model) => model.providerName))
   const configuredProviders = [
     ...new Set(
-      (
-        props.settings.configuredProviders ?? enabled.map((model) => model.providerName)
-      ).filter((providerName) => availableProviders.has(providerName)),
+      (props.settings.configuredProviders ?? []).filter((providerName) =>
+        availableProviders.has(providerName),
+      ),
     ),
   ]
   const configuredEnabled = enabled.filter((model) =>

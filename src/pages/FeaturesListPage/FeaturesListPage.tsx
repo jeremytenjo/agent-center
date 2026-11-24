@@ -109,27 +109,32 @@ export function FeaturesListPage(props: {
                 const feature = features?.features.find((item) =>
                   workspace.branch ? item.branches.includes(workspace.branch) : false,
                 )
+                const openWorkspace = (): void => {
+                  void selectWorkspace(workspace)
+                  if (feature && workspace.branch === `fm/${feature.id}/feature`) {
+                    writeAgentCenterParams(
+                      { featureId: feature.id, agentId: null },
+                      { replace: true },
+                    )
+                    props.onOpenFeature(feature.id, feature.status)
+                    return
+                  }
+                  window.location.hash = '#/workspace'
+                }
                 return (
-                  <TableRow key={workspace.id}>
+                  <TableRow
+                    key={workspace.id}
+                    className='cursor-pointer'
+                    onClick={openWorkspace}
+                  >
                     <TableCell>
                       <span className='inline-flex items-center gap-2'>
                         <button
                           type='button'
                           className='text-left underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-ring'
-                          onClick={() => {
-                            void selectWorkspace(workspace)
-                            if (
-                              feature &&
-                              workspace.branch === `fm/${feature.id}/feature`
-                            ) {
-                              writeAgentCenterParams(
-                                { featureId: feature.id, agentId: null },
-                                { replace: true },
-                              )
-                              props.onOpenFeature(feature.id, feature.status)
-                            } else {
-                              window.location.hash = '#/workspace'
-                            }
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            openWorkspace()
                           }}
                         >
                           {workspace.name}
@@ -174,7 +179,8 @@ export function FeaturesListPage(props: {
                           size='icon'
                           aria-label={`Remove ${workspace.name} worktree`}
                           title='Remove worktree'
-                          onClick={() => {
+                          onClick={(event) => {
+                            event.stopPropagation()
                             setRemoveError('')
                             setRemoving(workspace)
                           }}

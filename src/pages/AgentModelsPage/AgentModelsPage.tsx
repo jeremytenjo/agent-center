@@ -1132,10 +1132,6 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
           </PopoverPrimitive.Root>
         </header>
       ) : null}
-      {view === 'ai-providers' &&
-      settings.models.some((model) => model.provider === 'openai') ? (
-        <CodexAccountsCard onChanged={() => void load()} />
-      ) : null}
       {error ? (
         <p role='alert' className='text-sm text-destructive'>
           {error}
@@ -1600,6 +1596,9 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
                       ) : null}
                     </div>
                   </div>
+                  {group.provider === 'openai' ? (
+                    <CodexAccountsCard embedded onChanged={() => void load()} />
+                  ) : null}
                   {defaultModel ? <ProviderUsageDisplay model={defaultModel} /> : null}
                   {keyModel ? (
                     <form

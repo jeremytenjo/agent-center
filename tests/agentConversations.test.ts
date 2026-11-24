@@ -21,7 +21,10 @@ import {
   setAgentTypeArchived,
   updateAgentType,
 } from '../src/core/agents/agentTypes/agentTypes'
-import { setAgentTypeDefault } from '../src/core/agents/agentModelSettings/agentModelSettings'
+import {
+  importProviderModel,
+  setAgentTypeDefault,
+} from '../src/core/agents/agentModelSettings/agentModelSettings'
 import { FEATURE_MANAGER_AGENT_TYPE_ID } from '../src/schemas/agentType.schema'
 
 const createTempRoot = async (): Promise<{
@@ -148,6 +151,12 @@ test('preserves workspace and branch in conversation summaries', async () => {
 test('a new conversation starts with the agent type default from settings', async () => {
   const fixture = await createTempRoot()
   try {
+    await importProviderModel({
+      root: fixture.root,
+      providerName: 'DeepSeek',
+      modelId: 'deepseek-flash',
+      label: 'DeepSeek-V4.1 Flash',
+    })
     const { type } = await createAgentType({
       root: fixture.root,
       input: typeInput({ defaultModelId: 'deepseek-flash', defaultEffort: 'low' }),

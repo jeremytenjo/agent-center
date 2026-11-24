@@ -702,6 +702,18 @@ if (hasSingleInstanceLock)
       if (event.sender !== window.webContents) throw new Error('Invalid window')
       return window.isAlwaysOnTop()
     })
+    /**
+     * Code Inspector opens the source line while the click still belongs to the
+     * preview or another window. Focus the app window and its web contents so
+     * the editor can take the caret the inspector just revealed.
+     */
+    ipcMain.on('window:focus', (event) => {
+      if (event.sender !== window.webContents) return
+      if (window.isMinimized()) window.restore()
+      window.show()
+      window.focus()
+      window.webContents.focus()
+    })
     ipcMain.on('app:editable-focus', (event, editable) => {
       if (event.sender === window.webContents) appEditableFocus = editable === true
     })
@@ -1170,6 +1182,10 @@ if (hasSingleInstanceLock)
         height: Math.max(0, Math.round(b.height)),
       })
       view.setVisible(Boolean(props.visible))
+      // A hidden preview can keep keyboard focus, so an editor revealed in the
+      // app UI would show the caret only after a click. Return focus to the
+      // window content whenever the preview steps aside.
+      if (!props.visible) window.webContents.focus()
       if (previewEmulations.has(props.id)) applyPreviewEmulation(props.id, view)
     })
     ipcMain.on('preview:emulate', (event, props) => {

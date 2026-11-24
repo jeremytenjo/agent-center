@@ -22,21 +22,23 @@ import {
 } from './inlineChanges/inlineChanges'
 /**
  * Revealing an already-open file also activates its tab in the same beat, so
- * the editor can still be hidden when focus is requested. A hidden editor
- * ignores focus(), which leaves the caret off the selected line; retry until
- * the tab is laid out, then scroll and focus the revealed position.
+ * the editor can still be hidden (dockview overlays hide with visibility, not
+ * layout) when focus is requested. A hidden editor ignores focus(), which
+ * leaves the caret off the selected line; retry until the editor takes focus,
+ * then scroll the revealed position into view.
  */
 function focusEditor(view: EditorView, attempt = 0): void {
-  if (view.dom.getClientRects().length === 0) {
-    if (attempt < 30) requestAnimationFrame(() => focusEditor(view, attempt + 1))
+  if (!view.dom.isConnected) return
+  view.focus()
+  if (view.hasFocus) {
+    view.dispatch({
+      effects: EditorView.scrollIntoView(view.state.selection.main.head, {
+        y: 'nearest',
+      }),
+    })
     return
   }
-  view.dispatch({
-    effects: EditorView.scrollIntoView(view.state.selection.main.head, {
-      y: 'nearest',
-    }),
-  })
-  view.focus()
+  if (attempt < 60) requestAnimationFrame(() => focusEditor(view, attempt + 1))
 }
 
 function revealLocation(props: {
@@ -196,7 +198,7 @@ export function FileEdit(props: {
                         )
                           return
                         if (!result.definition) {
-                          setDefinitionStatus('No definition found in this workspace.')
+                          setDefinitionStatus('')
                           return
                         }
                         setDefinitionStatus('')

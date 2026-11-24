@@ -32,7 +32,11 @@ type AccountsResponse = {
   statuses: CodexAccountStatus[]
 }
 
-export function CodexAccountsCard(props: { onChanged?: () => void }) {
+export function CodexAccountsCard(props: {
+  onChanged?: () => void
+  /** Render as a section inside a provider card instead of its own card. */
+  embedded?: boolean
+}) {
   const { data, error, isLoading, mutate } = useSWR<AccountsResponse>(
     '/api/codex-accounts',
     (path: string) => apiGet<AccountsResponse>({ path }),
@@ -103,131 +107,143 @@ export function CodexAccountsCard(props: { onChanged?: () => void }) {
 
   const command = selected ? `CODEX_HOME="${selected.home}" codex login` : ''
 
-  return (
+  const body = (
     <>
-      <Card>
-        <CardContent className='flex flex-col gap-3 p-4'>
-          <div className='flex flex-wrap items-start justify-between gap-3'>
-            <div className='min-w-0'>
-              <p className='text-sm font-medium'>Codex accounts</p>
-              <p className='text-xs text-pretty text-muted-foreground'>
-                Each account keeps its own Codex sign-in. Projects can share the same
-                account.
-              </p>
-            </div>
+      <div className='flex flex-wrap items-start justify-between gap-3'>
+        <div className='min-w-0'>
+          <p className='text-sm font-medium'>Codex accounts</p>
+          <p className='text-xs text-pretty text-muted-foreground'>
+            Each account keeps its own Codex sign-in. Projects can share the same account.
+          </p>
+        </div>
+        <Button
+          type='button'
+          variant='outline'
+          size='sm'
+          onClick={() => setCreateOpen(true)}
+        >
+          <PlusIcon data-icon='inline-start' />
+          New account
+        </Button>
+      </div>
+      <div className='flex flex-wrap items-center gap-2'>
+        <Select
+          value={data.selectedId}
+          disabled={busy}
+          onValueChange={(value) => void select(value)}
+        >
+          <SelectTrigger className='w-56' aria-label='Codex account'>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {data.accounts.map((account) => (
+              <SelectItem key={account.id} value={account.id}>
+                {account.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {status ? (
+          <Badge variant={status.signedIn ? 'secondary' : 'outline'}>
+            {status.signedIn ? 'Signed in' : 'Sign-in required'}
+          </Badge>
+        ) : null}
+        <Button
+          type='button'
+          variant='ghost'
+          size='sm'
+          onClick={() => {
+            void mutate()
+              .then(() => props.onChanged?.())
+              .catch(() => undefined)
+          }}
+        >
+          Refresh
+        </Button>
+      </div>
+      {status && !status.signedIn && selected ? (
+        <div className='flex flex-col gap-1.5 rounded-lg border border-border bg-muted/30 p-2.5'>
+          <p className='text-xs text-muted-foreground'>
+            Run this once for the account. Every project using it shares the sign-in.
+          </p>
+          <div className='flex min-w-0 items-center gap-2'>
+            <code className='min-w-0 flex-1 truncate font-mono text-[11px]'>
+              {command}
+            </code>
             <Button
               type='button'
               variant='outline'
               size='sm'
-              onClick={() => setCreateOpen(true)}
+              onClick={() => void copyCommand(command)}
             >
-              <PlusIcon data-icon='inline-start' />
-              New account
+              <CopyIcon data-icon='inline-start' />
+              {copied ? 'Copied' : 'Copy'}
             </Button>
           </div>
-          <div className='flex flex-wrap items-center gap-2'>
-            <Select
-              value={data.selectedId}
-              disabled={busy}
-              onValueChange={(value) => void select(value)}
-            >
-              <SelectTrigger className='w-56' aria-label='Codex account'>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {data.accounts.map((account) => (
-                  <SelectItem key={account.id} value={account.id}>
-                    {account.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {status ? (
-              <Badge variant={status.signedIn ? 'secondary' : 'outline'}>
-                {status.signedIn ? 'Signed in' : 'Sign-in required'}
-              </Badge>
-            ) : null}
-            <Button
-              type='button'
-              variant='ghost'
-              size='sm'
-              onClick={() => {
-                void mutate()
-                  .then(() => props.onChanged?.())
-                  .catch(() => undefined)
-              }}
-            >
-              Refresh
-            </Button>
-          </div>
-          {status && !status.signedIn && selected ? (
-            <div className='flex flex-col gap-1.5 rounded-lg border border-border bg-muted/30 p-2.5'>
-              <p className='text-xs text-muted-foreground'>
-                Run this once for the account. Every project using it shares the sign-in.
-              </p>
-              <div className='flex min-w-0 items-center gap-2'>
-                <code className='min-w-0 flex-1 truncate font-mono text-[11px]'>
-                  {command}
-                </code>
-                <Button
-                  type='button'
-                  variant='outline'
-                  size='sm'
-                  onClick={() => void copyCommand(command)}
-                >
-                  <CopyIcon data-icon='inline-start' />
-                  {copied ? 'Copied' : 'Copy'}
-                </Button>
-              </div>
-            </div>
-          ) : null}
-          {actionError ? (
-            <p role='alert' className='text-xs text-destructive'>
-              {actionError}
-            </p>
-          ) : null}
-        </CardContent>
-      </Card>
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className='sm:max-w-md'>
-          <DialogHeader>
-            <DialogTitle>New Codex account</DialogTitle>
-            <DialogDescription>
-              Creates an isolated Codex home. Sign in once, then share it with any
-              project.
-            </DialogDescription>
-          </DialogHeader>
-          <Field>
-            <FieldLabel htmlFor='codex-account-name'>Account name</FieldLabel>
-            <Input
-              id='codex-account-name'
-              value={name}
-              autoFocus
-              maxLength={40}
-              placeholder='Work account'
-              onChange={(event) => setName(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  event.preventDefault()
-                  void create()
-                }
-              }}
-            />
-          </Field>
-          <DialogFooter>
-            <Button type='button' variant='ghost' onClick={() => setCreateOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              type='button'
-              disabled={creating || !name.trim()}
-              onClick={() => void create()}
-            >
-              {creating ? 'Creating…' : 'Create account'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        </div>
+      ) : null}
+      {actionError ? (
+        <p role='alert' className='text-xs text-destructive'>
+          {actionError}
+        </p>
+      ) : null}
+    </>
+  )
+
+  const dialog = (
+    <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+      <DialogContent className='sm:max-w-md'>
+        <DialogHeader>
+          <DialogTitle>New Codex account</DialogTitle>
+          <DialogDescription>
+            Creates an isolated Codex home. Sign in once, then share it with any project.
+          </DialogDescription>
+        </DialogHeader>
+        <Field>
+          <FieldLabel htmlFor='codex-account-name'>Account name</FieldLabel>
+          <Input
+            id='codex-account-name'
+            value={name}
+            autoFocus
+            maxLength={40}
+            placeholder='Work account'
+            onChange={(event) => setName(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                void create()
+              }
+            }}
+          />
+        </Field>
+        <DialogFooter>
+          <Button type='button' variant='ghost' onClick={() => setCreateOpen(false)}>
+            Cancel
+          </Button>
+          <Button
+            type='button'
+            disabled={creating || !name.trim()}
+            onClick={() => void create()}
+          >
+            {creating ? 'Creating…' : 'Create account'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+
+  return (
+    <>
+      {props.embedded ? (
+        <div className='flex flex-col gap-3 rounded-lg border border-border/60 bg-muted/20 p-3'>
+          {body}
+        </div>
+      ) : (
+        <Card>
+          <CardContent className='flex flex-col gap-3 p-4'>{body}</CardContent>
+        </Card>
+      )}
+      {dialog}
     </>
   )
 }

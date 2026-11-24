@@ -7,7 +7,7 @@ export const knownModelEfforts: Record<string, string[]> = {
 export const defaultAgentModelSettings: AgentModelSettings = {
   schemaVersion: 1,
   codexAccountId: null,
-  configuredProviders: ['DeepSeek'],
+  configuredProviders: [],
   defaultModelId: 'gpt-6.1-terra',
   defaultEffort: 'medium',
   commitMessageModelId: 'gpt-6.1-terra',
