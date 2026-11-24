@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { PlusIcon, SettingsIcon, WrenchIcon } from 'lucide-react'
+import { SettingsIcon, WrenchIcon } from 'lucide-react'
 
 import { AgentConversationPane } from '../AgentConversationPane/AgentConversationPane'
+import { SetupProviderPicker } from './SetupProviderPicker/SetupProviderPicker'
 import { Button } from '../ui/button'
 import { useProjectSetup } from '../../hooks/useProjectSetup/useProjectSetup'
 import { useSetupProvider } from '../../hooks/useSetupProvider/useSetupProvider'
 import { startProjectSetupChat } from '../../lib/projectSetup/projectSetup'
-import { agentCenterSettingsLink } from '../../lib/agentFeatureUrl'
 
 /** Full-height rail that talks to the project setup agent. */
 export function ProjectSetupSidebar() {
@@ -40,7 +40,6 @@ export function ProjectSetupSidebar() {
   }, [conversationId, provider.ready, setup.needsSetup])
 
   if (!setup.needsSetup) return null
-  const settings = agentCenterSettingsLink()
 
   return (
     <aside
@@ -69,21 +68,7 @@ export function ProjectSetupSidebar() {
           Checking the AI provider…
         </p>
       ) : !provider.ready ? (
-        <div className='flex flex-col gap-2'>
-          <p className='text-xs text-pretty text-muted-foreground'>
-            Add an AI provider in project settings to chat with the setup agent.
-          </p>
-          <Button asChild variant='outline' size='sm' className='w-fit'>
-            <a
-              href={settings.href}
-              target={settings.target}
-              rel={settings.target ? 'noreferrer' : undefined}
-            >
-              <PlusIcon data-icon='inline-start' />
-              Add AI provider
-            </a>
-          </Button>
-        </div>
+        <SetupProviderPicker onChanged={provider.refresh} />
       ) : conversationId ? (
         <div className='flex min-h-0 flex-1 flex-col'>
           <AgentConversationPane

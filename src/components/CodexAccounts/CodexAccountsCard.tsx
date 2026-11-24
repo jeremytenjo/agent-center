@@ -147,7 +147,16 @@ export function CodexAccountsCard(props: { onChanged?: () => void }) {
                 {status.signedIn ? 'Signed in' : 'Sign-in required'}
               </Badge>
             ) : null}
-            <Button type='button' variant='ghost' size='sm' onClick={() => void mutate()}>
+            <Button
+              type='button'
+              variant='ghost'
+              size='sm'
+              onClick={() => {
+                void mutate()
+                  .then(() => props.onChanged?.())
+                  .catch(() => undefined)
+              }}
+            >
               Refresh
             </Button>
           </div>
