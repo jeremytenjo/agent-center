@@ -36,6 +36,7 @@ import {
   MAIN_WORKSPACE_ID,
 } from '../../lib/workspaceScope/workspaceScope'
 import { requestPreviewTerminalRun } from '../../lib/previewTerminalRun'
+import { cn } from '../../lib/utils'
 import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
 import { getPersistablePreviewUrl, readWorkspaceLayout } from './utils/workspaceLayout'
 import { pendingWorkspaceBrowserUrlKey } from '../../lib/workspaceBrowser/workspaceBrowser'
@@ -86,16 +87,17 @@ const MainPreviewFavoriteContext = createContext<BrowserHistoryEntry | null>(nul
 const previewIdFor = (props: { workspaceId: string; panelId: string }): string =>
   `workspace-${props.workspaceId}-${props.panelId}`
 
-function FavoriteFavicon(props: { url: string; favicon?: string }) {
+function FavoriteFavicon(props: { url: string; favicon?: string; className?: string }) {
   const [failed, setFailed] = useState(false)
   const source = safeFavicon(props.favicon) ?? new URL('/favicon.ico', props.url).href
   useEffect(() => setFailed(false), [source])
-  if (failed) return <GlobeIcon />
+  const className = cn('shrink-0', props.className ?? 'size-4')
+  if (failed) return <GlobeIcon className={className} />
   return (
     <img
       src={source}
       alt=''
-      className='size-4 shrink-0'
+      className={cn(className, 'object-contain')}
       onError={() => setFailed(true)}
     />
   )
@@ -125,22 +127,22 @@ function NewTabFavorites(props: { previewId: string }) {
   }, [])
   return (
     <div className='flex min-h-0 min-w-0 flex-1 flex-col items-center overflow-auto p-8'>
-      <div className='flex w-full max-w-2xl flex-col gap-4'>
+      <div className='flex w-full max-w-4xl flex-col gap-4'>
         <h2 className='text-sm font-medium text-muted-foreground'>Favorites</h2>
         {visibleFavorites.length === 0 ? (
           <p className='text-sm text-muted-foreground'>
             Add a website to favorites to see it here.
           </p>
-        ) : (
-          <ul className='grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-2'>
-            {visibleFavorites.map((entry) => (
-              <li
-                key={entry.url}
-                className='flex min-w-0 items-center gap-1 rounded-lg border border-border bg-card p-1'
-              >
-                <Button
-                  variant='ghost'
-                  className='h-auto min-w-0 flex-1 justify-start gap-2 rounded-md px-2 py-2'
+        ) : null}
+        <ul className='grid grid-cols-[repeat(auto-fill,minmax(0,11rem))] justify-center gap-x-5 gap-y-6'>
+          {visibleFavorites.map((entry) => (
+            <li
+              key={entry.url}
+              className='group relative flex min-w-0 flex-col items-center'
+            >
+              <div className='relative w-full'>
+                <button
+                  type='button'
                   title={`${entry.title} — ${entry.url}`}
                   onClick={() => {
                     setError('')
@@ -152,14 +154,20 @@ function NewTabFavorites(props: { previewId: string }) {
                         ),
                       )
                   }}
+                  className='flex aspect-square w-full items-center justify-center rounded-2xl border border-border bg-card p-5 transition-colors hover:border-foreground/20 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none'
                 >
-                  <FavoriteFavicon url={entry.url} favicon={entry.favicon} />
-                  <span className='truncate'>{entry.title}</span>
-                </Button>
+                  <FavoriteFavicon
+                    url={entry.url}
+                    favicon={entry.favicon}
+                    className='size-20'
+                  />
+                  <span className='sr-only'>Open {entry.title}</span>
+                </button>
                 {entry.url === mainFavorite?.url ? null : (
                   <Button
                     variant='ghost'
                     size='icon-xs'
+                    className='absolute top-1.5 right-1.5 bg-background/80 opacity-100 backdrop-blur transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100'
                     aria-label={`Remove ${entry.title} from favorites`}
                     title='Remove from favorites'
                     onClick={() => {
@@ -175,10 +183,27 @@ function NewTabFavorites(props: { previewId: string }) {
                     <XIcon />
                   </Button>
                 )}
-              </li>
-            ))}
-          </ul>
-        )}
+              </div>
+              <span className='mt-2 w-full truncate px-1 text-center text-xs text-muted-foreground'>
+                {entry.title}
+              </span>
+            </li>
+          ))}
+          <li className='flex min-w-0 flex-col items-center'>
+            <button
+              type='button'
+              aria-label='Add website'
+              title='Add website'
+              onClick={() => window.dispatchEvent(new Event('workspace-add-website'))}
+              className='flex aspect-square w-full items-center justify-center rounded-2xl border border-dashed border-border text-muted-foreground transition-colors hover:border-foreground/25 hover:bg-muted/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none'
+            >
+              <PlusIcon aria-hidden='true' className='size-6' />
+            </button>
+            <span className='mt-2 w-full truncate text-center text-xs text-muted-foreground'>
+              Add website
+            </span>
+          </li>
+        </ul>
         {error ? (
           <p role='alert' className='text-sm text-destructive'>
             {error}
