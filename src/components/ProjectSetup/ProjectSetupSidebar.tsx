@@ -35,6 +35,11 @@ export function ProjectSetupSidebar() {
     setRestarting(true)
     setError('')
     try {
+      // A supervisor left over from an older build keeps stale settings and
+      // runtime errors alive. Recycle it first so the fresh chat starts clean.
+      await apiPost({ path: '/api/agent-runtime/restart', body: {} })
+      setup.refresh()
+      provider.refresh()
       if (conversationId)
         await apiPost({
           path: `/api/agent-conversations/${encodeURIComponent(conversationId)}/title`,
@@ -134,8 +139,9 @@ export function ProjectSetupSidebar() {
           <AlertDialogHeader>
             <AlertDialogTitle>Restart setup assistant?</AlertDialogTitle>
             <AlertDialogDescription>
-              This starts a fresh setup conversation. The current thread stays in Agents
-              as “Project setup (previous)”, including any unfinished work.
+              This restarts the agent runtime and starts a fresh setup conversation, which
+              clears stale runtime errors. The current thread stays in Agents as “Project
+              setup (previous)”, including any unfinished work.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

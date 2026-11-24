@@ -35,6 +35,7 @@ import { createReviewServer } from './reviewPages/reviewServer/reviewServer'
 import {
   createConversationRuntimeSupervisor,
   createRuntimeSupervisor,
+  restartRuntimeSupervisor,
 } from './agents/runtimeRecovery/supervisor'
 import { createReadStream, watch, type FSWatcher } from 'node:fs'
 import { readdir, readFile, realpath, stat } from 'node:fs/promises'
@@ -991,6 +992,11 @@ export function agentCenterApiPlugin(props: {
             status: 200,
             body: await listAgentModelSettings({ root: props.root }),
           })
+          return
+        }
+        if (url.pathname === '/api/agent-runtime/restart' && request.method === 'POST') {
+          await restartRuntimeSupervisor({ root: props.root })
+          sendJson({ response, status: 200, body: { restarted: true } })
           return
         }
         if (url.pathname === '/api/codex-accounts' && request.method === 'GET') {

@@ -71,7 +71,10 @@ type Journal = {
   updatedAt: string
   events: { type: string; at: string }[]
 }
-type Request = { method: Method | 'ping'; args?: Record<string, unknown> }
+type Request = {
+  method: Method | 'ping' | 'restart'
+  args?: Record<string, unknown>
+}
 const delay = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms))
 const digest = (value: string): string =>
@@ -207,7 +210,7 @@ const transition = (journal: Journal, status: Journal['status']): Journal => {
 
 function request(props: {
   root: string
-  method: Method | 'ping'
+  method: Method | 'ping' | 'restart'
   args?: unknown
   timeout?: number
 }): Promise<any> {
@@ -417,6 +420,46 @@ export function createRuntimeSupervisor(props: {
   })
 }
 
+/**
+ * Recycle the detached runtime supervisor so it loads the code that is running
+ * now instead of whatever build happened to start it. Refuses while an agent is
+ * still working; the caller can retry once it finishes.
+ */
+export async function restartRuntimeSupervisor(props: {
+  root: string
+  command?: string
+  dshCommand?: string
+}): Promise<void> {
+  if (await ping({ root: props.root })) {
+    try {
+      await request({ root: props.root, method: 'restart', timeout: 15_000 })
+    } catch (error) {
+      // A supervisor started before this build does not know the restart
+      // operation. Stopping its owner process lets the next start load this
+      // build; the refresh action is only offered while the setup chat is idle.
+      const stale =
+        error instanceof Error &&
+        (error.message === 'Unknown agent runtime operation.' ||
+          error.message.includes('out of date'))
+      if (!stale) throw error
+      const owner = await readFile(ownerFor(props.root), 'utf8')
+        .then((data) => JSON.parse(data) as { pid?: unknown })
+        .catch(() => null)
+      if (!owner || !Number.isInteger(owner.pid) || Number(owner.pid) <= 1) throw error
+      try {
+        process.kill(Number(owner.pid), 'SIGTERM')
+      } catch (killError) {
+        if ((killError as NodeJS.ErrnoException).code !== 'ESRCH') throw killError
+      }
+    }
+    for (let attempt = 0; attempt < 100; attempt++) {
+      if (!(await ping({ root: props.root }))) break
+      await delay(50)
+    }
+  }
+  await ensure(props)
+}
+
 export function createConversationRuntimeSupervisor(props: {
   root: string
   command?: string
@@ -613,6 +656,23 @@ async function runSupervisor(props: {
           const message = JSON.parse(line) as Request
           if (message.method === 'ping') {
             socket.end(`${JSON.stringify({ value: props.root })}\n`)
+            return
+          }
+          if (message.method === 'restart') {
+            if (
+              active.size > 0 ||
+              genericActive.size > 0 ||
+              starting.size > 0 ||
+              locks.size > 0
+            )
+              throw new FeatureManagerError({
+                code: ERROR_CODES.conflict,
+                message:
+                  'An agent is still running. Wait for it to finish before restarting the runtime.',
+              })
+            socket.end(`${JSON.stringify({ value: { restarted: true } })}\n`, () => {
+              setTimeout(shutdown, 20)
+            })
             return
           }
           if (!methods.includes(message.method))
