@@ -1121,12 +1121,7 @@ export function AgentSidebar(props: {
     setStartingSetup(true)
     setActionError(null)
     try {
-      const result = await startProjectSetupChat({
-        ...(props.workspace?.projectName
-          ? { projectName: props.workspace.projectName }
-          : {}),
-        issues: setup.issues,
-      })
+      const result = await startProjectSetupChat({ issues: setup.issues })
       openConversation(result.conversationId)
       void load()
     } catch (failure) {

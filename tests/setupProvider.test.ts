@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { readSetupProvider } from '../src/lib/projectSetup/projectSetup'
+import {
+  projectSetupMessages,
+  readSetupProvider,
+} from '../src/lib/projectSetup/projectSetup'
 import type {
   AgentModelSettingsView,
   AgentModelSummary,
@@ -59,4 +62,25 @@ test('requires a provider when the default model is missing or not ready', () =>
     }).ready,
     false,
   )
+})
+
+test('turns each missing setup item into one assistant message', () => {
+  const result = projectSetupMessages({
+    issues: [
+      {
+        id: 'config',
+        title: 'No agent-center.config.ts',
+        detail: 'Add a project config so Agent Center knows the preview settings.',
+      },
+      {
+        id: 'features',
+        title: 'No features directory',
+        detail: 'Create the features directory to start planning features.',
+      },
+    ],
+  })
+  assert.deepEqual(result.messages, [
+    '**No agent-center.config.ts**\n\nAdd a project config so Agent Center knows the preview settings.',
+    '**No features directory**\n\nCreate the features directory to start planning features.',
+  ])
 })

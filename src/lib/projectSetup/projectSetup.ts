@@ -1,4 +1,4 @@
-import { readAgentDraft, writeAgentDraft } from '../agentDrafts'
+import { clearAgentDraft, readAgentDraft } from '../agentDrafts'
 import { apiGet, apiPost } from '../../utils/api'
 import type { ProjectConfigView } from '../../schemas/projectConfig.schema'
 import type {
@@ -12,21 +12,34 @@ export type ProjectSetupIssue = {
   detail: string
 }
 
-export function projectSetupPrompt(props: {
-  projectName?: string
-  issues: ProjectSetupIssue[]
-}): string {
-  const project = props.projectName ? `"${props.projectName}"` : 'this project'
-  return `Help me set up ${project} for Agent Center. A setup check found these issues:
+/** One assistant message per missing setup item. */
+export function projectSetupMessages(props: { issues: ProjectSetupIssue[] }): {
+  messages: string[]
+} {
+  return {
+    messages: props.issues.map((issue) => `**${issue.title}**\n\n${issue.detail}`),
+  }
+}
 
-${props.issues.map((issue) => `- ${issue.title}: ${issue.detail}`).join('\n')}
+async function seedSetupMessages(props: {
+  conversationId: string
+  messages: string[]
+}): Promise<void> {
+  if (props.messages.length === 0) return
+  await apiPost({
+    path: `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/setup-messages`,
+    body: { messages: props.messages },
+  }).catch(() => undefined)
+}
 
-Inspect the project, explain what you find, and walk me through fixing each issue. Make the changes directly when it is safe, and verify the setup when you are done.`
+/** The old setup flow left its issue list in the composer; do not keep both. */
+function clearLegacySetupDraft(props: { conversationId: string }): void {
+  if (readAgentDraft('conversation', props.conversationId).startsWith('Help me set up '))
+    clearAgentDraft('conversation', props.conversationId)
 }
 
 /** Finds the existing setup conversation or starts a new Task agent for it. */
 export async function startProjectSetupChat(props: {
-  projectName?: string
   issues: ProjectSetupIssue[]
 }): Promise<{ conversationId: string }> {
   const settings = await apiGet<AgentModelSettingsView>({
@@ -38,10 +51,7 @@ export async function startProjectSetupChat(props: {
       'Add an AI provider in project settings before starting the setup agent.',
     )
   }
-  const prompt = projectSetupPrompt({
-    ...(props.projectName ? { projectName: props.projectName } : {}),
-    issues: props.issues,
-  })
+  const messages = projectSetupMessages({ issues: props.issues }).messages
   const existing = await apiGet<{
     conversations: {
       id: string
@@ -58,28 +68,22 @@ export async function startProjectSetupChat(props: {
       path: `/api/agent-conversations/${encodeURIComponent(found.id)}/model`,
       body: { modelId: settings.defaultModelId, effort: settings.defaultEffort },
     }).catch(() => undefined)
-    if (
-      Array.isArray(found.messages) &&
-      found.messages.length === 0 &&
-      !readAgentDraft('conversation', found.id).trim()
-    )
-      writeAgentDraft('conversation', found.id, prompt)
+    await seedSetupMessages({ conversationId: found.id, messages })
+    clearLegacySetupDraft({ conversationId: found.id })
     return { conversationId: found.id }
   }
   const created = await apiPost<{ conversation: { id: string } }>({
     path: '/api/agent-conversations',
     body: {
       typeId: 'task',
+      title: 'Project setup',
       modelId: settings.defaultModelId,
       effort: settings.defaultEffort,
     },
   })
   const conversationId = created.conversation.id
-  await apiPost({
-    path: `/api/agent-conversations/${encodeURIComponent(conversationId)}/title`,
-    body: { title: 'Project setup' },
-  }).catch(() => undefined)
-  writeAgentDraft('conversation', conversationId, prompt)
+  await seedSetupMessages({ conversationId, messages })
+  clearLegacySetupDraft({ conversationId })
   return { conversationId }
 }
 

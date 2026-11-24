@@ -781,3 +781,58 @@ test('stop ends an active conversation turn through the API', async () => {
     await fixture.cleanup()
   }
 })
+
+test('records each setup issue as one assistant message', async () => {
+  const fixture = await createTempRepository()
+  try {
+    await withServer({
+      root: fixture.root,
+      run: async (base) => {
+        const created = await postJson(`${base}/api/agent-conversations`, {
+          typeId: 'task',
+          title: 'Project setup',
+        })
+        assert.equal(created.status, 201)
+        const id = created.body.conversation.id as string
+        const messages = [
+          '**No agent-center.config.ts**\n\nAdd a project config so Agent Center knows the preview settings.',
+          '**No features directory**\n\nCreate the features directory to start planning features.',
+        ]
+        const seeded = await postJson(
+          `${base}/api/agent-conversations/${id}/setup-messages`,
+          { messages },
+        )
+        assert.equal(seeded.status, 200)
+        assert.deepEqual(
+          seeded.body.conversation.messages.map(
+            (message: { role: string; text: string }) => ({
+              role: message.role,
+              text: message.text,
+            }),
+          ),
+          messages.map((text) => ({ role: 'agent', text })),
+        )
+        assert.equal(seeded.body.conversation.unread, false)
+
+        const again = await postJson(
+          `${base}/api/agent-conversations/${id}/setup-messages`,
+          { messages },
+        )
+        assert.equal(again.body.conversation.messages.length, messages.length)
+
+        const type = await postJson(`${base}/api/agent-types`, typeBody())
+        const other = await postJson(`${base}/api/agent-conversations`, {
+          typeId: type.body.type.id,
+          title: 'Notes',
+        })
+        const rejected = await postJson(
+          `${base}/api/agent-conversations/${other.body.conversation.id}/setup-messages`,
+          { messages: ['Hello'] },
+        )
+        assert.equal(rejected.status, 400)
+      },
+    })
+  } finally {
+    await fixture.cleanup()
+  }
+})

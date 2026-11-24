@@ -7,10 +7,11 @@ export const knownModelEfforts: Record<string, string[]> = {
 export const defaultAgentModelSettings: AgentModelSettings = {
   schemaVersion: 1,
   codexAccountId: null,
-  defaultModelId: 'gpt-6.1-terra',
-  defaultEffort: 'medium',
-  commitMessageModelId: 'gpt-6.1-terra',
-  commitMessageEffort: 'low',
+  configuredProviders: ['DeepSeek'],
+  defaultModelId: 'deepseek-flash',
+  defaultEffort: 'high',
+  commitMessageModelId: 'deepseek-flash',
+  commitMessageEffort: 'high',
   providerDefaults: { OpenAI: 'gpt-6.1-terra', DeepSeek: 'deepseek-flash' },
   typeDefaults: {},
   models: [

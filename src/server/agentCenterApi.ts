@@ -167,11 +167,13 @@ import {
   syncMergeReviews,
 } from '../core/agents/mergeReview/mergeReview'
 import {
+  appendAgentConversationMessages,
   createAgentConversation,
   getAgentConversation,
   groupAgentConversationsByType,
   listAgentConversations,
   updateAgentConversation,
+  updateAgentConversationInbox,
 } from '../core/agents/agentConversations/agentConversations'
 import {
   createAgentType,
@@ -1885,6 +1887,56 @@ export function agentCenterApiPlugin(props: {
               message: parsed.data.message,
               attachments: parsed.data.attachments,
             }),
+          })
+          return
+        }
+        const agentConversationSetupMessages = url.pathname.match(
+          /^\/api\/agent-conversations\/([A-Za-z0-9-]+)\/setup-messages$/,
+        )
+        if (agentConversationSetupMessages && request.method === 'POST') {
+          const parsed = z
+            .object({
+              messages: z.array(z.string().trim().min(1).max(4_000)).min(1).max(20),
+            })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Provide the setup messages to record.',
+            })
+          const conversation = await getAgentConversation({
+            root: props.root,
+            id: agentConversationSetupMessages[1],
+          })
+          if (conversation.typeId !== 'task' || conversation.title !== 'Project setup')
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Setup messages belong to the Project setup conversation.',
+            })
+          const existing = new Set(conversation.messages.map((message) => message.text))
+          const added = parsed.data.messages.filter((message) => !existing.has(message))
+          if (added.length > 0) {
+            await appendAgentConversationMessages({
+              root: props.root,
+              id: conversation.id,
+              messages: added.map((message) => ({ role: 'agent', text: message })),
+            })
+            await updateAgentConversationInbox({
+              root: props.root,
+              id: conversation.id,
+              action: 'read',
+            })
+          }
+          sendJson({
+            response,
+            status: 200,
+            body: {
+              conversation: await getAgentConversation({
+                root: props.root,
+                id: conversation.id,
+              }),
+            },
           })
           return
         }
