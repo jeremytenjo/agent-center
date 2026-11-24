@@ -65,7 +65,7 @@ export function ProjectSetupBanner() {
           </Button>
         ) : (
           <Button asChild size='sm' variant='outline' className='shrink-0'>
-            <a href='#/agent-center/settings/ai-providers'>Add AI provider</a>
+            <a href='#/agent-center/settings/general'>Add AI provider</a>
           </Button>
         )}
       </div>

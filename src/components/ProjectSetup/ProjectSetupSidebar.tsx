@@ -6,8 +6,6 @@ import {
   type AgentConversationPaneHandle,
 } from '../AgentConversationPane/AgentConversationPane'
 import { SetupProgress } from './SetupProgress/SetupProgress'
-import { SetupProviderDialog } from './SetupProviderDialog/SetupProviderDialog'
-import type { SetupProviderChoice } from './SetupProviderConnect/SetupProviderConnect'
 import { Button } from '../ui/button'
 import {
   AlertDialog,
@@ -23,7 +21,6 @@ import { useProjectSetup } from '../../hooks/useProjectSetup/useProjectSetup'
 import { useSetupProvider } from '../../hooks/useSetupProvider/useSetupProvider'
 import { useSetupAssistantVisibility } from '../../hooks/useSetupAssistantVisibility/useSetupAssistantVisibility'
 import {
-  appendSetupMessages,
   recordSetupCompletion,
   startProjectSetupChat,
 } from '../../lib/projectSetup/projectSetup'
@@ -45,8 +42,6 @@ export function ProjectSetupSidebar() {
   const [canSend, setCanSend] = useState(false)
   const completionRecorded = useRef<string | null>(null)
   const completionPending = useRef<string | null>(null)
-  const [providerChoice, setProviderChoice] = useState<SetupProviderChoice | null>(null)
-  const expectProviderConfirmation = useRef(false)
 
   const restart = async (): Promise<void> => {
     if (restarting) return
@@ -118,29 +113,6 @@ export function ProjectSetupSidebar() {
   ])
 
   useEffect(() => {
-    if (!conversationId || !provider.ready || !expectProviderConfirmation.current) return
-    expectProviderConfirmation.current = false
-    void (async () => {
-      if (provider.modelId)
-        await apiPost({
-          path: `/api/agent-conversations/${encodeURIComponent(conversationId)}/model`,
-          body: {
-            modelId: provider.modelId,
-            ...(provider.effort ? { effort: provider.effort } : {}),
-          },
-        }).catch(() => undefined)
-      await appendSetupMessages({
-        conversationId,
-        messages: [
-          {
-            text: 'Provider connected. Agent Center will use it for the setup assistant and every agent conversation.',
-          },
-        ],
-      })
-    })()
-  }, [conversationId, provider.effort, provider.modelId, provider.ready])
-
-  useEffect(() => {
     if (
       !conversationId ||
       !visibility.visible ||
@@ -194,7 +166,7 @@ export function ProjectSetupSidebar() {
           </Button>
           <Button asChild variant='ghost' size='icon-sm'>
             <a
-              href='#/agent-center/settings/defaults'
+              href='#/agent-center/settings/general'
               aria-label='Project settings'
               title='Project settings'
             >
@@ -251,17 +223,6 @@ export function ProjectSetupSidebar() {
             conversationId={conversationId}
             autoFocus={false}
             onSettled={setup.refresh}
-            onCta={(cta) => {
-              if (
-                cta.action === 'setup-provider:openai' ||
-                cta.action === 'setup-provider:deepseek'
-              ) {
-                expectProviderConfirmation.current = true
-                setProviderChoice(
-                  cta.action === 'setup-provider:openai' ? 'openai' : 'deepseek',
-                )
-              }
-            }}
           />
         </div>
       ) : (
@@ -269,17 +230,6 @@ export function ProjectSetupSidebar() {
           Starting the setup conversation…
         </p>
       )}
-      <SetupProviderDialog
-        provider={providerChoice}
-        onOpenChange={(open) => {
-          if (!open) setProviderChoice(null)
-        }}
-        onChanged={() => {
-          provider.refresh()
-          setup.refresh()
-        }}
-        onConnected={() => setProviderChoice(null)}
-      />
       <AlertDialog open={restartOpen} onOpenChange={setRestartOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

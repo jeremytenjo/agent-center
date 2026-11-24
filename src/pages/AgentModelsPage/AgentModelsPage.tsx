@@ -603,6 +603,13 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
     }
   }, [loadAvailable])
 
+  // The General page renders providers and defaults together; keep both in sync.
+  useEffect(() => {
+    const refresh = (): void => void load()
+    window.addEventListener('agent-models-changed', refresh)
+    return () => window.removeEventListener('agent-models-changed', refresh)
+  }, [load])
+
   useEffect(() => {
     if (!settings || Object.keys(availableModels).length === 0) return
     const updates = settings.models.flatMap((model) => {

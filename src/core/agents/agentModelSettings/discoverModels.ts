@@ -233,7 +233,10 @@ export async function discoverProviderModels(
       props.command?.trim() ||
       (saved?.runtime === 'codex' ? saved.command : null) ||
       resolveCodexCommand()
-    const account = await resolveCodexAccount({ accountId: settings.codexAccountId })
+    const account = await resolveCodexAccount({
+      root: props.root,
+      accountId: settings.codexAccountId,
+    })
     const result = await readCodexData({
       command,
       cwd: props.root,

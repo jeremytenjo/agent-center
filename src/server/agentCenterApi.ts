@@ -195,6 +195,7 @@ import {
   listAgentConversations,
   updateAgentConversation,
   updateAgentConversationInbox,
+  updateAgentConversationMessageCtas,
 } from '../core/agents/agentConversations/agentConversations'
 import {
   createAgentType,
@@ -1026,7 +1027,8 @@ export function agentCenterApiPlugin(props: {
         }
         if (url.pathname === '/api/codex-accounts' && request.method === 'GET') {
           const { settings } = await readAgentModelSettings({ root: props.root })
-          const { accounts } = await listCodexAccounts()
+          const { accounts } = await listCodexAccounts({ root: props.root })
+          const projectAccount = accounts.find((account) => account.owned)
           const statuses = await Promise.all(
             accounts.map(async (account) => ({
               id: account.id,
@@ -1038,7 +1040,11 @@ export function agentCenterApiPlugin(props: {
             status: 200,
             body: {
               accounts,
-              selectedId: settings.codexAccountId ?? 'machine',
+              selectedId:
+                settings.codexAccountId &&
+                accounts.some((account) => account.id === settings.codexAccountId)
+                  ? settings.codexAccountId
+                  : (projectAccount ?? accounts[0]!).id,
               statuses,
             },
           })
@@ -1057,7 +1063,10 @@ export function agentCenterApiPlugin(props: {
           sendJson({
             response,
             status: 201,
-            body: await createCodexAccount({ name: parsed.data.name }),
+            body: await createCodexAccount({
+              root: props.root,
+              name: parsed.data.name,
+            }),
           })
           return
         }
@@ -1958,12 +1967,33 @@ export function agentCenterApiPlugin(props: {
               code: ERROR_CODES.invalidArguments,
               message: 'Setup messages belong to the Project setup conversation.',
             })
-          const existing = new Set(conversation.messages.map((message) => message.text))
-          const added = parsed.data.messages
-            .map((message) =>
-              typeof message === 'string' ? { text: message } : message,
+          const existingByText = new Map(
+            conversation.messages.map((message) => [message.text, message]),
+          )
+          const added: {
+            text: string
+            ctas?: z.infer<typeof agentConversationCtaSchema>[]
+          }[] = []
+          for (const message of parsed.data.messages) {
+            const incoming = typeof message === 'string' ? { text: message } : message
+            const existing = existingByText.get(incoming.text)
+            if (!existing) {
+              added.push(incoming)
+              continue
+            }
+            // Older conversations already contain the text; keep its message
+            // but add the actions the newer setup flow gives it.
+            if (
+              incoming.ctas?.length &&
+              JSON.stringify(existing.ctas ?? []) !== JSON.stringify(incoming.ctas)
             )
-            .filter((message) => !existing.has(message.text))
+              await updateAgentConversationMessageCtas({
+                root: props.root,
+                id: conversation.id,
+                messageId: existing.id,
+                ctas: incoming.ctas,
+              })
+          }
           if (added.length > 0) {
             await appendAgentConversationMessages({
               root: props.root,

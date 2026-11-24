@@ -24,12 +24,27 @@ import {
 } from '../ui/select'
 import { apiGet, apiPost } from '../../utils/api'
 
-type CodexAccount = { id: string; name: string; home: string; machine: boolean }
+type CodexAccount = {
+  id: string
+  name: string
+  home: string
+  projectPath: string | null
+  projectName: string | null
+  owned: boolean
+}
 type CodexAccountStatus = { id: string; signedIn: boolean; detail: string }
 type AccountsResponse = {
   accounts: CodexAccount[]
   selectedId: string
   statuses: CodexAccountStatus[]
+}
+
+/** The project's own account reads as its name; shared ones name their project. */
+const accountLabel = (account: CodexAccount): string => {
+  if (account.owned) return account.name
+  return account.projectName && account.projectName !== account.name
+    ? `${account.projectName} · ${account.name}`
+    : account.name
 }
 
 export function CodexAccountsCard(props: {
@@ -113,7 +128,8 @@ export function CodexAccountsCard(props: {
         <div className='min-w-0'>
           <p className='text-sm font-medium'>Codex accounts</p>
           <p className='text-xs text-pretty text-muted-foreground'>
-            Each account keeps its own Codex sign-in. Projects can share the same account.
+            Each project gets its own Codex sign-in. Select another project's account to
+            share it with this project.
           </p>
         </div>
         <Button
@@ -138,7 +154,7 @@ export function CodexAccountsCard(props: {
           <SelectContent>
             {data.accounts.map((account) => (
               <SelectItem key={account.id} value={account.id}>
-                {account.name}
+                {accountLabel(account)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -164,7 +180,7 @@ export function CodexAccountsCard(props: {
       {status && !status.signedIn && selected ? (
         <div className='flex flex-col gap-1.5 rounded-lg border border-border bg-muted/30 p-2.5'>
           <p className='text-xs text-muted-foreground'>
-            Run this once for the account. Every project using it shares the sign-in.
+            Run this once for the account. Projects that select it share the sign-in.
           </p>
           <div className='flex min-w-0 items-center gap-2'>
             <code className='min-w-0 flex-1 truncate font-mono text-[11px]'>
@@ -196,7 +212,8 @@ export function CodexAccountsCard(props: {
         <DialogHeader>
           <DialogTitle>New Codex account</DialogTitle>
           <DialogDescription>
-            Creates an isolated Codex home. Sign in once, then share it with any project.
+            Creates an isolated Codex home for this project. Other projects can use it
+            only when you select it there.
           </DialogDescription>
         </DialogHeader>
         <Field>

@@ -75,7 +75,7 @@ export function App() {
     'project-home': goHome,
     'open-settings': () => {
       setPreviewOpen(false)
-      navigate({ to: '#/agent-center/settings/defaults' })
+      navigate({ to: '#/agent-center/settings/general' })
     },
     refresh,
   })
@@ -93,7 +93,7 @@ export function App() {
       <ProjectHomePage
         onProjects={() => navigate({ to: '#/projects' })}
         onWorkspace={() => navigate({ to: '#/workspace' })}
-        onSettings={() => navigate({ to: '#/agent-center/settings/defaults' })}
+        onSettings={() => navigate({ to: '#/agent-center/settings/general' })}
         onFeature={openCreatedFeature}
         refreshKey={refreshKey}
         onOpenFeature={(featureId, status) =>
@@ -167,7 +167,7 @@ export function App() {
       onAgents={() => setAgentsOpen((open) => !open)}
       onAgentSettings={() => {
         setPreviewOpen(false)
-        navigate({ to: '#/agent-center/settings/defaults' })
+        navigate({ to: '#/agent-center/settings/general' })
       }}
       onRefresh={refresh}
       headerStart={

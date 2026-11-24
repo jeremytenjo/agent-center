@@ -62,7 +62,7 @@ test('links provider usage to the AI provider settings page', () => {
       createElement(ProviderUsageStatus),
     ),
   )
-  assert.match(html, /href="#\/agent-center\/settings\/ai-providers"/)
+  assert.match(html, /href="#\/agent-center\/settings\/general"/)
   assert.match(html, /1.97 USD left/)
   assert.match(html, /Open AI provider settings/)
   assert.match(html, /app-region:no-drag/)
@@ -85,6 +85,6 @@ test('links to provider configuration when the project has no ready provider', (
     ),
   )
   assert.match(html, /Configure AI providers/)
-  assert.match(html, /href="#\/agent-center\/settings\/ai-providers"/)
+  assert.match(html, /href="#\/agent-center\/settings\/general"/)
   assert.doesNotMatch(html, /1.97 USD left/)
 })

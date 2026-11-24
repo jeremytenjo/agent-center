@@ -356,6 +356,26 @@ export async function appendAgentConversationMessages(props: {
   return conversation
 }
 
+export async function updateAgentConversationMessageCtas(props: {
+  root: string
+  id: string
+  messageId: string
+  ctas: NonNullable<AgentConversationMessage['ctas']>
+}): Promise<AgentConversation> {
+  const existing = await readConversation({ root: props.root, id: props.id })
+  if (!existing.messages.some((message) => message.id === props.messageId))
+    return existing
+  const conversation = agentConversationSchema.parse({
+    ...existing,
+    messages: existing.messages.map((message) =>
+      message.id === props.messageId ? { ...message, ctas: props.ctas } : message,
+    ),
+    updatedAt: new Date().toISOString(),
+  })
+  await writeConversationFile({ root: props.root, conversation })
+  return conversation
+}
+
 export async function updateAgentConversationRuntime(props: {
   root: string
   id: string

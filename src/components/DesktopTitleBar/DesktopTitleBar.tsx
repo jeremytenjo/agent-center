@@ -128,7 +128,7 @@ export function DesktopTitleBar() {
         return
       }
       if (action === 'project-settings')
-        window.location.hash = withAgentCenterParams('#/agent-center/settings/defaults')
+        window.location.hash = withAgentCenterParams('#/agent-center/settings/general')
     })
   }, [])
   const { data, error: loadError } = useWorkspaces()

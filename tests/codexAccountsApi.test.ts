@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import test from 'node:test'
 import { createServer } from 'vite'
 
@@ -27,11 +27,13 @@ test('lists, creates, and selects Codex accounts through the API', async () => {
     const base = `http://127.0.0.1:${address.port}`
 
     const initial = (await (await fetch(`${base}/api/codex-accounts`)).json()) as {
-      accounts: { id: string }[]
+      accounts: { id: string; name: string; owned: boolean }[]
       selectedId: string
     }
-    assert.equal(initial.accounts[0]?.id, 'machine')
-    assert.equal(initial.selectedId, 'machine')
+    assert.equal(initial.accounts[0]?.owned, true)
+    assert.equal(initial.accounts[0]?.name, basename(fixture.root))
+    assert.notEqual(initial.accounts[0]?.id, 'machine')
+    assert.equal(initial.selectedId, initial.accounts[0]?.id)
 
     const createdResponse = await fetch(`${base}/api/codex-accounts`, {
       method: 'POST',
@@ -40,9 +42,10 @@ test('lists, creates, and selects Codex accounts through the API', async () => {
     })
     assert.equal(createdResponse.status, 201)
     const created = (await createdResponse.json()) as {
-      account: { id: string; name: string; home: string }
+      account: { id: string; name: string; home: string; owned: boolean }
     }
     assert.equal(created.account.name, 'Shared work')
+    assert.equal(created.account.owned, true)
 
     const selectedResponse = await fetch(`${base}/api/codex-accounts/select`, {
       method: 'POST',

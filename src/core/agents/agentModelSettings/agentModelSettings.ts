@@ -398,6 +398,7 @@ export async function readAgentModelSettings(props: {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       const account = await resolveCodexAccount({
+        root: props.root,
         accountId: defaultAgentModelSettings.codexAccountId,
       })
       return {
@@ -426,7 +427,10 @@ export async function readAgentModelSettings(props: {
     throw new Error(
       `Agent model settings are invalid: ${result.error.issues.map((issue) => issue.message).join('; ')}`,
     )
-  const account = await resolveCodexAccount({ accountId: result.data.codexAccountId })
+  const account = await resolveCodexAccount({
+    root: props.root,
+    accountId: result.data.codexAccountId,
+  })
   return {
     settings: {
       ...result.data,
@@ -989,7 +993,7 @@ export async function setCodexAccountId(props: {
 }): Promise<AgentModelSettingsView> {
   const { settings } = await readAgentModelSettings({ root: props.root })
   if (props.accountId) {
-    const { accounts } = await listCodexAccounts()
+    const { accounts } = await listCodexAccounts({ root: props.root })
     if (!accounts.some((account) => account.id === props.accountId))
       throw new Error('Choose an existing Codex account.')
   }

@@ -14,7 +14,7 @@ export const isEmbedded = (): boolean => Boolean(embedBase)
  */
 export function agentCenterSettingsLink(): { href: string; target?: '_blank' } {
   if (isEmbedded()) return { href: `${embedBase}#/agent-center`, target: '_blank' }
-  return { href: '#/agent-center/settings/ai-providers' }
+  return { href: '#/agent-center/settings/general' }
 }
 
 /** Absolute link into the standalone app, for pages the embed cannot show. */

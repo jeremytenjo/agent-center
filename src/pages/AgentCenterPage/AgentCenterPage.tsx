@@ -2143,7 +2143,7 @@ export function AgentSidebar(props: {
                     Add an AI provider to chat with the setup agent.
                   </p>
                   <Button asChild variant='outline' size='sm' className='w-full'>
-                    <a href='#/agent-center/settings/ai-providers'>Add AI provider</a>
+                    <a href='#/agent-center/settings/general'>Add AI provider</a>
                   </Button>
                 </div>
               )}
@@ -3071,11 +3071,11 @@ export function AgentCenterPage(props: {
     if (command === 'settings') {
       if (isEmbedded())
         window.open(
-          standaloneAppUrl('#/agent-center/settings/defaults'),
+          standaloneAppUrl('#/agent-center/settings/general'),
           '_blank',
           'noopener',
         )
-      else window.location.hash = '#/agent-center/settings/defaults'
+      else window.location.hash = '#/agent-center/settings/general'
       return
     }
     if (command === 'feature') {
@@ -3484,7 +3484,7 @@ export function AgentCenterPage(props: {
               No models are enabled.{' '}
               <a
                 className='underline underline-offset-2'
-                href='#/agent-center/settings/ai-providers'
+                href='#/agent-center/settings/general'
               >
                 Open provider settings
               </a>
@@ -3680,7 +3680,7 @@ export function AgentCenterPage(props: {
             </p>
           </div>
           <Button asChild variant='outline' size='sm'>
-            <a href='#/agent-center/settings/ai-providers'>Provider settings</a>
+            <a href='#/agent-center/settings/general'>Provider settings</a>
           </Button>
         </header>
       ) : null}

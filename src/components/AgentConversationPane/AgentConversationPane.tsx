@@ -34,7 +34,6 @@ import type { AgentModelSettingsView } from '../../schemas/agentModel.schema'
 import type {
   AgentConversation,
   AgentConversationCta,
-  AgentConversationMessage,
 } from '../../schemas/agentType.schema'
 import { apiGet, apiPost } from '../../utils/api'
 import {
@@ -52,6 +51,7 @@ import {
 import { apiUrl } from '../../utils/api'
 import { isEmbedded, standaloneAppUrl } from '../../lib/agentFeatureUrl'
 import { composerFocusEvent } from '../../lib/composerFocus/composerFocus'
+import { useSetupProviderCta } from '../../hooks/useSetupProviderCta/useSetupProviderCta'
 
 export type AgentConversationPaneProps = {
   conversationId: string
@@ -129,7 +129,16 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     '/api/agent-models',
     (path: string) => apiGet<AgentModelSettingsView>({ path }),
   )
+  const sourceControlStatus = useSWR<{ changedFiles?: number }>(
+    '/api/source-control/status',
+    (path: string) => apiGet<{ changedFiles?: number }>({ path }),
+    { shouldRetryOnError: false },
+  )
   const conversation = inspection.data?.conversation
+  const setupCta = useSetupProviderCta({
+    conversationId: props.conversationId,
+    isSetupConversation: conversation?.title === 'Project setup',
+  })
   const busy = Boolean(inspection.data?.busy)
   const onSettled = useRef(props.onSettled)
   onSettled.current = props.onSettled
@@ -148,6 +157,8 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   const [effort, setEffort] = useState('')
   const [sending, setSending] = useState(false)
   const sendingRef = useRef(false)
+  const [pendingSince, setPendingSince] = useState<string | null>(null)
+  const pendingTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [stopping, setStopping] = useState(false)
   const [questionBusy, setQuestionBusy] = useState(false)
   const [questionError, setQuestionError] = useState<string | null>(null)
@@ -251,13 +262,43 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   useEffect(() => {
     const element = messagesRef.current
     if (element) element.scrollTop = element.scrollHeight
-  }, [messageCount, optimistic.messages.length, busy])
+  }, [messageCount, optimistic.messages.length, busy, pendingSince])
+
+  // The server reports `busy` only after the run starts. Show the work state as
+  // soon as the user sends so the gap never looks like a dropped message.
+  const beginPending = (): void => {
+    setPendingSince(new Date().toISOString())
+    if (pendingTimer.current) clearTimeout(pendingTimer.current)
+    pendingTimer.current = setTimeout(() => setPendingSince(null), 30_000)
+  }
+  const clearPending = (): void => {
+    if (pendingTimer.current) clearTimeout(pendingTimer.current)
+    pendingTimer.current = null
+    setPendingSince(null)
+  }
+  useEffect(() => {
+    if (!busy) return
+    clearPending()
+  }, [busy])
+  useEffect(() => {
+    if (!pendingSince) return
+    const last = conversation?.messages.at(-1)
+    if (!last || last.role === 'user') return
+    if (last.createdAt >= pendingSince) clearPending()
+  }, [conversation?.messages, pendingSince])
+  useEffect(
+    () => () => {
+      if (pendingTimer.current) clearTimeout(pendingTimer.current)
+    },
+    [],
+  )
 
   const send = async (override?: { text: string; files: File[] }): Promise<boolean> => {
     const text = (override?.text ?? draft).trim()
     const files = override?.files ?? attachments
     if ((!text && !files.length) || sendingRef.current || busy) return false
     sendingRef.current = true
+    beginPending()
     const optimisticId = optimistic.append({ text, files })
     if (!override) {
       setDraft('')
@@ -278,6 +319,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
       optimistic.markFailed(optimisticId, messageOf(error))
       setActionError(messageOf(error))
       queuePaused.current = true
+      clearPending()
       return false
     } finally {
       sendingRef.current = false
@@ -382,18 +424,30 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     void send({ text: message.text, files: message.files ?? [] })
   }
 
+  const openProjectSettings = (): void => {
+    if (isEmbedded())
+      window.open(
+        standaloneAppUrl('#/agent-center/settings/general'),
+        '_blank',
+        'noopener',
+      )
+    else window.location.hash = '#/agent-center/settings/general'
+  }
+
+  const handleCta = (cta: AgentConversationCta): void => {
+    if (cta.action === 'settings:general') {
+      openProjectSettings()
+      return
+    }
+    setupCta.onCta(cta)
+  }
+
   const runCommand = (command: ComposerCommand): void => {
     if (command === 'model') modelTriggerRef.current?.click()
     else if (command === 'attach') fileInputRef.current?.click()
     else if (command === 'source-control') setSourceControlOpen(true)
     else if (command === 'settings') {
-      if (isEmbedded())
-        window.open(
-          standaloneAppUrl('#/agent-center/settings/defaults'),
-          '_blank',
-          'noopener',
-        )
-      else window.location.hash = '#/agent-center/settings/defaults'
+      openProjectSettings()
     } else if (command === 'clear') {
       setDraft('')
       clearAgentDraft('conversation', props.conversationId)
@@ -427,6 +481,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
       })
       await apiPost({ path: '/api/source-control/push', body: {} })
       setActionError(null)
+      void sourceControlStatus.mutate()
     } catch (error) {
       setActionError(messageOf(error))
     } finally {
@@ -471,6 +526,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
 
   const stop = async (): Promise<void> => {
     queuePaused.current = true
+    clearPending()
     setStopping(true)
     setActionError(null)
     try {
@@ -624,14 +680,18 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
           onRetryMessage: (text, ids) => void retryMessage(text, ids),
           onRegenerate: regenerate,
           onDeleteMessage: (id) => setHiddenMessageIds((current) => [...current, id]),
-          onCta: props.onCta,
+          onCta: props.onCta ?? handleCta,
         }}
         optimisticMessages={optimistic.messages}
         optimisticActions={{
           onRetry: retryOptimistic,
           onDelete: (id) => optimistic.remove(id),
         }}
-        working={{ active: busy, startedAt: workingSince, progress }}
+        working={{
+          active: busy || pendingSince !== null,
+          startedAt: workingSince ?? pendingSince,
+          progress,
+        }}
         question={
           inspection.data?.question
             ? {
@@ -737,7 +797,9 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
           sourceControl={{
             visible: true,
             busy: sourceControlBusy,
+            changedFiles: sourceControlStatus.data?.changedFiles,
             onOpen: () => setSourceControlOpen(true),
+            onRefresh: () => void sourceControlStatus.mutate(),
             onGeneratePush: () => void generatePush(),
           }}
           fileInputRef={fileInputRef}
@@ -760,6 +822,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
           maxLength={12000}
         />
       </div>
+      {setupCta.dialog}
     </div>
   )
 }

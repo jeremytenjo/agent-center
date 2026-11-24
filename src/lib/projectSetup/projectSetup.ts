@@ -19,6 +19,14 @@ export type SetupMessage = {
   ctas?: AgentConversationCta[]
 }
 
+/** Jump to General project settings from any setup assistant message. */
+export const projectSettingsCta: AgentConversationCta = {
+  id: 'project-settings',
+  label: 'Open General settings',
+  description: 'Project configuration, providers, and defaults',
+  action: 'settings:general',
+}
+
 /**
  * The provider question belongs in the conversation, not in a separate panel.
  * The actions open the provider connection flow for the project.
@@ -75,7 +83,7 @@ export async function recordSetupCompletion(props: {
 }): Promise<void> {
   await apiPost({
     path: `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/setup-messages`,
-    body: { messages: [{ text: setupCompleteMessage }] },
+    body: { messages: [{ text: setupCompleteMessage, ctas: [projectSettingsCta] }] },
   })
 }
 
@@ -115,7 +123,16 @@ export async function startProjectSetupChat(props: {
   const effort = provider.model?.defaultEffort ?? settings.defaultEffort
   const messages: SetupMessage[] = projectSetupMessages({
     issues: props.issues,
-  }).messages.map((text) => ({ text }))
+  }).messages.map((text, index) => {
+    const issue = props.issues[index]
+    const actionable = issue?.id === 'config' || issue?.id === 'dev'
+    return {
+      text,
+      ...(text === setupCompleteMessage || actionable
+        ? { ctas: [projectSettingsCta] }
+        : {}),
+    }
+  })
   if (props.needsProvider) messages.push(providerSetupMessage)
   const existing = props.fresh
     ? { conversations: [] }

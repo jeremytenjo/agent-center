@@ -844,6 +844,53 @@ test('stores CTA actions on manually added setup messages', async () => {
   }
 })
 
+test('adds actions to setup messages recorded before actions existed', async () => {
+  const fixture = await createTempRepository()
+  try {
+    await withServer({
+      root: fixture.root,
+      run: async (base) => {
+        const created = await postJson(`${base}/api/agent-conversations`, {
+          typeId: 'task',
+          title: 'Project setup',
+        })
+        const id = created.body.conversation.id as string
+        const text = 'Provider connected. Agent Center will use it for setup.'
+        await postJson(`${base}/api/agent-conversations/${id}/setup-messages`, {
+          messages: [text],
+        })
+        const updated = await postJson(
+          `${base}/api/agent-conversations/${id}/setup-messages`,
+          {
+            messages: [
+              {
+                text,
+                ctas: [
+                  {
+                    id: 'project-settings',
+                    label: 'Open General settings',
+                    action: 'settings:general',
+                  },
+                ],
+              },
+            ],
+          },
+        )
+        assert.equal(updated.status, 200)
+        assert.equal(updated.body.conversation.messages.length, 1)
+        assert.deepEqual(
+          updated.body.conversation.messages[0].ctas.map(
+            (cta: { action: string }) => cta.action,
+          ),
+          ['settings:general'],
+        )
+      },
+    })
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
 test('records each setup issue as one assistant message', async () => {
   const fixture = await createTempRepository()
   try {
@@ -920,17 +967,44 @@ test('starts the setup chat without a provider and seeds the provider CTAs', asy
               messages: { text: string; ctas?: { action: string }[] }[]
             }
           }
-          const providerMessage = body.conversation.messages.find(
-            (message) => message.ctas?.length,
+          const providerMessage = body.conversation.messages.find((message) =>
+            message.text.startsWith('Which AI provider'),
           )
           assert.ok(providerMessage)
-          assert.match(
-            providerMessage.text,
-            /Which AI provider should this project use\?/,
-          )
           assert.deepEqual(
             providerMessage.ctas?.map((cta) => cta.action),
             ['setup-provider:openai', 'setup-provider:deepseek'],
+          )
+          const completion = body.conversation.messages.find((message) =>
+            message.text.startsWith('Everything is set up'),
+          )
+          assert.deepEqual(
+            completion?.ctas?.map((cta) => cta.action),
+            ['settings:general'],
+          )
+          await startProjectSetupChat({
+            issues: [
+              {
+                id: 'config',
+                title: 'No agent-center.config.ts',
+                detail: 'Add a project config.',
+              },
+            ],
+            needsProvider: true,
+          })
+          const refreshed = (await (
+            await fetch(`${base}/api/agent-conversations/${result.conversationId}`)
+          ).json()) as {
+            conversation: {
+              messages: { text: string; ctas?: { action: string }[] }[]
+            }
+          }
+          const configMessage = refreshed.conversation.messages.find((message) =>
+            message.text.startsWith('**No agent-center.config.ts**'),
+          )
+          assert.deepEqual(
+            configMessage?.ctas?.map((cta) => cta.action),
+            ['settings:general'],
           )
         } finally {
           setApiBase('')

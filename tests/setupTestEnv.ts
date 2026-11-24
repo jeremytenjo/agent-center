@@ -1,0 +1,49 @@
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+// Keep test projects from creating Codex accounts in the user's home.
+const directory = mkdtempSync(join(tmpdir(), 'agent-center-test-runtime-'))
+process.env.AGENT_CENTER_CODEX_ACCOUNTS = join(directory, 'codex-accounts')
+process.on('exit', () => rmSync(directory, { recursive: true, force: true }))
+
+// Tests must not depend on this machine's Codex sign-in. A fake app-server keeps
+// incidental Codex clients signed in and responsive unless a test supplies its own.
+const fakeCodex = join(directory, 'fake-codex')
+writeFileSync(
+  fakeCodex,
+  `#!/usr/bin/env node
+const args = process.argv.slice(2)
+if (args[0] === 'login' && args[1] === 'status') {
+  console.log('Logged in')
+  process.exit(0)
+}
+const readline = require('node:readline')
+let history = { id: 'setup-test-thread', turns: [] }
+readline.createInterface({ input: process.stdin }).on('line', (line) => {
+  let message
+  try {
+    message = JSON.parse(line)
+  } catch {
+    return
+  }
+  if (!message.id) return
+  const reply = (result) => console.log(JSON.stringify({ id: message.id, result }))
+  if (message.method === 'initialize') reply({})
+  else if (message.method === 'account/read') reply({ account: { type: 'test' }, requiresOpenaiAuth: false })
+  else if (message.method === 'thread/start' || message.method === 'thread/resume') reply({ thread: history })
+  else if (message.method === 'thread/read') reply({ thread: history })
+  else if (message.method === 'turn/start') {
+    history.turns.push({ items: [{ id: 'u', type: 'userMessage', content: message.params.input }] })
+    reply({ turn: { id: 'turn-1' } })
+    console.log(JSON.stringify({ method: 'item/agentMessage/delta', params: { delta: 'Working' } }))
+    setTimeout(() => {
+      history.turns[0].items.push({ id: 'a', type: 'agentMessage', text: 'Test reply' })
+      console.log(JSON.stringify({ method: 'turn/completed', params: { turn: { status: 'completed' } } }))
+    }, 30)
+  } else reply({})
+})
+`,
+)
+chmodSync(fakeCodex, 0o755)
+process.env.FM_CODEX_COMMAND ??= fakeCodex

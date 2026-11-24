@@ -271,7 +271,7 @@ export function AgentModelSelect(props: AgentModelSelectProps) {
                   className='min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground'
                 />
                 <a
-                  href={withAgentCenterParams('#/agent-center/settings/ai-providers')}
+                  href={withAgentCenterParams('#/agent-center/settings/general')}
                   onClick={() => setOpen(false)}
                   aria-label='AI provider settings'
                   title='AI provider settings'

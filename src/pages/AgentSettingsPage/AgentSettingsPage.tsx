@@ -10,11 +10,10 @@ import { ProjectLogoSettings } from './ProjectLogoSettings/ProjectLogoSettings'
 import { SetupAssistantSettings } from './SetupAssistantSettings/SetupAssistantSettings'
 import { ProjectSetupBanner } from '../../components/ProjectSetup/ProjectSetupBanner'
 
-export type AgentSettingsTab = 'ai-providers' | 'defaults' | 'shortcuts'
+export type AgentSettingsTab = 'general' | 'shortcuts'
 
 const SETTINGS_TABS: { id: AgentSettingsTab; label: string }[] = [
-  { id: 'defaults', label: 'Defaults' },
-  { id: 'ai-providers', label: 'AI Providers' },
+  { id: 'general', label: 'General' },
   { id: 'shortcuts', label: 'Keyboard Shortcuts' },
 ]
 
@@ -86,13 +85,11 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
             </LayoutGroup>
           </MotionConfig>
         </div>
-        <TabsContent value='ai-providers'>
-          <AgentModelsPage view='ai-providers' />
-        </TabsContent>
-        <TabsContent value='defaults' className='flex flex-col gap-6'>
+        <TabsContent value='general' className='flex flex-col gap-6'>
           <SetupAssistantSettings />
           <ProjectConfigSettings />
           <ProjectLogoSettings />
+          <AgentModelsPage view='ai-providers' />
           <AgentModelsPage view='defaults' />
         </TabsContent>
         <TabsContent value='shortcuts'>

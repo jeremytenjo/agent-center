@@ -1,25 +1,33 @@
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 
 const execFileAsync = promisify(execFile)
-
-/** The machine account keeps the home the server started with. */
-const machineHome = process.env.CODEX_HOME ?? join(homedir(), '.codex')
 
 export type CodexAccount = {
   id: string
   name: string
   home: string
-  machine: boolean
+  projectPath: string | null
+  projectName: string | null
+  /** True when this project owns the account; shared accounts are selected manually. */
+  owned: boolean
+}
+
+type StoredAccount = {
+  id: string
+  name: string
+  home: string
+  projectPath?: string
+  projectName?: string
 }
 
 type StoredAccounts = {
   schemaVersion: 1
-  accounts: { id: string; name: string; home: string }[]
+  accounts: StoredAccount[]
 }
 
 const directory = (): string =>
@@ -27,16 +35,9 @@ const directory = (): string =>
   join(homedir(), '.agent-center', 'codex-accounts')
 const accountsFile = (): string => join(directory(), 'accounts.json')
 
-export function machineCodexAccount(): CodexAccount {
-  return {
-    id: 'machine',
-    name: 'This Mac',
-    home: machineHome,
-    machine: true,
-  }
-}
+const projectAccountPromises = new Map<string, Promise<CodexAccount>>()
 
-function validAccount(value: unknown): value is StoredAccounts['accounts'][number] {
+function validAccount(value: unknown): value is StoredAccount {
   if (!value || typeof value !== 'object') return false
   const account = value as Record<string, unknown>
   return (
@@ -50,7 +51,7 @@ function validAccount(value: unknown): value is StoredAccounts['accounts'][numbe
   )
 }
 
-async function readStored(): Promise<StoredAccounts['accounts']> {
+async function readStored(): Promise<StoredAccount[]> {
   try {
     const value: unknown = JSON.parse(await readFile(accountsFile(), 'utf8'))
     const accounts = (value as { accounts?: unknown })?.accounts
@@ -60,7 +61,7 @@ async function readStored(): Promise<StoredAccounts['accounts']> {
   }
 }
 
-async function writeStored(accounts: StoredAccounts['accounts']): Promise<void> {
+async function writeStored(accounts: StoredAccount[]): Promise<void> {
   await mkdir(directory(), { recursive: true, mode: 0o700 })
   await chmod(directory(), 0o700).catch(() => undefined)
   const target = accountsFile()
@@ -71,38 +72,115 @@ async function writeStored(accounts: StoredAccounts['accounts']): Promise<void> 
   )
 }
 
-export async function listCodexAccounts(): Promise<{ accounts: CodexAccount[] }> {
-  const stored = await readStored()
+async function projectIdentity(props: { root: string }): Promise<{
+  projectPath: string
+  projectName: string
+}> {
+  const projectPath = await realpath(props.root).catch(() => resolve(props.root))
+  return { projectPath, projectName: basename(projectPath) }
+}
+
+function publicAccount(props: { account: StoredAccount; owned: boolean }): CodexAccount {
   return {
-    accounts: [
-      machineCodexAccount(),
-      ...stored.map((account) => ({ ...account, machine: false })),
-    ],
+    id: props.account.id,
+    name: props.account.name,
+    home: props.account.home,
+    projectPath: props.account.projectPath ?? null,
+    projectName: props.account.projectName ?? null,
+    owned: props.owned,
   }
 }
 
-export async function createCodexAccount(props: { name: string }): Promise<{
-  account: CodexAccount
+/**
+ * Every project owns a Codex account by default. It uses an isolated CODEX_HOME
+ * so a sign-in in one project never leaks into another. The account is stored
+ * alongside manually created accounts so another project can select it.
+ */
+export async function ensureProjectCodexAccount(props: {
+  root: string
+}): Promise<CodexAccount> {
+  const identity = await projectIdentity({ root: props.root })
+  const cached = projectAccountPromises.get(identity.projectPath)
+  if (cached) return cached
+  const promise = (async (): Promise<CodexAccount> => {
+    const stored = await readStored()
+    const existing = stored.find(
+      (account) => account.projectPath === identity.projectPath,
+    )
+    if (existing) return publicAccount({ account: existing, owned: true })
+    const id = randomUUID()
+    const home = join(directory(), 'homes', id)
+    await mkdir(home, { recursive: true, mode: 0o700 })
+    const account: StoredAccount = {
+      id,
+      name: identity.projectName,
+      home,
+      projectPath: identity.projectPath,
+      projectName: identity.projectName,
+    }
+    await writeStored([...stored, account])
+    return publicAccount({ account, owned: true })
+  })()
+  projectAccountPromises.set(identity.projectPath, promise)
+  promise.catch(() => projectAccountPromises.delete(identity.projectPath))
+  return promise
+}
+
+export async function listCodexAccounts(props: { root: string }): Promise<{
+  accounts: CodexAccount[]
 }> {
+  const identity = await projectIdentity({ root: props.root })
+  const project = await ensureProjectCodexAccount({ root: props.root })
+  const stored = await readStored()
+  const accounts = stored.map((account) =>
+    publicAccount({
+      account,
+      owned: account.projectPath === identity.projectPath,
+    }),
+  )
+  const projectAccount = accounts.find((account) => account.id === project.id)
+  const owned = accounts.filter((account) => account.id !== project.id && account.owned)
+  const shared = accounts.filter((account) => !account.owned)
+  return {
+    accounts: projectAccount ? [projectAccount, ...owned, ...shared] : accounts,
+  }
+}
+
+export async function createCodexAccount(props: {
+  root: string
+  name: string
+}): Promise<{ account: CodexAccount }> {
   const name = props.name.trim()
   if (!name || name.length > 40) throw new Error('Name the account with 1–40 characters.')
+  const identity = await projectIdentity({ root: props.root })
   const id = randomUUID()
   const home = join(directory(), 'homes', id)
   await mkdir(home, { recursive: true, mode: 0o700 })
   const stored = await readStored()
-  const account = { id, name, home }
+  const account: StoredAccount = {
+    id,
+    name,
+    home,
+    projectPath: identity.projectPath,
+    projectName: identity.projectName,
+  }
   await writeStored([...stored, account])
-  return { account: { ...account, machine: false } }
+  return { account: publicAccount({ account, owned: true }) }
 }
 
 export async function resolveCodexAccount(props: {
+  root: string
   accountId: string | null | undefined
 }): Promise<CodexAccount> {
-  if (!props.accountId || props.accountId === 'machine') return machineCodexAccount()
-  const { accounts } = await listCodexAccounts()
-  return (
-    accounts.find((account) => account.id === props.accountId) ?? machineCodexAccount()
-  )
+  const project = await ensureProjectCodexAccount({ root: props.root })
+  if (!props.accountId || props.accountId === project.id) return project
+  const stored = await readStored()
+  const match = stored.find((account) => account.id === props.accountId)
+  if (!match) return project
+  return publicAccount({
+    account: match,
+    owned: match.projectPath === project.projectPath,
+  })
 }
 
 export async function readCodexAccountStatus(props: { home: string }): Promise<{

@@ -28,7 +28,7 @@ export type Route =
   | { name: 'home' }
   | { name: 'workspace' }
   | { name: 'features' }
-  | { name: 'agent-settings'; tab: 'ai-providers' | 'defaults' | 'shortcuts' }
+  | { name: 'agent-settings'; tab: 'general' | 'shortcuts' }
   | { name: 'agent-types' }
   | {
       name: 'feature'
@@ -53,15 +53,10 @@ function parseHash(hash: string): Route {
     if (segments[1] === 'settings') {
       return {
         name: 'agent-settings',
-        tab:
-          segments[2] === 'ai-providers'
-            ? 'ai-providers'
-            : segments[2] === 'shortcuts'
-              ? 'shortcuts'
-              : 'defaults',
+        tab: segments[2] === 'shortcuts' ? 'shortcuts' : 'general',
       }
     }
-    return { name: 'agent-settings', tab: 'defaults' }
+    return { name: 'agent-settings', tab: 'general' }
   }
   if (segments[0] === 'features' && segments[1] && segments[2] === 'history') {
     const params = new URLSearchParams(query)

@@ -501,9 +501,16 @@ test('failed responses are reported as failed and journal excludes messages and 
     `#!/usr/bin/env node\nprocess.stdin.resume(); process.stdin.on('end', () => setTimeout(() => console.log(JSON.stringify({type:'final',reason:{kind:'error',error:{message:'provider failed'}}})), 100))\n`,
   )
   await chmod(executable, 0o755)
+  const codexExecutable = join(fixture.root, 'fake-codex')
+  await writeFile(codexExecutable, fakeCodex)
+  await chmod(codexExecutable, 0o755)
   const priorKey = process.env.DEEPSEEK_API_KEY
   process.env.DEEPSEEK_API_KEY = 'super-secret-runtime-key'
-  const runtime = createRuntimeSupervisor({ root: fixture.root, dshCommand: executable })
+  const runtime = createRuntimeSupervisor({
+    root: fixture.root,
+    dshCommand: executable,
+    command: codexExecutable,
+  })
   try {
     await runtime.sendFeature({
       featureId: fixture.featureId,

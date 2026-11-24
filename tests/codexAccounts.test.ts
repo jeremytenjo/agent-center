@@ -1,36 +1,53 @@
 import assert from 'node:assert/strict'
 import { mkdtemp, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import test from 'node:test'
 
 import {
   createCodexAccount,
   listCodexAccounts,
+  resolveCodexAccount,
 } from '../src/core/agents/codexAccounts/codexAccounts'
 
-test('creates isolated accounts that projects can share', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'agent-center-codex-accounts-'))
+test('gives each project its own Codex account and shares only on selection', async () => {
+  const accountsRoot = await mkdtemp(join(tmpdir(), 'agent-center-codex-accounts-'))
+  const firstRoot = await mkdtemp(join(tmpdir(), 'agent-center-codex-first-'))
+  const secondRoot = await mkdtemp(join(tmpdir(), 'agent-center-codex-second-'))
   const previousAccounts = process.env.AGENT_CENTER_CODEX_ACCOUNTS
-  const previousHome = process.env.CODEX_HOME
-  process.env.AGENT_CENTER_CODEX_ACCOUNTS = root
+  process.env.AGENT_CENTER_CODEX_ACCOUNTS = accountsRoot
   try {
-    const machine = (await listCodexAccounts()).accounts[0]
-    assert.equal(machine?.id, 'machine')
-    const created = (await createCodexAccount({ name: 'Work account' })).account
-    assert.ok(created.home.startsWith(root))
-    assert.equal((await stat(created.home)).isDirectory(), true)
-    const listed = await listCodexAccounts()
-    assert.deepEqual(
-      listed.accounts.map((account) => account.name),
-      ['This Mac', 'Work account'],
-    )
+    const first = (await listCodexAccounts({ root: firstRoot })).accounts
+    assert.equal(first.length, 1)
+    assert.equal(first[0]?.owned, true)
+    assert.equal(first[0]?.name, basename(firstRoot))
+    assert.notEqual(first[0]?.id, 'machine')
+    assert.ok(first[0]?.home.startsWith(accountsRoot))
+    assert.equal((await stat(first[0]!.home)).isDirectory(), true)
+
+    const work = (await createCodexAccount({ root: firstRoot, name: 'Work account' }))
+      .account
+    assert.equal(work.owned, true)
+
+    const second = (await listCodexAccounts({ root: secondRoot })).accounts
+    assert.equal(second[0]?.owned, true)
+    assert.equal(second[0]?.name, basename(secondRoot))
+    const shared = second.find((account) => account.id === work.id)
+    assert.ok(shared)
+    assert.equal(shared.owned, false)
+    assert.equal(shared.projectName, basename(firstRoot))
+
+    const fallback = await resolveCodexAccount({ root: secondRoot, accountId: null })
+    assert.equal(fallback.id, second[0]?.id)
+    const chosen = await resolveCodexAccount({ root: secondRoot, accountId: work.id })
+    assert.equal(chosen.id, work.id)
+    assert.equal(chosen.owned, false)
   } finally {
     if (previousAccounts === undefined) delete process.env.AGENT_CENTER_CODEX_ACCOUNTS
     else process.env.AGENT_CENTER_CODEX_ACCOUNTS = previousAccounts
-    if (previousHome === undefined) delete process.env.CODEX_HOME
-    else process.env.CODEX_HOME = previousHome
-    await rm(root, { recursive: true, force: true })
+    await rm(accountsRoot, { recursive: true, force: true })
+    await rm(firstRoot, { recursive: true, force: true })
+    await rm(secondRoot, { recursive: true, force: true })
   }
 })
 
@@ -44,10 +61,11 @@ test('project account selection stays on each model connection without changing 
   try {
     const { setCodexAccountId, resolveAgentModelConfig, createAgentModelConnection } =
       await import('../src/core/agents/agentModelSettings/agentModelSettings')
-    const first = (await createCodexAccount({ name: 'First' })).account
-    const second = (await createCodexAccount({ name: 'Second' })).account
     const firstRoot = join(root, 'first')
     const secondRoot = join(root, 'second')
+    const first = (await createCodexAccount({ root: firstRoot, name: 'First' })).account
+    const second = (await createCodexAccount({ root: secondRoot, name: 'Second' }))
+      .account
     await setCodexAccountId({ root: firstRoot, accountId: first.id })
     await setCodexAccountId({ root: secondRoot, accountId: second.id })
     const firstModel = await resolveAgentModelConfig({ root: firstRoot, id: undefined })
