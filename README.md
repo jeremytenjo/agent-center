@@ -21,6 +21,8 @@ Select an agent and choose **Preview**. Agent Center starts the project's `web` 
 
 ## Project configuration
 
+The setup assistant can help with configuration, Agent Center questions, troubleshooting, and upgrades. Close it when you are finished, and use **Project settings → Defaults → Setup assistant** to show or hide it for the current project.
+
 A project is configured by one tracked `agent-center.config.ts`. Add it at the project root or anywhere inside the project, including a vendored integration such as `integrations/agent-center/agent-center.config.ts`. Agent Center finds it recursively, skips generated folders, and requires exactly one config file. Relative paths always resolve from the project root, not the config file's directory.
 
 ```ts

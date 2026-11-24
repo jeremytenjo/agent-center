@@ -11,6 +11,7 @@ import { AgentSidebar } from './pages/AgentCenterPage/AgentCenterPage'
 import { NewFeatureDialog } from './components/NewFeatureDialog/NewFeatureDialog'
 import { AgentSettingsPage } from './pages/AgentSettingsPage/AgentSettingsPage'
 import { AgentTypesPage } from './pages/AgentTypesPage/AgentTypesPage'
+import { ProjectSetupSidebar } from './components/ProjectSetup/ProjectSetupSidebar'
 import { AppShell } from './components/AppShell/AppShell'
 import { ProjectPageLayout } from './components/ProjectPageLayout/ProjectPageLayout'
 import { ProjectSettingsHeader } from './components/ProjectSettingsHeader/ProjectSettingsHeader'
@@ -176,7 +177,9 @@ export function App() {
       }
       hideHeaderActions={route.name === 'agent-settings'}
       sidebar={
-        route.name === 'agent-settings' ? null : agentsOpen ? (
+        route.name === 'agent-settings' ? (
+          <ProjectSetupSidebar />
+        ) : agentsOpen ? (
           <AgentSidebar onCreateFeature={() => setCreateFeatureOpen(true)} />
         ) : null
       }

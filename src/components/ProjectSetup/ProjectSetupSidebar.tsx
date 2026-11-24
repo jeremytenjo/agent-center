@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { RefreshCwIcon, SettingsIcon, WrenchIcon } from 'lucide-react'
+import { RefreshCwIcon, SettingsIcon, WrenchIcon, XIcon } from 'lucide-react'
 
 import {
   AgentConversationPane,
@@ -20,20 +20,29 @@ import {
 } from '../ui/alert-dialog'
 import { useProjectSetup } from '../../hooks/useProjectSetup/useProjectSetup'
 import { useSetupProvider } from '../../hooks/useSetupProvider/useSetupProvider'
-import { startProjectSetupChat } from '../../lib/projectSetup/projectSetup'
+import { useSetupAssistantVisibility } from '../../hooks/useSetupAssistantVisibility/useSetupAssistantVisibility'
+import {
+  recordSetupCompletion,
+  startProjectSetupChat,
+} from '../../lib/projectSetup/projectSetup'
 import { apiPost } from '../../utils/api'
 
 /** Full-height rail that talks to the project setup agent. */
 export function ProjectSetupSidebar() {
   const setup = useProjectSetup()
+  const visibility = useSetupAssistantVisibility()
   const provider = useSetupProvider()
   const [conversationId, setConversationId] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [restartOpen, setRestartOpen] = useState(false)
   const [restarting, setRestarting] = useState(false)
+  const [closing, setClosing] = useState(false)
+  const [closeError, setCloseError] = useState('')
   const request = useRef<Promise<string> | null>(null)
   const conversationPane = useRef<AgentConversationPaneHandle>(null)
   const [canSend, setCanSend] = useState(false)
+  const completionRecorded = useRef<string | null>(null)
+  const completionPending = useRef<string | null>(null)
 
   const restart = async (): Promise<void> => {
     if (restarting) return
@@ -61,7 +70,13 @@ export function ProjectSetupSidebar() {
   }
 
   useEffect(() => {
-    if (!setup.needsSetup || !provider.ready || conversationId !== null) return
+    if (
+      !visibility.visible ||
+      visibility.loading ||
+      !provider.ready ||
+      conversationId !== null
+    )
+      return
     let cancelled = false
     request.current ??= startProjectSetupChat({ issues: setup.issues })
       .then((result) => result.conversationId)
@@ -81,9 +96,39 @@ export function ProjectSetupSidebar() {
     return () => {
       cancelled = true
     }
-  }, [conversationId, provider.ready, setup.needsSetup])
+  }, [conversationId, provider.ready, visibility.visible, visibility.loading])
 
-  if (!setup.needsSetup) return null
+  useEffect(() => {
+    if (
+      !conversationId ||
+      !visibility.visible ||
+      setup.loading ||
+      setup.needsSetup ||
+      !provider.ready ||
+      !canSend ||
+      completionRecorded.current === conversationId ||
+      completionPending.current === conversationId
+    )
+      return
+    completionPending.current = conversationId
+    void recordSetupCompletion({ conversationId })
+      .then(() => {
+        completionRecorded.current = conversationId
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        completionPending.current = null
+      })
+  }, [
+    conversationId,
+    visibility.visible,
+    setup.loading,
+    setup.needsSetup,
+    provider.ready,
+    canSend,
+  ])
+
+  if (visibility.loading || !visibility.visible) return null
 
   return (
     <aside
@@ -114,8 +159,35 @@ export function ProjectSetupSidebar() {
               <SettingsIcon />
             </a>
           </Button>
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-sm'
+            aria-label='Close setup assistant'
+            title='Close setup assistant'
+            disabled={closing}
+            onClick={() => {
+              setClosing(true)
+              setCloseError('')
+              void visibility
+                .setVisible(false)
+                .catch((failure: unknown) =>
+                  setCloseError(
+                    failure instanceof Error ? failure.message : String(failure),
+                  ),
+                )
+                .finally(() => setClosing(false))
+            }}
+          >
+            <XIcon />
+          </Button>
         </div>
       </div>
+      {closeError ? (
+        <p role='alert' className='shrink-0 text-xs text-destructive'>
+          {closeError}
+        </p>
+      ) : null}
       {!setup.loading && (
         <SetupProgress
           issues={setup.issues}

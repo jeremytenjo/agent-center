@@ -6,6 +6,7 @@ import { AgentModelsPage } from '../AgentModelsPage/AgentModelsPage'
 import { KeyboardShortcutsSettings } from './KeyboardShortcutsSettings'
 import { ProjectConfigSettings } from './ProjectConfigSettings/ProjectConfigSettings'
 import { ProjectLogoSettings } from './ProjectLogoSettings/ProjectLogoSettings'
+import { SetupAssistantSettings } from './SetupAssistantSettings/SetupAssistantSettings'
 import { ProjectSetupBanner } from '../../components/ProjectSetup/ProjectSetupBanner'
 
 export type AgentSettingsTab = 'ai-providers' | 'defaults' | 'shortcuts'
@@ -83,6 +84,7 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
           <AgentModelsPage view='ai-providers' />
         </TabsContent>
         <TabsContent value='defaults' className='flex flex-col gap-6'>
+          <SetupAssistantSettings />
           <ProjectConfigSettings />
           <ProjectLogoSettings />
           <AgentModelsPage view='defaults' />

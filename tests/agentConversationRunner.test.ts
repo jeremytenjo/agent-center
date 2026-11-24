@@ -1115,3 +1115,50 @@ test('standalone Codex exposes normalized live command activity', async () => {
     await fixture.cleanup()
   }
 })
+
+test('an existing setup conversation receives support and upgrade guidance without altering its stored message', async () => {
+  const fixture = await createTempRoot()
+  const recordPath = join(fixture.root, 'dsh-record.json')
+  process.env.FAKE_DSH_RECORD = recordPath
+  const dsh = await writeExecutable({
+    root: fixture.root,
+    name: 'fake-dsh',
+    source: fakeDsh,
+  })
+  const runner = createConversationRunner({ root: fixture.root, dshCommand: dsh })
+  try {
+    const conversation = await createAgentConversation({
+      root: fixture.root,
+      input: {
+        typeId: 'task',
+        title: 'Project setup',
+        modelId: 'deepseek-flash',
+        effort: 'high',
+      },
+    })
+    await runner.send({
+      conversationId: conversation.id,
+      message: 'How do I upgrade Agent Center?',
+    })
+    await waitFor({
+      check: async () =>
+        (
+          await getAgentConversation({ root: fixture.root, id: conversation.id })
+        ).messages.some((message) => message.role === 'agent'),
+      label: 'setup assistant reply',
+    })
+    const record = await readJson(recordPath)
+    assert.match(record.stdin, /setup and support assistant/)
+    assert.match(record.stdin, /upgrade Agent Center/)
+    assert.match(record.stdin, /How do I upgrade Agent Center\?/)
+    const saved = await getAgentConversation({ root: fixture.root, id: conversation.id })
+    assert.equal(
+      saved.messages.find((message) => message.role === 'user')?.text,
+      'How do I upgrade Agent Center?',
+    )
+  } finally {
+    runner.close()
+    delete process.env.FAKE_DSH_RECORD
+    await fixture.cleanup()
+  }
+})

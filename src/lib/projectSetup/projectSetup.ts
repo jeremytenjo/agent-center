@@ -12,6 +12,9 @@ export type ProjectSetupIssue = {
   detail: string
 }
 
+export const setupCompleteMessage =
+  'Everything is set up. Have fun! You can close me now and turn the setup assistant back on in Project settings whenever you need help with updates, migrations, or anything else in Agent Center.'
+
 /** One assistant message per missing setup item, then the config questions. */
 export function projectSetupMessages(props: { issues: ProjectSetupIssue[] }): {
   messages: string[]
@@ -31,7 +34,17 @@ export function projectSetupMessages(props: { issues: ProjectSetupIssue[] }): {
         'Reply with your answers. I’ll create the config at that location, verify that Agent Center loads it, and tell you what I wrote.',
       ].join('\n'),
     )
+  if (messages.length === 0) messages.push(setupCompleteMessage)
   return { messages }
+}
+
+export async function recordSetupCompletion(props: {
+  conversationId: string
+}): Promise<void> {
+  await apiPost({
+    path: `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/setup-messages`,
+    body: { messages: [setupCompleteMessage] },
+  })
 }
 
 async function seedSetupMessages(props: {
@@ -74,6 +87,7 @@ export async function startProjectSetupChat(props: {
         conversations: {
           id: string
           title?: string
+          modelId?: string
           archivedAt?: string
           messages?: unknown[]
         }[]
@@ -82,10 +96,15 @@ export async function startProjectSetupChat(props: {
     (conversation) => conversation.title === 'Project setup' && !conversation.archivedAt,
   )
   if (found) {
-    await apiPost({
-      path: `/api/agent-conversations/${encodeURIComponent(found.id)}/model`,
-      body: { modelId, effort },
-    }).catch(() => undefined)
+    if (
+      !settings.models.some(
+        (model) => model.id === found.modelId && model.enabled && model.ready,
+      )
+    )
+      await apiPost({
+        path: `/api/agent-conversations/${encodeURIComponent(found.id)}/model`,
+        body: { modelId, effort },
+      }).catch(() => undefined)
     await seedSetupMessages({ conversationId: found.id, messages })
     clearLegacySetupDraft({ conversationId: found.id })
     return { conversationId: found.id }

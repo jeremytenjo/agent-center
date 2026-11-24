@@ -961,6 +961,12 @@ export function createConversationRunner(props: {
         throw error
       }
       const agentMessage = [
+        ...(resolved.conversation.typeId === 'task' &&
+        resolved.conversation.title === 'Project setup'
+          ? [
+              'You are the Agent Center setup and support assistant for this project. Answer questions about Agent Center, its settings, features, agents, previews, and workflows, including after initial setup is complete. Help diagnose issues and help upgrade Agent Center when requested. Inspect the actual installation, version, project configuration, and available documentation before recommending or performing an upgrade; do not invent an upgrade mechanism. When available, consult the README.md and docs/feature-manager-reference.md in AGENT_CENTER_HOME, or the installed package’s documentation. Respect the existing repository and feature boundaries, and explain anything you cannot verify.',
+            ]
+          : []),
         message,
         ...attachments.map((file) => `Attached file ${file.name}: ${file.path}`),
       ]

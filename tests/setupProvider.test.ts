@@ -101,3 +101,12 @@ test('does not ask config questions when only other setup work remains', () => {
   assert.equal(result.messages.length, 1)
   assert.doesNotMatch(result.messages[0]!, /Where should the file live/)
 })
+
+test('welcomes support questions when project setup is complete', () => {
+  const result = projectSetupMessages({ issues: [] })
+  assert.equal(result.messages.length, 1)
+  assert.match(result.messages[0]!, /Agent Center/)
+  assert.match(result.messages[0]!, /Everything is set up/)
+  assert.match(result.messages[0]!, /Project settings/)
+  assert.match(result.messages[0]!, /updates, migrations/)
+})

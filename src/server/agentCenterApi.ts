@@ -30,6 +30,11 @@ import {
   writeKeyboardShortcuts,
 } from '../core/repositories/keyboardShortcuts/keyboardShortcuts'
 import { readNpmScripts } from '../core/repositories/npmScripts/npmScripts'
+import {
+  readSetupAssistantSettings,
+  writeSetupAssistantSettings,
+} from '../core/repositories/setupAssistantSettings/setupAssistantSettings'
+import { setupAssistantSettingsSchema } from '../schemas/setupAssistantSettings.schema'
 import { resolveAgentRuntimeRoot } from '../core/agents/agentRuntimeRoot/resolveAgentRuntimeRoot'
 import { createReviewServer } from './reviewPages/reviewServer/reviewServer'
 import {
@@ -3397,6 +3402,34 @@ export function agentCenterApiPlugin(props: {
             response,
             status: 200,
             body: await readKeyboardShortcuts({ root: props.root }),
+          })
+          return
+        }
+        if (url.pathname === '/api/project/setup-assistant' && request.method === 'GET') {
+          sendJson({
+            response,
+            status: 200,
+            body: await readSetupAssistantSettings({ root: props.root }),
+          })
+          return
+        }
+        if (
+          url.pathname === '/api/project/setup-assistant' &&
+          request.method === 'POST'
+        ) {
+          const parsed = setupAssistantSettingsSchema.safeParse(await readBody({ request }))
+          if (!parsed.success || parsed.data.visible === null)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose whether to show the setup assistant.',
+            })
+          sendJson({
+            response,
+            status: 200,
+            body: await writeSetupAssistantSettings({
+              root: props.root,
+              visible: parsed.data.visible,
+            }),
           })
           return
         }
