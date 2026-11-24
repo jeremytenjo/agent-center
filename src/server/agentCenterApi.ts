@@ -25,6 +25,7 @@ import {
   toProjectConfigView,
 } from '../core/repositories/projectConfig/projectConfig'
 import { resolveFeaturesRoot } from '../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
+import { ensureProjectSchemaPackage } from '../core/repositories/projectSchemaPackage/projectSchemaPackage'
 import {
   readKeyboardShortcuts,
   writeKeyboardShortcuts,
@@ -45,7 +46,17 @@ import {
 import { createReadStream, watch, type FSWatcher } from 'node:fs'
 import { readdir, readFile, realpath, stat } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import {
+  basename,
+  dirname,
+  extname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 
 import type { Connect, Plugin } from 'vite'
@@ -704,6 +715,8 @@ export function agentCenterApiPlugin(props: {
   mainAppUrl?: string
   workspaces?: WorkspaceRoots
   terminalLifecycle?: { stopWorkspace?: (root: string) => void }
+  /** `packages/schemas` in the Agent Center installation projects import types from. */
+  schemasPackageDirectory?: string
 }): Plugin {
   const previews = createAgentPreviews()
   const workspaces = props.workspaces ?? createWorkspaceRoots({ root: props.root })
@@ -4761,6 +4774,19 @@ export function agentCenterApiPlugin(props: {
             resolve(props.root, configFile),
           )
         : undefined
+      await ensureProjectSchemaPackage({
+        root: props.root,
+        configFile: configPath ?? null,
+        sourceDirectory:
+          props.schemasPackageDirectory ??
+          join(
+            dirname(fileURLToPath(import.meta.url)),
+            '..',
+            '..',
+            'packages',
+            'schemas',
+          ),
+      }).catch(() => null)
       if (featuresRoot) server.watcher.add(featuresRoot)
       if (configPath) server.watcher.add(configPath)
       const onChange = (path: string): void => {

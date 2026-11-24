@@ -5,8 +5,9 @@ import type {
   ProductionEvaluationDefinitionInput,
   RubricInput,
 } from './evaluation.schema'
-import type { ProjectConfigInput } from './projectConfig.schema'
 import type { TaskDefinitionInput } from './task.schema'
+
+export { defineAgentCenterConfig } from '../../packages/schemas/define.js'
 
 /**
  * Identity helpers. They give feature definitions full TypeScript inference and
@@ -38,9 +39,5 @@ export function defineProductionEvaluation(
 }
 
 export function defineDecision(props: DecisionInput): DecisionInput {
-  return props
-}
-
-export function defineAgentCenterConfig(props: ProjectConfigInput): ProjectConfigInput {
   return props
 }

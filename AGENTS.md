@@ -11,6 +11,11 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center; Feature Ma
 - Project configuration is declarative and statically parsed. Never execute `agent-center.config.ts`; it may live anywhere inside the project and exactly one file is allowed.
 - Repository access must stay inside the configured root. Never accept a repository root from an MCP tool input; fix it at server startup with `--root` or `FM_ROOT`.
 
+## Authoring contract
+
+- `packages/schemas` is the authoring contract projects import as `@feature-manager/schemas/define`. `src/schemas/define.ts` re-exports it; do not reimplement the helper. Agent Center installs a stamped, types-only copy into a project's `node_modules` when that project's config imports the module, and never overwrites a registry install. Projects must not vendor their own copy.
+- `packages/schemas/define.d.ts` must keep matching the Zod input in `src/schemas/projectConfig.schema.ts`; `tests/projectSchemaContract.test.ts` guards the pair.
+
 ## Shared core
 
 - `src/schemas/` contains the Zod contract and type helpers. It is the single source of truth for authored and runtime shapes.

@@ -44,6 +44,7 @@ export default defineConfig(async ({ mode }) => {
         mainAppUrl,
         workspaces: workspaceRoots,
         terminalLifecycle,
+        schemasPackageDirectory: resolve(integrationDirectory, 'packages', 'schemas'),
       }),
       terminalPlugin({
         root: repositoryRoot,
