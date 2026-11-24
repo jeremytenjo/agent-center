@@ -33,6 +33,7 @@ import { Skeleton } from '../ui/skeleton'
 import type { AgentModelSettingsView } from '../../schemas/agentModel.schema'
 import type {
   AgentConversation,
+  AgentConversationCta,
   AgentConversationMessage,
 } from '../../schemas/agentType.schema'
 import { apiGet, apiPost } from '../../utils/api'
@@ -58,6 +59,7 @@ export type AgentConversationPaneProps = {
   autoFocus?: boolean
   onSettled?: () => void
   onSendAvailabilityChange?: (available: boolean) => void
+  onCta?: (cta: AgentConversationCta) => void
   ref?: Ref<AgentConversationPaneHandle>
 }
 
@@ -198,6 +200,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
                 ? 'agentMessage'
                 : 'errorMessage',
           text: message.text,
+          ...(message.ctas?.length ? { ctas: message.ctas } : {}),
           createdAt: message.createdAt,
         })),
         ...(inspection.data?.activities ?? []),
@@ -621,6 +624,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
           onRetryMessage: (text, ids) => void retryMessage(text, ids),
           onRegenerate: regenerate,
           onDeleteMessage: (id) => setHiddenMessageIds((current) => [...current, id]),
+          onCta: props.onCta,
         }}
         optimisticMessages={optimistic.messages}
         optimisticActions={{

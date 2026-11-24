@@ -65,7 +65,10 @@ import { z } from 'zod'
 import { archiveFeature } from '../core/features/archiveFeature/archiveFeature'
 import { unarchiveFeature } from '../core/features/unarchiveFeature/unarchiveFeature'
 
-import { agentConversationTitleSchema } from '../schemas/agentType.schema'
+import {
+  agentConversationCtaSchema,
+  agentConversationTitleSchema,
+} from '../schemas/agentType.schema'
 import {
   agentModelAuthSchema,
   agentModelProviderSchema,
@@ -1924,7 +1927,20 @@ export function agentCenterApiPlugin(props: {
         if (agentConversationSetupMessages && request.method === 'POST') {
           const parsed = z
             .object({
-              messages: z.array(z.string().trim().min(1).max(4_000)).min(1).max(20),
+              messages: z
+                .array(
+                  z.union([
+                    z.string().trim().min(1).max(4_000),
+                    z
+                      .object({
+                        text: z.string().trim().min(1).max(4_000),
+                        ctas: z.array(agentConversationCtaSchema).max(4).optional(),
+                      })
+                      .strict(),
+                  ]),
+                )
+                .min(1)
+                .max(20),
             })
             .strict()
             .safeParse(await readBody({ request }))
@@ -1943,12 +1959,20 @@ export function agentCenterApiPlugin(props: {
               message: 'Setup messages belong to the Project setup conversation.',
             })
           const existing = new Set(conversation.messages.map((message) => message.text))
-          const added = parsed.data.messages.filter((message) => !existing.has(message))
+          const added = parsed.data.messages
+            .map((message) =>
+              typeof message === 'string' ? { text: message } : message,
+            )
+            .filter((message) => !existing.has(message.text))
           if (added.length > 0) {
             await appendAgentConversationMessages({
               root: props.root,
               id: conversation.id,
-              messages: added.map((message) => ({ role: 'agent', text: message })),
+              messages: added.map((message) => ({
+                role: 'agent',
+                text: message.text,
+                ...(message.ctas?.length ? { ctas: message.ctas } : {}),
+              })),
             })
             await updateAgentConversationInbox({
               root: props.root,

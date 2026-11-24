@@ -25,6 +25,7 @@ import type {
   ConversationItem,
   ConversationQuestion,
 } from '../../hooks/useConversation'
+import type { AgentConversationCta } from '../../schemas/agentType.schema'
 import type { OptimisticChatMessage } from '../../hooks/useOptimisticMessages/useOptimisticMessages'
 
 export type ConversationGroup =
@@ -303,6 +304,7 @@ export type ConversationThreadActions = {
   onRetryMessage?: (text: string, attachmentNames: string[]) => void
   onRegenerate?: () => void
   onDeleteMessage?: (id: string) => void
+  onCta?: (cta: AgentConversationCta) => void
 }
 
 /**
@@ -380,6 +382,7 @@ export function ConversationThread(props: {
                 onRetryMessage={props.actions.onRetryMessage}
                 onRegenerate={props.actions.onRegenerate}
                 onDeleteMessage={props.actions.onDeleteMessage}
+                onCta={props.actions.onCta}
               />
             ),
           )}

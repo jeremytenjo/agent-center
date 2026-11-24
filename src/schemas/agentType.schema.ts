@@ -111,11 +111,26 @@ export const agentTypesFileSchema = z
 
 export const agentConversationMessageRoleSchema = z.enum(['user', 'agent', 'error'])
 
+/**
+ * Actions a manually added assistant message can offer in the chat. The action
+ * id is interpreted by the surface that renders the conversation.
+ */
+export const agentConversationCtaSchema = z
+  .object({
+    id: z.string().trim().min(1).max(40),
+    label: z.string().trim().min(1).max(60),
+    description: z.string().trim().max(160).optional(),
+    action: z.string().trim().min(1).max(120),
+    tone: z.enum(['primary', 'secondary']).optional(),
+  })
+  .strict()
+
 export const agentConversationMessageSchema = z
   .object({
     id: z.string().min(1).max(80),
     role: agentConversationMessageRoleSchema,
     text: z.string().max(40_000),
+    ctas: z.array(agentConversationCtaSchema).max(4).optional(),
     attachments: z
       .array(
         z.object({ id: z.string().uuid(), name: z.string().min(1).max(255) }).strict(),
@@ -189,6 +204,7 @@ export type AgentConversationUpdateInput = z.infer<
   typeof agentConversationUpdateInputSchema
 >
 export type AgentConversationMessage = z.infer<typeof agentConversationMessageSchema>
+export type AgentConversationCta = z.infer<typeof agentConversationCtaSchema>
 export type AgentConversationMessageRole = z.infer<
   typeof agentConversationMessageRoleSchema
 >

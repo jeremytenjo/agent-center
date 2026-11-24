@@ -14,7 +14,9 @@ import {
   ChatAttachment as SharedChatAttachment,
   ChatImage as SharedChatImage,
 } from '../ChatAttachment/ChatAttachment'
+import { Button } from '../ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip'
+import type { AgentConversationCta } from '../../schemas/agentType.schema'
 import type { ConversationItem } from '../../hooks/useConversation'
 import type { OptimisticChatMessage } from '../../hooks/useOptimisticMessages/useOptimisticMessages'
 import { cn } from '../../lib/utils'
@@ -211,6 +213,7 @@ export function ConversationMessage(props: {
   onRetryMessage?: (text: string, attachmentNames: string[]) => void
   onRegenerate?: () => void
   onDeleteMessage?: (id: string) => void
+  onCta?: (cta: AgentConversationCta) => void
 }) {
   const [copied, setCopied] = useState(false)
   const text = conversationItemText(props.item)
@@ -289,6 +292,29 @@ export function ConversationMessage(props: {
                       thumbnail={attachmentNames.length > 1}
                     />
                   ))}
+            </div>
+          ) : null}
+          {!isUser && props.item.ctas?.length ? (
+            <div className='mt-2 flex flex-col gap-1.5'>
+              {props.item.ctas.map((cta) => (
+                <Button
+                  key={cta.id}
+                  type='button'
+                  variant={cta.tone === 'primary' ? 'default' : 'outline'}
+                  className='h-auto w-full justify-start px-3 py-2 text-left'
+                  disabled={!props.onCta}
+                  onClick={() => props.onCta?.(cta)}
+                >
+                  <span className='flex min-w-0 flex-col items-start'>
+                    <span className='text-sm font-medium'>{cta.label}</span>
+                    {cta.description ? (
+                      <span className='text-[11px] font-normal text-muted-foreground'>
+                        {cta.description}
+                      </span>
+                    ) : null}
+                  </span>
+                </Button>
+              ))}
             </div>
           ) : null}
           {image ? (

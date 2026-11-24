@@ -322,6 +322,7 @@ export async function appendAgentConversationMessages(props: {
     role: AgentConversationMessageRole
     text: string
     attachments?: { id: string; name: string }[]
+    ctas?: AgentConversationMessage['ctas']
   }[]
 }): Promise<AgentConversation> {
   if (props.messages.length === 0) {
@@ -334,6 +335,7 @@ export async function appendAgentConversationMessages(props: {
     role: message.role,
     text: message.text.slice(0, 40_000),
     ...(message.attachments?.length ? { attachments: message.attachments } : {}),
+    ...(message.ctas?.length ? { ctas: message.ctas } : {}),
     createdAt: now,
   }))
   const last = added[added.length - 1]

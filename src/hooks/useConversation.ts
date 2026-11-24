@@ -1,12 +1,14 @@
 import useSWR, { type KeyedMutator } from 'swr'
 
 import type { AgentRun } from '../schemas/state.schema'
+import type { AgentConversationCta } from '../schemas/agentType.schema'
 import { apiGet } from '../utils/api'
 
 export type ConversationItem = {
   id: string
   type: string
   text?: string
+  ctas?: AgentConversationCta[]
   path?: string
   url?: string
   savedPath?: string

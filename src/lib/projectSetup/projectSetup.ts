@@ -1,6 +1,7 @@
 import { clearAgentDraft, readAgentDraft } from '../agentDrafts'
 import { apiGet, apiPost } from '../../utils/api'
 import type { ProjectConfigView } from '../../schemas/projectConfig.schema'
+import type { AgentConversationCta } from '../../schemas/agentType.schema'
 import type {
   AgentModelSettingsView,
   AgentModelSummary,
@@ -10,6 +11,35 @@ export type ProjectSetupIssue = {
   id: 'git' | 'config' | 'dev'
   title: string
   detail: string
+}
+
+/** A manually added setup assistant message; CTAs render as chat actions. */
+export type SetupMessage = {
+  text: string
+  ctas?: AgentConversationCta[]
+}
+
+/**
+ * The provider question belongs in the conversation, not in a separate panel.
+ * The actions open the provider connection flow for the project.
+ */
+export const providerSetupMessage: SetupMessage = {
+  text: 'Which AI provider should this project use? Agent Center uses it for the setup assistant and every agent conversation.',
+  ctas: [
+    {
+      id: 'openai',
+      label: 'OpenAI',
+      description: 'Sign in with Codex',
+      action: 'setup-provider:openai',
+      tone: 'primary',
+    },
+    {
+      id: 'deepseek',
+      label: 'DeepSeek',
+      description: 'Use an API key',
+      action: 'setup-provider:deepseek',
+    },
+  ],
 }
 
 export const setupCompleteMessage =
@@ -45,13 +75,13 @@ export async function recordSetupCompletion(props: {
 }): Promise<void> {
   await apiPost({
     path: `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/setup-messages`,
-    body: { messages: [setupCompleteMessage] },
+    body: { messages: [{ text: setupCompleteMessage }] },
   })
 }
 
-async function seedSetupMessages(props: {
+export async function appendSetupMessages(props: {
   conversationId: string
-  messages: string[]
+  messages: SetupMessage[]
 }): Promise<void> {
   if (props.messages.length === 0) return
   await apiPost({
@@ -70,19 +100,23 @@ function clearLegacySetupDraft(props: { conversationId: string }): void {
 export async function startProjectSetupChat(props: {
   issues: ProjectSetupIssue[]
   fresh?: boolean
+  needsProvider?: boolean
 }): Promise<{ conversationId: string }> {
   const settings = await apiGet<AgentModelSettingsView>({
     path: '/api/agent-models',
   }).catch(() => null)
-  const provider = readSetupProvider(settings ?? undefined)
-  if (!settings || !provider.model || !provider.ready) {
+  if (!settings) {
     throw new Error(
       'Add an AI provider in project settings before starting the setup agent.',
     )
   }
-  const modelId = provider.model.id
-  const effort = provider.model.defaultEffort ?? settings.defaultEffort
-  const messages = projectSetupMessages({ issues: props.issues }).messages
+  const provider = readSetupProvider(settings)
+  const modelId = provider.model?.id ?? settings.defaultModelId
+  const effort = provider.model?.defaultEffort ?? settings.defaultEffort
+  const messages: SetupMessage[] = projectSetupMessages({
+    issues: props.issues,
+  }).messages.map((text) => ({ text }))
+  if (props.needsProvider) messages.push(providerSetupMessage)
   const existing = props.fresh
     ? { conversations: [] }
     : await apiGet<{
@@ -107,7 +141,7 @@ export async function startProjectSetupChat(props: {
         path: `/api/agent-conversations/${encodeURIComponent(found.id)}/model`,
         body: { modelId, effort },
       }).catch(() => undefined)
-    await seedSetupMessages({ conversationId: found.id, messages })
+    await appendSetupMessages({ conversationId: found.id, messages })
     clearLegacySetupDraft({ conversationId: found.id })
     return { conversationId: found.id }
   }
@@ -121,7 +155,7 @@ export async function startProjectSetupChat(props: {
     },
   })
   const conversationId = created.conversation.id
-  await seedSetupMessages({ conversationId, messages })
+  await appendSetupMessages({ conversationId, messages })
   clearLegacySetupDraft({ conversationId })
   return { conversationId }
 }
