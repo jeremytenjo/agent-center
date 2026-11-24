@@ -1132,7 +1132,8 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
           </PopoverPrimitive.Root>
         </header>
       ) : null}
-      {view === 'ai-providers' ? (
+      {view === 'ai-providers' &&
+      settings.models.some((model) => model.provider === 'openai') ? (
         <CodexAccountsCard onChanged={() => void load()} />
       ) : null}
       {error ? (

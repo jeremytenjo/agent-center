@@ -51,6 +51,8 @@ export async function startProjectSetupChat(props: {
       'Add an AI provider in project settings before starting the setup agent.',
     )
   }
+  const modelId = provider.model.id
+  const effort = provider.model.defaultEffort ?? settings.defaultEffort
   const messages = projectSetupMessages({ issues: props.issues }).messages
   const existing = await apiGet<{
     conversations: {
@@ -66,7 +68,7 @@ export async function startProjectSetupChat(props: {
   if (found) {
     await apiPost({
       path: `/api/agent-conversations/${encodeURIComponent(found.id)}/model`,
-      body: { modelId: settings.defaultModelId, effort: settings.defaultEffort },
+      body: { modelId, effort },
     }).catch(() => undefined)
     await seedSetupMessages({ conversationId: found.id, messages })
     clearLegacySetupDraft({ conversationId: found.id })
@@ -77,8 +79,8 @@ export async function startProjectSetupChat(props: {
     body: {
       typeId: 'task',
       title: 'Project setup',
-      modelId: settings.defaultModelId,
-      effort: settings.defaultEffort,
+      modelId,
+      effort,
     },
   })
   const conversationId = created.conversation.id
@@ -143,9 +145,8 @@ export function readSetupProvider(settings: AgentModelSettingsView | undefined):
   model: AgentModelSummary | null
   ready: boolean
 } {
-  const model =
-    settings?.models.find(
-      (candidate) => candidate.id === settings.defaultModelId && candidate.enabled,
-    ) ?? null
-  return { model, ready: Boolean(model?.ready) }
+  const models = settings?.models.filter((model) => model.enabled) ?? []
+  const ready = models.find((model) => model.ready) ?? null
+  const preferred = models.find((model) => model.id === settings?.defaultModelId) ?? null
+  return { model: ready ?? preferred, ready: Boolean(ready) }
 }

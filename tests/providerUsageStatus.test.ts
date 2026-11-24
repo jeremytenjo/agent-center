@@ -30,6 +30,7 @@ const model: AgentModelSummary = {
 
 const settings: AgentModelSettingsView = {
   codexAccountId: null,
+  configuredProviders: ['DeepSeek'],
   defaultModelId: model.id,
   defaultEffort: 'medium',
   commitMessageModelId: model.id,

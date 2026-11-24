@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { chmod, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -67,11 +67,11 @@ test('stores a model and effort default per agent type, and clamps them', async 
     const stored = await setAgentTypeDefault({
       root: fixture.root,
       typeId: 'task',
-      modelId: 'gpt-6.1-terra',
+      modelId: 'deepseek-flash',
       effort: 'high',
     })
     assert.deepEqual(stored.typeDefaults.task, {
-      modelId: 'gpt-6.1-terra',
+      modelId: 'deepseek-flash',
       effort: 'high',
     })
 
@@ -229,7 +229,7 @@ test('stores model settings locally, keeps saved keys, and never returns them', 
       false,
     )
     const listed = await listAgentModelSettings({ root: fixture.root })
-    assert.equal(listed.models.length, 3)
+    assert.equal(listed.models.length, 1)
   } finally {
     await fixture.cleanup()
   }
@@ -329,6 +329,12 @@ test('updates provider connection across its models without changing model ident
 test('sets a model default effort', async () => {
   const fixture = await createTempRepository()
   try {
+    await importProviderModel({
+      root: fixture.root,
+      providerName: 'OpenAI',
+      modelId: 'gpt-6.1-terra',
+      label: 'GPT-6.1 Terra',
+    })
     const view = await setAgentModelDefaultEffort({
       root: fixture.root,
       id: 'gpt-6.1-terra',
@@ -363,6 +369,12 @@ test('sets the commit message effort', async () => {
 test('sets the commit message model', async () => {
   const fixture = await createTempRepository()
   try {
+    await importProviderModel({
+      root: fixture.root,
+      providerName: 'OpenAI',
+      modelId: 'gpt-5.6-luna',
+      label: 'GPT-5.6 Luna',
+    })
     const view = await setCommitMessageModel({ root: fixture.root, id: 'gpt-5.6-luna' })
     assert.equal(view.commitMessageModelId, 'gpt-5.6-luna')
     const listed = await listAgentModelSettings({ root: fixture.root })
@@ -375,6 +387,12 @@ test('sets the commit message model', async () => {
 test('syncs provider effort levels onto configured models', async () => {
   const fixture = await createTempRepository()
   try {
+    await importProviderModel({
+      root: fixture.root,
+      providerName: 'OpenAI',
+      modelId: 'gpt-6.1-terra',
+      label: 'GPT-6.1 Terra',
+    })
     const view = await syncAgentModelEfforts({
       root: fixture.root,
       models: [
@@ -404,6 +422,12 @@ test('sets a global default effort', async () => {
 test('sets a default model for each provider and repairs it when a model is hidden', async () => {
   const fixture = await createTempRepository()
   try {
+    await importProviderModel({
+      root: fixture.root,
+      providerName: 'OpenAI',
+      modelId: 'gpt-6.1-terra',
+      label: 'GPT-6.1 Terra',
+    })
     const initial = await listAgentModelSettings({ root: fixture.root })
     assert.equal(initial.providerDefaults.OpenAI, 'gpt-6.1-terra')
     assert.equal(initial.providerDefaults.DeepSeek, 'deepseek-flash')
@@ -449,6 +473,53 @@ test('sets a default model for each provider and repairs it when a model is hidd
     assert.equal(restored.providerDefaults.OpenAI, 'gpt-5.6-luna')
     assert.equal(
       restored.models.find((model) => model.id === 'gpt-5.6-luna')?.enabled,
+      true,
+    )
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
+test('lists only providers the project has configured', async () => {
+  const fixture = await createTempRepository()
+  try {
+    const initial = await listAgentModelSettings({ root: fixture.root })
+    assert.deepEqual(initial.configuredProviders, ['DeepSeek'])
+    assert.deepEqual(
+      initial.models.map((model) => model.providerName),
+      ['DeepSeek'],
+    )
+
+    const added = await importProviderModel({
+      root: fixture.root,
+      providerName: 'OpenAI',
+      modelId: 'gpt-6.1-terra',
+      label: 'GPT-6.1 Terra',
+    })
+    assert.deepEqual(added.configuredProviders.sort(), ['DeepSeek', 'OpenAI'])
+    assert.equal(
+      added.models.some((model) => model.provider === 'openai'),
+      true,
+    )
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
+test('keeps providers enabled in settings created before provider opt-in', async () => {
+  const fixture = await createTempRepository()
+  try {
+    const legacy = { ...defaultAgentModelSettings } as Record<string, unknown>
+    delete legacy.configuredProviders
+    await mkdir(join(fixture.root, '.feature-manager'), { recursive: true })
+    await writeFile(
+      join(fixture.root, '.feature-manager', 'agent-models.json'),
+      JSON.stringify(legacy),
+    )
+    const view = await listAgentModelSettings({ root: fixture.root })
+    assert.deepEqual(view.configuredProviders.sort(), ['DeepSeek', 'OpenAI'])
+    assert.equal(
+      view.models.some((model) => model.provider === 'openai'),
       true,
     )
   } finally {
@@ -766,7 +837,7 @@ test('stores a create feature model and effort separately from the global defaul
 
     const model = await setPlanningModel({ root: fixture.root, id: 'deepseek-flash' })
     assert.equal(model.planningModelId, 'deepseek-flash')
-    assert.equal(model.defaultModelId, 'gpt-6.1-terra')
+    assert.equal(model.defaultModelId, 'deepseek-flash')
 
     const effort = await setPlanningEffort({ root: fixture.root, effort: 'high' })
     assert.equal(effort.planningEffort, 'high')

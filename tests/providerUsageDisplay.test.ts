@@ -34,6 +34,7 @@ test('formats remaining usage and available balances', () => {
 test('detects when a project has no ready provider', () => {
   const settings = {
     ...defaultAgentModelSettings,
+    configuredProviders: ['OpenAI', 'DeepSeek'],
     models: defaultAgentModelSettings.models.map((model) => ({
       ...model,
       hasApiKey: false,
@@ -53,6 +54,7 @@ test('detects when a project has no ready provider', () => {
 test('selects one enabled default model for each configured provider', () => {
   const settings = {
     ...defaultAgentModelSettings,
+    configuredProviders: ['OpenAI', 'DeepSeek'],
     models: defaultAgentModelSettings.models.map((model) => ({
       ...model,
       hasApiKey: false,

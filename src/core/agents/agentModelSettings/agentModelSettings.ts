@@ -205,6 +205,23 @@ export function createAgentModelConnection(props: {
   return { command, env, signature }
 }
 
+function addConfiguredProvider(props: {
+  settings: AgentModelSettings
+  providerName: string
+}): AgentModelSettings {
+  const current = props.settings.configuredProviders ?? [
+    ...new Set(
+      props.settings.models
+        .filter((model) => model.enabled)
+        .map((model) => model.providerName),
+    ),
+  ]
+  return {
+    ...props.settings,
+    configuredProviders: [...new Set([...current, props.providerName])],
+  }
+}
+
 function normalizeSettings(props: { settings: AgentModelSettings }): AgentModelSettings {
   const models = props.settings.models.map((model) => {
     const known = knownModelEfforts[model.model] ?? knownModelEfforts[model.id]
@@ -223,10 +240,24 @@ function normalizeSettings(props: { settings: AgentModelSettings }): AgentModelS
   })
   const enabled = models.filter((model) => model.enabled)
   if (enabled.length === 0) throw new Error('Keep at least one model enabled.')
+  const availableProviders = new Set(models.map((model) => model.providerName))
+  const configuredProviders = [
+    ...new Set(
+      (
+        props.settings.configuredProviders ?? enabled.map((model) => model.providerName)
+      ).filter((providerName) => availableProviders.has(providerName)),
+    ),
+  ]
+  const configuredEnabled = enabled.filter((model) =>
+    configuredProviders.includes(model.providerName),
+  )
+  // With no provider opt-in, keep the internal defaults usable while the view
+  // stays empty until the project adds a provider.
+  const selectable = configuredEnabled.length > 0 ? configuredEnabled : enabled
   const providerDefaults: Record<string, string> = {}
-  for (const model of enabled) {
+  for (const model of selectable) {
     const current = props.settings.providerDefaults[model.providerName]
-    const candidates = enabled.filter(
+    const candidates = selectable.filter(
       (candidate) => candidate.providerName === model.providerName,
     )
     if (!(model.providerName in providerDefaults))
@@ -236,11 +267,11 @@ function normalizeSettings(props: { settings: AgentModelSettings }): AgentModelS
         ? current
         : candidates[0].id
   }
-  const defaultModelId = enabled.some(
+  const defaultModelId = selectable.some(
     (model) => model.id === props.settings.defaultModelId,
   )
     ? props.settings.defaultModelId
-    : (Object.values(providerDefaults)[0] ?? enabled[0].id)
+    : (Object.values(providerDefaults)[0] ?? selectable[0].id)
   const defaultModel = models.find((model) => model.id === defaultModelId)
   const defaultEfforts = defaultModel?.efforts?.length
     ? defaultModel.efforts
@@ -253,7 +284,7 @@ function normalizeSettings(props: { settings: AgentModelSettings }): AgentModelS
       : defaultEfforts.includes('medium')
         ? 'medium'
         : defaultEfforts[0]
-  const enabledModelIds = new Set(enabled.map((model) => model.id))
+  const enabledModelIds = new Set(selectable.map((model) => model.id))
   const commitMessageModelId =
     props.settings.commitMessageModelId &&
     enabledModelIds.has(props.settings.commitMessageModelId)
@@ -306,6 +337,7 @@ function normalizeSettings(props: { settings: AgentModelSettings }): AgentModelS
   }
   return {
     ...props.settings,
+    configuredProviders,
     models,
     providerDefaults,
     typeDefaults,
@@ -320,8 +352,10 @@ function normalizeSettings(props: { settings: AgentModelSettings }): AgentModelS
 
 function settingsView(props: { settings: AgentModelSettings }): AgentModelSettingsView {
   const settings = normalizeSettings({ settings: props.settings })
+  const configuredProviders = settings.configuredProviders ?? []
   return {
     codexAccountId: settings.codexAccountId ?? null,
+    configuredProviders,
     defaultModelId: settings.defaultModelId,
     defaultEffort: settings.defaultEffort,
     commitMessageModelId: settings.commitMessageModelId ?? settings.defaultModelId,
@@ -332,9 +366,15 @@ function settingsView(props: { settings: AgentModelSettings }): AgentModelSettin
       'medium',
     planningModelId: settings.planningModelId ?? settings.defaultModelId,
     planningEffort: settings.planningEffort ?? settings.defaultEffort,
-    providerDefaults: settings.providerDefaults,
+    providerDefaults: Object.fromEntries(
+      Object.entries(settings.providerDefaults).filter(([providerName]) =>
+        configuredProviders.includes(providerName),
+      ),
+    ),
     typeDefaults: settings.typeDefaults,
-    models: settings.models.map((model) => summarizeAgentModel({ model })),
+    models: settings.models
+      .filter((model) => configuredProviders.includes(model.providerName))
+      .map((model) => summarizeAgentModel({ model })),
   }
 }
 
@@ -454,8 +494,11 @@ export async function createAgentModel(props: {
     defaultEffort: input.defaultEffort,
     enabled: input.enabled ?? true,
   })
+  const base = { ...settings, models: [...settings.models, model] }
   const next = normalizeSettings({
-    settings: { ...settings, models: [...settings.models, model] },
+    settings: model.enabled
+      ? addConfiguredProvider({ settings: base, providerName: model.providerName })
+      : base,
   })
   await writeAgentModelSettings({ root: props.root, settings: next })
   return settingsView({ settings: next })
@@ -493,13 +536,16 @@ export async function updateAgentModel(props: {
     defaultEffort: input.defaultEffort ?? existing.defaultEffort,
     enabled: input.enabled ?? existing.enabled,
   })
+  const base = {
+    ...settings,
+    models: settings.models.map((candidate) =>
+      candidate.id === props.id ? model : candidate,
+    ),
+  }
   const next = normalizeSettings({
-    settings: {
-      ...settings,
-      models: settings.models.map((candidate) =>
-        candidate.id === props.id ? model : candidate,
-      ),
-    },
+    settings: model.enabled
+      ? addConfiguredProvider({ settings: base, providerName: model.providerName })
+      : base,
   })
   await writeAgentModelSettings({ root: props.root, settings: next })
   return settingsView({ settings: next })
@@ -621,13 +667,19 @@ export async function setProviderDefaultAgentModel(props: {
   const model = settings.models.find((candidate) => candidate.id === props.id)
   if (!model) throw new Error('The selected model no longer exists.')
   const next = normalizeSettings({
-    settings: {
-      ...settings,
-      models: settings.models.map((candidate) =>
-        candidate.id === props.id ? { ...candidate, enabled: true } : candidate,
-      ),
-      providerDefaults: { ...settings.providerDefaults, [model.providerName]: model.id },
-    },
+    settings: addConfiguredProvider({
+      settings: {
+        ...settings,
+        models: settings.models.map((candidate) =>
+          candidate.id === props.id ? { ...candidate, enabled: true } : candidate,
+        ),
+        providerDefaults: {
+          ...settings.providerDefaults,
+          [model.providerName]: model.id,
+        },
+      },
+      providerName: model.providerName,
+    }),
   })
   await writeAgentModelSettings({ root: props.root, settings: next })
   return settingsView({ settings: next })
@@ -661,18 +713,24 @@ export async function importProviderModel(props: {
       (model.model === props.modelId || model.id === props.modelId),
   )
   if (existing) {
-    if (!props.makeDefault) return settingsView({ settings })
     const next = normalizeSettings({
-      settings: {
-        ...settings,
-        models: settings.models.map((model) =>
-          model.id === existing.id ? { ...model, enabled: true } : model,
-        ),
-        providerDefaults: {
-          ...settings.providerDefaults,
-          [source.providerName]: existing.id,
+      settings: addConfiguredProvider({
+        settings: {
+          ...settings,
+          models: settings.models.map((model) =>
+            model.id === existing.id ? { ...model, enabled: true } : model,
+          ),
+          ...(props.makeDefault
+            ? {
+                providerDefaults: {
+                  ...settings.providerDefaults,
+                  [source.providerName]: existing.id,
+                },
+              }
+            : {}),
         },
-      },
+        providerName: existing.providerName,
+      }),
     })
     await writeAgentModelSettings({ root: props.root, settings: next })
     return settingsView({ settings: next })
@@ -700,7 +758,10 @@ export async function importProviderModel(props: {
     enabled: true,
   })
   let next = normalizeSettings({
-    settings: { ...settings, models: [...settings.models, model] },
+    settings: addConfiguredProvider({
+      settings: { ...settings, models: [...settings.models, model] },
+      providerName: model.providerName,
+    }),
   })
   if (props.makeDefault)
     next = normalizeSettings({
