@@ -2141,7 +2141,7 @@ export function AgentSidebar(props: {
               {actionError}
             </p>
           ) : null}
-          {setup.needsSetup ? (
+          {setup.needsSetup && !props.docked ? (
             <div className='rounded-xl border border-warning/30 bg-warning/10 p-3'>
               <div className='flex items-start gap-2'>
                 <WrenchIcon

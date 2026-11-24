@@ -16,6 +16,7 @@ import { FilesPanel } from '../../components/FilesPanel/FilesPanel'
 import { SourceControlPanel } from '../../components/SourceControl/SourceControlPanel'
 import { TerminalDock } from '../../components/WorkspaceTerminal/TerminalDock'
 import { TerminalTabTitle } from '../../components/WorkspaceTerminal/TerminalTabTitle/TerminalTabTitle'
+import { ProjectSetupSidebar } from '../../components/ProjectSetup/ProjectSetupSidebar'
 import { WorkspaceNpmScripts } from '../../components/WorkspaceNpmScripts/WorkspaceNpmScripts'
 import DockableWorkspace, {
   type DockableWorkspacePanel,
@@ -348,6 +349,7 @@ export function WorkspacePage(props: {
 
   return (
     <div className='flex h-screen min-h-0 overflow-hidden bg-background text-foreground'>
+      <ProjectSetupSidebar />
       <DockableWorkspace
         storageKey='agent-center-workspace-sections-v1'
         layoutVersion={4}
