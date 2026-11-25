@@ -9,6 +9,7 @@ import {
   findProjectConfigFiles,
   readProjectConfig,
   toProjectConfigView,
+  updateProjectConfig,
 } from '../src/core/repositories/projectConfig/projectConfig'
 import { resolveFeaturesRoot } from '../src/core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 
@@ -36,6 +37,55 @@ test('finds a config at the root or inside a vendored integration', async () => 
     const resolved = await resolveFeaturesRoot({ root, refresh: true })
     assert.equal(resolved.featuresPath, 'product/features')
     assert.equal(resolved.featuresRoot, join(await realpath(root), 'product', 'features'))
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('updates preview and features while preserving advanced preview fields', async () => {
+  const root = await createRoot()
+  try {
+    await writeFile(
+      join(root, 'agent-center.config.ts'),
+      `import { defineAgentCenterConfig } from '@feature-manager/schemas/define'
+export default defineAgentCenterConfig({
+  preview: { script: 'web', envFile: '.env.local', env: { APP_MODE: 'development' } },
+  features: { path: 'features' },
+  workspaces: { agentWorktrees: true },
+})
+`,
+    )
+    await updateProjectConfig({
+      root,
+      patch: { preview: { npmScript: 'dev' }, features: { path: 'docs/features' } },
+    })
+    const result = await readProjectConfig({ root, refresh: true })
+    assert.equal(result.diagnostics.length, 0)
+    assert.equal(result.config.preview?.npmScript, 'dev')
+    assert.equal(result.config.preview?.script, undefined)
+    assert.equal(result.config.preview?.envFile, '.env.local')
+    assert.deepEqual(result.config.preview?.env, { APP_MODE: 'development' })
+    assert.equal(result.config.features?.path, 'docs/features')
+    assert.equal(result.config.workspaces?.agentWorktrees, true)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('rejects config form saves while the config file has errors', async () => {
+  const root = await createRoot()
+  try {
+    await writeFile(
+      join(root, 'agent-center.config.ts'),
+      `export default { preview: { command: 'npm' } }\n`,
+    )
+    await assert.rejects(
+      updateProjectConfig({
+        root,
+        patch: { features: { path: 'features' } },
+      }),
+      /Fix the agent-center.config.ts errors/,
+    )
   } finally {
     await rm(root, { recursive: true, force: true })
   }

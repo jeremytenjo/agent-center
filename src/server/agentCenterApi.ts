@@ -23,6 +23,7 @@ import {
   clearProjectConfigCache,
   readProjectConfig,
   toProjectConfigView,
+  updateProjectConfig,
 } from '../core/repositories/projectConfig/projectConfig'
 import { resolveFeaturesRoot } from '../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { ensureProjectSchemaPackage } from '../core/repositories/projectSchemaPackage/projectSchemaPackage'
@@ -3332,6 +3333,49 @@ export function agentCenterApiPlugin(props: {
               diagnostics,
             }),
           })
+          return
+        }
+        if (url.pathname === '/api/project/config' && request.method === 'POST') {
+          const parsed = z
+            .object({
+              preview: z
+                .object({
+                  npmScript: z.string().trim().max(64).nullable(),
+                })
+                .strict()
+                .optional(),
+              features: z
+                .object({ path: z.string().trim().max(256).nullable() })
+                .strict()
+                .optional(),
+            })
+            .strict()
+            .refine(
+              (value) => value.preview !== undefined || value.features !== undefined,
+              { message: 'Choose a project setting to save.' },
+            )
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                parsed.error.issues[0]?.message ?? 'The project setting is invalid.',
+            })
+          try {
+            const updated = await updateProjectConfig({
+              root: await projectRoot(),
+              patch: parsed.data,
+            })
+            sendJson({ response, status: 200, body: { ok: true, file: updated.file } })
+          } catch (error) {
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'Could not update the project configuration.',
+            })
+          }
           return
         }
         if (url.pathname === '/api/project/file-search' && request.method === 'GET') {

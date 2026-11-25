@@ -1,8 +1,7 @@
-import { useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 import { RefreshCwIcon } from 'lucide-react'
 
-import { FileEdit } from '../../../components/FileEdit/FileEdit'
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert'
 import { Button } from '../../../components/ui/button'
 import {
@@ -12,102 +11,169 @@ import {
   CardHeader,
   CardTitle,
 } from '../../../components/ui/card'
+import { Field, FieldLabel } from '../../../components/ui/field'
+import { Input } from '../../../components/ui/input'
 import { Skeleton } from '../../../components/ui/skeleton'
 import type { ProjectConfigView } from '../../../schemas/projectConfig.schema'
-import { apiGet } from '../../../utils/api'
+import { apiGet, apiPost } from '../../../utils/api'
+
+type Section = 'preview' | 'features'
 
 export function ProjectConfigSettings() {
-  const save = useRef<(() => void) | null>(null)
-  const [dirty, setDirty] = useState(false)
-  const [revision, setRevision] = useState(0)
   const { data, error, isLoading, mutate } = useSWR<ProjectConfigView>(
     '/api/project/config',
     (path: string) => apiGet<ProjectConfigView>({ path }),
   )
+  const savedPreview = data?.config.preview.npmScript ?? ''
+  const savedFeatures = data?.config.features.path ?? ''
+  const [previewScript, setPreviewScript] = useState(savedPreview)
+  const [featuresPath, setFeaturesPath] = useState(savedFeatures)
+  const [saving, setSaving] = useState<Section | null>(null)
+  const [actionError, setActionError] = useState('')
+
+  useEffect(() => {
+    setPreviewScript(savedPreview)
+    setFeaturesPath(savedFeatures)
+  }, [savedFeatures, savedPreview])
+
   const refresh = async (): Promise<void> => {
     const next = await apiGet<ProjectConfigView>({
       path: '/api/project/config?refresh=1',
     })
     await mutate(next, false)
   }
+  const save = async (section: Section, body: unknown): Promise<void> => {
+    setSaving(section)
+    setActionError('')
+    try {
+      await apiPost({ path: '/api/project/config', body })
+      await refresh()
+    } catch (failure) {
+      setActionError(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setSaving(null)
+    }
+  }
+  const savePreview = (): void => {
+    void save('preview', {
+      preview: { npmScript: previewScript.trim() || null },
+    })
+  }
+  const saveFeatures = (): void => {
+    const path = featuresPath.trim()
+    if (!path) {
+      setActionError('Enter a features folder.')
+      return
+    }
+    void save('features', { features: { path } })
+  }
+
+  if (isLoading && !data)
+    return (
+      <div className='flex flex-col gap-4' role='status' aria-label='Loading settings'>
+        <Skeleton className='h-40 w-full' />
+        <Skeleton className='h-40 w-full' />
+      </div>
+    )
+
+  const previewDirty = previewScript.trim() !== savedPreview
+  const featuresDirty = featuresPath.trim() !== savedFeatures
+
   return (
     <div className='flex flex-col gap-4'>
+      <div className='flex flex-wrap items-center justify-between gap-2'>
+        <div className='flex min-w-0 flex-col gap-0.5'>
+          <p className='truncate font-mono text-xs text-muted-foreground'>
+            {data?.file ?? 'agent-center.config.ts'}
+          </p>
+          <p className='text-xs text-muted-foreground'>
+            Project settings are saved to this file.
+          </p>
+        </div>
+        <Button
+          type='button'
+          variant='outline'
+          size='sm'
+          disabled={isLoading || saving !== null}
+          onClick={() => void refresh().catch(() => undefined)}
+        >
+          <RefreshCwIcon data-icon='inline-start' />
+          Reload
+        </Button>
+      </div>
+
       {error ? (
         <Alert variant='destructive'>
           <AlertTitle>Could not load project configuration</AlertTitle>
           <AlertDescription>{String(error)}</AlertDescription>
         </Alert>
       ) : null}
+      {actionError ? (
+        <p role='alert' className='text-sm text-destructive'>
+          {actionError}
+        </p>
+      ) : null}
 
-      <Card className='overflow-hidden'>
-        <CardHeader className='flex flex-row items-start justify-between gap-3 border-b border-border'>
-          <div className='flex min-w-0 flex-col gap-1'>
-            <CardTitle>Configuration file</CardTitle>
-            <CardDescription className='truncate font-mono text-xs'>
-              {data?.file ?? 'No agent-center.config.ts found'}
-            </CardDescription>
-          </div>
-          <div className='flex shrink-0 items-center gap-2'>
-            {dirty ? (
-              <span className='text-xs text-muted-foreground'>Unsaved changes</span>
-            ) : null}
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              disabled={isLoading}
-              onClick={() => {
-                setRevision((value) => value + 1)
-                void refresh().catch(() => undefined)
-              }}
-            >
-              <RefreshCwIcon data-icon='inline-start' />
-              Reload
-            </Button>
-            <Button
-              type='button'
-              size='sm'
-              disabled={!dirty || !data?.file}
-              onClick={() => save.current?.()}
-            >
-              Save
-            </Button>
-          </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>Preview</CardTitle>
+          <CardDescription>How Agent Center starts the project preview.</CardDescription>
         </CardHeader>
-        {isLoading ? (
-          <CardContent className='flex flex-col gap-2'>
-            <Skeleton className='h-4 w-64' />
-            <Skeleton className='h-4 w-48' />
-            <Skeleton className='h-4 w-56' />
-          </CardContent>
-        ) : data?.file ? (
-          <div className='h-[min(60vh,680px)] min-h-[420px]'>
-            <FileEdit
-              key={`${data.file}:${revision}`}
-              path={data.file}
-              line={1}
-              onDirtyChange={setDirty}
-              saveRef={save}
-              onSaved={() => {
-                setDirty(false)
-                void refresh().catch(() => undefined)
-              }}
+        <CardContent className='flex flex-col gap-4'>
+          <Field>
+            <FieldLabel htmlFor='preview-npm-script'>NPM script</FieldLabel>
+            <Input
+              id='preview-npm-script'
+              value={previewScript}
+              placeholder='dev'
+              onChange={(event) => setPreviewScript(event.target.value)}
             />
+            <p className='text-xs text-muted-foreground'>
+              Runs with <code>npm run &lt;script&gt;</code>.
+            </p>
+          </Field>
+          <div className='flex justify-end'>
+            <Button
+              type='button'
+              size='sm'
+              disabled={!previewDirty || saving !== null}
+              onClick={savePreview}
+            >
+              {saving === 'preview' ? 'Saving…' : 'Save'}
+            </Button>
           </div>
-        ) : (
-          <CardContent className='flex flex-col gap-3 text-sm'>
-            <div>
-              <p className='font-medium'>No project config yet</p>
-              <p className='mt-1 text-muted-foreground'>
-                Add <code>agent-center.config.ts</code> anywhere in the project, for
-                example under <code>integrations/agent-center/</code>.
-              </p>
-            </div>
-            <pre className='overflow-auto rounded-lg border border-border bg-muted/30 p-3 text-xs'>
-              {`export default {\n  preview: { npmScript: 'dev', envFile: '.env.local' },\n  features: { path: 'features' },\n}`}
-            </pre>
-          </CardContent>
-        )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Features</CardTitle>
+          <CardDescription>Where feature definitions are stored.</CardDescription>
+        </CardHeader>
+        <CardContent className='flex flex-col gap-4'>
+          <Field>
+            <FieldLabel htmlFor='features-path'>Path</FieldLabel>
+            <Input
+              id='features-path'
+              value={featuresPath}
+              placeholder='features'
+              onChange={(event) => setFeaturesPath(event.target.value)}
+            />
+            <p className='text-xs text-muted-foreground'>
+              Relative to the project root. Defaults to <code>features</code>.
+            </p>
+          </Field>
+          <div className='flex justify-end'>
+            <Button
+              type='button'
+              size='sm'
+              disabled={!featuresDirty || saving !== null}
+              onClick={saveFeatures}
+            >
+              {saving === 'features' ? 'Saving…' : 'Save'}
+            </Button>
+          </div>
+        </CardContent>
       </Card>
 
       {data?.warnings.map((warning) => (

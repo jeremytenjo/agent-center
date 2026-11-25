@@ -1,5 +1,5 @@
 import { realpathSync } from 'node:fs'
-import { readdir, realpath, stat } from 'node:fs/promises'
+import { readdir, realpath, stat, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 import {
@@ -280,6 +280,92 @@ export async function readProjectConfig(props: {
     diagnostics: read.diagnostics,
     warnings,
   }
+}
+
+export type ProjectConfigPatch = {
+  preview?: { npmScript?: string | null }
+  features?: { path?: string | null }
+}
+
+const quote = (value: string): string => JSON.stringify(value)
+
+const serializeProjectConfig = (config: ProjectConfig): string => {
+  const lines = [
+    "import { defineAgentCenterConfig } from '@feature-manager/schemas/define'",
+    '',
+    'export default defineAgentCenterConfig({',
+  ]
+  const preview = config.preview
+  if (preview && Object.keys(preview).length > 0) {
+    lines.push('  preview: {')
+    if (preview.script) lines.push(`    script: ${quote(preview.script)},`)
+    if (preview.npmScript) lines.push(`    npmScript: ${quote(preview.npmScript)},`)
+    if (preview.command) lines.push(`    command: ${quote(preview.command)},`)
+    if (preview.args) lines.push(`    args: ${JSON.stringify(preview.args)},`)
+    if (preview.envFile) lines.push(`    envFile: ${quote(preview.envFile)},`)
+    if (preview.env && Object.keys(preview.env).length > 0)
+      lines.push(`    env: ${JSON.stringify(preview.env)},`)
+    lines.push('  },')
+  }
+  if (config.features?.path) {
+    lines.push('  features: {')
+    lines.push(`    path: ${quote(config.features.path)},`)
+    lines.push('  },')
+  }
+  if (config.workspaces?.agentWorktrees !== undefined) {
+    lines.push('  workspaces: {')
+    lines.push(`    agentWorktrees: ${config.workspaces.agentWorktrees},`)
+    lines.push('  },')
+  }
+  lines.push('})', '')
+  return lines.join('\n')
+}
+
+/**
+ * Update the authored config through the two editable sections. Other preview
+ * fields and workspaces are preserved; setting npmScript replaces the other
+ * preview command forms because the schema allows only one.
+ */
+export async function updateProjectConfig(props: {
+  root: string
+  patch: ProjectConfigPatch
+}): Promise<{ file: string; config: ProjectConfig }> {
+  const result = await readProjectConfig({ root: props.root, refresh: true })
+  if (result.diagnostics.length > 0)
+    throw new Error(
+      'Fix the agent-center.config.ts errors before saving project configuration.',
+    )
+  const next: ProjectConfig = { ...result.config }
+  if (props.patch.preview) {
+    const preview = { ...result.config.preview }
+    if ('npmScript' in props.patch.preview) {
+      const value = props.patch.preview.npmScript?.trim()
+      if (value) {
+        preview.npmScript = value
+        delete preview.script
+        delete preview.command
+        delete preview.args
+      } else {
+        delete preview.npmScript
+      }
+    }
+    if (Object.keys(preview).length > 0) next.preview = preview
+    else delete next.preview
+  }
+  if (props.patch.features) {
+    const features = { ...result.config.features }
+    if ('path' in props.patch.features) {
+      const value = props.patch.features.path?.trim()
+      if (value) features.path = value
+      else delete features.path
+    }
+    if (Object.keys(features).length > 0) next.features = features
+    else delete next.features
+  }
+  const file = result.file ?? CONFIG_FILE_NAME
+  await writeFile(resolve(props.root, file), serializeProjectConfig(next), 'utf8')
+  clearProjectConfigCache({ root: props.root })
+  return { file, config: next }
 }
 
 export function clearProjectConfigCache(props: { root?: string } = {}): void {
