@@ -3,7 +3,6 @@ import { BotIcon } from 'lucide-react'
 
 import { AgentSidebar } from '../../pages/AgentCenterPage/AgentCenterPage'
 import { useAgentRailOpen } from '../../hooks/useAgentRailOpen/useAgentRailOpen'
-import { useSetupAssistantVisibility } from '../../hooks/useSetupAssistantVisibility/useSetupAssistantVisibility'
 import { useSetupConversationBootstrap } from '../../hooks/useSetupConversationBootstrap/useSetupConversationBootstrap'
 import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 import { useWorkspaces } from '../../lib/workspaceServers'
@@ -22,7 +21,6 @@ export function ProjectShell(props: {
   onCreateFeature?: () => void
 }) {
   const agents = useAgentRailOpen()
-  const visibility = useSetupAssistantVisibility()
   const setup = useSetupConversationBootstrap()
   const workspaceId = useActiveWorkspaceId()
   const { data: workspaces } = useWorkspaces()
@@ -33,9 +31,7 @@ export function ProjectShell(props: {
     /^fm\/([a-z0-9-]+)\/feature$/,
   )?.[1]
   const autoOpenConversationId =
-    visibility.visible &&
-    setup.conversationId &&
-    (setup.needsSetup || setup.needsProvider)
+    setup.conversationId && (setup.needsSetup || setup.needsProvider)
       ? setup.conversationId
       : null
   return (

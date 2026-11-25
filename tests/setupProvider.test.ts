@@ -133,7 +133,7 @@ test('welcomes support questions when project setup is complete', () => {
   assert.equal(result.messages.length, 1)
   assert.match(result.messages[0]!, /Agent Center/)
   assert.match(result.messages[0]!, /Everything is set up/)
-  assert.match(result.messages[0]!, /Project settings/)
+  assert.match(result.messages[0]!, /agents list/)
   assert.match(result.messages[0]!, /updates, migrations/)
 })
 

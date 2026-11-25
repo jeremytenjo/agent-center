@@ -54,7 +54,7 @@ export const providerSetupMessage: SetupMessage = {
 }
 
 export const setupCompleteMessage =
-  'Everything is set up. Have fun! You can close me now and turn the setup assistant back on in Project settings whenever you need help with updates, migrations, or anything else in Agent Center.'
+  'Everything is set up. Have fun! The setup assistant stays in your agents list whenever you need help with updates, migrations, or anything else in Agent Center.'
 
 /** One assistant message per missing setup item, then the config questions. */
 export function projectSetupMessages(props: { issues: ProjectSetupIssue[] }): {

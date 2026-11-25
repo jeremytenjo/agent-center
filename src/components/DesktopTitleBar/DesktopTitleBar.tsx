@@ -5,7 +5,6 @@ import { ProviderUsageStatus } from '../ProviderUsageStatus/ProviderUsageStatus'
 import useSWR from 'swr'
 
 import { useHashRoute } from '../../hooks/useHashRoute'
-import { useSetupAssistantVisibility } from '../../hooks/useSetupAssistantVisibility/useSetupAssistantVisibility'
 import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { cn } from 'cn'
 import { Breadcrumbs, type BreadcrumbItem } from '../Breadcrumbs/Breadcrumbs'
@@ -120,16 +119,8 @@ export function DesktopTitleBar() {
   const { route } = useHashRoute()
   const activeWorkspaceId = useActiveWorkspaceId()
   const agentsRail = useAgentRailOpen()
-  const setupAssistant = useSetupAssistantVisibility()
-  const setupAssistantRef = useRef(setupAssistant)
-  setupAssistantRef.current = setupAssistant
   useEffect(() => {
     return window.agentCenterDesktop?.onTitleBarMenuAction?.((action) => {
-      if (action === 'toggle-setup-assistant') {
-        const current = setupAssistantRef.current
-        void current.setVisible(!current.visible).catch(() => undefined)
-        return
-      }
       if (action === 'project-settings')
         window.location.hash = withAgentCenterParams('#/agent-center/settings/general')
     })
@@ -340,8 +331,6 @@ export function DesktopTitleBar() {
           title='More actions'
           onClick={() =>
             window.agentCenterDesktop?.showTitleBarMenu?.({
-              setupAssistantVisible: setupAssistant.visible,
-              setupAssistantEnabled: route.name !== 'projects' && !setupAssistant.loading,
               projectSettingsEnabled: route.name !== 'projects',
             })
           }

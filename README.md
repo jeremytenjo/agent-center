@@ -23,7 +23,7 @@ Select an agent and choose **Preview**. Agent Center starts the project's `web` 
 
 ## Project configuration
 
-The setup assistant can help with configuration, Agent Center questions, troubleshooting, and upgrades. It is a chat: its questions and setup progress live in the Project setup conversation in the agents rail, and questions that offer a choice, such as the project's AI provider, render as actions in the message. Use **Project settings → General → Setup assistant** to control whether that conversation opens automatically while the project needs setup.
+The setup assistant can help with configuration, Agent Center questions, troubleshooting, and upgrades. It is a chat: its questions and setup progress live in the Project setup conversation in the agents rail, and questions that offer a choice, such as the project's AI provider, render as actions in the message. The conversation opens automatically while the project needs setup or an AI provider.
 
 A project is configured by one tracked `agent-center.config.ts`. Add it at the project root or anywhere inside the project, including a vendored integration such as `integrations/agent-center/agent-center.config.ts`. Agent Center finds it recursively, skips generated folders, and requires exactly one config file. Relative paths always resolve from the project root, not the config file's directory.
 

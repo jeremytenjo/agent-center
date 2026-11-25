@@ -744,26 +744,11 @@ if (hasSingleInstanceLock)
       (
         event,
         props?: {
-          setupAssistantVisible?: boolean
-          setupAssistantEnabled?: boolean
           projectSettingsEnabled?: boolean
         },
       ) => {
         if (event.sender !== window.webContents) return
         const menu = Menu.buildFromTemplate([
-          {
-            label:
-              props?.setupAssistantVisible === true
-                ? 'Turn off setup assistant auto-open'
-                : 'Turn on setup assistant auto-open',
-            enabled: props?.setupAssistantEnabled !== false,
-            click: () =>
-              window.webContents.send(
-                'window:title-menu-action',
-                'toggle-setup-assistant',
-              ),
-          },
-          { type: 'separator' },
           {
             label: 'Project settings',
             enabled: props?.projectSettingsEnabled !== false,
