@@ -281,7 +281,7 @@ function AddModelDropdown(props: {
   configuredModels: AgentModelSummary[]
   importingKey: string | null
   onAdd: (providerName: string, model: DiscoveredModel) => void
-  onCustom: () => void
+  onCustom?: () => void
   onBack?: () => void
   title?: string
   showCustom?: boolean
@@ -409,7 +409,7 @@ function AddModelDropdown(props: {
           )
         })}
       </div>
-      {props.showCustom === false ? null : (
+      {props.showCustom === false || !props.onCustom ? null : (
         <div className='border-t border-border p-1'>
           <PopoverPrimitive.Close asChild>
             <button
@@ -419,9 +419,9 @@ function AddModelDropdown(props: {
             >
               <PlusIcon aria-hidden='true' className='size-3.5 text-muted-foreground' />
               <span className='flex flex-col'>
-                <span className='font-medium'>Custom provider…</span>
+                <span className='font-medium'>Custom model…</span>
                 <span className='text-[11px] text-muted-foreground'>
-                  Configure provider, runtime, auth, and command
+                  Configure a model manually for this provider
                 </span>
               </span>
             </button>
@@ -439,7 +439,6 @@ function AddProviderDropdown(props: {
   configuredModels: AgentModelSummary[]
   importingKey: string | null
   onAdd: (providerName: string, model: DiscoveredModel) => void
-  onCustom: () => void
 }) {
   const [selected, setSelected] = useState<string | null>(null)
   const group = selected
@@ -454,7 +453,6 @@ function AddProviderDropdown(props: {
         configuredModels={props.configuredModels}
         importingKey={props.importingKey}
         onAdd={props.onAdd}
-        onCustom={props.onCustom}
         onBack={() => setSelected(null)}
         title='Add a model'
         showCustom={false}
@@ -499,23 +497,6 @@ function AddProviderDropdown(props: {
             </button>
           )
         })}
-      </div>
-      <div className='border-t border-border p-1'>
-        <PopoverPrimitive.Close asChild>
-          <button
-            type='button'
-            onClick={props.onCustom}
-            className='flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted'
-          >
-            <PlusIcon aria-hidden='true' className='size-3.5 text-muted-foreground' />
-            <span className='flex flex-col'>
-              <span className='font-medium'>Custom provider…</span>
-              <span className='text-[11px] text-muted-foreground'>
-                Configure provider, runtime, auth, and command
-              </span>
-            </span>
-          </button>
-        </PopoverPrimitive.Close>
       </div>
     </div>
   )
@@ -1088,7 +1069,16 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
           : 'custom'
       byLabel.set(label, { provider, label, models: [] })
     }
-    return [...byLabel.values()]
+    for (const [label, provider] of [
+      ['OpenAI', 'openai'],
+      ['DeepSeek', 'deepseek'],
+    ] as const) {
+      if (!byLabel.has(label)) byLabel.set(label, { provider, label, models: [] })
+    }
+    const all = [...byLabel.values()]
+    const rank = (group: ModelGroup): number =>
+      group.label === 'OpenAI' ? 0 : group.label === 'DeepSeek' ? 1 : 2
+    return all.sort((left, right) => rank(left) - rank(right))
   })()
   const globalDefaultModel = settings.models.find(
     (model) => model.id === settings.defaultModelId,
@@ -1157,7 +1147,6 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
                       makeDefault: false,
                     })
                   }
-                  onCustom={() => openCreate()}
                 />
               </PopoverPrimitive.Content>
             </PopoverPrimitive.Portal>

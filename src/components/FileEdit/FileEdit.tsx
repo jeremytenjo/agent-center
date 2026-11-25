@@ -277,7 +277,7 @@ export function FileEdit(props: {
                     return []
                   }
                 },
-                { delay: 3000 },
+                { delay: 300 },
               ),
               keymap.of([
                 {
