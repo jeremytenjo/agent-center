@@ -31,26 +31,17 @@ export const projectSettingsCta: AgentConversationCta = {
 }
 
 /**
- * The provider question belongs in the conversation, not in a separate panel.
- * The actions open the provider connection flow for the project.
+ * Provider setup lives in project settings. The setup conversation points there
+ * instead of offering inline provider choices.
  */
 export const providerSetupMessage: SetupMessage = {
-  text: 'Which AI provider should this project use? Agent Center uses it for the Agent Center Assistant and every agent conversation.',
-  ctas: [
-    {
-      id: 'openai',
-      label: 'OpenAI',
-      description: 'Sign in with Codex',
-      action: 'setup-provider:openai',
-      tone: 'primary',
-    },
-    {
-      id: 'deepseek',
-      label: 'DeepSeek',
-      description: 'Use an API key',
-      action: 'setup-provider:deepseek',
-    },
-  ],
+  text: 'Add an AI provider in General settings to use the Agent Center Assistant and every agent conversation.',
+  ctas: [projectSettingsCta],
+}
+
+/** The old inline provider question; hidden from existing setup conversations. */
+export function isLegacyProviderSetupMessage(text: string): boolean {
+  return text.startsWith('Which AI provider should this project use?')
 }
 
 export const setupCompleteMessage =
@@ -124,10 +115,11 @@ export async function startProjectSetupChat(props: {
   const provider = readSetupProvider(settings)
   const modelId = provider.model?.id ?? settings.defaultModelId
   const effort = provider.model?.defaultEffort ?? settings.defaultEffort
-  const messages: SetupMessage[] = projectSetupMessages({
-    issues: props.issues,
-  }).messages.map((text, index) => {
-    const issue = props.issues[index]
+  const baseMessages = projectSetupMessages({ issues: props.issues }).messages.filter(
+    (text) => !(props.needsProvider && text === setupCompleteMessage),
+  )
+  const messages: SetupMessage[] = baseMessages.map((text) => {
+    const issue = props.issues.find((candidate) => text.includes(candidate.title))
     const actionable = issue?.id === 'config' || issue?.id === 'dev'
     return {
       text,

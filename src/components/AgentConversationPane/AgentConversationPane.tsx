@@ -57,6 +57,7 @@ import {
 import { composerFocusEvent } from '../../lib/composerFocus/composerFocus'
 import { useSetupProviderCta } from '../../hooks/useSetupProviderCta/useSetupProviderCta'
 import { SetupConversationProgress } from '../ProjectSetup/SetupConversationProgress/SetupConversationProgress'
+import { isLegacyProviderSetupMessage } from '../../lib/projectSetup/projectSetup'
 
 export type AgentConversationPaneProps = {
   conversationId: string
@@ -207,18 +208,20 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   const groups = useMemo(
     () =>
       groupConversationItems([
-        ...(conversation?.messages ?? []).map((message): ConversationItem => ({
-          id: message.id,
-          type:
-            message.role === 'user'
-              ? 'userMessage'
-              : message.role === 'agent'
-                ? 'agentMessage'
-                : 'errorMessage',
-          text: message.text,
-          ...(message.ctas?.length ? { ctas: message.ctas } : {}),
-          createdAt: message.createdAt,
-        })),
+        ...(conversation?.messages ?? [])
+          .filter((message) => !isLegacyProviderSetupMessage(message.text))
+          .map((message): ConversationItem => ({
+            id: message.id,
+            type:
+              message.role === 'user'
+                ? 'userMessage'
+                : message.role === 'agent'
+                  ? 'agentMessage'
+                  : 'errorMessage',
+            text: message.text,
+            ...(message.ctas?.length ? { ctas: message.ctas } : {}),
+            createdAt: message.createdAt,
+          })),
         ...(inspection.data?.activities ?? []),
       ]),
     [conversation?.messages, inspection.data?.activities],

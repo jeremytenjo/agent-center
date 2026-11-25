@@ -137,14 +137,14 @@ test('welcomes support questions when project setup is complete', () => {
   assert.match(result.messages[0]!, /updates, migrations/)
 })
 
-test('the provider question is a message with project actions', () => {
-  assert.match(providerSetupMessage.text, /Which AI provider should this project use\?/)
+test('the provider reminder points to project settings', () => {
+  assert.match(providerSetupMessage.text, /Add an AI provider in General settings/)
   assert.deepEqual(
     providerSetupMessage.ctas?.map((cta) => cta.action),
-    ['setup-provider:openai', 'setup-provider:deepseek'],
+    ['settings:general'],
   )
   assert.deepEqual(
     providerSetupMessage.ctas?.map((cta) => cta.label),
-    ['OpenAI', 'DeepSeek'],
+    ['Open General settings'],
   )
 })

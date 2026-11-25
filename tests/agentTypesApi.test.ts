@@ -946,7 +946,7 @@ test('records each setup issue as one assistant message', async () => {
   }
 })
 
-test('starts the setup chat without a provider and seeds the provider CTAs', async () => {
+test('starts the setup chat without a provider and points to project settings', async () => {
   const fixture = await createTempRepository()
   try {
     await withServer({
@@ -969,20 +969,25 @@ test('starts the setup chat without a provider and seeds the provider CTAs', asy
             }
           }
           assert.equal(body.conversation.typeId, 'setup-assistant')
+          assert.equal(
+            body.conversation.messages.some((message) =>
+              message.text.startsWith('Which AI provider'),
+            ),
+            false,
+          )
           const providerMessage = body.conversation.messages.find((message) =>
-            message.text.startsWith('Which AI provider'),
+            message.text.startsWith('Add an AI provider'),
           )
           assert.ok(providerMessage)
           assert.deepEqual(
             providerMessage.ctas?.map((cta) => cta.action),
-            ['setup-provider:openai', 'setup-provider:deepseek'],
-          )
-          const completion = body.conversation.messages.find((message) =>
-            message.text.startsWith('Everything is set up'),
-          )
-          assert.deepEqual(
-            completion?.ctas?.map((cta) => cta.action),
             ['settings:general'],
+          )
+          assert.equal(
+            body.conversation.messages.some((message) =>
+              message.text.startsWith('Everything is set up'),
+            ),
+            false,
           )
           await startProjectSetupChat({
             issues: [
