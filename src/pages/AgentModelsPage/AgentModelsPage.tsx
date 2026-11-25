@@ -56,7 +56,6 @@ import {
   usageWindowLabel,
   visibleUsageWindows,
 } from '../../components/ProviderUsageStatus/utils/providerUsageDisplay'
-import type { ProviderUsage } from '../../core/agents/providerUsage/providerUsage'
 import { CodexAccountsCard } from '../../components/CodexAccounts/CodexAccountsCard'
 import { ClaudeAccountCard } from '../../components/ClaudeAccount/ClaudeAccountCard/ClaudeAccountCard'
 import { SetupProviderDialog } from '../../components/ProjectSetup/SetupProviderDialog/SetupProviderDialog'
@@ -67,6 +66,10 @@ import type {
 } from '../../schemas/agentModel.schema'
 import type { AgentType } from '../../schemas/agentType.schema'
 import { useNow } from '../../hooks/useNow/useNow'
+import {
+  revalidateProviderUsage,
+  useProviderUsage,
+} from '../../hooks/useProviderUsage/useProviderUsage'
 import { groupAgentModels } from '../../lib/agentModels'
 import { capitalizeName } from '../../lib/formatName'
 import { apiDelete, apiGet, apiPost } from '../../utils/api'
@@ -173,24 +176,12 @@ function ModelStatus(props: { model: AgentModelSummary }) {
 
 function ProviderUsageDisplay(props: { model: AgentModelSummary }) {
   const { now } = useNow()
-  const supported =
-    (props.model.provider === 'deepseek' && props.model.auth.type === 'api-key') ||
-    (props.model.provider === 'openai' &&
-      props.model.runtime === 'codex' &&
-      props.model.auth.type === 'cli') ||
-    props.model.runtime === 'claude'
-  const { data, error, isLoading, mutate } = useSWR<{ usage: ProviderUsage }>(
-    supported
-      ? `/api/agent-models/usage?modelId=${encodeURIComponent(props.model.id)}`
-      : null,
-    (path: string) => apiGet({ path }),
-    { refreshInterval: 60_000, revalidateOnFocus: true, shouldRetryOnError: false },
-  )
+  const { usage, error, isLoading, supported, refresh } = useProviderUsage({
+    model: props.model,
+  })
   if (!supported) return null
   const effective =
-    data?.usage.kind === 'limits'
-      ? effectiveUsageWindows({ windows: data.usage.windows })
-      : null
+    usage?.kind === 'limits' ? effectiveUsageWindows({ windows: usage.windows }) : null
   const visibleWindows = effective ? visibleUsageWindows(effective).windows : []
   return (
     <div
@@ -199,7 +190,7 @@ function ProviderUsageDisplay(props: { model: AgentModelSummary }) {
     >
       <div className='flex items-center justify-between gap-3'>
         <span className='text-xs font-medium text-muted-foreground'>
-          {data?.usage.kind === 'balance' ? 'Available balance' : 'Usage limits'}
+          {usage?.kind === 'balance' ? 'Available balance' : 'Usage limits'}
         </span>
         <Button
           type='button'
@@ -208,7 +199,7 @@ function ProviderUsageDisplay(props: { model: AgentModelSummary }) {
           className='size-6'
           aria-label={`Refresh ${props.model.providerName} usage`}
           title='Refresh usage'
-          onClick={() => void mutate()}
+          onClick={() => refresh()}
         >
           <RefreshCwIcon />
         </Button>
@@ -217,9 +208,9 @@ function ProviderUsageDisplay(props: { model: AgentModelSummary }) {
         <p className='mt-1 text-xs text-muted-foreground'>Loading…</p>
       ) : error ? (
         <p className='mt-1 text-xs text-muted-foreground'>Usage unavailable</p>
-      ) : data?.usage.kind === 'balance' ? (
+      ) : usage?.kind === 'balance' ? (
         <div className='mt-1 flex flex-wrap gap-4'>
-          {data.usage.balances.map((balance) => (
+          {usage.balances.map((balance) => (
             <p key={balance.currency} className='text-sm font-medium tabular-nums'>
               {balance.total}{' '}
               <span className='text-xs font-normal text-muted-foreground'>
@@ -228,7 +219,7 @@ function ProviderUsageDisplay(props: { model: AgentModelSummary }) {
             </p>
           ))}
         </div>
-      ) : data?.usage.kind === 'limits' ? (
+      ) : usage?.kind === 'limits' ? (
         <div className='mt-2 grid gap-3 sm:grid-cols-2'>
           {visibleWindows.map((window) => {
             const { label } = usageWindowLabel({ minutes: window.minutes })
@@ -826,6 +817,7 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
             : await apiPost<AgentModelSettingsView>({ path: '/api/agent-models', body }),
       )
       window.dispatchEvent(new Event('agent-models-changed'))
+      revalidateProviderUsage()
       setDialogOpen(false)
       void loadAvailable()
     } catch (failure) {
@@ -1032,6 +1024,7 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
         return next
       })
       window.dispatchEvent(new Event('agent-models-changed'))
+      revalidateProviderUsage()
       await loadAvailable()
     } catch (failure) {
       setActionError(failure instanceof Error ? failure.message : String(failure))
@@ -1249,6 +1242,7 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
             }}
             onChanged={() => {
               void load()
+              revalidateProviderUsage()
               window.dispatchEvent(new Event('agent-models-changed'))
             }}
             onConnected={() => setConnectProvider(null)}
@@ -1748,10 +1742,20 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
                   <AccordionContent className='px-4 pt-0'>
                     <div className='flex flex-col gap-4'>
                       {group.provider === 'openai' ? (
-                        <CodexAccountsCard onChanged={() => void load()} />
+                        <CodexAccountsCard
+                          onChanged={() => {
+                            revalidateProviderUsage()
+                            void load()
+                          }}
+                        />
                       ) : null}
                       {group.provider === 'anthropic' ? (
-                        <ClaudeAccountCard onChanged={() => void load()} />
+                        <ClaudeAccountCard
+                          onChanged={() => {
+                            revalidateProviderUsage()
+                            void load()
+                          }}
+                        />
                       ) : null}
                       {defaultModel ? (
                         <ProviderUsageDisplay model={defaultModel} />

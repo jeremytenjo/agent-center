@@ -1,7 +1,6 @@
 import useSWR from 'swr'
 import { SettingsIcon } from 'lucide-react'
 
-import type { ProviderUsage } from '../../core/agents/providerUsage/providerUsage'
 import type {
   AgentModelSettingsView,
   AgentModelSummary,
@@ -9,6 +8,7 @@ import type {
 import { apiGet } from '../../utils/api'
 import { agentCenterSettingsLink } from '../../lib/agentFeatureUrl'
 import { useNow } from '../../hooks/useNow/useNow'
+import { useProviderUsage } from '../../hooks/useProviderUsage/useProviderUsage'
 import { ProviderLogo } from '../ProviderLogo/ProviderLogo'
 import {
   formatProviderUsage,
@@ -18,20 +18,17 @@ import {
 
 function ProviderStatus(props: { model: AgentModelSummary }) {
   const { now } = useNow()
-  const supported =
-    (props.model.provider === 'deepseek' && props.model.auth.type === 'api-key') ||
-    (props.model.provider === 'openai' &&
-      props.model.runtime === 'codex' &&
-      props.model.auth.type === 'cli') ||
-    props.model.runtime === 'claude'
-  const { data, error, isLoading } = useSWR<{ usage: ProviderUsage }>(
-    supported
-      ? `/api/agent-models/usage?modelId=${encodeURIComponent(props.model.id)}`
-      : null,
-    (path: string) => apiGet({ path }),
-    { refreshInterval: 60_000, revalidateOnFocus: true, shouldRetryOnError: false },
-  )
-  const usage = data?.usage ? formatProviderUsage({ usage: data.usage, now }) : undefined
+  const {
+    usage: providerUsage,
+    error,
+    isLoading,
+    supported,
+  } = useProviderUsage({
+    model: props.model,
+  })
+  const usage = providerUsage
+    ? formatProviderUsage({ usage: providerUsage, now })
+    : undefined
   const details = !supported
     ? 'Usage unavailable'
     : error
