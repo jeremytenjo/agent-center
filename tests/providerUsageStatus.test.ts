@@ -123,6 +123,32 @@ test('lists every usage window so the title bar matches the settings card', () =
   assert.match(html, /Weekly 86% left/)
   // The tooltip carries the weekly reset even while that window has room left.
   assert.match(html, /Weekly 86% left · resets in 3d/)
+
+  const exhausted = renderToStaticMarkup(
+    createElement(
+      SWRConfig,
+      {
+        value: {
+          fallback: {
+            '/api/agent-models': claudeSettings,
+            [`/api/agent-models/usage?modelId=${claudeModel.id}`]: {
+              usage: {
+                kind: 'limits',
+                windows: [
+                  { minutes: 300, usedPercent: 0, resetsAt: now + 5 * 3600 },
+                  { minutes: 10080, usedPercent: 100, resetsAt: now + 72 * 3600 },
+                ],
+              },
+            },
+          },
+        },
+      },
+      createElement(ProviderUsageStatus),
+    ),
+  )
+  // An exhausted weekly limit hides the shorter window it blocks.
+  assert.doesNotMatch(exhausted, /5-hour/)
+  assert.match(exhausted, /Weekly 0% left · resets in/)
 })
 
 test('links to provider configuration when the project has no ready provider', () => {

@@ -7,6 +7,7 @@ import {
   formatResetCountdown,
   hasConfiguredProvider,
   selectUsageProviders,
+  visibleUsageWindows,
 } from '../src/components/ProviderUsageStatus/utils/providerUsageDisplay'
 import { defaultAgentModelSettings } from '../src/lib/agentModels'
 import type { AgentModelSettingsView } from '../src/schemas/agentModel.schema'
@@ -191,13 +192,20 @@ test('an exhausted weekly limit reads as 0% left until the weekly reset', () => 
       { minutes: 10080, usedPercent: 100, resetsAt: weeklyReset },
     ],
   }
+  // The exhausted weekly limit hides the shorter windows it blocks.
   assert.equal(
     formatProviderUsage({ usage, now }).text,
-    '5-hour 0% left · Weekly 0% left · resets in 3d 19h',
+    'Weekly 0% left · resets in 3d 19h',
   )
   assert.equal(
     formatProviderUsage({ usage, now }).detail,
-    '5-hour 0% left · resets in 3d 19h · weekly limit reached · Weekly 0% left · resets in 3d 19h',
+    'Weekly 0% left · resets in 3d 19h',
+  )
+  assert.deepEqual(
+    visibleUsageWindows(effectiveUsageWindows({ windows: usage.windows })).windows.map(
+      (window) => window.minutes,
+    ),
+    [10080],
   )
   const effective = effectiveUsageWindows({ windows: usage.windows })
   assert.deepEqual(effective.windows[0], {

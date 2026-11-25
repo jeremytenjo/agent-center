@@ -106,9 +106,7 @@ export function visibleUsageWindows(props: {
 /**
  * One window in the compact title bar form: every visible window is listed so
  * the title bar and the provider settings card always report the same numbers.
- * The reset countdown appears only for a window that has no use left; a window
- * blocked by the weekly limit is followed by the weekly window that owns the
- * reset.
+ * The reset countdown appears only for a window that has no use left.
  */
 export function formatUsageWindowSummary(props: {
   window: EffectiveUsageWindow
@@ -148,7 +146,9 @@ export function formatProviderUsage(props: { usage: ProviderUsage; now?: number 
     return { text, detail: text }
   }
   const now = props.now ?? Date.now()
-  const windows = effectiveUsageWindows({ windows: props.usage.windows }).windows
+  const windows = visibleUsageWindows(
+    effectiveUsageWindows({ windows: props.usage.windows }),
+  ).windows
   return {
     text:
       windows

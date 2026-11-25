@@ -54,6 +54,7 @@ import {
   effectiveUsageWindows,
   formatResetCountdown,
   usageWindowLabel,
+  visibleUsageWindows,
 } from '../../components/ProviderUsageStatus/utils/providerUsageDisplay'
 import type { ProviderUsage } from '../../core/agents/providerUsage/providerUsage'
 import { CodexAccountsCard } from '../../components/CodexAccounts/CodexAccountsCard'
@@ -186,6 +187,11 @@ function ProviderUsageDisplay(props: { model: AgentModelSummary }) {
     { refreshInterval: 60_000, revalidateOnFocus: true, shouldRetryOnError: false },
   )
   if (!supported) return null
+  const effective =
+    data?.usage.kind === 'limits'
+      ? effectiveUsageWindows({ windows: data.usage.windows })
+      : null
+  const visibleWindows = effective ? visibleUsageWindows(effective).windows : []
   return (
     <div
       className='rounded-lg border border-border/60 bg-muted/20 px-3 py-2.5'
@@ -224,46 +230,44 @@ function ProviderUsageDisplay(props: { model: AgentModelSummary }) {
         </div>
       ) : data?.usage.kind === 'limits' ? (
         <div className='mt-2 grid gap-3 sm:grid-cols-2'>
-          {effectiveUsageWindows({ windows: data.usage.windows }).windows.map(
-            (window) => {
-              const { label } = usageWindowLabel({ minutes: window.minutes })
-              return (
-                <div
-                  key={`${window.minutes}-${window.resetsAt}`}
-                  className='flex min-w-0 flex-col gap-1.5'
-                >
-                  <div className='flex items-baseline justify-between gap-3 text-xs'>
-                    <span className='text-muted-foreground'>{label}</span>
-                    <span className='font-medium tabular-nums'>
-                      {window.remaining}% left
-                    </span>
-                  </div>
-                  <div
-                    className='h-1 overflow-hidden rounded-full bg-muted'
-                    role='progressbar'
-                    aria-label={`${label} usage remaining`}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={window.remaining}
-                  >
-                    <div
-                      className='h-full rounded-full bg-foreground/60'
-                      style={{ width: `${window.remaining}%` }}
-                    />
-                  </div>
-                  {window.resetsAt ? (
-                    <span
-                      className='text-xs text-muted-foreground'
-                      title={new Date(window.resetsAt * 1000).toLocaleString()}
-                    >
-                      {`Resets in ${formatResetCountdown({ resetsAt: window.resetsAt, now })}`}
-                      {window.blockedByWeekly ? ' · weekly limit reached' : ''}
-                    </span>
-                  ) : null}
+          {visibleWindows.map((window) => {
+            const { label } = usageWindowLabel({ minutes: window.minutes })
+            return (
+              <div
+                key={`${window.minutes}-${window.resetsAt}`}
+                className='flex min-w-0 flex-col gap-1.5'
+              >
+                <div className='flex items-baseline justify-between gap-3 text-xs'>
+                  <span className='text-muted-foreground'>{label}</span>
+                  <span className='font-medium tabular-nums'>
+                    {window.remaining}% left
+                  </span>
                 </div>
-              )
-            },
-          )}
+                <div
+                  className='h-1 overflow-hidden rounded-full bg-muted'
+                  role='progressbar'
+                  aria-label={`${label} usage remaining`}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={window.remaining}
+                >
+                  <div
+                    className='h-full rounded-full bg-foreground/60'
+                    style={{ width: `${window.remaining}%` }}
+                  />
+                </div>
+                {window.resetsAt ? (
+                  <span
+                    className='text-xs text-muted-foreground'
+                    title={new Date(window.resetsAt * 1000).toLocaleString()}
+                  >
+                    {`Resets in ${formatResetCountdown({ resetsAt: window.resetsAt, now })}`}
+                    {window.blockedByWeekly ? ' · weekly limit reached' : ''}
+                  </span>
+                ) : null}
+              </div>
+            )
+          })}
         </div>
       ) : null}
     </div>
