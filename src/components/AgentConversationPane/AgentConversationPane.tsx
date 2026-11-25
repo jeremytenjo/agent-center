@@ -129,7 +129,13 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   const inspection = useSWR<ConversationInspection>(
     `/api/agent-conversations/${encodeURIComponent(props.conversationId)}`,
     (path: string) => apiGet<ConversationInspection>({ path }),
-    { refreshInterval: 1500, revalidateOnFocus: true, shouldRetryOnError: false },
+    {
+      // Poll faster while a turn runs so the streamed reply grows in view;
+      // fall back to a slow refresh for an idle conversation.
+      refreshInterval: (data) => (data?.busy ? 600 : 1500),
+      revalidateOnFocus: true,
+      shouldRetryOnError: false,
+    },
   )
   const modelSettings = useSWR<AgentModelSettingsView>(
     '/api/agent-models',
@@ -146,6 +152,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     isSetupConversation: conversation?.title === 'Project setup',
   })
   const busy = Boolean(inspection.data?.busy)
+  const streamingText = busy ? progress.trim() : ''
   const onSettled = useRef(props.onSettled)
   onSettled.current = props.onSettled
   const [draft, setDraft] = useState(() =>
@@ -223,8 +230,24 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
             createdAt: message.createdAt,
           })),
         ...(inspection.data?.activities ?? []),
+        // The reply is not stored until the turn finishes; render the live
+        // stream as the assistant message while it is still arriving.
+        ...(streamingText
+          ? [
+              {
+                id: `streaming:${props.conversationId}`,
+                type: 'agentMessage' as const,
+                text: streamingText,
+              },
+            ]
+          : []),
       ]),
-    [conversation?.messages, inspection.data?.activities],
+    [
+      conversation?.messages,
+      inspection.data?.activities,
+      streamingText,
+      props.conversationId,
+    ],
   )
   const attachmentsFor = useCallback(
     (item: ConversationItem) => {
@@ -270,7 +293,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   useEffect(() => {
     const element = messagesRef.current
     if (element) element.scrollTop = element.scrollHeight
-  }, [messageCount, optimistic.messages.length, busy, pendingSince])
+  }, [messageCount, optimistic.messages.length, busy, pendingSince, streamingText.length])
 
   // The server reports `busy` only after the run starts. Show the work state as
   // soon as the user sends so the gap never looks like a dropped message.
@@ -643,7 +666,6 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     conversation.typeId === 'setup-assistant' ||
     (conversation.typeId === 'task' && conversation.title === 'Project setup')
   const workingSince = conversation.workingSince
-  const progress = inspection.data?.progress ?? ''
 
   return (
     <div className='flex min-h-0 flex-1 flex-col gap-3'>
@@ -708,7 +730,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
         working={{
           active: busy || pendingSince !== null,
           startedAt: workingSince ?? pendingSince,
-          progress,
+          progress: streamingText ? '' : progress,
         }}
         question={
           inspection.data?.question
