@@ -122,8 +122,6 @@ export function DesktopTitleBar() {
   const agentsRail = useAgentRailOpen()
   useEffect(() => {
     return window.agentCenterDesktop?.onTitleBarMenuAction?.((action) => {
-      if (action === 'project-settings')
-        window.location.hash = withAgentCenterParams('#/agent-center/settings/general')
       if (action === 'toggle-pin') void togglePinRef.current()
     })
   }, [])
@@ -353,7 +351,6 @@ export function DesktopTitleBar() {
           title='More actions'
           onClick={() =>
             window.agentCenterDesktop?.showTitleBarMenu?.({
-              projectSettingsEnabled: route.name !== 'projects',
               pinned,
             })
           }

@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { readdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 
 /**
@@ -57,6 +57,30 @@ async function walk(props: {
 
 const inWorktree = (path: string): boolean => path.includes('worktrees')
 
+/**
+ * Merges legacy state into a directory the new build already created. Newer
+ * target files win; a conflicting legacy file is kept beside it with a
+ * `.pre-migration` suffix instead of being discarded.
+ */
+async function mergeDirectories(source: string, target: string): Promise<void> {
+  for (const entry of await readdir(source, { withFileTypes: true })) {
+    const from = join(source, entry.name)
+    const to = join(target, entry.name)
+    if (!existsSync(to)) {
+      await rename(from, to)
+      continue
+    }
+    if (entry.isDirectory() && (await stat(to)).isDirectory()) {
+      await mergeDirectories(from, to)
+      await rm(from, { recursive: true, force: true })
+      continue
+    }
+    const backup = `${to}.pre-migration`
+    if (!existsSync(backup)) await rename(from, backup)
+    else await rm(from, { recursive: true, force: true })
+  }
+}
+
 /** Reads the new state directory, or the legacy one during a dry run. */
 const stateDirectory = (): string => {
   const current = join(root, '.agent-center')
@@ -77,33 +101,51 @@ async function migrateStateDirectories(): Promise<void> {
   legacy.sort((left, right) => right.length - left.length)
   for (const directory of legacy) {
     const target = directory.replace(/\.feature-manager$/, '.agent-center')
+    record({
+      action: existsSync(target) ? 'merge state directory' : 'rename state directory',
+      path: directory,
+    })
+    if (dryRun) continue
     if (existsSync(target)) {
-      record({ action: 'skip (target exists)', path: directory })
-      continue
+      await mergeDirectories(directory, target)
+      await rm(directory, { recursive: true, force: true })
+    } else {
+      await rename(directory, target)
     }
-    record({ action: 'rename state directory', path: directory })
-    if (!dryRun) await rename(directory, target)
   }
 }
 
-async function migrateConfigs(): Promise<void> {
-  const configs: string[] = []
-  const candidates = [join(root, 'agent-center.config.ts')]
-  await walk({
-    directory: root,
-    visit: async (directory) => {
-      const candidate = join(directory, 'agent-center.config.ts')
-      if (existsSync(candidate)) configs.push(candidate)
-    },
-  })
-  for (const candidate of new Set([...candidates, ...configs])) {
-    if (!existsSync(candidate)) continue
-    const source = await readFile(candidate, 'utf8')
+async function collectSourceFiles(directory: string, out: string[]): Promise<void> {
+  let entries
+  try {
+    entries = await readdir(directory, { withFileTypes: true })
+  } catch {
+    return
+  }
+  for (const entry of entries) {
+    if (entry.isDirectory()) {
+      if (skipDirectories.has(entry.name) || entry.name === 'worktrees') continue
+      await collectSourceFiles(join(directory, entry.name), out)
+    } else if (/\.(ts|tsx|mts|cts)$/.test(entry.name)) {
+      out.push(join(directory, entry.name))
+    }
+  }
+}
+
+/**
+ * Rewrites the schema import in the project config, feature definitions, and
+ * installed type declarations. Only Agent Center contract imports are touched.
+ */
+async function migrateImports(): Promise<void> {
+  const files: string[] = []
+  await collectSourceFiles(root, files)
+  for (const file of files) {
+    const source = await readFile(file, 'utf8')
     if (!source.includes('@feature-manager/schemas')) continue
-    record({ action: 'rewrite schema import', path: candidate })
+    record({ action: 'rewrite schema import', path: file })
     if (!dryRun) {
       await writeFile(
-        candidate,
+        file,
         source.replace(/@feature-manager\/schemas/g, '@agent-center/schemas'),
       )
     }
@@ -113,9 +155,12 @@ async function migrateConfigs(): Promise<void> {
 async function migrateAgentTypes(): Promise<void> {
   const file = join(stateDirectory(), 'agent-types.json')
   if (!existsSync(file)) return
-  const parsed = JSON.parse(await readFile(file, 'utf8')) as {
-    schemaVersion?: number
-    types?: { id?: string; builtIn?: boolean }[]
+  let parsed: { schemaVersion?: number; types?: { id?: string; builtIn?: boolean }[] }
+  try {
+    parsed = JSON.parse(await readFile(file, 'utf8'))
+  } catch {
+    record({ action: 'skip (invalid JSON)', path: file })
+    return
   }
   if (!Array.isArray(parsed.types)) return
   const kept = parsed.types.filter((type) => type.id !== 'feature-manager')
@@ -132,9 +177,12 @@ async function migrateConversations(): Promise<void> {
   const files = (await readdir(directory)).filter((name) => name.endsWith('.json'))
   for (const name of files) {
     const file = join(directory, name)
-    const conversation = JSON.parse(await readFile(file, 'utf8')) as {
-      typeId?: string
-      typeName?: string
+    let conversation: { typeId?: string; typeName?: string }
+    try {
+      conversation = JSON.parse(await readFile(file, 'utf8'))
+    } catch {
+      record({ action: 'skip (invalid JSON)', path: file })
+      continue
     }
     if (conversation.typeId !== 'feature-manager') continue
     record({ action: 'update conversation type', path: file })
@@ -168,7 +216,7 @@ async function migrateModelSettings(): Promise<void> {
 }
 
 await migrateStateDirectories()
-await migrateConfigs()
+await migrateImports()
 await migrateAgentTypes()
 await migrateConversations()
 await migrateModelSettings()

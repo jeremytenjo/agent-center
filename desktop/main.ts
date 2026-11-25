@@ -739,38 +739,23 @@ if (hasSingleInstanceLock)
       window.focus()
       window.webContents.focus()
     })
-    ipcMain.on(
-      'window:title-menu',
-      (
-        event,
-        props?: {
-          projectSettingsEnabled?: boolean
-          pinned?: boolean
-        },
-      ) => {
-        if (event.sender !== window.webContents) return
-        const menu = Menu.buildFromTemplate([
-          ...(props?.pinned
-            ? []
-            : [
-                {
-                  label: 'Pin to Top',
-                  click: () =>
-                    window.webContents.send('window:title-menu-action', 'toggle-pin'),
-                },
-                { type: 'separator' as const },
-              ]),
-          {
-            label: 'Project settings',
-            enabled: props?.projectSettingsEnabled !== false,
-            click: () =>
-              window.webContents.send('window:title-menu-action', 'project-settings'),
-          },
-          { label: 'Reload', click: () => window.webContents.reload() },
-        ])
-        menu.popup({ window })
-      },
-    )
+    ipcMain.on('window:title-menu', (event, props?: { pinned?: boolean }) => {
+      if (event.sender !== window.webContents) return
+      const menu = Menu.buildFromTemplate([
+        ...(props?.pinned
+          ? []
+          : [
+              {
+                label: 'Pin to Top',
+                click: () =>
+                  window.webContents.send('window:title-menu-action', 'toggle-pin'),
+              },
+              { type: 'separator' as const },
+            ]),
+        { label: 'Reload', click: () => window.webContents.reload() },
+      ])
+      menu.popup({ window })
+    })
     ipcMain.on('app:editable-focus', (event, editable) => {
       if (event.sender === window.webContents) appEditableFocus = editable === true
     })

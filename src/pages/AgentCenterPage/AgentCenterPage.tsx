@@ -1796,7 +1796,7 @@ export function AgentSidebar(props: {
         ) : props.workspace ? (
           <div className='min-w-0'>
             <div className='flex items-center gap-1'>
-              <h2 className='truncate font-medium'>{props.workspace.name}</h2>
+              <h2 className='truncate font-medium'>{props.workspace.projectName}</h2>
             </div>
           </div>
         ) : (
