@@ -23,7 +23,7 @@ test('formats remaining usage and available balances', () => {
         ],
       },
     }).text,
-    '5-hour 68% left · Weekly 60% left',
+    '5-hour 68% left',
   )
   assert.equal(
     formatProviderUsage({
@@ -138,7 +138,7 @@ test('shows the time until reset when a usage window is exhausted', () => {
   )
 })
 
-test('every provider window appears in the title bar and the settings card', () => {
+test('the title bar hides the weekly window until it is exhausted', () => {
   const now = Date.UTC(2026, 0, 1, 12, 0, 0)
   const usage = {
     kind: 'limits' as const,
@@ -147,15 +147,13 @@ test('every provider window appears in the title bar and the settings card', () 
       { minutes: 10080, usedPercent: 14, resetsAt: (now + 72 * 3600 * 1000) / 1000 },
     ],
   }
-  assert.equal(
-    formatProviderUsage({ usage, now }).text,
-    '5-hour 0% left · resets in 3h · Weekly 86% left',
-  )
+  // The compact label only names the 5-hour window while the weekly has room.
+  assert.equal(formatProviderUsage({ usage, now }).text, '5-hour 0% left · resets in 3h')
+  // The tooltip keeps the weekly window, so hovering still tells the whole story.
   assert.equal(
     formatProviderUsage({ usage, now }).detail,
     '5-hour 0% left · resets in 3h · Weekly 86% left · resets in 3d',
   )
-  // A shorter exhausted window only names its reset; the weekly window follows.
   assert.equal(
     formatProviderUsage({
       usage: {
@@ -167,7 +165,18 @@ test('every provider window appears in the title bar and the settings card', () 
       },
       now,
     }).text,
-    '5-hour 80% left · Weekly 1% left',
+    '5-hour 80% left',
+  )
+  // A provider that only reports a weekly window still shows it.
+  assert.equal(
+    formatProviderUsage({
+      usage: {
+        kind: 'limits',
+        windows: [{ minutes: 10080, usedPercent: 14, resetsAt: null }],
+      },
+      now,
+    }).text,
+    'Weekly 86% left',
   )
 })
 

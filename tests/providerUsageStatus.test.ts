@@ -69,7 +69,7 @@ test('links provider usage to the AI provider settings page', () => {
   assert.match(html, /app-region:no-drag/)
 })
 
-test('lists every usage window so the title bar matches the settings card', () => {
+test('shows the weekly window in the title bar only once it is exhausted', () => {
   const claudeModel: AgentModelSummary = {
     id: 'claude-opus-5-5',
     label: 'Claude Opus 5.5',
@@ -119,8 +119,9 @@ test('lists every usage window so the title bar matches the settings card', () =
       createElement(ProviderUsageStatus),
     ),
   )
-  assert.match(html, /Claude: 5-hour 0% left · resets in/)
-  assert.match(html, /Weekly 86% left/)
+  const label = html.match(/<span class="truncate">([^<]*)<\/span>/)?.[1] ?? ''
+  assert.match(label, /^5-hour 0% left · resets in 3h/)
+  assert.doesNotMatch(label, /Weekly/)
   // The tooltip carries the weekly reset even while that window has room left.
   assert.match(html, /Weekly 86% left · resets in 3d/)
 
@@ -147,8 +148,10 @@ test('lists every usage window so the title bar matches the settings card', () =
     ),
   )
   // An exhausted weekly limit hides the shorter window it blocks.
-  assert.doesNotMatch(exhausted, /5-hour/)
-  assert.match(exhausted, /Weekly 0% left · resets in/)
+  const exhaustedLabel =
+    exhausted.match(/<span class="truncate">([^<]*)<\/span>/)?.[1] ?? ''
+  assert.match(exhaustedLabel, /^Weekly 0% left · resets in/)
+  assert.doesNotMatch(exhaustedLabel, /5-hour/)
 })
 
 test('links to provider configuration when the project has no ready provider', () => {

@@ -146,12 +146,19 @@ export function formatProviderUsage(props: { usage: ProviderUsage; now?: number 
     return { text, detail: text }
   }
   const now = props.now ?? Date.now()
-  const windows = visibleUsageWindows(
-    effectiveUsageWindows({ windows: props.usage.windows }),
-  ).windows
+  const effective = effectiveUsageWindows({ windows: props.usage.windows })
+  const windows = visibleUsageWindows(effective).windows
+  // The compact label stays short: the weekly window only appears once it is
+  // the limit blocking work, unless it is the only window the provider reports.
+  const shorterWindows = windows.filter((window) => window.minutes !== WEEK_MINUTES)
+  const summaryWindows = effective.weeklyExhausted
+    ? windows
+    : shorterWindows.length
+      ? shorterWindows
+      : windows
   return {
     text:
-      windows
+      summaryWindows
         .map((window) => formatUsageWindowSummary({ window, now }).text)
         .join(' · ') || 'Usage unavailable',
     detail:
