@@ -152,6 +152,13 @@ import {
 } from '../core/agents/agentModelSettings/agentModelSettings'
 import { readProviderUsage } from '../core/agents/providerUsage/providerUsage'
 import {
+  globalProviderRoot,
+  providerSourceSchema,
+  readProviderSource,
+  resolveProviderRoot,
+  writeProviderSource,
+} from '../core/agents/providerSource/providerSource'
+import {
   createCodexAccount,
   listCodexAccounts,
   readCodexAccountStatus,
@@ -738,6 +745,15 @@ export function agentCenterApiPlugin(props: {
     basePort: Number(new URL(props.mainAppUrl ?? 'http://127.0.0.1:8081').port) || 8081,
   })
   const runner = createRuntimeSupervisor({ root: props.root })
+  /**
+   * The projects screen manages the Agent Center global provider accounts, so
+   * its provider requests use the global root instead of the home checkout.
+   */
+  const globalScope =
+    process.env.AGENT_CENTER_PROVIDER_SCOPE === 'global' && globalProviderRoot().root
+  const modelRoot = globalScope || props.root
+  /** The root that owns the provider sign-ins this project uses. */
+  const accountRoot = (): string => resolveProviderRoot({ root: modelRoot }).providerRoot
   const conversationRunner = createConversationRuntimeSupervisor({ root: props.root })
   let reviewServer: ReturnType<typeof createReviewServer> | undefined
   const clients = new Set<ServerResponse>()
@@ -1018,11 +1034,52 @@ export function agentCenterApiPlugin(props: {
           sendJson({ response, status: 200, body: result })
           return
         }
+        if (url.pathname === '/api/provider-source' && request.method === 'GET') {
+          const global = globalProviderRoot().root
+          sendJson({
+            response,
+            status: 200,
+            body: {
+              scope: globalScope ? 'global' : 'project',
+              globalAvailable: Boolean(global),
+              ...readProviderSource({ root: modelRoot }),
+              providerRoot: accountRoot(),
+              usesGlobal: Boolean(global) && accountRoot() === global,
+              connectedProviders: (await listAgentModelSettings({ root: modelRoot }))
+                .configuredProviders.length,
+            },
+          })
+          return
+        }
+        if (url.pathname === '/api/provider-source' && request.method === 'POST') {
+          const parsed = providerSourceSchema.safeParse(await readBody({ request }))
+          if (!parsed.success || globalScope)
+            throw new AgentCenterError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose where this project gets its provider accounts.',
+            })
+          try {
+            sendJson({
+              response,
+              status: 200,
+              body: await writeProviderSource({ root: modelRoot, source: parsed.data }),
+            })
+          } catch (error) {
+            throw new AgentCenterError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'Could not change the provider accounts.',
+            })
+          }
+          return
+        }
         if (url.pathname === '/api/agent-models' && request.method === 'GET') {
           sendJson({
             response,
             status: 200,
-            body: await listAgentModelSettings({ root: props.root }),
+            body: await listAgentModelSettings({ root: modelRoot }),
           })
           return
         }
@@ -1032,11 +1089,11 @@ export function agentCenterApiPlugin(props: {
           return
         }
         if (url.pathname === '/api/claude-account' && request.method === 'GET') {
-          const { settings } = await readAgentModelSettings({ root: props.root })
+          const { settings } = await readAgentModelSettings({ root: modelRoot })
           const accounts = await Promise.all(
             (['machine', 'project'] as const).map(async (account) => {
               const status = await readClaudeAuthStatus({
-                configDir: await resolveClaudeConfigDir({ root: props.root, account }),
+                configDir: await resolveClaudeConfigDir({ root: accountRoot(), account }),
                 fresh: url.searchParams.get('refresh') === '1',
               })
               return { account, signedIn: status.signedIn, email: status.email }
@@ -1062,7 +1119,7 @@ export function agentCenterApiPlugin(props: {
           try {
             await startClaudeLogin({
               configDir: await resolveClaudeConfigDir({
-                root: props.root,
+                root: accountRoot(),
                 account: parsed.data.account,
               }),
             })
@@ -1093,7 +1150,7 @@ export function agentCenterApiPlugin(props: {
             })
           const status = await readClaudeAuthStatus({
             configDir: await resolveClaudeConfigDir({
-              root: props.root,
+              root: accountRoot(),
               account: parsed.data.account,
             }),
             fresh: true,
@@ -1107,15 +1164,15 @@ export function agentCenterApiPlugin(props: {
             response,
             status: 200,
             body: await connectClaudeProvider({
-              root: props.root,
+              root: modelRoot,
               account: parsed.data.account,
             }),
           })
           return
         }
         if (url.pathname === '/api/codex-accounts' && request.method === 'GET') {
-          const { settings } = await readAgentModelSettings({ root: props.root })
-          const { accounts } = await listCodexAccounts({ root: props.root })
+          const { settings } = await readAgentModelSettings({ root: modelRoot })
+          const { accounts } = await listCodexAccounts({ root: accountRoot() })
           const projectAccount = accounts.find((account) => account.owned)
           const statuses = await Promise.all(
             accounts.map(async (account) => ({
@@ -1152,7 +1209,7 @@ export function agentCenterApiPlugin(props: {
             response,
             status: 201,
             body: await createCodexAccount({
-              root: props.root,
+              root: accountRoot(),
               name: parsed.data.name,
             }),
           })
@@ -1168,7 +1225,7 @@ export function agentCenterApiPlugin(props: {
               code: ERROR_CODES.invalidArguments,
               message: 'Choose an existing Codex account.',
             })
-          const { accounts } = await listCodexAccounts({ root: props.root })
+          const { accounts } = await listCodexAccounts({ root: accountRoot() })
           const account = accounts.find((item) => item.id === parsed.data.accountId)
           if (!account)
             throw new AgentCenterError({
@@ -1204,7 +1261,7 @@ export function agentCenterApiPlugin(props: {
             status: 200,
             body: {
               settings: await setCodexAccountId({
-                root: props.root,
+                root: modelRoot,
                 accountId: parsed.data.accountId,
               }),
             },
@@ -1217,7 +1274,7 @@ export function agentCenterApiPlugin(props: {
               response,
               status: 201,
               body: await createAgentModel({
-                root: props.root,
+                root: modelRoot,
                 input: await readBody({ request }),
               }),
             })
@@ -1235,7 +1292,7 @@ export function agentCenterApiPlugin(props: {
           sendJson({
             response,
             status: 200,
-            body: await readProviderUsage({ root: props.root, modelId }),
+            body: await readProviderUsage({ root: modelRoot, modelId }),
           })
           return
         }
@@ -1243,7 +1300,7 @@ export function agentCenterApiPlugin(props: {
           sendJson({
             response,
             status: 200,
-            body: await listAvailableProviderModels({ root: props.root }),
+            body: await listAvailableProviderModels({ root: modelRoot }),
           })
           return
         }
@@ -1273,7 +1330,7 @@ export function agentCenterApiPlugin(props: {
             sendJson({
               response,
               status: 200,
-              body: await importProviderModel({ root: props.root, ...parsed.data }),
+              body: await importProviderModel({ root: modelRoot, ...parsed.data }),
             })
           } catch (error) {
             throw new AgentCenterError({
@@ -1309,7 +1366,7 @@ export function agentCenterApiPlugin(props: {
               status: 200,
               body: {
                 models: await discoverProviderModels({
-                  root: props.root,
+                  root: modelRoot,
                   ...parsed.data,
                 }),
               },
@@ -1356,7 +1413,7 @@ export function agentCenterApiPlugin(props: {
               response,
               status: 200,
               body: await syncAgentModelEfforts({
-                root: props.root,
+                root: modelRoot,
                 models: parsed.data.models,
               }),
             })
@@ -1381,7 +1438,7 @@ export function agentCenterApiPlugin(props: {
               response,
               status: 200,
               body: await applyDefaultModelEverywhere({
-                root: props.root,
+                root: modelRoot,
                 typeIds: types.filter((type) => !type.archivedAt).map((type) => type.id),
               }),
             })
@@ -1424,7 +1481,7 @@ export function agentCenterApiPlugin(props: {
               response,
               status: 200,
               body: await setAgentTypeDefault({
-                root: props.root,
+                root: modelRoot,
                 typeId: parsed.data.typeId,
                 ...(parsed.data.modelId ? { modelId: parsed.data.modelId } : {}),
                 ...(parsed.data.effort ? { effort: parsed.data.effort } : {}),
@@ -1459,7 +1516,7 @@ export function agentCenterApiPlugin(props: {
               response,
               status: 200,
               body: await clearAgentTypeDefault({
-                root: props.root,
+                root: modelRoot,
                 typeId: parsed.data.typeId,
               }),
             })
@@ -1491,7 +1548,7 @@ export function agentCenterApiPlugin(props: {
             sendJson({
               response,
               status: 200,
-              body: await setCommitMessageModel({ root: props.root, id: parsed.data.id }),
+              body: await setCommitMessageModel({ root: modelRoot, id: parsed.data.id }),
             })
           } catch (error) {
             throw new AgentCenterError({
@@ -1522,7 +1579,7 @@ export function agentCenterApiPlugin(props: {
               response,
               status: 200,
               body: await setCommitMessageEffort({
-                root: props.root,
+                root: modelRoot,
                 effort: parsed.data.effort,
               }),
             })
@@ -1554,7 +1611,7 @@ export function agentCenterApiPlugin(props: {
             sendJson({
               response,
               status: 200,
-              body: await setPlanningModel({ root: props.root, id: parsed.data.id }),
+              body: await setPlanningModel({ root: modelRoot, id: parsed.data.id }),
             })
           } catch (error) {
             throw new AgentCenterError({
@@ -1585,7 +1642,7 @@ export function agentCenterApiPlugin(props: {
               response,
               status: 200,
               body: await setPlanningEffort({
-                root: props.root,
+                root: modelRoot,
                 effort: parsed.data.effort,
               }),
             })
@@ -1618,7 +1675,7 @@ export function agentCenterApiPlugin(props: {
               response,
               status: 200,
               body: await setDefaultAgentEffort({
-                root: props.root,
+                root: modelRoot,
                 effort: parsed.data.effort,
               }),
             })
@@ -1656,7 +1713,7 @@ export function agentCenterApiPlugin(props: {
           sendJson({
             response,
             status: 200,
-            body: await updateProviderConnection({ root: props.root, ...parsed.data }),
+            body: await updateProviderConnection({ root: modelRoot, ...parsed.data }),
           })
           return
         }
@@ -1678,7 +1735,7 @@ export function agentCenterApiPlugin(props: {
               response,
               status: 200,
               body: await deleteAgentProvider({
-                root: props.root,
+                root: modelRoot,
                 providerName: parsed.data.providerName,
               }),
             })
@@ -1711,7 +1768,7 @@ export function agentCenterApiPlugin(props: {
             sendJson({
               response,
               status: 200,
-              body: await setProviderApiKey({ root: props.root, ...parsed.data }),
+              body: await setProviderApiKey({ root: modelRoot, ...parsed.data }),
             })
           } catch (error) {
             throw new AgentCenterError({
@@ -1744,7 +1801,7 @@ export function agentCenterApiPlugin(props: {
               response,
               status: 200,
               body: await setAgentModelDefaultEffort({
-                root: props.root,
+                root: modelRoot,
                 id: agentModelSettings[1],
                 effort: parsed.data.effort,
               }),
@@ -1770,7 +1827,7 @@ export function agentCenterApiPlugin(props: {
               response,
               status: 200,
               body: await setProviderDefaultAgentModel({
-                root: props.root,
+                root: modelRoot,
                 id: agentModelSettings[1],
               }),
             })
@@ -1795,7 +1852,7 @@ export function agentCenterApiPlugin(props: {
               response,
               status: 200,
               body: await setDefaultAgentModel({
-                root: props.root,
+                root: modelRoot,
                 id: agentModelSettings[1],
               }),
             })
@@ -1816,7 +1873,7 @@ export function agentCenterApiPlugin(props: {
               response,
               status: 200,
               body: await updateAgentModel({
-                root: props.root,
+                root: modelRoot,
                 id: agentModelSettings[1],
                 input: await readBody({ request }),
               }),
@@ -1836,7 +1893,7 @@ export function agentCenterApiPlugin(props: {
               response,
               status: 200,
               body: await deleteAgentModel({
-                root: props.root,
+                root: modelRoot,
                 id: agentModelSettings[1],
               }),
             })

@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   openProject: (directory: string) => ipcRenderer.invoke('project:open', directory),
   createProject: () => ipcRenderer.invoke('project:create'),
   showProjects: () => ipcRenderer.invoke('project:home'),
+  showAppSettings: () => ipcRenderer.invoke('project:app-settings'),
   removeProject: () => ipcRenderer.invoke('project:remove'),
   revealProject: () => ipcRenderer.invoke('project:reveal'),
   chooseProject: () => ipcRenderer.invoke('project:choose'),

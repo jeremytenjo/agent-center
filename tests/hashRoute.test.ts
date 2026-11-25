@@ -31,3 +31,11 @@ test('settings tabs keep their query params out of the route', () => {
     tab: 'general',
   })
 })
+
+test('the projects screen opens the Agent Center settings', () => {
+  assert.deepEqual(parseHash('#/settings/ai-providers'), {
+    name: 'app-settings',
+    tab: 'ai-providers',
+  })
+  assert.deepEqual(parseHash('#/settings'), { name: 'app-settings', tab: 'ai-providers' })
+})

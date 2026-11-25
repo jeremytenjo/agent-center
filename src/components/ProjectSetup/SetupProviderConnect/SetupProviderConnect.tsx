@@ -9,6 +9,7 @@ import { Button } from '../../ui/button'
 import { Input } from '../../ui/input'
 import { apiPost } from '../../../utils/api'
 import type { AgentModelSettingsView } from '../../../schemas/agentModel.schema'
+import { useProviderScope } from '../../ProviderScope/ProviderScope'
 
 export type SetupProviderChoice = 'openai' | 'deepseek' | 'claude'
 
@@ -45,6 +46,7 @@ export function SetupProviderConnect(props: {
   onChanged: () => void
   onConnected: () => void
 }) {
+  const { owner } = useProviderScope()
   const [apiKey, setApiKey] = useState('')
   const [busy, setBusy] = useState(false)
   const [connected, setConnected] = useState(false)
@@ -161,7 +163,7 @@ export function SetupProviderConnect(props: {
         onChange={(event) => setApiKey(event.target.value)}
       />
       <p className='text-[11px] text-pretty text-muted-foreground'>
-        Stored locally for this project and never returned to the browser.
+        Stored locally for {owner} and never returned to the browser.
       </p>
       <Button
         type='submit'

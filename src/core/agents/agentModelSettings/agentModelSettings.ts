@@ -9,7 +9,8 @@ import {
 } from 'node:fs'
 import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { delimiter, dirname, join, resolve } from 'node:path'
+import { z } from 'zod'
 
 import {
   agentModelShortName,
@@ -25,6 +26,13 @@ import {
   resolveClaudeConfigDir,
 } from '../claudeAccounts/claudeAccounts'
 import {
+  globalProviderRoot,
+  resolveProviderRoot,
+  settingsRootFor,
+  writeProviderSource,
+} from '../providerSource/providerSource'
+import {
+  agentModelTypeDefaultSchema,
   agentModelConfigSchema,
   agentModelInputSchema,
   agentModelSettingsSchema,
@@ -37,7 +45,10 @@ import {
 const codexHomeKey = Symbol('projectCodexHome')
 const claudeConfigDirKey = Symbol('projectClaudeConfigDir')
 const claudeSignedInKey = Symbol('projectClaudeSignedIn')
+const providerConnectedKey = Symbol('projectProviderConnected')
 type ModelWithCodexHome = AgentModelConfig & {
+  /** False when the desktop app knows this model's provider was never connected. */
+  [providerConnectedKey]?: boolean
   [codexHomeKey]?: string
   /** null is Claude Code's own default config directory. */
   [claudeConfigDirKey]?: string | null
@@ -78,12 +89,50 @@ export type AgentModelConnection = {
 }
 
 const configDirectory = (props: { root: string }): string =>
-  join(process.env.AGENT_CENTER_SETTINGS_ROOT || props.root, '.agent-center')
+  join(settingsRootFor({ root: props.root }).settingsRoot, '.agent-center')
 const configFile = (props: { root: string }): string =>
   join(configDirectory(props), 'agent-models.json')
+/** A project's own default choices while it uses global or shared accounts. */
+const projectDefaultsFile = (props: { root: string }): string =>
+  join(configDirectory(props), 'agent-model-defaults.json')
+
+/** Settings that belong to the provider accounts, wherever they are shared from. */
+const accountKeys = [
+  'models',
+  'configuredProviders',
+  'providerDefaults',
+  'codexAccountId',
+  'claudeAccount',
+] as const
+const projectDefaultsSchema = z
+  .object({
+    defaultModelId: z.string().min(1).optional(),
+    defaultEffort: z.string().trim().min(1).max(40).optional(),
+    commitMessageModelId: z.string().min(1).max(64).optional(),
+    commitMessageEffort: z.string().trim().min(1).max(40).optional(),
+    planningModelId: z.string().min(1).max(64).optional(),
+    planningEffort: z.string().trim().min(1).max(40).optional(),
+    typeDefaults: z
+      .record(z.string().trim().min(1).max(64), agentModelTypeDefaultSchema)
+      .optional(),
+  })
+  .strip()
+
+async function writePrivateJson(props: { file: string; value: unknown }): Promise<void> {
+  const directory = dirname(props.file)
+  await mkdir(directory, { recursive: true, mode: 0o700 })
+  await chmod(directory, 0o700).catch(() => undefined)
+  const temporary = `${props.file}.${process.pid}.tmp`
+  await writeFile(temporary, `${JSON.stringify(props.value, null, 2)}\n`, { mode: 0o600 })
+  await chmod(temporary, 0o600)
+  await rename(temporary, props.file)
+}
 
 import { resolveCodexCommand } from '../codexAccounts/codexCommand'
-import { claudeSignInRequiredMessage } from '../../../lib/projectSetup/providerSetupSteps'
+import {
+  aiProviderRequiredMessage,
+  claudeSignInRequiredMessage,
+} from '../../../lib/projectSetup/providerSetupSteps'
 
 export { resolveCodexCommand }
 
@@ -196,6 +245,8 @@ export function agentModelRuntimeError(props: {
   commandOverride?: string
   dshCommandOverride?: string
 }): string | null {
+  if ((props.model as ModelWithCodexHome)[providerConnectedKey] === false)
+    return aiProviderRequiredMessage
   if (props.model.auth.type === 'api-key') {
     const key = props.model.apiKey ?? process.env[props.model.auth.envKey]
     if (!key)
@@ -433,7 +484,61 @@ function settingsView(props: { settings: AgentModelSettings }): AgentModelSettin
   }
 }
 
+/**
+ * The settings a project runs with. A project on global or shared accounts
+ * reads the providers from the account owner and keeps its own defaults.
+ */
 export async function readAgentModelSettings(props: {
+  root: string
+}): Promise<{ settings: AgentModelSettings; file: string }> {
+  const { providerRoot } = resolveProviderRoot({ root: props.root })
+  const result =
+    providerRoot === resolve(props.root)
+      ? await readSettingsFile({ root: props.root })
+      : await readSettingsFile({ root: providerRoot }).then(async (provider) => ({
+          settings: {
+            ...provider.settings,
+            ...(await readProjectDefaults(props)).defaults,
+          },
+          file: provider.file,
+        }))
+  return { settings: markConnectedProviders({ settings: result.settings }), file: result.file }
+}
+
+/**
+ * The desktop app sets up projects through connected providers, so a model
+ * whose provider was never connected must not run on its built-in defaults.
+ * Outside the desktop app, unconnected built-in models stay usable.
+ */
+function markConnectedProviders(props: { settings: AgentModelSettings }): AgentModelSettings {
+  if (!globalProviderRoot().root) return props.settings
+  const connected = props.settings.configuredProviders ?? []
+  return {
+    ...props.settings,
+    models: props.settings.models.map(
+      (model) =>
+        ({
+          ...model,
+          [providerConnectedKey]: connected.includes(model.providerName),
+        }) as ModelWithCodexHome,
+    ),
+  }
+}
+
+async function readProjectDefaults(props: {
+  root: string
+}): Promise<{ defaults: Partial<AgentModelSettings> }> {
+  try {
+    const parsed = projectDefaultsSchema.safeParse(
+      JSON.parse(await readFile(projectDefaultsFile(props), 'utf8')),
+    )
+    return { defaults: parsed.success ? parsed.data : {} }
+  } catch {
+    return { defaults: {} }
+  }
+}
+
+async function readSettingsFile(props: {
   root: string
 }): Promise<{ settings: AgentModelSettings; file: string }> {
   const file = configFile(props)
@@ -504,14 +609,24 @@ export async function writeAgentModelSettings(props: {
 }): Promise<void> {
   const settings = normalizeSettings({ settings: props.settings })
   const parsed = agentModelSettingsSchema.parse(settings)
-  const directory = configDirectory(props)
-  await mkdir(directory, { recursive: true, mode: 0o700 })
-  await chmod(directory, 0o700).catch(() => undefined)
-  const file = configFile(props)
-  const temporary = `${file}.${process.pid}.tmp`
-  await writeFile(temporary, `${JSON.stringify(parsed, null, 2)}\n`, { mode: 0o600 })
-  await chmod(temporary, 0o600)
-  await rename(temporary, file)
+  const { providerRoot } = resolveProviderRoot({ root: props.root })
+  if (providerRoot === resolve(props.root)) {
+    await writePrivateJson({ file: configFile(props), value: parsed })
+    return
+  }
+  // Account changes go to the account owner; default choices stay with the project.
+  const provider = (await readSettingsFile({ root: providerRoot })).settings
+  const accounts = Object.fromEntries(accountKeys.map((key) => [key, parsed[key]]))
+  await writePrivateJson({
+    file: configFile({ root: providerRoot }),
+    value: agentModelSettingsSchema.parse(
+      normalizeSettings({ settings: { ...provider, ...accounts } }),
+    ),
+  })
+  await writePrivateJson({
+    file: projectDefaultsFile(props),
+    value: projectDefaultsSchema.parse(parsed),
+  })
 }
 
 export async function listAgentModelSettings(props: {
@@ -715,8 +830,7 @@ export async function deleteAgentProvider(props: {
   const remaining = models.filter(
     (model) => configured.length === 0 || configured.includes(model.providerName),
   )
-  if (remaining.length === 0)
-    throw new Error('Keep at least one provider before removing this one.')
+  if (remaining.length === 0) return removeLastProvider({ root: props.root })
   const next = normalizeSettings({
     settings: {
       ...settings,
@@ -730,6 +844,28 @@ export async function deleteAgentProvider(props: {
   })
   await writeAgentModelSettings({ root: props.root, settings: next })
   return settingsView({ settings: next })
+}
+
+/**
+ * Removing the last provider clears the account owner's provider settings and
+ * saved keys. A project with its own accounts then falls back to the Agent
+ * Center accounts; global or shared accounts are only cleared where they live.
+ */
+async function removeLastProvider(props: {
+  root: string
+}): Promise<AgentModelSettingsView> {
+  const { providerRoot } = resolveProviderRoot({ root: props.root })
+  if (providerRoot !== resolve(props.root))
+    throw new Error(
+      providerRoot === globalProviderRoot().root
+        ? 'This is the last Agent Center provider. Remove it from Agent Center settings, or switch this project to its own accounts.'
+        : 'This is the last provider of the project this one shares. Remove it from that project, or switch this project to its own accounts.',
+    )
+  rmSync(configFile(props), { force: true })
+  const global = globalProviderRoot().root
+  if (global && global !== resolve(props.root))
+    await writeProviderSource({ root: props.root, source: { type: 'global' } })
+  return listAgentModelSettings({ root: props.root })
 }
 
 export async function deleteAgentModel(props: {
@@ -1115,7 +1251,9 @@ export async function setCodexAccountId(props: {
 }): Promise<AgentModelSettingsView> {
   const { settings } = await readAgentModelSettings({ root: props.root })
   if (props.accountId) {
-    const { accounts } = await listCodexAccounts({ root: props.root })
+    const { accounts } = await listCodexAccounts({
+      root: resolveProviderRoot({ root: props.root }).providerRoot,
+    })
     if (!accounts.some((account) => account.id === props.accountId))
       throw new Error('Choose an existing Codex account.')
   }

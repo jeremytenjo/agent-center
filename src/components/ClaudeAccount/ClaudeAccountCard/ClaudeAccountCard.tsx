@@ -16,6 +16,7 @@ import {
   type ClaudeAccountChoice,
   type ClaudeAccountsResponse,
 } from '../ClaudeAccountChooser/ClaudeAccountChooser'
+import { useProviderScope } from '../../ProviderScope/ProviderScope'
 
 /**
  * The Claude account a connected project uses: one status line and one action.
@@ -23,6 +24,7 @@ import {
  * connects Claude, so this card never signs in to a login behind your back.
  */
 export function ClaudeAccountCard(props: { onChanged?: () => void }) {
+  const { owner } = useProviderScope()
   const { data, mutate } = useSWR<ClaudeAccountsResponse>(
     '/api/claude-account',
     (path: string) => apiGet<ClaudeAccountsResponse>({ path }),
@@ -50,7 +52,7 @@ export function ClaudeAccountCard(props: { onChanged?: () => void }) {
         {signedIn ? (
           <p className='truncate text-xs text-muted-foreground'>
             Signed in{selected?.email ? ` as ${selected.email}` : ''} ·{' '}
-            {claudeAccountSource(data.selected)}
+            {claudeAccountSource(data.selected, owner)}
           </p>
         ) : (
           <p className='text-xs text-pretty text-warning'>
@@ -73,7 +75,7 @@ export function ClaudeAccountCard(props: { onChanged?: () => void }) {
               {signedIn ? 'Change Claude account' : 'Sign in to Claude'}
             </DialogTitle>
             <DialogDescription>
-              Choose a signed-in Claude account or sign in to a new one for this project.
+              Choose a signed-in Claude account or sign in to a new one for {owner}.
             </DialogDescription>
           </DialogHeader>
           {choosing ? <ClaudeAccountChooser onChosen={choose} /> : null}

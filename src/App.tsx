@@ -1,4 +1,5 @@
 import { ProjectsPage } from './pages/ProjectsPage/ProjectsPage'
+import { AppSettingsPage } from './pages/AppSettingsPage/AppSettingsPage'
 import { WorkspacePage } from './pages/WorkspacePage/WorkspacePage'
 import {
   PreviewWorkspace,
@@ -97,6 +98,8 @@ export function App() {
 
   if (route.name === 'projects')
     return <ProjectsPage onCurrentProject={() => navigate({ to: '#/' })} />
+  if (route.name === 'app-settings')
+    return <AppSettingsPage tab={route.tab} onProjects={() => navigate({ to: '#/projects' })} />
   // In the desktop app the project home is the workspace, and features and
   // project settings are panels in it.
   const desktopWorkspaceRoute =

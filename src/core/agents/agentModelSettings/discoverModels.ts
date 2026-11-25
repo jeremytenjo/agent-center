@@ -1,4 +1,5 @@
 import { resolveCodexAccount } from '../codexAccounts/codexAccounts'
+import { resolveProviderRoot } from '../providerSource/providerSource'
 import { claudeModels } from '../../../lib/agentModels'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
@@ -235,7 +236,7 @@ export async function discoverProviderModels(
       (saved?.runtime === 'codex' ? saved.command : null) ||
       resolveCodexCommand()
     const account = await resolveCodexAccount({
-      root: props.root,
+      root: resolveProviderRoot({ root: props.root }).providerRoot,
       accountId: settings.codexAccountId,
     })
     const result = await readCodexData({

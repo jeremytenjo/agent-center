@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+
+import { aiProviderRequiredMessage } from '../src/lib/projectSetup/providerSetupSteps'
+import {
+  agentModelRuntimeError,
+  deleteAgentProvider,
+  readAgentModelSettings,
+  resolveAgentModelConfig,
+  listAgentModelSettings,
+  setDefaultAgentModel,
+  setProviderApiKey,
+} from '../src/core/agents/agentModelSettings/agentModelSettings'
+import {
+  readProviderSource,
+  resolveProviderRoot,
+  writeProviderSource,
+} from '../src/core/agents/providerSource/providerSource'
+import { createTempRepository } from './helpers/fixtures'
+
+async function withDesktopSettings(
+  run: (props: { global: string; first: string; second: string }) => Promise<void>,
+): Promise<void> {
+  const directory = await mkdtemp(join(tmpdir(), 'agent-center-provider-source-'))
+  const global = join(directory, 'global', 'Agent Center')
+  await mkdir(global, { recursive: true })
+  const first = await createTempRepository()
+  const second = await createTempRepository()
+  // Sharing needs a registered Git project.
+  await mkdir(join(first.root, '.git'))
+  await mkdir(join(second.root, '.git'))
+  const previous = {
+    global: process.env.AGENT_CENTER_GLOBAL_SETTINGS_ROOT,
+    projects: process.env.AGENT_CENTER_PROJECT_SETTINGS_DIR,
+  }
+  process.env.AGENT_CENTER_GLOBAL_SETTINGS_ROOT = global
+  process.env.AGENT_CENTER_PROJECT_SETTINGS_DIR = join(directory, 'project-settings')
+  try {
+    await run({ global, first: first.root, second: second.root })
+  } finally {
+    if (previous.global === undefined) delete process.env.AGENT_CENTER_GLOBAL_SETTINGS_ROOT
+    else process.env.AGENT_CENTER_GLOBAL_SETTINGS_ROOT = previous.global
+    if (previous.projects === undefined) delete process.env.AGENT_CENTER_PROJECT_SETTINGS_DIR
+    else process.env.AGENT_CENTER_PROJECT_SETTINGS_DIR = previous.projects
+    await rm(directory, { recursive: true, force: true })
+    await rm(first.root, { recursive: true, force: true })
+    await rm(second.root, { recursive: true, force: true })
+  }
+}
+
+test('projects without their own providers use the global accounts and keep their own defaults', async () => {
+  await withDesktopSettings(async (props) => {
+    assert.deepEqual(readProviderSource({ root: props.first }).source, { type: 'global' })
+    assert.equal(resolveProviderRoot({ root: props.first }).providerRoot, props.global)
+
+    await setProviderApiKey({ root: props.first, providerName: 'DeepSeek', apiKey: 'sk-test' })
+    const global = await listAgentModelSettings({ root: props.global })
+    assert.ok(global.configuredProviders.includes('DeepSeek'))
+    const second = await listAgentModelSettings({ root: props.second })
+    assert.ok(second.configuredProviders.includes('DeepSeek'))
+
+    const deepseek = global.models.find((model) => model.providerName === 'DeepSeek')
+    assert.ok(deepseek)
+    await setDefaultAgentModel({ root: props.first, id: deepseek.id })
+    assert.equal((await listAgentModelSettings({ root: props.first })).defaultModelId, deepseek.id)
+    assert.equal(
+      (await listAgentModelSettings({ root: props.global })).defaultModelId,
+      global.defaultModelId,
+    )
+  })
+})
+
+test('projects can keep their own accounts or share another project’s accounts', async () => {
+  await withDesktopSettings(async (props) => {
+    await writeProviderSource({ root: props.first, source: { type: 'own' } })
+    await setProviderApiKey({ root: props.first, providerName: 'DeepSeek', apiKey: 'sk-own' })
+    assert.ok(
+      !(await listAgentModelSettings({ root: props.global })).configuredProviders.includes(
+        'DeepSeek',
+      ),
+    )
+    assert.ok(
+      !(await listAgentModelSettings({ root: props.second })).configuredProviders.includes(
+        'DeepSeek',
+      ),
+    )
+
+    const shared = await writeProviderSource({
+      root: props.second,
+      source: { type: 'project', path: props.first },
+    })
+    assert.equal(shared.providerRoot, props.first)
+    assert.ok(
+      (await listAgentModelSettings({ root: props.second })).configuredProviders.includes(
+        'DeepSeek',
+      ),
+    )
+
+    await assert.rejects(
+      writeProviderSource({ root: props.first, source: { type: 'project', path: props.second } }),
+      /already uses this project/,
+    )
+    await assert.rejects(
+      writeProviderSource({ root: props.first, source: { type: 'project', path: props.first } }),
+      /itself/,
+    )
+    await assert.rejects(
+      writeProviderSource({ root: props.global, source: { type: 'own' } }),
+      /always use their own/,
+    )
+  })
+})
+
+test('without the desktop global accounts every project keeps its own providers', () => {
+  assert.equal(process.env.AGENT_CENTER_GLOBAL_SETTINGS_ROOT, undefined)
+  assert.deepEqual(readProviderSource({ root: tmpdir() }).source, { type: 'own' })
+})
+
+test('removing a project’s last own provider falls back to the global accounts', async () => {
+  await withDesktopSettings(async (props) => {
+    await setProviderApiKey({ root: props.global, providerName: 'DeepSeek', apiKey: 'sk-global' })
+    await writeProviderSource({ root: props.first, source: { type: 'own' } })
+    await setProviderApiKey({ root: props.first, providerName: 'DeepSeek', apiKey: 'sk-own' })
+    assert.deepEqual(
+      (await listAgentModelSettings({ root: props.first })).configuredProviders,
+      ['DeepSeek'],
+    )
+
+    const after = await deleteAgentProvider({ root: props.first, providerName: 'DeepSeek' })
+    assert.deepEqual(readProviderSource({ root: props.first }).source, { type: 'global' })
+    assert.deepEqual(after.configuredProviders, ['DeepSeek'])
+
+    // A project on the global accounts cannot clear them for every other project.
+    await assert.rejects(
+      deleteAgentProvider({ root: props.first, providerName: 'DeepSeek' }),
+      /last Agent Center provider/,
+    )
+    const global = await deleteAgentProvider({ root: props.global, providerName: 'DeepSeek' })
+    assert.deepEqual(global.configuredProviders, [])
+  })
+})
+
+test('in the desktop app a conversation does not run on a provider that was never connected', async () => {
+  await withDesktopSettings(async (props) => {
+    const fallback = await resolveAgentModelConfig({ root: props.first, id: undefined })
+    assert.equal(agentModelRuntimeError({ model: fallback }), aiProviderRequiredMessage)
+
+    await setProviderApiKey({ root: props.global, providerName: 'DeepSeek', apiKey: 'sk-global' })
+    const { settings } = await readAgentModelSettings({ root: props.first })
+    const deepseek = settings.models.find((model) => model.providerName === 'DeepSeek')
+    const openai = settings.models.find((model) => model.providerName === 'OpenAI')
+    assert.ok(deepseek && openai)
+    assert.notEqual(agentModelRuntimeError({ model: deepseek }), aiProviderRequiredMessage)
+    assert.equal(agentModelRuntimeError({ model: openai }), aiProviderRequiredMessage)
+  })
+})

@@ -6,6 +6,7 @@ import { Badge } from '../../ui/badge'
 import { Button } from '../../ui/button'
 import { Skeleton } from '../../ui/skeleton'
 import { apiGet, apiPost } from '../../../utils/api'
+import { useProviderScope } from '../../ProviderScope/ProviderScope'
 
 export type ClaudeAccountChoice = 'machine' | 'project'
 
@@ -18,8 +19,10 @@ const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
 /** Where a Claude login lives, in words a user recognizes. */
-export const claudeAccountSource = (account: ClaudeAccountChoice): string =>
-  account === 'machine' ? 'Claude Code on this computer' : 'Only this project'
+export const claudeAccountSource = (
+  account: ClaudeAccountChoice,
+  owner = 'this project',
+): string => (account === 'machine' ? 'Claude Code on this computer' : `Only ${owner}`)
 
 /**
  * Connecting Claude starts with a sign-in choice: reuse a Claude Code login
@@ -29,6 +32,7 @@ export const claudeAccountSource = (account: ClaudeAccountChoice): string =>
 export function ClaudeAccountChooser(props: {
   onChosen: (account: ClaudeAccountChoice) => Promise<void>
 }) {
+  const { owner } = useProviderScope()
   const { data, error, mutate } = useSWR<ClaudeAccountsResponse>(
     '/api/claude-account',
     (path: string) => apiGet<ClaudeAccountsResponse>({ path }),
@@ -128,7 +132,7 @@ export function ClaudeAccountChooser(props: {
               <span className='flex min-w-0 flex-col items-start text-left'>
                 <span className='truncate'>{item.email ?? 'Claude account'}</span>
                 <span className='truncate text-xs font-normal text-muted-foreground'>
-                  {claudeAccountSource(item.account)}
+                  {claudeAccountSource(item.account, owner)}
                 </span>
               </span>
               {busy === item.account ? (

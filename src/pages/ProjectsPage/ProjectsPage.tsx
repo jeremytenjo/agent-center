@@ -1,6 +1,12 @@
 import { useRef, useState } from 'react'
 import useSWR from 'swr'
-import { ArrowRightIcon, FolderGit2Icon, FolderOpenIcon, PlusIcon } from 'lucide-react'
+import {
+  ArrowRightIcon,
+  FolderGit2Icon,
+  FolderOpenIcon,
+  PlusIcon,
+  SettingsIcon,
+} from 'lucide-react'
 
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
@@ -124,6 +130,12 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
             <span className='font-medium'>Agent Center</span>
           </div>
           <div className='flex flex-wrap items-center gap-2'>
+            <Button variant='outline' asChild>
+              <a href='#/settings/ai-providers'>
+                <SettingsIcon data-icon='inline-start' />
+                Settings
+              </a>
+            </Button>
             <Button variant='outline' onClick={() => void addExisting()} disabled={busy}>
               <FolderOpenIcon data-icon='inline-start' />
               Add existing project

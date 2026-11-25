@@ -12,6 +12,7 @@ import {
   PaperclipIcon,
   PencilIcon,
   PlusIcon,
+  SettingsIcon,
   SparklesIcon,
   SquareIcon,
   Trash2Icon,
@@ -25,6 +26,7 @@ import { AgentModelSelect } from '../AgentModelSelect/AgentModelSelect'
 import { ComposerInput, type ComposerCommand } from '../ComposerInput/ComposerInput'
 import type { AgentModelSettingsView } from '../../schemas/agentModel.schema'
 import { cn } from '../../lib/utils'
+import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { changedFilesLabel } from '../../lib/sourceControl/sourceControl'
 
 export type ComposerQueuedMessage = { id: string; text: string; files: File[] }
@@ -458,7 +460,15 @@ export function AgentComposer(props: AgentComposerProps) {
             </ContextMenuPrimitive.Root>
           ) : null}
           <div className='ml-auto flex min-w-0 items-center gap-1'>
-            {props.model ? (
+            {props.model &&
+            !props.model.settings.models.some((model) => model.enabled) ? (
+              <Button asChild size='sm' variant='outline' className='rounded-full'>
+                <a href={withAgentCenterParams('#/agent-center/settings/general')}>
+                  <SettingsIcon data-icon='inline-start' />
+                  Set up AI provider
+                </a>
+              </Button>
+            ) : props.model ? (
               <AgentModelSelect
                 models={props.model.settings.models}
                 defaultModelId={props.model.settings.defaultModelId}

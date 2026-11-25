@@ -284,10 +284,10 @@ test('removes a provider and reassigns defaults to a remaining provider', async 
     assert.equal(after.configuredProviders.includes('OpenAI'), false)
     assert.equal('OpenAI' in after.providerDefaults, false)
     assert.ok(after.models.some((model) => model.id === after.defaultModelId))
-    await assert.rejects(
-      deleteAgentProvider({ root: fixture.root, providerName: 'DeepSeek' }),
-      /Keep at least one provider/,
-    )
+    // Without the desktop global accounts, the last provider leaves none configured.
+    const empty = await deleteAgentProvider({ root: fixture.root, providerName: 'DeepSeek' })
+    assert.deepEqual(empty.configuredProviders, [])
+    assert.deepEqual(empty.models, [])
   } finally {
     await rm(fixture.root, { recursive: true, force: true })
   }

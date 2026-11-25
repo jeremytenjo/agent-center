@@ -6,6 +6,7 @@ import { Badge } from '../../ui/badge'
 import { Button } from '../../ui/button'
 import { Skeleton } from '../../ui/skeleton'
 import { apiGet, apiPost } from '../../../utils/api'
+import { useProviderScope } from '../../ProviderScope/ProviderScope'
 
 type CodexAccount = {
   id: string
@@ -23,12 +24,15 @@ const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
 /** Where a Codex account comes from, in words a user recognizes. */
-export const codexAccountSource = (account: {
-  owned: boolean
-  projectName: string | null
-}): string =>
+export const codexAccountSource = (
+  account: {
+    owned: boolean
+    projectName: string | null
+  },
+  owner = 'this project',
+): string =>
   account.owned
-    ? 'Only this project'
+    ? `Only ${owner}`
     : account.projectName
       ? `Shared from ${account.projectName}`
       : 'Shared account'
@@ -39,6 +43,7 @@ export const codexAccountSource = (account: {
  * project has a signed-in account selected.
  */
 export function CodexAccountChooser(props: { onChosen: () => Promise<void> }) {
+  const { owner } = useProviderScope()
   const { data, error, mutate } = useSWR<AccountsResponse>(
     '/api/codex-accounts',
     (path: string) => apiGet<AccountsResponse>({ path }),
@@ -155,7 +160,7 @@ export function CodexAccountChooser(props: { onChosen: () => Promise<void> }) {
               <span className='flex min-w-0 flex-col items-start text-left'>
                 <span className='truncate'>{account.name}</span>
                 <span className='truncate text-xs font-normal text-muted-foreground'>
-                  {codexAccountSource(account)}
+                  {codexAccountSource(account, owner)}
                 </span>
               </span>
               {busyId === account.id ? (

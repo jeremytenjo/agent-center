@@ -41,6 +41,10 @@ export function isLegacyProviderSetupMessage(text: string): boolean {
   )
 }
 
+/** Shown outside setup when a conversation's provider was never connected. */
+export const aiProviderRequiredMessage =
+  'No AI provider is set up for this project. Open General settings, add one under AI providers, then send again.'
+
 /** Shown outside setup when a conversation runs into a signed-out Codex account. */
 export const codexSignInRequiredMessage =
   'Codex is not signed in for this project. Open General settings, sign in to OpenAI under AI providers, then send again.'

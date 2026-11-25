@@ -12,6 +12,10 @@ import {
 } from './ProjectConfigSettings/ProjectConfigSettings'
 import { OpenProjectFolderButton } from './OpenProjectFolderButton/OpenProjectFolderButton'
 import { ProjectLogoSettings } from './ProjectLogoSettings/ProjectLogoSettings'
+import {
+  ProviderSourceSettings,
+  useProviderSource,
+} from './ProviderSourceSettings/ProviderSourceSettings'
 import { ProjectSetupBanner } from '../../components/ProjectSetup/ProjectSetupBanner'
 
 export type AgentSettingsTab = 'general' | 'config' | 'shortcuts' | 'danger'
@@ -24,6 +28,7 @@ const SETTINGS_TABS: { id: AgentSettingsTab; label: string }[] = [
 ]
 
 export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
+  const { data: providerSource } = useProviderSource()
   useEffect(() => {
     const scroller = document.querySelector<HTMLElement>('[data-project-scroll]')
     if (scroller) scroller.scrollTop = 0
@@ -97,8 +102,10 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
           </MotionConfig>
         </div>
         <TabsContent value='general' className='flex flex-col gap-6'>
-          <AgentModelsPage view='ai-providers' />
-          <AgentModelsPage view='defaults' />
+          <ProviderSourceSettings />
+          {/* Remount when the account source changes so the providers reload. */}
+          <AgentModelsPage key={providerSource?.providerRoot} view='ai-providers' />
+          <AgentModelsPage key={`defaults:${providerSource?.providerRoot}`} view='defaults' />
         </TabsContent>
         <TabsContent value='config' className='flex flex-col gap-6'>
           <ProjectConfigFile />

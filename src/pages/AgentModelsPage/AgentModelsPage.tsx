@@ -73,6 +73,8 @@ import {
 import { groupAgentModels } from '../../lib/agentModels'
 import { capitalizeName } from '../../lib/formatName'
 import { apiDelete, apiGet, apiPost } from '../../utils/api'
+import { useProviderScope } from '../../components/ProviderScope/ProviderScope'
+import { useProviderSource } from '../AgentSettingsPage/ProviderSourceSettings/ProviderSourceSettings'
 
 const effortDisplay = (value: string): string =>
   value === 'xhigh'
@@ -537,6 +539,8 @@ function AddProviderDropdown(props: {
 }
 
 export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = {}) {
+  const { owner } = useProviderScope()
+  const { data: providerSource, mutate: mutateProviderSource } = useProviderSource()
   const [settings, setSettings] = useState<AgentModelSettingsView | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -1073,6 +1077,11 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
       setActionError(failure instanceof Error ? failure.message : String(failure))
     }
   }
+  const removingLastProvider =
+    Boolean(removeProviderTarget) &&
+    (settings?.configuredProviders ?? []).every(
+      (providerName) => providerName === removeProviderTarget,
+    )
   const removeProvider = async (): Promise<void> => {
     if (!removeProviderTarget) return
     setRemovingProvider(true)
@@ -1088,6 +1097,8 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
       setRemoveProviderTarget(null)
       setDialogOpen(false)
       void loadAvailable()
+      // Removing a project's last provider switches it to the Agent Center accounts.
+      void mutateProviderSource()
     } catch (failure) {
       setRemoveProviderError(failure instanceof Error ? failure.message : String(failure))
     } finally {
@@ -1194,7 +1205,7 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
       {view === 'ai-providers' ? (
         <header className='flex flex-wrap items-start justify-between gap-4'>
           <p className='max-w-2xl text-pretty text-sm text-muted-foreground'>
-            Manage the provider configurations for this project. Each provider has a
+            Manage the provider configurations for {owner}. Each provider has a
             default model and a set of models shown in the composer. Use a CLI sign-in
             when the installed tool is already authenticated, or store an API key for
             headless runs. API keys are stored locally and never returned to the browser.
@@ -1788,7 +1799,7 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
                               disabled={savingProviderKey === group.label}
                             />
                             <span className='text-xs text-muted-foreground'>
-                              Saved locally for this project and never returned to the
+                              Saved locally for {owner} and never returned to the
                               browser.
                             </span>
                           </Field>
@@ -2159,7 +2170,7 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
                     ).length === 1
                       ? ''
                       : 's'}{' '}
-                    and any saved API keys from this project.
+                    and any saved API keys from {owner}.
                   </p>
                 </div>
                 <Button
@@ -2216,8 +2227,18 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
                   (model) => model.providerName === removeProviderTarget,
                 ).length
               }{' '}
-              models from this provider and any saved API keys are removed from this
-              project. Existing conversations keep their model. This cannot be undone.
+              models from this provider and any saved API keys are removed from{' '}
+              {owner}. Existing conversations keep their model. This cannot be undone.
+              {removingLastProvider
+                ? providerSource?.scope === 'project' &&
+                  providerSource.source.type === 'own' &&
+                  providerSource.globalAvailable
+                  ? ' This is the last provider, so this project switches to the Agent Center accounts.'
+                  : providerSource?.source.type === 'own' ||
+                      providerSource?.scope === 'global'
+                    ? ` This is the last provider, so ${owner} has no providers until you add one.`
+                    : ''
+                : ''}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {removeProviderError ? (
@@ -2250,8 +2271,8 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {deleteTarget?.label}?</AlertDialogTitle>
             <AlertDialogDescription>
-              The model is removed from this project. Its saved API key is removed from
-              this model in this project. This cannot be undone.
+              The model is removed from {owner}. Its saved API key is removed from
+              this model in {owner}. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

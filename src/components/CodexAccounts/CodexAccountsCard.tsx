@@ -14,6 +14,7 @@ import {
   CodexAccountChooser,
   codexAccountSource,
 } from './CodexAccountChooser/CodexAccountChooser'
+import { useProviderScope } from '../ProviderScope/ProviderScope'
 
 type CodexAccount = {
   id: string
@@ -33,6 +34,7 @@ type AccountsResponse = {
  * chooser that connects OpenAI.
  */
 export function CodexAccountsCard(props: { onChanged?: () => void }) {
+  const { owner } = useProviderScope()
   const { data, error, mutate } = useSWR<AccountsResponse>(
     '/api/codex-accounts',
     (path: string) => apiGet<AccountsResponse>({ path }),
@@ -64,7 +66,7 @@ export function CodexAccountsCard(props: { onChanged?: () => void }) {
         {signedIn ? (
           <p className='truncate text-xs text-muted-foreground'>
             Signed in
-            {selected ? ` · ${selected.name} · ${codexAccountSource(selected)}` : ''}
+            {selected ? ` · ${selected.name} · ${codexAccountSource(selected, owner)}` : ''}
           </p>
         ) : (
           <p className='text-xs text-pretty text-warning'>
@@ -87,7 +89,7 @@ export function CodexAccountsCard(props: { onChanged?: () => void }) {
               {signedIn ? 'Change OpenAI account' : 'Sign in to OpenAI'}
             </DialogTitle>
             <DialogDescription>
-              Choose a signed-in Codex account or sign in to a new one for this project.
+              Choose a signed-in Codex account or sign in to a new one for {owner}.
             </DialogDescription>
           </DialogHeader>
           {choosing ? <CodexAccountChooser onChosen={chosen} /> : null}

@@ -59,6 +59,8 @@ const home = path.resolve(__dirname, '../..')
 let window: BrowserWindow
 let server: ChildProcess | undefined
 let project = ''
+/** The projects-screen route the next home load opens. */
+let homeRoute = '#/projects'
 let serverUrl: string | undefined
 let tray: Tray
 let isQuitting = false
@@ -460,6 +462,9 @@ async function switchProject(
         AGENT_CENTER_HOME: home,
         AGENT_CENTER_DESKTOP: '1',
         AGENT_CENTER_SETTINGS_ROOT: settingsRoot,
+        AGENT_CENTER_GLOBAL_SETTINGS_ROOT: globalSettingsRoot(),
+        AGENT_CENTER_PROJECT_SETTINGS_DIR: path.join(userData, 'project-settings'),
+        AGENT_CENTER_PROVIDER_SCOPE: isHome ? 'global' : 'project',
       },
       stdio: 'inherit',
     },
@@ -473,7 +478,8 @@ async function switchProject(
     }
     try {
       if ((await fetch(`${url}/api/health`)).ok) {
-        await window.loadURL(url + (isHome ? '/#/projects' : '/#/'))
+        await window.loadURL(url + (isHome ? `/${homeRoute}` : '/#/'))
+        homeRoute = '#/projects'
         if (!isHome) registerProject({ ...projectFiles(), directory })
         return
       }
@@ -482,6 +488,12 @@ async function switchProject(
   }
   if (preserveTransition) clearProjectTransition()
   throw new Error('Agent Center server did not start.')
+}
+/** The Agent Center global provider accounts, the default for every project. */
+function globalSettingsRoot(): string {
+  const root = path.join(userData, 'global-settings', 'Agent Center')
+  mkdirSync(root, { recursive: true, mode: 0o700 })
+  return root
 }
 function projectFiles() {
   return {
@@ -894,6 +906,15 @@ if (hasSingleInstanceLock)
       const result = removeProject({ ...projectFiles(), directory: project })
       await openProject(home, true)
       return result
+    })
+    ipcMain.handle('project:app-settings', async (event) => {
+      if (event.sender !== window.webContents) throw new Error('Invalid sender')
+      homeRoute = '#/settings/ai-providers'
+      try {
+        await openProject(home, true)
+      } finally {
+        homeRoute = '#/projects'
+      }
     })
     ipcMain.handle('project:home', async (event) => {
       if (event.sender !== window.webContents) throw new Error('Invalid sender')

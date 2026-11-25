@@ -836,9 +836,10 @@ async function runSupervisor(props: {
                 await saveJournal({ root: props.root, journal: next })
                 return result
               } catch (error) {
+                // A refused send never started a run, so nothing was interrupted.
                 await saveJournal({
                   root: props.root,
-                  journal: transition(next, 'interrupted'),
+                  journal: transition(next, 'failed'),
                 })
                 throw error
               }
