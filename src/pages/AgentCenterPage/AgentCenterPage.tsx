@@ -3245,7 +3245,10 @@ export function AgentCenterPage(props: {
     (isFeatureConversation
       ? Boolean(selectedAgentId) &&
         Boolean(activeModel) &&
-        (activeRuntime === 'dsh' || Boolean(conversation.run.threadId))
+        // Per-turn runtimes start a session on the first message.
+        (activeRuntime === 'dsh' ||
+          activeRuntime === 'claude' ||
+          Boolean(conversation.run.threadId))
       : Boolean(conversation.run.threadId))
   const imageFeatureId = selected?.featureId ?? ''
   const imageAgentId =

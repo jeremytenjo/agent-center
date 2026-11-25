@@ -123,6 +123,7 @@ import { loadFeatureDetail } from '../core/features/loadFeatureDetail/loadFeatur
 import { listFeatures } from '../core/features/listFeatures/listFeatures'
 import { mutateFeatureState } from '../core/repositories/stateRepository/stateRepository'
 import {
+  connectClaudeProvider,
   agentModelRuntimeError,
   clearAgentTypeDefault,
   createAgentModel,
@@ -155,6 +156,11 @@ import {
   readCodexAccountStatus,
   startCodexLogin,
 } from '../core/agents/codexAccounts/codexAccounts'
+import {
+  readClaudeAuthStatus,
+  resolveClaudeConfigDir,
+  startClaudeLogin,
+} from '../core/agents/claudeAccounts/claudeAccounts'
 import {
   discoverProviderModels,
   listAvailableProviderModels,
@@ -1022,6 +1028,88 @@ export function agentCenterApiPlugin(props: {
         if (url.pathname === '/api/agent-runtime/restart' && request.method === 'POST') {
           await restartRuntimeSupervisor({ root: props.root })
           sendJson({ response, status: 200, body: { restarted: true } })
+          return
+        }
+        if (url.pathname === '/api/claude-account' && request.method === 'GET') {
+          const { settings } = await readAgentModelSettings({ root: props.root })
+          const accounts = await Promise.all(
+            (['machine', 'project'] as const).map(async (account) => {
+              const status = await readClaudeAuthStatus({
+                configDir: await resolveClaudeConfigDir({ root: props.root, account }),
+                fresh: url.searchParams.get('refresh') === '1',
+              })
+              return { account, signedIn: status.signedIn, email: status.email }
+            }),
+          )
+          sendJson({
+            response,
+            status: 200,
+            body: { selected: settings.claudeAccount ?? 'machine', accounts },
+          })
+          return
+        }
+        if (url.pathname === '/api/claude-account/login' && request.method === 'POST') {
+          const parsed = z
+            .object({ account: z.enum(['machine', 'project']) })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new AgentCenterError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose which Claude account to sign in.',
+            })
+          try {
+            await startClaudeLogin({
+              configDir: await resolveClaudeConfigDir({
+                root: props.root,
+                account: parsed.data.account,
+              }),
+            })
+          } catch (error) {
+            throw new AgentCenterError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error
+                  ? `Could not start Claude sign-in: ${error.message}`
+                  : 'Could not start Claude sign-in.',
+            })
+          }
+          sendJson({ response, status: 200, body: { started: true } })
+          return
+        }
+        if (
+          url.pathname === '/api/agent-models/connect-claude' &&
+          request.method === 'POST'
+        ) {
+          const parsed = z
+            .object({ account: z.enum(['machine', 'project']) })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new AgentCenterError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose which Claude account to use.',
+            })
+          const status = await readClaudeAuthStatus({
+            configDir: await resolveClaudeConfigDir({
+              root: props.root,
+              account: parsed.data.account,
+            }),
+            fresh: true,
+          })
+          if (!status.signedIn)
+            throw new AgentCenterError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Sign in to Claude before connecting it.',
+            })
+          sendJson({
+            response,
+            status: 200,
+            body: await connectClaudeProvider({
+              root: props.root,
+              account: parsed.data.account,
+            }),
+          })
           return
         }
         if (url.pathname === '/api/codex-accounts' && request.method === 'GET') {

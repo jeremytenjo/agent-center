@@ -1,4 +1,5 @@
 import { resolveCodexAccount } from '../codexAccounts/codexAccounts'
+import { claudeModels } from '../../../lib/agentModels'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 
@@ -276,6 +277,17 @@ export async function listAvailableProviderModels(props: { root: string }): Prom
         models.find((model) => model.id === settings.providerDefaults[providerName]) ??
         models.find((model) => model.enabled) ??
         models[0]
+      if (source?.provider === 'anthropic') {
+        // Claude Code has no model listing; offer the known Claude models.
+        providers[providerName] = claudeModels.map((model) => ({
+          id: model.model,
+          name: model.label,
+          description: model.description,
+          efforts: model.efforts ?? ['low', 'medium', 'high'],
+          defaultEffort: model.defaultEffort ?? 'medium',
+        }))
+        return
+      }
       if (!source || (source.provider !== 'openai' && source.provider !== 'deepseek'))
         return
       try {

@@ -13,10 +13,17 @@ import { delimiter, join } from 'node:path'
 
 import {
   agentModelShortName,
+  claudeModels,
   defaultAgentModelSettings,
   knownModelEfforts,
 } from '../../../lib/agentModels'
 import { resolveCodexAccount, listCodexAccounts } from '../codexAccounts/codexAccounts'
+import {
+  claudeEnv,
+  readClaudeAuthStatus,
+  resolveClaudeCommand,
+  resolveClaudeConfigDir,
+} from '../claudeAccounts/claudeAccounts'
 import {
   agentModelConfigSchema,
   agentModelInputSchema,
@@ -28,7 +35,41 @@ import {
 } from '../../../schemas/agentModel.schema'
 
 const codexHomeKey = Symbol('projectCodexHome')
-type ModelWithCodexHome = AgentModelConfig & { [codexHomeKey]?: string }
+const claudeConfigDirKey = Symbol('projectClaudeConfigDir')
+const claudeSignedInKey = Symbol('projectClaudeSignedIn')
+type ModelWithCodexHome = AgentModelConfig & {
+  [codexHomeKey]?: string
+  /** null is Claude Code's own default config directory. */
+  [claudeConfigDirKey]?: string | null
+  [claudeSignedInKey]?: boolean
+}
+
+/** The project's Claude sign-in, read once per settings load. */
+async function withClaudeAccount(props: {
+  root: string
+  settings: AgentModelSettings
+  models: AgentModelConfig[]
+}): Promise<AgentModelConfig[]> {
+  if (!props.models.some((model) => model.runtime === 'claude')) return props.models
+  const configDir = await resolveClaudeConfigDir({
+    root: props.root,
+    account: props.settings.claudeAccount ?? 'machine',
+  })
+  const configured = (props.settings.configuredProviders ?? []).includes('Claude')
+  // Only probe the CLI once Claude is connected; until then it reads signed out.
+  const signedIn = configured
+    ? (await readClaudeAuthStatus({ configDir })).signedIn
+    : false
+  return props.models.map((model) =>
+    model.runtime === 'claude'
+      ? ({
+          ...model,
+          [claudeConfigDirKey]: configDir,
+          [claudeSignedInKey]: signedIn,
+        } as ModelWithCodexHome)
+      : model,
+  )
+}
 
 export type AgentModelConnection = {
   command: string
@@ -42,6 +83,7 @@ const configFile = (props: { root: string }): string =>
   join(configDirectory(props), 'agent-models.json')
 
 import { resolveCodexCommand } from '../codexAccounts/codexCommand'
+import { claudeSignInRequiredMessage } from '../../../lib/projectSetup/providerSetupSteps'
 
 export { resolveCodexCommand }
 
@@ -110,6 +152,8 @@ export function agentModelCommand(props: {
 }): string {
   if (props.model.runtime === 'codex')
     return resolveCodexCommand({ override: props.commandOverride ?? props.model.command })
+  if (props.model.runtime === 'claude')
+    return resolveClaudeCommand({ override: props.model.command })
   return resolveDshCommand({ override: props.dshCommandOverride ?? props.model.command })
 }
 
@@ -126,9 +170,14 @@ export function summarizeAgentModel(props: {
     process.env.CODEX_HOME ??
     join(homedir(), '.codex')
   const codexSignedIn = existsSync(join(codexHome, 'auth.json'))
+  const claudeSignedIn = Boolean((props.model as ModelWithCodexHome)[claudeSignedInKey])
   const cliReady =
     props.model.auth.type === 'cli' &&
-    (props.model.runtime === 'codex' ? codexSignedIn : true)
+    (props.model.runtime === 'codex'
+      ? codexSignedIn
+      : props.model.runtime === 'claude'
+        ? claudeSignedIn
+        : true)
   return {
     ...model,
     hasApiKey,
@@ -138,6 +187,7 @@ export function summarizeAgentModel(props: {
     ...(props.model.runtime === 'codex' && props.model.auth.type === 'cli'
       ? { signedIn: codexSignedIn }
       : {}),
+    ...(props.model.runtime === 'claude' ? { signedIn: claudeSignedIn } : {}),
   }
 }
 
@@ -157,7 +207,12 @@ export function agentModelRuntimeError(props: {
     dshCommandOverride: props.dshCommandOverride,
   })
   if (!isCommandAvailable({ command }))
-    return `The ${props.model.runtime === 'codex' ? 'Codex' : 'DeepSeek harness'} CLI was not found at ${command}. Set a command in Agent Center model settings.`
+    return `The ${props.model.runtime === 'codex' ? 'Codex' : props.model.runtime === 'claude' ? 'Claude Code' : 'DeepSeek harness'} CLI was not found at ${command}. Set a command in Agent Center model settings.`
+  if (
+    props.model.runtime === 'claude' &&
+    (props.model as ModelWithCodexHome)[claudeSignedInKey] === false
+  )
+    return claudeSignInRequiredMessage
   return null
 }
 
@@ -169,8 +224,14 @@ export function createAgentModelConnection(props: {
   const command =
     props.model.runtime === 'codex'
       ? resolveCodexCommand({ override: props.commandOverride ?? props.model.command })
-      : resolveDshCommand({ override: props.dshCommandOverride ?? props.model.command })
-  const env: NodeJS.ProcessEnv = { ...process.env }
+      : props.model.runtime === 'claude'
+        ? resolveClaudeCommand({ override: props.model.command })
+        : resolveDshCommand({ override: props.dshCommandOverride ?? props.model.command })
+  const claudeConfigDir = (props.model as ModelWithCodexHome)[claudeConfigDirKey] ?? null
+  const env: NodeJS.ProcessEnv =
+    props.model.runtime === 'claude'
+      ? claudeEnv({ configDir: claudeConfigDir })
+      : { ...process.env }
   let secret = ''
   const codexHome = (props.model as ModelWithCodexHome)[codexHomeKey]
   if (props.model.runtime === 'codex' && codexHome) env.CODEX_HOME = codexHome
@@ -187,7 +248,11 @@ export function createAgentModelConnection(props: {
     props.model.runtime,
     command,
     props.model.auth.type,
-    props.model.runtime === 'codex' ? (codexHome ?? '') : '',
+    props.model.runtime === 'codex'
+      ? (codexHome ?? '')
+      : props.model.runtime === 'claude'
+        ? (claudeConfigDir ?? '')
+        : '',
     secret ? createHash('sha256').update(secret).digest('hex') : '',
   ].join('|')
   return { command, env, signature }
@@ -340,6 +405,7 @@ function settingsView(props: { settings: AgentModelSettings }): AgentModelSettin
     .find(Boolean)
   return {
     codexAccountId: settings.codexAccountId ?? null,
+    claudeAccount: settings.claudeAccount ?? 'machine',
     configuredProviders,
     defaultModelId: settings.defaultModelId,
     defaultEffort: settings.defaultEffort,
@@ -380,13 +446,18 @@ export async function readAgentModelSettings(props: {
         root: props.root,
         accountId: defaultAgentModelSettings.codexAccountId,
       })
+      const models = defaultAgentModelSettings.models.map((model) => ({
+        ...model,
+        [codexHomeKey]: account.home,
+      }))
       return {
         settings: {
           ...defaultAgentModelSettings,
-          models: defaultAgentModelSettings.models.map((model) => ({
-            ...model,
-            [codexHomeKey]: account.home,
-          })),
+          models: await withClaudeAccount({
+            root: props.root,
+            settings: defaultAgentModelSettings,
+            models,
+          }),
         },
         file,
       }
@@ -410,13 +481,18 @@ export async function readAgentModelSettings(props: {
     root: props.root,
     accountId: result.data.codexAccountId,
   })
+  const models = result.data.models.map((model) => ({
+    ...model,
+    [codexHomeKey]: account.home,
+  }))
   return {
     settings: {
       ...result.data,
-      models: result.data.models.map((model) => ({
-        ...model,
-        [codexHomeKey]: account.home,
-      })),
+      models: await withClaudeAccount({
+        root: props.root,
+        settings: result.data,
+        models,
+      }),
     },
     file,
   }
@@ -633,7 +709,13 @@ export async function deleteAgentProvider(props: {
   const targets = settings.models.filter((model) => model.providerName === providerName)
   if (targets.length === 0) throw new Error('This provider no longer exists.')
   const models = settings.models.filter((model) => model.providerName !== providerName)
-  if (models.length === 0)
+  // Built-in models of providers the project never added do not count as a
+  // remaining provider.
+  const configured = settings.configuredProviders ?? []
+  const remaining = models.filter(
+    (model) => configured.length === 0 || configured.includes(model.providerName),
+  )
+  if (remaining.length === 0)
     throw new Error('Keep at least one provider before removing this one.')
   const next = normalizeSettings({
     settings: {
@@ -1008,4 +1090,54 @@ export async function setCodexAccountId(props: {
     settings: { ...settings, codexAccountId: props.accountId },
   })
   return listAgentModelSettings({ root: props.root })
+}
+
+/**
+ * Connect Claude for the project: record which Claude Code sign-in to use, add
+ * the Claude models older settings files do not have yet, mark the provider
+ * configured, and make Claude the project default.
+ */
+export async function connectClaudeProvider(props: {
+  root: string
+  account: 'machine' | 'project'
+}): Promise<AgentModelSettingsView> {
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  const missing = claudeModels.filter(
+    (model) => !settings.models.some((existing) => existing.id === model.id),
+  )
+  const models = [
+    ...settings.models.map((model) =>
+      model.runtime === 'claude' ? { ...model, enabled: true } : model,
+    ),
+    ...missing,
+  ]
+  const preferred =
+    models.find(
+      (model) =>
+        model.runtime === 'claude' && model.id === settings.providerDefaults.Claude,
+    ) ?? models.find((model) => model.runtime === 'claude')!
+  const next = normalizeSettings({
+    settings: addConfiguredProvider({
+      settings: {
+        ...settings,
+        claudeAccount: props.account,
+        models,
+        providerDefaults: { ...settings.providerDefaults, Claude: preferred.id },
+        defaultModelId: preferred.id,
+        defaultEffort: preferred.defaultEffort ?? settings.defaultEffort,
+      },
+      providerName: 'Claude',
+    }),
+  })
+  await writeAgentModelSettings({ root: props.root, settings: next })
+  return settingsView({
+    settings: {
+      ...next,
+      models: await withClaudeAccount({
+        root: props.root,
+        settings: next,
+        models: next.models,
+      }),
+    },
+  })
 }

@@ -9,7 +9,7 @@ declare global {
       toggleAlwaysOnTop: () => Promise<boolean>
       /** Bring the app window and its UI web contents forward. */
       focusWindow?: () => void
-      showTitleBarMenu?: (props: { pinned?: boolean }) => void
+      showTitleBarMenu?: (props: { pinned?: boolean; agentsOpen?: boolean }) => void
       onTitleBarMenuAction?: (callback: (action: string) => void) => () => void
       loadLayout: (
         scope?:

@@ -1,4 +1,4 @@
-import { BotIcon } from 'lucide-react'
+import { AsteriskIcon, BotIcon } from 'lucide-react'
 
 import type { AgentModelSummary } from '../../schemas/agentModel.schema'
 import { cn } from '../../lib/utils'
@@ -17,6 +17,10 @@ export function ProviderLogo({
 }) {
   if (provider === 'custom')
     return <BotIcon aria-hidden='true' className={cn('size-4 shrink-0', className)} />
+  if (provider === 'anthropic')
+    return (
+      <AsteriskIcon aria-hidden='true' className={cn('size-4 shrink-0', className)} />
+    )
   if (provider === 'openai') {
     return (
       <svg

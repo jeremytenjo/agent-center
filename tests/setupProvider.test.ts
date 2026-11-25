@@ -31,6 +31,7 @@ const model: AgentModelSummary = {
 
 const settings: AgentModelSettingsView = {
   codexAccountId: null,
+  claudeAccount: 'machine',
   configuredProviders: ['DeepSeek'],
   defaultModelId: model.id,
   defaultEffort: 'medium',

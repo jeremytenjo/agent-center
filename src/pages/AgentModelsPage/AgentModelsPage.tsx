@@ -45,6 +45,9 @@ import {
 import { Skeleton } from '../../components/ui/skeleton'
 import { ProviderLogo } from '../../components/ProviderLogo/ProviderLogo'
 import { CodexAccountsCard } from '../../components/CodexAccounts/CodexAccountsCard'
+import { ClaudeAccountCard } from '../../components/ClaudeAccount/ClaudeAccountCard/ClaudeAccountCard'
+import { SetupProviderDialog } from '../../components/ProjectSetup/SetupProviderDialog/SetupProviderDialog'
+import type { SetupProviderChoice } from '../../components/ProjectSetup/SetupProviderConnect/SetupProviderConnect'
 import type {
   AgentModelSettingsView,
   AgentModelSummary,
@@ -101,6 +104,7 @@ type ModelForm = {
 const providerPresets: Record<Provider, { providerName: string; runtime: Runtime }> = {
   openai: { providerName: 'OpenAI', runtime: 'codex' },
   deepseek: { providerName: 'DeepSeek', runtime: 'dsh' },
+  anthropic: { providerName: 'Claude', runtime: 'claude' },
   custom: { providerName: '', runtime: 'codex' },
 }
 
@@ -145,7 +149,7 @@ function ModelStatus(props: { model: AgentModelSummary }) {
   if (props.model.auth.type === 'api-key' && !props.model.hasApiKey)
     return <Badge tone='warn'>Needs API key</Badge>
   if (
-    props.model.runtime === 'codex' &&
+    (props.model.runtime === 'codex' || props.model.runtime === 'claude') &&
     props.model.auth.type === 'cli' &&
     props.model.signedIn === false
   )
@@ -437,8 +441,10 @@ function AddProviderDropdown(props: {
   available: Record<string, DiscoveredModel[]>
   errors: Record<string, string>
   configuredModels: AgentModelSummary[]
+  configuredProviders: string[]
   importingKey: string | null
   onAdd: (providerName: string, model: DiscoveredModel) => void
+  onConnect: (provider: SetupProviderChoice) => void
 }) {
   const [selected, setSelected] = useState<string | null>(null)
   const group = selected
@@ -472,6 +478,45 @@ function AddProviderDropdown(props: {
       <p className='px-3 py-2 text-xs font-medium text-muted-foreground'>Providers</p>
       <div className='min-h-0 flex-1 overflow-y-auto px-1'>
         {props.groups.map((candidate) => {
+          // A provider that is not set up has no account or key yet, so its
+          // discovered models and lookup errors do not apply to this project.
+          const connectChoice: SetupProviderChoice | null =
+            props.configuredProviders.includes(candidate.label)
+              ? null
+              : candidate.provider === 'openai'
+                ? 'openai'
+                : candidate.provider === 'anthropic'
+                  ? 'claude'
+                  : candidate.provider === 'deepseek'
+                    ? 'deepseek'
+                    : null
+          if (connectChoice)
+            return (
+              <PopoverPrimitive.Close asChild key={candidate.label}>
+                <button
+                  type='button'
+                  onClick={() => props.onConnect(connectChoice)}
+                  className='flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors hover:bg-muted'
+                >
+                  <ProviderLogo
+                    provider={candidate.provider}
+                    className='size-4 shrink-0 text-muted-foreground'
+                  />
+                  <span className='flex min-w-0 flex-1 flex-col'>
+                    <span className='text-sm font-medium'>{candidate.label}</span>
+                    <span className='text-[11px] text-muted-foreground'>
+                      {connectChoice === 'openai' || connectChoice === 'claude'
+                        ? 'Not set up · Sign in to connect'
+                        : 'Not set up · Add an API key to connect'}
+                    </span>
+                  </span>
+                  <ChevronRightIcon
+                    aria-hidden='true'
+                    className='size-3.5 shrink-0 text-muted-foreground'
+                  />
+                </button>
+              </PopoverPrimitive.Close>
+            )
           const count = availableCount(candidate.label)
           return (
             <button
@@ -536,6 +581,7 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
   const [importingModelKey, setImportingModelKey] = useState<string | null>(null)
   const [providerKeyDrafts, setProviderKeyDrafts] = useState<Record<string, string>>({})
   const [savingProviderKey, setSavingProviderKey] = useState<string | null>(null)
+  const [connectProvider, setConnectProvider] = useState<SetupProviderChoice | null>(null)
   const view = props.view ?? 'ai-providers'
   const { data: agentTypes } = useSWR<{ types: AgentType[] }>(
     '/api/agent-types',
@@ -1040,6 +1086,9 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
     }
   }
 
+  // Defaults only make sense once a provider supplies models to choose from.
+  if (view === 'defaults' && settings && settings.configuredProviders.length === 0)
+    return null
   if (!settings && error)
     return <ErrorState message={error} onRetry={() => void load()} />
   if (!settings)
@@ -1066,18 +1115,27 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
         ? 'deepseek'
         : /openai/i.test(label)
           ? 'openai'
-          : 'custom'
+          : /claude|anthropic/i.test(label)
+            ? 'anthropic'
+            : 'custom'
       byLabel.set(label, { provider, label, models: [] })
     }
     for (const [label, provider] of [
       ['OpenAI', 'openai'],
+      ['Claude', 'anthropic'],
       ['DeepSeek', 'deepseek'],
     ] as const) {
       if (!byLabel.has(label)) byLabel.set(label, { provider, label, models: [] })
     }
     const all = [...byLabel.values()]
     const rank = (group: ModelGroup): number =>
-      group.label === 'OpenAI' ? 0 : group.label === 'DeepSeek' ? 1 : 2
+      group.label === 'OpenAI'
+        ? 0
+        : group.label === 'Claude'
+          ? 1
+          : group.label === 'DeepSeek'
+            ? 2
+            : 3
     return all.sort((left, right) => rank(left) - rank(right))
   })()
   const globalDefaultModel = settings.models.find(
@@ -1135,6 +1193,8 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
                   available={availableModels}
                   errors={availableErrors}
                   configuredModels={settings.models}
+                  configuredProviders={settings.configuredProviders}
+                  onConnect={setConnectProvider}
                   importingKey={importingModelKey}
                   onAdd={(providerName, model) =>
                     void importModel({
@@ -1151,6 +1211,17 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
               </PopoverPrimitive.Content>
             </PopoverPrimitive.Portal>
           </PopoverPrimitive.Root>
+          <SetupProviderDialog
+            provider={connectProvider}
+            onOpenChange={(open) => {
+              if (!open) setConnectProvider(null)
+            }}
+            onChanged={() => {
+              void load()
+              window.dispatchEvent(new Event('agent-models-changed'))
+            }}
+            onConnected={() => setConnectProvider(null)}
+          />
         </header>
       ) : null}
       {error ? (
@@ -1622,6 +1693,9 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
                   {group.provider === 'openai' ? (
                     <CodexAccountsCard embedded onChanged={() => void load()} />
                   ) : null}
+                  {group.provider === 'anthropic' ? (
+                    <ClaudeAccountCard onChanged={() => void load()} />
+                  ) : null}
                   {defaultModel ? <ProviderUsageDisplay model={defaultModel} /> : null}
                   {keyModel ? (
                     <form
@@ -1812,6 +1886,7 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
                         <SelectContent>
                           <SelectItem value='openai'>OpenAI</SelectItem>
                           <SelectItem value='deepseek'>DeepSeek</SelectItem>
+                          <SelectItem value='anthropic'>Claude</SelectItem>
                           <SelectItem value='custom'>Custom</SelectItem>
                         </SelectContent>
                       </Select>
@@ -1828,6 +1903,8 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
                         <SelectContent>
                           <SelectItem value='codex'>Codex CLI</SelectItem>
                           <SelectItem value='dsh'>DeepSeek harness</SelectItem>
+                          <SelectItem value='claude'>Claude Code</SelectItem>
+                          <SelectItem value='claude'>Claude Code</SelectItem>
                         </SelectContent>
                       </Select>
                     </Field>
@@ -1879,6 +1956,7 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
                       <SelectContent>
                         <SelectItem value='codex'>Codex CLI</SelectItem>
                         <SelectItem value='dsh'>DeepSeek harness</SelectItem>
+                        <SelectItem value='claude'>Claude Code</SelectItem>
                       </SelectContent>
                     </Select>
                   </Field>

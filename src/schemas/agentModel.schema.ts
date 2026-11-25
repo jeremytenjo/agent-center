@@ -1,7 +1,12 @@
 import { z } from 'zod'
 
-export const agentModelRuntimeSchema = z.enum(['codex', 'dsh'])
-export const agentModelProviderSchema = z.enum(['openai', 'deepseek', 'custom'])
+export const agentModelRuntimeSchema = z.enum(['codex', 'dsh', 'claude'])
+export const agentModelProviderSchema = z.enum([
+  'openai',
+  'deepseek',
+  'anthropic',
+  'custom',
+])
 
 export const agentModelAuthSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('cli') }).strict(),
@@ -57,6 +62,11 @@ export const agentModelSettingsSchema = z
     planningModelId: z.string().min(1).max(64).optional(),
     planningEffort: z.string().trim().min(1).max(40).optional(),
     codexAccountId: z.string().trim().min(1).max(64).nullable().default(null),
+    /**
+     * Which Claude Code sign-in the project uses: the machine's own Claude Code
+     * login, or an isolated per-project login. Unset means the machine login.
+     */
+    claudeAccount: z.enum(['machine', 'project']).optional(),
     configuredProviders: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
     providerDefaults: z
       .record(z.string().trim().min(1).max(40), z.string().min(1))
@@ -162,6 +172,7 @@ export type AgentModelSummary = Omit<AgentModelConfig, 'apiKey'> & {
 }
 export type AgentModelSettingsView = {
   codexAccountId: string | null
+  claudeAccount: 'machine' | 'project'
   configuredProviders: string[]
   defaultModelId: string
   defaultEffort: string

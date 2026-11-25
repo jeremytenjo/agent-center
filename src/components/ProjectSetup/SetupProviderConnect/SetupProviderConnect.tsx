@@ -1,12 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
-import { CodexAccountsCard } from '../../CodexAccounts/CodexAccountsCard'
+import {
+  ClaudeAccountChooser,
+  type ClaudeAccountChoice,
+} from '../../ClaudeAccount/ClaudeAccountChooser/ClaudeAccountChooser'
+import { CodexAccountChooser } from '../../CodexAccounts/CodexAccountChooser/CodexAccountChooser'
 import { Button } from '../../ui/button'
 import { Input } from '../../ui/input'
 import { apiPost } from '../../../utils/api'
 import type { AgentModelSettingsView } from '../../../schemas/agentModel.schema'
 
-export type SetupProviderChoice = 'openai' | 'deepseek'
+export type SetupProviderChoice = 'openai' | 'deepseek' | 'claude'
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
@@ -46,6 +50,8 @@ export function SetupProviderConnect(props: {
   const [connected, setConnected] = useState(false)
   const [error, setError] = useState('')
 
+  // Runs only after the user picked a signed-in Codex account or finished a
+  // new sign-in, so OpenAI is never added on the click that opened the dialog.
   const connectOpenAi = async (): Promise<void> => {
     if (busy) return
     setBusy(true)
@@ -62,18 +68,13 @@ export function SetupProviderConnect(props: {
       })
       await selectProjectModel({ settings, providerName: 'OpenAI' })
       props.onChanged()
+      props.onConnected()
     } catch (failure) {
       setError(messageOf(failure))
     } finally {
       setBusy(false)
     }
   }
-
-  useEffect(() => {
-    if (props.provider !== 'openai') return
-    void connectOpenAi()
-    // The provider is fixed for the lifetime of the dialog.
-  }, [props.provider])
 
   const connectDeepSeek = async (): Promise<void> => {
     const key = apiKey.trim()
@@ -97,10 +98,27 @@ export function SetupProviderConnect(props: {
     }
   }
 
+  // Claude connects only with a signed-in account; the server rechecks it.
+  const connectClaude = async (account: ClaudeAccountChoice): Promise<void> => {
+    await apiPost<AgentModelSettingsView>({
+      path: '/api/agent-models/connect-claude',
+      body: { account },
+    })
+    props.onChanged()
+    props.onConnected()
+  }
+
+  if (props.provider === 'claude')
+    return (
+      <div className='flex min-h-0 flex-col gap-2 overflow-y-auto'>
+        <ClaudeAccountChooser onChosen={connectClaude} />
+      </div>
+    )
+
   if (props.provider === 'openai')
     return (
       <div className='flex min-h-0 flex-col gap-2 overflow-y-auto'>
-        <CodexAccountsCard onChanged={props.onChanged} />
+        <CodexAccountChooser onChosen={connectOpenAi} />
         {error ? (
           <>
             <p role='alert' className='text-xs text-destructive'>

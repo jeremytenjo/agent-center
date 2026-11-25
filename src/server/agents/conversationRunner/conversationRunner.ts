@@ -9,7 +9,23 @@ import {
   readGitRevision,
   type GitChange,
 } from '../gitChanges/gitChanges'
-import { SETUP_ASSISTANT_AGENT_TYPE_PROMPT } from '../../../schemas/agentType.schema'
+import {
+  SETUP_ASSISTANT_AGENT_TYPE_ID,
+  SETUP_ASSISTANT_AGENT_TYPE_PROMPT,
+} from '../../../schemas/agentType.schema'
+import {
+  claudeSignInRequiredMessage,
+  codexSignInRequiredMessage,
+  providerSetupMessage,
+} from '../../../lib/projectSetup/providerSetupSteps'
+import {
+  claudeTurnArgs,
+  isClaudeSignInFailure,
+  resumableSessionId,
+  storedClaudeSessionId,
+  translateClaudeLine,
+  type PerTurnEvent,
+} from '../claudeStream/claudeStream'
 import type { ProviderActivity } from '../../../schemas/providerEvent.schema'
 import {
   ensureAgentWorktree,
@@ -76,6 +92,9 @@ type DshEvent = {
 }
 
 type DshJob = {
+  /** Claude Code shares this per-turn lifecycle with the DeepSeek harness. */
+  runtime: 'dsh' | 'claude'
+  setupConversation: boolean
   child: ChildProcessWithoutNullStreams
   busy: boolean
   progress: string
@@ -145,6 +164,23 @@ const errorMessage = (error: unknown): string =>
  * prompt, model, and effort. It has no feature briefing, Agent Center CLI, or
  * approval surface: a custom prompt is configuration, not a permission boundary.
  */
+/** The project's Codex account is signed out; setup answers with steps instead. */
+class CodexSignInRequiredError extends Error {
+  constructor() {
+    super(codexSignInRequiredMessage)
+    this.name = 'CodexSignInRequiredError'
+  }
+}
+
+/** The built-in Project setup conversation, including legacy Task-typed ones. */
+function isSetupConversation(conversation: { title?: string; typeId: string }): boolean {
+  return (
+    conversation.title === 'Project setup' &&
+    (conversation.typeId === SETUP_ASSISTANT_AGENT_TYPE_ID ||
+      conversation.typeId === 'task')
+  )
+}
+
 export function createConversationRunner(props: {
   root: string
   command?: string
@@ -292,10 +328,23 @@ export function createConversationRunner(props: {
           return
         }
         if (props2.error) {
+          const signInRequired =
+            job.runtime === 'claude' && isClaudeSignInFailure(props2.error)
           await appendAgentConversationMessages({
             root: props.root,
             id: props2.conversationId,
-            messages: [{ role: 'error', text: props2.error }],
+            messages: [
+              signInRequired && job.setupConversation
+                ? {
+                    role: 'agent',
+                    text: providerSetupMessage.text,
+                    ctas: providerSetupMessage.ctas,
+                  }
+                : {
+                    role: 'error',
+                    text: signInRequired ? claudeSignInRequiredMessage : props2.error,
+                  },
+            ],
           }).catch(() => undefined)
           return
         }
@@ -343,26 +392,40 @@ export function createConversationRunner(props: {
     const questionDirectory = await mkdtemp(join(tmpdir(), 'ac-conversation-questions-'))
     const promptFile = join(promptDirectory, 'prompt.md')
     await writeFile(promptFile, await promptFor(args.conversation), { mode: 0o600 })
-    const patch = await writeDshPatch(args.model, args.conversation.effort)
+    const runtime = args.model.runtime === 'claude' ? 'claude' : 'dsh'
+    const runtimeLabel = runtime === 'claude' ? 'Claude Code' : 'The DeepSeek harness'
+    const sessionId = resumableSessionId({
+      runtime,
+      stored: args.conversation.dshSessionId,
+    })
+    const patch =
+      runtime === 'claude'
+        ? { directory: promptDirectory, file: '' }
+        : await writeDshPatch(args.model, args.conversation.effort)
     const startRevision = await readGitRevision({ root: runtimeRoot })
     const changesBaseline = await readGitChanges({ root: runtimeRoot })
     const child = spawn(
       args.connection.command,
-      [
-        '--profile',
-        'headless',
-        '--patch',
-        patch.file,
-        '--json',
-        '--permission-mode',
-        'workspace-write',
-        '--approval-policy',
-        'never',
-        ...(args.conversation.dshSessionId
-          ? ['--session-id', args.conversation.dshSessionId]
-          : []),
-        '-',
-      ],
+      runtime === 'claude'
+        ? claudeTurnArgs({
+            model: args.model.model,
+            effort: args.conversation.effort,
+            systemPromptFile: promptFile,
+            ...(sessionId ? { sessionId } : {}),
+          })
+        : [
+            '--profile',
+            'headless',
+            '--patch',
+            patch.file,
+            '--json',
+            '--permission-mode',
+            'workspace-write',
+            '--approval-policy',
+            'never',
+            ...(sessionId ? ['--session-id', sessionId] : []),
+            '-',
+          ],
       {
         cwd: runtimeRoot,
         env: {
@@ -378,6 +441,8 @@ export function createConversationRunner(props: {
       },
     )
     const job: DshJob = {
+      runtime,
+      setupConversation: isSetupConversation(args.conversation),
       child,
       busy: true,
       progress: 'Starting agent…',
@@ -394,15 +459,10 @@ export function createConversationRunner(props: {
     }
     dshJobs.set(args.conversation.id, job)
     let stderr = ''
-    createInterface({ input: child.stdout }).on('line', (line) => {
-      let event: DshEvent
-      try {
-        event = JSON.parse(line) as DshEvent
-      } catch {
-        return
-      }
+    const claudeState = { text: '' }
+    const handleEvent = (event: DshEvent | PerTurnEvent): void => {
       const normalized = translateProviderEvent({
-        provider: 'dsh',
+        provider: runtime,
         input:
           event.type === 'tool_call' && !event.callId
             ? { ...event, callId: `anonymous-${++job.sequence}` }
@@ -423,7 +483,12 @@ export function createConversationRunner(props: {
           updateAgentConversationRuntime({
             root: props.root,
             id: args.conversation.id,
-            patch: { dshSessionId: event.sessionId },
+            patch: {
+              dshSessionId:
+                runtime === 'claude'
+                  ? storedClaudeSessionId(event.sessionId!)
+                  : event.sessionId,
+            },
           }),
         ).catch(() => undefined)
         return
@@ -435,9 +500,9 @@ export function createConversationRunner(props: {
       if (event.type === 'final') {
         const error =
           event.reason?.kind === 'error'
-            ? (event.reason.error?.message ?? 'The DeepSeek harness failed.')
+            ? (event.reason.error?.message ?? `${runtimeLabel} failed.`)
             : event.reason?.kind && event.reason.kind !== 'completed'
-              ? `The DeepSeek harness finished with ${event.reason.kind}.`
+              ? `${runtimeLabel} finished with ${event.reason.kind}.`
               : undefined
         void finishDsh(job, {
           conversationId: args.conversation.id,
@@ -445,6 +510,17 @@ export function createConversationRunner(props: {
           ...(error ? { error } : {}),
         })
       }
+    }
+    createInterface({ input: child.stdout }).on('line', (line) => {
+      let parsed: Record<string, any>
+      try {
+        parsed = JSON.parse(line) as Record<string, any>
+      } catch {
+        return
+      }
+      if (runtime === 'claude')
+        translateClaudeLine({ line: parsed, state: claudeState }).forEach(handleEvent)
+      else handleEvent(parsed as DshEvent)
     })
     child.stderr.on('data', (chunk: Buffer) => {
       stderr = (stderr + String(chunk)).slice(-4000)
@@ -456,7 +532,7 @@ export function createConversationRunner(props: {
       if (job.finished) return
       const error = job.stopped
         ? undefined
-        : stderr.trim() || `The DeepSeek harness exited with code ${String(code)}.`
+        : stderr.trim() || `${runtimeLabel} exited with code ${String(code)}.`
       void finishDsh(job, {
         conversationId: args.conversation.id,
         ...(error ? { error } : {}),
@@ -685,7 +761,7 @@ export function createConversationRunner(props: {
       client.notify('initialized')
       const account = await client.call('account/read', { refreshToken: false })
       if (account?.requiresOpenaiAuth && !account.account)
-        throw new Error('Codex is not signed in. Run codex login, then retry.')
+        throw new CodexSignInRequiredError()
       if (exited) throw new Error('Codex app-server exited during startup.')
       codexClients.set(args.conversationId, client)
       return client
@@ -905,7 +981,31 @@ export function createConversationRunner(props: {
         throw new Error('Write a message or attach a file before sending.')
       const resolved = await resolveConversation(args.conversationId)
       const readiness = readinessFor(resolved.model)
-      if (readiness) throw new Error(readiness)
+      const setupConversation = isSetupConversation(resolved.conversation)
+      if (readiness && !setupConversation) throw new Error(readiness)
+      // A new project has no provider yet. The setup assistant answers with the
+      // steps to connect one instead of failing with a runtime error.
+      const replyWithProviderSteps = async (): Promise<{ delivered: boolean }> => {
+        await enqueueSettle(() =>
+          appendAgentConversationMessages({
+            root: props.root,
+            id: args.conversationId,
+            messages: [
+              ...(readiness ? [{ role: 'user' as const, text: message }] : []),
+              {
+                role: 'agent' as const,
+                text: providerSetupMessage.text,
+                ctas: providerSetupMessage.ctas,
+              },
+            ],
+          }),
+        )
+        return { delivered: false }
+      }
+      if (readiness && setupConversation) {
+        if (!message) throw new Error('Write a message before sending.')
+        return replyWithProviderSteps()
+      }
       const firstUserMessage =
         !resolved.conversation.title &&
         !resolved.conversation.messages.some((item) => item.role === 'user')
@@ -980,7 +1080,7 @@ export function createConversationRunner(props: {
           commandOverride: props.command,
           dshCommandOverride: props.dshCommand,
         })
-        if (resolved.model.runtime === 'dsh') {
+        if (resolved.model.runtime === 'dsh' || resolved.model.runtime === 'claude') {
           return await sendDsh({
             conversation: resolved.conversation,
             model: resolved.model,
@@ -995,6 +1095,8 @@ export function createConversationRunner(props: {
           connection,
         })
       } catch (error) {
+        if (setupConversation && error instanceof CodexSignInRequiredError)
+          return replyWithProviderSteps()
         await enqueueSettle(() =>
           appendAgentConversationMessages({
             root: props.root,

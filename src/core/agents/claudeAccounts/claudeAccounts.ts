@@ -1,0 +1,144 @@
+import { execFile, spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { mkdir, realpath } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { promisify } from 'node:util'
+
+const execFileAsync = promisify(execFile)
+
+export type ClaudeAccount = 'machine' | 'project'
+
+export type ClaudeAuthStatus = {
+  signedIn: boolean
+  email: string | null
+  detail: string
+}
+
+/** The Claude Code CLI used for status, sign-in, and agent runs. */
+export function resolveClaudeCommand(props: { override?: string | null } = {}): string {
+  if (props.override) return props.override
+  if (process.env.AC_CLAUDE_COMMAND) return process.env.AC_CLAUDE_COMMAND
+  const local = join(homedir(), '.local', 'bin', 'claude')
+  if (existsSync(local)) return local
+  return 'claude'
+}
+
+const accountsDirectory = (): string =>
+  process.env.AGENT_CENTER_CLAUDE_ACCOUNTS ??
+  join(homedir(), '.agent-center', 'claude-accounts')
+
+/**
+ * The Claude Code config directory for an account. The machine account uses
+ * Claude Code's own default (no override). A project account gets an isolated
+ * directory so a sign-in there never changes the machine's Claude Code login.
+ */
+export async function resolveClaudeConfigDir(props: {
+  root: string
+  account: ClaudeAccount
+}): Promise<string | null> {
+  if (props.account === 'machine') return null
+  const projectPath = await realpath(props.root).catch(() => resolve(props.root))
+  const id = createHash('sha256').update(projectPath).digest('hex').slice(0, 24)
+  const directory = join(accountsDirectory(), id)
+  await mkdir(directory, { recursive: true, mode: 0o700 })
+  return directory
+}
+
+/** Environment for a Claude Code process using the given config directory. */
+export function claudeEnv(props: {
+  configDir: string | null
+  base?: NodeJS.ProcessEnv
+}): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...(props.base ?? process.env) }
+  // Agent Center may itself run inside Claude Code; never let that session's
+  // variables redirect or nest the agent's own Claude Code process.
+  delete env.CLAUDECODE
+  delete env.CLAUDE_CODE_ENTRYPOINT
+  if (props.configDir) env.CLAUDE_CONFIG_DIR = props.configDir
+  else delete env.CLAUDE_CONFIG_DIR
+  return env
+}
+
+const statusCache = new Map<string, { at: number; status: ClaudeAuthStatus }>()
+const STATUS_TTL_MS = 5_000
+
+/** Forget cached sign-in status, for example after a sign-in or sign-out. */
+export function clearClaudeAuthStatusCache(): void {
+  statusCache.clear()
+}
+
+/** Reads `claude auth status --json`; a missing CLI reads as signed out. */
+export async function readClaudeAuthStatus(props: {
+  configDir: string | null
+  command?: string
+  fresh?: boolean
+}): Promise<ClaudeAuthStatus> {
+  const command = resolveClaudeCommand({ override: props.command })
+  const key = `${command}|${props.configDir ?? ''}`
+  const cached = statusCache.get(key)
+  if (!props.fresh && cached && Date.now() - cached.at < STATUS_TTL_MS)
+    return cached.status
+  let status: ClaudeAuthStatus
+  try {
+    const result = await execFileAsync(command, ['auth', 'status', '--json'], {
+      env: claudeEnv({ configDir: props.configDir }),
+      timeout: 5000,
+    })
+    const parsed = JSON.parse(result.stdout) as {
+      loggedIn?: boolean
+      email?: string
+      account?: { email?: string }
+    }
+    status = {
+      signedIn: parsed.loggedIn === true,
+      email: parsed.email ?? parsed.account?.email ?? null,
+      detail: result.stdout.trim(),
+    }
+  } catch (error) {
+    const failure = error as Error & { stdout?: string; stderr?: string }
+    status = {
+      signedIn: false,
+      email: null,
+      detail:
+        `${failure.stdout ?? ''}\n${failure.stderr ?? failure.message}`.trim() ||
+        'Claude Code status unavailable.',
+    }
+  }
+  statusCache.set(key, { at: Date.now(), status })
+  return status
+}
+
+/**
+ * Starts the Claude Code browser sign-in for an account. The CLI opens the
+ * browser flow; the renderer polls the status until it completes.
+ */
+export async function startClaudeLogin(props: {
+  configDir: string | null
+  command?: string
+}): Promise<void> {
+  clearClaudeAuthStatusCache()
+  const child = spawn(
+    resolveClaudeCommand({ override: props.command }),
+    ['auth', 'login'],
+    {
+      env: claudeEnv({ configDir: props.configDir }),
+      detached: true,
+      stdio: 'ignore',
+    },
+  )
+  await new Promise<void>((resolvePromise, reject) => {
+    child.once('error', reject)
+    child.once('spawn', () => resolvePromise())
+  })
+  child.unref()
+}
+
+const SIGN_IN_FAILURE =
+  /not logged in|please run \/login|invalid api key|oauth token (has )?expired|authentication_error/i
+
+/** Whether a Claude Code failure means the account needs to sign in again. */
+export function isClaudeSignInFailure(message: string): boolean {
+  return SIGN_IN_FAILURE.test(message)
+}

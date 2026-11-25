@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { CheckIcon, EllipsisIcon, SettingsIcon } from 'lucide-react'
+import { CheckIcon, EllipsisIcon, PlusIcon } from 'lucide-react'
 import { PinStateIcon } from '../ui/PinStateIcon'
 import { ProviderUsageStatus } from '../ProviderUsageStatus/ProviderUsageStatus'
 import useSWR from 'swr'
@@ -15,13 +15,12 @@ import {
 } from '../../lib/workspaceServers'
 import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 import { Button } from '../ui/button'
-import { BotIcon } from 'lucide-react'
 import { useAgentRailOpen } from '../../hooks/useAgentRailOpen/useAgentRailOpen'
+import { NEW_FEATURE_EVENT } from '../../lib/newFeatureEvent'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu'
 
@@ -120,9 +119,12 @@ export function DesktopTitleBar() {
   const { route } = useHashRoute()
   const activeWorkspaceId = useActiveWorkspaceId()
   const agentsRail = useAgentRailOpen()
+  const toggleAgentsRef = useRef(agentsRail.toggle)
+  toggleAgentsRef.current = agentsRail.toggle
   useEffect(() => {
     return window.agentCenterDesktop?.onTitleBarMenuAction?.((action) => {
       if (action === 'toggle-pin') void togglePinRef.current()
+      if (action === 'toggle-agents') toggleAgentsRef.current()
     })
   }, [])
   const { data, error: loadError } = useWorkspaces()
@@ -173,14 +175,6 @@ export function DesktopTitleBar() {
             ) : undefined
           }
         >
-          {route.name !== 'home' ? (
-            <DropdownMenuItem asChild>
-              <a href={withAgentCenterParams('#/')}>Project overview</a>
-            </DropdownMenuItem>
-          ) : null}
-          {route.name !== 'home' && otherProjects.length > 0 ? (
-            <DropdownMenuSeparator />
-          ) : null}
           {otherProjects.map((project) => (
             <DropdownMenuItem
               key={project.path}
@@ -221,10 +215,13 @@ export function DesktopTitleBar() {
       ),
     })
   }
+  // The project home, features, and project settings all live in the workspace.
   if (
+    route.name === 'home' ||
     route.name === 'workspace' ||
     route.name === 'feature' ||
-    route.name === 'feature-history'
+    route.name === 'feature-history' ||
+    route.name === 'agent-settings'
   )
     items.push({
       label: activeWorkspace?.name ?? 'Main',
@@ -259,7 +256,7 @@ export function DesktopTitleBar() {
       ),
     })
   if (route.name === 'feature-history') items.push({ label: 'History' })
-  if (route.name === 'agent-settings') items.push({ label: 'Settings' })
+  if (route.name === 'agent-settings') items.push({ label: 'Project Settings' })
   if (route.name === 'agent-types') items.push({ label: 'Agent types' })
 
   useEffect(() => {
@@ -295,38 +292,20 @@ export function DesktopTitleBar() {
         </span>
       ) : null}
       <div className='ml-auto flex min-w-0 items-center gap-2'>
+        {route.name === 'projects' ? null : (
+          <Button
+            type='button'
+            variant='titlebar'
+            size='xs'
+            className='[app-region:no-drag]'
+            title='New feature (⇧⌘N)'
+            onClick={() => window.dispatchEvent(new Event(NEW_FEATURE_EVENT))}
+          >
+            <PlusIcon data-icon='inline-start' />
+            New feature
+          </Button>
+        )}
         {route.name === 'projects' ? null : <ProviderUsageStatus />}
-        {route.name === 'projects' ? null : (
-          <Button
-            type='button'
-            variant='titlebar'
-            size='icon-xs'
-            className='[app-region:no-drag]'
-            aria-label={agentsRail.open ? 'Hide agents' : 'Show agents'}
-            aria-pressed={agentsRail.open}
-            title={agentsRail.open ? 'Hide agents (⌘B)' : 'Show agents (⌘B)'}
-            onClick={agentsRail.toggle}
-          >
-            <BotIcon className='size-4' />
-          </Button>
-        )}
-        {route.name === 'projects' ? null : (
-          <Button
-            type='button'
-            variant='titlebar'
-            size='icon-xs'
-            className='[app-region:no-drag]'
-            aria-label='Project settings'
-            title='Project settings'
-            onClick={() => {
-              window.location.hash = withAgentCenterParams(
-                '#/agent-center/settings/general',
-              )
-            }}
-          >
-            <SettingsIcon className='size-4' />
-          </Button>
-        )}
         {pinned ? (
           <Button
             type='button'
@@ -352,6 +331,9 @@ export function DesktopTitleBar() {
           onClick={() =>
             window.agentCenterDesktop?.showTitleBarMenu?.({
               pinned,
+              // The agents sidebar toggle lives in this menu; the projects
+              // page has no sidebar.
+              ...(route.name === 'projects' ? {} : { agentsOpen: agentsRail.open }),
             })
           }
         >

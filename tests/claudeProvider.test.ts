@@ -1,0 +1,342 @@
+import assert from 'node:assert/strict'
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+
+import {
+  createAgentConversation,
+  getAgentConversation,
+} from '../src/core/agents/agentConversations/agentConversations'
+import {
+  connectClaudeProvider,
+  listAgentModelSettings,
+} from '../src/core/agents/agentModelSettings/agentModelSettings'
+import {
+  clearClaudeAuthStatusCache,
+  isClaudeSignInFailure,
+} from '../src/core/agents/claudeAccounts/claudeAccounts'
+import {
+  claudeTurnArgs,
+  resumableSessionId,
+  storedClaudeSessionId,
+  translateClaudeLine,
+} from '../src/server/agents/claudeStream/claudeStream'
+import { createConversationRunner } from '../src/server/agents/conversationRunner/conversationRunner'
+
+// A stand-in Claude Code CLI: `auth status --json` reads FAKE_CLAUDE_SIGNED_IN,
+// and a `-p` turn records its arguments and stdin, then streams a reply.
+const fakeClaude = `#!/usr/bin/env node
+const fs = require('node:fs')
+const args = process.argv.slice(2)
+if (args[0] === 'auth' && args[1] === 'status') {
+  console.log(JSON.stringify({ loggedIn: process.env.FAKE_CLAUDE_SIGNED_IN === '1', email: 'dev@example.com' }))
+  process.exit(0)
+}
+let input = ''
+process.stdin.on('data', (chunk) => { input += chunk })
+process.stdin.on('end', () => {
+  const record = process.env.FAKE_CLAUDE_RECORD
+  if (record) {
+    const runs = fs.existsSync(record) ? JSON.parse(fs.readFileSync(record, 'utf8')) : []
+    const promptFile = args[args.indexOf('--append-system-prompt-file') + 1]
+    runs.push({ args, input, cwd: process.cwd(), prompt: fs.readFileSync(promptFile, 'utf8'), configDir: process.env.CLAUDE_CONFIG_DIR ?? null })
+    fs.writeFileSync(record, JSON.stringify(runs))
+  }
+  const session = 'session-1'
+  const emit = (value) => console.log(JSON.stringify(value))
+  emit({ type: 'system', subtype: 'init', session_id: session })
+  emit({ type: 'assistant', session_id: session, message: { content: [{ type: 'tool_use', id: 'tool-1', name: 'Bash', input: { command: 'pwd' } }] } })
+  emit({ type: 'user', session_id: session, message: { content: [{ type: 'tool_result', tool_use_id: 'tool-1', content: '/repo' }] } })
+  emit({ type: 'assistant', session_id: session, message: { content: [{ type: 'text', text: 'Claude reply.' }] } })
+  emit({ type: 'result', subtype: 'success', is_error: false, result: 'Claude reply.', session_id: session })
+})
+`
+
+const createFixture = async (): Promise<{
+  root: string
+  record: string
+  cleanup: () => Promise<void>
+}> => {
+  const root = await mkdtemp(join(tmpdir(), 'claude-provider-test-'))
+  const command = join(root, 'fake-claude')
+  await writeFile(command, fakeClaude, 'utf8')
+  await chmod(command, 0o755)
+  const previous = {
+    command: process.env.AC_CLAUDE_COMMAND,
+    accounts: process.env.AGENT_CENTER_CLAUDE_ACCOUNTS,
+  }
+  process.env.AC_CLAUDE_COMMAND = command
+  process.env.AGENT_CENTER_CLAUDE_ACCOUNTS = join(root, 'claude-accounts')
+  process.env.FAKE_CLAUDE_SIGNED_IN = '1'
+  const record = join(root, 'claude-record.json')
+  process.env.FAKE_CLAUDE_RECORD = record
+  return {
+    root,
+    record,
+    cleanup: async () => {
+      if (previous.command === undefined) delete process.env.AC_CLAUDE_COMMAND
+      else process.env.AC_CLAUDE_COMMAND = previous.command
+      if (previous.accounts === undefined) delete process.env.AGENT_CENTER_CLAUDE_ACCOUNTS
+      else process.env.AGENT_CENTER_CLAUDE_ACCOUNTS = previous.accounts
+      delete process.env.FAKE_CLAUDE_SIGNED_IN
+      delete process.env.FAKE_CLAUDE_RECORD
+      await rm(root, { recursive: true, force: true })
+    },
+  }
+}
+
+const waitFor = async (props: {
+  check: () => Promise<boolean>
+  label: string
+}): Promise<void> => {
+  const deadline = Date.now() + 8000
+  while (Date.now() < deadline) {
+    if (await props.check()) return
+    await new Promise((resolve) => setTimeout(resolve, 40))
+  }
+  throw new Error(`Timed out waiting for ${props.label}.`)
+}
+
+test('translates Claude Code stream-json into per-turn events', () => {
+  const state = { text: '' }
+  assert.deepEqual(
+    translateClaudeLine({
+      line: { type: 'system', subtype: 'init', session_id: 'abc' },
+      state,
+    }),
+    [
+      { type: 'session', sessionId: 'abc' },
+      { type: 'status', phase: 'step_start' },
+    ],
+  )
+  assert.deepEqual(
+    translateClaudeLine({
+      line: {
+        type: 'assistant',
+        message: {
+          content: [
+            { type: 'thinking', thinking: 'Planning.' },
+            { type: 'tool_use', id: 't1', name: 'Read', input: { path: 'a' } },
+            { type: 'text', text: 'Done.' },
+          ],
+        },
+      },
+      state,
+    }),
+    [
+      { type: 'thinking', text: 'Planning.' },
+      { type: 'tool_call', callId: 't1', tool: 'Read', input: { path: 'a' } },
+      { type: 'text', text: 'Done.' },
+    ],
+  )
+  assert.deepEqual(
+    translateClaudeLine({
+      line: {
+        type: 'user',
+        message: {
+          content: [
+            { type: 'tool_result', tool_use_id: 't1', content: 'boom', is_error: true },
+          ],
+        },
+      },
+      state,
+    }),
+    [{ type: 'tool_result', callId: 't1', status: 'error', error: 'boom' }],
+  )
+  assert.deepEqual(
+    translateClaudeLine({
+      line: { type: 'result', subtype: 'success', is_error: false, result: '' },
+      state,
+    }),
+    [{ type: 'final', text: 'Done.', reason: { kind: 'completed' } }],
+  )
+  // A signed-out run reports success with is_error set.
+  const [failure] = translateClaudeLine({
+    line: {
+      type: 'result',
+      subtype: 'success',
+      is_error: true,
+      result: 'Not logged in · Please run /login',
+    },
+    state,
+  })
+  assert.equal(failure?.reason?.kind, 'error')
+  assert.equal(isClaudeSignInFailure(failure?.reason?.error?.message ?? ''), true)
+})
+
+test('keeps Claude and DeepSeek sessions apart and builds headless arguments', () => {
+  const stored = storedClaudeSessionId('abc')
+  assert.equal(resumableSessionId({ runtime: 'claude', stored }), 'abc')
+  assert.equal(resumableSessionId({ runtime: 'dsh', stored }), undefined)
+  assert.equal(
+    resumableSessionId({ runtime: 'claude', stored: 'dsh-session' }),
+    undefined,
+  )
+  assert.equal(
+    resumableSessionId({ runtime: 'dsh', stored: 'dsh-session' }),
+    'dsh-session',
+  )
+  const args = claudeTurnArgs({
+    model: 'claude-sonnet-5-5',
+    effort: 'high',
+    systemPromptFile: '/tmp/system.md',
+    sessionId: 'abc',
+    addDirs: ['/features/f'],
+  })
+  assert.deepEqual(args.slice(0, 4), [
+    '-p',
+    '--output-format',
+    'stream-json',
+    '--verbose',
+  ])
+  assert.ok(args.includes('--dangerously-skip-permissions'))
+  assert.deepEqual(args.slice(-4), ['--add-dir', '/features/f', '--resume', 'abc'])
+  assert.ok(
+    claudeTurnArgs({ model: 'm', effort: 'low', systemPromptFile: 'f', readOnly: true })
+      .join(' ')
+      .includes('--permission-mode plan'),
+  )
+})
+
+test('connects Claude to a settings file written before Claude existed', async () => {
+  const fixture = await createFixture()
+  try {
+    await mkdir(join(fixture.root, '.agent-center'), { recursive: true })
+    const legacy = await listAgentModelSettings({ root: fixture.root })
+    await writeFile(
+      join(fixture.root, '.agent-center', 'agent-models.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        defaultModelId: 'deepseek-flash',
+        defaultEffort: 'high',
+        codexAccountId: null,
+        configuredProviders: [],
+        providerDefaults: {},
+        typeDefaults: {},
+        models: [
+          {
+            id: 'deepseek-flash',
+            label: 'DeepSeek-V4.1 Flash',
+            shortName: 'Flash',
+            description: '',
+            provider: 'deepseek',
+            providerName: 'DeepSeek',
+            model: 'deepseek-flash',
+            runtime: 'dsh',
+            auth: { type: 'api-key', envKey: 'DEEPSEEK_API_KEY' },
+            command: null,
+            apiKey: null,
+            efforts: ['low', 'high', 'max'],
+            defaultEffort: 'high',
+            enabled: true,
+          },
+        ],
+      }),
+    )
+    assert.equal(legacy.configuredProviders.length, 0)
+    const view = await connectClaudeProvider({ root: fixture.root, account: 'project' })
+    assert.deepEqual(view.configuredProviders, ['Claude'])
+    assert.equal(view.claudeAccount, 'project')
+    assert.equal(view.defaultModelId, 'claude-opus-5-5')
+    const claude = view.models.filter((model) => model.runtime === 'claude')
+    assert.deepEqual(
+      claude.map((model) => model.id),
+      ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'],
+    )
+    assert.ok(claude.every((model) => model.ready && model.signedIn === true))
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
+test('runs a Claude conversation turn and resumes its session on the next message', async () => {
+  const fixture = await createFixture()
+  const runner = createConversationRunner({ root: fixture.root })
+  try {
+    await connectClaudeProvider({ root: fixture.root, account: 'project' })
+    const conversation = await createAgentConversation({
+      root: fixture.root,
+      input: {
+        typeId: 'task',
+        title: 'Claude task',
+        modelId: 'claude-sonnet-5-5',
+        effort: 'high',
+      },
+    })
+    const agentReplies = async (count: number): Promise<boolean> =>
+      (
+        await getAgentConversation({ root: fixture.root, id: conversation.id })
+      ).messages.filter((message) => message.role === 'agent').length >= count
+    await runner.send({ conversationId: conversation.id, message: 'Check the repo.' })
+    await waitFor({ check: () => agentReplies(1), label: 'the first Claude reply' })
+    await waitFor({
+      check: async () =>
+        !(await runner.inspect({ conversationId: conversation.id })).busy,
+      label: 'the first turn to settle',
+    })
+    await runner.send({ conversationId: conversation.id, message: 'Continue.' })
+    await waitFor({ check: () => agentReplies(2), label: 'the second Claude reply' })
+
+    const runs = JSON.parse(await readFile(fixture.record, 'utf8'))
+    assert.equal(runs.length, 2)
+    const [first, second] = runs
+    assert.equal(first.input.trim(), 'Check the repo.')
+    assert.deepEqual(
+      first.args.slice(first.args.indexOf('--model'), first.args.indexOf('--model') + 4),
+      ['--model', 'claude-sonnet-5-5', '--effort', 'high'],
+    )
+    assert.equal(first.args.includes('--resume'), false)
+    assert.deepEqual(second.args.slice(-2), ['--resume', 'session-1'])
+    assert.ok(first.prompt.length > 0)
+    assert.match(first.configDir ?? '', /claude-accounts/)
+
+    const saved = await getAgentConversation({ root: fixture.root, id: conversation.id })
+    assert.equal(saved.dshSessionId, 'claude:session-1')
+    assert.equal(
+      saved.messages.filter((message) => message.role === 'agent').at(-1)?.text,
+      'Claude reply.',
+    )
+    assert.equal(
+      saved.messages.some((message) => message.role === 'error'),
+      false,
+    )
+  } finally {
+    runner.close()
+    await fixture.cleanup()
+  }
+})
+
+test('a signed-out Claude setup conversation replies with provider setup steps', async () => {
+  const fixture = await createFixture()
+  const runner = createConversationRunner({ root: fixture.root })
+  try {
+    await connectClaudeProvider({ root: fixture.root, account: 'project' })
+    process.env.FAKE_CLAUDE_SIGNED_IN = '0'
+    const setup = await createAgentConversation({
+      root: fixture.root,
+      input: {
+        typeId: 'task',
+        title: 'Project setup',
+        modelId: 'claude-sonnet-5-5',
+        effort: 'medium',
+      },
+    })
+    clearClaudeAuthStatusCache()
+    const result = await runner.send({ conversationId: setup.id, message: 'Hello' })
+    assert.equal(result.delivered, false)
+    const saved = await getAgentConversation({ root: fixture.root, id: setup.id })
+    const reply = [...saved.messages]
+      .reverse()
+      .find((message) => message.role === 'agent')
+    assert.match(reply?.text ?? '', /1\. Open General settings\./)
+    assert.doesNotMatch(reply?.text ?? '', /\/login/)
+    assert.equal(
+      saved.messages.some((message) => message.role === 'error'),
+      false,
+    )
+  } finally {
+    runner.close()
+    await fixture.cleanup()
+  }
+})

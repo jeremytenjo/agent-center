@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
-import { CodeIcon, GlobeIcon, FolderIcon, ListChecksIcon, LayersIcon } from 'lucide-react'
+import {
+  CodeIcon,
+  GlobeIcon,
+  FolderIcon,
+  ListChecksIcon,
+  LayersIcon,
+  SettingsIcon,
+} from 'lucide-react'
 
 import { WorkspaceDock } from './WorkspaceDock'
 import { FileSearch } from '../../components/FileSearch/FileSearch'
@@ -35,17 +42,30 @@ import { FeatureDetailPage } from '../FeatureDetailPage/FeatureDetailPage'
 import { FeatureHistoryPage } from '../FeatureHistoryPage/FeatureHistoryPage'
 import type { FeatureDetailView } from '../../core/presentation/buildFeatureViews/buildFeatureViews'
 import { StatusBadge } from '../../components/ui/Ui'
+import {
+  AgentSettingsPage,
+  type AgentSettingsTab,
+} from '../AgentSettingsPage/AgentSettingsPage'
 
 export function WorkspacePage(props: {
   mainAppUrl: string
   onProjects: () => void
   onProject: () => void
   featureRoute?: Extract<Route, { name: 'feature' | 'feature-history' }>
+  /** Set while the settings route is open; it brings the Settings panel forward. */
+  settingsTab?: AgentSettingsTab
   refreshKey: number
   onRefresh: () => void
   navigate: (props: { to: string }) => void
 }) {
   const [lastFeatureRoute, setLastFeatureRoute] = useState(props.featureRoute)
+  // The Settings panel keeps its last tab after the route moves on.
+  const [settingsTab, setSettingsTab] = useState<AgentSettingsTab>(
+    props.settingsTab ?? 'general',
+  )
+  useEffect(() => {
+    if (props.settingsTab) setSettingsTab(props.settingsTab)
+  }, [props.settingsTab])
   useEffect(() => {
     if (props.featureRoute) setLastFeatureRoute(props.featureRoute)
   }, [props.featureRoute])
@@ -341,8 +361,22 @@ export function WorkspacePage(props: {
           })
         }}
         className='min-h-0 min-w-0 flex-1'
-        activePanel={featureRoute ? 'feature' : undefined}
-        activePanelKey={featureRoute ? JSON.stringify(featureRoute) : undefined}
+        activePanel={
+          props.settingsTab ? 'settings' : featureRoute ? 'feature' : undefined
+        }
+        onActivePanelChange={(panelId) => {
+          // Leaving Settings ends the settings route, so the next settings
+          // link changes the URL and brings the panel back to the front.
+          if (props.settingsTab && panelId !== 'settings')
+            props.navigate({ to: '#/workspace' })
+        }}
+        activePanelKey={
+          props.settingsTab
+            ? `settings:${props.settingsTab}`
+            : featureRoute
+              ? JSON.stringify(featureRoute)
+              : undefined
+        }
         panels={[
           {
             id: 'main',
@@ -404,6 +438,23 @@ export function WorkspacePage(props: {
             ),
             label: 'NPM Scripts',
             content: <WorkspaceNpmScripts key={workspaceId} />,
+            defaultPosition: { referencePanel: 'main', direction: 'within' },
+            inactive: true,
+          },
+          {
+            id: 'settings',
+            title: (
+              <span className='inline-flex items-center gap-2'>
+                <SettingsIcon aria-hidden='true' className='size-4' />
+                Project Settings
+              </span>
+            ),
+            label: 'Project Settings',
+            content: (
+              <div className='px-6 py-8'>
+                <AgentSettingsPage tab={settingsTab} />
+              </div>
+            ),
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,
           },

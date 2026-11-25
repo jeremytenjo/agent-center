@@ -9,6 +9,7 @@ import type {
   AgentModelSettingsView,
   AgentModelSummary,
 } from '../../schemas/agentModel.schema'
+import { projectSettingsCta, providerSetupMessage } from './providerSetupSteps'
 
 export type ProjectSetupIssue = {
   id: 'git' | 'config' | 'dev'
@@ -22,27 +23,11 @@ export type SetupMessage = {
   ctas?: AgentConversationCta[]
 }
 
-/** Jump to General project settings from any setup assistant message. */
-export const projectSettingsCta: AgentConversationCta = {
-  id: 'project-settings',
-  label: 'Open General settings',
-  description: 'Project configuration, providers, and defaults',
-  action: 'settings:general',
-}
-
-/**
- * Provider setup lives in project settings. The setup conversation points there
- * instead of offering inline provider choices.
- */
-export const providerSetupMessage: SetupMessage = {
-  text: 'Add an AI provider in General settings to use the Agent Center Assistant and every agent conversation.',
-  ctas: [projectSettingsCta],
-}
-
-/** The old inline provider question; hidden from existing setup conversations. */
-export function isLegacyProviderSetupMessage(text: string): boolean {
-  return text.startsWith('Which AI provider should this project use?')
-}
+export {
+  isLegacyProviderSetupMessage,
+  projectSettingsCta,
+  providerSetupMessage,
+} from './providerSetupSteps'
 
 export const setupCompleteMessage =
   'Everything is set up. Have fun! The Agent Center Assistant stays in your agents list whenever you need help with updates, migrations, or anything else in Agent Center.'
@@ -128,7 +113,8 @@ export async function startProjectSetupChat(props: {
         : {}),
     }
   })
-  if (props.needsProvider) messages.push(providerSetupMessage)
+  // Without a provider the assistant cannot reply, so the steps come first.
+  if (props.needsProvider) messages.unshift(providerSetupMessage)
   const existing = props.fresh
     ? { conversations: [] }
     : await apiGet<{

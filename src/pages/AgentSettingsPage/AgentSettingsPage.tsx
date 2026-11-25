@@ -5,7 +5,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/ta
 import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { AgentModelsPage } from '../AgentModelsPage/AgentModelsPage'
 import { KeyboardShortcutsSettings } from './KeyboardShortcutsSettings'
-import { ProjectConfigSettings } from './ProjectConfigSettings/ProjectConfigSettings'
+import {
+  ProjectConfigFile,
+  ProjectConfigSettings,
+} from './ProjectConfigSettings/ProjectConfigSettings'
 import { ProjectLogoSettings } from './ProjectLogoSettings/ProjectLogoSettings'
 import { ProjectSetupBanner } from '../../components/ProjectSetup/ProjectSetupBanner'
 
@@ -90,6 +93,7 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
           <AgentModelsPage view='defaults' />
         </TabsContent>
         <TabsContent value='config' className='flex flex-col gap-6'>
+          <ProjectConfigFile />
           <ProjectLogoSettings />
           <ProjectConfigSettings />
         </TabsContent>

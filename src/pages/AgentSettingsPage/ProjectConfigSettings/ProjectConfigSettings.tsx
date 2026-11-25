@@ -19,6 +19,54 @@ import { apiGet, apiPost } from '../../../utils/api'
 
 type Section = 'preview' | 'features'
 
+/**
+ * Names the config file the Project Configuration tab writes to, with a reload.
+ * It renders above every section of the tab, so it owns its own config query;
+ * SWR shares the cache with `ProjectConfigSettings`.
+ */
+export function ProjectConfigFile() {
+  const { data, isLoading, mutate } = useSWR<ProjectConfigView>(
+    '/api/project/config',
+    (path: string) => apiGet<ProjectConfigView>({ path }),
+  )
+  const [reloading, setReloading] = useState(false)
+  const reload = async (): Promise<void> => {
+    setReloading(true)
+    try {
+      const next = await apiGet<ProjectConfigView>({
+        path: '/api/project/config?refresh=1',
+      })
+      await mutate(next, false)
+    } catch {
+      // The config form below shows the load error.
+    } finally {
+      setReloading(false)
+    }
+  }
+  return (
+    <div className='flex flex-wrap items-center justify-between gap-2'>
+      <div className='flex min-w-0 flex-col gap-0.5'>
+        <p className='truncate font-mono text-xs text-muted-foreground'>
+          {data?.file ?? 'agent-center.config.ts'}
+        </p>
+        <p className='text-xs text-muted-foreground'>
+          Project settings are saved to this file.
+        </p>
+      </div>
+      <Button
+        type='button'
+        variant='outline'
+        size='sm'
+        disabled={isLoading || reloading}
+        onClick={() => void reload()}
+      >
+        <RefreshCwIcon data-icon='inline-start' />
+        Reload
+      </Button>
+    </div>
+  )
+}
+
 export function ProjectConfigSettings() {
   const { data, error, isLoading, mutate } = useSWR<ProjectConfigView>(
     '/api/project/config',
@@ -81,27 +129,6 @@ export function ProjectConfigSettings() {
 
   return (
     <div className='flex flex-col gap-4'>
-      <div className='flex flex-wrap items-center justify-between gap-2'>
-        <div className='flex min-w-0 flex-col gap-0.5'>
-          <p className='truncate font-mono text-xs text-muted-foreground'>
-            {data?.file ?? 'agent-center.config.ts'}
-          </p>
-          <p className='text-xs text-muted-foreground'>
-            Project settings are saved to this file.
-          </p>
-        </div>
-        <Button
-          type='button'
-          variant='outline'
-          size='sm'
-          disabled={isLoading || saving !== null}
-          onClick={() => void refresh().catch(() => undefined)}
-        >
-          <RefreshCwIcon data-icon='inline-start' />
-          Reload
-        </Button>
-      </div>
-
       {error ? (
         <Alert variant='destructive'>
           <AlertTitle>Could not load project configuration</AlertTitle>

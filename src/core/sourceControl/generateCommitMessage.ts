@@ -1,3 +1,8 @@
+import {
+  claudeSignInRequiredMessage,
+  codexSignInRequiredMessage,
+} from '../../lib/projectSetup/providerSetupSteps'
+import { isClaudeSignInFailure } from '../agents/claudeAccounts/claudeAccounts'
 import { spawn } from 'node:child_process'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -175,7 +180,7 @@ const runCodex = async (props: {
     child.stdin.write(`${JSON.stringify({ method: 'initialized', params: {} })}\n`)
     const account = await call('account/read', { refreshToken: false })
     if (account?.requiresOpenaiAuth && !account.account)
-      throw new Error('Codex is not signed in. Run codex login, then retry.')
+      throw new Error(codexSignInRequiredMessage)
     const thread = await call('thread/start', { cwd: props.root, model: props.model })
     const threadId = thread?.thread?.id
     if (typeof threadId !== 'string' || !threadId)
@@ -284,6 +289,67 @@ const runDsh = async (props: {
   }
 }
 
+/** One headless Claude Code turn with a single JSON result. */
+const runClaude = async (props: {
+  root: string
+  model: string
+  effort?: string
+  connection: AgentModelConnection
+  prompt: string
+}): Promise<string> => {
+  const child = spawn(
+    props.connection.command,
+    [
+      '-p',
+      '--output-format',
+      'json',
+      '--model',
+      props.model,
+      ...(props.effort ? ['--effort', props.effort] : []),
+    ],
+    { cwd: props.root, env: props.connection.env, stdio: 'pipe' },
+  )
+  let stdout = ''
+  let stderr = ''
+  child.stdout.on('data', (chunk: Buffer) => {
+    stdout += String(chunk)
+  })
+  child.stderr.on('data', (chunk: Buffer) => {
+    stderr = (stderr + String(chunk)).slice(-4000)
+  })
+  const code = await new Promise<number | null>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      child.kill()
+      reject(new Error('Claude took too long to generate a commit message.'))
+    }, 90_000)
+    child.once('error', (error) => {
+      clearTimeout(timer)
+      reject(error)
+    })
+    child.once('close', (exitCode) => {
+      clearTimeout(timer)
+      resolve(exitCode)
+    })
+    child.stdin.write(`${props.prompt}\n`)
+    child.stdin.end()
+  })
+  let parsed: { result?: unknown; is_error?: boolean } = {}
+  try {
+    parsed = JSON.parse(stdout) as typeof parsed
+  } catch {
+    // Fall through to the exit status and stderr below.
+  }
+  const result = typeof parsed.result === 'string' ? parsed.result : ''
+  if (parsed.is_error || code !== 0 || !result.trim()) {
+    const failure =
+      result || stderr.trim() || `Claude Code exited with code ${String(code)}.`
+    throw new Error(
+      isClaudeSignInFailure(failure) ? claudeSignInRequiredMessage : failure,
+    )
+  }
+  return result
+}
+
 export async function generateSourceControlMessage(props: {
   root: string
   settingsRoot?: string
@@ -317,12 +383,20 @@ export async function generateSourceControlMessage(props: {
           connection,
           prompt,
         })
-      : await runDsh({
-          root: props.root,
-          model: model.model,
-          ...(effort ? { effort } : {}),
-          connection,
-          prompt,
-        })
+      : model.runtime === 'claude'
+        ? await runClaude({
+            root: props.root,
+            model: model.model,
+            ...(effort ? { effort } : {}),
+            connection,
+            prompt,
+          })
+        : await runDsh({
+            root: props.root,
+            model: model.model,
+            ...(effort ? { effort } : {}),
+            connection,
+            prompt,
+          })
   return { message: cleanMessage(text) }
 }

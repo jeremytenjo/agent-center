@@ -55,13 +55,16 @@ test('selects one enabled default model for each configured provider', () => {
   const settings = {
     ...defaultAgentModelSettings,
     configuredProviders: ['OpenAI', 'DeepSeek'],
-    models: defaultAgentModelSettings.models.map((model) => ({
-      ...model,
-      hasApiKey: false,
-      ready: true,
-      commandAvailable: true,
-      resolvedCommand: 'test',
-    })),
+    // The settings view only lists models of configured providers.
+    models: defaultAgentModelSettings.models
+      .filter((model) => ['OpenAI', 'DeepSeek'].includes(model.providerName))
+      .map((model) => ({
+        ...model,
+        hasApiKey: false,
+        ready: true,
+        commandAvailable: true,
+        resolvedCommand: 'test',
+      })),
   } as AgentModelSettingsView
   assert.deepEqual(
     selectUsageProviders({ settings }).models.map((model) => model.id),

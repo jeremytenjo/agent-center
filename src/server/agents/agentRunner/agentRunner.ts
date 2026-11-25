@@ -1,4 +1,16 @@
 import {
+  claudeSignInRequiredMessage,
+  codexSignInRequiredMessage,
+} from '../../../lib/projectSetup/providerSetupSteps'
+import {
+  claudeTurnArgs,
+  isClaudeSignInFailure,
+  resumableSessionId,
+  storedClaudeSessionId,
+  translateClaudeLine,
+  type PerTurnEvent,
+} from '../claudeStream/claudeStream'
+import {
   applyProviderEvents,
   normalizeCodexHistory,
   providerActivityItems,
@@ -442,13 +454,17 @@ export function createAgentRunner(props: {
     const jobKey = dshKey(args.featureId, args.agent.id)
     if (dshJobs.get(jobKey)?.busy)
       throw new Error('This agent is still responding. Try again when it finishes.')
+    // Claude Code shares this per-turn lifecycle with the DeepSeek harness.
+    const runtime = args.model.runtime === 'claude' ? 'claude' : 'dsh'
+    const runtimeLabel = runtime === 'claude' ? 'Claude Code' : 'DeepSeek harness'
+    const sessionId = resumableSessionId({ runtime, stored: args.agent.dshSessionId })
     const prepared = await writeAttachments({
       featureId: args.featureId,
       attachments: args.attachments,
     })
     const text = [args.message, prepared.text].filter(Boolean).join('\n\n')
     const handoff =
-      !args.agent.dshSessionId && args.agent.messages?.length
+      !sessionId && args.agent.messages?.length
         ? `Conversation so far, handed off from an earlier model. Continue it using this transcript:\n\n${handoffText(args.agent.messages)}`
         : ''
     const { feature, state, planVersion } = await loadFeatureBundle({
@@ -471,19 +487,43 @@ export function createAgentRunner(props: {
         text: displayText,
       }).catch(() => undefined)
     }
-    const patch = await writeDshModelPatch(args.model, args.agent.reasoningEffort)
-    const questionDirectory = await mkdtemp(join(tmpdir(), 'ac-dsh-questions-'))
-    const briefingDirectory = await mkdtemp(join(tmpdir(), 'ac-dsh-briefing-'))
-    const briefingPath = join(briefingDirectory, 'briefing.md')
-    await writeFile(briefingPath, buildFeatureBriefing({ feature, state, planVersion }), {
-      mode: 0o600,
-    })
     const runtimeRoot = args.runtimeRoot ?? props.root
-    const startRevision = await readGitRevision({ root: runtimeRoot })
-    const changesBaseline = await readGitChanges({ root: runtimeRoot })
     const { featuresRoot, featuresPath } = await resolveFeaturesRoot({
       root: props.root,
     })
+    const briefing = buildFeatureBriefing({ feature, state, planVersion })
+    const patch =
+      runtime === 'claude'
+        ? await (async () => {
+            // Claude reads the same feature context Codex receives as developer
+            // instructions, followed by the generated briefing.
+            const directory = await mkdtemp(join(tmpdir(), 'ac-claude-prompt-'))
+            const file = join(directory, 'system.md')
+            await writeFile(
+              file,
+              [
+                agentSystemInstructions({
+                  featureId: args.featureId,
+                  agentName: args.agent.name,
+                  agentGoal: args.agent.goal,
+                  feature,
+                  featuresPath,
+                }),
+                briefing,
+              ].join('\n\n'),
+              { mode: 0o600 },
+            )
+            return { directory, file }
+          })()
+        : await writeDshModelPatch(args.model, args.agent.reasoningEffort)
+    const questionDirectory = await mkdtemp(join(tmpdir(), 'ac-dsh-questions-'))
+    const briefingDirectory = await mkdtemp(join(tmpdir(), 'ac-dsh-briefing-'))
+    const briefingPath = join(briefingDirectory, 'briefing.md')
+    await writeFile(briefingPath, briefing, {
+      mode: 0o600,
+    })
+    const startRevision = await readGitRevision({ root: runtimeRoot })
+    const changesBaseline = await readGitChanges({ root: runtimeRoot })
     const featureDirectory = join(featuresRoot, args.featureId)
     const featurePath = `${featuresPath}/${args.featureId}`
     const sandboxDirectories = await worktreeSandboxDirectories({
@@ -492,24 +532,33 @@ export function createAgentRunner(props: {
     })
     const child = spawn(
       args.connection.command,
-      [
-        '--profile',
-        'headless',
-        '--patch',
-        patch.file,
-        '--json',
-        '--permission-mode',
-        args.agent.worktreePrunedAt ? 'read-only' : 'workspace-write',
-        '--approval-policy',
-        'never',
-        '--add-dir',
-        featureDirectory,
-        '--add-dir',
-        sandboxTempRoot,
-        ...sandboxDirectories.flatMap((directory) => ['--add-dir', directory]),
-        ...(args.agent.dshSessionId ? ['--session-id', args.agent.dshSessionId] : []),
-        '-',
-      ],
+      runtime === 'claude'
+        ? claudeTurnArgs({
+            model: args.model.model,
+            effort: args.agent.reasoningEffort ?? args.model.defaultEffort ?? 'medium',
+            systemPromptFile: patch.file,
+            readOnly: Boolean(args.agent.worktreePrunedAt),
+            addDirs: [featureDirectory, sandboxTempRoot, ...sandboxDirectories],
+            ...(sessionId ? { sessionId } : {}),
+          })
+        : [
+            '--profile',
+            'headless',
+            '--patch',
+            patch.file,
+            '--json',
+            '--permission-mode',
+            args.agent.worktreePrunedAt ? 'read-only' : 'workspace-write',
+            '--approval-policy',
+            'never',
+            '--add-dir',
+            featureDirectory,
+            '--add-dir',
+            sandboxTempRoot,
+            ...sandboxDirectories.flatMap((directory) => ['--add-dir', directory]),
+            ...(sessionId ? ['--session-id', sessionId] : []),
+            '-',
+          ],
       {
         cwd: runtimeRoot,
         env: {
@@ -522,7 +571,7 @@ export function createAgentRunner(props: {
           AC_FEATURE_PATH: featurePath,
           AC_FEATURE_DIR: featureDirectory,
           AC_AGENT_ID: args.agent.id,
-          AC_AGENT_SESSION: args.agent.dshSessionId ?? args.agent.id,
+          AC_AGENT_SESSION: sessionId ?? args.agent.id,
           AC_FEATURE_TITLE: feature.title,
           AC_FEATURE_GOAL: featureGoalText(feature),
           AC_AGENT_NAME: args.agent.name,
@@ -542,7 +591,7 @@ export function createAgentRunner(props: {
     const job: DshJob = {
       child,
       busy: true,
-      progress: 'Starting DeepSeek…',
+      progress: runtime === 'claude' ? 'Starting Claude…' : 'Starting DeepSeek…',
       thinking: '',
       providerActivities: [],
       sequence: 0,
@@ -561,10 +610,13 @@ export function createAgentRunner(props: {
       await rm(questionDirectory, { recursive: true, force: true }).catch(() => undefined)
       await rm(briefingDirectory, { recursive: true, force: true }).catch(() => undefined)
       await sessionWrite
+      if (result.error && runtime === 'claude' && isClaudeSignInFailure(result.error))
+        result = { error: claudeSignInRequiredMessage }
       if (
         !job.stopped &&
         !args.retry &&
-        args.agent.dshSessionId &&
+        runtime === 'dsh' &&
+        sessionId &&
         result.error?.includes('flush on a closed handle')
       ) {
         try {
@@ -637,15 +689,10 @@ export function createAgentRunner(props: {
           }).catch(() => undefined)
       }
     }
-    createInterface({ input: child.stdout }).on('line', (line) => {
-      let event: DshEvent
-      try {
-        event = JSON.parse(line) as DshEvent
-      } catch {
-        return
-      }
+    const claudeState = { text: '' }
+    const handleEvent = (event: DshEvent | PerTurnEvent): void => {
       const normalized = translateProviderEvent({
-        provider: 'dsh',
+        provider: runtime,
         input:
           event.type === 'tool_call' && !event.callId
             ? { ...event, callId: `anonymous-${++job.sequence}` }
@@ -661,7 +708,10 @@ export function createAgentRunner(props: {
             saveDshSession({
               featureId: args.featureId,
               agentId: args.agent.id,
-              sessionId: event.sessionId!,
+              sessionId:
+                runtime === 'claude'
+                  ? storedClaudeSessionId(event.sessionId!)
+                  : event.sessionId!,
             }),
           )
           .catch(() => undefined)
@@ -678,9 +728,9 @@ export function createAgentRunner(props: {
       } else if (event.type === 'final') {
         const error =
           event.reason?.kind === 'error'
-            ? (event.reason.error?.message ?? 'DeepSeek harness failed.')
+            ? (event.reason.error?.message ?? `${runtimeLabel} failed.`)
             : event.reason?.kind && event.reason.kind !== 'completed'
-              ? `DeepSeek harness finished with ${event.reason.kind}.`
+              ? `${runtimeLabel} finished with ${event.reason.kind}.`
               : undefined
         void finish({
           text: event.text ?? '',
@@ -688,9 +738,20 @@ export function createAgentRunner(props: {
             error ??
             (event.text?.trim()
               ? undefined
-              : 'DeepSeek finished without a response. The request may have partially completed; check its work before retrying.'),
+              : `${runtime === 'claude' ? 'Claude' : 'DeepSeek'} finished without a response. The request may have partially completed; check its work before retrying.`),
         })
       }
+    }
+    createInterface({ input: child.stdout }).on('line', (line) => {
+      let parsed: Record<string, any>
+      try {
+        parsed = JSON.parse(line) as Record<string, any>
+      } catch {
+        return
+      }
+      if (runtime === 'claude')
+        translateClaudeLine({ line: parsed, state: claudeState }).forEach(handleEvent)
+      else handleEvent(parsed as DshEvent)
     })
     child.stderr.on('data', (chunk: Buffer) => {
       stderr = (stderr + String(chunk)).slice(-4000)
@@ -703,7 +764,7 @@ export function createAgentRunner(props: {
         void finish({
           error: job.stopped
             ? 'Stopped by user.'
-            : stderr.trim() || `DeepSeek harness exited with code ${String(code)}.`,
+            : stderr.trim() || `${runtimeLabel} exited with code ${String(code)}.`,
         })
     })
     child.stdin.write(`${task}\n`)
@@ -969,7 +1030,7 @@ export function createAgentRunner(props: {
       client.notify('initialized')
       const account = await client.call('account/read', { refreshToken: false })
       if (account?.requiresOpenaiAuth && !account.account)
-        throw new Error('Codex is not signed in. Run codex login, then retry.')
+        throw new Error(codexSignInRequiredMessage)
       if (exited) throw new Error('Codex app-server exited during startup.')
       clients.set(key(args.featureId, args.runId), client)
       registered = true
@@ -1640,7 +1701,7 @@ export function createAgentRunner(props: {
         dshCommandOverride: props.dshCommand,
       })
       const agentInfo = { id: resolved.agent.id, name: resolved.agent.name }
-      if (resolved.model.runtime === 'dsh') {
+      if (resolved.model.runtime === 'dsh' || resolved.model.runtime === 'claude') {
         const job = dshJobs.get(dshKey(args.featureId, resolved.agent.id))
         const items = [
           ...(resolved.agent.messages ?? []).map((message) => ({
@@ -1845,7 +1906,7 @@ export function createAgentRunner(props: {
             agent = { ...agent, name: derivedName }
           }
         }
-        if (requested.runtime === 'dsh') {
+        if (requested.runtime === 'dsh' || requested.runtime === 'claude') {
           const result = await sendDsh({
             featureId: args.featureId,
             agent,

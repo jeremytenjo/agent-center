@@ -650,7 +650,7 @@ test('routes DeepSeek messages through the harness and persists the conversation
         message: 'Hi',
         model: 'deepseek-flash',
       }),
-      /DEEPSEEK_API_KEY/,
+      /needs an API key\. Add one in Agent Center model settings/,
     )
     process.env.DEEPSEEK_API_KEY = 'test-key'
     await runner.sendFeature({

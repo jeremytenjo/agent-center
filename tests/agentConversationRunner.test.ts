@@ -1157,3 +1157,74 @@ test('an existing setup conversation receives support and upgrade guidance witho
     await fixture.cleanup()
   }
 })
+
+const signedOutCodex = `#!/usr/bin/env node
+const readline = require('node:readline')
+readline.createInterface({ input: process.stdin }).on('line', (line) => {
+  let message
+  try { message = JSON.parse(line) } catch { return }
+  if (message.id === undefined) return
+  const reply = (result) => console.log(JSON.stringify({ id: message.id, result }))
+  if (message.method === 'account/read') return reply({ account: null, requiresOpenaiAuth: true })
+  reply({})
+})
+`
+
+test('a signed-out setup conversation replies with provider setup steps instead of a codex login error', async () => {
+  const fixture = await createTempRoot()
+  const codex = await writeExecutable({
+    root: fixture.root,
+    name: 'fake-codex-signed-out',
+    source: signedOutCodex,
+  })
+  const runner = createConversationRunner({ root: fixture.root, command: codex })
+  try {
+    const setup = await createAgentConversation({
+      root: fixture.root,
+      input: {
+        typeId: 'task',
+        title: 'Project setup',
+        modelId: 'gpt-6.1-terra',
+        effort: 'medium',
+      },
+    })
+    const result = await runner.send({
+      conversationId: setup.id,
+      message: 'Put the config at the root.',
+    })
+    assert.equal(result.delivered, false)
+    const saved = await getAgentConversation({ root: fixture.root, id: setup.id })
+    assert.equal(
+      saved.messages.some((message) => message.role === 'error'),
+      false,
+    )
+    assert.equal(
+      saved.messages.find((message) => message.role === 'user')?.text,
+      'Put the config at the root.',
+    )
+    const reply = [...saved.messages]
+      .reverse()
+      .find((message) => message.role === 'agent')
+    assert.match(reply?.text ?? '', /1\. Open General settings\./)
+    assert.match(reply?.text ?? '', /Add provider/)
+    assert.doesNotMatch(reply?.text ?? '', /codex login/)
+    assert.deepEqual(
+      reply?.ctas?.map((cta) => cta.action),
+      ['settings:general'],
+    )
+
+    const { conversation: other } = await createConversationFixture({
+      root: fixture.root,
+      modelId: 'gpt-6.1-terra',
+      effort: 'high',
+    })
+    await assert.rejects(
+      runner.send({ conversationId: other.id, message: 'Write the notes.' }),
+      (error: Error) =>
+        /Open General settings/.test(error.message) && !/codex login/.test(error.message),
+    )
+  } finally {
+    runner.close()
+    await fixture.cleanup()
+  }
+})

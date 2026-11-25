@@ -17,11 +17,18 @@ export function SetupProviderDialog(props: {
   onChanged: () => void
   onConnected: () => void
 }) {
-  const title = props.provider === 'deepseek' ? 'Connect DeepSeek' : 'Connect OpenAI'
+  const title =
+    props.provider === 'deepseek'
+      ? 'Connect DeepSeek'
+      : props.provider === 'claude'
+        ? 'Connect Claude'
+        : 'Connect OpenAI'
   const description =
     props.provider === 'deepseek'
       ? 'Add a DeepSeek API key for this project. It stays local and is never returned to the browser.'
-      : 'Sign in with Codex for this project. The chosen model becomes the project default.'
+      : props.provider === 'claude'
+        ? 'Choose a signed-in Claude account or sign in to a new one. Claude becomes the project default.'
+        : 'Choose a signed-in Codex account or sign in to a new one. OpenAI becomes the project default.'
   return (
     <Dialog open={props.provider !== null} onOpenChange={props.onOpenChange}>
       <DialogContent className='sm:max-w-md'>

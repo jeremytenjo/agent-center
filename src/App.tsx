@@ -1,5 +1,4 @@
 import { ProjectsPage } from './pages/ProjectsPage/ProjectsPage'
-import { ProjectHomePage } from './pages/ProjectHomePage/ProjectHomePage'
 import { WorkspacePage } from './pages/WorkspacePage/WorkspacePage'
 import {
   PreviewWorkspace,
@@ -12,7 +11,6 @@ import { NewFeatureDialog } from './components/NewFeatureDialog/NewFeatureDialog
 import { AgentSettingsPage } from './pages/AgentSettingsPage/AgentSettingsPage'
 import { AgentTypesPage } from './pages/AgentTypesPage/AgentTypesPage'
 import { AppShell } from './components/AppShell/AppShell'
-import { ProjectHeader } from './components/ProjectHeader/ProjectHeader'
 import { ProjectShell } from './components/ProjectShell/ProjectShell'
 import { ProjectSettingsHeader } from './components/ProjectSettingsHeader/ProjectSettingsHeader'
 import { FeatureDetailPage } from './pages/FeatureDetailPage/FeatureDetailPage'
@@ -23,6 +21,7 @@ import { useHashRoute } from './hooks/useHashRoute'
 import { withAgentCenterParams, writeAgentCenterParams } from './lib/agentFeatureUrl'
 import { toggleAgentRail } from './hooks/useAgentRailOpen/useAgentRailOpen'
 import { resolveMainAppUrl } from './lib/mainAppUrl/mainAppUrl'
+import { NEW_FEATURE_EVENT } from './lib/newFeatureEvent'
 
 export function App() {
   const { route, navigate } = useHashRoute()
@@ -43,6 +42,12 @@ export function App() {
   useEffect(() => {
     setPreviewOpen(false)
   }, [route])
+
+  useEffect(() => {
+    const open = (): void => setCreateFeatureOpen(true)
+    window.addEventListener(NEW_FEATURE_EVENT, open)
+    return () => window.removeEventListener(NEW_FEATURE_EVENT, open)
+  }, [])
 
   // The project page owns the features list in the desktop app. Keep old
   // agent-center links working by sending them to that page.
@@ -92,64 +97,31 @@ export function App() {
 
   if (route.name === 'projects')
     return <ProjectsPage onCurrentProject={() => navigate({ to: '#/' })} />
+  // In the desktop app the project home is the workspace, and features and
+  // project settings are panels in it.
   const desktopWorkspaceRoute =
+    route.name === 'home' ||
     route.name === 'workspace' ||
     route.name === 'feature' ||
-    route.name === 'feature-history'
-  if (
-    window.agentCenterDesktop &&
-    (route.name === 'home' || route.name === 'agent-settings' || desktopWorkspaceRoute)
-  ) {
-    const settings = route.name === 'agent-settings'
+    route.name === 'feature-history' ||
+    route.name === 'agent-settings'
+  if (window.agentCenterDesktop && desktopWorkspaceRoute) {
     return (
-      <ProjectShell
-        scroll={!desktopWorkspaceRoute}
-        onCreateFeature={() => setCreateFeatureOpen(true)}
-        header={
-          desktopWorkspaceRoute ? undefined : (
-            <ProjectHeader
-              current={settings ? 'settings' : 'workspace'}
-              onProjects={() => navigate({ to: '#/projects' })}
-              onHome={settings ? goHome : () => navigate({ to: '#/workspace' })}
-              onNewFeature={() => setCreateFeatureOpen(true)}
-              onSettings={
-                settings
-                  ? () => undefined
-                  : () => navigate({ to: '#/agent-center/settings/general' })
-              }
-            />
-          )
-        }
-      >
-        {desktopWorkspaceRoute ? (
-          <WorkspacePage
-            mainAppUrl={mainAppUrl}
-            onProjects={() => navigate({ to: '#/projects' })}
-            onProject={() => navigate({ to: '#/' })}
-            featureRoute={
-              route.name === 'feature' || route.name === 'feature-history'
-                ? route
-                : undefined
-            }
-            refreshKey={refreshKey}
-            onRefresh={refresh}
-            navigate={navigate}
-          />
-        ) : route.name === 'agent-settings' ? (
-          <main className='px-6 py-10'>
-            <AgentSettingsPage tab={route.tab} />
-          </main>
-        ) : (
-          <ProjectHomePage
-            refreshKey={refreshKey}
-            onCreateFeature={() => setCreateFeatureOpen(true)}
-            onOpenFeature={(featureId, status) =>
-              navigate({
-                to: `#/features/${featureId}/${status === 'review' ? 'implement' : 'summary'}`,
-              })
-            }
-          />
-        )}
+      <ProjectShell onCreateFeature={() => setCreateFeatureOpen(true)}>
+        <WorkspacePage
+          mainAppUrl={mainAppUrl}
+          onProjects={() => navigate({ to: '#/projects' })}
+          onProject={() => navigate({ to: '#/' })}
+          featureRoute={
+            route.name === 'feature' || route.name === 'feature-history'
+              ? route
+              : undefined
+          }
+          {...(route.name === 'agent-settings' ? { settingsTab: route.tab } : {})}
+          refreshKey={refreshKey}
+          onRefresh={refresh}
+          navigate={navigate}
+        />
         <NewFeatureDialog
           open={createFeatureOpen}
           onOpenChange={setCreateFeatureOpen}
@@ -159,8 +131,8 @@ export function App() {
     )
   }
 
-  // Desktop uses the project page for the feature list; wait for the redirect
-  // rather than flashing the standalone page.
+  // Desktop shows features in the workspace; wait for the redirect rather than
+  // flashing the standalone page.
   if (route.name === 'features' && window.agentCenterDesktop) return null
 
   return (

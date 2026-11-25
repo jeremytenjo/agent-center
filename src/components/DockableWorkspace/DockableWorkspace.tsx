@@ -40,6 +40,8 @@ export type DockableWorkspaceProps = {
   className?: string
   activePanel?: string
   activePanelKey?: string
+  /** Called when the user or the app brings another panel to the front. */
+  onActivePanelChange?: (panelId: string) => void
   layoutVersion?: number
   migrateLayout?: (props: { api: DockviewApi }) => void
 }
@@ -277,10 +279,20 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
         event.api.getPanel(configRef.current.activePanel)?.api.setActive()
       restoringRef.current = false
       listenerRef.current?.dispose()
-      listenerRef.current = event.api.onDidLayoutChange(() => {
+      const layoutListener = event.api.onDidLayoutChange(() => {
         window.dispatchEvent(new Event('workspace-preview-update'))
         schedule()
       })
+      const activeListener = event.api.onDidActivePanelChange((change) => {
+        if (change.panel && !restoringRef.current)
+          configRef.current.onActivePanelChange?.(change.panel.id)
+      })
+      listenerRef.current = {
+        dispose: () => {
+          layoutListener.dispose()
+          activeListener.dispose()
+        },
+      }
       schedule()
     },
     [addPanel, removeEmptyGroups, schedule],
