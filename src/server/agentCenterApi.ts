@@ -123,6 +123,7 @@ import { loadFeatureDetail } from '../core/features/loadFeatureDetail/loadFeatur
 import { listFeatures } from '../core/features/listFeatures/listFeatures'
 import { mutateFeatureState } from '../core/repositories/stateRepository/stateRepository'
 import {
+  applyDefaultModelEverywhere,
   connectClaudeProvider,
   agentModelRuntimeError,
   clearAgentTypeDefault,
@@ -1366,6 +1367,31 @@ export function agentCenterApiPlugin(props: {
                 error instanceof Error
                   ? error.message
                   : 'Could not sync the model efforts.',
+            })
+          }
+          return
+        }
+        if (
+          url.pathname === '/api/agent-models/apply-default' &&
+          request.method === 'POST'
+        ) {
+          const { types } = await listAgentTypes({ root: props.root })
+          try {
+            sendJson({
+              response,
+              status: 200,
+              body: await applyDefaultModelEverywhere({
+                root: props.root,
+                typeIds: types.filter((type) => !type.archivedAt).map((type) => type.id),
+              }),
+            })
+          } catch (error) {
+            throw new AgentCenterError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'Could not apply the project default.',
             })
           }
           return

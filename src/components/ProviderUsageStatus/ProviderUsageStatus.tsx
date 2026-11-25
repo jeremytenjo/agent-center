@@ -11,6 +11,7 @@ import { apiGet } from '../../utils/api'
 import { agentCenterSettingsLink } from '../../lib/agentFeatureUrl'
 import { ProviderLogo } from '../ProviderLogo/ProviderLogo'
 import {
+  effectiveUsageWindows,
   formatProviderUsage,
   hasConfiguredProvider,
   selectUsageProviders,
@@ -26,7 +27,8 @@ function ProviderStatus(props: { model: AgentModelSummary }) {
     (props.model.provider === 'deepseek' && props.model.auth.type === 'api-key') ||
     (props.model.provider === 'openai' &&
       props.model.runtime === 'codex' &&
-      props.model.auth.type === 'cli')
+      props.model.auth.type === 'cli') ||
+    props.model.runtime === 'claude'
   const { data, error, isLoading } = useSWR<{ usage: ProviderUsage }>(
     supported
       ? `/api/agent-models/usage?modelId=${encodeURIComponent(props.model.id)}`
@@ -43,8 +45,10 @@ function ProviderStatus(props: { model: AgentModelSummary }) {
         : isLoading
           ? 'Loading…'
           : 'Usage unavailable'
+  // An exhausted weekly limit already names its reset in the label.
   const resetDetails =
-    data?.usage.kind === 'limits'
+    data?.usage.kind === 'limits' &&
+    !effectiveUsageWindows({ windows: data.usage.windows }).weeklyExhausted
       ? data.usage.windows
           .filter((window) => window.resetsAt && window.minutes !== 10080)
           .map(

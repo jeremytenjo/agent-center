@@ -17,16 +17,9 @@ export type ClaudeAccountsResponse = {
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
-export const claudeAccountLabel = (props: {
-  account: ClaudeAccountChoice
-  email: string | null
-}): string => {
-  const name =
-    props.account === 'machine'
-      ? 'Your Claude Code sign-in'
-      : 'This project’s Claude sign-in'
-  return props.email ? `${name} · ${props.email}` : name
-}
+/** Where a Claude login lives, in words a user recognizes. */
+export const claudeAccountSource = (account: ClaudeAccountChoice): string =>
+  account === 'machine' ? 'Claude Code on this computer' : 'Only this project'
 
 /**
  * Connecting Claude starts with a sign-in choice: reuse a Claude Code login
@@ -132,7 +125,12 @@ export function ClaudeAccountChooser(props: {
               disabled={disabled}
               onClick={() => void use(item.account)}
             >
-              <span className='truncate'>{claudeAccountLabel(item)}</span>
+              <span className='flex min-w-0 flex-col items-start text-left'>
+                <span className='truncate'>{item.email ?? 'Claude account'}</span>
+                <span className='truncate text-xs font-normal text-muted-foreground'>
+                  {claudeAccountSource(item.account)}
+                </span>
+              </span>
               {busy === item.account ? (
                 <span className='text-xs text-muted-foreground'>Connecting…</span>
               ) : (

@@ -256,7 +256,6 @@ export function DesktopTitleBar() {
       ),
     })
   if (route.name === 'feature-history') items.push({ label: 'History' })
-  if (route.name === 'agent-settings') items.push({ label: 'Project Settings' })
   if (route.name === 'agent-types') items.push({ label: 'Agent types' })
 
   useEffect(() => {

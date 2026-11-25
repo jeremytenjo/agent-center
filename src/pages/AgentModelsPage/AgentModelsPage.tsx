@@ -44,6 +44,7 @@ import {
 } from '../../components/ui/select'
 import { Skeleton } from '../../components/ui/skeleton'
 import { ProviderLogo } from '../../components/ProviderLogo/ProviderLogo'
+import { effectiveUsageWindows } from '../../components/ProviderUsageStatus/utils/providerUsageDisplay'
 import { CodexAccountsCard } from '../../components/CodexAccounts/CodexAccountsCard'
 import { ClaudeAccountCard } from '../../components/ClaudeAccount/ClaudeAccountCard/ClaudeAccountCard'
 import { SetupProviderDialog } from '../../components/ProjectSetup/SetupProviderDialog/SetupProviderDialog'
@@ -178,7 +179,8 @@ function ProviderUsageDisplay(props: { model: AgentModelSummary }) {
     (props.model.provider === 'deepseek' && props.model.auth.type === 'api-key') ||
     (props.model.provider === 'openai' &&
       props.model.runtime === 'codex' &&
-      props.model.auth.type === 'cli')
+      props.model.auth.type === 'cli') ||
+    props.model.runtime === 'claude'
   const { data, error, isLoading, mutate } = useSWR<{ usage: ProviderUsage }>(
     supported
       ? `/api/agent-models/usage?modelId=${encodeURIComponent(props.model.id)}`
@@ -225,51 +227,51 @@ function ProviderUsageDisplay(props: { model: AgentModelSummary }) {
         </div>
       ) : data?.usage.kind === 'limits' ? (
         <div className='mt-2 grid gap-3 sm:grid-cols-2'>
-          {data.usage.windows.map((window) => (
-            <div
-              key={`${window.minutes}-${window.resetsAt}`}
-              className='flex min-w-0 flex-col gap-1.5'
-            >
-              <div className='flex items-baseline justify-between gap-3 text-xs'>
-                <span className='text-muted-foreground'>
-                  {window.minutes === 10080
-                    ? 'Weekly'
-                    : window.minutes % 60 === 0
-                      ? `${window.minutes / 60}-hour`
-                      : `${window.minutes}-minute`}
-                </span>
-                <span className='font-medium tabular-nums'>
-                  {Math.max(0, Math.min(100, Math.round(100 - window.usedPercent)))}% left
-                </span>
-              </div>
-              <div
-                className='h-1 overflow-hidden rounded-full bg-muted'
-                role='progressbar'
-                aria-label={`${window.minutes === 10080 ? 'Weekly' : `${window.minutes / 60}-hour`} usage remaining`}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.max(
-                  0,
-                  Math.min(100, Math.round(100 - window.usedPercent)),
-                )}
-              >
+          {effectiveUsageWindows({ windows: data.usage.windows }).windows.map(
+            (window) => {
+              const label =
+                window.minutes === 10080
+                  ? 'Weekly'
+                  : window.minutes % 60 === 0
+                    ? `${window.minutes / 60}-hour`
+                    : `${window.minutes}-minute`
+              return (
                 <div
-                  className='h-full rounded-full bg-foreground/60'
-                  style={{
-                    width: `${Math.max(0, Math.min(100, 100 - window.usedPercent))}%`,
-                  }}
-                />
-              </div>
-              {window.resetsAt ? (
-                <span
-                  className='text-xs text-muted-foreground'
-                  title={new Date(window.resetsAt * 1000).toLocaleString()}
+                  key={`${window.minutes}-${window.resetsAt}`}
+                  className='flex min-w-0 flex-col gap-1.5'
                 >
-                  {resetLabel({ timestamp: window.resetsAt })}
-                </span>
-              ) : null}
-            </div>
-          ))}
+                  <div className='flex items-baseline justify-between gap-3 text-xs'>
+                    <span className='text-muted-foreground'>{label}</span>
+                    <span className='font-medium tabular-nums'>
+                      {window.remaining}% left
+                    </span>
+                  </div>
+                  <div
+                    className='h-1 overflow-hidden rounded-full bg-muted'
+                    role='progressbar'
+                    aria-label={`${label} usage remaining`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={window.remaining}
+                  >
+                    <div
+                      className='h-full rounded-full bg-foreground/60'
+                      style={{ width: `${window.remaining}%` }}
+                    />
+                  </div>
+                  {window.resetsAt ? (
+                    <span
+                      className='text-xs text-muted-foreground'
+                      title={new Date(window.resetsAt * 1000).toLocaleString()}
+                    >
+                      {resetLabel({ timestamp: window.resetsAt })}
+                      {window.blockedByWeekly ? ' · weekly limit reached' : ''}
+                    </span>
+                  ) : null}
+                </div>
+              )
+            },
+          )}
         </div>
       ) : null}
     </div>
@@ -570,6 +572,7 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
   const [savingCommitModel, setSavingCommitModel] = useState(false)
   const [savingCommitEffort, setSavingCommitEffort] = useState(false)
   const [savingTypeDefault, setSavingTypeDefault] = useState<string | null>(null)
+  const [applyingDefault, setApplyingDefault] = useState(false)
   const [discoveredModels, setDiscoveredModels] = useState<DiscoveredModel[]>([])
   const [discovering, setDiscovering] = useState(false)
   const [discoverError, setDiscoverError] = useState<string | null>(null)
@@ -941,6 +944,23 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
       setSavingGlobalDefault(false)
     }
   }
+  const applyDefaultEverywhere = async (): Promise<void> => {
+    setActionError(null)
+    setApplyingDefault(true)
+    try {
+      setSettings(
+        await apiPost<AgentModelSettingsView>({
+          path: '/api/agent-models/apply-default',
+          body: {},
+        }),
+      )
+      window.dispatchEvent(new Event('agent-models-changed'))
+    } catch (failure) {
+      setActionError(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setApplyingDefault(false)
+    }
+  }
   const setTypeDefault = async (
     typeId: string,
     patch: { modelId?: string; effort?: string },
@@ -1156,6 +1176,21 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
   const planningEffort = planningEfforts.includes(settings.planningEffort)
     ? settings.planningEffort
     : (planningModel?.defaultEffort ?? planningEfforts[0])
+  // Whether every other default already matches the project default.
+  const defaultUsedEverywhere =
+    settings.planningModelId === settings.defaultModelId &&
+    settings.planningEffort === globalEffort &&
+    settings.commitMessageModelId === settings.defaultModelId &&
+    settings.commitMessageEffort === globalEffort &&
+    (agentTypes?.types ?? [])
+      .filter((type) => !type.archivedAt)
+      .every((type) => {
+        const current = settings.typeDefaults[type.id]
+        return (
+          (current?.modelId ?? type.defaultModelId) === settings.defaultModelId &&
+          (current?.effort ?? type.defaultEffort) === globalEffort
+        )
+      })
   const commitModel = settings.models.find(
     (model) => model.id === settings.commitMessageModelId,
   )
@@ -1257,6 +1292,22 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
                   Used for new agents and tasks that do not choose a provider-specific
                   model or effort.
                 </p>
+                {defaultUsedEverywhere ? (
+                  <p className='mt-2 text-xs text-muted-foreground'>
+                    Used for every agent type, feature planning, and commit messages.
+                  </p>
+                ) : (
+                  <Button
+                    type='button'
+                    size='sm'
+                    variant='outline'
+                    className='mt-2'
+                    disabled={applyingDefault}
+                    onClick={() => void applyDefaultEverywhere()}
+                  >
+                    {applyingDefault ? 'Applying…' : 'Use for everything'}
+                  </Button>
+                )}
               </div>
               <div className='flex flex-wrap items-center gap-2'>
                 <Select
@@ -1691,7 +1742,7 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
                     </div>
                   </div>
                   {group.provider === 'openai' ? (
-                    <CodexAccountsCard embedded onChanged={() => void load()} />
+                    <CodexAccountsCard onChanged={() => void load()} />
                   ) : null}
                   {group.provider === 'anthropic' ? (
                     <ClaudeAccountCard onChanged={() => void load()} />

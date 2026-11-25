@@ -3,6 +3,7 @@ import {
   readAgentModelSettings,
 } from '../agentModelSettings/agentModelSettings'
 import { readCodexData } from '../agentModelSettings/discoverModels'
+import { readClaudeUsage } from '../claudeAccounts/claudeUsage'
 
 export type ProviderUsage =
   | { kind: 'balance'; balances: { currency: string; total: string }[] }
@@ -75,6 +76,14 @@ export async function readProviderUsage(props: {
       }))
     if (!windows.length)
       throw new Error('No Codex usage limits are available for this account.')
+    return { usage: { kind: 'limits', windows } }
+  }
+  if (model.runtime === 'claude') {
+    const windows = await readClaudeUsage({
+      command: connection.command,
+      cwd: props.root,
+      env: connection.env,
+    })
     return { usage: { kind: 'limits', windows } }
   }
   throw new Error('Usage is not available for this provider configuration.')

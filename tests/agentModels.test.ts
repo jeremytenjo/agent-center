@@ -11,6 +11,7 @@ import {
   resolveAgentModel,
 } from '../src/lib/agentModels'
 import {
+  applyDefaultModelEverywhere,
   clearAgentTypeDefault,
   createAgentModel,
   deleteAgentModel,
@@ -927,5 +928,41 @@ test('stores a create feature model and effort separately from the global defaul
     )
   } finally {
     await fixture.cleanup()
+  }
+})
+
+test('applies the project default model and effort to every other default at once', async () => {
+  const fixture = await createTempRepository()
+  try {
+    await setProviderDefaultAgentModel({ root: fixture.root, id: 'gpt-6.1-terra' })
+    await setProviderDefaultAgentModel({ root: fixture.root, id: 'deepseek-flash' })
+    await setCommitMessageModel({ root: fixture.root, id: 'gpt-5.6-luna' })
+    await setPlanningModel({ root: fixture.root, id: 'gpt-5.6-luna' })
+    await setAgentTypeDefault({
+      root: fixture.root,
+      typeId: 'task',
+      modelId: 'gpt-5.6-luna',
+      effort: 'low',
+    })
+    await setDefaultAgentModel({ root: fixture.root, id: 'gpt-6.1-terra' })
+    await setDefaultAgentEffort({ root: fixture.root, effort: 'high' })
+
+    const view = await applyDefaultModelEverywhere({
+      root: fixture.root,
+      typeIds: ['task', 'setup-assistant'],
+    })
+    assert.equal(view.planningModelId, 'gpt-6.1-terra')
+    assert.equal(view.planningEffort, 'high')
+    assert.equal(view.commitMessageModelId, 'gpt-6.1-terra')
+    assert.equal(view.commitMessageEffort, 'high')
+    assert.deepEqual(view.typeDefaults.task, { modelId: 'gpt-6.1-terra', effort: 'high' })
+    assert.deepEqual(view.typeDefaults['setup-assistant'], {
+      modelId: 'gpt-6.1-terra',
+      effort: 'high',
+    })
+    // The saved file matches what was returned.
+    assert.deepEqual(await listAgentModelSettings({ root: fixture.root }), view)
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true })
   }
 })

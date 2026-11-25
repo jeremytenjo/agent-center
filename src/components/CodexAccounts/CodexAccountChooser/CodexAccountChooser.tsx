@@ -22,13 +22,16 @@ type AccountsResponse = {
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
-/** The project's own account reads as its name; shared ones name their project. */
-const accountLabel = (account: CodexAccount): string => {
-  if (account.owned) return account.name
-  return account.projectName && account.projectName !== account.name
-    ? `${account.projectName} · ${account.name}`
-    : account.name
-}
+/** Where a Codex account comes from, in words a user recognizes. */
+export const codexAccountSource = (account: {
+  owned: boolean
+  projectName: string | null
+}): string =>
+  account.owned
+    ? 'Only this project'
+    : account.projectName
+      ? `Shared from ${account.projectName}`
+      : 'Shared account'
 
 /**
  * Connecting OpenAI starts with a Codex account choice: reuse an account that
@@ -149,7 +152,12 @@ export function CodexAccountChooser(props: { onChosen: () => Promise<void> }) {
               disabled={busy}
               onClick={() => void use(account.id)}
             >
-              <span className='truncate'>{accountLabel(account)}</span>
+              <span className='flex min-w-0 flex-col items-start text-left'>
+                <span className='truncate'>{account.name}</span>
+                <span className='truncate text-xs font-normal text-muted-foreground'>
+                  {codexAccountSource(account)}
+                </span>
+              </span>
               {busyId === account.id ? (
                 <span className='text-xs text-muted-foreground'>Connecting…</span>
               ) : (

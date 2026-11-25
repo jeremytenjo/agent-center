@@ -1075,6 +1075,40 @@ export async function setDefaultAgentModel(props: {
   return settingsView({ settings: next })
 }
 
+/**
+ * Use the project default model and effort everywhere a default is chosen: each
+ * listed agent type, feature planning, and commit messages. One write, so the
+ * settings never end up half applied.
+ */
+export async function applyDefaultModelEverywhere(props: {
+  root: string
+  typeIds: string[]
+}): Promise<AgentModelSettingsView> {
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  const view = settingsView({ settings })
+  const model = view.models.find(
+    (candidate) => candidate.id === view.defaultModelId && candidate.enabled,
+  )
+  if (!model) throw new Error('Choose an enabled project default model first.')
+  const modelId = view.defaultModelId
+  const effort = view.defaultEffort
+  const next = normalizeSettings({
+    settings: {
+      ...settings,
+      planningModelId: modelId,
+      planningEffort: effort,
+      commitMessageModelId: modelId,
+      commitMessageEffort: effort,
+      typeDefaults: {
+        ...settings.typeDefaults,
+        ...Object.fromEntries(props.typeIds.map((typeId) => [typeId, { modelId, effort }])),
+      },
+    },
+  })
+  await writeAgentModelSettings({ root: props.root, settings: next })
+  return settingsView({ settings: next })
+}
+
 export async function setCodexAccountId(props: {
   root: string
   accountId: string | null

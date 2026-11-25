@@ -340,3 +340,48 @@ test('a signed-out Claude setup conversation replies with provider setup steps',
     await fixture.cleanup()
   }
 })
+
+test('reads Claude subscription usage from the get_usage control request', async () => {
+  const { readClaudeUsage, claudeUsageWindows } =
+    await import('../src/core/agents/claudeAccounts/claudeUsage')
+  const root = await mkdtemp(join(tmpdir(), 'claude-usage-test-'))
+  try {
+    const command = join(root, 'fake-claude-usage')
+    await writeFile(
+      command,
+      `#!/usr/bin/env node
+const readline = require('node:readline')
+if (!process.argv.includes('--no-session-persistence')) process.exit(3)
+readline.createInterface({ input: process.stdin }).on('line', (line) => {
+  const message = JSON.parse(line)
+  if (message.type !== 'control_request' || message.request.subtype !== 'get_usage') return
+  console.log(JSON.stringify({ type: 'system', subtype: 'init', session_id: 's' }))
+  console.log(JSON.stringify({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id, response: {
+    rate_limits_available: true,
+    rate_limits: {
+      five_hour: { utilization: 12.5, resets_at: '2026-11-24T20:00:00Z' },
+      seven_day: { utilization: 140, resets_at: null },
+    },
+  } } }))
+})
+`,
+      'utf8',
+    )
+    await chmod(command, 0o755)
+    const windows = await readClaudeUsage({ command, cwd: root, env: process.env })
+    assert.deepEqual(windows, [
+      {
+        minutes: 300,
+        usedPercent: 12.5,
+        resetsAt: Date.parse('2026-11-24T20:00:00Z') / 1000,
+      },
+      { minutes: 10080, usedPercent: 100, resetsAt: null },
+    ])
+    assert.throws(
+      () => claudeUsageWindows({ rate_limits_available: false, rate_limits: null }),
+      /not available for this account/,
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

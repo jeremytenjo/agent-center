@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  effectiveUsageWindows,
   formatProviderUsage,
   formatResetCountdown,
   hasConfiguredProvider,
@@ -17,7 +18,7 @@ test('formats remaining usage and available balances', () => {
         kind: 'limits',
         windows: [
           { minutes: 300, usedPercent: 32, resetsAt: null },
-          { minutes: 10080, usedPercent: 110, resetsAt: null },
+          { minutes: 10080, usedPercent: 40, resetsAt: null },
         ],
       },
     }).text,
@@ -139,4 +140,34 @@ test('formats reset countdowns from under a minute to days', () => {
   assert.equal(formatResetCountdown({ resetsAt: at(2 * 60 + 14), now }), '2h 14m')
   assert.equal(formatResetCountdown({ resetsAt: at(3 * 24 * 60 + 4 * 60), now }), '3d 4h')
   assert.equal(formatResetCountdown({ resetsAt: at(24 * 60), now }), '1d')
+})
+
+test('an exhausted weekly limit reads as 0% left until the weekly reset', () => {
+  const now = Date.parse('2026-11-24T12:00:00Z')
+  const weeklyReset = now / 1000 + (3 * 24 + 19) * 3600
+  const usage = {
+    kind: 'limits' as const,
+    windows: [
+      { minutes: 300, usedPercent: 0, resetsAt: now / 1000 + 5 * 3600 },
+      { minutes: 10080, usedPercent: 100, resetsAt: weeklyReset },
+    ],
+  }
+  assert.equal(formatProviderUsage({ usage, now }).text, '0% left · resets in 3d 19h')
+  const effective = effectiveUsageWindows({ windows: usage.windows })
+  assert.deepEqual(effective.windows[0], {
+    minutes: 300,
+    remaining: 0,
+    resetsAt: weeklyReset,
+    blockedByWeekly: true,
+  })
+  assert.equal(effective.weeklyExhausted?.resetsAt, weeklyReset)
+  // With weekly room left, the 5-hour window keeps its own numbers.
+  const open = effectiveUsageWindows({
+    windows: [
+      { minutes: 300, usedPercent: 20, resetsAt: null },
+      { minutes: 10080, usedPercent: 99.4, resetsAt: null },
+    ],
+  })
+  assert.equal(open.weeklyExhausted, null)
+  assert.equal(open.windows[0]?.remaining, 80)
 })
