@@ -1,4 +1,6 @@
+import { useLayoutEffect, useState } from 'react'
 import { ArrowLeftIcon } from 'lucide-react'
+import { SWRConfig, mutate } from 'swr'
 
 import { ProviderScopeProvider } from '../../components/ProviderScope/ProviderScope'
 import { Button } from '../../components/ui/button'
@@ -10,6 +12,7 @@ import {
 } from '../../components/ui/empty'
 import { Skeleton } from '../../components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs'
+import { setActiveProviderScope } from '../../lib/providerScope/providerScope'
 import { AgentModelsPage } from '../AgentModelsPage/AgentModelsPage'
 import { useProviderSource } from '../AgentSettingsPage/ProviderSourceSettings/ProviderSourceSettings'
 
@@ -19,8 +22,36 @@ const APP_SETTINGS_TABS: { id: AppSettingsTab; label: string }[] = [
   { id: 'ai-providers', label: 'AI Providers' },
 ]
 
-/** Agent Center settings that apply across projects, opened from the projects screen. */
+/**
+ * Agent Center settings that apply across projects. Its provider requests
+ * target the global accounts from any window, with a cache of their own so
+ * the project's provider data is never mixed in.
+ */
 export function AppSettingsPage(props: { tab: AppSettingsTab; onProjects: () => void }) {
+  const [ready, setReady] = useState(false)
+  useLayoutEffect(() => {
+    setActiveProviderScope('global')
+    setReady(true)
+    return () => {
+      setActiveProviderScope('project')
+      // Anything that loaded provider data while this page was open reloads it.
+      void mutate(
+        (key) =>
+          typeof key === 'string' &&
+          /^\/api\/(agent-models|codex-accounts|claude-account|provider-source)/.test(key),
+      )
+      window.dispatchEvent(new Event('agent-models-changed'))
+    }
+  }, [])
+  if (!ready) return null
+  return (
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <AppSettingsContent tab={props.tab} onProjects={props.onProjects} />
+    </SWRConfig>
+  )
+}
+
+function AppSettingsContent(props: { tab: AppSettingsTab; onProjects: () => void }) {
   const { data, error } = useProviderSource()
   return (
     <div
@@ -76,15 +107,12 @@ export function AppSettingsPage(props: { tab: AppSettingsTab; onProjects: () => 
             ) : data.scope !== 'global' ? (
               <Empty>
                 <EmptyHeader>
-                  <EmptyTitle>Open Agent Center settings from the projects screen</EmptyTitle>
+                  <EmptyTitle>Agent Center accounts need the desktop app</EmptyTitle>
                   <EmptyDescription className='text-pretty'>
-                    Agent Center accounts are managed in the desktop app&apos;s projects
-                    screen. This window is managing a project.
+                    Accounts shared by every project are available when Agent Center runs
+                    as the desktop app.
                   </EmptyDescription>
                 </EmptyHeader>
-                <Button variant='outline' onClick={props.onProjects}>
-                  Go to Projects
-                </Button>
               </Empty>
             ) : (
               <ProviderScopeProvider value='global'>

@@ -1,5 +1,9 @@
 import { useState } from 'react'
 import useSWR from 'swr'
+import {
+  noAiProviderLabel,
+  useConnectedModelLabel,
+} from '../../hooks/useConnectedModelLabel/useConnectedModelLabel'
 import { ArrowUpRightIcon, BotIcon, LayersIcon, Loader2Icon } from 'lucide-react'
 import { cn } from 'cn'
 
@@ -50,6 +54,7 @@ const isStartable = (props: { type: AgentType }): boolean =>
  * feature.
  */
 export function AgentTypePicker(props: AgentTypePickerProps) {
+  const { modelLabel } = useConnectedModelLabel()
   const typesResource = useSWR<{ types: AgentType[] }>(
     props.open ? '/api/agent-types' : null,
     (path: string) => apiGet<{ types: AgentType[] }>({ path }),
@@ -207,8 +212,9 @@ export function AgentTypePicker(props: AgentTypePickerProps) {
                           id={`${id}-meta`}
                           className='text-[11px] text-muted-foreground'
                         >
-                          {entry.type.defaultModelId} ·{' '}
-                          {effortLabel(entry.type.defaultEffort)} effort
+                          {modelLabel(entry.type.defaultModelId) === noAiProviderLabel
+                            ? noAiProviderLabel
+                            : `${entry.type.defaultModelId} · ${effortLabel(entry.type.defaultEffort)} effort`}
                         </span>
                       </div>
                       <span id={`${id}-action`} className='sr-only'>

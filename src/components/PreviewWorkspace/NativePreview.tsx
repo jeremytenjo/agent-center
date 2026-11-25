@@ -46,7 +46,6 @@ declare global {
       openProject: (path: string) => Promise<void>
       createProject: () => Promise<unknown>
       showProjects: () => Promise<void>
-      showAppSettings: () => Promise<void>
       removeProject: () => Promise<{ removed: string }>
       revealProject: () => Promise<void>
       chooseProject: () => Promise<void>

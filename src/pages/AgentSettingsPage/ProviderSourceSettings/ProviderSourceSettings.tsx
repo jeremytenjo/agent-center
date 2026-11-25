@@ -166,13 +166,9 @@ export function ProviderSourceSettings() {
                 Agents in this project cannot run until these accounts have a provider.
                 Add one below to share it, or choose this project&apos;s own accounts.
               </span>
-              {data.source.type === 'global' && window.agentCenterDesktop ? (
-                <Button
-                  size='sm'
-                  variant='outline'
-                  onClick={() => void window.agentCenterDesktop?.showAppSettings()}
-                >
-                  Open Agent Center Settings
+              {data.source.type === 'global' ? (
+                <Button asChild size='sm' variant='outline'>
+                  <a href='#/settings/ai-providers'>Open Agent Center Settings</a>
                 </Button>
               ) : null}
             </AlertDescription>

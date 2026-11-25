@@ -23,6 +23,10 @@ import {
 } from '../../lib/chatAttachments/chatAttachments'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import {
+  noAiProviderLabel,
+  useConnectedModelLabel,
+} from '../../hooks/useConnectedModelLabel/useConnectedModelLabel'
 import useSWR from 'swr'
 import type {
   KeyboardEvent as ReactKeyboardEvent,
@@ -621,6 +625,7 @@ export function AgentSidebar(props: {
   }
 }) {
   const settingsLink = agentCenterSettingsLink()
+  const { modelLabel } = useConnectedModelLabel()
   const {
     data: agentsData,
     error: agentsRequestError,
@@ -1606,7 +1611,11 @@ export function AgentSidebar(props: {
         key={conversation.id}
         title={conversation.title ?? 'Untitled conversation'}
         status={status}
-        detail={`${capitalizeName(conversation.typeName)} · ${conversation.modelId} · ${conversation.effort} effort`}
+        detail={
+          modelLabel(conversation.modelId) === noAiProviderLabel
+            ? `${capitalizeName(conversation.typeName)} · ${noAiProviderLabel}`
+            : `${capitalizeName(conversation.typeName)} · ${conversation.modelId} · ${conversation.effort} effort`
+        }
         meta={
           <>
             <span>
@@ -1835,7 +1844,7 @@ export function AgentSidebar(props: {
               </span>
               <span className='max-w-full truncate text-xs font-normal text-muted-foreground'>
                 {selectedConversation
-                  ? `${capitalizeName(selectedConversation.typeName)} · ${selectedConversation.modelId}`
+                  ? `${capitalizeName(selectedConversation.typeName)} · ${modelLabel(selectedConversation.modelId)}`
                   : 'Agent conversation'}
               </span>
             </span>

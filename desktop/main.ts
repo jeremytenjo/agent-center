@@ -59,8 +59,6 @@ const home = path.resolve(__dirname, '../..')
 let window: BrowserWindow
 let server: ChildProcess | undefined
 let project = ''
-/** The projects-screen route the next home load opens. */
-let homeRoute = '#/projects'
 let serverUrl: string | undefined
 let tray: Tray
 let isQuitting = false
@@ -478,8 +476,7 @@ async function switchProject(
     }
     try {
       if ((await fetch(`${url}/api/health`)).ok) {
-        await window.loadURL(url + (isHome ? `/${homeRoute}` : '/#/'))
-        homeRoute = '#/projects'
+        await window.loadURL(url + (isHome ? '/#/projects' : '/#/'))
         if (!isHome) registerProject({ ...projectFiles(), directory })
         return
       }
@@ -906,15 +903,6 @@ if (hasSingleInstanceLock)
       const result = removeProject({ ...projectFiles(), directory: project })
       await openProject(home, true)
       return result
-    })
-    ipcMain.handle('project:app-settings', async (event) => {
-      if (event.sender !== window.webContents) throw new Error('Invalid sender')
-      homeRoute = '#/settings/ai-providers'
-      try {
-        await openProject(home, true)
-      } finally {
-        homeRoute = '#/projects'
-      }
     })
     ipcMain.handle('project:home', async (event) => {
       if (event.sender !== window.webContents) throw new Error('Invalid sender')

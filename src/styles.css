@@ -303,14 +303,15 @@
   background-color: var(--background);
   padding-inline: 4px;
 }
+/* Dockview's own tab selectors outrank class rules, so sub tabs set its variables. */
+.agent-center-subtabs.dockview-theme-dark,
+.agent-center-subtabs .dockview-theme-dark {
+  --dv-activegroup-visiblepanel-tab-background-color: var(--accent);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--accent);
+  --dv-activegroup-hiddenpanel-tab-background-color: transparent;
+  --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
+}
 .agent-center-subtabs .dv-tab {
   margin: 3px 2px;
   border-radius: 6px;
-  background-color: var(--muted);
-}
-.agent-center-subtabs .dv-tab.dv-active-tab {
-  background-color: var(--accent);
-}
-.agent-center-subtabs .dv-tab.dv-inactive-tab {
-  background-color: var(--muted);
 }

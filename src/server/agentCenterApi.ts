@@ -745,15 +745,8 @@ export function agentCenterApiPlugin(props: {
     basePort: Number(new URL(props.mainAppUrl ?? 'http://127.0.0.1:8081').port) || 8081,
   })
   const runner = createRuntimeSupervisor({ root: props.root })
-  /**
-   * The projects screen manages the Agent Center global provider accounts, so
-   * its provider requests use the global root instead of the home checkout.
-   */
-  const globalScope =
-    process.env.AGENT_CENTER_PROVIDER_SCOPE === 'global' && globalProviderRoot().root
-  const modelRoot = globalScope || props.root
-  /** The root that owns the provider sign-ins this project uses. */
-  const accountRoot = (): string => resolveProviderRoot({ root: modelRoot }).providerRoot
+  /** The projects screen manages only the Agent Center global provider accounts. */
+  const homeGlobalScope = process.env.AGENT_CENTER_PROVIDER_SCOPE === 'global'
   const conversationRunner = createConversationRuntimeSupervisor({ root: props.root })
   let reviewServer: ReturnType<typeof createReviewServer> | undefined
   const clients = new Set<ServerResponse>()
@@ -856,7 +849,7 @@ export function agentCenterApiPlugin(props: {
       response.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS')
       response.setHeader(
         'Access-Control-Allow-Headers',
-        'Content-Type, Accept, X-Ac-Workspace',
+        'Content-Type, Accept, X-Ac-Workspace, X-Ac-Provider-Scope',
       )
       if (request.method === 'OPTIONS') {
         response.statusCode = 204
@@ -874,6 +867,16 @@ export function agentCenterApiPlugin(props: {
       let activeProjectRoot: Promise<string> | null = null
       const projectRoot = (): Promise<string> =>
         (activeProjectRoot ??= workspaces.resolveRoot(requestedWorkspace))
+
+      // Provider requests use the Agent Center global accounts on the projects
+      // screen, or when the Agent Center settings page asks for them.
+      const globalScope =
+        (homeGlobalScope || request.headers['x-ac-provider-scope'] === 'global') &&
+        globalProviderRoot().root
+      const modelRoot = globalScope || props.root
+      /** The root that owns the provider sign-ins this request uses. */
+      const accountRoot = (): string =>
+        resolveProviderRoot({ root: modelRoot }).providerRoot
 
       if (
         process.env.AGENT_CENTER_DESKTOP === '1' &&

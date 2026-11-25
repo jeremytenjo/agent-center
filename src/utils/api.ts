@@ -1,3 +1,4 @@
+import { getActiveProviderScope } from '../lib/providerScope/providerScope'
 import { getActiveWorkspaceId } from '../lib/workspaceScope/workspaceScope'
 
 export type ApiErrorBody = {
@@ -18,9 +19,12 @@ export function apiUrl(path: string): string {
   return `${apiBase}${path}`
 }
 
-/** Project endpoints scope to the workspace the client selected. */
+/** Project endpoints scope to the workspace and provider accounts the client selected. */
 function workspaceHeaders(): Record<string, string> {
-  return { 'X-Ac-Workspace': getActiveWorkspaceId() }
+  return {
+    'X-Ac-Workspace': getActiveWorkspaceId(),
+    ...(getActiveProviderScope() === 'global' ? { 'X-Ac-Provider-Scope': 'global' } : {}),
+  }
 }
 
 async function readError(response: Response): Promise<string> {
