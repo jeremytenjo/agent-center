@@ -31,6 +31,8 @@ export type ProviderSourceView = {
   usesGlobal: boolean
   /** Providers connected on the accounts this project uses. */
   connectedProviders: number
+  /** The project has its own provider settings saved, even while it uses others. */
+  ownSettingsSaved: boolean
   /** Defaults this project sets itself instead of inheriting them. */
   overriddenDefaults: string[]
 }
@@ -168,6 +170,12 @@ export function ProviderSourceSettings() {
                 Agents in this project cannot run until these accounts have a provider.
                 Add one below to share it, or choose this project&apos;s own accounts.
               </span>
+              {data.ownSettingsSaved ? (
+                <span>
+                  This project has its own providers saved from before. Choose
+                  This project&apos;s own accounts above to use them again.
+                </span>
+              ) : null}
               {data.source.type === 'global' ? (
                 <Button asChild size='sm' variant='outline'>
                   <a href='#/settings/ai-providers'>Open Agent Center Settings</a>
@@ -182,6 +190,9 @@ export function ProviderSourceSettings() {
                 <>
                   Providers below are the Agent Center accounts, also managed in Agent
                   Center settings. Changes here apply to every project that uses them.
+                  {data.ownSettingsSaved
+                    ? ' This project also has its own providers saved; choose this project’s own accounts to use them.'
+                    : ''}
                 </>
               ) : (
                 <>

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -21,6 +22,7 @@ import {
   setProviderApiKey,
 } from '../src/core/agents/agentModelSettings/agentModelSettings'
 import {
+  hasOwnProviderSettings,
   readProviderSource,
   resolveProviderRoot,
   writeProviderSource,
@@ -204,6 +206,30 @@ test('a project that switches to its own accounts starts from the ones it used',
     await deleteAgentProvider({ root: props.first, providerName: 'DeepSeek' })
     // The project's change never reaches the Agent Center accounts it copied.
     assert.deepEqual((await listAgentModelSettings({ root: props.global })).configuredProviders, [
+      'DeepSeek',
+    ])
+  })
+})
+
+test('projects with saved providers use Agent Center until they choose their own again', async () => {
+  await withDesktopSettings(async (props) => {
+    await writeProviderSource({ root: props.first, source: { type: 'own' } })
+    await setProviderApiKey({ root: props.first, providerName: 'DeepSeek', apiKey: 'sk-own' })
+    // Forget the choice, as for a project set up before Agent Center accounts.
+    await rm(
+      join(
+        process.env.AGENT_CENTER_PROJECT_SETTINGS_DIR ?? '',
+        createHash('sha256').update(props.first).digest('hex'),
+        '.agent-center',
+        'provider-source.json',
+      ),
+    )
+    assert.deepEqual(readProviderSource({ root: props.first }).source, { type: 'global' })
+    assert.equal(hasOwnProviderSettings({ root: props.first }).saved, true)
+    assert.deepEqual((await listAgentModelSettings({ root: props.first })).configuredProviders, [])
+
+    await changeProviderSource({ root: props.first, source: { type: 'own' } })
+    assert.deepEqual((await listAgentModelSettings({ root: props.first })).configuredProviders, [
       'DeepSeek',
     ])
   })

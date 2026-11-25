@@ -156,6 +156,7 @@ import {
 import { readProviderUsage } from '../core/agents/providerUsage/providerUsage'
 import {
   globalProviderRoot,
+  hasOwnProviderSettings,
   providerSourceSchema,
   readProviderSource,
   resolveProviderRoot,
@@ -1048,6 +1049,7 @@ export function agentCenterApiPlugin(props: {
               scope: globalScope ? 'global' : 'project',
               globalAvailable: Boolean(global),
               ...readProviderSource({ root: modelRoot }),
+              ownSettingsSaved: !globalScope && hasOwnProviderSettings({ root: modelRoot }).saved,
               overriddenDefaults: globalScope
                 ? []
                 : (await listProjectDefaultOverrides({ root: modelRoot })).overrides,

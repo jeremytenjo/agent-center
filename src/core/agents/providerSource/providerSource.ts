@@ -50,9 +50,9 @@ const sourceFile = (props: { root: string }): string =>
   join(settingsRootFor(props).settingsRoot, '.agent-center', 'provider-source.json')
 
 /**
- * The provider source a root has chosen. Without a choice, a project that
- * already has its own provider settings keeps them, and any other project uses
- * the global accounts when the desktop app provides them.
+ * The provider source a root has chosen. Without a choice, every project uses
+ * the global accounts when the desktop app provides them. Provider settings a
+ * project saved earlier stay on disk and return when it chooses its own accounts.
  */
 export function readProviderSource(props: { root: string }): {
   source: ProviderSource
@@ -69,14 +69,15 @@ export function readProviderSource(props: { root: string }): {
   } catch {
     /* A missing or unreadable choice falls back to the default. */
   }
-  const ownSettings = join(
-    settingsRootFor(props).settingsRoot,
-    '.agent-center',
-    'agent-models.json',
-  )
+  return { source: global ? { type: 'global' } : { type: 'own' }, explicit: false }
+}
+
+/** Whether a project has provider settings of its own saved, used or not. */
+export function hasOwnProviderSettings(props: { root: string }): { saved: boolean } {
   return {
-    source: global && !existsSync(ownSettings) ? { type: 'global' } : { type: 'own' },
-    explicit: false,
+    saved: existsSync(
+      join(settingsRootFor(props).settingsRoot, '.agent-center', 'agent-models.json'),
+    ),
   }
 }
 
