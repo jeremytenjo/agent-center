@@ -51,6 +51,7 @@ import type {
 } from '../../schemas/agentModel.schema'
 import type { AgentType } from '../../schemas/agentType.schema'
 import { groupAgentModels } from '../../lib/agentModels'
+import { capitalizeName } from '../../lib/formatName'
 import { apiDelete, apiGet, apiPost } from '../../utils/api'
 
 const effortDisplay = (value: string): string =>
@@ -1283,7 +1284,9 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
                         >
                           <div className='min-w-0'>
                             <p className='flex items-center gap-2 text-sm'>
-                              <span className='truncate'>{type.name}</span>
+                              <span className='truncate'>
+                                {capitalizeName(type.name)}
+                              </span>
                               {type.builtIn ? <Badge>Built-in</Badge> : null}
                             </p>
                             <p className='truncate text-xs text-muted-foreground'>
@@ -1300,7 +1303,7 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
                             >
                               <SelectTrigger
                                 className='w-full sm:w-56'
-                                aria-label={`${type.name} default model`}
+                                aria-label={`${capitalizeName(type.name)} default model`}
                               >
                                 <SelectValue />
                               </SelectTrigger>
@@ -1325,7 +1328,7 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
                             >
                               <SelectTrigger
                                 className='w-28'
-                                aria-label={`${type.name} default effort`}
+                                aria-label={`${capitalizeName(type.name)} default effort`}
                               >
                                 <SelectValue />
                               </SelectTrigger>

@@ -19,6 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/ca
 import { Skeleton } from '../../components/ui/skeleton'
 import { useApiResource } from '../../hooks/useApiResource'
 import { useHashRoute } from '../../hooks/useHashRoute'
+import { capitalizeName } from '../../lib/formatName'
 import type { AgentModelSettingsView } from '../../schemas/agentModel.schema'
 import type { AgentType } from '../../schemas/agentType.schema'
 import { apiDelete, apiPost } from '../../utils/api'
@@ -166,7 +167,7 @@ export function AgentTypesPage() {
             <Card key={type.id}>
               <CardHeader>
                 <div className='flex flex-wrap items-center gap-2'>
-                  <CardTitle className='text-base'>{type.name}</CardTitle>
+                  <CardTitle className='text-base'>{capitalizeName(type.name)}</CardTitle>
                   <Badge tone='info'>Built-in</Badge>
                   {type.requiresFeature ? (
                     <Badge tone='neutral'>Requires a feature</Badge>
@@ -198,7 +199,9 @@ export function AgentTypesPage() {
               <Card key={type.id}>
                 <CardHeader>
                   <div className='flex flex-wrap items-center gap-2'>
-                    <CardTitle className='text-base'>{type.name}</CardTitle>
+                    <CardTitle className='text-base'>
+                      {capitalizeName(type.name)}
+                    </CardTitle>
                     {type.archivedAt ? (
                       <Badge tone='neutral'>Archived</Badge>
                     ) : (

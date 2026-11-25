@@ -1,4 +1,5 @@
 import { featureChatAttachmentUrl } from '../../lib/featureChatAttachments/featureChatAttachments'
+import { capitalizeName } from '../../lib/formatName'
 import { useConversationQueue } from '../../hooks/useConversationQueue/useConversationQueue'
 import {
   conversationItemImage,
@@ -1557,7 +1558,7 @@ export function AgentSidebar(props: {
         key={conversation.id}
         title={conversation.title ?? 'Untitled conversation'}
         status={status}
-        detail={`${conversation.typeName} · ${conversation.modelId} · ${conversation.effort} effort`}
+        detail={`${capitalizeName(conversation.typeName)} · ${conversation.modelId} · ${conversation.effort} effort`}
         meta={
           <>
             <span>
@@ -1786,7 +1787,7 @@ export function AgentSidebar(props: {
               </span>
               <span className='max-w-full truncate text-xs font-normal text-muted-foreground'>
                 {selectedConversation
-                  ? `${selectedConversation.typeName} · ${selectedConversation.modelId}`
+                  ? `${capitalizeName(selectedConversation.typeName)} · ${selectedConversation.modelId}`
                   : 'Agent conversation'}
               </span>
             </span>

@@ -14,6 +14,7 @@ import { Button } from '../ui/button'
 import { Skeleton } from '../ui/skeleton'
 import type { AgentType } from '../../schemas/agentType.schema'
 import { apiGet, apiPost } from '../../utils/api'
+import { capitalizeName } from '../../lib/formatName'
 
 export type AgentTypePickerProps = {
   open: boolean
@@ -138,7 +139,7 @@ export function AgentTypePicker(props: AgentTypePickerProps) {
                   />
                   <div className='flex min-w-0 flex-1 flex-col gap-1'>
                     <span className='truncate text-sm font-medium text-foreground'>
-                      {type.name}
+                      {capitalizeName(type.name)}
                     </span>
                     {type.description ? (
                       <span className='text-xs text-pretty text-muted-foreground'>
