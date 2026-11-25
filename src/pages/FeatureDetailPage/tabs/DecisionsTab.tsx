@@ -22,6 +22,8 @@ import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
+  CardFooterActions,
   CardHeader,
 } from '../../../components/ui/card'
 import {
@@ -613,7 +615,9 @@ export function DecisionsTab(props: {
                   />
                 </Field>
               </FieldGroup>
-              <div className='flex justify-end'>
+            </CardContent>
+            <CardFooter>
+              <CardFooterActions>
                 <Button
                   size='sm'
                   disabled={
@@ -628,8 +632,8 @@ export function DecisionsTab(props: {
                 >
                   {draftBusy === 'create' ? 'Saving…' : 'Save draft'}
                 </Button>
-              </div>
-            </CardContent>
+              </CardFooterActions>
+            </CardFooter>
           </Card>
         ) : null}
         {openDrafts.length === 0 ? (

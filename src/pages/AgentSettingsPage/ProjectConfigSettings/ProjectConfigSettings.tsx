@@ -8,6 +8,9 @@ import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
+  CardFooterActions,
+  CardFooterHint,
   CardHeader,
   CardTitle,
 } from '../../../components/ui/card'
@@ -71,6 +74,11 @@ export function ProjectConfigSettings() {
   const { data, error, isLoading, mutate } = useSWR<ProjectConfigView>(
     '/api/project/config',
     (path: string) => apiGet<ProjectConfigView>({ path }),
+  )
+  // The project's npm scripts, offered as choices for the preview script.
+  const { data: npmScripts } = useSWR<{ scripts: { name: string; command: string }[] }>(
+    '/api/project/npm-scripts',
+    (path: string) => apiGet<{ scripts: { name: string; command: string }[] }>({ path }),
   )
   const savedPreview = data?.config.preview.npmScript ?? ''
   const savedFeatures = data?.config.features.path ?? ''
@@ -154,13 +162,19 @@ export function ProjectConfigSettings() {
               className='border-border bg-background dark:border-input dark:bg-input/30'
               value={previewScript}
               placeholder='dev'
+              options={(npmScripts?.scripts ?? []).map((script) => ({
+                value: script.name,
+                description: script.command,
+              }))}
               onChange={(event) => setPreviewScript(event.target.value)}
             />
-            <p className='text-xs text-muted-foreground'>
-              Runs with <code>npm run &lt;script&gt;</code>.
-            </p>
           </Field>
-          <div className='flex justify-end'>
+        </CardContent>
+        <CardFooter>
+          <CardFooterHint>
+            Runs with <code>npm run &lt;script&gt;</code>.
+          </CardFooterHint>
+          <CardFooterActions>
             <Button
               type='button'
               size='sm'
@@ -169,8 +183,8 @@ export function ProjectConfigSettings() {
             >
               {saving === 'preview' ? 'Saving…' : 'Save'}
             </Button>
-          </div>
-        </CardContent>
+          </CardFooterActions>
+        </CardFooter>
       </Card>
 
       <Card>
@@ -188,11 +202,13 @@ export function ProjectConfigSettings() {
               placeholder='features'
               onChange={(event) => setFeaturesPath(event.target.value)}
             />
-            <p className='text-xs text-muted-foreground'>
-              Relative to the project root. Defaults to <code>features</code>.
-            </p>
           </Field>
-          <div className='flex justify-end'>
+        </CardContent>
+        <CardFooter>
+          <CardFooterHint>
+            Relative to the project root. Defaults to <code>features</code>.
+          </CardFooterHint>
+          <CardFooterActions>
             <Button
               type='button'
               size='sm'
@@ -201,8 +217,8 @@ export function ProjectConfigSettings() {
             >
               {saving === 'features' ? 'Saving…' : 'Save'}
             </Button>
-          </div>
-        </CardContent>
+          </CardFooterActions>
+        </CardFooter>
       </Card>
 
       {data?.warnings.map((warning) => (

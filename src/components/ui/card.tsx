@@ -83,9 +83,31 @@ function CardFooter({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot='card-footer'
       className={cn(
-        'flex items-center rounded-b-xl border-t bg-muted/50 p-(--card-spacing)',
+        'flex items-center justify-between gap-3 rounded-b-xl border-t bg-muted/50 p-(--card-spacing)',
         className,
       )}
+      {...props}
+    />
+  )
+}
+
+/** Helper text for the footer's start, opposite the actions. */
+function CardFooterHint({ className, ...props }: React.ComponentProps<'p'>) {
+  return (
+    <p
+      data-slot='card-footer-hint'
+      className={cn('min-w-0 text-xs text-pretty text-muted-foreground', className)}
+      {...props}
+    />
+  )
+}
+
+/** The footer's buttons, kept at its end. */
+function CardFooterActions({ className, ...props }: React.ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot='card-footer-actions'
+      className={cn('ml-auto flex shrink-0 items-center gap-2', className)}
       {...props}
     />
   )
@@ -95,6 +117,8 @@ export {
   Card,
   CardHeader,
   CardFooter,
+  CardFooterActions,
+  CardFooterHint,
   CardTitle,
   CardAction,
   CardDescription,

@@ -7,6 +7,9 @@ import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
+  CardFooterActions,
+  CardFooterHint,
   CardHeader,
   CardTitle,
 } from '../../../components/ui/card'
@@ -77,26 +80,6 @@ export function ProjectLogoSettings() {
             </p>
           ) : null}
         </Field>
-        <Button
-          className='self-end'
-          disabled={!project || saving || !logoPath || logoPath === project.logoPath}
-          onClick={() => {
-            setSaving(true)
-            setError('')
-            void window.agentCenterDesktop
-              ?.setProjectLogoPath(logoPath)
-              .then(async (result) => {
-                setLogoPath(result.logoPath)
-                await mutate('desktop:projects')
-              })
-              .catch((failure: unknown) =>
-                setError(failure instanceof Error ? failure.message : String(failure)),
-              )
-              .finally(() => setSaving(false))
-          }}
-        >
-          {saving ? 'Saving…' : 'Save'}
-        </Button>
         <FileSearch
           open={pickerOpen}
           onOpenChange={setPickerOpen}
@@ -109,6 +92,31 @@ export function ProjectLogoSettings() {
           }}
         />
       </CardContent>
+      <CardFooter>
+        <CardFooterHint>PNG, ICO, JPG, WebP, or SVG from this project.</CardFooterHint>
+        <CardFooterActions>
+          <Button
+            size='sm'
+            disabled={!project || saving || !logoPath || logoPath === project.logoPath}
+            onClick={() => {
+              setSaving(true)
+              setError('')
+              void window.agentCenterDesktop
+                ?.setProjectLogoPath(logoPath)
+                .then(async (result) => {
+                  setLogoPath(result.logoPath)
+                  await mutate('desktop:projects')
+                })
+                .catch((failure: unknown) =>
+                  setError(failure instanceof Error ? failure.message : String(failure)),
+                )
+                .finally(() => setSaving(false))
+            }}
+          >
+            {saving ? 'Saving…' : 'Save'}
+          </Button>
+        </CardFooterActions>
+      </CardFooter>
     </Card>
   )
 }

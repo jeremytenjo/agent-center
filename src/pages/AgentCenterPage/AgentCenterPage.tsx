@@ -78,7 +78,14 @@ import {
   Badge,
   formatStatusLabel,
 } from '../../components/ui/Ui'
-import { Card, CardContent, CardHeader } from '../../components/ui/card'
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardFooterActions,
+  CardFooterHint,
+  CardHeader,
+} from '../../components/ui/card'
 import { Skeleton } from '../../components/ui/skeleton'
 import type { ComposerCommand } from '../../components/ComposerInput/ComposerInput'
 import { FeaturePlanNotice } from '../../components/FeaturePlanNotice/FeaturePlanNotice'
@@ -323,6 +330,8 @@ function MergeReviewPanel(props: {
       setBusy(null)
     }
   }
+  const canApprove = review.status === 'awaiting-approval' || review.status === 'blocked'
+  const canMerge = review.status === 'approved'
   return (
     <Card className={cn('shrink-0 border-border/70 bg-card/60', props.className)}>
       <CardHeader className='gap-1.5 p-3'>
@@ -389,35 +398,41 @@ function MergeReviewPanel(props: {
             {actionNotice}
           </p>
         ) : null}
-        <div className='flex flex-wrap items-center gap-2'>
-          {review.status === 'awaiting-approval' || review.status === 'blocked' ? (
-            <Button
-              type='button'
-              size='sm'
-              disabled={busy !== null || !reviewer}
-              onClick={() => void act('approve')}
-            >
-              {busy === 'approve' ? 'Approving…' : 'Approve merge'}
-            </Button>
-          ) : null}
-          {review.status === 'approved' ? (
-            <Button
-              type='button'
-              size='sm'
-              variant='success'
-              disabled={busy !== null || !reviewer}
-              onClick={() => void act('merge')}
-            >
-              {busy === 'merge' ? 'Merging…' : 'Merge into local main'}
-            </Button>
-          ) : null}
-          {!reviewer ? (
-            <span className='text-[11px] text-muted-foreground'>
-              Set a git user.name or user.email to approve the merge.
-            </span>
-          ) : null}
-        </div>
       </CardContent>
+      {canApprove || canMerge || !reviewer ? (
+        <CardFooter className='p-3'>
+          {!reviewer ? (
+            <CardFooterHint>
+              Set a git user.name or user.email to approve the merge.
+            </CardFooterHint>
+          ) : null}
+          {canApprove || canMerge ? (
+            <CardFooterActions>
+              {review.status === 'awaiting-approval' || review.status === 'blocked' ? (
+                <Button
+                  type='button'
+                  size='sm'
+                  disabled={busy !== null || !reviewer}
+                  onClick={() => void act('approve')}
+                >
+                  {busy === 'approve' ? 'Approving…' : 'Approve merge'}
+                </Button>
+              ) : null}
+              {review.status === 'approved' ? (
+                <Button
+                  type='button'
+                  size='sm'
+                  variant='success'
+                  disabled={busy !== null || !reviewer}
+                  onClick={() => void act('merge')}
+                >
+                  {busy === 'merge' ? 'Merging…' : 'Merge into local main'}
+                </Button>
+              ) : null}
+            </CardFooterActions>
+          ) : null}
+        </CardFooter>
+      ) : null}
     </Card>
   )
 }

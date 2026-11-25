@@ -15,7 +15,15 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
 import { Badge, EmptyState, ErrorState } from '../../components/ui/Ui'
 import { Button } from '../../components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card'
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardFooterActions,
+  CardFooterHint,
+  CardHeader,
+  CardTitle,
+} from '../../components/ui/card'
 import { Skeleton } from '../../components/ui/skeleton'
 import { useApiResource } from '../../hooks/useApiResource'
 import { useHashRoute } from '../../hooks/useHashRoute'
@@ -222,7 +230,15 @@ export function AgentTypesPage() {
                   <p className='line-clamp-2 font-mono text-xs text-muted-foreground'>
                     {type.systemPrompt}
                   </p>
-                  <div className='flex flex-wrap items-center gap-2'>
+                </CardContent>
+                <CardFooter>
+                  {type.archivedAt ? (
+                    <CardFooterHint>
+                      Archived types cannot start new conversations; existing
+                      conversations keep working.
+                    </CardFooterHint>
+                  ) : null}
+                  <CardFooterActions>
                     <Button
                       type='button'
                       variant='outline'
@@ -252,14 +268,8 @@ export function AgentTypesPage() {
                       <Trash2Icon aria-hidden='true' data-icon='inline-start' />
                       Delete
                     </Button>
-                    {type.archivedAt ? (
-                      <span className='text-xs text-muted-foreground'>
-                        Archived types cannot start new conversations; existing
-                        conversations keep working.
-                      </span>
-                    ) : null}
-                  </div>
-                </CardContent>
+                  </CardFooterActions>
+                </CardFooter>
               </Card>
             )
           })}
