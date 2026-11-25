@@ -1,4 +1,4 @@
-import { FeatureManagerError, ERROR_CODES } from '../../core/errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../core/errors/AgentCenterError'
 import { discoverFeatures } from '../../core/features/discoverFeatures/discoverFeatures'
 import { loadFeatureBundle } from '../../core/features/loadFeatureBundle/loadFeatureBundle'
 
@@ -16,7 +16,7 @@ export async function resolveTaskBundleForTool(props: {
       featureId: props.featureId,
     })
     if (!bundle.feature.tasks.some((task) => task.id === props.taskId)) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.taskNotFound,
         message: `Task ${props.taskId} does not exist in feature ${props.featureId}.`,
       })
@@ -29,13 +29,13 @@ export async function resolveTaskBundleForTool(props: {
     feature.tasks.some((task) => task.id === props.taskId),
   )
   if (matches.length === 0) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.taskNotFound,
       message: `Task ${props.taskId} was not found in any feature.`,
     })
   }
   if (matches.length > 1) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.conflict,
       message: `Task ${props.taskId} exists in multiple features: ${matches.map((feature) => feature.id).join(', ')}. Pass featureId.`,
     })

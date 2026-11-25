@@ -121,8 +121,7 @@ test('verification records committed revision and shared views update after merg
     await import('../src/core/features/loadFeatureDetail/loadFeatureDetail')
   const { listFeatures } = await import('../src/core/features/listFeatures/listFeatures')
   const { runCli } = await import('../src/cli/runCli/runCli')
-  const { createFeatureManagerServer } =
-    await import('../src/mcp/createServer/createServer')
+  const { createAgentCenterServer } = await import('../src/mcp/createServer/createServer')
   const { Client } = await import('@modelcontextprotocol/sdk/client/index.js')
   const { InMemoryTransport } = await import('@modelcontextprotocol/sdk/inMemory.js')
   const fixture = await createTempRepository()
@@ -272,7 +271,7 @@ test('verification records committed revision and shared views update after merg
       cwd: fixture.root,
     })
     assert.equal(JSON.parse(cli.stdout).features[0].status, 'verified')
-    const { server } = await createFeatureManagerServer({ root: fixture.root })
+    const { server } = await createAgentCenterServer({ root: fixture.root })
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
     await server.connect(serverTransport)
     const client = new Client({ name: 'merge-gate-test', version: '1' })

@@ -95,8 +95,8 @@ export function RubricsTab(props: {
     const handler = (): void => {
       void approveAll()
     }
-    window.addEventListener('fm:approve-all-rubrics', handler)
-    return () => window.removeEventListener('fm:approve-all-rubrics', handler)
+    window.addEventListener('ac:approve-all-rubrics', handler)
+    return () => window.removeEventListener('ac:approve-all-rubrics', handler)
   }, [approveAll])
 
   return (

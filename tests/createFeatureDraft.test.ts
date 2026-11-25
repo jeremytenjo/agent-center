@@ -9,7 +9,7 @@ import { loadFeatureBundle } from '../src/core/features/loadFeatureBundle/loadFe
 import { listFeatures } from '../src/core/features/listFeatures/listFeatures'
 
 async function tempRoot(): Promise<string> {
-  const root = await mkdtemp(join(tmpdir(), 'fm-create-feature-'))
+  const root = await mkdtemp(join(tmpdir(), 'ac-create-feature-'))
   await mkdir(join(root, 'features'), { recursive: true })
   return root
 }

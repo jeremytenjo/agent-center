@@ -182,7 +182,7 @@ export function AgentTypesPage() {
               <CardContent className='flex flex-col gap-2'>
                 <p className='text-xs text-muted-foreground'>
                   {type.requiresFeature
-                    ? 'Feature agents choose their model and effort per agent. Feature Manager keeps its feature briefing, Feature Manager CLI, and approval gates.'
+                    ? 'Feature agents choose their model and effort per agent. Agent Center keeps its feature briefing, Agent Center CLI, and approval gates.'
                     : 'Starts a conversation with no feature. It runs at the repository root, does the task, runs the checks, and reports back; it cannot write features/**.'}
                 </p>
                 <p className='text-xs text-muted-foreground'>

@@ -252,7 +252,7 @@ export function ErrorState(props: { message: string; onRetry?: () => void }) {
   return (
     <Alert variant='destructive' className='my-6'>
       <CircleAlertIcon />
-      <AlertTitle>Could not load Feature Manager data</AlertTitle>
+      <AlertTitle>Could not load Agent Center data</AlertTitle>
       <AlertDescription>
         <div className='flex flex-col gap-3'>
           <span>{props.message}</span>

@@ -69,7 +69,7 @@ export function inspectTaskScope(props: {
   }
 
   const changedFiles = [...changed]
-    .filter((file) => !file.includes('.feature-manager/'))
+    .filter((file) => !file.includes('.agent-center/'))
     .filter((file) => !baseline.has(file))
     .sort()
   const writable = new Set(

@@ -1,5 +1,5 @@
 import { projectStorageKey } from './projectStorage/projectStorage'
-const draftPrefix = 'feature-manager:agent-draft:'
+const draftPrefix = 'agent-center:agent-draft:'
 
 export function agentDraftKey(featureId: string, agentId: string): string {
   return projectStorageKey({ key: `${draftPrefix}${featureId}:${agentId}` })

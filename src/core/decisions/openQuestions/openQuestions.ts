@@ -2,7 +2,7 @@ import type { Author, QuestionProposal } from '../../../schemas/decisionDraft.sc
 import type { OpenQuestion } from '../../../schemas/discovery.schema'
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
 import type { FeatureState } from '../../../schemas/state.schema'
-import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import {
   applyFeatureEdit,
   restoreFeatureSource,
@@ -19,13 +19,13 @@ function requireOpenQuestion(props: {
     (candidate) => candidate.id === props.questionId,
   )
   if (!question) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: `Question ${props.questionId} does not exist in feature ${props.feature.id}.`,
     })
   }
   if (question.status !== 'open') {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidTransition,
       message: `Question ${props.questionId} is already resolved.`,
     })
@@ -107,13 +107,13 @@ export async function answerOpenQuestion(props: {
   const answer = props.answer.trim()
   const resolvedBy = props.resolvedBy.trim()
   if (!answer) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'An answer is required.',
     })
   }
   if (!resolvedBy) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'A resolver name is required.',
     })
@@ -144,7 +144,7 @@ export async function answerOpenQuestion(props: {
       (finding) => finding.severity === 'error' && finding.source !== 'approval',
     )
     if (structural.length > 0) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.validationFailed,
         message: `The answer was not saved because the plan would be invalid: ${structural
           .map((finding) => finding.message)
@@ -191,7 +191,7 @@ export async function removeOpenQuestion(props: {
     (question) => question.id === props.questionId,
   )
   if (!existing) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: `Question ${props.questionId} does not exist.`,
     })
@@ -216,7 +216,7 @@ export async function removeOpenQuestion(props: {
       (finding) => finding.severity === 'error' && finding.source !== 'approval',
     )
     if (structural.length > 0) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.validationFailed,
         message: `Question ${props.questionId} was not removed because the plan would be invalid: ${structural
           .map((finding) => finding.message)
@@ -265,7 +265,7 @@ export async function addOpenQuestion(props: {
 }): Promise<{ questions: OpenQuestion[]; planVersion: string; path: string }> {
   const question = props.question.trim()
   if (!question) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'A question is required.',
     })

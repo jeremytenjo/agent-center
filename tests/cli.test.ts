@@ -351,6 +351,6 @@ test('CLI promotes a failing run into a regression case', async () => {
 test('CLI help does not require a repository root', async () => {
   const help = await runCli({ argv: ['--help'], cwd: '/tmp' })
   assert.equal(help.exitCode, 0)
-  assert.match(help.stdout, /Feature Manager CLI/)
+  assert.match(help.stdout, /Agent Center CLI/)
   assert.match(help.stdout, /task claim/)
 })

@@ -7,7 +7,7 @@ import type {
 } from '../../../schemas/decisionDraft.schema'
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
 import type { FeatureState } from '../../../schemas/state.schema'
-import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import {
   applyFeatureEdit,
   restoreFeatureSource,
@@ -94,7 +94,7 @@ function assertKnownReferences(props: {
     (id) => !requirementIds.has(id),
   )
   if (unknownRequirements.length > 0) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.validationFailed,
       message: `Unknown requirement ids: ${unknownRequirements.join(', ')}.`,
       details: { unknownRequirementIds: unknownRequirements },
@@ -103,7 +103,7 @@ function assertKnownReferences(props: {
   const taskIds = new Set(props.feature.tasks.map((task) => task.id))
   const unknownTasks = props.input.affectedTaskIds.filter((id) => !taskIds.has(id))
   if (unknownTasks.length > 0) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.validationFailed,
       message: `Unknown task ids: ${unknownTasks.join(', ')}.`,
       details: { unknownTaskIds: unknownTasks },
@@ -114,13 +114,13 @@ function assertKnownReferences(props: {
     (decision) => decision.id === props.input.supersedes,
   )
   if (!target) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.decisionNotFound,
       message: `Decision ${props.input.supersedes} does not exist in feature ${props.feature.id}.`,
     })
   }
   if (target.status === 'superseded') {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidTransition,
       message: `Decision ${target.id} is already superseded by ${target.supersededBy ?? 'another decision'}.`,
     })
@@ -217,14 +217,14 @@ export function rejectDecisionDraft(props: {
     (candidate) => candidate.id === props.draftId,
   )
   if (!draft || draft.status !== 'draft') {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.decisionNotFound,
       message: `No open decision draft ${props.draftId} exists.`,
     })
   }
   const reviewedBy = props.reviewedBy.trim()
   if (!reviewedBy) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'A reviewer name is required.',
     })
@@ -259,13 +259,13 @@ export function withdrawDecisionDraft(props: {
     (candidate) => candidate.id === props.draftId,
   )
   if (!draft || draft.status !== 'draft') {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.decisionNotFound,
       message: `No open decision draft ${props.draftId} exists.`,
     })
   }
   if (draft.author.id !== props.authorId && draft.author.agentId !== props.authorId) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidTransition,
       message: `Draft ${props.draftId} belongs to ${draft.author.id}. Only its author can withdraw it.`,
     })
@@ -304,7 +304,7 @@ export async function acceptDecisionDraft(props: {
 }> {
   const acceptedBy = props.acceptedBy.trim()
   if (!acceptedBy) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'A human acceptor name is required.',
     })
@@ -315,7 +315,7 @@ export async function acceptDecisionDraft(props: {
       (question) => question.status === 'open',
     )
     if (unresolved.length > 0) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.validationFailed,
         message: `Answer or remove all open questions before accepting and approving: ${unresolved
           .map((question) => question.id)
@@ -328,7 +328,7 @@ export async function acceptDecisionDraft(props: {
     (candidate) => candidate.id === props.draftId && candidate.status === 'draft',
   )
   if (!draftExists) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.decisionNotFound,
       message: `No open decision draft ${props.draftId} exists in ${props.featureId}.`,
     })
@@ -348,7 +348,7 @@ export async function acceptDecisionDraft(props: {
         (candidate) => candidate.id === props.draftId && candidate.status === 'draft',
       )
       if (!draft) {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.decisionNotFound,
           message: `No open decision draft ${props.draftId} exists in ${props.featureId}.`,
         })
@@ -373,7 +373,7 @@ export async function acceptDecisionDraft(props: {
           (finding) => finding.severity === 'error' && finding.source !== 'approval',
         )
         if (structural.length > 0) {
-          throw new FeatureManagerError({
+          throw new AgentCenterError({
             code: ERROR_CODES.validationFailed,
             message: `Accepting ${draft.id} would leave ${structural.length} validation error(s): ${structural
               .map((finding) => finding.message)

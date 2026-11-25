@@ -3,7 +3,7 @@ import type { RubricCriterion } from '../../../schemas/evaluation.schema'
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
 import type { FeatureState } from '../../../schemas/state.schema'
 import type { TaskDefinition } from '../../../schemas/task.schema'
-import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { resolvePlanApproval } from '../../approvals/resolvePlanApproval/resolvePlanApproval'
 import { resolveDecisions } from '../../decisions/resolveDecisions/resolveDecisions'
 import { resolveRubrics } from '../../rubrics/resolveRubrics/resolveRubrics'
@@ -86,7 +86,7 @@ export function buildTaskContext(props: {
 }): { context: TaskContextPackage } {
   const task = props.feature.tasks.find((candidate) => candidate.id === props.taskId)
   if (!task) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.taskNotFound,
       message: `Task ${props.taskId} does not exist in feature ${props.feature.id}.`,
       details: { taskId: props.taskId, featureId: props.feature.id },
@@ -99,7 +99,7 @@ export function buildTaskContext(props: {
     sectionApprovals: props.state.sectionApprovals,
   })
   if (!planApproval.approved && !props.allowUnapproved) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.planNotApproved,
       message: `Cannot build an implementation context for ${props.taskId}: plan ${props.planVersion} is not approved.`,
       details: {

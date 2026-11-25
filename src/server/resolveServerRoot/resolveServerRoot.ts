@@ -17,7 +17,7 @@ export async function resolveServerRoot(props: {
     return { root: repository.root }
   } catch (error) {
     // Without a configured root, keep the previous behavior for directories
-    // that are not a Feature Manager repository yet.
+    // that are not a Agent Center repository yet.
     if (props.configured) throw error
     return { root: props.integrationDirectory }
   }

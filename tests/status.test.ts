@@ -71,7 +71,7 @@ test('status human output groups attention and clear features', async () => {
       cwd: fixture.root,
     })
     assert.equal(result.exitCode, 0)
-    assert.match(result.stdout, /Feature Manager status/)
+    assert.match(result.stdout, /Agent Center status/)
     assert.match(result.stdout, /Needs attention/)
     assert.match(result.stdout, /Plan has not been approved by a human\./)
   } finally {

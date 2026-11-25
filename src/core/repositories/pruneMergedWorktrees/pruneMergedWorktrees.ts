@@ -6,7 +6,7 @@ import {
   markFeatureAgentWorktreePruned,
   readFeatureAgents,
 } from '../../agents/featureAgents/featureAgents'
-import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { listFeatures } from '../../features/listFeatures/listFeatures'
 import { loadFeatureBundle } from '../../features/loadFeatureBundle/loadFeatureBundle'
 
@@ -37,7 +37,7 @@ export async function pruneMergedWorktrees(props: {
     ? listing.features.filter((feature) => feature.id === props.featureId)
     : listing.features
   if (props.featureId && summaries.length === 0) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.featureNotFound,
       message: `Feature ${props.featureId} does not exist.`,
       details: { featureId: props.featureId },
@@ -46,8 +46,9 @@ export async function pruneMergedWorktrees(props: {
   const perFeature = await Promise.all(
     summaries.map(async (summary): Promise<BranchPruneEntry[]> => {
       const bundle = await loadFeatureBundle({ root: props.root, featureId: summary.id })
-      const agents = readFeatureAgents({ state: bundle.state }).agents.filter((agent) =>
-        Boolean(agent.worktreeBranch) && (!props.agentId || agent.id === props.agentId),
+      const agents = readFeatureAgents({ state: bundle.state }).agents.filter(
+        (agent) =>
+          Boolean(agent.worktreeBranch) && (!props.agentId || agent.id === props.agentId),
       )
       if (agents.length === 0) return []
       if (summary.merge.status !== 'merged') {

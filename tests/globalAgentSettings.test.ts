@@ -22,11 +22,11 @@ test('desktop settings are shared across project roots and remain separate from 
     assert.equal((await listAgentModelSettings({ root: second })).defaultEffort, 'low')
     await setPlanningEffort({ root: second, effort: 'high' })
     assert.equal((await listAgentModelSettings({ root: first })).planningEffort, 'high')
-    const file = join(directory, 'global', '.feature-manager', 'agent-models.json')
+    const file = join(directory, 'global', '.agent-center', 'agent-models.json')
     assert.equal((await stat(file)).mode & 0o777, 0o600)
     assert.equal(
       JSON.parse(
-        await readFile(join(first, '.feature-manager', 'agent-models.json'), 'utf8'),
+        await readFile(join(first, '.agent-center', 'agent-models.json'), 'utf8'),
       ).defaultEffort,
       'high',
     )

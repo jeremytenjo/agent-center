@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 import { buildTaskContext } from '../../core/context/buildTaskContext/buildTaskContext'
 import { resolveDecisions } from '../../core/decisions/resolveDecisions/resolveDecisions'
-import { FeatureManagerError, ERROR_CODES } from '../../core/errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../core/errors/AgentCenterError'
 import { resolveEvaluationStatus } from '../../core/evaluation/resolveEvaluationStatus/resolveEvaluationStatus'
 import { loadFeatureBundle } from '../../core/features/loadFeatureBundle/loadFeatureBundle'
 import { loadFeatureDetail } from '../../core/features/loadFeatureDetail/loadFeatureDetail'
@@ -275,7 +275,7 @@ export function registerReadTools(props: { server: McpServer; root: string }): v
             (task) => task.task.id === args.taskId,
           )
           if (!readiness) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.taskNotFound,
               message: `Task ${args.taskId} does not exist in feature ${resolved.featureId}.`,
             })
@@ -407,7 +407,7 @@ export function registerReadTools(props: { server: McpServer; root: string }): v
             (candidate) => candidate.rubric.id === args.rubricId,
           )
           if (!rubric) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.evaluationNotFound,
               message: `Rubric ${args.rubricId} does not exist in feature ${bundle.feature.id}.`,
             })
@@ -491,7 +491,7 @@ export function registerReadTools(props: { server: McpServer; root: string }): v
               (candidate) => candidate.runId === args.runId,
             )
           if (!run) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.evaluationNotFound,
               message: `Run ${args.runId} does not exist in feature ${args.featureId}.`,
             })
@@ -562,7 +562,7 @@ export function registerReadTools(props: { server: McpServer; root: string }): v
             (candidate) => candidate.decision.id === args.decisionId,
           )
           if (!decision) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.decisionNotFound,
               message: `Decision ${args.decisionId} does not exist in feature ${args.featureId}.`,
             })

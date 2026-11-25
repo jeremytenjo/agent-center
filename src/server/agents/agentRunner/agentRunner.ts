@@ -129,7 +129,7 @@ const emptyThreadError = (message: string): boolean =>
   message.includes('list_turns is not supported yet')
 
 /**
- * A feature agent's own worktree is only for code. Feature Manager tooling runs
+ * A feature agent's own worktree is only for code. Agent Center tooling runs
  * against the canonical root, so a dirty plan path in the worktree means the
  * agent bypassed the tools (or wrote state locally). Surface it instead of
  * letting the UI and the agent disagree about the plan.
@@ -155,7 +155,7 @@ const planFileChanges = async (props: {
     return stdout
       .split('\n')
       .map((line) => line.slice(3).trim())
-      .filter((path) => path && !path.includes('/.feature-manager/'))
+      .filter((path) => path && !path.includes('/.agent-center/'))
   } catch {
     return []
   }
@@ -239,10 +239,10 @@ const agentSystemInstructions = (props: {
       ? `Feature goal: ${featureGoalText(props.feature)}`
       : '',
     props.agentGoal?.trim() ? `Your assigned goal: ${props.agentGoal.trim()}` : '',
-    'Work only on this feature. Use Feature Manager to inspect its requirements, tasks, and state before feature-specific guidance or implementation. Follow the repository instructions and approval gates.',
+    'Work only on this feature. Use Agent Center to inspect its requirements, tasks, and state before feature-specific guidance or implementation. Follow the repository instructions and approval gates.',
     'Load the feature-agent skill at ' +
       (process.env.AGENT_CENTER_HOME ?? '.') +
-      `/.agents/skills/feature-agent/SKILL.md and follow it. Run Feature Manager with "$FM_CLI" (never edit ${props.featuresPath}/** directly). Start from "$FM_CLI decision dossier <feature>". Propose decisions as drafts; never approve or accept them.`,
+      `/.agents/skills/feature-agent/SKILL.md and follow it. Run Agent Center with "$AC_CLI" (never edit ${props.featuresPath}/** directly). Start from "$AC_CLI decision dossier <feature>". Propose decisions as drafts; never approve or accept them.`,
     'When you create or save an image, show it inline in your reply using markdown image syntax: ![short description](path-or-url).',
     props.handoff ?? '',
   ]
@@ -350,7 +350,7 @@ export function createAgentRunner(props: {
           const parent = join(
             featuresRoot,
             args.featureId,
-            '.feature-manager',
+            '.agent-center',
             'attachments',
           )
           await mkdir(parent, { recursive: true, mode: 0o700 })
@@ -386,7 +386,7 @@ export function createAgentRunner(props: {
         : model.defaultEffort && supported.includes(model.defaultEffort)
           ? model.defaultEffort
           : undefined
-    const directory = await mkdtemp(join(tmpdir(), 'fm-dsh-'))
+    const directory = await mkdtemp(join(tmpdir(), 'ac-dsh-'))
     const file = join(directory, 'model.yml')
     const effortLine = safeEffort
       ? `    reasoningEffort: ${JSON.stringify(safeEffort)}\n`
@@ -403,7 +403,7 @@ export function createAgentRunner(props: {
     ).href
     await writeFile(
       file,
-      `- id: agent-default-model\n  name: "@deepseek-ai/dsh-agent-default-model"\n  config:\n    provider: deepseek-official\n    model: ${JSON.stringify(model.model)}\n${effortLine}- insert:\n    - id: feature-manager-feature-context\n      name: ${JSON.stringify(bridgeUrl)}\n`,
+      `- id: agent-default-model\n  name: "@deepseek-ai/dsh-agent-default-model"\n  config:\n    provider: deepseek-official\n    model: ${JSON.stringify(model.model)}\n${effortLine}- insert:\n    - id: agent-center-feature-context\n      name: ${JSON.stringify(bridgeUrl)}\n`,
       { mode: 0o600 },
     )
     return { directory, file }
@@ -472,8 +472,8 @@ export function createAgentRunner(props: {
       }).catch(() => undefined)
     }
     const patch = await writeDshModelPatch(args.model, args.agent.reasoningEffort)
-    const questionDirectory = await mkdtemp(join(tmpdir(), 'fm-dsh-questions-'))
-    const briefingDirectory = await mkdtemp(join(tmpdir(), 'fm-dsh-briefing-'))
+    const questionDirectory = await mkdtemp(join(tmpdir(), 'ac-dsh-questions-'))
+    const briefingDirectory = await mkdtemp(join(tmpdir(), 'ac-dsh-briefing-'))
     const briefingPath = join(briefingDirectory, 'briefing.md')
     await writeFile(briefingPath, buildFeatureBriefing({ feature, state, planVersion }), {
       mode: 0o600,
@@ -515,25 +515,25 @@ export function createAgentRunner(props: {
         env: {
           ...args.connection.env,
           DSH_HOME: resolveDshHome({ root: props.root }),
-          FM_QUESTION_DIR: questionDirectory,
-          FM_ROOT: props.root,
-          FM_FEATURE_ID: args.featureId,
-          FM_FEATURES_PATH: featuresPath,
-          FM_FEATURE_PATH: featurePath,
-          FM_FEATURE_DIR: featureDirectory,
-          FM_AGENT_ID: args.agent.id,
-          FM_AGENT_SESSION: args.agent.dshSessionId ?? args.agent.id,
-          FM_FEATURE_TITLE: feature.title,
-          FM_FEATURE_GOAL: featureGoalText(feature),
-          FM_AGENT_NAME: args.agent.name,
-          FM_AGENT_GOAL: args.agent.goal ?? '',
-          FM_PLAN_VERSION: planVersion,
-          FM_BRIEFING: briefingPath,
-          FM_CLI: join(
+          AC_QUESTION_DIR: questionDirectory,
+          AC_ROOT: props.root,
+          AC_FEATURE_ID: args.featureId,
+          AC_FEATURES_PATH: featuresPath,
+          AC_FEATURE_PATH: featurePath,
+          AC_FEATURE_DIR: featureDirectory,
+          AC_AGENT_ID: args.agent.id,
+          AC_AGENT_SESSION: args.agent.dshSessionId ?? args.agent.id,
+          AC_FEATURE_TITLE: feature.title,
+          AC_FEATURE_GOAL: featureGoalText(feature),
+          AC_AGENT_NAME: args.agent.name,
+          AC_AGENT_GOAL: args.agent.goal ?? '',
+          AC_PLAN_VERSION: planVersion,
+          AC_BRIEFING: briefingPath,
+          AC_CLI: join(
             process.env.AGENT_CENTER_HOME ??
               join(props.root, 'integrations', 'agent-center'),
             'scripts',
-            'fm',
+            'ac',
           ),
         },
         stdio: 'pipe',
@@ -608,7 +608,7 @@ export function createAgentRunner(props: {
           messages: [
             {
               role: 'error',
-              text: `Plan files were edited without Feature Manager: ${directPlanEdits.join(', ')}. Use "$FM_CLI decision ..." so validation, the revision lock, and approvals stay correct.`,
+              text: `Plan files were edited without Agent Center: ${directPlanEdits.join(', ')}. Use "$AC_CLI decision ..." so validation, the revision lock, and approvals stay correct.`,
             },
           ],
         }).catch(() => undefined)
@@ -744,16 +744,16 @@ export function createAgentRunner(props: {
         stdio: 'pipe',
         env: {
           ...args.connection.env,
-          FM_ROOT: props.root,
-          FM_FEATURE_ID: args.featureId,
-          FM_FEATURES_PATH: featuresPath,
-          FM_FEATURE_PATH: featurePath,
-          FM_FEATURE_DIR: featureDirectory,
-          FM_CLI: join(
+          AC_ROOT: props.root,
+          AC_FEATURE_ID: args.featureId,
+          AC_FEATURES_PATH: featuresPath,
+          AC_FEATURE_PATH: featurePath,
+          AC_FEATURE_DIR: featureDirectory,
+          AC_CLI: join(
             process.env.AGENT_CENTER_HOME ??
               join(props.root, 'integrations', 'agent-center'),
             'scripts',
-            'fm',
+            'ac',
           ),
         },
       },
@@ -961,7 +961,7 @@ export function createAgentRunner(props: {
       await client.call('initialize', {
         clientInfo: {
           name: 'feature_manager',
-          title: 'Feature Manager',
+          title: 'Agent Center',
           version: '1.0.0',
         },
         capabilities: {},
@@ -1064,7 +1064,7 @@ export function createAgentRunner(props: {
       ownerAlive(args.run)
     )
       throw new Error(
-        'This run is active in another Feature Manager server. Open its Agent Center to chat.',
+        'This run is active in another Agent Center server. Open its Agent Center to chat.',
       )
     let recovery = recovering.get(clientKey)
     if (!recovery) {
@@ -1308,7 +1308,7 @@ export function createAgentRunner(props: {
           patch: {
             status: 'interrupted',
             finishedAt: new Date().toISOString(),
-            error: 'Feature Manager restarted while this run was active.',
+            error: 'Agent Center restarted while this run was active.',
           },
         })
       ).run
@@ -1562,7 +1562,7 @@ export function createAgentRunner(props: {
             patch: {
               status: 'interrupted',
               finishedAt: new Date().toISOString(),
-              error: 'Feature Manager restarted while this run was active.',
+              error: 'Agent Center restarted while this run was active.',
             },
           })
         ).run

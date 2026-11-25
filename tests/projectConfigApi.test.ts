@@ -112,7 +112,7 @@ test('installs the authoring contract when the config imports it', async () => {
   try {
     await writeFile(
       join(root, 'agent-center.config.ts'),
-      `import { defineAgentCenterConfig } from '@feature-manager/schemas/define'\n\nexport default defineAgentCenterConfig({ preview: { npmScript: 'dev' } })\n`,
+      `import { defineAgentCenterConfig } from '@agent-center/schemas/define'\n\nexport default defineAgentCenterConfig({ preview: { npmScript: 'dev' } })\n`,
     )
     await withServer({
       root,
@@ -127,11 +127,11 @@ test('installs the authoring contract when the config imports it', async () => {
         assert.deepEqual(body.diagnostics, [])
         const manifest = JSON.parse(
           await readFile(
-            join(root, 'node_modules', '@feature-manager', 'schemas', 'package.json'),
+            join(root, 'node_modules', '@agent-center', 'schemas', 'package.json'),
             'utf8',
           ),
         ) as { name: string }
-        assert.equal(manifest.name, '@feature-manager/schemas')
+        assert.equal(manifest.name, '@agent-center/schemas')
       },
     })
   } finally {

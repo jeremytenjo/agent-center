@@ -5,14 +5,14 @@ import { join } from 'node:path'
 import { z } from 'zod'
 
 import { featureIdSchema } from '../../../schemas/ids'
-import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { discoverFeatures } from '../../features/discoverFeatures/discoverFeatures'
 import { loadFeatureBundle } from '../../features/loadFeatureBundle/loadFeatureBundle'
 import { readFeatureAgents } from '../featureAgents/featureAgents'
 
 /**
  * Notifications are repository-local execution state. They live next to the
- * other machine-local Agent Center files (`.feature-manager/`) so they survive
+ * other machine-local Agent Center files (`.agent-center/`) so they survive
  * a dev server restart without being committed or duplicated into a feature
  * plan.
  */
@@ -83,7 +83,7 @@ export type NotificationListView = {
 }
 
 const localDirectory = (props: { root: string }): string =>
-  join(props.root, '.feature-manager')
+  join(props.root, '.agent-center')
 const storeFile = (props: { root: string }): string =>
   join(localDirectory(props), 'notifications.json')
 
@@ -118,7 +118,7 @@ async function acquireLock(props: { lockFile: string }): Promise<() => Promise<v
       await delay(lockRetryMs)
     }
   }
-  throw new FeatureManagerError({
+  throw new AgentCenterError({
     code: ERROR_CODES.conflict,
     message: 'Timed out waiting for the notification state lock.',
     details: { lockFile: props.lockFile },
@@ -157,15 +157,15 @@ export async function readNotificationStore(props: {
   try {
     parsed = JSON.parse(raw)
   } catch (error) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.internal,
-      message: `Notifications at ${file} are not valid JSON. Fix or remove .feature-manager/notifications.json before retrying.`,
+      message: `Notifications at ${file} are not valid JSON. Fix or remove .agent-center/notifications.json before retrying.`,
       details: { file, cause: (error as Error).message },
     })
   }
   const result = notificationStoreSchema.safeParse(parsed)
   if (!result.success) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.internal,
       message: `Notifications at ${file} are invalid: ${result.error.issues
         .slice(0, 8)
@@ -351,7 +351,7 @@ export async function syncAgentActivityNotifications(props: {
   root: string
 }): Promise<{ created: AgentNotification[] }> {
   const discovered = await discoverFeatures({ root: props.root })
-  const boundFeatureId = process.env.FM_FEATURE_ID?.trim()
+  const boundFeatureId = process.env.AC_FEATURE_ID?.trim()
   const features = boundFeatureId
     ? discovered.features.filter((feature) => feature.id === boundFeatureId)
     : discovered.features

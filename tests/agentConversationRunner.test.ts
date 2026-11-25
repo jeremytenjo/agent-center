@@ -40,7 +40,7 @@ const fs = require('node:fs')
 const args = process.argv.slice(2)
 const patchIndex = args.indexOf('--patch')
 const patch = patchIndex >= 0 ? fs.readFileSync(args[patchIndex + 1], 'utf8') : ''
-const prompt = process.env.FM_AGENT_PROMPT_FILE ? fs.readFileSync(process.env.FM_AGENT_PROMPT_FILE, 'utf8') : ''
+const prompt = process.env.AC_AGENT_PROMPT_FILE ? fs.readFileSync(process.env.AC_AGENT_PROMPT_FILE, 'utf8') : ''
 const recordPath = process.env.FAKE_DSH_RECORD
 let input = ''
 process.stdin.setEncoding('utf8')
@@ -52,10 +52,10 @@ process.stdin.on('end', () => {
       args,
       stdin: input,
       env: {
-        FM_ROOT: process.env.FM_ROOT ?? null,
-        FM_FEATURE_ID: process.env.FM_FEATURE_ID ?? null,
-        FM_CONVERSATION_ID: process.env.FM_CONVERSATION_ID ?? null,
-        FM_AGENT_TYPE_NAME: process.env.FM_AGENT_TYPE_NAME ?? null,
+        AC_ROOT: process.env.AC_ROOT ?? null,
+        AC_FEATURE_ID: process.env.AC_FEATURE_ID ?? null,
+        AC_CONVERSATION_ID: process.env.AC_CONVERSATION_ID ?? null,
+        AC_AGENT_TYPE_NAME: process.env.AC_AGENT_TYPE_NAME ?? null,
         prompt,
         patch,
       },
@@ -101,9 +101,9 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
   if (message.method === 'account/read') return reply({ account: { type: 'test' }, requiresOpenaiAuth: true })
   if (message.method === 'thread/start') {
     record('thread-start', { cwd: process.cwd(), params: message.params, env: {
-      FM_ROOT: process.env.FM_ROOT ?? null,
-      FM_FEATURE_ID: process.env.FM_FEATURE_ID ?? null,
-      FM_CONVERSATION_ID: process.env.FM_CONVERSATION_ID ?? null,
+      AC_ROOT: process.env.AC_ROOT ?? null,
+      AC_FEATURE_ID: process.env.AC_FEATURE_ID ?? null,
+      AC_CONVERSATION_ID: process.env.AC_CONVERSATION_ID ?? null,
     } })
     return reply({ thread: { id: 'thread-fake' } })
   }
@@ -216,10 +216,10 @@ test('runs a DeepSeek conversation at the repo root with the snapshot prompt, mo
     const record = await readJson(recordPath)
     assert.equal(record.cwd, await realpath(fixture.root))
     assert.equal(record.stdin, 'Write the notes.\n')
-    assert.equal(record.env.FM_ROOT, fixture.root)
-    assert.equal(record.env.FM_FEATURE_ID, null)
-    assert.equal(record.env.FM_CONVERSATION_ID, conversation.id)
-    assert.equal(record.env.FM_AGENT_TYPE_NAME, 'Release notes')
+    assert.equal(record.env.AC_ROOT, fixture.root)
+    assert.equal(record.env.AC_FEATURE_ID, null)
+    assert.equal(record.env.AC_CONVERSATION_ID, conversation.id)
+    assert.equal(record.env.AC_AGENT_TYPE_NAME, 'Release notes')
     assert.match(record.env.prompt, /general-purpose repository agent/)
     assert.match(record.env.prompt, /You write concise release notes\./)
     assert.match(record.env.patch, /model: "deepseek-flash"/)
@@ -458,8 +458,8 @@ test('starts a Codex thread with the composed prompt, model, effort, and repo-ro
     assert.equal(start.params.approvalPolicy, 'never')
     assert.match(start.params.developerInstructions, /general-purpose repository agent/)
     assert.match(start.params.developerInstructions, /You write concise release notes\./)
-    assert.equal(start.env.FM_FEATURE_ID, null)
-    assert.equal(start.env.FM_CONVERSATION_ID, conversation.id)
+    assert.equal(start.env.AC_FEATURE_ID, null)
+    assert.equal(start.env.AC_CONVERSATION_ID, conversation.id)
 
     const turn = await readJson(join(recordDir, 'turn-start.json'))
     assert.equal(turn.params.model, 'gpt-6.1-terra')
@@ -602,9 +602,9 @@ test('the DSH agent-context plugin injects the conversation prompt', async () =>
   const fixture = await createTempRoot()
   const promptFile = join(fixture.root, 'prompt.md')
   await writeFile(promptFile, 'You write concise release notes.', 'utf8')
-  process.env.FM_AGENT_PROMPT_FILE = promptFile
-  process.env.FM_AGENT_TYPE_NAME = 'Release notes'
-  process.env.FM_CONVERSATION_ID = 'conversation-1'
+  process.env.AC_AGENT_PROMPT_FILE = promptFile
+  process.env.AC_AGENT_TYPE_NAME = 'Release notes'
+  process.env.AC_CONVERSATION_ID = 'conversation-1'
   try {
     const pluginUrl = new URL('../dsh-plugins/agent-context/index.js', import.meta.url)
       .href
@@ -630,9 +630,9 @@ test('the DSH agent-context plugin injects the conversation prompt', async () =>
     assert.match(sections[0].text, /conversation-1/)
     assert.match(sections[0].text, /You write concise release notes\./)
   } finally {
-    delete process.env.FM_AGENT_PROMPT_FILE
-    delete process.env.FM_AGENT_TYPE_NAME
-    delete process.env.FM_CONVERSATION_ID
+    delete process.env.AC_AGENT_PROMPT_FILE
+    delete process.env.AC_AGENT_TYPE_NAME
+    delete process.env.AC_CONVERSATION_ID
     await fixture.cleanup()
   }
 })
@@ -681,7 +681,7 @@ for (const provider of ['dsh', 'codex'] as const) {
       assert.ok(attachment)
       const path = join(
         fixture.root,
-        '.feature-manager',
+        '.agent-center',
         'conversation-attachments',
         conversation.id,
         attachment.id,
@@ -867,7 +867,7 @@ test('a conversation saved before the worktree setting keeps its isolated worktr
     })
     const file = join(
       fixture.root,
-      '.feature-manager',
+      '.agent-center',
       'conversations',
       `${conversation.id}.json`,
     )
@@ -888,13 +888,7 @@ test('a conversation saved before the worktree setting keeps its isolated worktr
     const started = await readJson(join(recordDir, 'thread-start.json'))
     assert.equal(
       started.params.cwd,
-      join(
-        fixture.root,
-        '.feature-manager',
-        'worktrees',
-        'conversations',
-        conversation.id,
-      ),
+      join(fixture.root, '.agent-center', 'worktrees', 'conversations', conversation.id),
     )
   } finally {
     runner.close()
@@ -957,7 +951,7 @@ test('resumes an existing Codex conversation in its new isolated Git worktree', 
     const resumed = await readJson(join(recordDir, 'thread-resume.json'))
     const worktree = join(
       fixture.root,
-      '.feature-manager',
+      '.agent-center',
       'worktrees',
       'conversations',
       conversation.id,
@@ -1025,7 +1019,7 @@ test('resumes an existing DeepSeek session from its new Git worktree', async () 
     const record = await readJson(recordPath)
     const worktree = join(
       fixture.root,
-      '.feature-manager',
+      '.agent-center',
       'worktrees',
       'conversations',
       conversation.id,

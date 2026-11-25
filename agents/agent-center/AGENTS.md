@@ -1,7 +1,7 @@
-# Feature Manager agent profile
+# Agent Center agent profile
 
-This document is the instruction profile for the built-in Feature Manager agent
-type. Only a Feature Manager run receives it. A general agent conversation must
+This document is the instruction profile for the built-in Agent Center agent
+type. Only an Agent Center run receives it. A general agent conversation must
 not follow anything in this file.
 
 ## Workflows
@@ -16,5 +16,5 @@ not follow anything in this file.
 
 ## Runtime
 
-`$FM_CLI` is the only way to change Feature Manager state. Never edit
+`$AC_CLI` is the only way to change Agent Center state. Never edit
 `features/**` by hand, never approve, and never accept a draft.

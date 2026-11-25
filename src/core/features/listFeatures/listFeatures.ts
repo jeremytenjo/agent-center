@@ -17,7 +17,7 @@ export async function listFeatures(props: {
   diagnostics: { code: string; message: string; file: string }[]
 }> {
   const discovery = await discoverFeatures({ root: props.root })
-  const bound = process.env.FM_FEATURE_ID?.trim()
+  const bound = process.env.AC_FEATURE_ID?.trim()
   const features = bound
     ? discovery.features.filter((feature) => feature.id === bound)
     : discovery.features
@@ -47,7 +47,7 @@ export async function listFeatures(props: {
           featureId: feature.id,
           diagnostics: [
             {
-              code: 'FM105',
+              code: 'AC105',
               message: error instanceof Error ? error.message : String(error),
               file: `${discovery.featuresRoot}/${feature.id}`,
             },

@@ -7,7 +7,7 @@ import type {
 } from '../../../schemas/state.schema'
 import { hashContent } from '../../version/computePlanVersion/computePlanVersion'
 import { computePlanSections } from '../../version/computePlanSections/computePlanSections'
-import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { validatePlan } from '../../validation/validatePlan/validatePlan'
 
 export type ApprovalChecklist = {
@@ -17,7 +17,7 @@ export type ApprovalChecklist = {
   worthBuilding: boolean
 }
 
-const APPROVAL_FINDING_CODES = new Set(['FM214', 'FM224', 'FM225', 'FM226'])
+const APPROVAL_FINDING_CODES = new Set(['AC214', 'AC224', 'AC225', 'AC226'])
 
 export function approvePlan(props: {
   feature: FeatureDefinition
@@ -34,7 +34,7 @@ export function approvePlan(props: {
 }): { state: FeatureState; approval: PlanApproval; rubricApprovals: RubricApproval[] } {
   const approvedBy = props.approvedBy.trim()
   if (!approvedBy) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'A human approver name is required.',
     })
@@ -46,7 +46,7 @@ export function approvePlan(props: {
     !checklist.outcomeClear ||
     !checklist.worthBuilding
   ) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message:
         'Every approval confirmation must be checked: problem understood, users identified, outcome clear, and worth building.',
@@ -69,7 +69,7 @@ export function approvePlan(props: {
       !APPROVAL_FINDING_CODES.has(finding.code),
   )
   if (structuralErrors.length > 0) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.validationFailed,
       message: `Cannot approve plan ${props.planVersion}: ${structuralErrors.length} blocking validation error(s) remain.`,
       details: { findings: structuralErrors },
@@ -81,7 +81,7 @@ export function approvePlan(props: {
     (id) => !acknowledged.has(id),
   )
   if (unacknowledged.length > 0) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.validationFailed,
       message: `Critical unvalidated assumptions must be acknowledged before approval: ${unacknowledged.join(', ')}.`,
       details: {
@@ -92,13 +92,13 @@ export function approvePlan(props: {
   }
 
   if (props.feature.rubrics.length === 0) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.validationFailed,
       message: 'Cannot approve a plan without a quality rubric.',
     })
   }
   if (props.feature.rubrics.some((rubric) => rubric.criteria.length === 0)) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.validationFailed,
       message: 'Cannot approve a plan with an empty rubric. Define criteria first.',
     })
@@ -162,7 +162,7 @@ export function approveRubric(props: {
     (candidate) => candidate.id === props.rubricId,
   )
   if (!rubric) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.evaluationNotFound,
       message: `Rubric ${props.rubricId} does not exist in feature ${props.feature.id}.`,
       details: { rubricId: props.rubricId },
@@ -170,7 +170,7 @@ export function approveRubric(props: {
   }
   const approvedBy = props.approvedBy.trim()
   if (!approvedBy) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'A human approver name is required.',
     })

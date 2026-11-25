@@ -20,7 +20,7 @@ export function apiUrl(path: string): string {
 
 /** Project endpoints scope to the workspace the client selected. */
 function workspaceHeaders(): Record<string, string> {
-  return { 'X-Fm-Workspace': getActiveWorkspaceId() }
+  return { 'X-Ac-Workspace': getActiveWorkspaceId() }
 }
 
 async function readError(response: Response): Promise<string> {

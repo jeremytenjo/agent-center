@@ -46,4 +46,4 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
 `,
 )
 chmodSync(fakeCodex, 0o755)
-process.env.FM_CODEX_COMMAND ??= fakeCodex
+process.env.AC_CODEX_COMMAND ??= fakeCodex

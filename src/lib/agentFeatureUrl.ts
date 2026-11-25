@@ -46,7 +46,7 @@ export function readAgentConversationParam(): string | null {
   return value?.trim() || null
 }
 
-const storedConversationKey = 'fm:agent-selected-conversation'
+const storedConversationKey = 'ac:agent-selected-conversation'
 
 export function readStoredAgentConversation(): string | null {
   if (isEmbedded() || typeof window === 'undefined') return null

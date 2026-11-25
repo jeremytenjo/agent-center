@@ -47,7 +47,7 @@ test('updates preview and features while preserving advanced preview fields', as
   try {
     await writeFile(
       join(root, 'agent-center.config.ts'),
-      `import { defineAgentCenterConfig } from '@feature-manager/schemas/define'
+      `import { defineAgentCenterConfig } from '@agent-center/schemas/define'
 export default defineAgentCenterConfig({
   preview: { script: 'web', envFile: '.env.local', env: { APP_MODE: 'development' } },
   features: { path: 'features' },
@@ -139,7 +139,7 @@ test('loads declarative config data and rejects executable expressions', async (
     const path = join(root, 'agent-center.config.ts')
     await writeFile(
       path,
-      `import { defineAgentCenterConfig } from '@feature-manager/schemas/define'
+      `import { defineAgentCenterConfig } from '@agent-center/schemas/define'
 const featuresPath = 'docs/features'
 export default defineAgentCenterConfig({
   preview: { script: 'web', envFile: '.env.local', env: { APP_MODE: 'development' } },
@@ -155,7 +155,7 @@ export default defineAgentCenterConfig({
     await writeFile(path, `export default { preview: { script: process.env.SCRIPT } }\n`)
     const invalid = await readProjectConfig({ root, refresh: true })
     assert.equal(invalid.source, 'config')
-    assert.ok(invalid.diagnostics.some((diagnostic) => diagnostic.code === 'FM100'))
+    assert.ok(invalid.diagnostics.some((diagnostic) => diagnostic.code === 'AC100'))
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -167,10 +167,10 @@ test('rejects invalid schemas and missing default exports', async () => {
     const path = join(root, 'agent-center.config.ts')
     await writeFile(path, `export default { preview: { command: 'npm' } }\n`)
     const command = await readProjectConfig({ root, refresh: true })
-    assert.ok(command.diagnostics.some((diagnostic) => diagnostic.code === 'FM105'))
+    assert.ok(command.diagnostics.some((diagnostic) => diagnostic.code === 'AC105'))
     await writeFile(path, `export const value = 1\n`)
     const missing = await readProjectConfig({ root, refresh: true })
-    assert.ok(missing.diagnostics.some((diagnostic) => diagnostic.code === 'FM103'))
+    assert.ok(missing.diagnostics.some((diagnostic) => diagnostic.code === 'AC103'))
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -181,9 +181,9 @@ test('ignores legacy JSON config files and warns about them', async () => {
   try {
     await writeFile(join(root, '.agent-center.json'), '{"preview":{"script":"dev"}}')
     await writeFile(join(root, '.agent-center.local.json'), '{"preview":{}}')
-    await mkdir(join(root, '.feature-manager'), { recursive: true })
+    await mkdir(join(root, '.agent-center'), { recursive: true })
     await writeFile(
-      join(root, '.feature-manager', 'workspace-settings.json'),
+      join(root, '.agent-center', 'workspace-settings.json'),
       '{"agentWorktrees":true}',
     )
     const result = await readProjectConfig({ root, refresh: true })

@@ -1,5 +1,5 @@
 /** Ask the open chat to put the caret in its composer. */
-export const composerFocusEvent = 'fm:focus-composer'
+export const composerFocusEvent = 'ac:focus-composer'
 
 /**
  * Ask again on the next tick so the request lands after the chat mounts or the

@@ -3,7 +3,7 @@ import { stat } from 'node:fs/promises'
 
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
 import type { FeatureState, TaskState, TaskStatus } from '../../../schemas/state.schema'
-import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { resolvePlanApproval } from '../../approvals/resolvePlanApproval/resolvePlanApproval'
 import { resolveRepositoryPath } from '../../repositories/repositoryScanner/scanRepository/scanRepository'
 import { mutateFeatureState } from '../../repositories/stateRepository/stateRepository'
@@ -56,7 +56,7 @@ function requireTask(props: {
 }): FeatureDefinition['tasks'][number] {
   const task = props.feature.tasks.find((candidate) => candidate.id === props.taskId)
   if (!task) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.taskNotFound,
       message: `Task ${props.taskId} does not exist in feature ${props.feature.id}.`,
       details: { taskId: props.taskId, featureId: props.feature.id },
@@ -76,7 +76,7 @@ function requireCurrentPlan(props: {
     sectionApprovals: props.state.sectionApprovals,
   })
   if (!approval.approved) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: approval.stale ? ERROR_CODES.planStale : ERROR_CODES.planNotApproved,
       message: `Plan ${props.planVersion} is not approved for feature ${props.feature.id}.`,
       details: {
@@ -98,7 +98,7 @@ async function assertTaskFilesAvailable(props: {
     const resolved = await resolveRepositoryPath({ root: props.root, path: file.path })
     const info = await stat(resolved.absolutePath).catch(() => null)
     if (!info?.isFile()) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.taskNotReady,
         message: `Task ${props.taskId} cannot be claimed: ${file.operation} file ${file.path} does not exist.`,
         details: { taskId: props.taskId, path: file.path, operation: file.operation },
@@ -119,7 +119,7 @@ function assertClaimOwner(props: {
     props.taskState.claimedBy !== props.agent ||
     props.taskState.claimSession !== props.session
   ) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.conflict,
       message: `Task ${props.taskId} is claimed by ${props.taskState.claimedBy ?? 'nobody'} (${props.taskState.claimSession ?? 'no session'}), not ${props.agent} (${props.session}).`,
       details: {
@@ -160,7 +160,7 @@ export async function claimTask(props: {
   const session = props.session?.trim() || `session-${randomUUID()}`
   const agent = props.agent.trim()
   if (!agent) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'A claiming agent name is required.',
     })
@@ -183,7 +183,7 @@ export async function claimTask(props: {
         current.claimedBy &&
         ['in_progress', 'implemented', 'in_review'].includes(current.status)
       ) {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.taskClaimed,
           message: `Task ${task.id} is already claimed by ${current.claimedBy}.`,
           details: {
@@ -196,7 +196,7 @@ export async function claimTask(props: {
         })
       }
       if (current.status === 'verified') {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.invalidTransition,
           message: `Task ${task.id} is already verified.`,
         })
@@ -212,7 +212,7 @@ export async function claimTask(props: {
         (candidate) => candidate.task.id === task.id,
       )
       if (!taskReadiness?.ready) {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.taskNotReady,
           message: `Task ${task.id} is not ready to claim.`,
           details: { taskId: task.id, blockers: taskReadiness?.blockers ?? [] },
@@ -302,13 +302,13 @@ export async function completeTask(props: {
         session: props.session,
       })
       if (current.status !== 'in_progress') {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.invalidTransition,
           message: `Task ${task.id} is ${current.status}; only an in_progress task can be completed by its implementer.`,
         })
       }
       if (current.planVersion && current.planVersion !== props.planVersion) {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.planStale,
           message: `Task ${task.id} was claimed under plan ${current.planVersion}; the current plan is ${props.planVersion}.`,
         })
@@ -326,7 +326,7 @@ export async function completeTask(props: {
         : undefined
       lastScope = scope
       if (scope?.outOfScopeFiles.length) {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.taskScopeViolation,
           message: `Task ${task.id} changed files outside its declared scope: ${scope.outOfScopeFiles.join(', ')}.`,
           details: {
@@ -397,7 +397,7 @@ export async function releaseTask(props: {
         force: props.force,
       })
       if (current.status === 'verified' || current.status === 'todo') {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.invalidTransition,
           message: `Task ${task.id} is ${current.status}; there is no active claim to release.`,
         })
@@ -442,7 +442,7 @@ export async function blockTask(props: {
 }): Promise<{ state: FeatureState; taskState: TaskState }> {
   const task = requireTask({ feature: props.feature, taskId: props.taskId })
   if (!props.reason.trim()) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'A blocker reason is required.',
     })
@@ -456,7 +456,7 @@ export async function blockTask(props: {
       assertFeatureWritable({ state, featureId: props.feature.id })
       const current = getTaskState({ feature: props.feature, state, taskId: task.id })
       if (current.status === 'verified') {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.invalidTransition,
           message: `Verified task ${task.id} cannot be blocked.`,
         })
@@ -506,7 +506,7 @@ export async function unblockTask(props: {
       assertFeatureWritable({ state, featureId: props.feature.id })
       const current = getTaskState({ feature: props.feature, state, taskId: task.id })
       if (current.status !== 'blocked') {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.invalidTransition,
           message: `Task ${task.id} is ${current.status}, not blocked.`,
         })
@@ -558,7 +558,7 @@ export async function startReview(props: {
       assertFeatureWritable({ state, featureId: props.feature.id })
       const current = getTaskState({ feature: props.feature, state, taskId: task.id })
       if (current.status !== 'implemented') {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.invalidTransition,
           message: `Task ${task.id} is ${current.status}; only implemented tasks can enter review.`,
         })
@@ -602,7 +602,7 @@ export async function reworkTask(props: {
 }): Promise<{ state: FeatureState; taskState: TaskState }> {
   const task = requireTask({ feature: props.feature, taskId: props.taskId })
   if (!props.reason.trim()) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'A changes-required reason is required.',
     })
@@ -616,7 +616,7 @@ export async function reworkTask(props: {
       assertFeatureWritable({ state, featureId: props.feature.id })
       const current = getTaskState({ feature: props.feature, state, taskId: task.id })
       if (current.status !== 'in_review') {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.invalidTransition,
           message: `Task ${task.id} is ${current.status}; only an in_review task can be sent back for changes.`,
         })
@@ -660,7 +660,7 @@ export async function reopenTask(props: {
 }): Promise<{ state: FeatureState; taskState: TaskState }> {
   const task = requireTask({ feature: props.feature, taskId: props.taskId })
   if (!props.reason.trim()) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'A reopen reason is required.',
     })
@@ -677,7 +677,7 @@ export async function reopenTask(props: {
       assertFeatureWritable({ state, featureId: props.feature.id })
       const current = getTaskState({ feature: props.feature, state, taskId: task.id })
       if (!['implemented', 'in_review', 'verified'].includes(current.status)) {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.invalidTransition,
           message: `Task ${task.id} is ${current.status}; only completed or verified work can be reopened.`,
         })
@@ -745,7 +745,7 @@ export async function verifyTask(props: {
       assertFeatureWritable({ state, featureId: props.feature.id })
       const current = getTaskState({ feature: props.feature, state, taskId: task.id })
       if (current.status !== 'in_review') {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.invalidTransition,
           message: `Task ${task.id} is ${current.status}; only an in_review task can be verified.`,
         })
@@ -755,7 +755,7 @@ export async function verifyTask(props: {
           ?.actor ?? current.claimedBy
       const selfReview = Boolean(implementer && implementer === props.reviewer)
       if (!props.allowSelfReview && selfReview) {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.conflict,
           message: `Task ${task.id} cannot be verified by its implementer (${props.reviewer}). Pass --allow-self-review only when a human has explicitly accepted self-verification.`,
           details: { taskId: task.id, claimedBy: current.claimedBy, implementer },
@@ -774,7 +774,7 @@ export async function verifyTask(props: {
         : undefined
       lastScope = scope
       if (scope?.outOfScopeFiles.length) {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.taskScopeViolation,
           message: `Task ${task.id} cannot be verified: changed files outside its declared scope: ${scope.outOfScopeFiles.join(', ')}.`,
           details: {
@@ -806,7 +806,7 @@ export async function verifyTask(props: {
             ? requirementScoped
             : props.feature.evaluations
       if (applicable.length === 0) {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.missingEvidence,
           message: `Task ${task.id} has no applicable evaluation definitions; verification requires recorded evidence.`,
           details: { taskId: task.id },
@@ -815,7 +815,7 @@ export async function verifyTask(props: {
       const { risk } = deriveTaskRisk({ task })
       if (risk.level === 'high') {
         if (applicable.length < risk.minimumEvaluations) {
-          throw new FeatureManagerError({
+          throw new AgentCenterError({
             code: ERROR_CODES.verificationProfile,
             message: `High-risk task ${task.id} requires at least ${risk.minimumEvaluations} applicable evaluations; found ${applicable.length}.`,
             details: {
@@ -830,7 +830,7 @@ export async function verifyTask(props: {
           !selfReviewAccepted &&
           (!current.implementationModel || !props.reviewerModel)
         ) {
-          throw new FeatureManagerError({
+          throw new AgentCenterError({
             code: ERROR_CODES.verificationProfile,
             message: `High-risk task ${task.id} requires implementation and reviewer model metadata for model inversion.`,
             details: {
@@ -848,7 +848,7 @@ export async function verifyTask(props: {
           current.implementationModel.trim().toLowerCase() ===
             props.reviewerModel.trim().toLowerCase()
         ) {
-          throw new FeatureManagerError({
+          throw new AgentCenterError({
             code: ERROR_CODES.verificationProfile,
             message: `High-risk task ${task.id} must be reviewed with a different model than it was implemented with (${props.reviewerModel}).`,
             details: {
@@ -877,7 +877,7 @@ export async function verifyTask(props: {
             item.latest.rubricVersions.some((version) => !version.approved),
         )
       if (missingRuns.length > 0) {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.missingEvidence,
           message: `Task ${task.id} cannot be verified: ${missingRuns
             .map((item) => `${item.evaluation.id} (${item.latest?.result ?? 'not run'})`)
@@ -898,7 +898,7 @@ export async function verifyTask(props: {
           worktree: scopeRoot,
         })
         if (integration.blocked) {
-          throw new FeatureManagerError({
+          throw new AgentCenterError({
             code: ERROR_CODES.conflict,
             message: `Task ${task.id} cannot be verified: ${integration.reason}`,
             details: {
@@ -919,7 +919,7 @@ export async function verifyTask(props: {
           }).revision
         : undefined
       if (revisionRoot && !verifiedRevision) {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.missingEvidence,
           message: `Task ${task.id} cannot be verified: ${scopeRoot} has no committed change to the task's files since its baseline, so no mergeable revision can be recorded. Commit the work and retry.`,
           details: {

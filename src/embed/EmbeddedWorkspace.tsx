@@ -55,8 +55,8 @@ export function EmbeddedWorkspace(props: { appContainer: HTMLElement }) {
       setTarget(next)
       addPreview(next)
     }
-    window.addEventListener('fm:open-preview', open)
-    return () => window.removeEventListener('fm:open-preview', open)
+    window.addEventListener('agent-center:open-preview', open)
+    return () => window.removeEventListener('agent-center:open-preview', open)
   }, [])
   const onReady = (event: DockviewReadyEvent): void => {
     api.current = event.api

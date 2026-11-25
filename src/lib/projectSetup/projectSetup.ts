@@ -63,7 +63,7 @@ export function projectSetupMessages(props: { issues: ProjectSetupIssue[] }): {
         '',
         'I’ll use `preview.npmScript` for an npm script that serves the port in `PORT`, or `preview.command` + `preview.args` with `{port}` when the script uses a fixed port. I’ll set `workspaces.agentWorktrees` only when you choose separate worktrees.',
         '',
-        "I’ll write the file with Agent Center’s helper so it gets types and editor support: `import { defineAgentCenterConfig } from '@feature-manager/schemas/define'`, then `export default defineAgentCenterConfig({ ... })`.",
+        "I’ll write the file with Agent Center’s helper so it gets types and editor support: `import { defineAgentCenterConfig } from '@agent-center/schemas/define'`, then `export default defineAgentCenterConfig({ ... })`.",
         '',
         'Reply with your answers. I’ll create the config at that location, verify that Agent Center loads it, and tell you what I wrote.',
       ].join('\n'),

@@ -9,7 +9,7 @@ import type { FeatureDefinition } from '../../../schemas/feature.schema'
 import { archiveFeature } from '../../features/archiveFeature/archiveFeature'
 import type { FeatureState } from '../../../schemas/state.schema'
 import { featureIdSchema } from '../../../schemas/ids'
-import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { discoverFeatures } from '../../features/discoverFeatures/discoverFeatures'
 import { loadFeatureBundle } from '../../features/loadFeatureBundle/loadFeatureBundle'
 import { inspectMergeGate } from '../../features/mergeGate/mergeGate'
@@ -110,7 +110,7 @@ const reviewStoreName = 'merge-reviews'
 const reviewLockName = 'merge-reviews'
 
 const localDirectory = (props: { root: string }): string =>
-  join(props.root, '.feature-manager')
+  join(props.root, '.agent-center')
 const reviewStoreFile = (props: { root: string }): string =>
   join(localDirectory(props), 'merge-reviews.json')
 
@@ -206,15 +206,15 @@ export async function readMergeReviewStore(props: {
   try {
     parsed = JSON.parse(raw)
   } catch (error) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.internal,
-      message: `Merge reviews at ${file} are not valid JSON. Fix or remove .feature-manager/merge-reviews.json before retrying.`,
+      message: `Merge reviews at ${file} are not valid JSON. Fix or remove .agent-center/merge-reviews.json before retrying.`,
       details: { file, cause: (error as Error).message },
     })
   }
   const result = mergeReviewStoreSchema.safeParse(parsed)
   if (!result.success) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.internal,
       message: `Merge reviews at ${file} are invalid: ${result.error.issues
         .slice(0, 8)
@@ -355,7 +355,7 @@ const ensureReviewAgent = async (props: {
     created.agents.find((candidate) => candidate.goal?.includes(props.marker)) ??
     created.agents.at(-1)
   if (!agent)
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.internal,
       message: 'The merge review agent could not be created.',
     })
@@ -421,7 +421,7 @@ export async function syncMergeReviews(props: {
   root: string
 }): Promise<MergeReviewSyncResult> {
   const discovered = await discoverFeatures({ root: props.root })
-  const boundFeatureId = process.env.FM_FEATURE_ID?.trim()
+  const boundFeatureId = process.env.AC_FEATURE_ID?.trim()
   const features = boundFeatureId
     ? discovered.features.filter((feature) => feature.id === boundFeatureId)
     : discovered.features
@@ -666,7 +666,7 @@ const findReview = (props: {
       candidate.id === props.reviewId && candidate.featureId === props.featureId,
   )
   if (!review) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.selectionNotFound,
       message: 'This merge review no longer exists.',
       details: { featureId: props.featureId, reviewId: props.reviewId },
@@ -757,7 +757,7 @@ export async function approveMergeReview(props: {
 }): Promise<MergeReviewActionResult> {
   const approvedBy = props.approvedBy.trim()
   if (!approvedBy)
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'Identify who is approving the merge.',
     })
@@ -896,7 +896,7 @@ export async function mergeApprovedReview(props: {
 }): Promise<MergeReviewActionResult> {
   const approvedBy = props.approvedBy.trim()
   if (!approvedBy)
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'Identify who is approving the merge.',
     })

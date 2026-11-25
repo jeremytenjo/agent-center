@@ -48,7 +48,7 @@ const EXIT_CODES: Record<ErrorCode, number> = {
   E_INTERNAL: 1,
 }
 
-export class FeatureManagerError extends Error {
+export class AgentCenterError extends Error {
   readonly code: ErrorCode
   readonly details?: Record<string, unknown>
   readonly exitCode: number
@@ -59,7 +59,7 @@ export class FeatureManagerError extends Error {
     details?: Record<string, unknown>
   }) {
     super(props.message)
-    this.name = 'FeatureManagerError'
+    this.name = 'AgentCenterError'
     this.code = props.code
     this.details = props.details
     this.exitCode = EXIT_CODES[props.code]
@@ -78,6 +78,6 @@ export class FeatureManagerError extends Error {
   }
 }
 
-export function isFeatureManagerError(error: unknown): error is FeatureManagerError {
-  return error instanceof FeatureManagerError
+export function isAgentCenterError(error: unknown): error is AgentCenterError {
+  return error instanceof AgentCenterError
 }

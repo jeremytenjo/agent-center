@@ -1,0 +1,15 @@
+#!/bin/sh
+# Agent Center launcher for feature agents.
+#
+# The agent runs in a git worktree without node_modules, so resolve the CLI from
+# the canonical repository root instead of the current directory. AC_ROOT is set
+# by the Agent Center spawn wrapper; the fallback keeps manual use working.
+set -eu
+
+root="${AC_ROOT:-$(pwd)}"
+agent_center_home="$(cd "$(dirname "$0")/.." && pwd)"
+export AC_ROOT="$root"
+
+exec node "$agent_center_home/node_modules/tsx/dist/cli.mjs" \
+  "$agent_center_home/src/cli/ac.ts" \
+  --root "$root" "$@"

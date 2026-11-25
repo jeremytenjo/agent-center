@@ -1,13 +1,13 @@
 ---
 name: feature-implementation-planning
-description: Discover a product problem, define a Feature Manager feature, plan its architecture, flows, tasks, rubrics, and evaluations, validate it, and present it for human approval. Use when a user asks to plan a new feature or materially change an existing one.
+description: Discover a product problem, define an Agent Center feature, plan its architecture, flows, tasks, rubrics, and evaluations, validate it, and present it for human approval. Use when a user asks to plan a new feature or materially change an existing one.
 ---
 
 # Feature Implementation Planning
 
 ## Outcome
 
-Create or update authoritative TypeScript feature definitions under `$FM_FEATURE_DIR/` (`$FM_FEATURES_PATH/<feature-id>/`) and validate them. Do **not** implement the feature.
+Create or update authoritative TypeScript feature definitions under `$AC_FEATURE_DIR/` (`$AC_FEATURES_PATH/<feature-id>/`) and validate them. Do **not** implement the feature.
 
 A feature is approved only when a human has reviewed the problem, users, outcome, critical assumptions, acceptance criteria, rubrics, evaluation methods, and decisions. The planning agent can propose everything, but it must never approve its own success criteria.
 
@@ -18,7 +18,7 @@ Read the repository `AGENTS.md`, `CODING_PRACTICES.md`, and `integrations/agent-
 1. **Understand the request.** Restate the user problem and the requested feature. Search existing features:
 
    ```bash
-   npm run fm -- feature list --json
+   npm run ac -- feature list --json
    ```
 
    Update an existing feature rather than creating a duplicate. If the request is only a question or exploration, do not create a feature.
@@ -86,7 +86,7 @@ Ask the user to choose when the answer is not already in the repository. If the 
 12. **Write small TypeScript files.** A feature may be split:
 
     ```text
-    $FM_FEATURES_PATH/<feature-id>/
+    $AC_FEATURES_PATH/<feature-id>/
     ├── feature.ts
     ├── discovery.ts
     ├── requirements.ts
@@ -99,7 +99,7 @@ Ask the user to choose when the answer is not already in the repository. If the 
     ├── evals/evaluations.ts
     ├── evals/production-evaluations.ts
     ├── decisions/decisions.ts
-    └── .feature-manager/state.json   # runtime state, approvals, runs
+    └── .agent-center/state.json   # runtime state, approvals, runs
     ```
 
     Only create directories that are needed.
@@ -114,15 +114,15 @@ Ask the user to choose when the answer is not already in the repository. If the 
       defineEvaluation,
       defineProductionEvaluation,
       defineDecision,
-    } from '@feature-manager/schemas/define'
+    } from '@agent-center/schemas/define'
     ```
 
-    Definitions must be declarative. Do not add functions, classes, loops, arbitrary imports, `process` access, filesystem access, network calls, or side effects. Feature Manager statically parses the object literals and validates them with Zod; unsupported expressions become diagnostics.
+    Definitions must be declarative. Do not add functions, classes, loops, arbitrary imports, `process` access, filesystem access, network calls, or side effects. Agent Center statically parses the object literals and validates them with Zod; unsupported expressions become diagnostics.
 
 13. **Validate.** Run:
 
     ```bash
-    npm run fm -- feature validate <feature-id> --json
+    npm run ac -- feature validate <feature-id> --json
     ```
 
     Fix every error. Read warnings. A warning is not automatically safe to ignore: critical unvalidated assumptions, missing success metrics, unapproved decisions, and missing evaluation coverage must be shown to the human approver.
@@ -142,7 +142,7 @@ Ask the user to choose when the answer is not already in the repository. If the 
     The human approves in the UI Summary tab or with:
 
     ```bash
-    npm run fm -- feature approve <feature-id> \
+    npm run ac -- feature approve <feature-id> \
       --by "<human name>" --confirm-human \
       --confirm-problem --confirm-users --confirm-outcome --confirm-worth-building \
       --acknowledge AS-01 --note "<what was reviewed>"
@@ -152,8 +152,8 @@ Ask the user to choose when the answer is not already in the repository. If the 
 
 15. **After approval.** Verify:
     ```bash
-    npm run fm -- feature approval <feature-id> --json
-    npm run fm -- task ready <feature-id> --json
+    npm run ac -- feature approval <feature-id> --json
+    npm run ac -- task ready <feature-id> --json
     ```
     Report the plan version, implementation tasks, ready tasks, and any remaining nonblocking considerations. Do not implement the feature.
 
@@ -179,7 +179,7 @@ Use a lowercase kebab-case id. Create only the files needed. Start with `feature
 
 ## Data, access, and persistence
 
-Before changing data shapes, explain read/write patterns, ownership, validation, cardinality, and queries. Prefer existing tables and columns. Do not add a database or backend service for Feature Manager itself; it uses repository files and `.feature-manager/state.json`.
+Before changing data shapes, explain read/write patterns, ownership, validation, cardinality, and queries. Prefer existing tables and columns. Do not add a database or backend service for Agent Center itself; it uses repository files and `.agent-center/state.json`.
 
 ## Verification planning
 

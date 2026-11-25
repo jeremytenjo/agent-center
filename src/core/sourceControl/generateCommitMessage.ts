@@ -169,7 +169,7 @@ const runCodex = async (props: {
   )
   try {
     await call('initialize', {
-      clientInfo: { name: 'feature_manager', title: 'Feature Manager', version: '1.0.0' },
+      clientInfo: { name: 'feature_manager', title: 'Agent Center', version: '1.0.0' },
       capabilities: {},
     })
     child.stdin.write(`${JSON.stringify({ method: 'initialized', params: {} })}\n`)
@@ -201,7 +201,7 @@ const runDsh = async (props: {
   connection: AgentModelConnection
   prompt: string
 }): Promise<string> => {
-  const directory = await mkdtemp(join(tmpdir(), 'fm-commit-message-'))
+  const directory = await mkdtemp(join(tmpdir(), 'ac-commit-message-'))
   const patch = join(directory, 'model.yml')
   const effortLine = props.effort
     ? `    reasoningEffort: ${JSON.stringify(props.effort)}\n`

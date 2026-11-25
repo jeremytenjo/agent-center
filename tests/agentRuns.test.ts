@@ -175,9 +175,9 @@ test('HTTP launch and message endpoints enforce input and retain run state', asy
   await writeFile(executable, fake)
   await chmod(executable, 0o755)
   const originalPath = process.env.PATH
-  const originalCodexCommand = process.env.FM_CODEX_COMMAND
+  const originalCodexCommand = process.env.AC_CODEX_COMMAND
   process.env.PATH = `${fixture.root}:${originalPath ?? ''}`
-  process.env.FM_CODEX_COMMAND = executable
+  process.env.AC_CODEX_COMMAND = executable
   const server = await createServer({
     configFile: false,
     root: fixture.root,
@@ -240,8 +240,8 @@ test('HTTP launch and message endpoints enforce input and retain run state', asy
   } finally {
     await server.close()
     process.env.PATH = originalPath
-    if (originalCodexCommand === undefined) delete process.env.FM_CODEX_COMMAND
-    else process.env.FM_CODEX_COMMAND = originalCodexCommand
+    if (originalCodexCommand === undefined) delete process.env.AC_CODEX_COMMAND
+    else process.env.AC_CODEX_COMMAND = originalCodexCommand
     await fixture.cleanup()
   }
 })
@@ -492,8 +492,8 @@ test('concurrent implementation starts reserve only one agent', async () => {
   const executable = join(fixture.root, 'fake-implementation-codex')
   await writeFile(executable, fake)
   await chmod(executable, 0o755)
-  const original = process.env.FM_CODEX_COMMAND
-  process.env.FM_CODEX_COMMAND = executable
+  const original = process.env.AC_CODEX_COMMAND
+  process.env.AC_CODEX_COMMAND = executable
   await mutateFeatureState({
     featureId: fixture.featureId,
     stateFile: fixture.stateFile,
@@ -546,7 +546,7 @@ test('concurrent implementation starts reserve only one agent', async () => {
     await server.close()
     const hash = createHash('sha256').update(fixture.root).digest('hex').slice(0, 24)
     const owner = await readFile(
-      join(tmpdir(), `fm-runtime-${process.getuid?.() ?? 'user'}-${hash}`, 'owner.json'),
+      join(tmpdir(), `ac-runtime-${process.getuid?.() ?? 'user'}-${hash}`, 'owner.json'),
       'utf8',
     )
       .then((data) => JSON.parse(data) as { root: string; pid: number })
@@ -558,8 +558,8 @@ test('concurrent implementation starts reserve only one agent', async () => {
         /* Already stopped. */
       }
     }
-    if (original === undefined) delete process.env.FM_CODEX_COMMAND
-    else process.env.FM_CODEX_COMMAND = original
+    if (original === undefined) delete process.env.AC_CODEX_COMMAND
+    else process.env.AC_CODEX_COMMAND = original
     await fixture.cleanup()
   }
 })

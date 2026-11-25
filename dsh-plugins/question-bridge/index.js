@@ -22,7 +22,7 @@ const wait = (ms, signal) =>
 export function installQuestionBridge(ctx) {
   ctx.on('user-questions/request', async (request, next) => {
     if (request.agent === undefined) return next()
-    const directory = process.env.FM_QUESTION_DIR
+    const directory = process.env.AC_QUESTION_DIR
     if (!directory) return next()
     const id = randomUUID()
     const questionFile = join(directory, `question-${id}.json`)

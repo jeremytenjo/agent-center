@@ -24,7 +24,7 @@ const git = async (root: string, args: string[]): Promise<string> => {
 const initGit = async (root: string): Promise<void> => {
   await git(root, ['init', '-q'])
   await git(root, ['config', 'user.email', 'tests@example.com'])
-  await git(root, ['config', 'user.name', 'Feature Manager Tests'])
+  await git(root, ['config', 'user.name', 'Agent Center Tests'])
   await git(root, ['add', '-A'])
   await git(root, ['commit', '-qm', 'fixture'])
 }
@@ -45,7 +45,7 @@ test('a feature branch lives beside its agents and keeps its own checkout', asyn
     })
     assert.equal(created.isolated, true)
     assert.equal(created.created, true)
-    assert.equal(created.branch, `fm/${fixture.featureId}/feature`)
+    assert.equal(created.branch, `ac/${fixture.featureId}/feature`)
     assert.equal(
       created.path,
       featureWorktreePath({ root: fixture.root, featureId: fixture.featureId }),
@@ -60,10 +60,10 @@ test('a feature branch lives beside its agents and keeps its own checkout', asyn
     assert.equal(again.created, false)
 
     const registered = await git(fixture.root, ['worktree', 'list', '--porcelain'])
-    assert.match(registered, /refs\/heads\/fm\/sample-feature\/feature/)
+    assert.match(registered, /refs\/heads\/ac\/sample-feature\/feature/)
     assert.ok(
       registered.includes(
-        join('.feature-manager', 'worktrees', fixture.featureId, 'feature'),
+        join('.agent-center', 'worktrees', fixture.featureId, 'feature'),
       ),
     )
     // Agent branches can coexist in the same ref namespace.
@@ -71,17 +71,17 @@ test('a feature branch lives beside its agents and keeps its own checkout', asyn
       'worktree',
       'add',
       '-b',
-      `fm/${fixture.featureId}/agent-example`,
+      `ac/${fixture.featureId}/agent-example`,
       join(
         fixture.root,
-        '.feature-manager',
+        '.agent-center',
         'worktrees',
         fixture.featureId,
         'agent-example',
       ),
     ])
     assert.equal(
-      (await git(fixture.root, ['branch', '--list', `fm/${fixture.featureId}/feature`]))
+      (await git(fixture.root, ['branch', '--list', `ac/${fixture.featureId}/feature`]))
         .length > 0,
       true,
     )

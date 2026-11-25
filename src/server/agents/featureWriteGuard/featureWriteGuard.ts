@@ -3,7 +3,7 @@ import { dirname, join, relative, sep } from 'node:path'
 
 import { resolveFeaturesRoot } from '../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 
-// Feature definitions and execution state belong to Feature Manager. A general
+// Feature definitions and execution state belong to Agent Center. A general
 // agent run must leave the configured features tree exactly as it found it,
 // including features the app created after the last commit. The guard therefore
 // compares the tree against a snapshot taken before the turn instead of the
@@ -15,7 +15,7 @@ const relativePath = (props: { root: string; absolute: string }): string =>
 // Runtime state is written by the app while a general turn runs (a feature agent
 // finishing, an approval, a notification), so it cannot be attributed to the
 // agent. The guard only polices authored feature files.
-const isRuntimeStatePath = (path: string): boolean => path.includes('/.feature-manager/')
+const isRuntimeStatePath = (path: string): boolean => path.includes('/.agent-center/')
 
 export type FeatureTreeSnapshot = {
   /** File contents at the start of the turn, keyed by repository-relative path. */

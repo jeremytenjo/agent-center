@@ -1,5 +1,5 @@
 import type { FeatureState } from '../../../schemas/state.schema'
-import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { mutateFeatureState } from '../../repositories/stateRepository/stateRepository'
 import { isFeatureArchived } from '../deriveFeatureStage/deriveFeatureStage'
 import { loadFeatureBundle } from '../loadFeatureBundle/loadFeatureBundle'
@@ -15,18 +15,18 @@ export async function unarchiveFeature(props: {
   const by = props.by.trim()
   const reason = props.reason.trim()
   if (!by)
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'An unarchive actor is required.',
     })
   if (!reason)
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'An unarchive reason is required.',
     })
   const bundle = await loadFeatureBundle({ root: props.root, featureId: props.featureId })
   if (!isFeatureArchived(bundle.state)) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidTransition,
       message: `Feature ${props.featureId} is not archived.`,
     })

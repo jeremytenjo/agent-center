@@ -1,7 +1,7 @@
 import { realpath, stat } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 
-import { FeatureManagerError, ERROR_CODES } from '../../../errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../../errors/AgentCenterError'
 
 async function isDirectory(path: string): Promise<boolean> {
   const info = await stat(path).catch(() => null)
@@ -24,13 +24,13 @@ export async function resolveRepositoryRoot(props: {
   root?: string
   cwd?: string
 }): Promise<{ root: string }> {
-  const configured = props.root ?? process.env.FM_ROOT
+  const configured = props.root ?? process.env.AC_ROOT
   const candidate = configured
     ? resolve(props.cwd ?? process.cwd(), configured)
     : await findRepositoryRoot({ cwd: props.cwd ?? process.cwd() })
 
   if (!candidate) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.repositoryBoundary,
       message:
         'Could not find a repository root. Run from the repository or pass --root <path>. The root must contain a features/ directory or an integrations/agent-center directory.',
@@ -40,7 +40,7 @@ export async function resolveRepositoryRoot(props: {
 
   const root = await realpath(candidate).catch(() => null)
   if (!root || !(await isDirectory(root))) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.repositoryBoundary,
       message: `Repository root does not exist or is not a directory: ${candidate}`,
       details: { root: candidate },

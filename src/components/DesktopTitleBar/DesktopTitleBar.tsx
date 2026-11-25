@@ -147,7 +147,7 @@ export function DesktopTitleBar() {
     void selectWorkspace(workspace).catch((error: unknown) => {
       setWorkspaceError(error instanceof Error ? error.message : String(error))
     })
-    const featureId = workspace.branch?.match(/^fm\/([a-z0-9-]+)\/feature$/)?.[1]
+    const featureId = workspace.branch?.match(/^ac\/([a-z0-9-]+)\/feature$/)?.[1]
     window.location.hash = featureId
       ? `#/features/${featureId}/summary?agentFeature=${encodeURIComponent(featureId)}`
       : '#/workspace'

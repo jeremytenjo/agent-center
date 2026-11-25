@@ -1,5 +1,5 @@
 import { buildTaskContext } from '../../core/context/buildTaskContext/buildTaskContext'
-import { FeatureManagerError, ERROR_CODES } from '../../core/errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../core/errors/AgentCenterError'
 import { discoverFeatures } from '../../core/features/discoverFeatures/discoverFeatures'
 import { loadFeatureBundle } from '../../core/features/loadFeatureBundle/loadFeatureBundle'
 import { resolveWorktreeRoot } from './common'
@@ -24,7 +24,7 @@ import type { CommandContext, CommandResult } from './types'
 function requireString(props: { args: ParsedArgs; name: string; hint: string }): string {
   const value = getStringFlag({ args: props.args, name: props.name })
   if (!value?.trim()) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: `Missing --${props.name}. ${props.hint}`,
     })
@@ -37,7 +37,7 @@ function optionalRevision(args: ParsedArgs): number | undefined {
   if (!raw) return undefined
   const value = Number(raw)
   if (!Number.isInteger(value) || value < 0) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: `--expected-revision must be a non-negative integer, received ${raw}.`,
     })
@@ -67,7 +67,7 @@ async function resolveTaskBundle(props: {
       featureId: requestedFeature,
     })
     if (!bundle.feature.tasks.some((task) => task.id === props.taskId)) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.taskNotFound,
         message: `Task ${props.taskId} does not exist in feature ${requestedFeature}.`,
       })
@@ -80,13 +80,13 @@ async function resolveTaskBundle(props: {
     feature.tasks.some((task) => task.id === props.taskId),
   )
   if (matches.length === 0) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.taskNotFound,
       message: `Task ${props.taskId} was not found in any feature. Pass --feature <feature-id> if the repository has multiple features.`,
     })
   }
   if (matches.length > 1) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.conflict,
       message: `Task ${props.taskId} exists in multiple features: ${matches.map((feature) => feature.id).join(', ')}. Pass --feature.`,
     })
@@ -104,9 +104,9 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
     const featureId =
       props.args.positionals[2] ?? getStringFlag({ args: props.args, name: 'feature' })
     if (!featureId) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
-        message: 'A feature id is required. Example: fm task list user-onboarding',
+        message: 'A feature id is required. Example: ac task list user-onboarding',
       })
     }
     const bundle = await loadBundleForFeature({ root: props.root, featureId })
@@ -173,10 +173,10 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
   if (action === 'show') {
     const taskId = props.args.positionals[2]
     if (!taskId) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message:
-          'A task id is required. Example: fm task show T-02 --feature user-onboarding',
+          'A task id is required. Example: ac task show T-02 --feature user-onboarding',
       })
     }
     const resolved = await resolveTaskBundle({
@@ -192,7 +192,7 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
     })
     const readiness = validation.readiness.tasks.find((task) => task.task.id === taskId)
     if (!readiness) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.taskNotFound,
         message: `Task ${taskId} does not exist in feature ${resolved.featureId}.`,
       })
@@ -254,10 +254,10 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
     const featureId =
       props.args.positionals[2] ?? getStringFlag({ args: props.args, name: 'feature' })
     if (!featureId) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message:
-          'A feature id is required. Example: fm task recover user-onboarding --older-than-minutes 60 --agent codex',
+          'A feature id is required. Example: ac task recover user-onboarding --older-than-minutes 60 --agent codex',
       })
     }
     const bundle = await loadBundleForFeature({ root: props.root, featureId })
@@ -270,7 +270,7 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
       getStringFlag({ args: props.args, name: 'older-than-minutes' }) ?? '60'
     const olderThanMinutes = Number(minutesRaw)
     if (!Number.isFinite(olderThanMinutes) || olderThanMinutes < 0) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message: '--older-than-minutes must be a non-negative number.',
       })
@@ -299,9 +299,9 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
 
   const taskId = props.args.positionals[2]
   if (!taskId) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
-      message: `A task id is required for fm task ${action ?? '(missing)'}.`,
+      message: `A task id is required for ac task ${action ?? '(missing)'}.`,
     })
   }
   const resolved = await resolveTaskBundle({ root: props.root, args: props.args, taskId })
@@ -355,7 +355,7 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
     const session = requireString({
       args: props.args,
       name: 'session',
-      hint: 'Use the session returned by fm task claim.',
+      hint: 'Use the session returned by ac task claim.',
     })
     const note = getStringFlag({ args: props.args, name: 'note' })
     const result = await completeTask({
@@ -618,7 +618,7 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
     }
   }
 
-  throw new FeatureManagerError({
+  throw new AgentCenterError({
     code: ERROR_CODES.invalidArguments,
     message: `Unknown task command: ${action ?? '(missing)'}. Try: list, ready, show, claim, complete, release, block, unblock, start-review, rework, verify, recover.`,
   })
@@ -627,10 +627,10 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
 export async function runContextCommand(props: CommandContext): Promise<CommandResult> {
   const taskId = props.args.positionals[1]
   if (!taskId) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message:
-        'A task id is required. Example: fm context T-02 --feature user-onboarding',
+        'A task id is required. Example: ac context T-02 --feature user-onboarding',
     })
   }
   const resolved = await resolveTaskBundle({ root: props.root, args: props.args, taskId })

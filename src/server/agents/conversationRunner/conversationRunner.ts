@@ -142,7 +142,7 @@ const errorMessage = (error: unknown): string =>
 
 /**
  * Runs a generic agent conversation at the repository root with the snapshot
- * prompt, model, and effort. It has no feature briefing, Feature Manager CLI, or
+ * prompt, model, and effort. It has no feature briefing, Agent Center CLI, or
  * approval surface: a custom prompt is configuration, not a permission boundary.
  */
 export function createConversationRunner(props: {
@@ -213,7 +213,7 @@ export function createConversationRunner(props: {
     model: AgentModelConfig,
     effort: string,
   ): Promise<{ directory: string; file: string }> => {
-    const directory = await mkdtemp(join(tmpdir(), 'fm-conversation-dsh-'))
+    const directory = await mkdtemp(join(tmpdir(), 'ac-conversation-dsh-'))
     const file = join(directory, 'model.yml')
     const bridgeUrl = pathToFileURL(
       join(
@@ -263,7 +263,7 @@ export function createConversationRunner(props: {
             await restoreFeatureTree({ root: props.root, snapshot: job.featureSnapshot })
             props2 = {
               ...props2,
-              error: `This agent changed ${job.featuresPath}/** (${featureWrites.join(', ')}). Those changes were reverted; features belong to Feature Manager.`,
+              error: `This agent changed ${job.featuresPath}/** (${featureWrites.join(', ')}). Those changes were reverted; features belong to Agent Center.`,
             }
           }
         }
@@ -339,8 +339,8 @@ export function createConversationRunner(props: {
         : props.root
     const featureSnapshot = await snapshotFeatureTree({ root: props.root })
     const { featuresPath } = await resolveFeaturesRoot({ root: props.root })
-    const promptDirectory = await mkdtemp(join(tmpdir(), 'fm-conversation-prompt-'))
-    const questionDirectory = await mkdtemp(join(tmpdir(), 'fm-conversation-questions-'))
+    const promptDirectory = await mkdtemp(join(tmpdir(), 'ac-conversation-prompt-'))
+    const questionDirectory = await mkdtemp(join(tmpdir(), 'ac-conversation-questions-'))
     const promptFile = join(promptDirectory, 'prompt.md')
     await writeFile(promptFile, await promptFor(args.conversation), { mode: 0o600 })
     const patch = await writeDshPatch(args.model, args.conversation.effort)
@@ -368,11 +368,11 @@ export function createConversationRunner(props: {
         env: {
           ...args.connection.env,
           DSH_HOME: resolveDshHome({ root: props.root }),
-          FM_ROOT: props.root,
-          FM_CONVERSATION_ID: args.conversation.id,
-          FM_QUESTION_DIR: questionDirectory,
-          FM_AGENT_TYPE_NAME: args.conversation.typeName,
-          FM_AGENT_PROMPT_FILE: promptFile,
+          AC_ROOT: props.root,
+          AC_CONVERSATION_ID: args.conversation.id,
+          AC_QUESTION_DIR: questionDirectory,
+          AC_AGENT_TYPE_NAME: args.conversation.typeName,
+          AC_AGENT_PROMPT_FILE: promptFile,
         },
         stdio: 'pipe',
       },
@@ -478,9 +478,9 @@ export function createConversationRunner(props: {
       cwd: runtimeRoot,
       env: {
         ...args.connection.env,
-        FM_ROOT: props.root,
-        FM_CONVERSATION_ID: args.conversationId,
-        FM_AGENT_TYPE_NAME: args.typeName,
+        AC_ROOT: props.root,
+        AC_CONVERSATION_ID: args.conversationId,
+        AC_AGENT_TYPE_NAME: args.typeName,
       },
       stdio: 'pipe',
     })
@@ -926,7 +926,7 @@ export function createConversationRunner(props: {
       })
       const directory = join(
         props.root,
-        '.feature-manager',
+        '.agent-center',
         'conversation-attachments',
         args.conversationId,
       )

@@ -30,7 +30,7 @@ export function baseFeatureInput(
     id: 'sample-feature',
     title: 'Sample Feature',
     status: 'ready',
-    description: 'A focused feature used by Feature Manager tests.',
+    description: 'A focused feature used by Agent Center tests.',
     discovery: {
       problem: 'Users cannot complete a critical workflow.',
       targetUsers: ['Signed-in users'],
@@ -157,7 +157,7 @@ export async function createTempRepository(
   planVersion: string
   cleanup: () => Promise<void>
 }> {
-  const root = await mkdtemp(join(tmpdir(), 'feature-manager-test-'))
+  const root = await mkdtemp(join(tmpdir(), 'agent-center-test-'))
   const input = props.feature ?? baseFeatureInput()
   const featureId = props.id ?? input.id ?? 'sample-feature'
   const feature = featureDefinitionSchema.parse({ ...input, id: featureId })
@@ -165,10 +165,10 @@ export async function createTempRepository(
   await mkdir(featureDirectory, { recursive: true })
   await writeFile(
     join(featureDirectory, 'feature.ts'),
-    `import { defineFeature } from '@feature-manager/schemas/define'\n\nexport default defineFeature(${JSON.stringify(feature, null, 2)})\n`,
+    `import { defineFeature } from '@agent-center/schemas/define'\n\nexport default defineFeature(${JSON.stringify(feature, null, 2)})\n`,
     'utf8',
   )
-  const stateFile = join(featureDirectory, '.feature-manager', 'state.json')
+  const stateFile = join(featureDirectory, '.agent-center', 'state.json')
   const version = computePlanVersion({ feature })
   if (props.approved !== false) {
     let state: FeatureState = {
@@ -223,7 +223,7 @@ export async function createTempRepository(
       revision: 2,
       updatedAt: FIXED_TIME,
     })
-    await mkdir(join(featureDirectory, '.feature-manager'), { recursive: true })
+    await mkdir(join(featureDirectory, '.agent-center'), { recursive: true })
     await writeFile(stateFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8')
   }
 

@@ -149,7 +149,7 @@ export async function startAgentCenter(props: {
     [viteCli, '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
     {
       cwd: integrationDirectory,
-      env: { ...process.env, ...props.env, FM_ROOT: repositoryRoot },
+      env: { ...process.env, ...props.env, AC_ROOT: repositoryRoot },
       stdio: 'inherit',
     },
   )

@@ -8,7 +8,7 @@ import {
 } from '../../../schemas/keyboardShortcut.schema'
 
 function shortcutsFile(props: { root: string }): string {
-  return join(props.root, '.feature-manager', 'keyboard-shortcuts.json')
+  return join(props.root, '.agent-center', 'keyboard-shortcuts.json')
 }
 
 /**
@@ -32,7 +32,7 @@ export async function writeKeyboardShortcuts(props: {
   shortcuts: KeyboardShortcutOverrides
 }): Promise<{ shortcuts: KeyboardShortcutOverrides }> {
   const body = keyboardShortcutsResponseSchema.parse({ shortcuts: props.shortcuts })
-  const directory = join(props.root, '.feature-manager')
+  const directory = join(props.root, '.agent-center')
   await mkdir(directory, { recursive: true, mode: 0o700 })
   const file = shortcutsFile(props)
   const temporary = `${file}.${randomUUID()}.tmp`

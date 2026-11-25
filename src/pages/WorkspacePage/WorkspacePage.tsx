@@ -65,7 +65,7 @@ export function WorkspacePage(props: {
       setActiveWorkspaceId('main')
   }, [workspaces, activeWorkspace, workspaceId])
   const workspaceFeatureId = activeWorkspace?.branch?.match(
-    /^fm\/([a-z0-9-]+)\/feature$/,
+    /^ac\/([a-z0-9-]+)\/feature$/,
   )?.[1]
   const requestedFeatureRoute =
     props.featureRoute ??
@@ -80,7 +80,7 @@ export function WorkspacePage(props: {
         : undefined)
   const featureRoute =
     requestedFeatureRoute &&
-    activeWorkspace?.branch === `fm/${requestedFeatureRoute.featureId}/feature`
+    activeWorkspace?.branch === `ac/${requestedFeatureRoute.featureId}/feature`
       ? requestedFeatureRoute
       : undefined
   const featurePath = featureRoute
@@ -94,7 +94,7 @@ export function WorkspacePage(props: {
   useEffect(() => {
     if (!props.featureRoute || !workspaces) return
     const workspace = workspaces.workspaces.find(
-      (item) => item.branch === `fm/${props.featureRoute?.featureId}/feature`,
+      (item) => item.branch === `ac/${props.featureRoute?.featureId}/feature`,
     )
     if (workspace && workspace.id !== workspaceId) void selectWorkspace(workspace)
   }, [props.featureRoute?.featureId, workspaces, workspaceId])

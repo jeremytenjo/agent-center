@@ -1,6 +1,6 @@
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
 import type { FeatureState } from '../../../schemas/state.schema'
-import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { loadFeatureDefinition } from '../../loading/loadFeatureDefinition/loadFeatureDefinition'
 import type { LoaderDiagnostic } from '../../loading/staticModuleLoader/staticModuleLoader'
 import { resolveFeatureDirectory } from '../../repositories/featureRepository/resolveFeatureDirectory/resolveFeatureDirectory'
@@ -10,13 +10,13 @@ import { computePlanVersion } from '../../version/computePlanVersion/computePlan
 
 /**
  * A feature agent runs against one feature. The spawn wrapper exports
- * FM_FEATURE_ID, so every CLI/MCP read or write that loads a different feature
+ * AC_FEATURE_ID, so every CLI/MCP read or write that loads a different feature
  * fails at the core boundary instead of relying on prompt discipline.
  */
 export function enforceFeatureScope(props: { featureId: string }): void {
-  const bound = process.env.FM_FEATURE_ID?.trim()
+  const bound = process.env.AC_FEATURE_ID?.trim()
   if (bound && bound !== props.featureId) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.featureScope,
       message: `This agent is scoped to feature "${bound}" and cannot access "${props.featureId}".`,
       details: { boundFeatureId: bound, requestedFeatureId: props.featureId },
@@ -48,7 +48,7 @@ export async function loadFeatureBundle(props: {
     featureId: props.featureId,
   })
   if (!loaded.feature) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.validationFailed,
       message: `Feature "${props.featureId}" could not be loaded.`,
       details: { diagnostics: loaded.diagnostics },

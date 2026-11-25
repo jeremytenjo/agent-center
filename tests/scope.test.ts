@@ -4,7 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { FeatureManagerError } from '../src/core/errors/FeatureManagerError'
+import { AgentCenterError } from '../src/core/errors/AgentCenterError'
 import { resolveGitIdentity } from '../src/core/repositories/resolveGitIdentity/resolveGitIdentity'
 import { deriveTaskRisk } from '../src/core/tasks/deriveTaskRisk/deriveTaskRisk'
 import { featureDefinitionSchema } from '../src/schemas/feature.schema'
@@ -90,7 +90,7 @@ test('completion rejects files outside the task writable scope', async () => {
           root: fixture.root,
         }),
       (error: unknown) =>
-        error instanceof FeatureManagerError && error.code === 'E_TASK_SCOPE_VIOLATION',
+        error instanceof AgentCenterError && error.code === 'E_TASK_SCOPE_VIOLATION',
     )
   } finally {
     await fixture.cleanup()
@@ -159,7 +159,7 @@ test('completion accepts only the declared writable file and verification rechec
           root: fixture.root,
         }),
       (error: unknown) =>
-        error instanceof FeatureManagerError && error.code === 'E_TASK_SCOPE_VIOLATION',
+        error instanceof AgentCenterError && error.code === 'E_TASK_SCOPE_VIOLATION',
     )
   } finally {
     await fixture.cleanup()
@@ -220,7 +220,7 @@ test('high-risk verification requires a second evaluation', async () => {
           reviewerModel: 'gpt-test',
         }),
       (error: unknown) =>
-        error instanceof FeatureManagerError && error.code === 'E_VERIFICATION_PROFILE',
+        error instanceof AgentCenterError && error.code === 'E_VERIFICATION_PROFILE',
     )
   } finally {
     await fixture.cleanup()
@@ -298,7 +298,7 @@ test('high-risk verification requires model inversion and a second evaluation', 
           reviewer: 'reviewer',
         }),
       (error: unknown) =>
-        error instanceof FeatureManagerError && error.code === 'E_VERIFICATION_PROFILE',
+        error instanceof AgentCenterError && error.code === 'E_VERIFICATION_PROFILE',
     )
     await assert.rejects(
       () =>
@@ -312,7 +312,7 @@ test('high-risk verification requires model inversion and a second evaluation', 
           reviewerProvider: 'anthropic',
         }),
       (error: unknown) =>
-        error instanceof FeatureManagerError && error.code === 'E_VERIFICATION_PROFILE',
+        error instanceof AgentCenterError && error.code === 'E_VERIFICATION_PROFILE',
     )
 
     const verified = await verifyTask({
@@ -397,7 +397,7 @@ test('self-verification is refused by default and allowed with an explicit flag'
           reviewerModel: 'gpt-test',
         }),
       (error: unknown) =>
-        error instanceof FeatureManagerError && error.code === 'E_CONFLICT',
+        error instanceof AgentCenterError && error.code === 'E_CONFLICT',
     )
 
     const verified = await verifyTask({
@@ -455,7 +455,7 @@ test('self-verification is refused by default and allowed with an explicit flag'
             allowSelfReview: true,
           }),
         (error: unknown) =>
-          error instanceof FeatureManagerError && error.code === 'E_MISSING_EVIDENCE',
+          error instanceof AgentCenterError && error.code === 'E_MISSING_EVIDENCE',
       )
     } finally {
       await shortEvidence.cleanup()

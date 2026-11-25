@@ -1,6 +1,6 @@
 import type { Finding } from '../../../schemas/finding.schema'
 import { FINDING_CODES } from '../../../schemas/finding.schema'
-import { FeatureManagerError } from '../../errors/FeatureManagerError'
+import { AgentCenterError } from '../../errors/AgentCenterError'
 import { comparePlanToRepository } from '../../repositories/repositoryScanner/comparePlanToRepository/comparePlanToRepository'
 import { scanRepository } from '../../repositories/repositoryScanner/scanRepository/scanRepository'
 import { validateFeature } from '../../validation/validateFeature/validateFeature'
@@ -53,7 +53,7 @@ export async function loadFeatureDetail(props: {
         architecture: comparison.architecture,
       }
     } catch (error) {
-      if (error instanceof FeatureManagerError) {
+      if (error instanceof AgentCenterError) {
         repositoryFindings = [
           {
             code: FINDING_CODES.repositoryBoundaryViolation,

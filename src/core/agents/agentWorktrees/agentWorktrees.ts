@@ -28,7 +28,7 @@ export function featureAgentWorktreePath(props: {
 }): string {
   return join(
     resolve(props.root),
-    '.feature-manager',
+    '.agent-center',
     'worktrees',
     props.featureId,
     props.agentId,
@@ -39,7 +39,7 @@ export function featureAgentWorktreeBranch(props: {
   featureId: string
   agentId: string
 }): string {
-  return `fm/${props.featureId}/${props.agentId}`
+  return `ac/${props.featureId}/${props.agentId}`
 }
 
 const worktreeExists = async (path: string): Promise<boolean> =>

@@ -248,8 +248,8 @@ export function DecisionsTab(props: {
     const handler = (): void => {
       void approveAll()
     }
-    window.addEventListener('fm:approve-all-decisions', handler)
-    return () => window.removeEventListener('fm:approve-all-decisions', handler)
+    window.addEventListener('ac:approve-all-decisions', handler)
+    return () => window.removeEventListener('ac:approve-all-decisions', handler)
   }, [approveAll])
 
   const answerQuestion = async (questionId: string): Promise<void> => {
@@ -343,7 +343,7 @@ export function DecisionsTab(props: {
                           className='h-5 px-2 text-xs'
                           onClick={() =>
                             void askAgent(
-                              `Question ${question.id} for feature ${featureId}: ${question.question}. Research it and record a proposed answer with sources using the Feature Manager CLI. Do not resolve it; a human answers it.`,
+                              `Question ${question.id} for feature ${featureId}: ${question.question}. Research it and record a proposed answer with sources using the Agent Center CLI. Do not resolve it; a human answers it.`,
                             )
                           }
                         >

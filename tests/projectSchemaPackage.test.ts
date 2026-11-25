@@ -15,7 +15,7 @@ const schemasDirectory = fileURLToPath(new URL('../packages/schemas/', import.me
 const createRoot = async (): Promise<string> =>
   mkdtemp(join(tmpdir(), 'agent-center-schema-package-'))
 
-const importingConfig = `import { defineAgentCenterConfig } from '@feature-manager/schemas/define'
+const importingConfig = `import { defineAgentCenterConfig } from '@agent-center/schemas/define'
 
 export default defineAgentCenterConfig({ preview: { npmScript: 'dev' } })
 `
@@ -35,7 +35,7 @@ test('installs the app contract package when a config imports the helper', async
     const manifest = JSON.parse(
       await readFile(join(result.schemaPackage.target, 'package.json'), 'utf8'),
     )
-    assert.equal(manifest.name, '@feature-manager/schemas')
+    assert.equal(manifest.name, '@agent-center/schemas')
     const stamp = JSON.parse(
       await readFile(join(result.schemaPackage.target, '.agent-center.json'), 'utf8'),
     )
@@ -60,7 +60,7 @@ test('the installed package resolves for TypeScript', async () => {
       sourceDirectory: schemasDirectory,
     })
     const resolved = ts.resolveModuleName(
-      '@feature-manager/schemas/define',
+      '@agent-center/schemas/define',
       configFile,
       {
         moduleResolution: ts.ModuleResolutionKind.Bundler,
@@ -113,11 +113,11 @@ test('never overwrites a package installed from a registry', async () => {
   try {
     const configFile = join(root, 'agent-center.config.ts')
     await writeFile(configFile, importingConfig)
-    const target = join(root, 'node_modules', '@feature-manager', 'schemas')
+    const target = join(root, 'node_modules', '@agent-center', 'schemas')
     await mkdir(target, { recursive: true })
     await writeFile(
       join(target, 'package.json'),
-      `${JSON.stringify({ name: '@feature-manager/schemas', version: '9.9.9' })}\n`,
+      `${JSON.stringify({ name: '@agent-center/schemas', version: '9.9.9' })}\n`,
       'utf8',
     )
     const result = await ensureProjectSchemaPackage({

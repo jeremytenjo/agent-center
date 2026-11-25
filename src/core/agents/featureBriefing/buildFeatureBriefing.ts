@@ -85,7 +85,7 @@ export function buildFeatureBriefing(props: {
     '## Authority',
     '- You may propose, supersede, and withdraw decision drafts, and open questions or propose answers.',
     '- You must not approve plans, rubrics, or decisions, and you must not accept your own drafts.',
-    '- Do not hand-edit decisions or open questions; use the Feature Manager CLI so validation, the revision lock, and approval invalidation stay correct. Structural plan edits are validated before you report them.',
+    '- Do not hand-edit decisions or open questions; use the Agent Center CLI so validation, the revision lock, and approval invalidation stay correct. Structural plan edits are validated before you report them.',
     '- A draft never changes the plan. Say what accepting it would invalidate, then let the human decide.',
     '- Approved decisions are constraints. Change them only by superseding, never by rewriting them.',
   )

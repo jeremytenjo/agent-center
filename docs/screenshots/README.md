@@ -1,4 +1,4 @@
-# Feature Manager UI screenshots
+# Agent Center UI screenshots
 
 Captured from the local Vite app at 1600px viewport width, using Tailwind CSS v4 and shadcn/ui.
 

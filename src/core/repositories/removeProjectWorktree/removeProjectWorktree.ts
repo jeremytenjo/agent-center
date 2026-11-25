@@ -2,15 +2,15 @@ import { execFile } from 'node:child_process'
 import { relative, resolve, sep } from 'node:path'
 import { promisify } from 'node:util'
 
-import { ERROR_CODES, FeatureManagerError } from '../../errors/FeatureManagerError'
+import { ERROR_CODES, AgentCenterError } from '../../errors/AgentCenterError'
 import { loadFeatureBundle } from '../../features/loadFeatureBundle/loadFeatureBundle'
 import { readFeatureAgents } from '../../agents/featureAgents/featureAgents'
 import { listProjectWorkspaces } from '../listProjectWorkspaces/listProjectWorkspaces'
 import { pruneMergedWorktrees } from '../pruneMergedWorktrees/pruneMergedWorktrees'
 
 const git = promisify(execFile)
-const conflict = (message: string): FeatureManagerError =>
-  new FeatureManagerError({ code: ERROR_CODES.conflict, message })
+const conflict = (message: string): AgentCenterError =>
+  new AgentCenterError({ code: ERROR_CODES.conflict, message })
 
 export async function removeProjectWorktree(props: {
   root: string
@@ -21,7 +21,7 @@ export async function removeProjectWorktree(props: {
   if (!workspace) throw conflict('This workspace is no longer available.')
   if (workspace.main) throw conflict('The main project checkout cannot be removed.')
   const managed = relative(
-    resolve(props.root, '.feature-manager', 'worktrees'),
+    resolve(props.root, '.agent-center', 'worktrees'),
     resolve(workspace.path),
   )
   if (managed && managed !== '..' && !managed.startsWith(`..${sep}`)) {
@@ -57,7 +57,7 @@ export async function removeProjectWorktree(props: {
   try {
     await git('git', ['-C', props.root, 'worktree', 'remove', '--force', workspace.path])
   } catch (error) {
-    if (error instanceof FeatureManagerError) throw error
+    if (error instanceof AgentCenterError) throw error
     throw conflict(
       error instanceof Error
         ? `Could not remove worktree: ${error.message}`

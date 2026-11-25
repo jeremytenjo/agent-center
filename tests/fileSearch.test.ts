@@ -44,7 +44,7 @@ test('ranks filenames with omitted separators ahead of path matches', () => {
   const files = [
     ...Array.from(
       { length: 60 },
-      (_, index) => `.feature-manager/worktrees/agentcenter/config/component-${index}.ts`,
+      (_, index) => `.agent-center/worktrees/agentcenter/config/component-${index}.ts`,
     ),
     'integrations/agent-center/agent-center.config.ts',
   ]

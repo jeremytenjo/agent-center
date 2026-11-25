@@ -9,7 +9,7 @@ import type {
 } from '../../../schemas/evaluation.schema'
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
 import type { FeatureState } from '../../../schemas/state.schema'
-import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { resolveRubrics } from '../../rubrics/resolveRubrics/resolveRubrics'
 import { mutateFeatureState } from '../../repositories/stateRepository/stateRepository'
 
@@ -45,14 +45,14 @@ export async function recordEvaluation(props: {
     (candidate) => candidate.id === props.evaluationId,
   )
   if (!evaluation) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.evaluationNotFound,
       message: `Evaluation ${props.evaluationId} does not exist in feature ${props.feature.id}.`,
       details: { evaluationId: props.evaluationId },
     })
   }
   if (!props.evaluatedBy.trim()) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'An evaluator name is required.',
     })
@@ -64,7 +64,7 @@ export async function recordEvaluation(props: {
     evaluation.evidenceRequired.length > 0 &&
     evidence.length === 0
   ) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.missingEvidence,
       message: `Evaluation ${evaluation.id} requires evidence (${evaluation.evidenceRequired.join(', ')}); a passing result cannot be recorded without it.`,
       details: { evidenceRequired: evaluation.evidenceRequired },
@@ -76,7 +76,7 @@ export async function recordEvaluation(props: {
       (finding) => finding.severity === 'error' || finding.severity === 'critical',
     )
   ) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.validationFailed,
       message: `Evaluation ${evaluation.id} cannot pass while it records error or critical findings.`,
       details: { findings },
@@ -87,7 +87,7 @@ export async function recordEvaluation(props: {
     (taskId) => !props.feature.tasks.some((task) => task.id === taskId),
   )
   if (missingRemediation.length > 0) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.taskNotFound,
       message: `Evaluation findings reference unknown remediation tasks: ${missingRemediation.join(', ')}.`,
     })
@@ -102,7 +102,7 @@ export async function recordEvaluation(props: {
     expectedRevision: props.expectedRevision,
     mutate: (state) => {
       if (state.evaluationRuns.some((run) => run.runId === runId)) {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.conflict,
           message: `Evaluation run ${runId} already exists.`,
         })
@@ -181,14 +181,14 @@ export async function recordProductionRun(props: {
     (candidate) => candidate.id === props.productionEvaluationId,
   )
   if (!evaluation) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.evaluationNotFound,
       message: `Production evaluation ${props.productionEvaluationId} does not exist in feature ${props.feature.id}.`,
       details: { productionEvaluationId: props.productionEvaluationId },
     })
   }
   if (!props.recordedBy.trim()) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'A recorder name is required for a production evaluation run.',
     })
@@ -196,7 +196,7 @@ export async function recordProductionRun(props: {
   if (
     new Date(props.measurementEnd).getTime() < new Date(props.measurementStart).getTime()
   ) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'Production measurement end must be after its start.',
     })
@@ -209,7 +209,7 @@ export async function recordProductionRun(props: {
     metrics.length === 0 &&
     evidence.length === 0
   ) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.missingEvidence,
       message:
         'A production outcome assessment requires observed metrics or supporting evidence. Do not claim outcomes without observed data.',
@@ -225,7 +225,7 @@ export async function recordProductionRun(props: {
     expectedRevision: props.expectedRevision,
     mutate: (state) => {
       if (state.productionRuns.some((run) => run.runId === runId)) {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.conflict,
           message: `Production run ${runId} already exists.`,
         })

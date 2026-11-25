@@ -1,6 +1,6 @@
 ---
 name: feature-updater
-description: Update an existing Feature Manager feature from a natural-language change request. Use when a user asks to add, remove, rename, split, or change an existing feature's requirements, flows, screens, tasks, file scope, rubrics, evaluations, or decisions.
+description: Update an existing Agent Center feature from a natural-language change request. Use when a user asks to add, remove, rename, split, or change an existing feature's requirements, flows, screens, tasks, file scope, rubrics, evaluations, or decisions.
 ---
 
 # Feature Updater
@@ -17,7 +17,7 @@ Use `.agents/skills/feature-planner/SKILL.md` to clarify ambiguous product inten
 1. **Resolve the feature.**
 
    ```bash
-   npm run fm -- feature list --json
+   npm run ac -- feature list --json
    ```
 
    Identify the exact feature ID. If the request names no feature or could match more than one, ask. Never create a duplicate feature for an update request.
@@ -25,12 +25,12 @@ Use `.agents/skills/feature-planner/SKILL.md` to clarify ambiguous product inten
 2. **Read the current contract and execution state.**
 
    ```bash
-   npm run fm -- feature approval <feature-id> --json
-   npm run fm -- feature validate <feature-id> --json
-   npm run fm -- status --json
+   npm run ac -- feature approval <feature-id> --json
+   npm run ac -- feature validate <feature-id> --json
+   npm run ac -- status --json
    ```
 
-   Inspect the affected files under `$FM_FEATURE_DIR/` (`$FM_FEATURES_PATH/<feature-id>/`). Do not read the whole repository unless the change requires it.
+   Inspect the affected files under `$AC_FEATURE_DIR/` (`$AC_FEATURES_PATH/<feature-id>/`). Do not read the whole repository unless the change requires it.
 
 3. **Apply the safety gate.**
 
@@ -69,32 +69,32 @@ Use `.agents/skills/feature-planner/SKILL.md` to clarify ambiguous product inten
 
 6. **Edit the plan safely.**
 
-   - Change only `$FM_FEATURE_DIR/`. Inside an Agent Center feature agent, the plan lives at `$FM_FEATURE_DIR/`, not in the agent worktree; edit that path and validate with `"$FM_CLI" feature validate <feature-id> --json`.
+   - Change only `$AC_FEATURE_DIR/`. Inside an Agent Center feature agent, the plan lives at `$AC_FEATURE_DIR/`, not in the agent worktree; edit that path and validate with `"$AC_CLI" feature validate <feature-id> --json`.
    - Preserve existing IDs unless the ID itself is wrong.
    - Bump a rubric version when approved criteria change.
    - Supersede decisions rather than rewriting approved ones. Record decision changes as drafts, not source edits:
-     - `fm decision propose <feature-id> --input -` for a new decision;
-     - `fm decision supersede <feature-id> --from D-02 --input -` for a replacement;
-     - `fm decision withdraw <feature-id> --draft D-05` for your own stale proposal.
-       A draft does not change the plan version. The human accepts it with `fm decision accept ... --by <human> --confirm-human`, then approves it. Never accept or approve a draft yourself.
-   - Record open questions with `fm question open <feature-id> --input -`; do not answer them for the human.
+     - `ac decision propose <feature-id> --input -` for a new decision;
+     - `ac decision supersede <feature-id> --from D-02 --input -` for a replacement;
+     - `ac decision withdraw <feature-id> --draft D-05` for your own stale proposal.
+       A draft does not change the plan version. The human accepts it with `ac decision accept ... --by <human> --confirm-human`, then approves it. Never accept or approve a draft yourself.
+   - Record open questions with `ac question open <feature-id> --input -`; do not answer them for the human.
    - Update task file scope and dependencies when files move.
    - Remove orphaned references and add missing coverage.
-   - Do not edit `.feature-manager/state.json`.
+   - Do not edit `.agent-center/state.json`.
    - Do not change application code. This skill updates the plan, not the implementation.
 
 7. **Validate.**
 
    ```bash
-   npm run fm -- feature validate <feature-id> --json
+   npm run ac -- feature validate <feature-id> --json
    ```
 
-   Fix all structural errors. Approval errors `FM224`, `FM225`, and `FM226` are expected after changing a plan or rubric; they remain until a human re-approves. Do not edit state to clear them. Treat warnings as review items, not as noise.
+   Fix all structural errors. Approval errors `AC224`, `AC225`, and `AC226` are expected after changing a plan or rubric; they remain until a human re-approves. Do not edit state to clear them. Treat warnings as review items, not as noise.
 
 8. **Show the diff.**
 
    ```bash
-   git diff -- "$FM_FEATURE_PATH"
+   git diff -- "$AC_FEATURE_PATH"
    ```
 
    Summarize:
@@ -120,14 +120,14 @@ Use `.agents/skills/feature-planner/SKILL.md` to clarify ambiguous product inten
    When the human explicitly instructs this workflow to approve (for example "approve it", "run the approvals"), run the applicable commands yourself in this order and re-validate after each step:
 
    ```bash
-   npm run fm -- rubric approve <feature-id> --rubric RUB-01 --by <human> --confirm-human
-   npm run fm -- feature approve <feature-id> --by <human> --confirm-human \
+   npm run ac -- rubric approve <feature-id> --rubric RUB-01 --by <human> --confirm-human
+   npm run ac -- feature approve <feature-id> --by <human> --confirm-human \
      --confirm-problem --confirm-users --confirm-outcome --confirm-worth-building \
      [--acknowledge AS-01] --skip-rubrics
-   npm run fm -- feature section-approve <feature-id> --by <human> --confirm-human --section all
+   npm run ac -- feature section-approve <feature-id> --by <human> --confirm-human --section all
    ```
 
-   Include any applicable decision approvals in the request and use `npm run fm -- decision approve ... --confirm-human` for each explicitly approved decision. Resolve product questions before requesting approval; do not treat an answer to a product question as approval.
+   Include any applicable decision approvals in the request and use `npm run ac -- decision approve ... --confirm-human` for each explicitly approved decision. Resolve product questions before requesting approval; do not treat an answer to a product question as approval.
 
    Use the approver name the human gives, or the name on the feature's most recent human approval. This mirrors the `feature-plan-review` exception in `AGENTS.md`: approval records `actor: 'human'`, so the human's instruction is the sign-off. Never approve without it, never infer it, and report the resulting plan version and validation state afterwards.
 

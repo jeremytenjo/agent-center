@@ -13,7 +13,7 @@ import { loadFeatureBundle } from '../src/core/features/loadFeatureBundle/loadFe
 import { baseFeatureInput, createTempRepository } from './helpers/fixtures'
 
 test('writes resolved open questions into discovery.ts without changing the rest of the file', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'fm-open-questions-'))
+  const directory = await mkdtemp(join(tmpdir(), 'ac-open-questions-'))
   const path = join(directory, 'discovery.ts')
   try {
     await writeFile(

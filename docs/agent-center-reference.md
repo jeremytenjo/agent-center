@@ -1,14 +1,14 @@
-# Feature Manager
+# Agent Center
 
-> **Naming:** Agent Center is the product. Feature Manager is the planning and verification subsystem it exposes; the package, CLI, MCP server, and feature data keep the Feature Manager name.
+> **Naming:** Agent Center is the product and the name of its planning and verification subsystem. The package, CLI, MCP server, and feature data all use that name.
 
-Feature Manager is an agent-first system for discovering, planning, implementing, visualizing, and verifying software features. The standalone UI is built with **React, Tailwind CSS v4, and shadcn/ui** (`radix-nova` preset). One authoritative feature model powers:
+Agent Center is an agent-first system for discovering, planning, implementing, visualizing, and verifying software features. The standalone UI is built with **React, Tailwind CSS v4, and shadcn/ui** (`radix-nova` preset). One authoritative feature model powers:
 
 - a standalone Vite + React + Tailwind CSS + shadcn/ui human interface;
-- an `fm` CLI;
+- an `ac` CLI;
 - an MCP server for coding agents.
 
-The goal is software that solves real user problems, not merely completed tasks. A feature can be technically verified and still fail its product outcome; Feature Manager keeps those states distinct.
+The goal is software that solves real user problems, not merely completed tasks. A feature can be technically verified and still fail its product outcome; Agent Center keeps those states distinct.
 
 ## Setup
 
@@ -19,29 +19,29 @@ cd integrations/agent-center
 npm install
 cd ../..
 
-npm run dev                 # starts Feature Manager with Supabase and Expo
-npm run agent-center:dev # starts only the Feature Manager server
+npm run dev                 # starts Agent Center with Supabase and Expo
+npm run agent-center:dev # starts only the Agent Center server
 ```
 
-Open <http://127.0.0.1:5174>. `npm run dev` starts Feature Manager from `scripts/dev.ts` and restarts it if port 5174 already has a running Feature Manager server.
+Open <http://127.0.0.1:5174>. `npm run dev` starts Agent Center from `scripts/dev.ts` and restarts it if port 5174 already has a running Agent Center server.
 
-The dev server exposes the Feature Manager API. `npm run agent-center:build` builds the UI, and `npm run agent-center:preview` serves the preview with the same API plugin. The built `dist/` is not a standalone backend: static hosting without the API cannot read repository data.
+The dev server exposes the Agent Center API. `npm run agent-center:build` builds the UI, and `npm run agent-center:preview` serves the preview with the same API plugin. The built `dist/` is not a standalone backend: static hosting without the API cannot read repository data.
 
-The UI stack is configured through `components.json`, `@tailwindcss/vite`, and `src/styles.css`. shadcn components live in `src/components/ui/`. The `@feature-manager` alias maps to `src/` in both TypeScript and Vite.
+The UI stack is configured through `components.json`, `@tailwindcss/vite`, and `src/styles.css`. shadcn components live in `src/components/ui/`. The `@agent-center` alias maps to `src/` in both TypeScript and Vite.
 
 ### UI system
 
 - Tailwind CSS v4 with shadcn/ui (`radix-nova`), Inter Variable, and JetBrains Mono.
 - Dark, neutral surfaces with one cyan accent; semantic `success`, `warning`, `info`, and `destructive` tokens.
 - The interface follows the [ui-skills](https://github.com/ibelick/ui-skills) baseline: sentence-case labels, accessible Radix primitives, structural skeletons, one clear action per empty state, no gradients/glow, `text-balance` headings, `text-pretty` copy, and restrained motion.
-- The light editorial theme of the ui-skills site is not applied; Feature Manager keeps its established dark identity.
+- The light editorial theme of the ui-skills site is not applied; Agent Center keeps its established dark identity.
 
 Other commands:
 
 ```bash
 npm run agent-center:check   # TypeScript type check
 npm run agent-center:test    # focused Node tests
-npm run fm -- --help            # CLI help
+npm run ac -- --help            # CLI help
 ```
 
 ## Project layout
@@ -66,20 +66,20 @@ Projects configure Agent Center with one declarative `agent-center.config.ts`, f
     │   ├── evaluations.ts
     │   └── production-evaluations.ts
     ├── decisions/decisions.ts
-    └── .feature-manager/state.json
+    └── .agent-center/state.json
 ```
 
 - Feature definitions are declarative TypeScript.
-- `.feature-manager/state.json` holds execution state, human approvals, and append-only evaluation history.
+- `.agent-center/state.json` holds execution state, human approvals, and append-only evaluation history.
 - `<features.path>/user-onboarding/` is a realistic example. Its approval record is **seeded demo data** (`Example reviewer (seeded demo)`), not a real product approval. Replace it before using the example as an implementation contract.
 - `<features.path>/test-lab/` is an intentionally unapproved, high-risk fixture for testing approval, risk, scope, and model inversion. Approve it only after reviewing it as a human; it is not a production feature.
 
 ## TypeScript definition system
 
-Agent Center ships `@feature-manager/schemas/define`. When a project's config or feature definition imports it, Agent Center installs a stamped, types-only copy so editors and `tsc` resolve the helpers; the definitions are still parsed statically and never executed. `npm run contracts:generate` in the Agent Center repository regenerates the public types from the Zod schemas.
+Agent Center ships `@agent-center/schemas/define`. When a project's config or feature definition imports it, Agent Center installs a stamped, types-only copy so editors and `tsc` resolve the helpers; the definitions are still parsed statically and never executed. `npm run contracts:generate` in the Agent Center repository regenerates the public types from the Zod schemas.
 
 ```ts
-import { defineFeature, defineTask } from '@feature-manager/schemas/define'
+import { defineFeature, defineTask } from '@agent-center/schemas/define'
 
 export default defineFeature({
   id: 'user-onboarding',
@@ -122,7 +122,7 @@ export default defineFeature({
 Tasks use stable ids and reference requirements instead of duplicating them:
 
 ```ts
-import { defineTask } from '@feature-manager/schemas/define'
+import { defineTask } from '@agent-center/schemas/define'
 
 export default defineTask({
   id: 'T-02',
@@ -155,34 +155,34 @@ Functions, classes, loops, property access, arbitrary calls, package imports, `p
 Run through the root script:
 
 ```bash
-npm run fm -- status                      # cross-feature "what needs attention"
-npm run fm -- status --json               # stable JSON envelope
+npm run ac -- status                      # cross-feature "what needs attention"
+npm run ac -- status --json               # stable JSON envelope
 
-npm run fm -- feature list --json
-npm run fm -- feature show user-onboarding --json
-npm run fm -- feature validate user-onboarding --json
-npm run fm -- feature rename user-onboarding --title "User onboarding" --json
-npm run fm -- feature approval user-onboarding --json
-npm run fm -- discovery show user-onboarding --json
+npm run ac -- feature list --json
+npm run ac -- feature show user-onboarding --json
+npm run ac -- feature validate user-onboarding --json
+npm run ac -- feature rename user-onboarding --title "User onboarding" --json
+npm run ac -- feature approval user-onboarding --json
+npm run ac -- discovery show user-onboarding --json
 
-npm run fm -- task list user-onboarding --json
-npm run fm -- task ready user-onboarding --json
-npm run fm -- task show T-02 --json
-npm run fm -- context T-02 --feature user-onboarding --json
+npm run ac -- task list user-onboarding --json
+npm run ac -- task ready user-onboarding --json
+npm run ac -- task show T-02 --json
+npm run ac -- context T-02 --feature user-onboarding --json
 
-npm run fm -- rubric list user-onboarding --json
-npm run fm -- eval list user-onboarding --json
-npm run fm -- eval promote user-onboarding <run-id> --by "Your Name" \
+npm run ac -- rubric list user-onboarding --json
+npm run ac -- eval list user-onboarding --json
+npm run ac -- eval promote user-onboarding <run-id> --by "Your Name" \
   --command "npm run test:feature -- user-onboarding" --json
-npm run fm -- decision list user-onboarding --json
-npm run fm -- architecture user-onboarding --json
-npm run fm -- branch prune --dry-run --json
-npm run fm -- branch prune --feature user-onboarding --json
+npm run ac -- decision list user-onboarding --json
+npm run ac -- architecture user-onboarding --json
+npm run ac -- branch prune --dry-run --json
+npm run ac -- branch prune --feature user-onboarding --json
 ```
 
-**Create feature** on the Features page (top right) or in the Agent Center sidebar opens one dialog. It asks for a brief and, optionally, the model and effort to plan with; both default to the **Create feature model** in Agent Center settings. The provisional name and list description are derived from the brief, and the planning agent sets the final name from the finished plan with `fm feature rename ... --title ...`. The name stays editable from the pencil beside the feature title. Renaming changes `title`, which changes the plan version and makes the current approval stale.
+**Create feature** on the Features page (top right) or in the Agent Center sidebar opens one dialog. It asks for a brief and, optionally, the model and effort to plan with; both default to the **Create feature model** in Agent Center settings. The provisional name and list description are derived from the brief, and the planning agent sets the final name from the finished plan with `ac feature rename ... --title ...`. The name stays editable from the pencil beside the feature title. Renaming changes `title`, which changes the plan version and makes the current approval stale.
 
-Global options: `--root <path>`, `--json`, `--help`, `--version`. The root may also be set with `FM_ROOT`. Without either, the CLI walks up to the nearest directory containing `features/` or an `integrations/agent-center` directory. The project's `agent-center.config.ts` is discovered inside that root and may set a different `features.path`.
+Global options: `--root <path>`, `--json`, `--help`, `--version`. The root may also be set with `AC_ROOT`. Without either, the CLI walks up to the nearest directory containing `features/` or an `integrations/agent-center` directory. The project's `agent-center.config.ts` is discovered inside that root and may set a different `features.path`.
 
 Human output is the default. `--json` uses stable envelopes. Errors return:
 
@@ -197,30 +197,30 @@ Exit codes: `1` internal, `2` usage, `3` not found, `4` validation/approval, `5`
 A human must review and approve the plan and current rubric versions:
 
 ```bash
-npm run fm -- feature approve user-onboarding \
+npm run ac -- feature approve user-onboarding \
   --by "Your Name" --confirm-human \
   --confirm-problem --confirm-users --confirm-outcome --confirm-worth-building \
   --acknowledge AS-01 \
   --note "Reviewed problem, users, outcome, evidence, assumptions, criteria, rubrics, and evaluations."
 ```
 
-Agents must not run this on the human's behalf. The UI provides the same gate in the Summary tab. Plan approval also records approvals for the current rubric versions; individual rubrics can be approved in the Rubrics tab or with `fm rubric approve`.
+Agents must not run this on the human's behalf. The UI provides the same gate in the Summary tab. Plan approval also records approvals for the current rubric versions; individual rubrics can be approved in the Rubrics tab or with `ac rubric approve`.
 
 Approval is tied to a computed `planVersion`. Any planning change invalidates it. Rubric approval is tied to the rubric version and content hash; changing approved criteria requires a new version and approval.
 
 ### Decision drafts
 
-Agents and humans propose decisions as drafts. A draft is stored in `.feature-manager/state.json` and does not change the plan version, so proposing cannot invalidate the approval it depends on.
+Agents and humans propose decisions as drafts. A draft is stored in `.agent-center/state.json` and does not change the plan version, so proposing cannot invalidate the approval it depends on.
 
 ```bash
-cat draft.json | npm run fm -- decision propose agent-center --input - --agent Planner --json
-npm run fm -- decision supersede agent-center --from D-02 --input - --agent Planner --json
-npm run fm -- decision drafts agent-center --json
-npm run fm -- decision accept agent-center --draft D-03 --by "Your Name" --confirm-human --approve
-npm run fm -- decision reject agent-center --draft D-03 --by "Your Name" --confirm-human
+cat draft.json | npm run ac -- decision propose agent-center --input - --agent Planner --json
+npm run ac -- decision supersede agent-center --from D-02 --input - --agent Planner --json
+npm run ac -- decision drafts agent-center --json
+npm run ac -- decision accept agent-center --draft D-03 --by "Your Name" --confirm-human --approve
+npm run ac -- decision reject agent-center --draft D-03 --by "Your Name" --confirm-human
 ```
 
-`accept` writes the decision into the authored plan, validates it, restores the previous source on failure, and reports the changed sections. `--approve` also records the human decision approval in the same step; without it the decision stays proposed. `withdraw` only removes the author's own draft. Questions follow the same split: agents use `fm question open` and `fm question propose-answer`, and a human resolves with `fm question answer ... --confirm-human`.
+`accept` writes the decision into the authored plan, validates it, restores the previous source on failure, and reports the changed sections. `--approve` also records the human decision approval in the same step; without it the decision stays proposed. `withdraw` only removes the author's own draft. Questions follow the same split: agents use `ac question open` and `ac question propose-answer`, and a human resolves with `ac question answer ... --confirm-human`.
 
 The UI's human reviewer fields default to the local git identity. The server reads `github.user`, a non-spaced `user.name`, or the email local part in that order, and exposes it at `GET /api/identity`. It is only a default; the human still reviews and confirms the action.
 
@@ -236,22 +236,22 @@ todo → ready → in_progress → implemented → in_review → verified
 
 ```bash
 # Claim atomically
-npm run fm -- task claim T-02 --feature user-onboarding --agent codex
+npm run ac -- task claim T-02 --feature user-onboarding --agent codex
 
 # Report a blocker
-npm run fm -- task block T-02 --feature user-onboarding --agent codex --reason "Figma asset unavailable"
+npm run ac -- task block T-02 --feature user-onboarding --agent codex --reason "Figma asset unavailable"
 
 # Release or recover
-npm run fm -- task release T-02 --feature user-onboarding --agent codex --session <session>
-npm run fm -- task recover user-onboarding --older-than-minutes 60 --agent codex
+npm run ac -- task release T-02 --feature user-onboarding --agent codex --session <session>
+npm run ac -- task recover user-onboarding --older-than-minutes 60 --agent codex
 
 # Implementation handoff
-npm run fm -- task complete T-02 --feature user-onboarding --agent codex --session <session> --note "..."
+npm run ac -- task complete T-02 --feature user-onboarding --agent codex --session <session> --note "..."
 
 # Review
-npm run fm -- task start-review T-02 --feature user-onboarding --by reviewer
-npm run fm -- task rework T-02 --feature user-onboarding --by reviewer --reason "AC-02 fails"
-npm run fm -- task verify T-02 --feature user-onboarding --by reviewer
+npm run ac -- task start-review T-02 --feature user-onboarding --by reviewer
+npm run ac -- task rework T-02 --feature user-onboarding --by reviewer --reason "AC-02 fails"
+npm run ac -- task verify T-02 --feature user-onboarding --by reviewer
 ```
 
 Claims use an exclusive per-feature lock, a claim session, and optional `--expected-revision`. Completion and verification compare the git diff since the claim revision against the task's writable files; changes outside that scope are rejected with `E_TASK_SCOPE_VIOLATION`. The implementer cannot verify their own task. Verification requires passing latest results for applicable evaluations.
@@ -259,15 +259,15 @@ Claims use an exclusive per-feature lock, a claim session, and optional `--expec
 High-risk tasks—those touching auth, permissions, payments, migrations, secrets, deployment, or similar sensitive paths—require at least two applicable evaluations and model inversion. Pass the implementation model at claim time and a different reviewer model at verification:
 
 ```bash
-npm run fm -- task claim T-01 --feature user-onboarding --agent codex --model claude-sonnet
-npm run fm -- task verify T-01 --feature user-onboarding --by reviewer --model gpt-5
+npm run ac -- task claim T-01 --feature user-onboarding --agent codex --model claude-sonnet
+npm run ac -- task verify T-01 --feature user-onboarding --by reviewer --model gpt-5
 ```
 
 The Tasks tab shows the derived risk level, reasons, required evaluations, and model-inversion requirement.
 
 ### Task Context Packages
 
-`fm context` returns deterministic, validated context: feature identity, plan version, task description, dependencies and blockers, full acceptance criteria, requirements, screens and Figma references, planned files, approved decisions, applicable rubric criteria, evaluations, product problem/outcome/user needs, assumptions, constraints, and a computed **stop policy**. It deliberately does not dump the full feature.
+`ac context` returns deterministic, validated context: feature identity, plan version, task description, dependencies and blockers, full acceptance criteria, requirements, screens and Figma references, planned files, approved decisions, applicable rubric criteria, evaluations, product problem/outcome/user needs, assumptions, constraints, and a computed **stop policy**. It deliberately does not dump the full feature.
 
 The stop policy makes the execution contract explicit:
 
@@ -319,7 +319,7 @@ Record pre-release runs with a JSON input:
 ```
 
 ```bash
-npm run fm -- eval record user-onboarding --input run.json --json
+npm run ac -- eval record user-onboarding --input run.json --json
 ```
 
 Passing results are rejected when the evaluation declares required evidence and none is provided, or when the run records error/critical findings. Evaluation history retains the rubric versions used.
@@ -331,13 +331,13 @@ Passing results are rejected when the evaluation declares required evidence and 
 Promote a failed, partial, blocked, or inconclusive run into a durable regression case:
 
 ```bash
-npm run fm -- eval promote user-onboarding <run-id> \
+npm run ac -- eval promote user-onboarding <run-id> \
   --by "Your Name" \
   --command "npm run test:feature -- user-onboarding" \
   --title "Lost progress on relaunch" --json
 ```
 
-The case snapshots the source run, expected behavior, observed result, plan version, rubric versions, findings, evidence, and an executable replay command. Passing and pending runs are rejected, and a run can only produce one case. Cases are stored in `.feature-manager/state.json` and shown in the Evals tab.
+The case snapshots the source run, expected behavior, observed result, plan version, rubric versions, findings, evidence, and an executable replay command. Passing and pending runs are rejected, and a run can only produce one case. Cases are stored in `.agent-center/state.json` and shown in the Evals tab.
 
 Run every promoted case in CI with:
 
@@ -350,7 +350,7 @@ The runner executes each case's `replay.command` from the repository root and co
 Production runs require observed metrics or evidence:
 
 ```bash
-npm run fm -- production record user-onboarding --input production-run.json --json
+npm run ac -- production record user-onboarding --input production-run.json --json
 ```
 
 If no analytics provider is connected, leave the production evaluation pending or record a manual measurement with evidence. Never claim an outcome without observed data.
@@ -379,12 +379,12 @@ decision_propose, decision_supersede, decision_withdraw
 question_open, question_propose_answer
 ```
 
-Decision proposals are drafts in `.feature-manager/state.json`; they do not change the plan version. Only a human accepts a draft (`fm decision accept ... --confirm-human`), and approval remains a separate human action. Approval mutations are intentionally absent from MCP.
+Decision proposals are drafts in `.agent-center/state.json`; they do not change the plan version. Only a human accepts a draft (`ac decision accept ... --confirm-human`), and approval remains a separate human action. Approval mutations are intentionally absent from MCP.
 
-Pass `--feature <feature-id>` (or set `FM_FEATURE_ID`) to scope a server to one feature. Every load then rejects a different feature, so one agent cannot read or write another feature's plan.
+Pass `--feature <feature-id>` (or set `AC_FEATURE_ID`) to scope a server to one feature. Every load then rejects a different feature, so one agent cannot read or write another feature's plan.
 
 ```toml
-[mcp_servers.feature-manager]
+[mcp_servers.agent-center]
 command = "npm"
 args = [
   "--prefix",
@@ -406,7 +406,7 @@ The repository root is fixed at server startup. Tool inputs never accept a root,
 Add to Codex config (use absolute paths):
 
 ```toml
-[mcp_servers.feature-manager]
+[mcp_servers.agent-center]
 command = "npm"
 args = [
   "--prefix",
@@ -421,16 +421,16 @@ startup_timeout_sec = 20
 tool_timeout_sec = 120
 ```
 
-Alternatively set `FM_ROOT` in the server environment and omit `--root`.
+Alternatively set `AC_ROOT` in the server environment and omit `--root`.
 
 ### Agent models
 
 Open **Agent Center → model settings** (the gear in the sidebar, or `#/agents/config`) to manage the models the composer can run. Each model stores its provider, runtime, and authentication method:
 
-- **Codex CLI** runs OpenAI models. The server prefers the Codex CLI bundled with the installed Codex plugin when it exists, because older CLIs reject newer model ids. Set `FM_CODEX_COMMAND` to override it.
-- **DeepSeek harness** runs through the installed `dsh` CLI. Set `FM_DSH_COMMAND` to override it.
+- **Codex CLI** runs OpenAI models. The server prefers the Codex CLI bundled with the installed Codex plugin when it exists, because older CLIs reject newer model ids. Set `AC_CODEX_COMMAND` to override it.
+- **DeepSeek harness** runs through the installed `dsh` CLI. Set `AC_DSH_COMMAND` to override it.
 
-Authentication is per model: **CLI sign-in** uses the installed tool's existing login, while **API key** stores the key locally and passes it to the CLI under a named environment variable. When no key is saved, the variable already in the Feature Manager server environment is used as a fallback. Saved keys are written to `.feature-manager/agent-models.json` with mode `0600`, the directory is gitignored, and the browser only receives whether a key exists, never the key itself.
+Authentication is per model: **CLI sign-in** uses the installed tool's existing login, while **API key** stores the key locally and passes it to the CLI under a named environment variable. When no key is saved, the variable already in the Agent Center server environment is used as a fallback. Saved keys are written to `.agent-center/agent-models.json` with mode `0600`, the directory is gitignored, and the browser only receives whether a key exists, never the key itself.
 
 The model list, per-model command overrides, enabled state, and default model live in the same file. Delete the file to restore the built-in defaults. DeepSeek conversations keep their harness session id and transcript in the feature state so they survive a server restart; Codex conversations keep history in Codex, and switching runtimes starts a separate context.
 
@@ -438,7 +438,7 @@ The model list, per-model command overrides, enabled state, and default model li
 
 Each feature can have multiple named agents. Select a feature in Agent Center and use the agent selector under the title to switch conversations. The plus button creates an agent with a name and model; the more button renames it or deletes it. Each agent keeps its own model, Codex thread or DeepSeek session, and transcript, so separate lines of work do not share context.
 
-The active agent is the feature's default agent: task launches use its thread and model, and new conversations start there. Each turn receives a generated briefing (plan version, approval state, decisions, drafts, open questions, and its authority) and runs with `FM_ROOT` pointing at the canonical repository, so Feature Manager commands are authoritative even when the agent works in a worktree. `$FM_CLI` is the launcher to use; it resolves the CLI from the canonical root and the agent's sandbox is granted write access only to its own `<features.path>/<id>/` directory. Feature agents also receive `FM_FEATURES_PATH`, `FM_FEATURE_PATH`, and `FM_FEATURE_DIR`, which describe the configured features folder, the feature's relative path, and the canonical feature directory. Task launches require a Codex agent; switch to one when the feature's active agent uses the DeepSeek harness. Existing single-agent state is migrated into `Agent 1` on first read, while the legacy feature-agent fields stay synchronized to the active agent for compatibility.
+The active agent is the feature's default agent: task launches use its thread and model, and new conversations start there. Each turn receives a generated briefing (plan version, approval state, decisions, drafts, open questions, and its authority) and runs with `AC_ROOT` pointing at the canonical repository, so Agent Center commands are authoritative even when the agent works in a worktree. `$AC_CLI` is the launcher to use; it resolves the CLI from the canonical root and the agent's sandbox is granted write access only to its own `<features.path>/<id>/` directory. Feature agents also receive `AC_FEATURES_PATH`, `AC_FEATURE_PATH`, and `AC_FEATURE_DIR`, which describe the configured features folder, the feature's relative path, and the canonical feature directory. Task launches require a Codex agent; switch to one when the feature's active agent uses the DeepSeek harness. Existing single-agent state is migrated into `Agent 1` on first read, while the legacy feature-agent fields stay synchronized to the active agent for compatibility.
 
 The model can be changed at any time from the composer. Changing it hands the conversation to the new model: the current transcript is persisted, the previous runtime thread or session is closed, and the new runtime starts from that transcript. If the agent is still responding, or a task run is active, wait for it to finish before changing the model.
 Each provider configuration has a default model and a **Show in composer** switch per model. The composer lists only the models that are shown. The **Global default** model and effort are used for new agents and tasks. The separate **Create feature model** card sets the planning model and effort used when creating a feature; the create dialog can override it for one feature.
@@ -504,10 +504,10 @@ Feature removal is UI-only. The Settings modal opens the destructive confirmatio
 
 Agent Center runs two kinds of conversation:
 
-- **Feature agents** belong to one feature and resolve to the built-in `feature-manager` type. They keep the generated feature briefing, the `$FM_CLI` decision and approval surface, and their plan scope.
+- **Feature agents** belong to one feature and resolve to the built-in `agent-center` type. They keep the generated feature briefing, the `$AC_CLI` decision and approval surface, and their plan scope.
 - **Agent conversations** start from a saved custom type in the Agents sidebar and run at the repository root with the normal shell and file tools. Both kinds share one conversation list: feature conversations sit under their features, and agent conversations follow, grouped by type. Selecting a feature opens its agents; selecting an agent conversation opens its chat.
 
-Types and conversations are local and are not committed: types live in `.feature-manager/agent-types.json`, conversations in `.feature-manager/conversations/<id>.json`. Editing a type is forward-only — a conversation stores the type name, prompt, model, and effort it started with, so an edit only affects conversations created afterward. A type referenced by a conversation can be archived but not deleted, and the built-in Feature Manager type can never be edited, archived, or deleted.
+Types and conversations are local and are not committed: types live in `.agent-center/agent-types.json`, conversations in `.agent-center/conversations/<id>.json`. Editing a type is forward-only — a conversation stores the type name, prompt, model, and effort it started with, so an edit only affects conversations created afterward. A type referenced by a conversation can be archived but not deleted, and the built-in Agent Center type can never be edited, archived, or deleted.
 
 A type's system prompt is configuration, not a permission boundary. It can guide the agent, but it cannot restrict what the agent reads or writes; there is no per-type tool allowlist or sandbox in this slice. Model and effort changes are validated against the enabled models and their runtimes before they are saved, and an unavailable model keeps the conversation's previous settings.
 
@@ -538,9 +538,9 @@ draft → ready → in_progress → review → completed
 
 `draft` does not require plan approval. Every later stage requires the current plan to be human-approved. The displayed stage is derived from approval and task state, so an approved plan moves a feature from `draft` to `ready` without editing `feature.ts`; `completed` is derived automatically when all tasks are verified and all required approvals are current; legacy `verified` and `completed` definition values remain readable. `blocked` and `changes_required` remain task-level exception states.
 
-Feature-agent branches (`fm/<feature-id>/<agent-id>`) are workspaces, not release units: a feature reaches `main` once, and merging does not delete the branch. `fm branch prune` removes an agent's worktree and branch only for a feature the merge gate already reports merged, and only when the worktree is clean and the branch is fully contained in local `main`; otherwise it reports why it kept them. A pruned agent is recorded as pruned: it runs read-only at the repository root and its workspace is not recreated. `--dry-run` returns the same decision without changing anything. Deleting an agent remains the explicit way to discard its work. Verification merges local `main` into the verification checkout before recording the revision, so the recorded revision already contains `main` and the approved merge can fast-forward.
+Feature-agent branches (`ac/<feature-id>/<agent-id>`) are workspaces, not release units: a feature reaches `main` once, and merging does not delete the branch. `ac branch prune` removes an agent's worktree and branch only for a feature the merge gate already reports merged, and only when the worktree is clean and the branch is fully contained in local `main`; otherwise it reports why it kept them. A pruned agent is recorded as pruned: it runs read-only at the repository root and its workspace is not recreated. `--dry-run` returns the same decision without changing anything. Deleting an agent remains the explicit way to discard its work. Verification merges local `main` into the verification checkout before recording the revision, so the recorded revision already contains `main` and the approved merge can fast-forward.
 
-A merged feature is archived by the merge that ships it: `state.json` records who archived it, when, and why, and the derived status is `archived`. An archived feature is read-only — task transitions, plan and decision edits, quality records, and agent runs all refuse with the archived error; `fm feature unarchive <feature-id> --by <human> --reason <text>` is the only mutation that restores it. Archived features leave the default list and are returned by `GET /api/features?includeArchived=true`; the shared status badge renders them as Archived.
+A merged feature is archived by the merge that ships it: `state.json` records who archived it, when, and why, and the derived status is `archived`. An archived feature is read-only — task transitions, plan and decision edits, quality records, and agent runs all refuse with the archived error; `ac feature unarchive <feature-id> --by <human> --reason <text>` is the only mutation that restores it. Archived features leave the default list and are returned by `GET /api/features?includeArchived=true`; the shared status badge renders them as Archived.
 
 ## Validation and tests
 
@@ -557,7 +557,7 @@ The core detects:
 - missing planned files and unplanned dependencies from newly created files;
 - repository boundary violations.
 
-Findings have stable codes (`FM100`–`FM241`) and affected entity ids. Blocking errors and advisory warnings are separated.
+Findings have stable codes (`AC100`–`AC241`) and affected entity ids. Blocking errors and advisory warnings are separated.
 
 Run:
 
@@ -590,4 +590,4 @@ Current tests cover safe loading, discovery, schema validation, discovery valida
 - The example's seeded approval is demo data. A real human must re-approve it before implementation.
 - Production metrics are not measured. The example definitions remain pending until the existing PostHog data is examined.
 - Automatic parallel-agent launching/orchestration is intentionally not implemented.
-- Backlog.md has been removed. Feature Manager is the feature-planning source of truth.
+- Backlog.md has been removed. Agent Center is the feature-planning source of truth.

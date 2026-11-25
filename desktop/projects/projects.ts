@@ -28,7 +28,7 @@ function validateLogoPattern(props: { pattern: string }): { pattern: string } {
     pattern.includes('\\') ||
     pattern
       .split('/')
-      .some((part) => part === '..' || part === '.git' || part === '.feature-manager')
+      .some((part) => part === '..' || part === '.git' || part === '.agent-center')
   ) {
     throw new Error('Use a project-relative pattern without parent folders.')
   }
@@ -53,7 +53,7 @@ function findLogoCandidates(props: { directory: string; pattern: string }): {
     entries.forEach((entry) => {
       if (inspected++ >= 20000 || entry.isSymbolicLink()) return
       if (entry.isDirectory()) {
-        if (!['.git', '.feature-manager', 'node_modules'].includes(entry.name))
+        if (!['.git', '.agent-center', 'node_modules'].includes(entry.name))
           visit(path.join(directory, entry.name), `${prefix}${entry.name}/`, depth + 1)
       } else if (entry.isFile() && /\.(png|ico|jpe?g|webp|svg)$/i.test(entry.name))
         paths.push(`${prefix}${entry.name}`)
@@ -264,7 +264,7 @@ function setProjectLogoPath(props: ProjectInput & { logoPath: string }) {
           part === '.' ||
           part === '..' ||
           part === '.git' ||
-          part === '.feature-manager' ||
+          part === '.agent-center' ||
           part === 'node_modules',
       )
   )
@@ -340,12 +340,12 @@ function createProject(props: ProjectInput) {
   fs.writeFileSync(path.join(directory, 'README.md'), `# ${path.basename(directory)}\n`)
   fs.writeFileSync(
     path.join(directory, '.gitignore'),
-    ['node_modules/', '.feature-manager/', '.env*', ''].join('\n'),
+    ['node_modules/', '.agent-center/', '.env*', ''].join('\n'),
   )
   fs.writeFileSync(
     path.join(directory, 'agent-center.config.ts'),
     [
-      `import { defineAgentCenterConfig } from '@feature-manager/schemas/define'`,
+      `import { defineAgentCenterConfig } from '@agent-center/schemas/define'`,
       '',
       'export default defineAgentCenterConfig({',
       `  features: { path: 'features' },`,

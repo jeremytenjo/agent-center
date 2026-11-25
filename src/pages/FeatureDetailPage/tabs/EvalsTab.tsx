@@ -497,7 +497,7 @@ export function EvalsTab(props: { detail: FeatureDetailView; onRefresh: () => vo
             {detail.regressionCases.length === 0 ? (
               <p className='text-sm text-muted-foreground'>
                 No failing or inconclusive runs have been promoted. Use{' '}
-                <span className='font-mono text-xs'>fm eval promote</span> to freeze a run
+                <span className='font-mono text-xs'>ac eval promote</span> to freeze a run
                 as a durable regression case.
               </p>
             ) : (
@@ -606,9 +606,9 @@ export function EvalsTab(props: { detail: FeatureDetailView; onRefresh: () => vo
               leave them pending or record manual evidence.
             </p>
             <pre className='mt-3 overflow-x-auto rounded-lg border border-border bg-muted/30 p-3 font-mono text-xs'>
-              {`npm run fm -- eval record ${detail.feature.id} --input evaluation-run.json --json
-npm run fm -- eval promote ${detail.feature.id} <run-id> --by <human> --command "<test command>" [--json]
-npm run fm -- production record ${detail.feature.id} --input production-run.json --json`}
+              {`npm run ac -- eval record ${detail.feature.id} --input evaluation-run.json --json
+npm run ac -- eval promote ${detail.feature.id} <run-id> --by <human> --command "<test command>" [--json]
+npm run ac -- production record ${detail.feature.id} --input production-run.json --json`}
             </pre>
           </Section>
         </>

@@ -6,9 +6,9 @@ import {
 
 /**
  * The read-only instructions every generic agent conversation starts with.
- * The editable type prompt is appended after this block. Feature Manager keeps
+ * The editable type prompt is appended after this block. Agent Center keeps
  * its own generated briefing path in buildFeatureBriefing; this module never
- * adds feature facts, Feature Manager tools, or approval guidance.
+ * adds feature facts, Agent Center tools, or approval guidance.
  */
 export const AGENT_PROMPT_BASE = [
   'You are a general-purpose repository agent running in Agent Center. Your working directory is the repository root.',

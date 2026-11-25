@@ -8,7 +8,7 @@ import {
   resolveRepositoryPath,
   scanRepository,
 } from '../src/core/repositories/repositoryScanner/scanRepository/scanRepository'
-import { FeatureManagerError } from '../src/core/errors/FeatureManagerError'
+import { AgentCenterError } from '../src/core/errors/AgentCenterError'
 
 import { baseFeatureInput, createTempRepository } from './helpers/fixtures'
 
@@ -47,12 +47,12 @@ test('rejects repository paths outside the configured root', async () => {
     await assert.rejects(
       () => resolveRepositoryPath({ root: fixture.root, path: '../outside.ts' }),
       (error: unknown) =>
-        error instanceof FeatureManagerError && error.code === 'E_REPOSITORY_BOUNDARY',
+        error instanceof AgentCenterError && error.code === 'E_REPOSITORY_BOUNDARY',
     )
     await assert.rejects(
       () => scanRepository({ root: fixture.root, paths: ['/etc/passwd'] }),
       (error: unknown) =>
-        error instanceof FeatureManagerError && error.code === 'E_REPOSITORY_BOUNDARY',
+        error instanceof AgentCenterError && error.code === 'E_REPOSITORY_BOUNDARY',
     )
   } finally {
     await fixture.cleanup()
@@ -75,7 +75,7 @@ test('rejects symlinks that resolve outside the repository', async () => {
     await assert.rejects(
       () => scanRepository({ root: fixture.root, paths: ['src/link.ts'] }),
       (error: unknown) =>
-        error instanceof FeatureManagerError && error.code === 'E_REPOSITORY_BOUNDARY',
+        error instanceof AgentCenterError && error.code === 'E_REPOSITORY_BOUNDARY',
     )
   } finally {
     await fixture.cleanup()
@@ -127,10 +127,10 @@ test('compares planned create, modify, reuse, and unplanned dependency signals',
     assert.equal(statuses.get('src/existing.ts'), 'unexpected_present')
     assert.equal(statuses.get('src/missing.ts'), 'missing')
     assert.equal(statuses.get('components/Missing.tsx'), 'missing')
-    assert.ok(result.findings.some((finding) => finding.code === 'FM221'))
-    assert.ok(result.findings.some((finding) => finding.code === 'FM222'))
-    assert.ok(result.findings.some((finding) => finding.code === 'FM208'))
-    assert.ok(result.findings.some((finding) => finding.code === 'FM232'))
+    assert.ok(result.findings.some((finding) => finding.code === 'AC221'))
+    assert.ok(result.findings.some((finding) => finding.code === 'AC222'))
+    assert.ok(result.findings.some((finding) => finding.code === 'AC208'))
+    assert.ok(result.findings.some((finding) => finding.code === 'AC232'))
   } finally {
     await fixture.cleanup()
   }
@@ -184,7 +184,7 @@ test('base feature fixture is used by repository tests', () => {
 
 test('missing reused files block plan approval through repository findings', async () => {
   const { approvePlan } = await import('../src/core/approvals/approvePlan/approvePlan')
-  const { FeatureManagerError } = await import('../src/core/errors/FeatureManagerError')
+  const { AgentCenterError } = await import('../src/core/errors/AgentCenterError')
   const fixture = await createTempRepository({ approved: false })
   try {
     const feature = {
@@ -232,7 +232,7 @@ test('missing reused files block plan approval through repository findings', asy
           additionalFindings: comparison.findings,
         }),
       (error: unknown) =>
-        error instanceof FeatureManagerError && error.code === 'E_VALIDATION_FAILED',
+        error instanceof AgentCenterError && error.code === 'E_VALIDATION_FAILED',
     )
   } finally {
     await fixture.cleanup()

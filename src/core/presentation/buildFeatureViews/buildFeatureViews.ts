@@ -225,7 +225,7 @@ export function buildFeatureSummary(props: {
       tags: props.feature.metadata.tags,
       branches: [
         ...new Set([
-          `fm/${props.feature.id}/feature`,
+          `ac/${props.feature.id}/feature`,
           ...(props.state.featureAgents ?? [])
             .map((agent) => agent.worktreeBranch)
             .filter((branch): branch is string => Boolean(branch)),

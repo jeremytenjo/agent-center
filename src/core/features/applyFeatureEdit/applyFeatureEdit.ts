@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import * as ts from 'typescript'
 
-import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 
 export type FeatureArrayProperty = 'openQuestions' | 'decisions'
 
@@ -127,7 +127,7 @@ export async function applyFeatureEdit(props: {
     }
   }
   if (!location) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: `This feature does not declare an editable ${props.property} array in its definition files.`,
       details: { featureDirectory: props.featureDirectory, property: props.property },

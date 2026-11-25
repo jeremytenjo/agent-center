@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 
 import { approveRubric } from '../../core/approvals/approvePlan/approvePlan'
 import { assertFeatureWritable } from '../../core/features/assertFeatureWritable/assertFeatureWritable'
-import { FeatureManagerError, ERROR_CODES } from '../../core/errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../core/errors/AgentCenterError'
 import {
   recordEvaluation,
   recordProductionRun,
@@ -25,7 +25,7 @@ function requireFeatureId(props: { args: ParsedArgs }): string {
   const id =
     props.args.positionals[2] ?? getStringFlag({ args: props.args, name: 'feature' })
   if (!id) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'A feature id is required.',
     })
@@ -36,7 +36,7 @@ function requireFeatureId(props: { args: ParsedArgs }): string {
 function requireFlag(props: { args: ParsedArgs; name: string; hint: string }): string {
   const value = getStringFlag({ args: props.args, name: props.name })
   if (!value?.trim()) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: `Missing --${props.name}. ${props.hint}`,
     })
@@ -47,7 +47,7 @@ function requireFlag(props: { args: ParsedArgs; name: string; hint: string }): s
 async function readJsonInput(props: { args: ParsedArgs }): Promise<unknown> {
   const input = getStringFlag({ args: props.args, name: 'input' })
   if (!input) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message:
         'Missing --input <file|->. Provide a JSON object matching the documented schema.',
@@ -62,7 +62,7 @@ async function readJsonInput(props: { args: ParsedArgs }): Promise<unknown> {
           process.stdin.on('error', reject)
         })
       : await readFile(input, 'utf8').catch((error: unknown) => {
-          throw new FeatureManagerError({
+          throw new AgentCenterError({
             code: ERROR_CODES.invalidArguments,
             message: `Could not read --input ${input}: ${(error as Error).message}`,
           })
@@ -70,7 +70,7 @@ async function readJsonInput(props: { args: ParsedArgs }): Promise<unknown> {
   try {
     return JSON.parse(raw)
   } catch (error) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: `--input is not valid JSON: ${(error as Error).message}`,
     })
@@ -124,7 +124,7 @@ export async function runRubricCommand(props: CommandContext): Promise<CommandRe
 
   if (action === 'approve') {
     if (!getBooleanFlag({ args: props.args, name: 'confirm-human' })) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message:
           'Rubric approval requires --confirm-human. Agents must not self-approve success criteria.',
@@ -170,7 +170,7 @@ export async function runRubricCommand(props: CommandContext): Promise<CommandRe
     }
   }
 
-  throw new FeatureManagerError({
+  throw new AgentCenterError({
     code: ERROR_CODES.invalidArguments,
     message: `Unknown rubric command: ${action ?? '(missing)'}. Try: list, approve.`,
   })
@@ -229,7 +229,7 @@ export async function runEvaluationCommand(
       bundle.state.evaluationRuns.find((candidate) => candidate.runId === runId) ??
       bundle.state.productionRuns.find((candidate) => candidate.runId === runId)
     if (!run) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.evaluationNotFound,
         message: `Run ${runId} does not exist in feature ${featureId}.`,
       })
@@ -265,13 +265,13 @@ export async function runEvaluationCommand(
     const expectedExitCode = expectedExitCodeRaw ? Number(expectedExitCodeRaw) : undefined
     const timeoutMs = timeoutRaw ? Number(timeoutRaw) : undefined
     if (expectedExitCode !== undefined && !Number.isInteger(expectedExitCode)) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message: '--expected-exit-code must be an integer.',
       })
     }
     if (timeoutMs !== undefined && (!Number.isInteger(timeoutMs) || timeoutMs <= 0)) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message: '--timeout-ms must be a positive integer.',
       })
@@ -302,7 +302,7 @@ export async function runEvaluationCommand(
     const raw = await readJsonInput({ args: props.args })
     const parsed = evaluationRecordInputSchema.safeParse(raw)
     if (!parsed.success) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message: `Evaluation input failed validation: ${parsed.error.issues
           .map((issue) => `${issue.path.map(String).join('.')}: ${issue.message}`)
@@ -339,7 +339,7 @@ export async function runEvaluationCommand(
     }
   }
 
-  throw new FeatureManagerError({
+  throw new AgentCenterError({
     code: ERROR_CODES.invalidArguments,
     message: `Unknown eval command: ${action ?? '(missing)'}. Try: list, show, record, promote.`,
   })
@@ -401,13 +401,13 @@ export async function runProductionCommand(
     const expectedExitCode = expectedExitCodeRaw ? Number(expectedExitCodeRaw) : undefined
     const timeoutMs = timeoutRaw ? Number(timeoutRaw) : undefined
     if (expectedExitCode !== undefined && !Number.isInteger(expectedExitCode)) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message: '--expected-exit-code must be an integer.',
       })
     }
     if (timeoutMs !== undefined && (!Number.isInteger(timeoutMs) || timeoutMs <= 0)) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message: '--timeout-ms must be a positive integer.',
       })
@@ -438,7 +438,7 @@ export async function runProductionCommand(
     const raw = await readJsonInput({ args: props.args })
     const parsed = productionRecordInputSchema.safeParse(raw)
     if (!parsed.success) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message: `Production run input failed validation: ${parsed.error.issues
           .map((issue) => `${issue.path.map(String).join('.')}: ${issue.message}`)
@@ -476,7 +476,7 @@ export async function runProductionCommand(
     }
   }
 
-  throw new FeatureManagerError({
+  throw new AgentCenterError({
     code: ERROR_CODES.invalidArguments,
     message: `Unknown production command: ${action ?? '(missing)'}. Try: list, record.`,
   })

@@ -2,12 +2,12 @@ import { createHash } from 'node:crypto'
 import { lstat, open, readdir, realpath } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { isAbsolute, join, relative, sep } from 'node:path'
-import { ERROR_CODES, FeatureManagerError } from '../../errors/FeatureManagerError'
+import { ERROR_CODES, AgentCenterError } from '../../errors/AgentCenterError'
 import { readIgnoredPaths } from './utils/readIgnoredPaths'
 
 const maxSize = 1024 * 1024
 function fail(props: { message: string; conflict?: boolean }): never {
-  throw new FeatureManagerError({
+  throw new AgentCenterError({
     code: props.conflict ? ERROR_CODES.conflict : ERROR_CODES.invalidArguments,
     message: props.message,
   })

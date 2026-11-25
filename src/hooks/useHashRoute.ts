@@ -46,7 +46,7 @@ function parseHash(hash: string): Route {
   if (segments.length === 0) return { name: 'home' }
   if (segments[0] === 'workspace') return { name: 'workspace' }
   if (segments[0] === 'projects') return { name: 'projects' }
-  if (segments[0] === 'feature-manager') return { name: 'features' }
+  if (segments[0] === 'agent-center') return { name: 'features' }
   if (segments[0] === 'agent-center' && segments[1] === 'agent-types')
     return { name: 'agent-types' }
   if (segments[0] === 'agent-center' || segments[0] === 'agents') {

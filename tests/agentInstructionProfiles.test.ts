@@ -6,14 +6,14 @@ import {
   resolveAgentInstructionProfile,
 } from '../src/core/agents/agentProfiles/agentProfiles'
 import {
-  builtInFeatureManagerAgentType,
+  builtInAgentCenterAgentType,
   createAgentType,
   listAgentTypes,
 } from '../src/core/agents/agentTypes/agentTypes'
 import { createTempRepository } from './helpers/fixtures'
 
-test('only the built-in Feature Manager type resolves the feature profile', async () => {
-  const builtIn = builtInFeatureManagerAgentType()
+test('only the built-in Agent Center type resolves the feature profile', async () => {
+  const builtIn = builtInAgentCenterAgentType()
   assert.equal(builtIn.instructionProfile, 'feature')
   assert.equal(resolveAgentInstructionProfile({ type: builtIn }), 'feature')
   assert.equal(
@@ -53,7 +53,7 @@ test('custom types default to the general profile and carry the exclusion', asyn
     )
     assert.match(
       generalAgentExclusion({ featuresPath: 'features' }),
-      /not a Feature Manager agent/,
+      /not a Agent Center agent/,
     )
     assert.match(generalAgentExclusion({ featuresPath: 'features' }), /features\/\*\*/)
   } finally {

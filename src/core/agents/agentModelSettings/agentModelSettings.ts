@@ -37,7 +37,7 @@ export type AgentModelConnection = {
 }
 
 const configDirectory = (props: { root: string }): string =>
-  join(process.env.AGENT_CENTER_SETTINGS_ROOT || props.root, '.feature-manager')
+  join(process.env.AGENT_CENTER_SETTINGS_ROOT || props.root, '.agent-center')
 const configFile = (props: { root: string }): string =>
   join(configDirectory(props), 'agent-models.json')
 
@@ -47,7 +47,7 @@ export { resolveCodexCommand }
 
 export function resolveDshCommand(props: { override?: string | null } = {}): string {
   if (props.override) return props.override
-  if (process.env.FM_DSH_COMMAND) return process.env.FM_DSH_COMMAND
+  if (process.env.AC_DSH_COMMAND) return process.env.AC_DSH_COMMAND
   const bundled =
     '/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh'
   if (process.platform === 'darwin' && existsSync(bundled)) return bundled
@@ -80,7 +80,7 @@ export function resolveDshHome(props: { root: string }): string {
   }
   return dshHomeProbe.writable
     ? configured
-    : join(props.root, '.feature-manager', 'dsh-home')
+    : join(props.root, '.agent-center', 'dsh-home')
 }
 
 export function isCommandAvailable(props: { command: string }): boolean {
@@ -398,7 +398,7 @@ export async function readAgentModelSettings(props: {
     parsed = JSON.parse(raw)
   } catch {
     throw new Error(
-      'Agent model settings are not valid JSON. Fix or remove .feature-manager/agent-models.json.',
+      'Agent model settings are not valid JSON. Fix or remove .agent-center/agent-models.json.',
     )
   }
   const result = agentModelSettingsSchema.safeParse(parsed)

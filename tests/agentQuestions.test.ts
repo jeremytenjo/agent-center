@@ -24,9 +24,9 @@ const waitFor = async (check: () => Promise<boolean>): Promise<void> => {
 }
 
 test('the DSH question bridge forwards a question and returns the answer', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'fm-question-bridge-test-'))
-  const previous = process.env.FM_QUESTION_DIR
-  process.env.FM_QUESTION_DIR = directory
+  const directory = await mkdtemp(join(tmpdir(), 'ac-question-bridge-test-'))
+  const previous = process.env.AC_QUESTION_DIR
+  process.env.AC_QUESTION_DIR = directory
   try {
     type QuestionHandler = (
       request: { agent?: unknown; signal?: AbortSignal; questions: unknown[] },
@@ -35,15 +35,15 @@ test('the DSH question bridge forwards a question and returns the answer', async
     let listener: QuestionHandler | undefined
     let section: { name: string; text: string } | undefined
     const previousFeature = {
-      id: process.env.FM_FEATURE_ID,
-      title: process.env.FM_FEATURE_TITLE,
-      goal: process.env.FM_FEATURE_GOAL,
-      agent: process.env.FM_AGENT_NAME,
+      id: process.env.AC_FEATURE_ID,
+      title: process.env.AC_FEATURE_TITLE,
+      goal: process.env.AC_FEATURE_GOAL,
+      agent: process.env.AC_AGENT_NAME,
     }
-    process.env.FM_FEATURE_ID = 'sample-feature'
-    process.env.FM_FEATURE_TITLE = 'Sample Feature'
-    process.env.FM_FEATURE_GOAL = 'Users complete the workflow.'
-    process.env.FM_AGENT_NAME = 'Planner'
+    process.env.AC_FEATURE_ID = 'sample-feature'
+    process.env.AC_FEATURE_TITLE = 'Sample Feature'
+    process.env.AC_FEATURE_GOAL = 'Users complete the workflow.'
+    process.env.AC_AGENT_NAME = 'Planner'
     apply({
       systemPrompt: {
         section: (value) => {
@@ -55,18 +55,18 @@ test('the DSH question bridge forwards a question and returns the answer', async
         listener = handler
       },
     })
-    assert.equal(section?.name, 'feature-manager:feature-context')
+    assert.equal(section?.name, 'agent-center:feature-context')
     assert.match(section?.text ?? '', /Sample Feature" \(sample-feature\)/)
     assert.match(section?.text ?? '', /Users complete the workflow\./)
     assert.match(section?.text ?? '', /"Planner"/)
-    if (previousFeature.id === undefined) delete process.env.FM_FEATURE_ID
-    else process.env.FM_FEATURE_ID = previousFeature.id
-    if (previousFeature.title === undefined) delete process.env.FM_FEATURE_TITLE
-    else process.env.FM_FEATURE_TITLE = previousFeature.title
-    if (previousFeature.goal === undefined) delete process.env.FM_FEATURE_GOAL
-    else process.env.FM_FEATURE_GOAL = previousFeature.goal
-    if (previousFeature.agent === undefined) delete process.env.FM_AGENT_NAME
-    else process.env.FM_AGENT_NAME = previousFeature.agent
+    if (previousFeature.id === undefined) delete process.env.AC_FEATURE_ID
+    else process.env.AC_FEATURE_ID = previousFeature.id
+    if (previousFeature.title === undefined) delete process.env.AC_FEATURE_TITLE
+    else process.env.AC_FEATURE_TITLE = previousFeature.title
+    if (previousFeature.goal === undefined) delete process.env.AC_FEATURE_GOAL
+    else process.env.AC_FEATURE_GOAL = previousFeature.goal
+    if (previousFeature.agent === undefined) delete process.env.AC_AGENT_NAME
+    else process.env.AC_AGENT_NAME = previousFeature.agent
     assert.ok(listener)
     const request = {
       agent: {},
@@ -97,8 +97,8 @@ test('the DSH question bridge forwards a question and returns the answer', async
     const answer = (await pending) as { answers: { id: string; selected: string[] }[] }
     assert.deepEqual(answer.answers, [{ id: 'choice', selected: ['B'] }])
   } finally {
-    if (previous === undefined) delete process.env.FM_QUESTION_DIR
-    else process.env.FM_QUESTION_DIR = previous
+    if (previous === undefined) delete process.env.AC_QUESTION_DIR
+    else process.env.AC_QUESTION_DIR = previous
     await rm(directory, { recursive: true, force: true })
   }
 })
@@ -106,7 +106,7 @@ test('the DSH question bridge forwards a question and returns the answer', async
 const fakeDshQuestion = `#!/usr/bin/env node
 const fs = require('node:fs')
 const path = require('node:path')
-const directory = process.env.FM_QUESTION_DIR
+const directory = process.env.AC_QUESTION_DIR
 fs.writeFileSync(path.join(directory, 'question-test.json'), JSON.stringify({ id: 'test', questions: [{ id: 'choice', question: 'Pick a color', options: [{ label: 'Red' }, { label: 'Blue' }] }] }))
 const timer = setInterval(() => {
   const answerFile = path.join(directory, 'answer-test.json')

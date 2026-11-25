@@ -2,10 +2,10 @@ import { realpath } from 'node:fs/promises'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 
 import type { ProjectConfigDiagnostic } from '../../../../schemas/projectConfig.schema'
-import { ERROR_CODES, FeatureManagerError } from '../../../errors/FeatureManagerError'
+import { ERROR_CODES, AgentCenterError } from '../../../errors/AgentCenterError'
 import { readProjectConfig } from '../../projectConfig/projectConfig'
 
-const RESERVED_SEGMENTS = new Set(['.git', '.feature-manager'])
+const RESERVED_SEGMENTS = new Set(['.git', '.agent-center'])
 
 const toPosix = (path: string): string => path.split(sep).join('/')
 
@@ -13,16 +13,13 @@ const configError = (props: {
   message: string
   file: string
 }): ProjectConfigDiagnostic => ({
-  code: 'FM105',
+  code: 'AC105',
   message: props.message,
   file: props.file,
 })
 
-const invalidPath = (props: {
-  file: string | null
-  message: string
-}): FeatureManagerError =>
-  new FeatureManagerError({
+const invalidPath = (props: { file: string | null; message: string }): AgentCenterError =>
+  new AgentCenterError({
     code: ERROR_CODES.validationFailed,
     message: `Invalid features.path in ${props.file ?? 'agent-center.config.ts'}: ${props.message}`,
     details: {
@@ -50,7 +47,7 @@ export async function resolveFeaturesRoot(props: {
     ...(props.refresh ? { refresh: true } : {}),
   })
   if (result.diagnostics.length > 0) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.validationFailed,
       message: `Could not read ${result.file ?? 'agent-center.config.ts'}: ${result.diagnostics[0]!.message}`,
       details: { diagnostics: result.diagnostics },

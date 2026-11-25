@@ -18,10 +18,10 @@ import { fileURLToPath } from 'node:url'
 import { loadFeatureBundle } from '../../../core/features/loadFeatureBundle/loadFeatureBundle'
 import {
   ERROR_CODES,
-  FeatureManagerError,
-  isFeatureManagerError,
+  AgentCenterError,
+  isAgentCenterError,
   type ErrorCode,
-} from '../../../core/errors/FeatureManagerError'
+} from '../../../core/errors/AgentCenterError'
 import {
   featureAgentById,
   readFeatureAgents,
@@ -80,13 +80,13 @@ const delay = (ms: number): Promise<void> =>
 const digest = (value: string): string =>
   createHash('sha256').update(value).digest('hex').slice(0, 24)
 const directoryFor = (root: string): string =>
-  join(tmpdir(), `fm-runtime-${process.getuid?.() ?? 'user'}-${digest(root)}`)
+  join(tmpdir(), `ac-runtime-${process.getuid?.() ?? 'user'}-${digest(root)}`)
 const socketFor = (root: string): string => join(directoryFor(root), 'socket')
 const ownerFor = (root: string): string => join(directoryFor(root), 'owner.json')
 const journalFor = (root: string, featureId: string, agentId: string): string =>
   join(
     root,
-    '.feature-manager',
+    '.agent-center',
     'agent-runtime',
     `${digest(`${featureId}/${agentId}`)}.json`,
   )
@@ -123,7 +123,7 @@ async function checkJournalBoundary(props: {
   root: string
   create: boolean
 }): Promise<boolean> {
-  const base = join(props.root, '.feature-manager')
+  const base = join(props.root, '.agent-center')
   try {
     if (props.create) await mkdir(base, { recursive: true, mode: 0o700 })
     const info = await lstat(base)
@@ -265,7 +265,7 @@ function request(props: {
           Object.values(ERROR_CODES).includes(response.error.code as ErrorCode)
         )
           reject(
-            new FeatureManagerError({
+            new AgentCenterError({
               code: response.error.code as ErrorCode,
               message: response.error.message,
               details: response.error.details,
@@ -665,7 +665,7 @@ async function runSupervisor(props: {
               starting.size > 0 ||
               locks.size > 0
             )
-              throw new FeatureManagerError({
+              throw new AgentCenterError({
                 code: ERROR_CODES.conflict,
                 message:
                   'An agent is still running. Wait for it to finish before restarting the runtime.',
@@ -760,7 +760,7 @@ async function runSupervisor(props: {
                 })
               if (message.method === 'conversationDelete') {
                 if (genericActive.has(conversationId))
-                  throw new FeatureManagerError({
+                  throw new AgentCenterError({
                     code: ERROR_CODES.conflict,
                     message:
                       'This conversation is still responding. Stop it before deleting.',
@@ -801,7 +801,7 @@ async function runSupervisor(props: {
                 genericActive.has(conversationId) ||
                 conversations.busy({ conversationId })
               )
-                throw new FeatureManagerError({
+                throw new AgentCenterError({
                   code: ERROR_CODES.conflict,
                   message:
                     'This conversation is still responding. Try again when it finishes.',
@@ -848,7 +848,7 @@ async function runSupervisor(props: {
             const featureId = String(args.featureId ?? '')
             const id = key(featureId, agentId)
             if (starting.has(id))
-              throw new FeatureManagerError({
+              throw new AgentCenterError({
                 code: ERROR_CODES.conflict,
                 message: 'This agent is still starting a response.',
               })
@@ -861,7 +861,7 @@ async function runSupervisor(props: {
                     'An earlier supervisor may still own this session. Wait for it to exit before retrying; the earlier request may have partially completed.',
                   )
                 if (active.has(id) || runner.featureAgentBusy({ featureId, agentId }))
-                  throw new FeatureManagerError({
+                  throw new AgentCenterError({
                     code: ERROR_CODES.conflict,
                     message:
                       'This agent is still responding. Try again when it finishes.',
@@ -1066,7 +1066,7 @@ async function runSupervisor(props: {
           }
           socket.end(`${JSON.stringify({ value })}\n`)
         } catch (error) {
-          const failure = isFeatureManagerError(error)
+          const failure = isAgentCenterError(error)
             ? { message: error.message, code: error.code, details: error.details }
             : {
                 message: error instanceof Error ? error.message : 'Agent runtime failed.',

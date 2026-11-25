@@ -52,7 +52,7 @@ async function writeSecondFeature(props: {
   await mkdir(directory, { recursive: true })
   await writeFile(
     join(directory, 'feature.ts'),
-    `import { defineFeature } from '@feature-manager/schemas/define'\n\nexport default defineFeature(${JSON.stringify(feature, null, 2)})\n`,
+    `import { defineFeature } from '@agent-center/schemas/define'\n\nexport default defineFeature(${JSON.stringify(feature, null, 2)})\n`,
     'utf8',
   )
   return feature
@@ -70,7 +70,7 @@ async function setAgentActivity(props: {
       props.fixture.root,
       'features',
       props.featureId,
-      '.feature-manager',
+      '.agent-center',
       'state.json',
     ),
     mutate: (state) => ({
@@ -96,7 +96,7 @@ async function initGit(props: { root: string }): Promise<void> {
   git({ root: props.root, args: ['init', '-b', 'main'] })
   git({ root: props.root, args: ['config', 'user.name', 'Test'] })
   git({ root: props.root, args: ['config', 'user.email', 'test@example.invalid'] })
-  await writeFile(join(props.root, '.gitignore'), '/.feature-manager/\n')
+  await writeFile(join(props.root, '.gitignore'), '/.agent-center/\n')
   git({ root: props.root, args: ['add', '.'] })
   git({ root: props.root, args: ['commit', '-m', 'base'] })
 }

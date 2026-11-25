@@ -469,7 +469,7 @@ async function switchProject(
       env: {
         ...process.env,
         ELECTRON_RUN_AS_NODE: '1',
-        FM_ROOT: directory,
+        AC_ROOT: directory,
         AGENT_CENTER_HOME: home,
         AGENT_CENTER_DESKTOP: '1',
         AGENT_CENTER_SETTINGS_ROOT: settingsRoot,

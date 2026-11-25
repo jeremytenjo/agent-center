@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process'
 import { writeFile } from 'node:fs/promises'
 import test from 'node:test'
 
-import { FeatureManagerError } from '../src/core/errors/FeatureManagerError'
+import { AgentCenterError } from '../src/core/errors/AgentCenterError'
 import { removeFeature } from '../src/core/features/removeFeature/removeFeature'
 import { inspectFeatureRemoval } from '../src/core/features/inspectFeatureRemoval/inspectFeatureRemoval'
 
@@ -34,7 +34,7 @@ test('refuses to remove an unknown feature', async () => {
     await assert.rejects(
       () => removeFeature({ root: fixture.root, featureId: 'missing-feature' }),
       (error: unknown) =>
-        error instanceof FeatureManagerError && error.code === 'E_FEATURE_NOT_FOUND',
+        error instanceof AgentCenterError && error.code === 'E_FEATURE_NOT_FOUND',
     )
   } finally {
     await fixture.cleanup()
@@ -60,7 +60,7 @@ test('reviews and removes feature branches and dirty worktrees while preserving 
       '-m',
       'initial',
     ])
-    const branch = `fm/${fixture.featureId}/feature`
+    const branch = `ac/${fixture.featureId}/feature`
     const worktree = join(fixture.root, 'feature-checkout')
     git(['worktree', 'add', '-b', branch, worktree])
     await writeFile(join(worktree, 'feature.txt'), 'committed')

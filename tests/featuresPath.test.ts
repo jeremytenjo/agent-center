@@ -38,7 +38,7 @@ const writeFeature = async (props: {
   await mkdir(directory, { recursive: true })
   await writeFile(
     join(directory, 'feature.ts'),
-    `import { defineFeature } from '@feature-manager/schemas/define'\n\nexport default defineFeature(${JSON.stringify(feature, null, 2)})\n`,
+    `import { defineFeature } from '@agent-center/schemas/define'\n\nexport default defineFeature(${JSON.stringify(feature, null, 2)})\n`,
   )
 }
 

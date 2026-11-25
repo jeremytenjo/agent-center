@@ -97,10 +97,10 @@ import { readFeatureHistory } from '../core/history/readFeatureHistory/readFeatu
 import { readFeaturePlanDiff } from '../core/history/readFeaturePlanDiff/readFeaturePlanDiff'
 import { revokeSection } from '../core/approvals/approveSection/revokeSection'
 import {
-  FeatureManagerError,
+  AgentCenterError,
   ERROR_CODES,
-  isFeatureManagerError,
-} from '../core/errors/FeatureManagerError'
+  isAgentCenterError,
+} from '../core/errors/AgentCenterError'
 import { loadFeatureBundle } from '../core/features/loadFeatureBundle/loadFeatureBundle'
 import { createFeatureDraft } from '../core/features/createFeatureDraft/createFeatureDraft'
 import { renameFeature } from '../core/features/renameFeature/renameFeature'
@@ -258,7 +258,7 @@ async function resolveEnabledAgentModel(props: { root: string; modelId: string }
     (candidate) => candidate.id === props.modelId && candidate.enabled,
   )
   if (!model) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: `The model "${props.modelId}" is not enabled in Agent Center model settings.`,
     })
@@ -274,7 +274,7 @@ function assertSupportedEffort(props: {
     ? props.model.efforts
     : ['low', 'medium', 'high']
   if (!efforts.includes(props.effort)) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: `This model supports ${efforts.join(', ')} effort.`,
     })
@@ -414,7 +414,7 @@ function parseNotificationScope(props: {
           : undefined
   const parsed = notificationScopeSchema.safeParse(candidate)
   if (!parsed.success) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'Choose a global, feature, or agent notification scope.',
     })
@@ -450,7 +450,7 @@ function planningPrompt(props: {
   brief?: string
 }): string {
   return [
-    `Start planning the new Feature Manager feature "${props.title}" (${props.featureId}).`,
+    `Start planning the new Agent Center feature "${props.title}" (${props.featureId}).`,
     props.description ? `\nOne-line description: ${props.description}` : '',
     props.brief ? `\nBrief from the human:\n${props.brief}` : '',
     '',
@@ -458,10 +458,10 @@ function planningPrompt(props: {
     'Follow the feature-agent, feature-planner and feature-updater skills in ' +
       (process.env.AGENT_CENTER_HOME ?? '.') +
       '/.agents/skills/ to write the full plan: discovery, requirements, acceptance criteria, screens, flows, tasks with file scope, rubric, evaluations, and decision drafts.',
-    'The title above is provisional. Once the plan is clear, choose a short, specific feature title from it and set it with `"$FM_CLI" feature rename ' +
+    'The title above is provisional. Once the plan is clear, choose a short, specific feature title from it and set it with `"$AC_CLI" feature rename ' +
       props.featureId +
       ' --title "<title>"`.',
-    'Keep ids stable. Validate with `"$FM_CLI" feature validate ' +
+    'Keep ids stable. Validate with `"$AC_CLI" feature validate ' +
       props.featureId +
       ' --json`. Propose decisions as drafts; never approve or accept them. Ask only the questions that materially change the plan.',
   ]
@@ -482,7 +482,7 @@ function sendJson(props: {
 }
 
 function sendError(props: { response: ServerResponse; error: unknown }): void {
-  if (isFeatureManagerError(props.error)) {
+  if (isAgentCenterError(props.error)) {
     const status =
       props.error.code === ERROR_CODES.featureNotFound ||
       props.error.code === ERROR_CODES.taskNotFound ||
@@ -526,7 +526,7 @@ async function readBody(props: {
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
     size += buffer.length
     if (size > (props.maxBytes ?? 64 * 1024)) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message: 'Request body exceeds the allowed size.',
       })
@@ -537,7 +537,7 @@ async function readBody(props: {
   try {
     return JSON.parse(Buffer.concat(chunks).toString('utf8'))
   } catch (error) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: `Request body is not valid JSON: ${(error as Error).message}`,
     })
@@ -566,7 +566,7 @@ async function handleSourceControl(props: {
         body: await readSourceControlDiff({ root, path: filePath }),
       })
     } catch (error) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message: error instanceof Error ? error.message : 'Could not read the diff.',
       })
@@ -593,7 +593,7 @@ async function handleSourceControl(props: {
         )
       response.end(media.content)
     } catch (error) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message: error instanceof Error ? error.message : 'Could not read the file.',
       })
@@ -608,7 +608,7 @@ async function handleSourceControl(props: {
         body: await generateSourceControlMessage({ root, settingsRoot }),
       })
     } catch (error) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message:
           error instanceof Error ? error.message : 'Could not generate a commit message.',
@@ -622,7 +622,7 @@ async function handleSourceControl(props: {
       .strict()
       .safeParse(await readBody({ request }))
     if (!parsed.success)
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message: 'Write a commit message first.',
       })
@@ -633,7 +633,7 @@ async function handleSourceControl(props: {
         body: await commitSourceControl({ root, message: parsed.data.message }),
       })
     } catch (error) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message: error instanceof Error ? error.message : 'Could not commit the changes.',
       })
@@ -644,7 +644,7 @@ async function handleSourceControl(props: {
     try {
       sendJson({ response, status: 200, body: await pushSourceControl({ root }) })
     } catch (error) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message: error instanceof Error ? error.message : 'Could not push the branch.',
       })
@@ -655,7 +655,7 @@ async function handleSourceControl(props: {
     try {
       sendJson({ response, status: 200, body: await listSourceControlBranches({ root }) })
     } catch (error) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message: error instanceof Error ? error.message : 'Could not list branches.',
       })
@@ -668,7 +668,7 @@ async function handleSourceControl(props: {
       .strict()
       .safeParse(await readBody({ request }))
     if (!parsed.success)
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message: 'Provide a valid branch name.',
       })
@@ -683,7 +683,7 @@ async function handleSourceControl(props: {
         }),
       })
     } catch (error) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message: error instanceof Error ? error.message : 'Could not switch branches.',
       })
@@ -698,7 +698,7 @@ async function handleSourceControl(props: {
         body: await discardSourceControlChanges({ root }),
       })
     } catch (error) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message:
           error instanceof Error ? error.message : 'Could not discard the changes.',
@@ -706,7 +706,7 @@ async function handleSourceControl(props: {
     }
     return
   }
-  throw new FeatureManagerError({
+  throw new AgentCenterError({
     code: ERROR_CODES.invalidArguments,
     message: 'Unknown source control action.',
   })
@@ -755,7 +755,7 @@ export function agentCenterApiPlugin(props: {
   }
 
   const scheduleBroadcast = (path: string): void => {
-    if (path.includes('.feature-manager/state.lock') || path.endsWith('.tmp')) return
+    if (path.includes('.agent-center/state.lock') || path.endsWith('.tmp')) return
     if (debounce) clearTimeout(debounce)
     debounce = setTimeout(() => {
       broadcast({ type: 'features-changed', path, at: new Date().toISOString() })
@@ -833,7 +833,7 @@ export function agentCenterApiPlugin(props: {
       response.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS')
       response.setHeader(
         'Access-Control-Allow-Headers',
-        'Content-Type, Accept, X-Fm-Workspace',
+        'Content-Type, Accept, X-Ac-Workspace',
       )
       if (request.method === 'OPTIONS') {
         response.statusCode = 204
@@ -842,11 +842,11 @@ export function agentCenterApiPlugin(props: {
       }
 
       // Project panels (files, source control, npm scripts, terminal) follow the
-      // workspace the client selected. Feature Manager data stays canonical.
+      // workspace the client selected. Agent Center data stays canonical.
       const requestedWorkspace =
         url.searchParams.get('workspace') ??
-        (typeof request.headers['x-fm-workspace'] === 'string'
-          ? request.headers['x-fm-workspace']
+        (typeof request.headers['x-ac-workspace'] === 'string'
+          ? request.headers['x-ac-workspace']
           : null)
       let activeProjectRoot: Promise<string> | null = null
       const projectRoot = (): Promise<string> =>
@@ -999,7 +999,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'A known review target is required.',
             })
@@ -1055,7 +1055,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Name the account with 1–40 characters.',
             })
@@ -1075,21 +1075,21 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Choose an existing Codex account.',
             })
           const { accounts } = await listCodexAccounts({ root: props.root })
           const account = accounts.find((item) => item.id === parsed.data.accountId)
           if (!account)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.selectionNotFound,
               message: 'That Codex account no longer exists.',
             })
           try {
             await startCodexLogin({ home: account.home })
           } catch (error) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 error instanceof Error
@@ -1106,7 +1106,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Choose an existing Codex account.',
             })
@@ -1133,7 +1133,7 @@ export function agentCenterApiPlugin(props: {
               }),
             })
           } catch (error) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 error instanceof Error ? error.message : 'Could not create the model.',
@@ -1176,7 +1176,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Provide a provider and model to add.',
             })
@@ -1187,7 +1187,7 @@ export function agentCenterApiPlugin(props: {
               body: await importProviderModel({ root: props.root, ...parsed.data }),
             })
           } catch (error) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 error instanceof Error
@@ -1210,7 +1210,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Provide a provider, runtime, and authentication to load models.',
             })
@@ -1226,7 +1226,7 @@ export function agentCenterApiPlugin(props: {
               },
             })
           } catch (error) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 error instanceof Error
@@ -1258,7 +1258,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Provide valid model effort metadata.',
             })
@@ -1272,7 +1272,7 @@ export function agentCenterApiPlugin(props: {
               }),
             })
           } catch (error) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 error instanceof Error
@@ -1295,13 +1295,13 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Choose an agent type and a model for it.',
             })
           const { types } = await listAgentTypes({ root: props.root })
           if (!types.some((type) => type.id === parsed.data.typeId))
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.selectionNotFound,
               message: 'That agent type no longer exists.',
             })
@@ -1317,7 +1317,7 @@ export function agentCenterApiPlugin(props: {
               }),
             })
           } catch (error) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 error instanceof Error
@@ -1336,7 +1336,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Choose an agent type.',
             })
@@ -1350,7 +1350,7 @@ export function agentCenterApiPlugin(props: {
               }),
             })
           } catch (error) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 error instanceof Error
@@ -1369,7 +1369,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Choose an enabled commit message model.',
             })
@@ -1380,7 +1380,7 @@ export function agentCenterApiPlugin(props: {
               body: await setCommitMessageModel({ root: props.root, id: parsed.data.id }),
             })
           } catch (error) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 error instanceof Error
@@ -1399,7 +1399,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Choose a supported commit message effort.',
             })
@@ -1413,7 +1413,7 @@ export function agentCenterApiPlugin(props: {
               }),
             })
           } catch (error) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 error instanceof Error
@@ -1432,7 +1432,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Choose an enabled model for feature planning.',
             })
@@ -1443,7 +1443,7 @@ export function agentCenterApiPlugin(props: {
               body: await setPlanningModel({ root: props.root, id: parsed.data.id }),
             })
           } catch (error) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 error instanceof Error
@@ -1462,7 +1462,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Choose a supported create feature effort.',
             })
@@ -1476,7 +1476,7 @@ export function agentCenterApiPlugin(props: {
               }),
             })
           } catch (error) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 error instanceof Error
@@ -1495,7 +1495,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Choose a supported effort level.',
             })
@@ -1509,7 +1509,7 @@ export function agentCenterApiPlugin(props: {
               }),
             })
           } catch (error) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 error instanceof Error
@@ -1535,7 +1535,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Invalid provider connection settings.',
             })
@@ -1555,7 +1555,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Choose a provider to remove.',
             })
@@ -1569,7 +1569,7 @@ export function agentCenterApiPlugin(props: {
               }),
             })
           } catch (error) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 error instanceof Error ? error.message : 'Could not remove the provider.',
@@ -1589,7 +1589,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Enter an API key for this provider.',
             })
@@ -1600,7 +1600,7 @@ export function agentCenterApiPlugin(props: {
               body: await setProviderApiKey({ root: props.root, ...parsed.data }),
             })
           } catch (error) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 error instanceof Error ? error.message : 'Could not save the API key.',
@@ -1621,7 +1621,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Choose a supported effort level.',
             })
@@ -1636,7 +1636,7 @@ export function agentCenterApiPlugin(props: {
               }),
             })
           } catch (error) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 error instanceof Error
@@ -1661,7 +1661,7 @@ export function agentCenterApiPlugin(props: {
               }),
             })
           } catch (error) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 error instanceof Error
@@ -1686,7 +1686,7 @@ export function agentCenterApiPlugin(props: {
               }),
             })
           } catch (error) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 error instanceof Error
@@ -1708,7 +1708,7 @@ export function agentCenterApiPlugin(props: {
               }),
             })
           } catch (error) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 error instanceof Error ? error.message : 'Could not update the model.',
@@ -1727,7 +1727,7 @@ export function agentCenterApiPlugin(props: {
               }),
             })
           } catch (error) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 error instanceof Error ? error.message : 'Could not delete the model.',
@@ -1741,7 +1741,7 @@ export function agentCenterApiPlugin(props: {
         if (agentTypeArchive && request.method === 'POST') {
           const parsed = archiveAgentTypeBodySchema.safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Provide whether to archive the agent type.',
             })
@@ -1811,20 +1811,20 @@ export function agentCenterApiPlugin(props: {
             .flatMap((message) => message.attachments ?? [])
             .find((file) => file.id === conversationAttachment[2])
           if (!attachment)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Attachment not found.',
             })
           const path = join(
             props.root,
-            '.feature-manager',
+            '.agent-center',
             'conversation-attachments',
             conversation.id,
             attachment.id,
           )
           const info = await stat(path).catch(() => null)
           if (!info?.isFile())
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Attachment not found.',
             })
@@ -1861,7 +1861,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Enter a conversation name of up to 120 characters.',
             })
@@ -1886,7 +1886,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Choose a supported conversation action.',
             })
@@ -1920,7 +1920,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success || (!parsed.data.answers && !parsed.data.cancelled))
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Answer the question or skip it.',
             })
@@ -1943,7 +1943,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Choose allow, always allow, or deny.',
             })
@@ -1976,7 +1976,7 @@ export function agentCenterApiPlugin(props: {
             await readBody({ request, maxBytes: 6_100_000 }),
           )
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Write a message before sending.',
             })
@@ -2015,7 +2015,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Provide the setup messages to record.',
             })
@@ -2028,7 +2028,7 @@ export function agentCenterApiPlugin(props: {
             (conversation.typeId === SETUP_ASSISTANT_AGENT_TYPE_ID ||
               conversation.typeId === 'task')
           if (!setupConversation)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Setup messages belong to the Project setup conversation.',
             })
@@ -2095,7 +2095,7 @@ export function agentCenterApiPlugin(props: {
             await readBody({ request }),
           )
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Choose a model or effort to change.',
             })
@@ -2111,7 +2111,7 @@ export function agentCenterApiPlugin(props: {
           assertSupportedEffort({ model, effort })
           const readiness = agentModelRuntimeError({ model })
           if (readiness)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: readiness,
             })
@@ -2211,19 +2211,19 @@ export function agentCenterApiPlugin(props: {
             await readBody({ request }),
           )
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Choose an active agent type to start a conversation.',
             })
           const type = await getAgentType({ root: props.root, id: parsed.data.typeId })
           if (!isStartableAgentType({ type }))
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
-                'The Feature Manager type only starts conversations from a feature. Choose a custom type to start a general conversation.',
+                'The Agent Center type only starts conversations from a feature. Choose a custom type to start a general conversation.',
             })
           if (type.archivedAt)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 'This agent type is archived. Choose an active type for a new conversation.',
@@ -2263,7 +2263,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Enter at least two characters to search.',
             })
@@ -2528,7 +2528,7 @@ export function agentCenterApiPlugin(props: {
           } catch (error) {
             // A corrupt types file must not take down the sidebar. Conversations
             // still group by their own prompt snapshot, and the error is surfaced.
-            typesError = isFeatureManagerError(error)
+            typesError = isAgentCenterError(error)
               ? error.message
               : error instanceof Error
                 ? error.message
@@ -2569,7 +2569,7 @@ export function agentCenterApiPlugin(props: {
         if (url.pathname === '/api/notifications/sync' && request.method === 'POST') {
           const parsed = notificationSyncBodySchema.safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Provide a valid notification scope.',
             })
@@ -2591,7 +2591,7 @@ export function agentCenterApiPlugin(props: {
             await readBody({ request }),
           )
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Choose which notifications to archive within this scope.',
             })
@@ -2632,7 +2632,7 @@ export function agentCenterApiPlugin(props: {
             await readBody({ request }),
           )
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Identify who is approving the merge.',
             })
@@ -2673,7 +2673,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(rawBody ?? {})
           if (!parsed.success) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Choose a valid model or effort for the implementation agent.',
             })
@@ -2684,14 +2684,14 @@ export function agentCenterApiPlugin(props: {
             includeRepository: false,
           })
           if (detail.summary.status !== 'ready') {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidTransition,
               message:
                 'Implementation can start only when the feature is ready and its plan is approved.',
             })
           }
           if (detail.feature.tasks.length === 0) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidTransition,
               message: 'This feature has no tasks to implement.',
             })
@@ -2702,7 +2702,7 @@ export function agentCenterApiPlugin(props: {
               id: parsed.data.modelId,
             }).catch(() => undefined)
             if (!model || model.id !== parsed.data.modelId) {
-              throw new FeatureManagerError({
+              throw new AgentCenterError({
                 code: ERROR_CODES.invalidArguments,
                 message: 'Choose an enabled model from Agent Center settings.',
               })
@@ -2726,7 +2726,7 @@ export function agentCenterApiPlugin(props: {
           const message = [
             `Implement the approved feature "${detail.feature.title}" (${featureId}).`,
             '',
-            'Follow `.agents/skills/feature-implementation/SKILL.md`. Start with `"$FM_CLI" task ready ' +
+            'Follow `.agents/skills/feature-implementation/SKILL.md`. Start with `"$AC_CLI" task ready ' +
               featureId +
               ' --json`, claim the first ready task, implement it, complete it, and continue through the plan until every task is verified or a real blocker remains.',
             'Do not approve plans, rubrics, or decisions. Report progress, files changed, tests run, and blockers in this conversation.',
@@ -2786,7 +2786,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Provide a valid agent name or model.',
             })
@@ -2796,7 +2796,7 @@ export function agentCenterApiPlugin(props: {
               id: parsed.data.modelId,
             }).catch(() => undefined)
             if (!model || model.id !== parsed.data.modelId)
-              throw new FeatureManagerError({
+              throw new AgentCenterError({
                 code: ERROR_CODES.invalidArguments,
                 message: 'Choose an enabled model from Agent Center settings.',
               })
@@ -2812,7 +2812,7 @@ export function agentCenterApiPlugin(props: {
               }),
             })
           } catch (error) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 error instanceof Error ? error.message : 'Could not create the agent.',
@@ -2841,7 +2841,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success || (!parsed.data.answers && !parsed.data.cancelled))
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Answer the question or skip it.',
             })
@@ -2855,7 +2855,7 @@ export function agentCenterApiPlugin(props: {
                 : { answers: parsed.data.answers },
             })
           } catch (error) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 error instanceof Error ? error.message : 'Could not answer the question.',
@@ -2881,7 +2881,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Choose allow, always allow, or deny.',
             })
@@ -2893,7 +2893,7 @@ export function agentCenterApiPlugin(props: {
               decision: parsed.data.decision,
             })
           } catch (error) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 error instanceof Error ? error.message : 'Could not answer the approval.',
@@ -2916,7 +2916,7 @@ export function agentCenterApiPlugin(props: {
           const [, featureId, agentId, action] = featureAgentRoute
           const knownAgents = await listFeatureAgents({ root: props.root, featureId })
           if (!knownAgents.agents.some((agent) => agent.id === agentId))
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'The selected agent no longer exists.',
             })
@@ -2942,7 +2942,7 @@ export function agentCenterApiPlugin(props: {
               .strict()
               .safeParse(await readBody({ request }))
             if (!parsed.success)
-              throw new FeatureManagerError({
+              throw new AgentCenterError({
                 code: ERROR_CODES.invalidArguments,
                 message: 'Provide a valid agent name.',
               })
@@ -2958,7 +2958,7 @@ export function agentCenterApiPlugin(props: {
                 }),
               })
             } catch (error) {
-              throw new FeatureManagerError({
+              throw new AgentCenterError({
                 code: ERROR_CODES.invalidArguments,
                 message:
                   error instanceof Error ? error.message : 'Could not rename the agent.',
@@ -2972,7 +2972,7 @@ export function agentCenterApiPlugin(props: {
               previews.stop({ key: `feature:${featureId}:${agentId}` })
               sendJson({ response, status: 200, body: result })
             } catch (error) {
-              throw new FeatureManagerError({
+              throw new AgentCenterError({
                 code: ERROR_CODES.invalidArguments,
                 message:
                   error instanceof Error ? error.message : 'Could not delete the agent.',
@@ -2992,7 +2992,7 @@ export function agentCenterApiPlugin(props: {
                 }),
               })
             } catch (error) {
-              throw new FeatureManagerError({
+              throw new AgentCenterError({
                 code: ERROR_CODES.invalidArguments,
                 message:
                   error instanceof Error ? error.message : 'Could not switch agents.',
@@ -3006,7 +3006,7 @@ export function agentCenterApiPlugin(props: {
               .strict()
               .safeParse(await readBody({ request }))
             if (!parsed.success)
-              throw new FeatureManagerError({
+              throw new AgentCenterError({
                 code: ERROR_CODES.invalidArguments,
                 message: 'Choose an effort level for this model.',
               })
@@ -3020,7 +3020,7 @@ export function agentCenterApiPlugin(props: {
                 ? model.efforts
                 : ['low', 'medium', 'high']
               if (!efforts.includes(parsed.data.effort))
-                throw new FeatureManagerError({
+                throw new AgentCenterError({
                   code: ERROR_CODES.invalidArguments,
                   message: `${model.label} supports ${efforts.join(', ')} effort.`,
                 })
@@ -3037,7 +3037,7 @@ export function agentCenterApiPlugin(props: {
                 }),
               })
             } catch (error) {
-              throw new FeatureManagerError({
+              throw new AgentCenterError({
                 code: ERROR_CODES.invalidArguments,
                 message:
                   error instanceof Error
@@ -3062,7 +3062,7 @@ export function agentCenterApiPlugin(props: {
               .strict()
               .safeParse(await readBody({ request }))
             if (!parsed.success)
-              throw new FeatureManagerError({
+              throw new AgentCenterError({
                 code: ERROR_CODES.invalidArguments,
                 message: 'Provide a valid inbox action.',
               })
@@ -3091,7 +3091,7 @@ export function agentCenterApiPlugin(props: {
                 body: await listFeatureAgents({ root: props.root, featureId }),
               })
             } catch (error) {
-              throw new FeatureManagerError({
+              throw new AgentCenterError({
                 code: ERROR_CODES.invalidArguments,
                 message:
                   error instanceof Error
@@ -3107,7 +3107,7 @@ export function agentCenterApiPlugin(props: {
               .strict()
               .safeParse(await readBody({ request }))
             if (!parsed.success)
-              throw new FeatureManagerError({
+              throw new AgentCenterError({
                 code: ERROR_CODES.invalidArguments,
                 message: 'Choose an enabled model from Agent Center settings.',
               })
@@ -3116,7 +3116,7 @@ export function agentCenterApiPlugin(props: {
               id: parsed.data.model,
             }).catch(() => undefined)
             if (!model || model.id !== parsed.data.model)
-              throw new FeatureManagerError({
+              throw new AgentCenterError({
                 code: ERROR_CODES.invalidArguments,
                 message: 'Choose an enabled model from Agent Center settings.',
               })
@@ -3127,7 +3127,7 @@ export function agentCenterApiPlugin(props: {
                 body: await runner.setModel({ featureId, agentId, modelId: model.id }),
               })
             } catch (error) {
-              throw new FeatureManagerError({
+              throw new AgentCenterError({
                 code: ERROR_CODES.invalidArguments,
                 message:
                   error instanceof Error ? error.message : 'Could not change the model.',
@@ -3158,7 +3158,7 @@ export function agentCenterApiPlugin(props: {
               !parsed.success ||
               (!parsed.data.message && !parsed.data.attachments?.length)
             )
-              throw new FeatureManagerError({
+              throw new AgentCenterError({
                 code: ERROR_CODES.invalidArguments,
                 message:
                   'Provide a message or up to five attachments within the size limit.',
@@ -3170,7 +3170,7 @@ export function agentCenterApiPlugin(props: {
                 }).catch(() => undefined)
               : undefined
             if (parsed.data.model && (!model || model.id !== parsed.data.model))
-              throw new FeatureManagerError({
+              throw new AgentCenterError({
                 code: ERROR_CODES.invalidArguments,
                 message: 'Choose an enabled model from Agent Center settings.',
               })
@@ -3219,7 +3219,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Choose an enabled model from Agent Center settings.',
             })
@@ -3228,7 +3228,7 @@ export function agentCenterApiPlugin(props: {
             id: parsed.data.model,
           }).catch(() => undefined)
           if (!model || model.id !== parsed.data.model)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Choose an enabled model from Agent Center settings.',
             })
@@ -3242,7 +3242,7 @@ export function agentCenterApiPlugin(props: {
               }),
             })
           } catch (error) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 error instanceof Error ? error.message : 'Could not change the model.',
@@ -3276,7 +3276,7 @@ export function agentCenterApiPlugin(props: {
             !parsed.success ||
             (!parsed.data.message && !parsed.data.attachments?.length)
           )
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 'Provide a message or up to five attachments within the size limit.',
@@ -3288,7 +3288,7 @@ export function agentCenterApiPlugin(props: {
               }).catch(() => undefined)
             : undefined
           if (parsed.data.model && (!model || model.id !== parsed.data.model))
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Choose an enabled model from Agent Center settings.',
             })
@@ -3339,7 +3339,7 @@ export function agentCenterApiPlugin(props: {
               const info = await stat(resolved.featuresRoot).catch(() => null)
               featuresExists = Boolean(info?.isDirectory())
             } catch (error) {
-              if (isFeatureManagerError(error))
+              if (isAgentCenterError(error))
                 diagnostics.push({
                   code: error.code,
                   message: error.message,
@@ -3388,7 +3388,7 @@ export function agentCenterApiPlugin(props: {
             )
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 parsed.error.issues[0]?.message ?? 'The project setting is invalid.',
@@ -3400,7 +3400,7 @@ export function agentCenterApiPlugin(props: {
             })
             sendJson({ response, status: 200, body: { ok: true, file: updated.file } })
           } catch (error) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 error instanceof Error
@@ -3535,7 +3535,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .parse(await readBody({ request, maxBytes: 6 * 1024 * 1024 + 4096 }))
           if (Buffer.byteLength(input.text, 'utf8') > 1024 * 1024)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'File is too large to check.',
             })
@@ -3555,7 +3555,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .parse(await readBody({ request, maxBytes: 6 * 1024 * 1024 + 4096 }))
           if (Buffer.byteLength(input.text, 'utf8') > 1024 * 1024)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'File is too large to check.',
             })
@@ -3595,7 +3595,7 @@ export function agentCenterApiPlugin(props: {
             await readBody({ request }),
           )
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Choose valid keyboard shortcuts.',
             })
@@ -3636,7 +3636,7 @@ export function agentCenterApiPlugin(props: {
             .parse(await readBody({ request }))
           const target = await workspaces.resolve(input.workspaceId)
           if (target.main)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.conflict,
               message: 'The main project checkout cannot be removed.',
             })
@@ -3675,7 +3675,7 @@ export function agentCenterApiPlugin(props: {
             .parse(await readBody({ request }))
           const workspace = await workspaces.resolve(input.workspaceId)
           if (workspace.main)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 "Main uses the project's own development server. Start it outside Agent Center.",
@@ -3764,7 +3764,7 @@ export function agentCenterApiPlugin(props: {
           const candidate = isAbsolute(input.file) ? input.file : join(root, input.file)
           const target = await realpath(candidate).catch(() => null)
           if (!target)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'The inspected file no longer exists.',
             })
@@ -3776,7 +3776,7 @@ export function agentCenterApiPlugin(props: {
             isAbsolute(path) ||
             path.split(sep).includes('.git')
           )
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.repositoryBoundary,
               message: 'The inspected file is outside the project.',
             })
@@ -3803,7 +3803,7 @@ export function agentCenterApiPlugin(props: {
         if (url.pathname === '/api/features' && request.method === 'POST') {
           const parsed = createFeatureBodySchema.safeParse(await readBody({ request }))
           if (!parsed.success) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: `The feature request is invalid: ${parsed.error.issues
                 .map((issue) => `${issue.path.join('.') || 'input'} ${issue.message}`)
@@ -3831,7 +3831,7 @@ export function agentCenterApiPlugin(props: {
                 ? enabled.find((model) => model.id === parsed.data.model)
                 : undefined
               if (parsed.data.model && !requested) {
-                throw new FeatureManagerError({
+                throw new AgentCenterError({
                   code: ERROR_CODES.invalidArguments,
                   message: 'Choose an enabled model from Agent Center settings.',
                 })
@@ -3843,7 +3843,7 @@ export function agentCenterApiPlugin(props: {
                 enabled.find((candidate) => candidate.id === preferredModelId) ??
                 enabled[0]
               if (!model) {
-                throw new FeatureManagerError({
+                throw new AgentCenterError({
                   code: ERROR_CODES.invalidArguments,
                   message:
                     'Enable at least one AI model in Agent Center settings before planning.',
@@ -3934,7 +3934,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(body)
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Archiving needs a human name and a reason.',
             })
@@ -4003,7 +4003,7 @@ export function agentCenterApiPlugin(props: {
               agentId: stopAgentRoute[2],
             })
           } catch (error) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 error instanceof Error ? error.message : 'Could not stop the agent.',
@@ -4026,7 +4026,7 @@ export function agentCenterApiPlugin(props: {
           const [, imageFeatureId, imageAgentId] = agentImageRoute
           const requestedPath = url.searchParams.get('path') ?? ''
           if (!requestedPath)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Missing image path.',
             })
@@ -4046,7 +4046,7 @@ export function agentCenterApiPlugin(props: {
           })
           const agent = agents.agents.find((candidate) => candidate.id === imageAgentId)
           if (!agent)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'The selected agent no longer exists.',
             })
@@ -4083,7 +4083,7 @@ export function agentCenterApiPlugin(props: {
             createReadStream(resolved).pipe(response)
             return
           }
-          throw new FeatureManagerError({
+          throw new AgentCenterError({
             code: ERROR_CODES.invalidArguments,
             message: 'Image not found in this agent workspace.',
           })
@@ -4095,17 +4095,17 @@ export function agentCenterApiPlugin(props: {
           const featureId = attachmentRoute[1]
           const name = basename(url.searchParams.get('name') ?? '')
           if (!name)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Missing attachment name.',
             })
           const { featuresRoot } = await resolveFeaturesRoot({ root: props.root })
-          const parent = join(featuresRoot, featureId, '.feature-manager', 'attachments')
+          const parent = join(featuresRoot, featureId, '.agent-center', 'attachments')
           const ref = url.searchParams.get('ref')
           let found: { path: string; mtimeMs: number } | null = null
           if (ref) {
             if (!/^message-[A-Za-z0-9]+\/\d+-[A-Za-z0-9._-]+$/.test(ref))
-              throw new FeatureManagerError({
+              throw new AgentCenterError({
                 code: ERROR_CODES.invalidArguments,
                 message: 'Invalid attachment reference.',
               })
@@ -4144,7 +4144,7 @@ export function agentCenterApiPlugin(props: {
             }
           }
           if (!found)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Attachment not found.',
             })
@@ -4178,7 +4178,7 @@ export function agentCenterApiPlugin(props: {
           })
           const agent = agents.agents.find((candidate) => candidate.id === sourceAgentId)
           if (!agent)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'The selected agent no longer exists.',
             })
@@ -4221,7 +4221,7 @@ export function agentCenterApiPlugin(props: {
             .strict()
             .safeParse(await readBody({ request }))
           if (!parsed.success)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Provide pinned: true or false.',
             })
@@ -4252,7 +4252,7 @@ export function agentCenterApiPlugin(props: {
         if (featureMatch && request.method === 'DELETE') {
           const parsed = removeFeatureBodySchema.safeParse(await readBody({ request }))
           if (!parsed.success || parsed.data.featureId !== featureMatch[1]) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 'Removing a feature requires confirm: true and the matching featureId.',
@@ -4263,7 +4263,7 @@ export function agentCenterApiPlugin(props: {
             featureId: featureMatch[1],
           })
           if (inspection.revision !== parsed.data.revision)
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.conflict,
               message:
                 'The feature worktrees or branches changed. Review the updated removal details.',
@@ -4398,7 +4398,7 @@ export function agentCenterApiPlugin(props: {
         if (planApprovalMatch && request.method === 'POST') {
           const parsed = planApprovalBodySchema.safeParse(await readBody({ request }))
           if (!parsed.success) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: `Approval request failed validation: ${parsed.error.issues
                 .map((issue) => `${issue.path.map(String).join('.')}: ${issue.message}`)
@@ -4460,7 +4460,7 @@ export function agentCenterApiPlugin(props: {
               ? questionRemoveBodySchema.safeParse(body)
               : questionAnswerBodySchema.safeParse(body)
           if (!parsed.success) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Question changes require confirmHuman: true and valid fields.',
             })
@@ -4518,7 +4518,7 @@ export function agentCenterApiPlugin(props: {
               ? sectionRevokeBodySchema.safeParse(body)
               : sectionApprovalBodySchema.safeParse(body)
           if (!parsed.success) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 'Section approval requires confirmHuman: true and an approver name.',
@@ -4590,7 +4590,7 @@ export function agentCenterApiPlugin(props: {
         if (rubricRevokeMatch && request.method === 'POST') {
           const parsed = sectionRevokeBodySchema.safeParse(await readBody({ request }))
           if (!parsed.success) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'Rubric revocation requires confirmHuman: true.',
             })
@@ -4624,7 +4624,7 @@ export function agentCenterApiPlugin(props: {
         if (rubricApprovalMatch && request.method === 'POST') {
           const parsed = rubricApprovalBodySchema.safeParse(await readBody({ request }))
           if (!parsed.success) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 'Rubric approval requires confirmHuman: true and an approver name.',
@@ -4665,7 +4665,7 @@ export function agentCenterApiPlugin(props: {
         if (renameMatch && request.method === 'POST') {
           const parsed = renameFeatureBodySchema.safeParse(await readBody({ request }))
           if (!parsed.success) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: 'A feature title under 160 characters is required.',
             })
@@ -4693,7 +4693,7 @@ export function agentCenterApiPlugin(props: {
               : 'human'
           const parsed = decisionDraftCreateBodySchema.safeParse(body)
           if (!parsed.success) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message: `Decision draft is invalid: ${parsed.error.issues
                 .map((issue) => `${issue.path.join('.') || 'input'} ${issue.message}`)
@@ -4749,7 +4749,7 @@ export function agentCenterApiPlugin(props: {
               await readBody({ request }),
             )
             if (!parsed.success) {
-              throw new FeatureManagerError({
+              throw new AgentCenterError({
                 code: ERROR_CODES.invalidArguments,
                 message:
                   'Accepting a draft requires confirmHuman: true and an acceptor name.',
@@ -4770,7 +4770,7 @@ export function agentCenterApiPlugin(props: {
             await readBody({ request }),
           )
           if (!parsed.success) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 'Rejecting a draft requires confirmHuman: true and a reviewer name.',
@@ -4845,7 +4845,7 @@ export function agentCenterApiPlugin(props: {
         if (decisionApprovalMatch && request.method === 'POST') {
           const parsed = decisionApprovalBodySchema.safeParse(await readBody({ request }))
           if (!parsed.success) {
-            throw new FeatureManagerError({
+            throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
               message:
                 'Decision approval requires confirmHuman: true and an approver name.',
@@ -4893,7 +4893,7 @@ export function agentCenterApiPlugin(props: {
   }
 
   return {
-    name: 'feature-manager-api',
+    name: 'agent-center-api',
     async configureServer(server) {
       const setAgentCenterUrl = (): void => {
         const address = server.httpServer?.address()

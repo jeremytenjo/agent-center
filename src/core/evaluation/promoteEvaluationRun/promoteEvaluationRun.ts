@@ -1,7 +1,7 @@
 import type { RegressionCase } from '../../../schemas/evaluation.schema'
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
 import type { FeatureState } from '../../../schemas/state.schema'
-import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { mutateFeatureState } from '../../repositories/stateRepository/stateRepository'
 
 function nextCaseId(cases: RegressionCase[]): string {
@@ -27,13 +27,13 @@ export async function promoteEvaluationRun(props: {
   expectedRevision?: number
 }): Promise<{ state: FeatureState; regressionCase: RegressionCase }> {
   if (!props.promotedBy.trim()) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'A promoter name is required.',
     })
   }
   if (!props.command.trim()) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'A replay command is required so the regression case can run in CI.',
     })
@@ -48,7 +48,7 @@ export async function promoteEvaluationRun(props: {
       const productionRun = state.productionRuns.find((run) => run.runId === props.runId)
       const run = evaluationRun ?? productionRun
       if (!run) {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.evaluationNotFound,
           message: `Run ${props.runId} does not exist in feature ${props.feature.id}.`,
         })
@@ -59,13 +59,13 @@ export async function promoteEvaluationRun(props: {
           : productionRun?.outcomeAssessment === 'achieved' ||
             productionRun?.outcomeAssessment === 'pending'
       if (ineligible) {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.invalidArguments,
           message: `Run ${props.runId} is not a failure. Only failing, partial, blocked, or inconclusive runs need a regression case.`,
         })
       }
       if (state.regressionCases.some((item) => item.sourceRunId === props.runId)) {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.conflict,
           message: `Run ${props.runId} already has a regression case.`,
         })
@@ -73,13 +73,13 @@ export async function promoteEvaluationRun(props: {
 
       const caseId = props.caseId ?? nextCaseId(state.regressionCases)
       if (!/^RG-\d{2,}$/.test(caseId)) {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.invalidArguments,
           message: `Regression case id ${caseId} is invalid; use RG-01 style ids.`,
         })
       }
       if (state.regressionCases.some((item) => item.caseId === caseId)) {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.conflict,
           message: `Regression case ${caseId} already exists.`,
         })
@@ -94,13 +94,13 @@ export async function promoteEvaluationRun(props: {
           )
         : undefined
       if (evaluationRun && !evaluation) {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.evaluationNotFound,
           message: `Evaluation ${evaluationRun.evaluationId} does not exist in feature ${props.feature.id}.`,
         })
       }
       if (productionRun && !productionEvaluation) {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.evaluationNotFound,
           message: `Production evaluation ${productionRun.productionEvaluationId} does not exist in feature ${props.feature.id}.`,
         })
@@ -136,7 +136,7 @@ export async function promoteEvaluationRun(props: {
         ...(props.notes ? { notes: props.notes } : {}),
       }
       if (!regressionCase.expectedBehavior) {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.invalidArguments,
           message: `Run ${props.runId} has no expected behavior to preserve.`,
         })

@@ -1,4 +1,4 @@
-import { ERROR_CODES, isFeatureManagerError } from '../../core/errors/FeatureManagerError'
+import { ERROR_CODES, isAgentCenterError } from '../../core/errors/AgentCenterError'
 
 export type ToolResult = {
   content: { type: 'text'; text: string }[]
@@ -18,7 +18,7 @@ export function toolResult(props: { data: unknown }): ToolResult {
 }
 
 export function toolError(props: { error: unknown }): ToolResult {
-  if (isFeatureManagerError(props.error)) {
+  if (isAgentCenterError(props.error)) {
     return {
       isError: true,
       content: [{ type: 'text', text: JSON.stringify(props.error.toJSON(), null, 2) }],
@@ -51,7 +51,7 @@ export async function safeTool(props: {
   try {
     return toolResult({ data: await props.run() })
   } catch (error) {
-    if (isFeatureManagerError(error)) return toolError({ error })
+    if (isAgentCenterError(error)) return toolError({ error })
     return toolError({ error })
   }
 }

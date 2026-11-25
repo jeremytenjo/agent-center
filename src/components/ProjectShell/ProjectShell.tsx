@@ -27,7 +27,7 @@ export function ProjectShell(props: {
     workspaceId === 'main' ? workspace.main : workspace.id === workspaceId,
   )
   const workspaceFeatureId = activeWorkspace?.branch?.match(
-    /^fm\/([a-z0-9-]+)\/feature$/,
+    /^ac\/([a-z0-9-]+)\/feature$/,
   )?.[1]
   const autoOpenConversationId =
     setup.conversationId && (setup.needsSetup || setup.needsProvider)

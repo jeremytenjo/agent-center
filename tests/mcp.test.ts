@@ -4,7 +4,7 @@ import test from 'node:test'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 
-import { createFeatureManagerServer } from '../src/mcp/createServer/createServer'
+import { createAgentCenterServer } from '../src/mcp/createServer/createServer'
 
 import { createTempRepository } from './helpers/fixtures'
 
@@ -21,10 +21,10 @@ function body(result: unknown): unknown {
 }
 
 async function connectFixture(props: { root: string }) {
-  const { server } = await createFeatureManagerServer({ root: props.root })
+  const { server } = await createAgentCenterServer({ root: props.root })
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
   await server.connect(serverTransport)
-  const client = new Client({ name: 'feature-manager-test', version: '0.0.1' })
+  const client = new Client({ name: 'agent-center-test', version: '0.0.1' })
   await client.connect(clientTransport)
   return { server, client }
 }

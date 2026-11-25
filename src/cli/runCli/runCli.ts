@@ -1,9 +1,9 @@
 import { loadFeatureDetail } from '../../core/features/loadFeatureDetail/loadFeatureDetail'
 import {
-  FeatureManagerError,
+  AgentCenterError,
   ERROR_CODES,
-  isFeatureManagerError,
-} from '../../core/errors/FeatureManagerError'
+  isAgentCenterError,
+} from '../../core/errors/AgentCenterError'
 import { resolveRepositoryRoot } from '../../core/repositories/featureRepository/resolveRepositoryRoot/resolveRepositoryRoot'
 import { runDiscoveryCommand, runFeatureCommand } from '../commands/featureCommands'
 import { runDecisionCommand, runQuestionCommand } from '../commands/decisionCommands'
@@ -18,87 +18,87 @@ import { runContextCommand, runTaskCommand } from '../commands/taskCommands'
 import type { CommandResult } from '../commands/types'
 import { getStringFlag, parseArgs, type ParsedArgs } from '../parseArgs/parseArgs'
 
-const HELP = `Feature Manager CLI
+const HELP = `Agent Center CLI
 
 Usage:
-  fm <group> <command> [arguments] [--flags]
+  ac <group> <command> [arguments] [--flags]
 
 Status:
-  fm status [--json]
+  ac status [--json]
 
 Feature:
-  fm feature list [--json]
-  fm feature show <feature-id> [--json] [--no-repository]
-  fm feature validate <feature-id> [--json]
-  fm feature rename <feature-id> --title <text> [--json]
-  fm feature archive <feature-id> --by <human> --reason <text> [--json]
-  fm feature unarchive <feature-id> --by <human> --reason <text> [--json]
-  fm feature approval <feature-id> [--json]
-  fm feature approve <feature-id> --by <human> --confirm-human \\
+  ac feature list [--json]
+  ac feature show <feature-id> [--json] [--no-repository]
+  ac feature validate <feature-id> [--json]
+  ac feature rename <feature-id> --title <text> [--json]
+  ac feature archive <feature-id> --by <human> --reason <text> [--json]
+  ac feature unarchive <feature-id> --by <human> --reason <text> [--json]
+  ac feature approval <feature-id> [--json]
+  ac feature approve <feature-id> --by <human> --confirm-human \\
     --confirm-problem --confirm-users --confirm-outcome --confirm-worth-building \\
     [--acknowledge AS-01] [--note <text>] [--skip-rubrics] [--json]
-  fm feature section-approve <feature-id> --by <human> --confirm-human \\
+  ac feature section-approve <feature-id> --by <human> --confirm-human \\
     --section <summary|flow|architecture|tasks|evals|all> [--section ...] \\
     [--note <text>] [--json]
 
 Discovery:
-  fm discovery show <feature-id> [--json]
+  ac discovery show <feature-id> [--json]
 
 Tasks:
-  fm task list <feature-id> [--json]
-  fm task ready <feature-id> [--json]
-  fm task show <task-id> [--feature <feature-id>] [--json]
-  fm task claim <task-id> [--feature <feature-id>] --agent <name> [--session <id>] [--model <name>] [--provider <name>] [--json]
-  fm task complete <task-id> [--feature <feature-id>] --agent <name> --session <id> [--note <text>] [--json]
-  fm task release <task-id> [--feature <feature-id>] --agent <name> --session <id> [--force] [--json]
-  fm task block <task-id> [--feature <feature-id>] --agent <name> --reason <text> [--json]
-  fm task unblock <task-id> [--feature <feature-id>] --agent <name> [--json]
-  fm task start-review <task-id> [--feature <feature-id>] --by <reviewer> [--json]
-  fm task rework <task-id> [--feature <feature-id>] --by <reviewer> --reason <text> [--json]
-  fm task reopen <task-id> [--feature <feature-id>] --by <human> --reason <text> [--json]
-  fm task verify <task-id> [--feature <feature-id>] --by <reviewer> [--model <name>] [--provider <name>] [--note <text>] [--allow-self-review] [--json]
-  fm task recover <feature-id> --older-than-minutes <n> --agent <name> [--json]
+  ac task list <feature-id> [--json]
+  ac task ready <feature-id> [--json]
+  ac task show <task-id> [--feature <feature-id>] [--json]
+  ac task claim <task-id> [--feature <feature-id>] --agent <name> [--session <id>] [--model <name>] [--provider <name>] [--json]
+  ac task complete <task-id> [--feature <feature-id>] --agent <name> --session <id> [--note <text>] [--json]
+  ac task release <task-id> [--feature <feature-id>] --agent <name> --session <id> [--force] [--json]
+  ac task block <task-id> [--feature <feature-id>] --agent <name> --reason <text> [--json]
+  ac task unblock <task-id> [--feature <feature-id>] --agent <name> [--json]
+  ac task start-review <task-id> [--feature <feature-id>] --by <reviewer> [--json]
+  ac task rework <task-id> [--feature <feature-id>] --by <reviewer> --reason <text> [--json]
+  ac task reopen <task-id> [--feature <feature-id>] --by <human> --reason <text> [--json]
+  ac task verify <task-id> [--feature <feature-id>] --by <reviewer> [--model <name>] [--provider <name>] [--note <text>] [--allow-self-review] [--json]
+  ac task recover <feature-id> --older-than-minutes <n> --agent <name> [--json]
 
 Context:
-  fm context <task-id> --feature <feature-id> [--json]
+  ac context <task-id> --feature <feature-id> [--json]
 
 Quality:
-  fm rubric list <feature-id> [--json]
-  fm rubric approve <feature-id> --rubric RUB-01 --by <human> --confirm-human [--json]
-  fm eval list <feature-id> [--json]
-  fm eval show <run-id> --feature <feature-id> [--json]
-  fm eval record <feature-id> --input <file|-> [--json]
-  fm eval promote <feature-id> <run-id> --by <human> --command <text> [--case-id RG-01] [--title <text>] [--json]
-  fm production list <feature-id> [--json]
-  fm production record <feature-id> --input <file|-> [--json]
-  fm decision list <feature-id> [--json]
-  fm decision show <decision-id> --feature <feature-id> [--json]
-  fm decision dossier <feature-id> [--json]
-  fm decision propose <feature-id> --input <file|-> [--agent <name>] [--by <human>] [--json]
-  fm decision supersede <feature-id> --from D-02 --input <file|-> [--agent <name>] [--json]
-  fm decision withdraw <feature-id> --draft D-05 [--agent <name>] [--json]
-  fm decision reject <feature-id> --draft D-05 --by <human> --confirm-human [--note <text>] [--json]
-  fm decision accept <feature-id> --draft D-05 --by <human> --confirm-human [--approve] [--note <text>] [--json]
-  fm decision approve <feature-id> --decision D-01 --by <human> --confirm-human [--json]
+  ac rubric list <feature-id> [--json]
+  ac rubric approve <feature-id> --rubric RUB-01 --by <human> --confirm-human [--json]
+  ac eval list <feature-id> [--json]
+  ac eval show <run-id> --feature <feature-id> [--json]
+  ac eval record <feature-id> --input <file|-> [--json]
+  ac eval promote <feature-id> <run-id> --by <human> --command <text> [--case-id RG-01] [--title <text>] [--json]
+  ac production list <feature-id> [--json]
+  ac production record <feature-id> --input <file|-> [--json]
+  ac decision list <feature-id> [--json]
+  ac decision show <decision-id> --feature <feature-id> [--json]
+  ac decision dossier <feature-id> [--json]
+  ac decision propose <feature-id> --input <file|-> [--agent <name>] [--by <human>] [--json]
+  ac decision supersede <feature-id> --from D-02 --input <file|-> [--agent <name>] [--json]
+  ac decision withdraw <feature-id> --draft D-05 [--agent <name>] [--json]
+  ac decision reject <feature-id> --draft D-05 --by <human> --confirm-human [--note <text>] [--json]
+  ac decision accept <feature-id> --draft D-05 --by <human> --confirm-human [--approve] [--note <text>] [--json]
+  ac decision approve <feature-id> --decision D-01 --by <human> --confirm-human [--json]
 
 Questions:
-  fm question list <feature-id> [--json]
-  fm question open <feature-id> --input <file|-> [--agent <name>] [--json]
-  fm question propose-answer <feature-id> --id Q-01 --input <file|-> [--agent <name>] [--json]
-  fm question answer <feature-id> --id Q-01 --answer <text> --by <human> --confirm-human [--json]
-  fm question remove <feature-id> --id Q-01 --by <human> --confirm-human [--json]
+  ac question list <feature-id> [--json]
+  ac question open <feature-id> --input <file|-> [--agent <name>] [--json]
+  ac question propose-answer <feature-id> --id Q-01 --input <file|-> [--agent <name>] [--json]
+  ac question answer <feature-id> --id Q-01 --answer <text> --by <human> --confirm-human [--json]
+  ac question remove <feature-id> --id Q-01 --by <human> --confirm-human [--json]
 
 Repository:
-  fm architecture <feature-id> [--json]
-  fm branch prune [--feature <feature-id>] [--dry-run] [--json]
+  ac architecture <feature-id> [--json]
+  ac branch prune [--feature <feature-id>] [--dry-run] [--json]
     Removes agent worktrees and branches only for features the merge gate reports
     merged; keeps them while a feature is awaiting merge or a worktree is dirty.
 
 Global:
-  --root <path>   Repository root (defaults to FM_ROOT or the nearest repository root)
+  --root <path>   Repository root (defaults to AC_ROOT or the nearest repository root)
   --json          Stable JSON output
   --help          Show this help
-  --version       Print the Feature Manager version
+  --version       Print the Agent Center version
 
 Exit codes:
   1 internal  2 usage  3 not found  4 validation  5 conflict/lifecycle  6 stale version  7 repository boundary
@@ -160,9 +160,9 @@ export async function runCli(props: {
   try {
     const command = resolveCommand({ args })
     if (command === 'help') {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
-        message: `Unknown command: ${args.positionals.join(' ') || '(empty)'}. Run fm --help.`,
+        message: `Unknown command: ${args.positionals.join(' ') || '(empty)'}. Run ac --help.`,
       })
     }
 
@@ -199,9 +199,9 @@ export async function runCli(props: {
     } else {
       const featureId = args.positionals[1]
       if (!featureId) {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.invalidArguments,
-          message: 'A feature id is required. Example: fm architecture user-onboarding',
+          message: 'A feature id is required. Example: ac architecture user-onboarding',
         })
       }
       const { detail } = await loadFeatureDetail({
@@ -238,7 +238,7 @@ export async function runCli(props: {
       stderr: '',
     }
   } catch (error) {
-    if (isFeatureManagerError(error)) {
+    if (isAgentCenterError(error)) {
       return {
         exitCode: error.exitCode,
         stdout: wantsJson ? `${JSON.stringify(error.toJSON(), null, 2)}\n` : '',

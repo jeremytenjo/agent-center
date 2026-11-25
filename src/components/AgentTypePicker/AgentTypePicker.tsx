@@ -46,7 +46,7 @@ const isStartable = (props: { type: AgentType }): boolean =>
 
 /**
  * Lists the active agent types that can start a general conversation. The
- * built-in Feature Manager type is intentionally absent: it only runs from a
+ * built-in Agent Center type is intentionally absent: it only runs from a
  * feature.
  */
 export function AgentTypePicker(props: AgentTypePickerProps) {

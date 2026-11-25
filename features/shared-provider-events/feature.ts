@@ -1,4 +1,4 @@
-import { defineFeature } from '@feature-manager/schemas/define'
+import { defineFeature } from '@agent-center/schemas/define'
 
 export default defineFeature({
   "id": "shared-provider-events",

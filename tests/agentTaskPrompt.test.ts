@@ -18,7 +18,7 @@ test('a task conversation gets task instructions and the feature boundary', () =
   assert.ok(prompt.includes(TASK_AGENT_BASE))
   assert.ok(prompt.includes(taskAgentBoundary({ featuresPath: 'features' })))
   assert.ok(!prompt.includes(generalAgentExclusion({ featuresPath: 'features' })))
-  assert.match(prompt, /not a Feature Manager agent/)
+  assert.match(prompt, /not a Agent Center agent/)
 })
 
 test('a general conversation keeps the general instructions only', () => {

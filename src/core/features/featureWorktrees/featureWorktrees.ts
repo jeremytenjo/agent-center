@@ -34,18 +34,18 @@ const pathExists = (path: string): Promise<boolean> =>
   )
 
 /**
- * Agent branches live at `fm/<feature>/<agent>`, so the feature branch shares
+ * Agent branches live at `ac/<feature>/<agent>`, so the feature branch shares
  * that namespace one level down instead of claiming a ref git cannot store as
  * both a branch and a directory.
  */
 export function featureWorktreeBranch(props: { featureId: string }): string {
-  return `fm/${props.featureId}/feature`
+  return `ac/${props.featureId}/feature`
 }
 
 export function featureWorktreePath(props: { root: string; featureId: string }): string {
   return join(
     resolve(props.root),
-    '.feature-manager',
+    '.agent-center',
     'worktrees',
     props.featureId,
     'feature',

@@ -1,4 +1,4 @@
-import { FeatureManagerError, ERROR_CODES } from '../../core/errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../core/errors/AgentCenterError'
 import { loadFeatureBundle } from '../../core/features/loadFeatureBundle/loadFeatureBundle'
 import { archiveFeature } from '../../core/features/archiveFeature/archiveFeature'
 import { unarchiveFeature } from '../../core/features/unarchiveFeature/unarchiveFeature'
@@ -23,9 +23,9 @@ import type { CommandContext, CommandResult } from './types'
 function requireFeatureId(props: { args: ParsedArgs; position?: number }): string {
   const id = props.args.positionals[props.position ?? 2]
   if (!id) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
-      message: 'A feature id is required. Example: fm feature show user-onboarding',
+      message: 'A feature id is required. Example: ac feature show user-onboarding',
     })
   }
   return id
@@ -34,7 +34,7 @@ function requireFeatureId(props: { args: ParsedArgs; position?: number }): strin
 function requireFlag(props: { args: ParsedArgs; name: string; hint: string }): string {
   const value = getStringFlag({ args: props.args, name: props.name })
   if (!value?.trim()) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: `Missing --${props.name}. ${props.hint}`,
     })
@@ -56,7 +56,7 @@ function resolveSections(props: { args: ParsedArgs }): FeatureSection[] {
     .map((value) => value.trim().toLowerCase())
     .filter(Boolean)
   if (requested.length === 0) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: `Name at least one section: --section <${SECTION_VALUES.join('|')}|all>.`,
     })
@@ -67,7 +67,7 @@ function resolveSections(props: { args: ParsedArgs }): FeatureSection[] {
     (section) => !SECTION_VALUES.includes(section as FeatureSection),
   )
   if (unknown.length > 0) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: `Unknown section(s): ${unknown.join(', ')}. Valid sections: ${SECTION_VALUES.join(', ')}.`,
     })
@@ -138,7 +138,7 @@ export async function runFeatureCommand(props: CommandContext): Promise<CommandR
           }),
         }),
         '',
-        `Open the Feature Manager UI for the seven detail tabs: Summary, Flow, Architecture, Tasks, Rubrics, Evals, Decisions.`,
+        `Open the Agent Center UI for the seven detail tabs: Summary, Flow, Architecture, Tasks, Rubrics, Evals, Decisions.`,
       ].join('\n'),
     }
   }
@@ -240,7 +240,7 @@ export async function runFeatureCommand(props: CommandContext): Promise<CommandR
   if (action === 'approve') {
     const featureId = requireFeatureId({ args: props.args })
     if (!getBooleanFlag({ args: props.args, name: 'confirm-human' })) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message:
           'Plan approval requires --confirm-human. Only a human reviewer may approve success criteria.',
@@ -263,7 +263,7 @@ export async function runFeatureCommand(props: CommandContext): Promise<CommandR
       !checklist.outcomeClear ||
       !checklist.worthBuilding
     ) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message:
           'Confirm all four review statements before approving: --confirm-problem --confirm-users --confirm-outcome --confirm-worth-building.',
@@ -317,7 +317,7 @@ export async function runFeatureCommand(props: CommandContext): Promise<CommandR
   if (action === 'section-approve') {
     const featureId = requireFeatureId({ args: props.args })
     if (!getBooleanFlag({ args: props.args, name: 'confirm-human' })) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message:
           'Section approval requires --confirm-human. Only a human reviewer may approve a plan section.',
@@ -409,7 +409,7 @@ export async function runFeatureCommand(props: CommandContext): Promise<CommandR
     }
   }
 
-  throw new FeatureManagerError({
+  throw new AgentCenterError({
     code: ERROR_CODES.invalidArguments,
     message: `Unknown feature command: ${action ?? '(missing)'}. Try: list, show, validate, approval, approve, section-approve, rename, archive, unarchive.`,
   })
@@ -418,9 +418,9 @@ export async function runFeatureCommand(props: CommandContext): Promise<CommandR
 export async function runDiscoveryCommand(props: CommandContext): Promise<CommandResult> {
   const action = props.args.positionals[1]
   if (action !== 'show') {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
-      message: `Unknown discovery command: ${action ?? '(missing)'}. Try: fm discovery show <feature-id>.`,
+      message: `Unknown discovery command: ${action ?? '(missing)'}. Try: ac discovery show <feature-id>.`,
     })
   }
   const featureId = requireFeatureId({ args: props.args })

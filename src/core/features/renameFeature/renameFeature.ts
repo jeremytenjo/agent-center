@@ -2,7 +2,7 @@ import { readFile, rename, writeFile } from 'node:fs/promises'
 
 import * as ts from 'typescript'
 
-import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import {
   changedPlanSections,
   computePlanSections,
@@ -38,7 +38,7 @@ function titleLiteralRange(props: { path: string; source: string }): {
   }
   visit(sourceFile)
   if (!range) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.unsupportedDefinition,
       message:
         'The feature title is not a string literal in its definition, so it cannot be renamed automatically.',
@@ -66,13 +66,13 @@ export async function renameFeature(props: {
 }> {
   const title = props.title.replace(/\s+/g, ' ').trim()
   if (!title) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'A feature title is required.',
     })
   }
   if (title.length > 160) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'Keep the feature title under 160 characters.',
     })

@@ -1,7 +1,7 @@
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import {
   featureDefinitionSchema,
   type FeatureDefinition,
@@ -18,7 +18,7 @@ async function findEntryFile(props: { featureDirectory: string }): Promise<strin
     const info = await stat(path).catch(() => null)
     if (info?.isFile()) return path
   }
-  throw new FeatureManagerError({
+  throw new AgentCenterError({
     code: ERROR_CODES.featureNotFound,
     message: `Feature has no feature.ts or index.ts entry file in ${props.featureDirectory}.`,
   })
@@ -43,7 +43,7 @@ export async function loadFeatureDefinition(props: {
 
   if (loaded.exports.default === undefined) {
     loaded.diagnostics.push({
-      code: 'FM103',
+      code: 'AC103',
       message:
         'Feature entry file must have a default export created with defineFeature(...).',
       file: entryFile,
@@ -63,7 +63,7 @@ export async function loadFeatureDefinition(props: {
       return path ? `${path}: ${issue.message}` : issue.message
     })
     loaded.diagnostics.push({
-      code: 'FM105',
+      code: 'AC105',
       message: `Feature definition failed schema validation: ${issues.join('; ')}`,
       file: entryFile,
     })
@@ -77,7 +77,7 @@ export async function loadFeatureDefinition(props: {
 
   if (parsed.data.id !== props.featureId) {
     loaded.diagnostics.push({
-      code: 'FM104',
+      code: 'AC104',
       message: `Feature id "${parsed.data.id}" does not match its directory "${props.featureId}".`,
       file: entryFile,
     })

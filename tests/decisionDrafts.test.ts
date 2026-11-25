@@ -306,16 +306,16 @@ test('rejecting keeps the plan unchanged and withdraw respects authorship', asyn
 
 test('a feature-scoped agent cannot load another feature', async () => {
   const fixture = await createTempRepository()
-  const previous = process.env.FM_FEATURE_ID
+  const previous = process.env.AC_FEATURE_ID
   try {
-    process.env.FM_FEATURE_ID = 'some-other-feature'
+    process.env.AC_FEATURE_ID = 'some-other-feature'
     await assert.rejects(
       loadFeatureBundle({ root: fixture.root, featureId: fixture.featureId }),
       /scoped to feature/,
     )
   } finally {
-    if (previous === undefined) delete process.env.FM_FEATURE_ID
-    else process.env.FM_FEATURE_ID = previous
+    if (previous === undefined) delete process.env.AC_FEATURE_ID
+    else process.env.AC_FEATURE_ID = previous
     await fixture.cleanup()
   }
 })

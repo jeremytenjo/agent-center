@@ -1,6 +1,6 @@
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
 import type { DecisionApproval, FeatureState } from '../../../schemas/state.schema'
-import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { hashContent } from '../../version/computePlanVersion/computePlanVersion'
 
 export function approveDecision(props: {
@@ -16,14 +16,14 @@ export function approveDecision(props: {
     (candidate) => candidate.id === props.decisionId,
   )
   if (!decision) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.decisionNotFound,
       message: `Decision ${props.decisionId} does not exist in feature ${props.feature.id}.`,
       details: { decisionId: props.decisionId },
     })
   }
   if (decision.status === 'superseded') {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidTransition,
       message: `Superseded decision ${decision.id} cannot be approved.`,
     })
@@ -32,7 +32,7 @@ export function approveDecision(props: {
     (question) => question.status === 'open',
   )
   if (unresolved.length > 0) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.validationFailed,
       message: `All open questions must be answered or removed before approving a decision: ${unresolved
         .map((question) => question.id)
@@ -43,7 +43,7 @@ export function approveDecision(props: {
 
   const approvedBy = props.approvedBy.trim()
   if (!approvedBy) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'A human approver name is required.',
     })

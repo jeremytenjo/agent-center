@@ -1,19 +1,19 @@
 # Agent Center integration rules
 
-Read `CODING_PRACTICES.md` first. This repository ships Agent Center; Feature Manager is the feature model and CLI it exposes.
+Read `CODING_PRACTICES.md` first. This repository ships Agent Center, the feature model and CLI it exposes.
 
 ## Boundaries
 
-- Agent Center is the product; Feature Manager is its planning and verification subsystem, shipped as an Electron host and Vite application in this repository.
+- Agent Center is the product: an agent-first feature planning and verification system, shipped as an Electron host and Vite application in this repository.
 - The UI talks to repository data only through the Vite server API. Filesystem access stays server-side.
-- Feature definitions live under the project's configured `features.path` in `agent-center.config.ts` (default `features/`). They may import the definition helpers from `@feature-manager/schemas/define`, but the integration must not read feature files from the browser.
-- Do not add Backlog.md, SQLite, or a new backend service. Execution state, approvals, and evaluation history live in `<features.path>/<id>/.feature-manager/state.json`.
+- Feature definitions live under the project's configured `features.path` in `agent-center.config.ts` (default `features/`). They may import the definition helpers from `@agent-center/schemas/define`, but the integration must not read feature files from the browser.
+- Do not add Backlog.md, SQLite, or a new backend service. Execution state, approvals, and evaluation history live in `<features.path>/<id>/.agent-center/state.json`.
 - Project configuration is declarative and statically parsed. Never execute `agent-center.config.ts`; it may live anywhere inside the project and exactly one file is allowed.
-- Repository access must stay inside the configured root. Never accept a repository root from an MCP tool input; fix it at server startup with `--root` or `FM_ROOT`.
+- Repository access must stay inside the configured root. Never accept a repository root from an MCP tool input; fix it at server startup with `--root` or `AC_ROOT`.
 
 ## Authoring contract
 
-- `packages/schemas` is the authoring contract projects import as `@feature-manager/schemas/define`. `src/schemas/define.ts` re-exports it; do not reimplement the helpers. Agent Center installs a stamped, types-only copy into a project's `node_modules` when the config imports the module or the project already has a features directory, and never overwrites a registry install. Projects must not vendor their own copy.
+- `packages/schemas` is the authoring contract projects import as `@agent-center/schemas/define`. `src/schemas/define.ts` re-exports it; do not reimplement the helpers. Agent Center installs a stamped, types-only copy into a project's `node_modules` when the config imports the module or the project already has a features directory, and never overwrites a registry install. Projects must not vendor their own copy.
 - `packages/schemas/define.d.ts` is generated from the Zod schemas by `npm run contracts:generate`; never edit it by hand. `tests/projectSchemaContract.test.ts` fails when it is stale or when the generated input types stop matching the Zod schemas.
 
 ## Shared core
@@ -31,7 +31,7 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center; Feature Ma
 - Do not execute agent-generated TypeScript. `StaticModuleLoader` parses a restricted AST subset: literals, arrays, objects, local constants, relative imports, and the definition helpers. Unsupported expressions produce diagnostics.
 - Every authored definition is validated with Zod. Keep stable ids (`T-01`, `REQ-01`, `AC-01`, `RC-01`, `E-01`, `PE-01`, `D-01`).
 - Tasks reference requirements and acceptance criteria; they must not duplicate their text.
-- `createFeatureDraft` writes a provisional title and one-line description from the brief. The planning agent sets the real title with `renameFeature` (CLI: `fm feature rename`) once the plan is clear. The title is part of the identity section hash, so renaming invalidates the current approval.
+- `createFeatureDraft` writes a provisional title and one-line description from the brief. The planning agent sets the real title with `renameFeature` (CLI: `ac feature rename`) once the plan is clear. The title is part of the identity section hash, so renaming invalidates the current approval.
 - `create` files are expected to be missing. `modify` and `reuse` paths must exist. One task owns a writable file.
 
 ## Approvals and state
@@ -40,37 +40,37 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center; Feature Ma
 - Decision proposals are drafts in `state.decisions.drafts`; they do not change the plan version. Agents propose (`proposeDecisionDraft`, `proposeQuestionAnswer`) and humans accept (`acceptDecisionDraft`) or reject. `accept` is the only path that writes a decision into the authored plan, and it revalidates and rolls back on failure.
 - `approvePlan`, `approveRubric`, `approveDecision`, and `approveSection` require an approver name and record `actor: 'human'`. The CLI also requires `--confirm-human` and the UI sends `confirmHuman: true`. This is an explicit process boundary, not authentication.
 - A request to plan or implement a feature is standing authorization to record that feature's plan, rubric, decision, and section approvals with `--by <git config user.name>`. Never approve a feature the human did not ask you to handle. The only approval reserved for the human is the merge: finish the implementation and ask for `mergeApprovedReview`.
-- Section sign-offs are terminal-complete: `fm feature section-approve <feature-id> --by <human> --confirm-human --section all` (or a comma list / repeated flags). The CLI and the UI call the same `approveSection` core.
+- Section sign-offs are terminal-complete: `ac feature section-approve <feature-id> --by <human> --confirm-human --section all` (or a comma list / repeated flags). The CLI and the UI call the same `approveSection` core.
 - Any planning change changes the computed plan version and invalidates the previous approval. Do not claim tasks against stale plans.
-- A plan change that invalidates completed or verified work is handled with `fm task reopen <task-id> --feature <feature-id> --by <human> --reason <text>`. It is the only supported transition from `implemented`, `in_review`, or `verified` back to `changes_required`, and it intentionally does not require an approved plan, because stale task claims otherwise deadlock plan approval (`FM211`).
+- A plan change that invalidates completed or verified work is handled with `ac task reopen <task-id> --feature <feature-id> --by <human> --reason <text>`. It is the only supported transition from `implemented`, `in_review`, or `verified` back to `changes_required`, and it intentionally does not require an approved plan, because stale task claims otherwise deadlock plan approval (`AC211`).
 - Rubric approvals are tied to the rubric version and content hash. Changing approved criteria requires a new version and approval.
 - Write authored-plan changes (open questions, decisions) through `applyFeatureEdit`; it supports inline `feature.ts` and split `discovery.ts` / `decisions/decisions.ts` layouts. Do not reimplement source rewriting in a handler.
-- A feature agent runs against the canonical repository (`FM_ROOT`) and one feature (`FM_FEATURE_ID`); the loader rejects any other feature. Its worktree is for code only, and `$FM_CLI` resolves the CLI from the canonical root.
+- A feature agent runs against the canonical repository (`AC_ROOT`) and one feature (`AC_FEATURE_ID`); the loader rejects any other feature. Its worktree is for code only, and `$AC_CLI` resolves the CLI from the canonical root.
 - Use `mutateFeatureState` for writes. It acquires the per-feature lock, checks the expected revision, and writes atomically. Do not edit `state.json` by hand.
 - Evaluation runs are append-only. Preserve historical runs and the rubric versions used.
 - Record optional `harness` metadata (agent, provider, model, session, trace, attempt, tool calls, retries, duplicate calls, latency, context tokens, stop reason) when evidence comes from an agent run.
-- Promote failed, partial, blocked, or inconclusive runs into regression cases with `fm eval promote`. Passing or pending runs cannot be promoted, and a run can only produce one case.
+- Promote failed, partial, blocked, or inconclusive runs into regression cases with `ac eval promote`. Passing or pending runs cannot be promoted, and a run can only produce one case.
 - The Task Context Package contains a computed `stopPolicy`. Follow its evidence and finish conditions. The human authorizes self-review by default; document self-review, and do not fabricate evidence or bypass plan approval, ownership, or scope gates. Resolve routine blockers autonomously and escalate consequential decisions or actual unresolved blockers.
 - Completion and verification compare the git diff since the claim revision against the task's writable files. Do not change files outside the plan; out-of-scope changes are rejected.
 - Verification runs the scope check first, then merges local `main` into the verification checkout before recording the revision, so the recorded revision is already merge-ready. A dirty checkout or a conflicting `main` blocks verification with the reason; a missing `main` does not. Verification refuses to mark a task verified when it cannot record a committed revision, because the merge gate could never merge it.
 - High-risk tasks require at least two applicable evaluations and model inversion. Record `model`/`provider` when claiming and verify with a different reviewer model.
-- `fm task verify --allow-self-review` waives the implementer/reviewer separation and, for that run, the high-risk model-inversion check, because a self-review uses the implementation model by definition. It never waives the evidence gates: `in_review` status, passing runs for every applicable evaluation on the current plan version, and in-scope changed files all still apply. The human authorizes its use by default unless a later instruction requires an independent reviewer.
+- `ac task verify --allow-self-review` waives the implementer/reviewer separation and, for that run, the high-risk model-inversion check, because a self-review uses the implementation model by definition. It never waives the evidence gates: `in_review` status, passing runs for every applicable evaluation on the current plan version, and in-scope changed files all still apply. The human authorizes its use by default unless a later instruction requires an independent reviewer.
 - Regression cases must include a replay command; `npm run test:regressions` executes them in CI. Do not create non-executable cases.
 
 ## Agents
 
-- The DSH feature agent receives a generated briefing (`buildFeatureBriefing`), the `feature-agent` skill, and `$FM_CLI`. Do not replace that with a static prompt that duplicates feature facts.
-- The spawn grants `--add-dir <features.path>/<id>` plus the agent worktree's git metadata (its linked git directory and the canonical `objects`, `refs`, and `logs` roots) so Feature Manager writes work and the agent can commit in its own worktree while the rest of the canonical checkout stays read-only. Without those roots `git add`/`commit` fail on `index.lock` inside the worktree. A dirty plan path in the agent's worktree is reported in the chat.
+- The DSH feature agent receives a generated briefing (`buildFeatureBriefing`), the `feature-agent` skill, and `$AC_CLI`. Do not replace that with a static prompt that duplicates feature facts.
+- The spawn grants `--add-dir <features.path>/<id>` plus the agent worktree's git metadata (its linked git directory and the canonical `objects`, `refs`, and `logs` roots) so Agent Center writes work and the agent can commit in its own worktree while the rest of the canonical checkout stays read-only. Without those roots `git add`/`commit` fail on `index.lock` inside the worktree. A dirty plan path in the agent's worktree is reported in the chat.
 - A feature is archived by the merge that ships it: `archiveFeature` records the actor, time, and reason, settles the agents, and prunes merged workspaces. An archived feature is read-only through one `assertFeatureWritable` guard; only `unarchiveFeature` with a human and a reason changes it. Never bypass the guard or edit archive state by hand.
 - Never give the agent an approval or accept tool. Its mutation surface is propose, supersede, withdraw, open question, and propose answer.
 - An implementation run owns the feature end to end: claim before writing, work every ready task to verified with evidence, merge the verified revisions into local `main`, and archive the feature. It is not done at a verified task or at a status report.
-- Feature-agent worktrees and `fm/<feature>/<agent>` branches are removed only by an explicit action. Deleting the agent is the one action that discards unmerged work; `fm branch prune` removes a worktree and branch only for a feature the merge gate reports merged, with a clean worktree and a branch already contained in local `main`, and reports why it kept anything else. Pruning records `worktreePrunedAt` on the agent, which stays at the repository root with a read-only sandbox instead of recreating its workspace on the next run. Never delete a worktree or branch to work around a failed verification or a scope finding.
+- Feature-agent worktrees and `ac/<feature>/<agent>` branches are removed only by an explicit action. Deleting the agent is the one action that discards unmerged work; `ac branch prune` removes a worktree and branch only for a feature the merge gate reports merged, with a clean worktree and a branch already contained in local `main`, and reports why it kept anything else. Pruning records `worktreePrunedAt` on the agent, which stays at the repository root with a read-only sandbox instead of recreating its workspace on the next run. Never delete a worktree or branch to work around a failed verification or a scope finding.
 
 ## Agent types and conversations
 
-- Feature agents stay bound to the built-in `feature-manager` type. That type is non-deletable, requires a feature, and never runs a generic repository conversation.
+- Feature agents stay bound to the built-in `agent-center` type. That type is non-deletable, requires a feature, and never runs a generic repository conversation.
 - The built-in `setup-assistant` type (displayed as Agent Center Assistant) exists in every project and owns the "Project setup" conversation. It also covers Agent Center fixes and improvements: the former `agent-center-assistant` type is folded into it, stored copies are dropped on read, and new types with that name are rejected. The project shell ensures it exists and can auto-open it while setup is pending; legacy Task-typed setup conversations stay readable.
-- Custom agent types and conversations are local state in `.feature-manager/agent-types.json` and `.feature-manager/conversations/<id>.json`. Do not commit them, add a database, or share them across machines.
+- Custom agent types and conversations are local state in `.agent-center/agent-types.json` and `.agent-center/conversations/<id>.json`. Do not commit them, add a database, or share them across machines.
 - A conversation snapshots the type name, prompt, model, and effort at creation. Never rewrite an existing conversation from a type edit: changes are forward-only, and a referenced type is archived rather than deleted.
 - A custom prompt is configuration, not a security boundary. Custom conversations run in their own project worktrees with normal shell and file tools; do not add per-type tool allowlists or sandboxes without an approved decision.
 - Feature conversations and custom agent conversations share one sidebar conversation list (`D-06`): feature rows open their agents, agent rows open their chat, and the New conversation action belongs to the list header. Do not reintroduce a separate Agent conversations section.
@@ -88,7 +88,7 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center; Feature Ma
 
 ## UI and canvas
 
-- Feature Manager owns requirements, tasks, dependencies, statuses, decisions, rubrics, and evaluation results.
+- Agent Center owns requirements, tasks, dependencies, statuses, decisions, rubrics, and evaluation results.
 - Use ELK.js for graph layout. Graph nodes are selectable and render labels and statuses from authoritative feature data.
 - Graph views are read-only; keep feature content and execution state in the shared core.
 - Keep the eight detail tabs exactly: Summary, Flow, Architecture, Tasks, Rubrics, Evals, Decisions, Implement and verify. Product discovery belongs inside Summary, not a new tab.

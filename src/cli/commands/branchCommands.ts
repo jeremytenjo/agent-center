@@ -1,4 +1,4 @@
-import { FeatureManagerError, ERROR_CODES } from '../../core/errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../core/errors/AgentCenterError'
 import { pruneMergedWorktrees } from '../../core/repositories/pruneMergedWorktrees/pruneMergedWorktrees'
 import { getStringFlag, type ParsedArgs } from '../parseArgs/parseArgs'
 import type { CommandResult } from './types'
@@ -16,7 +16,7 @@ export async function runBranchCommand(props: {
 }): Promise<CommandResult> {
   const action = props.args.positionals[1]
   if (action !== 'prune') {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: `Unknown branch command: ${action ?? '(missing)'}. Try: prune`,
     })

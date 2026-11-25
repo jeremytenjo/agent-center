@@ -5,7 +5,7 @@ import test from 'node:test'
 
 import { discoverFeatures } from '../src/core/features/discoverFeatures/discoverFeatures'
 import { loadFeatureDefinition } from '../src/core/loading/loadFeatureDefinition/loadFeatureDefinition'
-import { FeatureManagerError } from '../src/core/errors/FeatureManagerError'
+import { AgentCenterError } from '../src/core/errors/AgentCenterError'
 
 import { baseFeatureInput, createTempRepository, FIXED_TIME } from './helpers/fixtures'
 
@@ -34,7 +34,7 @@ test('discovers split TypeScript definitions with local imports', async () => {
     )
     await writeFile(
       join(featureDirectory, 'feature.ts'),
-      `import { defineFeature } from '@feature-manager/schemas/define'
+      `import { defineFeature } from '@agent-center/schemas/define'
 import { discovery } from './discovery'
 
 export const title = 'Split Feature'
@@ -77,7 +77,7 @@ test('reports invalid schemas and invalid feature directories without crashing d
     await mkdir(brokenDirectory, { recursive: true })
     await writeFile(
       join(brokenDirectory, 'feature.ts'),
-      `import { defineFeature } from '@feature-manager/schemas/define'
+      `import { defineFeature } from '@agent-center/schemas/define'
 export default defineFeature({ id: 'broken-feature', title: 'Broken', status: 'not-a-status' })
 `,
       'utf8',
@@ -102,7 +102,7 @@ test('prevents feature directory traversal outside the features root', async () 
           featureId: '../outside',
         }),
       (error: unknown) =>
-        error instanceof FeatureManagerError &&
+        error instanceof AgentCenterError &&
         ['E_INVALID_ARGUMENTS', 'E_REPOSITORY_BOUNDARY'].includes(error.code),
     )
   } finally {
@@ -117,9 +117,9 @@ test('the static loader never executes top-level or expression side effects', as
     const feature = fixture.feature
     await writeFile(
       join(featureDirectory, 'feature.ts'),
-      `import { defineFeature } from '@feature-manager/schemas/define'
+      `import { defineFeature } from '@agent-center/schemas/define'
 
-;(globalThis as { __featureManagerExecuted?: boolean }).__featureManagerExecuted = true
+;(globalThis as { __agentCenterExecuted?: boolean }).__agentCenterExecuted = true
 
 export default defineFeature({
   id: '${fixture.featureId}',
@@ -145,10 +145,10 @@ export default defineFeature({
       featureId: fixture.featureId,
     })
     assert.equal(
-      (globalThis as { __featureManagerExecuted?: boolean }).__featureManagerExecuted,
+      (globalThis as { __agentCenterExecuted?: boolean }).__agentCenterExecuted,
       undefined,
     )
-    assert.ok(loaded.diagnostics.some((diagnostic) => diagnostic.code === 'FM100'))
+    assert.ok(loaded.diagnostics.some((diagnostic) => diagnostic.code === 'AC100'))
   } finally {
     await fixture.cleanup()
   }
@@ -160,7 +160,7 @@ test('rejects non-declarative expressions with actionable diagnostics', async ()
     const featureDirectory = join(fixture.root, 'features', fixture.featureId)
     await writeFile(
       join(featureDirectory, 'feature.ts'),
-      `import { defineFeature } from '@feature-manager/schemas/define'
+      `import { defineFeature } from '@agent-center/schemas/define'
 import { readFileSync } from 'node:fs'
 
 export default defineFeature({
@@ -180,7 +180,7 @@ export default defineFeature({
     assert.equal(loaded.feature, null)
     assert.ok(
       loaded.diagnostics.some(
-        (diagnostic) => diagnostic.code === 'FM101' || diagnostic.code === 'FM100',
+        (diagnostic) => diagnostic.code === 'AC101' || diagnostic.code === 'AC100',
       ),
     )
   } finally {

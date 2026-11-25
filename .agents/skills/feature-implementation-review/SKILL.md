@@ -1,6 +1,6 @@
 ---
 name: feature-implementation-review
-description: Review implemented Feature Manager tasks against approved requirements, rubrics, and evaluation definitions; capture evidence; record findings and evaluation runs; and verify or return work for changes. Use when a user asks to review, verify, or evaluate implemented feature work.
+description: Review implemented Agent Center tasks against approved requirements, rubrics, and evaluation definitions; capture evidence; record findings and evaluation runs; and verify or return work for changes. Use when a user asks to review, verify, or evaluate implemented feature work.
 ---
 
 # Feature Implementation Review
@@ -16,11 +16,11 @@ Read the repository `AGENTS.md`, `CODING_PRACTICES.md`, and `integrations/agent-
 1. **Retrieve the approved contract.**
 
    ```bash
-   npm run fm -- feature approval <feature-id> --json
-   npm run fm -- feature show <feature-id> --json
-   npm run fm -- rubric list <feature-id> --json
-   npm run fm -- eval list <feature-id> --json
-   npm run fm -- decision list <feature-id> --json
+   npm run ac -- feature approval <feature-id> --json
+   npm run ac -- feature show <feature-id> --json
+   npm run ac -- rubric list <feature-id> --json
+   npm run ac -- eval list <feature-id> --json
+   npm run ac -- decision list <feature-id> --json
    ```
 
    Confirm the task was implemented under the current plan version. If the plan changed after implementation, do not verify; return the task for change and re-review against the new approved plan.
@@ -28,7 +28,7 @@ Read the repository `AGENTS.md`, `CODING_PRACTICES.md`, and `integrations/agent-
 2. **Inspect the implemented task.**
 
    ```bash
-   npm run fm -- task show <task-id> --feature <feature-id> --json
+   npm run ac -- task show <task-id> --feature <feature-id> --json
    ```
 
    Confirm:
@@ -43,11 +43,11 @@ Read the repository `AGENTS.md`, `CODING_PRACTICES.md`, and `integrations/agent-
 3. **Start review.**
 
    ```bash
-   npm run fm -- task start-review <task-id> --feature <feature-id> \
+   npm run ac -- task start-review <task-id> --feature <feature-id> \
      --by "<reviewer>" --session "<review session>" --json
    ```
 
-   Use an independent reviewer when requested or available; otherwise the implementer may review under the repository’s standing human authorization. Feature Manager requires `--allow-self-review` for self-verification. See **Self-verification** below. Self-verification never relaxes the evidence gates.
+   Use an independent reviewer when requested or available; otherwise the implementer may review under the repository’s standing human authorization. Agent Center requires `--allow-self-review` for self-verification. See **Self-verification** below. Self-verification never relaxes the evidence gates.
 
 4. **Execute applicable evaluations.** Use the definitions, not ad-hoc checks:
    - run automated tests with the repository's real commands;
@@ -70,7 +70,7 @@ Read the repository `AGENTS.md`, `CODING_PRACTICES.md`, and `integrations/agent-
 6. **Record each evaluation run.**
 
    ```bash
-   npm run fm -- eval record <feature-id> --input <run.json> --json
+   npm run ac -- eval record <feature-id> --input <run.json> --json
    ```
 
    The JSON must include the evaluation id, result, evaluator, findings, evidence, remediation task ids, and optional score or git revision. A passing result is rejected when the evaluation declares required evidence and none is supplied. A passing result is also rejected when the run records error or critical findings.
@@ -80,7 +80,7 @@ Read the repository `AGENTS.md`, `CODING_PRACTICES.md`, and `integrations/agent-
    If a run fails, is partial, blocked, or inconclusive, freeze it as a regression case so it can be replayed in CI:
 
    ```bash
-   npm run fm -- eval promote <feature-id> <run-id> --by "<reviewer>" \
+   npm run ac -- eval promote <feature-id> <run-id> --by "<reviewer>" \
      --command "<failing command that must pass after the fix>" \
      --title "<short regression title>" --json
    ```
@@ -90,7 +90,7 @@ Read the repository `AGENTS.md`, `CODING_PRACTICES.md`, and `integrations/agent-
    Record production evaluations separately, and only with observed data:
 
    ```bash
-   npm run fm -- production record <feature-id> --input <production-run.json> --json
+   npm run ac -- production record <feature-id> --input <production-run.json> --json
    ```
 
    If no analytics provider is connected, leave the production evaluation pending or record a manual measurement with supporting evidence. Do not claim an outcome from intuition.
@@ -108,7 +108,7 @@ Read the repository `AGENTS.md`, `CODING_PRACTICES.md`, and `integrations/agent-
    **Pass:** Verify only after all applicable evaluation runs have passing latest results:
 
    ```bash
-   npm run fm -- task verify <task-id> --feature <feature-id> \
+   npm run ac -- task verify <task-id> --feature <feature-id> \
      --by "<reviewer>" --model "<reviewer model>" --provider "<provider>" \
      [--allow-self-review] --note "<evidence summary>" --json
    ```
@@ -119,7 +119,7 @@ Read the repository `AGENTS.md`, `CODING_PRACTICES.md`, and `integrations/agent-
    **Fail or incomplete:** Return the task for changes:
 
    ```bash
-   npm run fm -- task rework <task-id> --feature <feature-id> \
+   npm run ac -- task rework <task-id> --feature <feature-id> \
      --by "<reviewer>" --reason "<concrete unmet criterion>" --json
    ```
 
@@ -149,7 +149,7 @@ Read the repository `AGENTS.md`, `CODING_PRACTICES.md`, and `integrations/agent-
 
 The repository’s human owner authorizes self-verification by default. Honor any later instruction requiring an independent reviewer.
 
-- Start review and verify with the same identity that implemented the task, and pass `--allow-self-review` to `fm task verify`.
+- Start review and verify with the same identity that implemented the task, and pass `--allow-self-review` to `ac task verify`.
 - The flag waives implementer/reviewer separation and, for that run, the high-risk model-inversion check, because the reviewer is the implementation model by definition.
 - It waives **nothing** else: the task must be `in_review`, every applicable evaluation needs a passing run for the current plan version, evidence must be recorded before the pass, and changed files must stay inside the task scope. Missing evidence still blocks verification.
 - Record `--model`/`--provider` as the actual reviewing model, and say plainly in the note and the report that the verification was a self-review.
@@ -161,7 +161,7 @@ The repository’s human owner authorizes self-verification by default. Honor an
 - Do not verify a task without recorded evidence, and without either reviewer separation or authorized self-verification.
 - Do not treat a passing average as sufficient when a critical criterion fails.
 - Do not claim the product problem was solved from pre-release checks alone.
-- Do not use Backlog.md, SQLite, or a separate backend for review state. Use Feature Manager core and `.feature-manager/state.json`.
+- Do not use Backlog.md, SQLite, or a separate backend for review state. Use Agent Center core and `.agent-center/state.json`.
 
 ## When the feature has production evaluations
 

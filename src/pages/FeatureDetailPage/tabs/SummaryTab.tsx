@@ -143,8 +143,8 @@ export function SummaryTab(props: {
       setDetailsOpen(true)
       if (detail.summary.approval.stale) void openPlanDiff()
     }
-    window.addEventListener('fm:open-details', openDetails)
-    return () => window.removeEventListener('fm:open-details', openDetails)
+    window.addEventListener('ac:open-details', openDetails)
+    return () => window.removeEventListener('ac:open-details', openDetails)
   }, [detail.summary.approval.stale, openPlanDiff])
 
   const taskByCriterion = new Map<string, string[]>()

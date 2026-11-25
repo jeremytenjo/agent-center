@@ -1,7 +1,7 @@
 import { readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
-import { FeatureManagerError, ERROR_CODES } from '../../../errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../../errors/AgentCenterError'
 import { resolveFeaturesRoot } from '../../featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { extractImports } from '../extractImports/extractImports'
 
@@ -64,7 +64,7 @@ export async function resolveRepositoryPath(props: {
     isAbsolute(normalized) ||
     normalized.split('/').includes('..')
   ) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.repositoryBoundary,
       message: `Repository path must be a relative path inside the repository: ${props.path}`,
       details: { path: props.path },
@@ -73,7 +73,7 @@ export async function resolveRepositoryPath(props: {
 
   const absolutePath = resolve(props.root, normalized)
   if (!isWithin(props.root, absolutePath) && absolutePath !== props.root) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.repositoryBoundary,
       message: `Repository path escapes the configured repository: ${props.path}`,
       details: { path: props.path },
@@ -83,7 +83,7 @@ export async function resolveRepositoryPath(props: {
   const existing = await realpath(absolutePath).catch(() => null)
   if (existing) {
     if (!isWithin(props.root, existing) && existing !== props.root) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.repositoryBoundary,
         message: `Repository path resolves outside the configured repository: ${props.path}`,
         details: { path: props.path },

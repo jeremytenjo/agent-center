@@ -28,7 +28,7 @@ export async function discoverFeatures(props: { root: string }): Promise<{
       invalid: [],
       diagnostics: [
         {
-          code: 'FM105',
+          code: 'AC105',
           message: error instanceof Error ? error.message : String(error),
           file: join(props.root, 'agent-center.config.ts'),
         },
@@ -44,7 +44,7 @@ export async function discoverFeatures(props: { root: string }): Promise<{
       invalid: [],
       diagnostics: [
         {
-          code: 'FM102',
+          code: 'AC102',
           message: `Features directory not found at ${featuresRoot}.`,
           file: featuresRoot,
         },
@@ -63,7 +63,7 @@ export async function discoverFeatures(props: { root: string }): Promise<{
             featureId: entry.name,
             diagnostics: [
               {
-                code: 'FM104',
+                code: 'AC104',
                 message: `Feature directory "${entry.name}" must use a lowercase kebab-case id.`,
                 file: join(featuresRoot, entry.name),
               },
@@ -84,7 +84,7 @@ export async function discoverFeatures(props: { root: string }): Promise<{
             featureId: entry.name,
             diagnostics: [
               {
-                code: 'FM104',
+                code: 'AC104',
                 message: `Feature directory "${entry.name}" has no feature.ts or index.ts entry file.`,
                 file: join(featuresRoot, entry.name),
               },
@@ -127,7 +127,7 @@ export async function discoverFeatures(props: { root: string }): Promise<{
     const previous = seen.get(candidate.feature.id)
     if (previous) {
       duplicateDiagnostics.push({
-        code: 'FM200',
+        code: 'AC200',
         message: `Feature id "${candidate.feature.id}" is defined by both ${previous} and ${candidate.featureId}.`,
         file: join(featuresRoot, candidate.featureId),
       })

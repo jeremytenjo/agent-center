@@ -166,13 +166,13 @@ const changedSectionDescriptions: Record<string, string> = {
 }
 
 function findingExplanation(finding: { code: string; message: string }): string {
-  if (finding.code === 'FM211') {
+  if (finding.code === 'AC211') {
     return 'This task was implemented against an earlier plan. The implementation is not automatically invalid, but it must be reworked or re-claimed and re-reviewed against the current plan before it can be verified.'
   }
-  if (finding.code === 'FM242') {
+  if (finding.code === 'AC242') {
     return 'This draft still has an unanswered planning question. Answer or remove it before requesting approval.'
   }
-  if (finding.code === 'FM226') {
+  if (finding.code === 'AC226') {
     return 'The plan changed after the last human approval. Review the changed sections and record a new approval.'
   }
   return finding.message
@@ -293,7 +293,7 @@ export function FeatureDetailPage(props: {
   const reviewApproval = (): void => {
     props.onTabChange('summary')
     window.setTimeout(() => {
-      window.dispatchEvent(new CustomEvent('fm:open-details'))
+      window.dispatchEvent(new CustomEvent('ac:open-details'))
       window.setTimeout(() => {
         document.getElementById('human-approval')?.scrollIntoView({ block: 'start' })
       }, 150)
@@ -1033,7 +1033,7 @@ export function FeatureDetailPage(props: {
                   : `Approve all (${proposedDecisions.length})`,
                 disabled: decisionComplete,
                 onClick: () => {
-                  window.dispatchEvent(new CustomEvent('fm:approve-all-decisions'))
+                  window.dispatchEvent(new CustomEvent('ac:approve-all-decisions'))
                 },
               },
             }
@@ -1046,7 +1046,7 @@ export function FeatureDetailPage(props: {
                   disabled: rubricComplete,
                   undoRubrics: true,
                   onClick: () => {
-                    window.dispatchEvent(new CustomEvent('fm:approve-all-rubrics'))
+                    window.dispatchEvent(new CustomEvent('ac:approve-all-rubrics'))
                   },
                 },
               }

@@ -76,7 +76,7 @@ test('external definition changes invalidate the approved plan version on the ne
     assert.ok(
       after.detail.summary.approval.changedSections.includes('Title and description'),
     )
-    assert.ok(after.detail.validation.errors.some((finding) => finding.code === 'FM226'))
+    assert.ok(after.detail.validation.errors.some((finding) => finding.code === 'AC226'))
   } finally {
     await fixture.cleanup()
   }

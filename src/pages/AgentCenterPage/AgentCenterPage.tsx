@@ -540,7 +540,7 @@ function AgentCenterSkeleton() {
   )
 }
 
-const agentSidebarWidthKey = 'fm:agent-sidebar-width'
+const agentSidebarWidthKey = 'ac:agent-sidebar-width'
 
 const clampAgentSidebarWidth = (value: number): number => {
   if (typeof window === 'undefined') return Math.max(300, Math.min(640, value))
@@ -687,7 +687,7 @@ export function AgentSidebar(props: {
   const [notificationsEnabled] = useState(() => {
     if (typeof window === 'undefined') return false
     try {
-      return window.localStorage.getItem('fm-agent-notifications') === '1'
+      return window.localStorage.getItem('ac-agent-notifications') === '1'
     } catch {
       return false
     }
@@ -1941,7 +1941,7 @@ export function AgentSidebar(props: {
                 className='shrink-0'
                 aria-label='Manage agent'
                 title='Manage agent'
-                onClick={() => window.dispatchEvent(new Event('fm:manage-agent'))}
+                onClick={() => window.dispatchEvent(new Event('ac:manage-agent'))}
               >
                 <MoreHorizontalIcon />
               </Button>
@@ -2554,7 +2554,7 @@ export function AgentCenterPage(props: {
   })
   const queueStorageKey =
     selected?.id === 'feature' && selectedAgentId
-      ? `fm:agent-queue:${selected.featureId}:${selectedAgentId}`
+      ? `ac:agent-queue:${selected.featureId}:${selectedAgentId}`
       : null
   const {
     messages: queuedMessages,
@@ -3076,8 +3076,8 @@ export function AgentCenterPage(props: {
   }
   useEffect(() => {
     const manage = (): void => openManageAgent()
-    window.addEventListener('fm:manage-agent', manage)
-    return () => window.removeEventListener('fm:manage-agent', manage)
+    window.addEventListener('ac:manage-agent', manage)
+    return () => window.removeEventListener('ac:manage-agent', manage)
   }, [openManageAgent])
   const changeEffort = async (effort: string): Promise<void> => {
     if (!selected || selected.id !== 'feature' || !selectedAgentId) return

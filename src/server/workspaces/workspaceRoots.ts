@@ -1,6 +1,6 @@
 import { realpath } from 'node:fs/promises'
 
-import { ERROR_CODES, FeatureManagerError } from '../../core/errors/FeatureManagerError'
+import { ERROR_CODES, AgentCenterError } from '../../core/errors/AgentCenterError'
 import {
   listProjectWorkspaces,
   type ProjectWorkspace,
@@ -52,7 +52,7 @@ export function createWorkspaceRoots(props: { root: string }) {
     const fresh = await list({ fresh: true }).catch(() => [])
     const found = fresh.find((candidate) => candidate.id === wanted)
     if (!found)
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message: 'That workspace is no longer available. Refresh the worktree list.',
       })

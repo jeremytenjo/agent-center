@@ -5,7 +5,7 @@ import {
   featureDefinitionSchema,
   type FeatureDefinition,
 } from '../../../schemas/feature.schema'
-import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { oneLineDescription, provisionalTitle } from '../../../lib/featureNaming'
 import { computePlanVersion } from '../../version/computePlanVersion/computePlanVersion'
 import { resolveFeaturesRoot } from '../../repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
@@ -40,14 +40,14 @@ async function allocateFeatureId(props: {
   const requested = props.requestedId?.trim()
   if (requested) {
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(requested)) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message: 'Feature ids must be lowercase kebab-case.',
         details: { featureId: requested },
       })
     }
     if (await pathExists(join(props.featuresRoot, requested))) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.conflict,
         message: `Feature "${requested}" already exists.`,
         details: { featureId: requested },
@@ -61,7 +61,7 @@ async function allocateFeatureId(props: {
     const candidate = attempt === 0 ? base : `${base}-${attempt + 1}`
     if (!(await pathExists(join(props.featuresRoot, candidate)))) return candidate
   }
-  throw new FeatureManagerError({
+  throw new AgentCenterError({
     code: ERROR_CODES.conflict,
     message: `Could not allocate a free feature id for "${props.title}".`,
   })
@@ -89,7 +89,7 @@ export async function createFeatureDraft(props: {
 }> {
   const title = props.title?.trim() || provisionalTitle({ brief: props.brief })
   if (title.length > 160) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'Keep the feature title under 160 characters.',
     })
@@ -144,7 +144,7 @@ export async function createFeatureDraft(props: {
     await mkdir(featureDirectory, { recursive: false })
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.conflict,
         message: `Feature "${featureId}" already exists.`,
         details: { featureId },
@@ -155,14 +155,14 @@ export async function createFeatureDraft(props: {
   const path = join(featureDirectory, 'feature.ts')
   await writeFile(
     path,
-    `import { defineFeature } from '@feature-manager/schemas/define'\n\nexport default defineFeature(${JSON.stringify(feature, null, 2)})\n`,
+    `import { defineFeature } from '@agent-center/schemas/define'\n\nexport default defineFeature(${JSON.stringify(feature, null, 2)})\n`,
     'utf8',
   )
   // Preserve the draft if workspace creation fails and report how to recover it.
   try {
     await ensureFeatureWorktree({ root: props.root, featureId })
   } catch (error) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.conflict,
       message: `The draft "${featureId}" was saved, but its workspace could not be created: ${error instanceof Error ? error.message : String(error)}`,
       details: { featureId },

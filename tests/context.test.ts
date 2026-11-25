@@ -3,7 +3,7 @@ import test from 'node:test'
 
 import { buildTaskContext } from '../src/core/context/buildTaskContext/buildTaskContext'
 import { readFeatureState } from '../src/core/repositories/stateRepository/stateRepository'
-import { FeatureManagerError } from '../src/core/errors/FeatureManagerError'
+import { AgentCenterError } from '../src/core/errors/AgentCenterError'
 
 import { baseFeatureInput, createTempRepository } from './helpers/fixtures'
 
@@ -69,7 +69,7 @@ test('the context package refuses an unapproved plan', async () => {
           taskId: 'T-01',
         }),
       (error: unknown) =>
-        error instanceof FeatureManagerError && error.code === 'E_PLAN_NOT_APPROVED',
+        error instanceof AgentCenterError && error.code === 'E_PLAN_NOT_APPROVED',
     )
   } finally {
     await fixture.cleanup()

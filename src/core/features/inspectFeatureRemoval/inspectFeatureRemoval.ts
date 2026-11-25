@@ -6,7 +6,7 @@ import { promisify } from 'node:util'
 import { resolveFeatureDirectory } from '../../repositories/featureRepository/resolveFeatureDirectory/resolveFeatureDirectory'
 import { resolveFeaturesRoot } from '../../repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { listProjectWorkspaces } from '../../repositories/listProjectWorkspaces/listProjectWorkspaces'
-import { ERROR_CODES, FeatureManagerError } from '../../errors/FeatureManagerError'
+import { ERROR_CODES, AgentCenterError } from '../../errors/AgentCenterError'
 
 const git = promisify(execFile)
 const run = async (props: { root: string; args: string[] }) =>
@@ -30,7 +30,7 @@ export async function inspectFeatureRemoval(props: { root: string; featureId: st
       worktrees: [],
       revision: createHash('sha256').update(props.featureId).digest('hex'),
     }
-  const prefix = `fm/${props.featureId}/`
+  const prefix = `ac/${props.featureId}/`
   const refs = await run({
     root: props.root,
     args: [
@@ -70,12 +70,7 @@ export async function inspectFeatureRemoval(props: { root: string; featureId: st
     }),
   )
   const listed = await listProjectWorkspaces({ root: props.root })
-  const managedRoot = resolve(
-    props.root,
-    '.feature-manager',
-    'worktrees',
-    props.featureId,
-  )
+  const managedRoot = resolve(props.root, '.agent-center', 'worktrees', props.featureId)
   const worktrees = await Promise.all(
     listed.workspaces
       .filter((item) => {
@@ -87,7 +82,7 @@ export async function inspectFeatureRemoval(props: { root: string; featureId: st
       })
       .map(async (item) => {
         if (item.main)
-          throw new FeatureManagerError({
+          throw new AgentCenterError({
             code: ERROR_CODES.conflict,
             message:
               'The feature branch is checked out in the main project. Switch it to another branch before removing the feature.',

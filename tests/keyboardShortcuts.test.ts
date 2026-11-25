@@ -183,7 +183,7 @@ test('stores shortcuts per project and falls back to defaults on a broken file',
     assert.deepEqual(await readKeyboardShortcuts({ root }), {
       shortcuts: { 'toggle-agents': 'alt+g' },
     })
-    await writeFile(join(root, '.feature-manager', 'keyboard-shortcuts.json'), '{')
+    await writeFile(join(root, '.agent-center', 'keyboard-shortcuts.json'), '{')
     assert.deepEqual(await readKeyboardShortcuts({ root }), { shortcuts: {} })
   } finally {
     await rm(root, { recursive: true, force: true })

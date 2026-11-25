@@ -51,7 +51,7 @@ export async function listProjectWorkspaces(props: { root: string }): Promise<{
         .replace(/^refs\/heads\//, '')
       const head = fields.find((field) => field.startsWith('HEAD '))?.slice(5)
       const main = resolve(path) === root
-      const feature = features.find((item) => branch === `fm/${item.id}/feature`)
+      const feature = features.find((item) => branch === `ac/${item.id}/feature`)
       let lastModified: string | null = null
       if (head && !/^0+$/.test(head)) {
         try {

@@ -3,7 +3,7 @@ import type {
   FeatureState,
   SectionApproval,
 } from '../../../schemas/state.schema'
-import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 
 export function approveSection(props: {
   state: FeatureState
@@ -16,7 +16,7 @@ export function approveSection(props: {
 }): { state: FeatureState; approval: SectionApproval } {
   const approvedBy = props.approvedBy.trim()
   if (!approvedBy) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'A human approver name is required.',
     })

@@ -7,7 +7,7 @@ import {
   type FeatureState,
   type FeatureStateInput,
 } from '../../../schemas/state.schema'
-import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 
 const LOCK_TIMEOUT_MS = 30_000
 const LOCK_RETRY_MS = 25
@@ -52,7 +52,7 @@ export async function readFeatureState(props: {
   try {
     parsed = JSON.parse(raw)
   } catch (error) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.internal,
       message: `Feature state at ${props.stateFile} is not valid JSON: ${(error as Error).message}`,
       details: { stateFile: props.stateFile },
@@ -61,7 +61,7 @@ export async function readFeatureState(props: {
 
   const result = featureStateSchema.safeParse(parsed)
   if (!result.success) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.internal,
       message: `Feature state at ${props.stateFile} failed schema validation: ${result.error.issues
         .slice(0, 8)
@@ -71,7 +71,7 @@ export async function readFeatureState(props: {
     })
   }
   if (result.data.featureId !== props.featureId) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.internal,
       message: `Feature state belongs to "${result.data.featureId}", not "${props.featureId}".`,
       details: { stateFile: props.stateFile },
@@ -119,7 +119,7 @@ async function acquireLock(props: { lockFile: string }): Promise<() => Promise<v
       await delay(LOCK_RETRY_MS)
     }
   }
-  throw new FeatureManagerError({
+  throw new AgentCenterError({
     code: ERROR_CODES.conflict,
     message: 'Timed out waiting for the feature state lock.',
     details: { lockFile: props.lockFile },
@@ -147,7 +147,7 @@ export async function mutateFeatureState<TResult>(props: {
       props.expectedRevision !== undefined &&
       current.state.revision !== props.expectedRevision
     ) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.staleVersion,
         message: `Feature state changed: expected revision ${props.expectedRevision}, found ${current.state.revision}.`,
         details: {

@@ -13,11 +13,11 @@
   "iconLibrary": "lucide",
   "rtl": false,
   "aliases": {
-    "components": "@feature-manager/components",
-    "utils": "@feature-manager/lib/utils",
-    "ui": "@feature-manager/components/ui",
-    "lib": "@feature-manager/lib",
-    "hooks": "@feature-manager/hooks"
+    "components": "@agent-center/components",
+    "utils": "@agent-center/lib/utils",
+    "ui": "@agent-center/components/ui",
+    "lib": "@agent-center/lib",
+    "hooks": "@agent-center/hooks"
   },
   "menuColor": "default",
   "menuAccent": "subtle",

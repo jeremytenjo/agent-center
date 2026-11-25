@@ -77,7 +77,7 @@ async function stopSupervisor(props: { root: string }): Promise<void> {
   const hash = createHash('sha256').update(props.root).digest('hex').slice(0, 24)
   const file = join(
     tmpdir(),
-    `fm-runtime-${process.getuid?.() ?? 'user'}-${hash}`,
+    `ac-runtime-${process.getuid?.() ?? 'user'}-${hash}`,
     'owner.json',
   )
   const owner = await readFile(file, 'utf8')
@@ -186,7 +186,7 @@ test('a generic conversation does not start another writer after its supervisor 
     const hash = createHash('sha256').update(fixture.root).digest('hex').slice(0, 24)
     const ownerPath = join(
       tmpdir(),
-      `fm-runtime-${process.getuid?.() ?? 'user'}-${hash}`,
+      `ac-runtime-${process.getuid?.() ?? 'user'}-${hash}`,
       'owner.json',
     )
     oldPid = (JSON.parse(await readFile(ownerPath, 'utf8')) as { pid: number }).pid
@@ -312,7 +312,7 @@ process.stdin.on('end', () => {
     const hash = createHash('sha256').update(fixture.root).digest('hex').slice(0, 24)
     const ownerPath = join(
       tmpdir(),
-      `fm-runtime-${process.getuid?.() ?? 'user'}-${hash}`,
+      `ac-runtime-${process.getuid?.() ?? 'user'}-${hash}`,
       'owner.json',
     )
     oldPid = JSON.parse(await readFile(ownerPath, 'utf8')).pid as number
@@ -382,10 +382,10 @@ for (const provider of ['dsh', 'codex'] as const) {
     await chmod(executable, 0o755)
     const priorKey = process.env.DEEPSEEK_API_KEY
     const priorCommand =
-      provider === 'dsh' ? process.env.FM_DSH_COMMAND : process.env.FM_CODEX_COMMAND
+      provider === 'dsh' ? process.env.AC_DSH_COMMAND : process.env.AC_CODEX_COMMAND
     process.env.DEEPSEEK_API_KEY = 'test-runtime-key'
-    if (provider === 'dsh') process.env.FM_DSH_COMMAND = executable
-    else process.env.FM_CODEX_COMMAND = executable
+    if (provider === 'dsh') process.env.AC_DSH_COMMAND = executable
+    else process.env.AC_CODEX_COMMAND = executable
     const newServer = () =>
       createServer({
         configFile: false,
@@ -440,11 +440,11 @@ for (const provider of ['dsh', 'codex'] as const) {
       if (priorKey === undefined) delete process.env.DEEPSEEK_API_KEY
       else process.env.DEEPSEEK_API_KEY = priorKey
       if (provider === 'dsh') {
-        if (priorCommand === undefined) delete process.env.FM_DSH_COMMAND
-        else process.env.FM_DSH_COMMAND = priorCommand
+        if (priorCommand === undefined) delete process.env.AC_DSH_COMMAND
+        else process.env.AC_DSH_COMMAND = priorCommand
       } else {
-        if (priorCommand === undefined) delete process.env.FM_CODEX_COMMAND
-        else process.env.FM_CODEX_COMMAND = priorCommand
+        if (priorCommand === undefined) delete process.env.AC_CODEX_COMMAND
+        else process.env.AC_CODEX_COMMAND = priorCommand
       }
       await fixture.cleanup()
     }
@@ -466,7 +466,7 @@ test('a lost Codex supervisor does not resume an uncertain live session', async 
     const hash = createHash('sha256').update(fixture.root).digest('hex').slice(0, 24)
     const ownerPath = join(
       tmpdir(),
-      `fm-runtime-${process.getuid?.() ?? 'user'}-${hash}`,
+      `ac-runtime-${process.getuid?.() ?? 'user'}-${hash}`,
       'owner.json',
     )
     oldPid = JSON.parse(await readFile(ownerPath, 'utf8')).pid as number
@@ -522,7 +522,7 @@ test('failed responses are reported as failed and journal excludes messages and 
         (await runtime.inspectFeature({ featureId: fixture.featureId })).run.status ===
         'failed',
     })
-    const journalDirectory = join(fixture.root, '.feature-manager', 'agent-runtime')
+    const journalDirectory = join(fixture.root, '.agent-center', 'agent-runtime')
     const entries = await readdir(journalDirectory)
     assert.equal(entries.length, 1)
     const journal = await readFile(join(journalDirectory, entries[0]), 'utf8')
@@ -573,7 +573,7 @@ test('a failed Codex feature turn records the reason and settles the journal as 
       null,
     )
 
-    const journalDirectory = join(fixture.root, '.feature-manager', 'agent-runtime')
+    const journalDirectory = join(fixture.root, '.agent-center', 'agent-runtime')
     await waitFor({
       check: async () => {
         const entries = await readdir(journalDirectory).catch(() => [] as string[])
@@ -598,7 +598,7 @@ test('refuses a runtime journal directory redirected outside the repository', as
   const executable = join(fixture.root, 'fake-boundary-dsh')
   await writeFile(executable, fakeDsh)
   await chmod(executable, 0o755)
-  await symlink(outside, join(fixture.root, '.feature-manager'))
+  await symlink(outside, join(fixture.root, '.agent-center'))
   const priorKey = process.env.DEEPSEEK_API_KEY
   process.env.DEEPSEEK_API_KEY = 'test-runtime-key'
   const runtime = createRuntimeSupervisor({ root: fixture.root, dshCommand: executable })
@@ -624,7 +624,7 @@ test('refuses a runtime journal directory redirected outside the repository', as
 test('does not remove an unowned supervisor socket path', async () => {
   const fixture = await createTempRepository()
   const hash = createHash('sha256').update(fixture.root).digest('hex').slice(0, 24)
-  const directory = join(tmpdir(), `fm-runtime-${process.getuid?.() ?? 'user'}-${hash}`)
+  const directory = join(tmpdir(), `ac-runtime-${process.getuid?.() ?? 'user'}-${hash}`)
   await mkdir(directory, { mode: 0o700 })
   const marker = join(directory, 'socket')
   await writeFile(marker, 'do not remove')
@@ -644,7 +644,7 @@ test('does not remove an unowned supervisor socket path', async () => {
 test('reports an actionable error when an older supervisor lacks conversation operations', async () => {
   const fixture = await createTempRepository()
   const hash = createHash('sha256').update(fixture.root).digest('hex').slice(0, 24)
-  const directory = join(tmpdir(), `fm-runtime-${process.getuid?.() ?? 'user'}-${hash}`)
+  const directory = join(tmpdir(), `ac-runtime-${process.getuid?.() ?? 'user'}-${hash}`)
   await mkdir(directory, { mode: 0o700 })
   const server = createServer((socket) => {
     socket.once('data', (data) => {

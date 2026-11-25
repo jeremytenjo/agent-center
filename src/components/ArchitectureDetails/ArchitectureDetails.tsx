@@ -27,7 +27,7 @@ export function ArchitectureDetails(props: {
     return (
       <EmptyState
         title='No repository comparison'
-        body='Add planned files to tasks, or run fm architecture <feature-id> to inspect the repository scan.'
+        body='Add planned files to tasks, or run ac architecture <feature-id> to inspect the repository scan.'
         action={
           props.onRefresh ? (
             <Button variant='outline' onClick={props.onRefresh}>

@@ -14,7 +14,7 @@ import {
 } from '../src/core/agents/agentModelSettings/agentModelSettings'
 
 const settingsFile = (root: string): string =>
-  join(root, '.feature-manager', 'agent-models.json')
+  join(root, '.agent-center', 'agent-models.json')
 
 test('project settings are isolated and only migrate the project configuration', async () => {
   const base = await mkdtemp(join(tmpdir(), 'agent-center-project-settings-'))
@@ -22,10 +22,10 @@ test('project settings are isolated and only migrate the project configuration',
   const first = join(base, 'first')
   const second = join(base, 'second')
   try {
-    await mkdir(join(userData, '.feature-manager'), { recursive: true })
-    await mkdir(join(first, '.feature-manager'), { recursive: true })
-    await writeFile(join(userData, '.feature-manager', 'agent-models.json'), 'shared')
-    await writeFile(join(first, '.feature-manager', 'agent-models.json'), 'project')
+    await mkdir(join(userData, '.agent-center'), { recursive: true })
+    await mkdir(join(first, '.agent-center'), { recursive: true })
+    await writeFile(join(userData, '.agent-center', 'agent-models.json'), 'shared')
+    await writeFile(join(first, '.agent-center', 'agent-models.json'), 'project')
     const firstRoot = prepareProjectSettings({ userData, directory: first }).root
     const secondRoot = prepareProjectSettings({ userData, directory: second }).root
     const firstFile = settingsFile(firstRoot)
@@ -36,7 +36,7 @@ test('project settings are isolated and only migrate the project configuration',
     assert.equal((await stat(firstFile)).mode & 0o777, 0o600)
     await writeFile(firstFile, 'updated')
     await writeFile(
-      join(userData, '.feature-manager', 'agent-models.json'),
+      join(userData, '.agent-center', 'agent-models.json'),
       'changed shared',
     )
     prepareProjectSettings({ userData, directory: first })
@@ -58,9 +58,9 @@ test('preserves project settings even when they match the app-wide file', async 
     createHash('sha256').update(directory).digest('hex'),
   )
   try {
-    await mkdir(join(userData, '.feature-manager'), { recursive: true })
-    await mkdir(join(root, '.feature-manager'), { recursive: true })
-    await writeFile(join(userData, '.feature-manager', 'agent-models.json'), 'shared')
+    await mkdir(join(userData, '.agent-center'), { recursive: true })
+    await mkdir(join(root, '.agent-center'), { recursive: true })
+    await writeFile(join(userData, '.agent-center', 'agent-models.json'), 'shared')
     await writeFile(settingsFile(root), 'shared')
     prepareProjectSettings({ userData, directory })
     assert.equal(await readFile(settingsFile(root), 'utf8'), 'shared')

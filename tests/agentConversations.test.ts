@@ -25,7 +25,7 @@ import {
   importProviderModel,
   setAgentTypeDefault,
 } from '../src/core/agents/agentModelSettings/agentModelSettings'
-import { FEATURE_MANAGER_AGENT_TYPE_ID } from '../src/schemas/agentType.schema'
+import { AGENT_CENTER_AGENT_TYPE_ID } from '../src/schemas/agentType.schema'
 
 const createTempRoot = async (): Promise<{
   root: string
@@ -36,7 +36,7 @@ const createTempRoot = async (): Promise<{
 }
 
 const conversationsDirectory = (root: string): string =>
-  join(root, '.feature-manager', 'conversations')
+  join(root, '.agent-center', 'conversations')
 const conversationPath = (root: string, id: string): string =>
   join(conversationsDirectory(root), `${id}.json`)
 
@@ -306,7 +306,7 @@ test('rejects unknown, archived, and feature-bound types', async () => {
     await assert.rejects(
       createAgentConversation({
         root: fixture.root,
-        input: { typeId: FEATURE_MANAGER_AGENT_TYPE_ID },
+        input: { typeId: AGENT_CENTER_AGENT_TYPE_ID },
       }),
       /only starts conversations from a feature/i,
     )
@@ -498,7 +498,7 @@ test('deletes a conversation and its attachments, but not while it is working', 
     })
     const attachments = join(
       fixture.root,
-      '.feature-manager',
+      '.agent-center',
       'conversation-attachments',
       conversation.id,
     )
@@ -780,9 +780,9 @@ test('groups conversations by type and keeps archived type groups visible', asyn
       groups[1].conversations.map((conversation) => conversation.id),
       [docs.id],
     )
-    // The Feature Manager type is feature-bound and never groups generic conversations.
+    // The Agent Center type is feature-bound and never groups generic conversations.
     assert.equal(
-      groups.some((group) => group.typeId === FEATURE_MANAGER_AGENT_TYPE_ID),
+      groups.some((group) => group.typeId === AGENT_CENTER_AGENT_TYPE_ID),
       false,
     )
 

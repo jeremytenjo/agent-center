@@ -14,7 +14,7 @@ import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { join, resolve, sep } from 'node:path'
 
-import { ERROR_CODES, FeatureManagerError } from '../../core/errors/FeatureManagerError'
+import { ERROR_CODES, AgentCenterError } from '../../core/errors/AgentCenterError'
 import { linkWorkspaceDependencies } from '../../core/repositories/workspaceDependencies/workspaceDependencies'
 import { createEditorHelper } from '../inspector/createEditorHelper/createEditorHelper'
 
@@ -92,7 +92,7 @@ export function createDevServers(props: { root: string; basePort: number }) {
   const servers = new Map<string, DevServer>()
   const pending = new Map<string, Promise<DevServerView>>()
   let allocation: Promise<void> = Promise.resolve()
-  const directory = join(props.root, '.feature-manager', 'dev-servers')
+  const directory = join(props.root, '.agent-center', 'dev-servers')
   const registry = join(directory, 'registry.json')
   const processAlive = (server: DevServer): boolean => {
     if (!server.pid || !server.marker) return false
@@ -295,7 +295,7 @@ export function createDevServers(props: { root: string; basePort: number }) {
         )
           port++
         if (port > props.basePort + 60)
-          throw new FeatureManagerError({
+          throw new AgentCenterError({
             code: ERROR_CODES.conflict,
             message: `No free port is available next to ${props.basePort}.`,
           })

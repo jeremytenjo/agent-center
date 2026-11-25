@@ -86,9 +86,9 @@ export function buildTaskStopPolicy(props: {
         rule: 'The implementer cannot verify their own task.',
       },
       commands: {
-        complete: `npm run fm -- task complete ${task.id} --feature ${props.feature.id} --agent <agent> --session <session>`,
-        startReview: `npm run fm -- task start-review ${task.id} --feature ${props.feature.id} --by <reviewer>`,
-        block: `npm run fm -- task block ${task.id} --feature ${props.feature.id} --agent <agent> --reason <reason>`,
+        complete: `npm run ac -- task complete ${task.id} --feature ${props.feature.id} --agent <agent> --session <session>`,
+        startReview: `npm run ac -- task start-review ${task.id} --feature ${props.feature.id} --by <reviewer>`,
+        block: `npm run ac -- task block ${task.id} --feature ${props.feature.id} --agent <agent> --reason <reason>`,
       },
     },
   }

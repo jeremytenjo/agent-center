@@ -36,7 +36,7 @@ function formatTeamStatus(props: { status: TeamStatus }): string {
   )
 
   return [
-    'Feature Manager status',
+    'Agent Center status',
     '',
     header,
     '',

@@ -108,9 +108,9 @@ test('uses the project inspector shortcut for the preview hotkey', async () => {
     { expo: '58' },
   )
   try {
-    await mkdir(join(root, '.feature-manager'), { recursive: true })
+    await mkdir(join(root, '.agent-center'), { recursive: true })
     await writeFile(
-      join(root, '.feature-manager', 'keyboard-shortcuts.json'),
+      join(root, '.agent-center', 'keyboard-shortcuts.json'),
       JSON.stringify({ shortcuts: { 'code-inspector': 'alt+shift' } }),
     )
     const result = await preparePreviewInspector({

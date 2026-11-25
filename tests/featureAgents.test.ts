@@ -31,7 +31,7 @@ const initGitRepository = async (root: string): Promise<void> => {
   const run = promisify(execFile)
   await run('git', ['-C', root, 'init', '-q'])
   await run('git', ['-C', root, 'config', 'user.email', 'tests@example.com'])
-  await run('git', ['-C', root, 'config', 'user.name', 'Feature Manager Tests'])
+  await run('git', ['-C', root, 'config', 'user.name', 'Agent Center Tests'])
   await run('git', ['-C', root, 'add', '-A'])
   await run('git', ['-C', root, 'commit', '-qm', 'fixture'])
 }

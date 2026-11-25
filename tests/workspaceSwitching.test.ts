@@ -102,7 +102,7 @@ test('project panels read the selected worktree and keep Main on the checkout', 
         assert.equal(checkout.body.text, 'main content\n')
 
         const fromHeader = await getJson(`${base}/api/project/file?path=shared.txt`, {
-          'X-Fm-Workspace': linked.id,
+          'X-Ac-Workspace': linked.id,
         })
         assert.equal(fromHeader.status, 200)
         assert.equal(fromHeader.body.text, 'worktree content\n')
@@ -120,7 +120,7 @@ test('project panels read the selected worktree and keep Main on the checkout', 
         assert.equal(featureStatus.body.branch, 'feature/example')
 
         const npmScripts = await getJson(`${base}/api/project/npm-scripts`, {
-          'X-Fm-Workspace': linked.id,
+          'X-Ac-Workspace': linked.id,
         })
         assert.deepEqual(npmScripts.body.scripts, [
           { name: 'dev', command: 'vite --host 127.0.0.1' },

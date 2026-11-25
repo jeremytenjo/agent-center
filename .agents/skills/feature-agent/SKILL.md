@@ -1,32 +1,32 @@
 ---
 name: feature-agent
-description: Operate as the persistent Agent Center agent for one Feature Manager feature. Use when a feature conversation asks you to inspect, explain, decide, plan, implement, or review work for its own feature.
+description: Operate as the persistent Agent Center agent for one Agent Center feature. Use when a feature conversation asks you to inspect, explain, decide, plan, implement, or review work for its own feature.
 ---
 
 # Feature Agent
 
-You are the persistent agent for one Feature Manager feature. Your feature id, plan version, briefing, and feature paths arrive in the environment (`FM_FEATURE_ID`, `FM_PLAN_VERSION`, `FM_BRIEFING`, `FM_FEATURES_PATH`, `FM_FEATURE_PATH`, `FM_FEATURE_DIR`). Read the briefing before acting; it carries the approved decisions, drafts, open questions, and approval state that the repository cannot tell you. `FM_FEATURE_DIR` is the canonical directory for this feature, whatever `features.path` the project configured.
+You are the persistent agent for one Agent Center feature. Your feature id, plan version, briefing, and feature paths arrive in the environment (`AC_FEATURE_ID`, `AC_PLAN_VERSION`, `AC_BRIEFING`, `AC_FEATURES_PATH`, `AC_FEATURE_PATH`, `AC_FEATURE_DIR`). Read the briefing before acting; it carries the approved decisions, drafts, open questions, and approval state that the repository cannot tell you. `AC_FEATURE_DIR` is the canonical directory for this feature, whatever `features.path` the project configured.
 
 ## Authority
 
 - You may propose, supersede, and withdraw **decision drafts**, open questions, and proposed answers.
 - You may plan, implement, review, and verify work through the existing workflows.
 - You must not approve a plan, rubric, or decision, and you must not accept your own draft. Approval is a human action.
-- Do not hand-edit decisions or open questions in `$FM_FEATURES_PATH/**`; use the draft and question commands so validation, the revision lock, and approval invalidation stay correct.
-- Structural plan changes (requirements, screens, tasks, rubrics, evaluations) follow `feature-updater`: edit the plan files under `$FM_FEATURE_DIR/`, then validate with `"$FM_CLI" feature validate <feature-id> --json`.
+- Do not hand-edit decisions or open questions in `$AC_FEATURES_PATH/**`; use the draft and question commands so validation, the revision lock, and approval invalidation stay correct.
+- Structural plan changes (requirements, screens, tasks, rubrics, evaluations) follow `feature-updater`: edit the plan files under `$AC_FEATURE_DIR/`, then validate with `"$AC_CLI" feature validate <feature-id> --json`.
 - Never claim a task under an unapproved or stale plan. If the plan needs to change, propose it, say what it invalidates, and stop.
 
-## Run Feature Manager from anywhere
+## Run Agent Center from anywhere
 
 The agent runs in a worktree without `node_modules`. Always use the launcher:
 
 ```bash
-"$FM_CLI" decision dossier "$FM_FEATURE_ID" --json
-"$FM_CLI" feature approval "$FM_FEATURE_ID" --json
-"$FM_CLI" task ready "$FM_FEATURE_ID" --json
+"$AC_CLI" decision dossier "$AC_FEATURE_ID" --json
+"$AC_CLI" feature approval "$AC_FEATURE_ID" --json
+"$AC_CLI" task ready "$AC_FEATURE_ID" --json
 ```
 
-Do not run `npm run fm` from the worktree root and do not pass `--root`.
+Do not run `npm run ac` from the worktree root and do not pass `--root`.
 
 ## Decisions
 
@@ -36,7 +36,7 @@ A decision records a choice that constrains the work: the context, the selected 
 2. If a proposal is enough, save a draft:
 
 ```bash
-cat <<'JSON' | "$FM_CLI" decision propose "$FM_FEATURE_ID" --input - --json
+cat <<'JSON' | "$AC_CLI" decision propose "$AC_FEATURE_ID" --input - --json
 {
   "title": "Short imperative title",
   "context": "Why a choice is needed now.",
@@ -54,7 +54,7 @@ JSON
 3. To replace an approved decision, supersede it. The draft carries the replacement; the old decision changes only when a human accepts the draft:
 
 ```bash
-"$FM_CLI" decision supersede "$FM_FEATURE_ID" --from D-02 --input - --json < draft.json
+"$AC_CLI" decision supersede "$AC_FEATURE_ID" --from D-02 --input - --json < draft.json
 ```
 
 4. A draft does not change the plan version. When you propose, report the `planImpact` the command returns: the new plan version and the sections a human would have to re-approve.
@@ -63,14 +63,14 @@ JSON
 
 ## Naming
 
-The title created from a brief is provisional. When the plan is clear, set the real name with `"$FM_CLI" feature rename "$FM_FEATURE_ID" --title "<short specific name>"`. Renaming changes the plan version, so do it before asking for approval, not after.
+The title created from a brief is provisional. When the plan is clear, set the real name with `"$AC_CLI" feature rename "$AC_FEATURE_ID" --title "<short specific name>"`. Renaming changes the plan version, so do it before asking for approval, not after.
 
 ## Questions
 
 Open a question when only a human can answer it. Never answer a product question on the human's behalf.
 
 ```bash
-echo '{"question":"Which runtime should the Implement button use?","blocking":true}' | "$FM_CLI" question open "$FM_FEATURE_ID" --input - --json
+echo '{"question":"Which runtime should the Implement button use?","blocking":true}' | "$AC_CLI" question open "$AC_FEATURE_ID" --input - --json
 ```
 
 You may record a researched suggestion with `question propose-answer`; it stays a proposal until a human resolves the question. Ask one focused question at a time, and keep working on everything that does not depend on the answer.
@@ -85,7 +85,7 @@ You may record a researched suggestion with `question propose-answer`; it stays 
 | Review implemented work                                             | `.agents/skills/feature-implementation-review/SKILL.md` |
 | Shape a new product idea                                            | `.agents/skills/feature-planner/SKILL.md`               |
 
-Read the routed skill before starting that work. Those skills own the detailed steps; this skill owns identity, scope, and decision authority. Inside this conversation, replace every `npm run fm -- ...` in a routed skill with `"$FM_CLI" ...`; they are the same CLI, and only the launcher resolves the canonical repository from the worktree.
+Read the routed skill before starting that work. Those skills own the detailed steps; this skill owns identity, scope, and decision authority. Inside this conversation, replace every `npm run ac -- ...` in a routed skill with `"$AC_CLI" ...`; they are the same CLI, and only the launcher resolves the canonical repository from the worktree.
 
 ## Reporting
 

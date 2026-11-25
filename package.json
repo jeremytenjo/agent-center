@@ -4,7 +4,7 @@
   "private": true,
   "description": "Agent-first feature discovery, planning, implementation, and verification system.",
   "bin": {
-    "fm": "./src/cli/fm.ts"
+    "ac": "./src/cli/ac.ts"
   },
   "type": "module",
   "main": "desktop/.build/main.cjs",
@@ -16,7 +16,7 @@
     "contracts:generate": "tsx scripts/contracts/generateContracts.ts",
     "test": "node --import tsx --import ./tests/setupTestEnv.ts --test tests/*.test.ts",
     "test:watch": "node --import tsx --import ./tests/setupTestEnv.ts --test --watch tests/*.test.ts",
-    "fm": "tsx src/cli/fm.ts",
+    "ac": "tsx src/cli/ac.ts",
     "mcp": "tsx src/mcp/server.ts",
     "embed": "vite build --config vite.embed.config.ts",
     "desktop": "tsx desktop/start.ts",
@@ -24,7 +24,8 @@
     "lint:fix": "oxlint --fix .",
     "prettify": "oxfmt",
     "format": "oxfmt --write .",
-    "format:check": "oxfmt --check ."
+    "format:check": "oxfmt --check .",
+    "migrate:agent-center": "tsx scripts/migrate-to-agent-center.ts"
   },
   "dependencies": {
     "@codemirror/lang-css": "6.3.1",

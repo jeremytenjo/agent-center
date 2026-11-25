@@ -16,7 +16,7 @@ const CACHE_FOR_MS = 1000
 
 const EXCLUDED_DIRECTORIES = new Set([
   '.git',
-  '.feature-manager',
+  '.agent-center',
   '.next',
   '.turbo',
   '.cache',
@@ -72,7 +72,7 @@ const projectRelative = (props: { root: string; path: string }): string => {
 }
 
 const configError = (props: { message: string }): ProjectConfigDiagnostic => ({
-  code: 'FM105',
+  code: 'AC105',
   message: props.message,
   file: CONFIG_FILE_NAME,
 })
@@ -160,7 +160,7 @@ function diagnosticsForSchema(props: {
   return props.issues.map((issue) => {
     const path = issue.path.map((segment) => String(segment)).join('.')
     return {
-      code: 'FM105',
+      code: 'AC105',
       message: path ? `${path}: ${issue.message}` : issue.message,
       file: props.file,
     }
@@ -171,7 +171,7 @@ function legacyWarnings(props: { root: string }): Promise<string[]> {
   const candidates = [
     '.agent-center.json',
     '.agent-center.local.json',
-    '.feature-manager/workspace-settings.json',
+    '.agent-center/workspace-settings.json',
   ]
   return Promise.all(
     candidates.map(async (candidate) => {
@@ -200,7 +200,7 @@ async function readConfigFile(props: { root: string; file: ProjectConfigFile }):
   }))
   if (loaded.exports.default === undefined) {
     diagnostics.push({
-      code: 'FM103',
+      code: 'AC103',
       message: `${props.file.relativePath} must have a default export.`,
       file: props.file.relativePath,
     })
@@ -261,7 +261,7 @@ export async function readProjectConfig(props: {
       file: null,
       diagnostics: [
         {
-          code: 'FM105',
+          code: 'AC105',
           message: `Found more than one ${CONFIG_FILE_NAME}. Keep exactly one: ${discovery.files
             .map((file) => file.relativePath)
             .join(', ')}.`,
@@ -291,7 +291,7 @@ const quote = (value: string): string => JSON.stringify(value)
 
 const serializeProjectConfig = (config: ProjectConfig): string => {
   const lines = [
-    "import { defineAgentCenterConfig } from '@feature-manager/schemas/define'",
+    "import { defineAgentCenterConfig } from '@agent-center/schemas/define'",
     '',
     'export default defineAgentCenterConfig({',
   ]

@@ -9,7 +9,7 @@ import { renameFeature } from '../src/core/features/renameFeature/renameFeature'
 import { loadFeatureBundle } from '../src/core/features/loadFeatureBundle/loadFeatureBundle'
 
 test('creates a provisional title from the brief and renames it without touching the rest', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'fm-rename-feature-'))
+  const root = await mkdtemp(join(tmpdir(), 'ac-rename-feature-'))
   await mkdir(join(root, 'features'), { recursive: true })
   try {
     const created = await createFeatureDraft({

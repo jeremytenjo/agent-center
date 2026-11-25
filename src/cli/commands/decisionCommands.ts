@@ -15,7 +15,7 @@ import {
   removeOpenQuestion,
 } from '../../core/decisions/openQuestions/openQuestions'
 import { resolveDecisions } from '../../core/decisions/resolveDecisions/resolveDecisions'
-import { FeatureManagerError, ERROR_CODES } from '../../core/errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../core/errors/AgentCenterError'
 import { loadFeatureBundle } from '../../core/features/loadFeatureBundle/loadFeatureBundle'
 import { mutateFeatureState } from '../../core/repositories/stateRepository/stateRepository'
 import { decisionDraftInputSchema } from '../../schemas/decisionDraft.schema'
@@ -36,7 +36,7 @@ function parseDraftInput(
 ): ReturnType<typeof decisionDraftInputSchema.parse> {
   const parsed = decisionDraftInputSchema.safeParse(value)
   if (!parsed.success) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: `Decision input is invalid: ${parsed.error.issues
         .map((issue) => `${issue.path.join('.') || 'input'} ${issue.message}`)
@@ -101,7 +101,7 @@ export async function runDecisionCommand(props: CommandContext): Promise<Command
       (candidate) => candidate.decision.id === decisionId,
     )
     if (!decision) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.decisionNotFound,
         message: `Decision ${decisionId} does not exist in feature ${featureId}.`,
       })
@@ -163,7 +163,7 @@ export async function runDecisionCommand(props: CommandContext): Promise<Command
     const input = parseDraftInput(await readJsonInput({ args: props.args }))
     const from = getStringFlag({ args: props.args, name: 'from' })
     if (action === 'supersede' && !from) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message: 'Missing --from <decision-id>.',
       })
@@ -199,7 +199,7 @@ export async function runDecisionCommand(props: CommandContext): Promise<Command
       human: [
         `Draft ${mutated.result.id} saved by ${author.id}. It is not part of the plan yet.`,
         `Accepting it changes the plan to ${impact.planVersion} and invalidates ${impact.changedSections.join(', ') || 'no sections'}.`,
-        'A human accepts it with: fm decision accept <feature> --draft <id> --by <human> --confirm-human',
+        'A human accepts it with: ac decision accept <feature> --draft <id> --by <human> --confirm-human',
       ].join('\n'),
     }
   }
@@ -283,7 +283,7 @@ export async function runDecisionCommand(props: CommandContext): Promise<Command
           : 'No approved sections changed.',
         result.approved
           ? `Decision ${result.draftId} approved by ${acceptedBy}.`
-          : `Approve it with: fm decision approve ${featureId} --decision ${result.draftId} --by ${acceptedBy} --confirm-human`,
+          : `Approve it with: ac decision approve ${featureId} --decision ${result.draftId} --by ${acceptedBy} --confirm-human`,
       ].join('\n'),
     }
   }
@@ -293,7 +293,7 @@ export async function runDecisionCommand(props: CommandContext): Promise<Command
       !getBooleanFlag({ args: props.args, name: 'confirm-human' }) &&
       !getBooleanFlag({ args: props.args, name: 'agent-approved' })
     ) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message:
           'Decision approval requires --confirm-human, or --agent-approved under the standing implementation authorization.',
@@ -338,7 +338,7 @@ export async function runDecisionCommand(props: CommandContext): Promise<Command
     }
   }
 
-  throw new FeatureManagerError({
+  throw new AgentCenterError({
     code: ERROR_CODES.invalidArguments,
     message: `Unknown decision command: ${action ?? '(missing)'}. Try: list, show, dossier, propose, supersede, withdraw, reject, accept, approve.`,
   })
@@ -384,7 +384,7 @@ export async function runQuestionCommand(props: CommandContext): Promise<Command
     const raw = await readJsonInput({ args: props.args })
     const parsed = raw as { question?: string; blocking?: boolean }
     if (typeof parsed?.question !== 'string' || !parsed.question.trim()) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message: 'Question input needs a question string.',
       })
@@ -413,7 +413,7 @@ export async function runQuestionCommand(props: CommandContext): Promise<Command
     const parsed = raw as { answer?: string; evidence?: string[] }
     const answer = parsed?.answer
     if (typeof answer !== 'string' || !answer.trim()) {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
         message: 'Question answer input needs an answer string.',
       })
@@ -491,7 +491,7 @@ export async function runQuestionCommand(props: CommandContext): Promise<Command
     }
   }
 
-  throw new FeatureManagerError({
+  throw new AgentCenterError({
     code: ERROR_CODES.invalidArguments,
     message: `Unknown question command: ${action ?? '(missing)'}. Try: list, open, propose-answer, answer, remove.`,
   })

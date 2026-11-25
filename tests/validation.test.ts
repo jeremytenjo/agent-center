@@ -57,10 +57,10 @@ test('product discovery validation reports missing problem, users, and outcome',
   try {
     const validation = await validateFixture({ fixture })
     const codes = validation.errors.map((finding) => finding.code)
-    assert.ok(codes.includes('FM215'))
-    assert.ok(codes.includes('FM216'))
-    assert.ok(codes.includes('FM217'))
-    assert.ok(validation.warnings.some((finding) => finding.code === 'FM219'))
+    assert.ok(codes.includes('AC215'))
+    assert.ok(codes.includes('AC216'))
+    assert.ok(codes.includes('AC217'))
+    assert.ok(validation.warnings.some((finding) => finding.code === 'AC219'))
   } finally {
     await fixture.cleanup()
   }
@@ -85,8 +85,8 @@ test('requirements without user needs and unresolved blocking questions are visi
   const fixture = await createTempRepository({ feature, approved: false })
   try {
     const validation = await validateFixture({ fixture })
-    assert.ok(validation.warnings.some((finding) => finding.code === 'FM218'))
-    assert.ok(validation.errors.some((finding) => finding.code === 'FM220'))
+    assert.ok(validation.warnings.some((finding) => finding.code === 'AC218'))
+    assert.ok(validation.errors.some((finding) => finding.code === 'AC220'))
   } finally {
     await fixture.cleanup()
   }
@@ -110,7 +110,7 @@ test('detects circular task dependencies', async () => {
   const fixture = await createTempRepository({ feature, approved: false })
   try {
     const validation = await validateFixture({ fixture })
-    assert.ok(validation.errors.some((finding) => finding.code === 'FM202'))
+    assert.ok(validation.errors.some((finding) => finding.code === 'AC202'))
   } finally {
     await fixture.cleanup()
   }
@@ -138,9 +138,9 @@ test('detects missing references, duplicate ids, and missing requirement coverag
   try {
     const validation = await validateFixture({ fixture })
     const codes = validation.errors.map((finding) => finding.code)
-    assert.ok(codes.includes('FM201'))
-    assert.ok(codes.includes('FM200'))
-    assert.ok(codes.includes('FM205'))
+    assert.ok(codes.includes('AC201'))
+    assert.ok(codes.includes('AC200'))
+    assert.ok(codes.includes('AC205'))
   } finally {
     await fixture.cleanup()
   }
@@ -159,7 +159,7 @@ test('detects missing critical evaluation coverage', async () => {
   const fixture = await createTempRepository({ feature, approved: false })
   try {
     const validation = await validateFixture({ fixture })
-    assert.ok(validation.errors.some((finding) => finding.code === 'FM207'))
+    assert.ok(validation.errors.some((finding) => finding.code === 'AC207'))
   } finally {
     await fixture.cleanup()
   }
@@ -182,7 +182,7 @@ test('detects conflicting file ownership between tasks', async () => {
   const fixture = await createTempRepository({ feature, approved: false })
   try {
     const validation = await validateFixture({ fixture })
-    assert.ok(validation.errors.some((finding) => finding.code === 'FM209'))
+    assert.ok(validation.errors.some((finding) => finding.code === 'AC209'))
   } finally {
     await fixture.cleanup()
   }
@@ -196,7 +196,7 @@ test('detects a stale plan approval after definitions change', async () => {
       title: 'Changed after approval',
     }
     const validation = await validateFixture({ fixture, feature: changed })
-    assert.ok(validation.errors.some((finding) => finding.code === 'FM226'))
+    assert.ok(validation.errors.some((finding) => finding.code === 'AC226'))
   } finally {
     await fixture.cleanup()
   }
@@ -215,7 +215,7 @@ test('a released task does not block approval of a changed plan, but an active s
     })
     const changed: FeatureDefinition = { ...fixture.feature, title: 'Changed plan' }
     const active = await validateFixture({ fixture, feature: changed })
-    assert.ok(active.errors.some((finding) => finding.code === 'FM211'))
+    assert.ok(active.errors.some((finding) => finding.code === 'AC211'))
 
     await releaseTask({
       feature: fixture.feature,
@@ -225,8 +225,8 @@ test('a released task does not block approval of a changed plan, but an active s
       session: 'session-1',
     })
     const released = await validateFixture({ fixture, feature: changed })
-    assert.ok(!released.errors.some((finding) => finding.code === 'FM211'))
-    assert.ok(released.errors.some((finding) => finding.code === 'FM226'))
+    assert.ok(!released.errors.some((finding) => finding.code === 'AC211'))
+    assert.ok(released.errors.some((finding) => finding.code === 'AC226'))
     const releasedTask = released.readiness.tasks.find((item) => item.task.id === 'T-01')
     assert.equal(releasedTask?.planConflict, false)
     assert.ok(!releasedTask?.blockers.some((blocker) => blocker.code === 'PLAN_STALE'))
@@ -253,7 +253,7 @@ test('detects stale rubric approval when criteria change without a new version',
       ],
     }
     const validation = await validateFixture({ fixture, feature: changed })
-    assert.ok(validation.errors.some((finding) => finding.code === 'FM225'))
+    assert.ok(validation.errors.some((finding) => finding.code === 'AC225'))
   } finally {
     await fixture.cleanup()
   }
@@ -278,7 +278,7 @@ test('critical unvalidated assumptions are visible until the approval acknowledg
   try {
     const validation = await validateFixture({ fixture })
     assert.equal(validation.criticalUnvalidatedAssumptionIds.includes('AS-01'), true)
-    assert.ok(validation.findings.every((finding) => finding.code !== 'FM213'))
+    assert.ok(validation.findings.every((finding) => finding.code !== 'AC213'))
   } finally {
     await fixture.cleanup()
   }
@@ -305,7 +305,7 @@ test('a draft cannot contain unresolved open questions', async () => {
     const validation = await validateFixture({ fixture })
     assert.ok(
       validation.findings.some(
-        (finding) => finding.code === 'FM242' && finding.entityId === 'Q-01',
+        (finding) => finding.code === 'AC242' && finding.entityId === 'Q-01',
       ),
     )
   } finally {

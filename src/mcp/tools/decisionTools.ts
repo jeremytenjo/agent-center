@@ -33,9 +33,9 @@ function resolveAuthor(args: {
   model?: string
   by?: string
 }): Author {
-  const agent = args.agent?.trim() || process.env.FM_AGENT_NAME?.trim()
+  const agent = args.agent?.trim() || process.env.AC_AGENT_NAME?.trim()
   if (agent) {
-    const agentId = process.env.FM_AGENT_ID?.trim()
+    const agentId = process.env.AC_AGENT_ID?.trim()
     return {
       type: 'agent',
       id: agent,

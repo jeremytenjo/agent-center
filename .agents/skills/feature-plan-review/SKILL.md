@@ -1,6 +1,6 @@
 ---
 name: feature-plan-review
-description: Drive a draft Feature Manager feature plan through review until it is approved and ready. Use when the user wants to review a draft feature plan, validation errors, open questions, proposed decisions, stale approvals, blocking assumptions, task blockers, or stale section approvals, or asks to get a plan approved.
+description: Drive a draft Agent Center feature plan through review until it is approved and ready. Use when the user wants to review a draft feature plan, validation errors, open questions, proposed decisions, stale approvals, blocking assumptions, task blockers, or stale section approvals, or asks to get a plan approved.
 ---
 
 # Feature Plan Review
@@ -33,9 +33,9 @@ Approval records `actor: 'human'` and an approver name. What makes that record t
 
 - **Default:** run the approvals yourself when the feature was requested for implementation; a planning-only request may present the commands and wait. The merge stays a human action either way.
 - **When the human asked for the feature to be implemented**, that request is the instruction: run them yourself, in this order:
-  1. `fm rubric approve ...` — separately, per changed rubric
-  2. `fm feature approve ...` — with the checklist flags and every required `--acknowledge`
-  3. `fm feature section-approve ... --section all` — last, because a later plan fix invalidates sections
+  1. `ac rubric approve ...` — separately, per changed rubric
+  2. `ac feature approve ...` — with the checklist flags and every required `--acknowledge`
+  3. `ac feature section-approve ... --section all` — last, because a later plan fix invalidates sections
 - **Approver name:** use the name the human gives. If none is given, ask once, then reuse the name recorded on that feature's most recent human approval.
 - **Never** approve without an instruction, infer one from a commit, a prior approval, or a similar feature, or approve on your own initiative.
 - After running approvals, return to the loop (step 1) and report the ledger delta. If a command fails, report the exact error and stop — do not retry blindly or paper over it.
@@ -56,9 +56,9 @@ Run rounds until a terminal condition is met. A round is:
 
 1. **Refresh state.** Never reuse results from before the human's last action:
    ```bash
-   npm run fm -- feature validate <feature-id> --json
-   npm run fm -- feature approval <feature-id> --json
-   npm run fm -- status --json
+   npm run ac -- feature validate <feature-id> --json
+   npm run ac -- feature approval <feature-id> --json
+   npm run ac -- status --json
    ```
 2. **Rebuild the ledger** from that output (cleared / changed / new).
 3. **Pick the highest-priority actionable blocker** (see Prioritize).
@@ -72,14 +72,14 @@ Terminal conditions — only these end the loop:
 - **Human-only pause:** every remaining blocker needs a human approval, human decision, or human section sign-off. Issue the complete batched ask, then pause. Resume the loop on the human's next message.
 - **No-progress guard:** if two consecutive rounds leave the ledger unchanged, stop and name the single blocker, what you tried, and what the human must do. Do not spin.
 
-Verifying a human's claim: when the human says they approved, approved something in the UI, or asks whether it is approved, **re-run `fm feature approval` before answering**. State the ledger truth from the command output, not from the claim. A human action that did not change `state.json` did not happen.
+Verifying a human's claim: when the human says they approved, approved something in the UI, or asks whether it is approved, **re-run `ac feature approval` before answering**. State the ledger truth from the command output, not from the claim. A human action that did not change `state.json` did not happen.
 
 ## Workflow
 
 1. **Ask which draft feature to review.**
 
    ```bash
-   npm run fm -- feature list --json
+   npm run ac -- feature list --json
    ```
 
    Filter to features whose `status` is exactly `draft`. Show only those:
@@ -97,9 +97,9 @@ Verifying a human's claim: when the human says they approved, approved something
    Only after the human chooses:
 
    ```bash
-   npm run fm -- feature validate <feature-id> --json
-   npm run fm -- feature approval <feature-id> --json
-   npm run fm -- status --json
+   npm run ac -- feature validate <feature-id> --json
+   npm run ac -- feature approval <feature-id> --json
+   npm run ac -- status --json
    ```
 
    Read the feature's plan and state only as needed. Do not change files yet.
@@ -160,9 +160,9 @@ Verifying a human's claim: when the human says they approved, approved something
    - give the concrete options;
    - state the default only if the user asks you to decide;
    - never invent an answer;
-   - open it with `fm question open <feature-id> --input -` so it is tracked, then ask;
-   - after the human answers, record the answer with `fm question answer <feature-id> --id Q-01 --answer <text> --by <human> --confirm-human`;
-   - `fm question propose-answer` records your researched suggestion without resolving anything.
+   - open it with `ac question open <feature-id> --input -` so it is tracked, then ask;
+   - after the human answers, record the answer with `ac question answer <feature-id> --id Q-01 --answer <text> --by <human> --confirm-human`;
+   - `ac question propose-answer` records your researched suggestion without resolving anything.
 
    For a plan fix:
    - use `feature-updater`;
@@ -181,11 +181,11 @@ Verifying a human's claim: when the human says they approved, approved something
    Collect every pending **approval** (rubric, plan, section sign-off) and present them together, in the order they must run, each with its exact command. Approvals are terminal-complete; the UI is optional, never required:
 
    ```bash
-   npm run fm -- rubric approve <feature-id> --rubric RUB-01 --by <human> --confirm-human
-   npm run fm -- feature approve <feature-id> --by <human> --confirm-human \
+   npm run ac -- rubric approve <feature-id> --rubric RUB-01 --by <human> --confirm-human
+   npm run ac -- feature approve <feature-id> --by <human> --confirm-human \
      --confirm-problem --confirm-users --confirm-outcome --confirm-worth-building \
      [--acknowledge AS-01]
-   npm run fm -- feature section-approve <feature-id> --by <human> --confirm-human \
+   npm run ac -- feature section-approve <feature-id> --by <human> --confirm-human \
      --section all
    ```
 
@@ -215,11 +215,11 @@ Report at a terminal condition, not mid-loop:
 - Keep only `draft` features in the selection step.
 - Do not inspect a feature before the human chooses it.
 - Never approve a feature the human did not ask you to handle. A request to plan or implement is the standing authorization; a merge approval never is.
-- Do not treat "the human said it is approved" as approval; verify with `fm feature approval`.
+- Do not treat "the human said it is approved" as approval; verify with `ac feature approval`.
 - Do not answer open questions for the human.
 - Keep asking clarifying questions for every product or scope decision; batching applies only to approvals, never to questions.
 - Do not infer an answer from a commit, a prior approval, or a similar feature. Surface the conflict and ask.
-- Do not edit `.feature-manager/state.json` by hand.
+- Do not edit `.agent-center/state.json` by hand.
 - Do not claim or implement a task.
 - Do not hide warnings; classify them.
 - Do not make unrelated plan changes while clearing a blocker.

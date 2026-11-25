@@ -1,6 +1,6 @@
 ---
 name: feature-planner
-description: Turn a rough feature description into a sharper, testable product brief before committing to a Feature Manager plan. Use when a user describes a feature they want and wants help refining, scoping, pressure-testing, or improving it.
+description: Turn a rough feature description into a sharper, testable product brief before committing to an Agent Center plan. Use when a user describes a feature they want and wants help refining, scoping, pressure-testing, or improving it.
 ---
 
 # Feature Planner
@@ -9,7 +9,7 @@ description: Turn a rough feature description into a sharper, testable product b
 
 Help the user improve a rough feature idea before it becomes an authoritative plan. Produce a concise, agreed **Feature Brief** that separates the real problem from the proposed solution, exposes assumptions and risks, defines the data and service decisions, and chooses a small first slice.
 
-This skill is the intake and refinement step. It does **not** create feature definitions or approve success criteria. Once the brief is accepted, hand off to `.agents/skills/feature-implementation-planning/SKILL.md` to create the Feature Manager definitions.
+This skill is the intake and refinement step. It does **not** create feature definitions or approve success criteria. Once the brief is accepted, hand off to `.agents/skills/feature-implementation-planning/SKILL.md` to create the Agent Center definitions.
 
 Read the repository `AGENTS.md` and `CODING_PRACTICES.md` before acting. Read `integrations/agent-center/AGENTS.md` before touching feature definitions.
 
@@ -23,7 +23,7 @@ When the user gives a description, preserve their intent before improving it.
 3. **Separate facts from assumptions.** Mark anything you inferred as an assumption.
 4. **Check the repository for existing behavior** when the feature plausibly already exists:
    ```bash
-   npm run fm -- feature list --json
+   npm run ac -- feature list --json
    ```
    Search routes, components, data hooks, and existing features before proposing new surfaces. Do not create a duplicate feature.
 5. **Decide whether this needs a feature plan.** A bug fix, copy change, or trivial local edit may not. Say so instead of manufacturing a plan.
@@ -168,7 +168,7 @@ Use this structure. Keep it to roughly one page unless the user asks for more.
 
 ## Open questions
 
-<ask these now; a Feature Manager draft must not contain unresolved open questions>
+<ask these now; an Agent Center draft must not contain unresolved open questions>
 ```
 
 Use the reference template at `references/feature-brief-template.md` when helpful.
@@ -177,8 +177,8 @@ Use the reference template at `references/feature-brief-template.md` when helpfu
 
 1. Present the brief in chat. Ask the user to confirm or correct the problem, outcome, scope, and non-goals.
 2. Revise until the brief is accepted.
-3. If the user wants to proceed, resolve every open question first. A Feature Manager `draft` must not contain an unresolved open question. If the user cannot answer, do not create the draft; keep the work at the brief stage.
-4. Load `feature-implementation-planning` and use the accepted brief as input to create the feature at `$FM_FEATURES_PATH/<feature-id>/`.
+3. If the user wants to proceed, resolve every open question first. An Agent Center `draft` must not contain an unresolved open question. If the user cannot answer, do not create the draft; keep the work at the brief stage.
+4. Load `feature-implementation-planning` and use the accepted brief as input to create the feature at `$AC_FEATURES_PATH/<feature-id>/`.
 5. The planning skill creates the full discovery, requirements, criteria, tasks, rubrics, and evaluations. This skill does not create those definitions.
 6. Do not approve the plan, rubric, or decisions. A human must do that in the UI or with an explicit human approval command.
 7. If the brief changes materially after planning, treat it as a plan change and re-present it for human approval.

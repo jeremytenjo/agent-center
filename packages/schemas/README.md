@@ -1,9 +1,9 @@
-# @feature-manager/schemas
+# @agent-center/schemas
 
 The authoring contract Agent Center gives the projects it manages.
 
 ```ts
-import { defineAgentCenterConfig } from '@feature-manager/schemas/define'
+import { defineAgentCenterConfig } from '@agent-center/schemas/define'
 
 export default defineAgentCenterConfig({
   preview: { npmScript: 'dev' },
@@ -16,7 +16,7 @@ and editor completions inside the project. Feature definitions use the same
 module and pattern:
 
 ```ts
-import { defineFeature } from '@feature-manager/schemas/define'
+import { defineFeature } from '@agent-center/schemas/define'
 
 export default defineFeature({ ... })
 ```
@@ -39,5 +39,5 @@ content hash, and it is refreshed the next time Agent Center opens the project.
 `npm install` removes it; reopen the project to restore it.
 
 The copy is types-only in practice. Agent Center never executes project files,
-and the loader accepts `@feature-manager/schemas/define` as a declarative helper
+and the loader accepts `@agent-center/schemas/define` as a declarative helper
 without resolving it.

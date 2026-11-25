@@ -113,7 +113,7 @@ const typeBody = (overrides: Record<string, unknown> = {}) => ({
 })
 
 const conversationDirectory = (root: string): string =>
-  join(root, '.feature-manager', 'conversations')
+  join(root, '.agent-center', 'conversations')
 
 test('agent type endpoints create, validate, update, archive, and delete locally', async () => {
   const fixture = await createTempRepository()
@@ -125,7 +125,7 @@ test('agent type endpoints create, validate, update, archive, and delete locally
         assert.equal(initial.status, 200)
         assert.deepEqual(
           initial.body.types.map((type: { id: string }) => type.id),
-          ['feature-manager', 'setup-assistant', 'task'],
+          ['agent-center', 'setup-assistant', 'task'],
         )
 
         const invalid = await postJson(
@@ -183,7 +183,7 @@ test('agent type endpoints create, validate, update, archive, and delete locally
         )
 
         const builtInDelete = await requestJson(
-          `${base}/api/agent-types/feature-manager`,
+          `${base}/api/agent-types/agent-center`,
           'DELETE',
         )
         assert.equal(builtInDelete.status, 400)
@@ -473,8 +473,8 @@ test('a conversation snapshots its type and appears grouped in the sidebar paylo
 test('message delivery runs the conversation and records the reply', async () => {
   const fixture = await createTempRepository()
   const dsh = await writeFakeDsh(fixture.root)
-  const originalDsh = process.env.FM_DSH_COMMAND
-  process.env.FM_DSH_COMMAND = dsh
+  const originalDsh = process.env.AC_DSH_COMMAND
+  process.env.AC_DSH_COMMAND = dsh
   try {
     await withServer({
       root: fixture.root,
@@ -576,8 +576,8 @@ test('message delivery runs the conversation and records the reply', async () =>
       },
     })
   } finally {
-    if (originalDsh === undefined) delete process.env.FM_DSH_COMMAND
-    else process.env.FM_DSH_COMMAND = originalDsh
+    if (originalDsh === undefined) delete process.env.AC_DSH_COMMAND
+    else process.env.AC_DSH_COMMAND = originalDsh
     await fixture.cleanup()
   }
 })
@@ -682,7 +682,7 @@ test('missing conversations and corrupt files are reported without hiding valid 
 
         // A corrupt types file must not take down the sidebar; conversations group
         // by their snapshot and the actionable error is surfaced.
-        const typesFile = join(fixture.root, '.feature-manager', 'agent-types.json')
+        const typesFile = join(fixture.root, '.agent-center', 'agent-types.json')
         await writeFile(typesFile, '{ broken types', 'utf8')
         const resilient = await getJson(`${base}/api/agents`)
         assert.equal(resilient.status, 200)
@@ -744,9 +744,9 @@ test('a referenced type cannot be deleted, but it can be archived while conversa
 test('stop ends an active conversation turn through the API', async () => {
   const fixture = await createTempRepository()
   const dsh = await writeFakeDsh(fixture.root)
-  const originalDsh = process.env.FM_DSH_COMMAND
+  const originalDsh = process.env.AC_DSH_COMMAND
   const originalHang = process.env.FAKE_DSH_HANG
-  process.env.FM_DSH_COMMAND = dsh
+  process.env.AC_DSH_COMMAND = dsh
   process.env.FAKE_DSH_HANG = '1'
   try {
     await withServer({
@@ -783,8 +783,8 @@ test('stop ends an active conversation turn through the API', async () => {
       },
     })
   } finally {
-    if (originalDsh === undefined) delete process.env.FM_DSH_COMMAND
-    else process.env.FM_DSH_COMMAND = originalDsh
+    if (originalDsh === undefined) delete process.env.AC_DSH_COMMAND
+    else process.env.AC_DSH_COMMAND = originalDsh
     if (originalHang === undefined) delete process.env.FAKE_DSH_HANG
     else process.env.FAKE_DSH_HANG = originalHang
     await fixture.cleanup()

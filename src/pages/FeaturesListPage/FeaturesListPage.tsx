@@ -111,7 +111,7 @@ export function FeaturesListPage(props: {
                 )
                 const openWorkspace = (): void => {
                   void selectWorkspace(workspace)
-                  if (feature && workspace.branch === `fm/${feature.id}/feature`) {
+                  if (feature && workspace.branch === `ac/${feature.id}/feature`) {
                     writeAgentCenterParams(
                       { featureId: feature.id, agentId: null },
                       { replace: true },

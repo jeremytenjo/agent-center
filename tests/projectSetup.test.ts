@@ -58,7 +58,7 @@ test('reports config diagnostics and accepts a configured preview command', () =
       ...base,
       source: 'config',
       diagnostics: [
-        { code: 'FM105', message: 'Unexpected token', file: 'agent-center.config.ts' },
+        { code: 'AC105', message: 'Unexpected token', file: 'agent-center.config.ts' },
       ],
       config: {
         ...base.config,

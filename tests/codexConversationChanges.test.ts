@@ -60,7 +60,7 @@ test('a Codex conversation reports its turn changes for the shared card', async 
     git(['init'])
     git(['config', 'user.email', 'agent@example.com'])
     git(['config', 'user.name', 'Agent'])
-    await writeFile(join(fixture.root, '.gitignore'), '.feature-manager/\n')
+    await writeFile(join(fixture.root, '.gitignore'), '.agent-center/\n')
     git(['add', '-A'])
     git(['commit', '-m', 'initial'])
     const { type } = await createAgentType({

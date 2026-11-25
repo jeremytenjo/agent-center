@@ -45,7 +45,7 @@ export function App() {
   }, [route])
 
   // The project page owns the features list in the desktop app. Keep old
-  // feature-manager links working by sending them to that page.
+  // agent-center links working by sending them to that page.
   useEffect(() => {
     if (window.agentCenterDesktop && route.name === 'features') navigate({ to: '#/' })
   }, [navigate, route.name])
@@ -56,8 +56,8 @@ export function App() {
       setPreviewRequest((value) => value + 1)
       setPreviewOpen(true)
     }
-    window.addEventListener('fm:open-preview', open)
-    return () => window.removeEventListener('fm:open-preview', open)
+    window.addEventListener('agent-center:open-preview', open)
+    return () => window.removeEventListener('agent-center:open-preview', open)
   }, [])
 
   const refresh = (): void => setRefreshKey((value) => value + 1)
@@ -233,11 +233,11 @@ export function App() {
             refreshKey={refreshKey}
             agentsOpen={agentsOpen}
             onRefresh={refresh}
-            onBack={() => navigate({ to: '#/feature-manager' })}
+            onBack={() => navigate({ to: '#/agent-center' })}
             onAgents={() => setAgentsOpen(true)}
             onRemoved={() => {
               refresh()
-              navigate({ to: '#/feature-manager' })
+              navigate({ to: '#/agent-center' })
             }}
             onTabChange={(tab) =>
               navigate({ to: `#/features/${route.featureId}/${tab}` })

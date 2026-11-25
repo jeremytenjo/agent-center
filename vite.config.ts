@@ -17,7 +17,7 @@ const integrationDirectory = dirname(fileURLToPath(import.meta.url))
 export default defineConfig(async ({ mode }) => {
   const { root: repositoryRoot } = await resolveServerRoot({
     integrationDirectory,
-    ...(process.env.FM_ROOT ? { configured: process.env.FM_ROOT } : {}),
+    ...(process.env.AC_ROOT ? { configured: process.env.AC_ROOT } : {}),
   })
   const env = loadEnv(mode, repositoryRoot, '')
   let dependencies: Record<string, unknown> | undefined
@@ -62,7 +62,7 @@ export default defineConfig(async ({ mode }) => {
     },
     resolve: {
       alias: {
-        '@feature-manager': resolve(integrationDirectory, 'src'),
+        '@agent-center': resolve(integrationDirectory, 'src'),
       },
     },
     build: {

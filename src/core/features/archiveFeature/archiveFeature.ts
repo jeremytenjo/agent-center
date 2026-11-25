@@ -3,7 +3,7 @@ import {
   readFeatureAgents,
   setFeatureAgentArchived,
 } from '../../agents/featureAgents/featureAgents'
-import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { pruneMergedWorktrees } from '../../repositories/pruneMergedWorktrees/pruneMergedWorktrees'
 import { mutateFeatureState } from '../../repositories/stateRepository/stateRepository'
 import { isFeatureArchived } from '../deriveFeatureStage/deriveFeatureStage'
@@ -25,18 +25,18 @@ export async function archiveFeature(props: {
   const by = props.by.trim()
   const reason = props.reason.trim()
   if (!by)
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'An archiving actor is required.',
     })
   if (!reason)
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'An archive reason is required.',
     })
   const bundle = await loadFeatureBundle({ root: props.root, featureId: props.featureId })
   if (isFeatureArchived(bundle.state)) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidTransition,
       message: `Feature ${props.featureId} is already archived.`,
     })
@@ -48,7 +48,7 @@ export async function archiveFeature(props: {
     planVersion: bundle.planVersion,
   })
   if (gate.status !== 'merged') {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.conflict,
       message: `Feature ${props.featureId} cannot be archived: ${gate.reason}`,
       details: { featureId: props.featureId, merge: gate.status },

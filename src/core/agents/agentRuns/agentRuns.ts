@@ -5,7 +5,7 @@ import { mutateFeatureState } from '../../repositories/stateRepository/stateRepo
 import { validateFeature } from '../../validation/validateFeature/validateFeature'
 import { resolvePlanApproval } from '../../approvals/resolvePlanApproval/resolvePlanApproval'
 import { deriveTaskReadiness } from '../../tasks/deriveTaskReadiness/deriveTaskReadiness'
-import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { featureAgentById, readFeatureAgents } from '../featureAgents/featureAgents'
 import type { AgentRun } from '../../../schemas/state.schema'
 
@@ -20,7 +20,7 @@ export async function reserveRun(props: {
     featureId: props.featureId,
   })
   if (detail.validation.errors.length || !detail.summary.approval.approved) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.validationFailed,
       message: 'The current feature plan is not approved or has validation errors.',
     })
@@ -51,7 +51,7 @@ export async function reserveRun(props: {
           loaderDiagnostics: latest.diagnostics,
         }).blocking
       ) {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.validationFailed,
           message: 'The plan changed or is no longer valid.',
         })
@@ -73,7 +73,7 @@ export async function reserveRun(props: {
           ['starting', 'running'].includes(candidate.status),
         )
       ) {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.conflict,
           message: 'Task is not ready or this feature already has an active agent.',
         })
@@ -99,7 +99,7 @@ export async function reserveRun(props: {
           ),
       )
       if (conflict)
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.conflict,
           message: 'A task with overlapping files is already active.',
         })
@@ -142,7 +142,7 @@ export async function updateRun(props: {
     mutate: (state) => {
       const current = (state.agentRuns ?? []).find((run) => run.id === props.runId)
       if (!current)
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.invalidArguments,
           message: 'Agent run not found.',
         })

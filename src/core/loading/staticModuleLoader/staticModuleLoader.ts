@@ -74,7 +74,7 @@ export class StaticModuleLoader {
     const entryPath = await this.resolveExistingFile(props.entryPath)
     if (!entryPath) {
       this.addDiagnostic({
-        code: 'FM102',
+        code: 'AC102',
         message: `Could not read ${this.label} entry file at ${props.entryPath}.`,
         file: props.entryPath,
       })
@@ -90,7 +90,7 @@ export class StaticModuleLoader {
     if (existing) {
       if (existing.status === 'loading') {
         this.addDiagnostic({
-          code: 'FM102',
+          code: 'AC102',
           message: `Circular ${this.label} import detected at ${props.path}.`,
           file: props.path,
         })
@@ -100,7 +100,7 @@ export class StaticModuleLoader {
 
     const source = await readFile(props.path, 'utf8').catch((error: unknown) => {
       this.addDiagnostic({
-        code: 'FM102',
+        code: 'AC102',
         message: `Could not read ${props.path}: ${(error as Error).message}`,
         file: props.path,
       })
@@ -160,7 +160,7 @@ export class StaticModuleLoader {
       for (const declaration of statement.declarationList.declarations) {
         if (!ts.isIdentifier(declaration.name) || !declaration.initializer) {
           this.addDiagnostic({
-            code: 'FM100',
+            code: 'AC100',
             message: `Only named const/let declarations with an initializer can be used in a ${this.label}.`,
             file: props.file,
             line: this.lineOf({ sourceFile: props.sourceFile, node: declaration }),
@@ -177,7 +177,7 @@ export class StaticModuleLoader {
     if (ts.isExportAssignment(statement)) {
       if (statement.isExportEquals) {
         this.addDiagnostic({
-          code: 'FM100',
+          code: 'AC100',
           message:
             '`export =` is not supported. Use `export default defineFeature(...)`.',
           file: props.file,
@@ -206,7 +206,7 @@ export class StaticModuleLoader {
         )
       if (exported) {
         this.addDiagnostic({
-          code: 'FM100',
+          code: 'AC100',
           message: `${this.labelTitle}s must be declarative. Executable functions, classes, and enums are not supported.`,
           file: props.file,
           line: this.lineOf({ sourceFile: props.sourceFile, node: statement }),
@@ -217,7 +217,7 @@ export class StaticModuleLoader {
 
     if (ts.isExpressionStatement(statement)) {
       this.addDiagnostic({
-        code: 'FM100',
+        code: 'AC100',
         message: `Top-level expressions are not allowed in ${this.label}s; export declarative data instead.`,
         file: props.file,
         line: this.lineOf({ sourceFile: props.sourceFile, node: statement }),
@@ -261,10 +261,10 @@ export class StaticModuleLoader {
     if (!runtimeBindings.length) return
 
     for (const binding of runtimeBindings) {
-      if (specifier === '@feature-manager/schemas/define') {
+      if (specifier === '@agent-center/schemas/define') {
         if (binding.imported === '*' || !DEFINE_FUNCTIONS.has(binding.imported)) {
           this.addDiagnostic({
-            code: 'FM101',
+            code: 'AC101',
             message: `Only the Agent Center definition helpers may be imported from ${specifier}.`,
             file: props.file,
             line: this.lineOf({ sourceFile: props.sourceFile, node: props.declaration }),
@@ -277,7 +277,7 @@ export class StaticModuleLoader {
 
       if (!specifier.startsWith('./') && !specifier.startsWith('../')) {
         this.addDiagnostic({
-          code: 'FM101',
+          code: 'AC101',
           message: `Runtime import "${specifier}" is not allowed in a ${this.label}. Use a relative import or import types only.`,
           file: props.file,
           line: this.lineOf({ sourceFile: props.sourceFile, node: props.declaration }),
@@ -348,7 +348,7 @@ export class StaticModuleLoader {
       const local = props.state.locals.get(localName)
       if (!local) {
         this.addDiagnostic({
-          code: 'FM103',
+          code: 'AC103',
           message: `Export "${exportedName}" refers to an unknown local binding "${localName}".`,
           file: props.file,
           line: this.lineOf({ sourceFile: props.sourceFile, node: element }),
@@ -368,7 +368,7 @@ export class StaticModuleLoader {
       const modulePath = await this.resolveExistingFile(reexport)
       if (!modulePath) {
         this.addDiagnostic({
-          code: 'FM102',
+          code: 'AC102',
           message: `Could not resolve re-export module ${reexport}.`,
           file: props.file,
         })
@@ -382,7 +382,7 @@ export class StaticModuleLoader {
       const modulePath = await this.resolveExistingFile(reexport)
       if (!modulePath) {
         this.addDiagnostic({
-          code: 'FM102',
+          code: 'AC102',
           message: `Could not resolve re-export module ${reexport}.`,
           file: props.file,
         })
@@ -448,7 +448,7 @@ export class StaticModuleLoader {
         })
         if (typeof expression !== 'string' && typeof expression !== 'number') {
           this.addDiagnostic({
-            code: 'FM100',
+            code: 'AC100',
             message: 'Template literal expressions must resolve to strings or numbers.',
             file: props.file,
             line: this.lineOf({ sourceFile: props.sourceFile, node: span.expression }),
@@ -467,7 +467,7 @@ export class StaticModuleLoader {
           const spread = await this.evaluate({ ...props, node: element.expression })
           if (!Array.isArray(spread)) {
             this.addDiagnostic({
-              code: 'FM100',
+              code: 'AC100',
               message: `Only arrays can be spread inside a ${this.label} array.`,
               file: props.file,
               line: this.lineOf({ sourceFile: props.sourceFile, node: element }),
@@ -492,7 +492,7 @@ export class StaticModuleLoader {
           })
           if (!name) {
             this.addDiagnostic({
-              code: 'FM100',
+              code: 'AC100',
               message: `Computed property names are not supported in ${this.label}s.`,
               file: props.file,
               line: this.lineOf({ sourceFile: props.sourceFile, node: property.name }),
@@ -513,7 +513,7 @@ export class StaticModuleLoader {
           const spread = await this.evaluate({ ...props, node: property.expression })
           if (!spread || typeof spread !== 'object' || Array.isArray(spread)) {
             this.addDiagnostic({
-              code: 'FM100',
+              code: 'AC100',
               message: `Only objects can be spread inside a ${this.label} object.`,
               file: props.file,
               line: this.lineOf({ sourceFile: props.sourceFile, node: property }),
@@ -524,7 +524,7 @@ export class StaticModuleLoader {
           continue
         }
         this.addDiagnostic({
-          code: 'FM100',
+          code: 'AC100',
           message: `Methods, getters, and setters are not supported in ${this.label}s.`,
           file: props.file,
           line: this.lineOf({ sourceFile: props.sourceFile, node: property }),
@@ -545,7 +545,7 @@ export class StaticModuleLoader {
         return operand
       if (node.operator === ts.SyntaxKind.ExclamationToken) return !operand
       this.addDiagnostic({
-        code: 'FM100',
+        code: 'AC100',
         message: `Unsupported unary expression in ${this.label}.`,
         file: props.file,
         line: this.lineOf({ sourceFile: props.sourceFile, node }),
@@ -562,7 +562,7 @@ export class StaticModuleLoader {
           return String(left) + String(right)
       }
       this.addDiagnostic({
-        code: 'FM100',
+        code: 'AC100',
         message: `Only numeric or string concatenation is supported in ${this.label}s.`,
         file: props.file,
         line: this.lineOf({ sourceFile: props.sourceFile, node }),
@@ -576,7 +576,7 @@ export class StaticModuleLoader {
         !DEFINE_FUNCTIONS.has(node.expression.text)
       ) {
         this.addDiagnostic({
-          code: 'FM100',
+          code: 'AC100',
           message:
             'Only defineFeature, defineTask, defineRubric, defineEvaluation, defineProductionEvaluation, defineDecision, and defineAgentCenterConfig calls are supported.',
           file: props.file,
@@ -586,7 +586,7 @@ export class StaticModuleLoader {
       }
       if (node.arguments.length !== 1) {
         this.addDiagnostic({
-          code: 'FM100',
+          code: 'AC100',
           message: `${node.expression.text} expects exactly one object argument.`,
           file: props.file,
           line: this.lineOf({ sourceFile: props.sourceFile, node }),
@@ -597,7 +597,7 @@ export class StaticModuleLoader {
     }
 
     this.addDiagnostic({
-      code: 'FM100',
+      code: 'AC100',
       message: `Unsupported expression in ${this.label}: ${ts.SyntaxKind[node.kind]}. Only declarative data is allowed.`,
       file: props.file,
       line: this.lineOf({ sourceFile: props.sourceFile, node }),
@@ -618,7 +618,7 @@ export class StaticModuleLoader {
       const key = `${local.file}::${props.name}`
       if (this.evaluationStack.has(key)) {
         this.addDiagnostic({
-          code: 'FM100',
+          code: 'AC100',
           message: `Circular local reference detected for "${props.name}".`,
           file: props.file,
         })
@@ -639,7 +639,7 @@ export class StaticModuleLoader {
     const binding = props.state.imports.get(props.name)
     if (!binding) {
       this.addDiagnostic({
-        code: 'FM103',
+        code: 'AC103',
         message: `Unknown identifier "${props.name}" in ${this.label}.`,
         file: props.file,
       })
@@ -647,11 +647,11 @@ export class StaticModuleLoader {
     }
 
     if (binding.kind === 'define') {
-      return { __featureManagerDefine: binding.name }
+      return { __agentCenterDefine: binding.name }
     }
     if (binding.kind === 'unsupported') {
       this.addDiagnostic({
-        code: 'FM101',
+        code: 'AC101',
         message: binding.reason,
         file: props.file,
       })
@@ -661,7 +661,7 @@ export class StaticModuleLoader {
     const modulePath = await this.resolveExistingFile(binding.path)
     if (!modulePath) {
       this.addDiagnostic({
-        code: 'FM102',
+        code: 'AC102',
         message: `Could not resolve imported ${this.label} module ${binding.path}.`,
         file: props.file,
       })
@@ -671,7 +671,7 @@ export class StaticModuleLoader {
     const value = exports[binding.imported]
     if (value === undefined) {
       this.addDiagnostic({
-        code: 'FM103',
+        code: 'AC103',
         message: `Module ${binding.path} does not export "${binding.imported}".`,
         file: props.file,
       })
@@ -691,7 +691,7 @@ export class StaticModuleLoader {
       const relativePath = relative(this.allowedRoot, real)
       if (relativePath.startsWith('..') || isAbsolute(relativePath)) {
         this.addDiagnostic({
-          code: 'FM102',
+          code: 'AC102',
           message: `${this.labelTitle} imports must stay inside ${this.allowedRoot}.`,
           file: path,
         })

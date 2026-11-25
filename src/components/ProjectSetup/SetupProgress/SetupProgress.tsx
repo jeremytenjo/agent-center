@@ -15,7 +15,7 @@ const checks = [
     id: 'config',
     label: 'Project configuration',
     message:
-      "Help me set up or fix this project’s agent-center.config.ts. Inspect the existing project and configuration first. Write the file with defineAgentCenterConfig from '@feature-manager/schemas/define' so it gets types and editor support. Prefer preview: { npmScript: 'dev' } when the dev npm script serves PORT; command and args are available for advanced configurations. Ask for any settings you need and verify the result.",
+      "Help me set up or fix this project’s agent-center.config.ts. Inspect the existing project and configuration first. Write the file with defineAgentCenterConfig from '@agent-center/schemas/define' so it gets types and editor support. Prefer preview: { npmScript: 'dev' } when the dev npm script serves PORT; command and args are available for advanced configurations. Ask for any settings you need and verify the result.",
   },
   {
     id: 'dev',

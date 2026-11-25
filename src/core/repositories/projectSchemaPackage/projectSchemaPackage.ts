@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto'
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-const PACKAGE_NAME = '@feature-manager/schemas'
-const MODULE_SPECIFIER = '@feature-manager/schemas/define'
+const PACKAGE_NAME = '@agent-center/schemas'
+const MODULE_SPECIFIER = '@agent-center/schemas/define'
 const STAMP_FILE = '.agent-center.json'
 const COPIED_FILES = ['package.json', 'define.d.ts', 'define.js', 'README.md']
 
@@ -88,7 +88,7 @@ async function readStamp(props: { file: string }): Promise<{
 }
 
 /**
- * Install the app-owned `@feature-manager/schemas` types into the project.
+ * Install the app-owned `@agent-center/schemas` types into the project.
  *
  * Agent Center statically parses project configs, so the module only has to
  * exist for TypeScript, editors, and the in-app diagnostics. The install is

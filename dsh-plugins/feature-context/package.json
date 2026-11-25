@@ -1,5 +1,5 @@
 {
-  "name": "@feature-manager/dsh-feature-context",
+  "name": "@agent-center/dsh-feature-context",
   "version": "0.0.0",
   "private": true,
   "type": "module",

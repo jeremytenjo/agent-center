@@ -138,7 +138,7 @@ test('a dsh home falls back into the repository when the configured home is read
     const blocker = join(root, 'blocker')
     await writeFile(blocker, 'not a directory')
     process.env.DSH_HOME = join(blocker, 'home')
-    assert.equal(resolveDshHome({ root }), join(root, '.feature-manager', 'dsh-home'))
+    assert.equal(resolveDshHome({ root }), join(root, '.agent-center', 'dsh-home'))
 
     const writable = join(root, 'writable-home')
     process.env.DSH_HOME = writable
@@ -199,15 +199,14 @@ test('stores model settings locally, keeps saved keys, and never returns them', 
     assert.equal(model.hasApiKey, true)
     assert.equal('apiKey' in model, false)
     const file = JSON.parse(
-      await readFile(join(fixture.root, '.feature-manager', 'agent-models.json'), 'utf8'),
+      await readFile(join(fixture.root, '.agent-center', 'agent-models.json'), 'utf8'),
     ) as { models: { id: string; apiKey: string | null }[] }
     assert.equal(
       file.models.find((candidate) => candidate.id === model.id)?.apiKey,
       'sk-test',
     )
     assert.equal(
-      (await stat(join(fixture.root, '.feature-manager', 'agent-models.json'))).mode &
-        0o777,
+      (await stat(join(fixture.root, '.agent-center', 'agent-models.json'))).mode & 0o777,
       0o600,
     )
     const updated = await updateAgentModel({
@@ -312,7 +311,7 @@ test('saves a provider API key for all of its API-key models without exposing it
     assert.equal(flash.hasApiKey, true)
     assert.equal(JSON.stringify(saved).includes('sk-deepseek-test'), false)
     const raw = await readFile(
-      join(fixture.root, '.feature-manager/agent-models.json'),
+      join(fixture.root, '.agent-center/agent-models.json'),
       'utf8',
     )
     assert.match(raw, /sk-deepseek-test/)
@@ -362,7 +361,7 @@ test('updates provider connection across its models without changing model ident
     )
     assert.doesNotMatch(JSON.stringify(updated), /new-key/)
     const stored = JSON.parse(
-      await readFile(join(fixture.root, '.feature-manager/agent-models.json'), 'utf8'),
+      await readFile(join(fixture.root, '.agent-center/agent-models.json'), 'utf8'),
     ) as { models: { providerName: string; apiKey: string | null }[] }
     assert.ok(
       stored.models
@@ -378,7 +377,7 @@ test('updates provider connection across its models without changing model ident
       clearApiKey: true,
     })
     const cleared = JSON.parse(
-      await readFile(join(fixture.root, '.feature-manager/agent-models.json'), 'utf8'),
+      await readFile(join(fixture.root, '.agent-center/agent-models.json'), 'utf8'),
     ) as { models: { providerName: string; apiKey: string | null }[] }
     assert.ok(
       cleared.models
@@ -524,7 +523,7 @@ test('sets a default model for each provider and repairs it when a model is hidd
     assert.equal(hidden.providerDefaults.OpenAI, 'gpt-6.1-terra')
     assert.equal(hidden.providerDefaults.DeepSeek, undefined)
     const file = JSON.parse(
-      await readFile(join(fixture.root, '.feature-manager', 'agent-models.json'), 'utf8'),
+      await readFile(join(fixture.root, '.agent-center', 'agent-models.json'), 'utf8'),
     ) as { providerDefaults: Record<string, string> }
     assert.deepEqual(file.providerDefaults, { OpenAI: 'gpt-6.1-terra' })
     const restored = await setProviderDefaultAgentModel({
@@ -567,9 +566,9 @@ test('lists only providers the project has configured', async () => {
 test('tolerates settings written with future fields', async () => {
   const fixture = await createTempRepository()
   try {
-    await mkdir(join(fixture.root, '.feature-manager'), { recursive: true })
+    await mkdir(join(fixture.root, '.agent-center'), { recursive: true })
     await writeFile(
-      join(fixture.root, '.feature-manager', 'agent-models.json'),
+      join(fixture.root, '.agent-center', 'agent-models.json'),
       JSON.stringify({ ...defaultAgentModelSettings, futureProviderField: true }),
     )
     const view = await listAgentModelSettings({ root: fixture.root })
@@ -584,9 +583,9 @@ test('leaves providers in legacy settings unconfigured until they are added', as
   try {
     const legacy = { ...defaultAgentModelSettings } as Record<string, unknown>
     delete legacy.configuredProviders
-    await mkdir(join(fixture.root, '.feature-manager'), { recursive: true })
+    await mkdir(join(fixture.root, '.agent-center'), { recursive: true })
     await writeFile(
-      join(fixture.root, '.feature-manager', 'agent-models.json'),
+      join(fixture.root, '.agent-center', 'agent-models.json'),
       JSON.stringify(legacy),
     )
     const view = await listAgentModelSettings({ root: fixture.root })

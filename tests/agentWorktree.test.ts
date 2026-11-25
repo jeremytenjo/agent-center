@@ -32,7 +32,7 @@ const git = async (root: string, args: string[]): Promise<string> => {
 const initGit = async (root: string): Promise<void> => {
   await git(root, ['init', '-q'])
   await git(root, ['config', 'user.email', 'tests@example.com'])
-  await git(root, ['config', 'user.name', 'Feature Manager Tests'])
+  await git(root, ['config', 'user.name', 'Agent Center Tests'])
   await git(root, ['add', '-A'])
   await git(root, ['commit', '-qm', 'fixture'])
 }

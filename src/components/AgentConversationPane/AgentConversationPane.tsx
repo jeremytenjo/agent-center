@@ -182,7 +182,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     ready: queueReady,
     error: queueError,
   } = useConversationQueue({
-    queueKey: `fm:agent-queue:conversation:${props.conversationId}`,
+    queueKey: `ac:agent-queue:conversation:${props.conversationId}`,
   })
   const messagesRef = useRef<HTMLDivElement | null>(null)
   const composerRef = useRef<HTMLTextAreaElement | null>(null)

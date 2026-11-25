@@ -3,7 +3,7 @@ import type { AgentType } from '../../../schemas/agentType.schema'
 export type AgentInstructionProfile = 'feature' | 'general' | 'task'
 
 /**
- * Only the built-in Feature Manager type runs the feature instructions. A
+ * Only the built-in Agent Center type runs the feature instructions. A
  * custom type can never resolve the feature profile, even if its record says
  * otherwise, so the two kinds stay separate by construction.
  */
@@ -26,9 +26,9 @@ export function resolveAgentInstructionProfile(props: {
  */
 export function generalAgentExclusion(props: { featuresPath: string }): string {
   return [
-    'You are not a Feature Manager agent. Do not plan, implement, verify, or archive a feature.',
+    'You are not a Agent Center agent. Do not plan, implement, verify, or archive a feature.',
     'Do not use the feature-agent, feature-planner, feature-implementation, feature-review, or feature-archive skills.',
-    `Do not create, edit, or delete anything under ${props.featuresPath}/**. That directory belongs to Feature Manager.`,
+    `Do not create, edit, or delete anything under ${props.featuresPath}/**. That directory belongs to Agent Center.`,
   ].join('\n')
 }
 
@@ -41,7 +41,7 @@ export const TASK_AGENT_BASE = [
 
 export function taskAgentBoundary(props: { featuresPath: string }): string {
   return [
-    'You are not a Feature Manager agent: no plans, no approvals, no rubrics, and no feature lifecycle.',
-    `Do not create, edit, or delete anything under ${props.featuresPath}/**. That directory belongs to Feature Manager.`,
+    'You are not a Agent Center agent: no plans, no approvals, no rubrics, and no feature lifecycle.',
+    `Do not create, edit, or delete anything under ${props.featuresPath}/**. That directory belongs to Agent Center.`,
   ].join('\n')
 }

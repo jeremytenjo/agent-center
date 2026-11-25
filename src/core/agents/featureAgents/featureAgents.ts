@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto'
 
-import { ERROR_CODES, FeatureManagerError } from '../../errors/FeatureManagerError'
+import { ERROR_CODES, AgentCenterError } from '../../errors/AgentCenterError'
 import { loadFeatureBundle } from '../../features/loadFeatureBundle/loadFeatureBundle'
 import { mutateFeatureState } from '../../repositories/stateRepository/stateRepository'
 import { agentNameFromGoal } from '../../../lib/agentName'
 import { listAgentModelSettings } from '../agentModelSettings/agentModelSettings'
 import { defaultAgentModelSettings } from '../../../lib/agentModels'
-import { FEATURE_MANAGER_AGENT_TYPE_ID } from '../../../schemas/agentType.schema'
+import { AGENT_CENTER_AGENT_TYPE_ID } from '../../../schemas/agentType.schema'
 import type {
   FeatureAgent,
   FeatureAgentMessage,
@@ -118,13 +118,13 @@ const syncLegacy = (props: {
 }
 
 /**
- * Feature agents are bound to the built-in Feature Manager type. A stored type
+ * Feature agents are bound to the built-in Agent Center type. A stored type
  * id only keeps that binding explicit; a custom id can never rebind a feature
  * conversation, so existing state stays readable without being rewritten.
  */
 export function resolveFeatureAgentTypeId(props: { agent: FeatureAgent }): string {
   const stored = props.agent.typeId?.trim()
-  return stored === FEATURE_MANAGER_AGENT_TYPE_ID ? stored : FEATURE_MANAGER_AGENT_TYPE_ID
+  return stored === AGENT_CENTER_AGENT_TYPE_ID ? stored : AGENT_CENTER_AGENT_TYPE_ID
 }
 
 const toSummary = (props: { agent: FeatureAgent }): FeatureAgentSummary => ({
@@ -233,7 +233,7 @@ export async function createFeatureAgent(props: {
             ),
         )
       ) {
-        throw new FeatureManagerError({
+        throw new AgentCenterError({
           code: ERROR_CODES.conflict,
           message:
             'This feature already has an agent. Continue in its conversation instead.',
@@ -242,7 +242,7 @@ export async function createFeatureAgent(props: {
       const id = nextAgentId({ agents: current.agents })
       const goal = props.input.goal?.trim()
       const generatedName = goal ? agentNameFromGoal(goal) : ''
-      const typeDefault = settings.typeDefaults[FEATURE_MANAGER_AGENT_TYPE_ID]
+      const typeDefault = settings.typeDefaults[AGENT_CENTER_AGENT_TYPE_ID]
       const agent: FeatureAgent = {
         id,
         name:

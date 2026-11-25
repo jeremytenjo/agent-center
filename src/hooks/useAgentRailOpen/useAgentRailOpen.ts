@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
-const storageKey = 'fm:agents-rail-open'
-const changeEvent = 'fm:agents-rail-change'
+const storageKey = 'ac:agents-rail-open'
+const changeEvent = 'ac:agents-rail-change'
 
 export function readAgentRailOpen(): boolean {
   if (typeof window === 'undefined') return true

@@ -1,5 +1,5 @@
 import type { FeatureState } from '../../../schemas/state.schema'
-import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { isFeatureArchived } from '../deriveFeatureStage/deriveFeatureStage'
 
 /**
@@ -11,7 +11,7 @@ export function assertFeatureWritable(props: {
   featureId: string
 }): void {
   if (!isFeatureArchived(props.state)) return
-  throw new FeatureManagerError({
+  throw new AgentCenterError({
     code: ERROR_CODES.invalidTransition,
     message: `Feature ${props.featureId} is archived and read-only. Unarchive it with a reason to make changes.`,
     details: {

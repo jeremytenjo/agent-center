@@ -82,10 +82,10 @@ test('starts Codex login for the selected account with its isolated home', async
   const record = join(fakeBin, 'record.json')
   const fakeCodex = join(fakeBin, 'codex')
   const previousAccounts = process.env.AGENT_CENTER_CODEX_ACCOUNTS
-  const previousCodex = process.env.FM_CODEX_COMMAND
+  const previousCodex = process.env.AC_CODEX_COMMAND
   const previousRecord = process.env.FAKE_CODEX_RECORD
   process.env.AGENT_CENTER_CODEX_ACCOUNTS = accounts
-  process.env.FM_CODEX_COMMAND = fakeCodex
+  process.env.AC_CODEX_COMMAND = fakeCodex
   process.env.FAKE_CODEX_RECORD = record
   await writeFile(
     fakeCodex,
@@ -131,8 +131,8 @@ test('starts Codex login for the selected account with its isolated home', async
     await server.close()
     if (previousAccounts === undefined) delete process.env.AGENT_CENTER_CODEX_ACCOUNTS
     else process.env.AGENT_CENTER_CODEX_ACCOUNTS = previousAccounts
-    if (previousCodex === undefined) delete process.env.FM_CODEX_COMMAND
-    else process.env.FM_CODEX_COMMAND = previousCodex
+    if (previousCodex === undefined) delete process.env.AC_CODEX_COMMAND
+    else process.env.AC_CODEX_COMMAND = previousCodex
     if (previousRecord === undefined) delete process.env.FAKE_CODEX_RECORD
     else process.env.FAKE_CODEX_RECORD = previousRecord
     await rm(accounts, { recursive: true, force: true })

@@ -17,7 +17,7 @@ import {
   verifyTask,
 } from '../src/core/tasks/taskLifecycle/taskLifecycle'
 import { deriveTaskReadiness } from '../src/core/tasks/deriveTaskReadiness/deriveTaskReadiness'
-import { FeatureManagerError } from '../src/core/errors/FeatureManagerError'
+import { AgentCenterError } from '../src/core/errors/AgentCenterError'
 
 import { baseFeatureInput, createTempRepository } from './helpers/fixtures'
 
@@ -64,7 +64,7 @@ test('claim, implement, review, evaluate, and verify happen in separate states',
           reviewer: 'review-agent',
         }),
       (error: unknown) =>
-        error instanceof FeatureManagerError && error.code === 'E_MISSING_EVIDENCE',
+        error instanceof AgentCenterError && error.code === 'E_MISSING_EVIDENCE',
     )
 
     const evaluation = await recordEvaluation({
@@ -103,7 +103,7 @@ test('claim, implement, review, evaluate, and verify happen in separate states',
           reviewer: 'codex',
         }),
       (error: unknown) =>
-        error instanceof FeatureManagerError && error.code === 'E_CONFLICT',
+        error instanceof AgentCenterError && error.code === 'E_CONFLICT',
     )
 
     const verified = await verifyTask({
@@ -187,7 +187,7 @@ test('a stale expected revision is rejected without claiming', async () => {
           expectedRevision: 999,
         }),
       (error: unknown) =>
-        error instanceof FeatureManagerError && error.code === 'E_STALE_VERSION',
+        error instanceof AgentCenterError && error.code === 'E_STALE_VERSION',
     )
     const { state } = await readFeatureState({
       featureId: fixture.featureId,
@@ -230,7 +230,7 @@ test('tasks with unverified dependencies are not ready to claim', async () => {
           agent: 'codex',
         }),
       (error: unknown) =>
-        error instanceof FeatureManagerError && error.code === 'E_TASK_NOT_READY',
+        error instanceof AgentCenterError && error.code === 'E_TASK_NOT_READY',
     )
   } finally {
     await fixture.cleanup()
@@ -324,7 +324,7 @@ test('release returns a claim to todo and rejects a different session', async ()
           session: 'wrong',
         }),
       (error: unknown) =>
-        error instanceof FeatureManagerError && error.code === 'E_CONFLICT',
+        error instanceof AgentCenterError && error.code === 'E_CONFLICT',
     )
     const released = await releaseTask({
       feature: fixture.feature,
@@ -430,7 +430,7 @@ test('passing evaluations require declared evidence and cannot hide critical fin
           evaluatedBy: 'reviewer',
         }),
       (error: unknown) =>
-        error instanceof FeatureManagerError && error.code === 'E_MISSING_EVIDENCE',
+        error instanceof AgentCenterError && error.code === 'E_MISSING_EVIDENCE',
     )
     await assert.rejects(
       () =>
@@ -458,7 +458,7 @@ test('passing evaluations require declared evidence and cannot hide critical fin
           ],
         }),
       (error: unknown) =>
-        error instanceof FeatureManagerError && error.code === 'E_VALIDATION_FAILED',
+        error instanceof AgentCenterError && error.code === 'E_VALIDATION_FAILED',
     )
   } finally {
     await fixture.cleanup()
@@ -488,7 +488,7 @@ test('claims fail when a planned modify or reuse file is missing from the reposi
           root: fixture.root,
         }),
       (error: unknown) =>
-        error instanceof FeatureManagerError && error.code === 'E_TASK_NOT_READY',
+        error instanceof AgentCenterError && error.code === 'E_TASK_NOT_READY',
     )
   } finally {
     await fixture.cleanup()
@@ -538,7 +538,7 @@ test('reopen invalidates completed or verified work when the plan changes', asyn
           reason: 'again',
         }),
       (error: unknown) =>
-        error instanceof FeatureManagerError && error.code === 'E_INVALID_TRANSITION',
+        error instanceof AgentCenterError && error.code === 'E_INVALID_TRANSITION',
     )
   } finally {
     await fixture.cleanup()

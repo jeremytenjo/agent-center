@@ -2,7 +2,7 @@ node_modules/
 dist/
 dist-embed/
 .env*
-.feature-manager/
+.agent-center/
 .DS_Store
 release
 

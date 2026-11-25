@@ -11,7 +11,7 @@ export function parseFeatureChatAttachments(props: { text: string }): {
     .map((match) => {
       const name = match[1].trim()
       const ref = match[2]?.match(
-        /(?:^|\/)\.feature-manager\/attachments\/(message-[A-Za-z0-9]+\/\d+-[A-Za-z0-9._-]+)$/,
+        /(?:^|\/)\.agent-center\/attachments\/(message-[A-Za-z0-9]+\/\d+-[A-Za-z0-9._-]+)$/,
       )?.[1]
       return { name, ...(ref ? { ref } : {}) }
     })

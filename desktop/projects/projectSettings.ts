@@ -14,13 +14,9 @@ export function prepareProjectSettings(props: { userData: string; directory: str
     'project-settings',
     createHash('sha256').update(props.directory).digest('hex'),
   )
-  const destinationDirectory = path.join(root, '.feature-manager')
+  const destinationDirectory = path.join(root, '.agent-center')
   const destination = path.join(destinationDirectory, 'agent-models.json')
-  const projectSource = path.join(
-    props.directory,
-    '.feature-manager',
-    'agent-models.json',
-  )
+  const projectSource = path.join(props.directory, '.agent-center', 'agent-models.json')
   if (existsSync(destination)) return { root }
   if (!existsSync(projectSource)) return { root }
   mkdirSync(destinationDirectory, { recursive: true, mode: 0o700 })

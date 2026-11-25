@@ -81,12 +81,8 @@ test('an unshipped feature created before the turn survives and is restored', as
     const snapshot = await snapshotFeatureTree({ root: setupFixture.root })
     await writeFile(featurePath, 'export default { title: "Rewritten" }\n', 'utf8')
     await writeFile(join(featureDirectory, 'extra.ts'), 'export default {}\n', 'utf8')
-    await mkdir(join(featureDirectory, '.feature-manager'), { recursive: true })
-    await writeFile(
-      join(featureDirectory, '.feature-manager', 'state.json'),
-      '{}\n',
-      'utf8',
-    )
+    await mkdir(join(featureDirectory, '.agent-center'), { recursive: true })
+    await writeFile(join(featureDirectory, '.agent-center', 'state.json'), '{}\n', 'utf8')
 
     const changed = await changedFeaturePaths({ root: setupFixture.root, snapshot })
     assert.deepEqual(changed.sort(), [
@@ -99,7 +95,7 @@ test('an unshipped feature created before the turn survives and is restored', as
     await assert.rejects(() => readFile(join(featureDirectory, 'extra.ts')))
     // App-owned runtime state is left alone.
     assert.equal(
-      await readFile(join(featureDirectory, '.feature-manager', 'state.json'), 'utf8'),
+      await readFile(join(featureDirectory, '.agent-center', 'state.json'), 'utf8'),
       '{}\n',
     )
     assert.deepEqual(await changedFeaturePaths({ root: setupFixture.root, snapshot }), [])
@@ -119,13 +115,13 @@ test('runtime state written by the app during a turn is left in place', async ()
     )
     // The app writes execution state while a general turn runs; it is not the agent's write.
     await writeFile(
-      join(featureDirectory, '.feature-manager', 'state.json'),
+      join(featureDirectory, '.agent-center', 'state.json'),
       '{ "revision": 2 }\n',
       'utf8',
     )
-    await mkdir(join(featureDirectory, '.feature-manager', 'agents'), { recursive: true })
+    await mkdir(join(featureDirectory, '.agent-center', 'agents'), { recursive: true })
     await writeFile(
-      join(featureDirectory, '.feature-manager', 'agents', 'agent-1.json'),
+      join(featureDirectory, '.agent-center', 'agents', 'agent-1.json'),
       '[]\n',
       'utf8',
     )
@@ -133,12 +129,12 @@ test('runtime state written by the app during a turn is left in place', async ()
     assert.deepEqual(await changedFeaturePaths({ root: setupFixture.root, snapshot }), [])
     await restoreFeatureTree({ root: setupFixture.root, snapshot })
     assert.equal(
-      await readFile(join(featureDirectory, '.feature-manager', 'state.json'), 'utf8'),
+      await readFile(join(featureDirectory, '.agent-center', 'state.json'), 'utf8'),
       '{ "revision": 2 }\n',
     )
     assert.equal(
       await readFile(
-        join(featureDirectory, '.feature-manager', 'agents', 'agent-1.json'),
+        join(featureDirectory, '.agent-center', 'agents', 'agent-1.json'),
         'utf8',
       ),
       '[]\n',

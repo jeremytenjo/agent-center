@@ -3,8 +3,8 @@ import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import {
-  FEATURE_MANAGER_AGENT_TYPE_ID,
-  FEATURE_MANAGER_AGENT_TYPE_PROMPT,
+  AGENT_CENTER_AGENT_TYPE_ID,
+  AGENT_CENTER_AGENT_TYPE_PROMPT,
   LEGACY_AGENT_CENTER_ASSISTANT_NAME,
   LEGACY_AGENT_CENTER_ASSISTANT_TYPE_ID,
   SETUP_ASSISTANT_AGENT_TYPE_ID,
@@ -18,7 +18,7 @@ import {
   type AgentTypeUpdateInput,
 } from '../../../schemas/agentType.schema'
 import { defaultAgentModelSettings } from '../../../lib/agentModels'
-import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 // Static import: a runtime import() inside a running Vite dev server fails with
 // "Vite module runner has been closed". Both modules only call each other at
 // request time, so the module cycle is safe.
@@ -27,7 +27,7 @@ import { referencedAgentTypeIds } from '../agentConversations/agentConversations
 import type { z } from 'zod'
 
 const settingsDirectory = (props: { root: string }): string =>
-  join(props.root, '.feature-manager')
+  join(props.root, '.agent-center')
 const typesFile = (props: { root: string }): string =>
   join(settingsDirectory(props), 'agent-types.json')
 
@@ -47,18 +47,18 @@ const parseOrThrow = <T>(props: {
     const message =
       result.error.issues.map((issue) => issue.message).join('; ') ||
       props.fallbackMessage
-    throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message })
+    throw new AgentCenterError({ code: ERROR_CODES.invalidArguments, message })
   }
   return result.data
 }
 
-export function builtInFeatureManagerAgentType(): AgentType {
+export function builtInAgentCenterAgentType(): AgentType {
   return agentTypeSchema.parse({
-    id: FEATURE_MANAGER_AGENT_TYPE_ID,
-    name: 'Feature Manager',
+    id: AGENT_CENTER_AGENT_TYPE_ID,
+    name: 'Agent Center',
     description:
       'Built-in, feature-bound agent that plans, implements, and verifies one feature. It always loads the feature briefing and never runs general repository conversations.',
-    systemPrompt: FEATURE_MANAGER_AGENT_TYPE_PROMPT,
+    systemPrompt: AGENT_CENTER_AGENT_TYPE_PROMPT,
     // Feature agents choose their own model and effort per agent. These values
     // only give the built-in type a truthful display default.
     defaultModelId: defaultAgentModelSettings.defaultModelId,
@@ -121,12 +121,12 @@ const isLegacyAgentCenterAssistant = (type: AgentType): boolean =>
 /**
  * The built-in type always wins over any stored copy. A stored copy is dropped
  * instead of trusted, so hand-editing the file cannot rewrite or remove the
- * Feature Manager type.
+ * Agent Center type.
  */
 const normalizeTypes = (props: { types: AgentType[] }): AgentType[] => {
-  const seen = new Set<string>([FEATURE_MANAGER_AGENT_TYPE_ID])
+  const seen = new Set<string>([AGENT_CENTER_AGENT_TYPE_ID])
   const custom = props.types.filter((type) => {
-    if (type.id === FEATURE_MANAGER_AGENT_TYPE_ID) return false
+    if (type.id === AGENT_CENTER_AGENT_TYPE_ID) return false
     if (type.id === SETUP_ASSISTANT_AGENT_TYPE_ID) return false
     // The former Agent Center Assistant is now part of the built-in setup
     // assistant. Historical conversations keep their snapshots; the type is
@@ -138,7 +138,7 @@ const normalizeTypes = (props: { types: AgentType[] }): AgentType[] => {
     return true
   })
   return [
-    builtInFeatureManagerAgentType(),
+    builtInAgentCenterAgentType(),
     builtInSetupAssistantAgentType(),
     builtInTaskAgentType(),
     ...custom,
@@ -171,7 +171,7 @@ export async function readAgentTypes(props: {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       return {
         types: [
-          builtInFeatureManagerAgentType(),
+          builtInAgentCenterAgentType(),
           builtInSetupAssistantAgentType(),
           builtInTaskAgentType(),
         ],
@@ -184,15 +184,15 @@ export async function readAgentTypes(props: {
   try {
     parsed = JSON.parse(raw)
   } catch {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.internal,
-      message: `Agent types at ${file} are not valid JSON. Fix or remove .feature-manager/agent-types.json before retrying.`,
+      message: `Agent types at ${file} are not valid JSON. Fix or remove .agent-center/agent-types.json before retrying.`,
       details: { file },
     })
   }
   const result = agentTypesFileSchema.safeParse(parsed)
   if (!result.success) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.internal,
       message: `Agent types at ${file} are invalid: ${result.error.issues
         .slice(0, 8)
@@ -221,7 +221,7 @@ export async function getAgentType(props: {
   const { types } = await readAgentTypes({ root: props.root })
   const type = types.find((candidate) => candidate.id === props.id)
   if (!type) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.selectionNotFound,
       message: `Agent type ${props.id} no longer exists.`,
     })
@@ -235,7 +235,7 @@ const slugify = (props: { value: string }): string => {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 48)
-  if (!slug || slug === FEATURE_MANAGER_AGENT_TYPE_ID) return 'agent-type'
+  if (!slug || slug === AGENT_CENTER_AGENT_TYPE_ID) return 'agent-type'
   return slug
 }
 
@@ -260,7 +260,7 @@ export async function createAgentType(props: {
     fallbackMessage: 'The agent type is invalid.',
   })
   if (isLegacyAgentCenterAssistantName(input.name)) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message:
         'Agent Center assistance is part of the built-in Agent Center Assistant. Start that type instead.',
@@ -299,15 +299,15 @@ export async function updateAgentType(props: {
   const { types } = await readAgentTypes({ root: props.root })
   const existing = types.find((candidate) => candidate.id === props.id)
   if (!existing) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.selectionNotFound,
       message: `Agent type ${props.id} no longer exists.`,
     })
   }
   if (existing.builtIn) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
-      message: 'The built-in Feature Manager type cannot be edited.',
+      message: 'The built-in Agent Center type cannot be edited.',
     })
   }
   const type = agentTypeSchema.parse({
@@ -334,15 +334,15 @@ export async function setAgentTypeArchived(props: {
   const { types } = await readAgentTypes({ root: props.root })
   const existing = types.find((candidate) => candidate.id === props.id)
   if (!existing) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.selectionNotFound,
       message: `Agent type ${props.id} no longer exists.`,
     })
   }
   if (existing.builtIn) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
-      message: 'The built-in Feature Manager type cannot be archived.',
+      message: 'The built-in Agent Center type cannot be archived.',
     })
   }
   const type = agentTypeSchema.parse({
@@ -362,20 +362,20 @@ export async function deleteAgentType(props: {
   const { types } = await readAgentTypes({ root: props.root })
   const existing = types.find((candidate) => candidate.id === props.id)
   if (!existing) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.selectionNotFound,
       message: `Agent type ${props.id} no longer exists.`,
     })
   }
   if (existing.builtIn) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
-      message: 'The built-in Feature Manager type cannot be deleted.',
+      message: 'The built-in Agent Center type cannot be deleted.',
     })
   }
   const referenced = await referencedAgentTypeIds({ root: props.root })
   if (referenced.has(props.id)) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.conflict,
       message:
         'This agent type is used by existing conversations. Archive it instead of deleting it.',

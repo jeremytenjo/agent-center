@@ -164,7 +164,7 @@ export const readCodexData = async (props: {
   }, 20_000)
   try {
     await call('initialize', {
-      clientInfo: { name: 'feature_manager', title: 'Feature Manager', version: '1.0.0' },
+      clientInfo: { name: 'feature_manager', title: 'Agent Center', version: '1.0.0' },
       capabilities: {},
     })
     child.stdin.write(`${JSON.stringify({ method: 'initialized', params: {} })}\n`)

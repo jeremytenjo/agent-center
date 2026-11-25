@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { FeatureManagerError } from '../src/core/errors/FeatureManagerError'
+import { AgentCenterError } from '../src/core/errors/AgentCenterError'
 import { promoteEvaluationRun } from '../src/core/evaluation/promoteEvaluationRun/promoteEvaluationRun'
 import { recordEvaluation } from '../src/core/evaluation/recordEvaluation/recordEvaluation'
 import { readFeatureState } from '../src/core/repositories/stateRepository/stateRepository'
@@ -72,7 +72,7 @@ test('promotes a failing evaluation run into a durable regression case', async (
           command: 'npm run test:feature -- sample-feature',
         }),
       (error: unknown) =>
-        error instanceof FeatureManagerError && error.code === 'E_CONFLICT',
+        error instanceof AgentCenterError && error.code === 'E_CONFLICT',
     )
   } finally {
     await fixture.cleanup()
@@ -100,7 +100,7 @@ test('refuses to promote passing runs', async () => {
           command: 'npm run test:feature -- sample-feature',
         }),
       (error: unknown) =>
-        error instanceof FeatureManagerError && error.code === 'E_INVALID_ARGUMENTS',
+        error instanceof AgentCenterError && error.code === 'E_INVALID_ARGUMENTS',
     )
   } finally {
     await fixture.cleanup()

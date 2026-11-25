@@ -5,7 +5,7 @@ import { join } from 'node:path'
 /** The Codex CLI used by status, login, and agent runs. */
 export function resolveCodexCommand(props: { override?: string | null } = {}): string {
   if (props.override) return props.override
-  if (process.env.FM_CODEX_COMMAND) return process.env.FM_CODEX_COMMAND
+  if (process.env.AC_CODEX_COMMAND) return process.env.AC_CODEX_COMMAND
   if (process.platform === 'darwin') {
     for (const codexHome of new Set([
       process.env.CODEX_HOME,

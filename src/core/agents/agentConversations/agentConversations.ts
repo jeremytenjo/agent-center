@@ -13,7 +13,7 @@ import {
   type AgentConversationUpdateInput,
   type AgentType,
 } from '../../../schemas/agentType.schema'
-import { FeatureManagerError, ERROR_CODES } from '../../errors/FeatureManagerError'
+import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { resolveAgentTypeModelDefault } from '../agentModelSettings/agentModelSettings'
 import { readAgentTypes } from '../agentTypes/agentTypes'
 import { readProjectConfig } from '../../repositories/projectConfig/projectConfig'
@@ -23,7 +23,7 @@ import type { z } from 'zod'
 const messageLimit = 200
 
 const conversationsDirectory = (props: { root: string }): string =>
-  join(props.root, '.feature-manager', 'conversations')
+  join(props.root, '.agent-center', 'conversations')
 
 const conversationFile = (props: { root: string; id: string }): string =>
   join(conversationsDirectory(props), `${props.id}.json`)
@@ -92,7 +92,7 @@ const parseOrThrow = <T>(props: {
     const message =
       result.error.issues.map((issue) => issue.message).join('; ') ||
       props.fallbackMessage
-    throw new FeatureManagerError({ code: ERROR_CODES.invalidArguments, message })
+    throw new AgentCenterError({ code: ERROR_CODES.invalidArguments, message })
   }
   return result.data
 }
@@ -100,7 +100,7 @@ const parseOrThrow = <T>(props: {
 const assertConversationId = (props: { id: string }): void => {
   const result = agentConversationSchema.shape.id.safeParse(props.id)
   if (!result.success) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message: 'The conversation id is invalid.',
     })
@@ -133,7 +133,7 @@ async function readConversation(props: {
     raw = await readFile(file, 'utf8')
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      throw new FeatureManagerError({
+      throw new AgentCenterError({
         code: ERROR_CODES.selectionNotFound,
         message: 'This conversation no longer exists.',
       })
@@ -152,7 +152,7 @@ function parseConversation(props: {
   try {
     parsed = JSON.parse(props.raw)
   } catch {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.internal,
       message: `The conversation at ${props.file} is not valid JSON. Fix or remove that file; other conversations were not changed.`,
       details: { file: props.file },
@@ -160,7 +160,7 @@ function parseConversation(props: {
   }
   const result = agentConversationSchema.safeParse(parsed)
   if (!result.success) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.internal,
       message: `The conversation at ${props.file} is invalid: ${result.error.issues
         .slice(0, 8)
@@ -170,7 +170,7 @@ function parseConversation(props: {
     })
   }
   if (props.expectedId && result.data.id !== props.expectedId) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.internal,
       message: `The conversation at ${props.file} belongs to "${result.data.id}", not "${props.expectedId}".`,
       details: {
@@ -241,23 +241,23 @@ export async function createAgentConversation(props: {
   const { types } = await readAgentTypes({ root: props.root })
   const type = types.find((candidate) => candidate.id === input.typeId)
   if (!type) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.selectionNotFound,
       message: `Agent type ${input.typeId} no longer exists.`,
     })
   }
   if (type.archivedAt) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message:
         'This agent type is archived. Choose an active type for a new conversation.',
     })
   }
   if (type.requiresFeature) {
-    throw new FeatureManagerError({
+    throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
       message:
-        'The Feature Manager type only starts conversations from a feature. Choose a custom type to start a general conversation.',
+        'The Agent Center type only starts conversations from a feature. Choose a custom type to start a general conversation.',
     })
   }
   const now = new Date().toISOString()
@@ -421,7 +421,7 @@ export async function deleteAgentConversation(props: {
     throw new Error('This conversation is still responding. Stop it before deleting.')
   }
   await rm(conversationFile({ root: props.root, id: props.id }), { force: true })
-  await rm(join(props.root, '.feature-manager', 'conversation-attachments', props.id), {
+  await rm(join(props.root, '.agent-center', 'conversation-attachments', props.id), {
     recursive: true,
     force: true,
   }).catch(() => undefined)
