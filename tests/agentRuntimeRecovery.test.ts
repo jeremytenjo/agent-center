@@ -669,3 +669,73 @@ test('reports an actionable error when an older supervisor lacks conversation op
     await fixture.cleanup()
   }
 })
+
+async function fakeOutdatedSupervisor(props: {
+  root: string
+  busy: boolean
+}): Promise<{ methods: string[]; close: () => Promise<void>; directory: string }> {
+  const hash = createHash('sha256').update(props.root).digest('hex').slice(0, 24)
+  const directory = join(tmpdir(), `ac-runtime-${process.getuid?.() ?? 'user'}-${hash}`)
+  await mkdir(directory, { mode: 0o700 })
+  const methods: string[] = []
+  const server = createServer((socket) => {
+    socket.once('data', (data) => {
+      const message = JSON.parse(data.toString()) as { method: string }
+      methods.push(message.method)
+      if (message.method === 'ping') socket.end(`${JSON.stringify({ value: props.root })}\n`)
+      else if (message.method === 'stamp')
+        socket.end(`${JSON.stringify({ value: 'built-from-older-code' })}\n`)
+      else if (message.method === 'restart' && !props.busy)
+        socket.end(`${JSON.stringify({ value: { restarted: true } })}\n`, () =>
+          server.close(),
+        )
+      else
+        socket.end(
+          `${JSON.stringify({ error: { message: props.busy ? 'An agent is still running.' : 'Unknown agent runtime operation.' } })}\n`,
+        )
+    })
+  })
+  await new Promise<void>((resolve) => server.listen(join(directory, 'socket'), resolve))
+  return {
+    methods,
+    directory,
+    close: () =>
+      new Promise<void>((resolve) => (server.listening ? server.close(() => resolve()) : resolve())),
+  }
+}
+
+test('an idle supervisor started from older code or settings is replaced', async () => {
+  const fixture = await createTempRepository()
+  const fake = await fakeOutdatedSupervisor({ root: fixture.root, busy: false })
+  try {
+    const result = await createConversationRuntimeSupervisor({ root: fixture.root })
+      .inspect({ conversationId: 'missing' })
+      .catch((error: Error) => error)
+    assert.deepEqual(fake.methods.slice(0, 3), ['ping', 'stamp', 'restart'])
+    // The request reached a freshly started supervisor, not the outdated one.
+    assert.ok(!fake.methods.includes('conversationInspect'))
+    assert.doesNotMatch(String(result), /out of date/)
+  } finally {
+    await stopSupervisor({ root: fixture.root })
+    await fake.close()
+    await rm(fake.directory, { recursive: true, force: true })
+    await fixture.cleanup()
+  }
+})
+
+test('a busy outdated supervisor keeps running its agents', async () => {
+  const fixture = await createTempRepository()
+  const fake = await fakeOutdatedSupervisor({ root: fixture.root, busy: true })
+  try {
+    await assert.rejects(
+      createConversationRuntimeSupervisor({ root: fixture.root }).inspect({
+        conversationId: 'test',
+      }),
+    )
+    assert.deepEqual(fake.methods, ['ping', 'stamp', 'restart', 'conversationInspect'])
+  } finally {
+    await fake.close()
+    await rm(fake.directory, { recursive: true, force: true })
+    await fixture.cleanup()
+  }
+})

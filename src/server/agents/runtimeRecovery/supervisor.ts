@@ -5,6 +5,7 @@ import {
   lstat,
   mkdir,
   readFile,
+  readdir,
   realpath,
   rename,
   rm,
@@ -72,13 +73,46 @@ type Journal = {
   events: { type: string; at: string }[]
 }
 type Request = {
-  method: Method | 'ping' | 'restart'
+  method: Method | 'ping' | 'restart' | 'stamp'
   args?: Record<string, unknown>
 }
 const delay = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms))
 const digest = (value: string): string =>
   createHash('sha256').update(value).digest('hex').slice(0, 24)
+/**
+ * Identifies the code and settings environment a supervisor runs with. A
+ * supervisor outlives app restarts, so the server compares its own stamp with
+ * the running one and recycles an idle supervisor that was started from older
+ * code or without the current settings roots.
+ */
+const sourceRoot = join(dirname(fileURLToPath(import.meta.url)), '../../..')
+async function runtimeStamp(props: {
+  command?: string
+  dshCommand?: string
+}): Promise<string> {
+  const entries = await readdir(sourceRoot, { recursive: true, withFileTypes: true })
+  const files = await Promise.all(
+    entries
+      .filter((entry) => entry.isFile())
+      .map(async (entry) => {
+        const path = join(entry.parentPath, entry.name)
+        const info = await lstat(path).catch(() => null)
+        return info ? `${relative(sourceRoot, path)}:${info.mtimeMs}:${info.size}` : ''
+      }),
+  )
+  const env = Object.entries(process.env)
+    .filter(([key]) => key.startsWith('AGENT_CENTER_') || key.startsWith('AC_'))
+    .sort(([a], [b]) => a.localeCompare(b))
+  return digest(
+    JSON.stringify({
+      code: files.sort(),
+      env,
+      command: props.command ?? '',
+      dshCommand: props.dshCommand ?? '',
+    }),
+  )
+}
 const directoryFor = (root: string): string =>
   join(tmpdir(), `ac-runtime-${process.getuid?.() ?? 'user'}-${digest(root)}`)
 const socketFor = (root: string): string => join(directoryFor(root), 'socket')
@@ -210,7 +244,7 @@ const transition = (journal: Journal, status: Journal['status']): Journal => {
 
 function request(props: {
   root: string
-  method: Method | 'ping' | 'restart'
+  method: Method | 'ping' | 'restart' | 'stamp'
   args?: unknown
   timeout?: number
 }): Promise<any> {
@@ -305,13 +339,44 @@ async function waitUntilReady(props: {
   await delay(100)
   return waitUntilReady({ root: props.root, attempts: props.attempts - 1 })
 }
+const stampCheckedAt = new Map<string, number>()
+/**
+ * Shuts down a running supervisor whose stamp differs from this server's, so
+ * the caller starts a current one. A busy supervisor refuses the restart and
+ * keeps running; it is checked again on a later request.
+ */
+async function recycleIfOutdated(props: {
+  root: string
+  command?: string
+  dshCommand?: string
+}): Promise<boolean> {
+  const checkedAt = stampCheckedAt.get(props.root) ?? 0
+  if (Date.now() - checkedAt < 10_000) return false
+  stampCheckedAt.set(props.root, Date.now())
+  const expected = await runtimeStamp(props).catch(() => null)
+  if (!expected) return false
+  const running = await request({ root: props.root, method: 'stamp', timeout: 2000 }).catch(
+    () => null,
+  )
+  if (running === expected) return false
+  try {
+    await request({ root: props.root, method: 'restart', timeout: 15_000 })
+  } catch {
+    return false
+  }
+  for (let attempt = 0; attempt < 100; attempt++) {
+    if (!(await ping({ root: props.root }))) return true
+    await delay(50)
+  }
+  return false
+}
 async function ensure(props: {
   root: string
   command?: string
   dshCommand?: string
   allowRepair?: boolean
 }): Promise<void> {
-  if (await ping({ root: props.root })) return
+  if ((await ping({ root: props.root })) && !(await recycleIfOutdated(props))) return
   const directory = directoryFor(props.root)
   await privateDirectory({ path: directory })
   const lock = join(directory, 'starting')
@@ -498,6 +563,8 @@ async function runSupervisor(props: {
   command?: string
   dshCommand?: string
 }): Promise<void> {
+  // Taken at startup: it describes the code and environment this process runs.
+  const stamp = runtimeStamp(props).catch(() => '')
   const runner = createAgentRunner(props)
   const conversations = createConversationRunner(props)
   const genericActive = new Map<string, { journal: Journal; baseline: number }>()
@@ -656,6 +723,10 @@ async function runSupervisor(props: {
           const message = JSON.parse(line) as Request
           if (message.method === 'ping') {
             socket.end(`${JSON.stringify({ value: props.root })}\n`)
+            return
+          }
+          if (message.method === 'stamp') {
+            socket.end(`${JSON.stringify({ value: await stamp })}\n`)
             return
           }
           if (message.method === 'restart') {

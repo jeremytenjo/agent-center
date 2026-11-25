@@ -117,6 +117,9 @@ export function DesktopTitleBar() {
   const [workspaceError, setWorkspaceError] = useState('')
   const togglePinRef = useRef<() => Promise<void>>(async () => undefined)
   const { route } = useHashRoute()
+  // The projects screen and Agent Center settings belong to no project, so the
+  // bar shows no project crumb or project actions there.
+  const outsideProject = route.name === 'projects' || route.name === 'app-settings'
   const activeWorkspaceId = useActiveWorkspaceId()
   const agentsRail = useAgentRailOpen()
   const toggleAgentsRef = useRef(agentsRail.toggle)
@@ -156,7 +159,7 @@ export function DesktopTitleBar() {
   const items: BreadcrumbItem[] = [
     { label: 'Agent Center', href: withAgentCenterParams('#/projects') },
   ]
-  if (route.name !== 'projects' && data?.name) {
+  if (!outsideProject && data?.name) {
     items.push({
       label: data.name,
       content: (
@@ -257,6 +260,7 @@ export function DesktopTitleBar() {
     })
   if (route.name === 'feature-history') items.push({ label: 'History' })
   if (route.name === 'agent-types') items.push({ label: 'Agent types' })
+  if (route.name === 'app-settings') items.push({ label: 'Settings' })
 
   useEffect(() => {
     void window.agentCenterDesktop
@@ -293,7 +297,7 @@ export function DesktopTitleBar() {
         </span>
       ) : null}
       <div className='ml-auto flex min-w-0 items-center gap-2'>
-        {route.name === 'projects' ? null : <ProviderUsageStatus />}
+        {outsideProject ? null : <ProviderUsageStatus />}
         {pinned ? (
           <Button
             type='button'
@@ -309,7 +313,7 @@ export function DesktopTitleBar() {
             <PinStateIcon className='size-4' pinned />
           </Button>
         ) : null}
-        {route.name === 'projects' ? null : (
+        {outsideProject ? null : (
           <Button
             type='button'
             variant='titlebar'
@@ -332,9 +336,9 @@ export function DesktopTitleBar() {
           onClick={() =>
             window.agentCenterDesktop?.showTitleBarMenu?.({
               pinned,
-              // The agents sidebar toggle lives in this menu; the projects
-              // page has no sidebar.
-              ...(route.name === 'projects' ? {} : { agentsOpen: agentsRail.open }),
+              // The agents sidebar toggle lives in this menu; pages outside a
+              // project have no sidebar.
+              ...(outsideProject ? {} : { agentsOpen: agentsRail.open }),
             })
           }
         >
