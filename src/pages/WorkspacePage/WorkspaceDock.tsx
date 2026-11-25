@@ -645,7 +645,7 @@ function FileTab(props: IDockviewPanelHeaderProps<FileParams>) {
     return () => subscription.dispose()
   }, [props.api, props.params.dirty, props.params.pinned])
   return (
-    <div className='flex h-full items-center gap-1 px-2'>
+    <div className='flex h-full items-center gap-1 pr-0.5 pl-2'>
       {pinned ? (
         <PinStateIcon
           pinned
