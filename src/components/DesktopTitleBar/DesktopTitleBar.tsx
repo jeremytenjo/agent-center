@@ -277,7 +277,9 @@ export function DesktopTitleBar() {
   togglePinRef.current = toggle
 
   return (
-    <div className='flex h-8 shrink-0 items-center gap-2 border-b border-border bg-muted pl-20 pr-2 [app-region:drag]'>
+    // macOS places the traffic lights 14px from the window edge and they span
+    // about 58px, so 86px gives the breadcrumbs the same 14px gap after green.
+    <div className='flex h-8 shrink-0 items-center gap-2 border-b border-border bg-muted pl-[5.375rem] pr-2 [app-region:drag]'>
       <Breadcrumbs
         items={items}
         className='min-w-0 overflow-hidden [app-region:no-drag]'
