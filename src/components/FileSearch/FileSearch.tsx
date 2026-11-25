@@ -5,12 +5,45 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dia
 import { Input } from '../ui/input'
 import { Button } from '../ui/button'
 import { cn } from '../../lib/utils'
-import { apiGet } from '../../utils/api'
+import { apiGet, apiUrl } from '../../utils/api'
+import { getProjectMedia } from '../../lib/projectMedia/projectMedia'
 import {
   scopedProjectPath,
   useActiveWorkspaceId,
 } from '../../lib/workspaceScope/workspaceScope'
 import { rankFileSearch } from './rankFileSearch'
+
+/** A thumbnail for image files, the file icon for everything else. */
+function FileResultIcon(props: { path: string; workspaceId: string }) {
+  const [failed, setFailed] = useState(false)
+  const image = getProjectMedia({ path: props.path }).media?.kind === 'image'
+  // Same 32px slot as a thumbnail, so every file name starts at one edge.
+  if (!image || failed)
+    return (
+      <span
+        aria-hidden='true'
+        className='flex size-8 shrink-0 items-center justify-center'
+      >
+        <FileIcon />
+      </span>
+    )
+  return (
+    <img
+      src={apiUrl(
+        scopedProjectPath(
+          `/api/project/media?path=${encodeURIComponent(props.path)}`,
+          props.workspaceId,
+        ),
+      )}
+      alt=''
+      aria-hidden='true'
+      loading='lazy'
+      decoding='async'
+      onError={() => setFailed(true)}
+      className='size-8 shrink-0 rounded-md bg-muted/60 object-contain'
+    />
+  )
+}
 
 export function FileSearch(props: {
   open: boolean
@@ -131,7 +164,10 @@ export function FileSearch(props: {
                   onMouseEnter={() => setSelected(index)}
                   onClick={() => select(path)}
                 >
-                  <FileIcon className='mt-0.5' />
+                  <FileResultIcon
+                    path={path}
+                    workspaceId={props.workspaceId ?? workspaceId}
+                  />
                   <span className='flex min-w-0 flex-1 flex-col items-start gap-0.5'>
                     <span className='w-full break-all text-left leading-tight'>
                       {name}
