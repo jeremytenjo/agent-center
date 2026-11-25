@@ -83,6 +83,29 @@ function clearLegacySetupDraft(props: { conversationId: string }): void {
     clearAgentDraft('conversation', props.conversationId)
 }
 
+/**
+ * The model the setup chat starts with: the Agent Center Assistant's type
+ * default when its model is ready, else the first ready provider's default.
+ */
+export function setupModelChoice(settings: AgentModelSettingsView): {
+  modelId: string
+  effort: string
+} {
+  const typeDefault = settings.typeDefaults?.[SETUP_ASSISTANT_AGENT_TYPE_ID]
+  if (
+    typeDefault &&
+    settings.models.some(
+      (model) => model.id === typeDefault.modelId && model.enabled && model.ready,
+    )
+  )
+    return { modelId: typeDefault.modelId, effort: typeDefault.effort }
+  const provider = readSetupProvider(settings)
+  return {
+    modelId: provider.model?.id ?? settings.defaultModelId,
+    effort: provider.model?.defaultEffort ?? settings.defaultEffort,
+  }
+}
+
 /** Finds the existing setup conversation or starts a new Task agent for it. */
 export async function startProjectSetupChat(props: {
   issues: ProjectSetupIssue[]
@@ -97,9 +120,7 @@ export async function startProjectSetupChat(props: {
       'Add an AI provider in project settings before starting the setup agent.',
     )
   }
-  const provider = readSetupProvider(settings)
-  const modelId = provider.model?.id ?? settings.defaultModelId
-  const effort = provider.model?.defaultEffort ?? settings.defaultEffort
+  const { modelId, effort } = setupModelChoice(settings)
   const baseMessages = projectSetupMessages({ issues: props.issues }).messages.filter(
     (text) => !(props.needsProvider && text === setupCompleteMessage),
   )

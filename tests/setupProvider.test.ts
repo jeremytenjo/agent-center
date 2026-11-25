@@ -5,6 +5,7 @@ import {
   projectSetupMessages,
   providerSetupMessage,
   readSetupProvider,
+  setupModelChoice,
 } from '../src/lib/projectSetup/projectSetup'
 import type {
   AgentModelSettingsView,
@@ -147,5 +148,32 @@ test('the provider reminder points to project settings', () => {
   assert.deepEqual(
     providerSetupMessage.ctas?.map((cta) => cta.label),
     ['Open General settings'],
+  )
+})
+
+test('the setup chat starts with the Agent Center Assistant type default', () => {
+  const haiku: AgentModelSummary = {
+    ...model,
+    id: 'claude-haiku-5-5',
+    defaultEffort: 'high',
+  }
+  const opus: AgentModelSummary = { ...model, id: 'claude-opus-5-5', defaultEffort: 'high' }
+  const withTypeDefault: AgentModelSettingsView = {
+    ...settings,
+    defaultModelId: opus.id,
+    models: [opus, haiku],
+    typeDefaults: { 'setup-assistant': { modelId: haiku.id, effort: 'medium' } },
+  }
+  assert.deepEqual(setupModelChoice(withTypeDefault), {
+    modelId: 'claude-haiku-5-5',
+    effort: 'medium',
+  })
+  // A type default whose model cannot run falls back to a ready provider.
+  assert.deepEqual(
+    setupModelChoice({
+      ...withTypeDefault,
+      models: [opus, { ...haiku, ready: false }],
+    }),
+    { modelId: 'claude-opus-5-5', effort: 'high' },
   )
 })
