@@ -22,6 +22,7 @@ import {
   encodeAttachments,
 } from '../../lib/chatAttachments/chatAttachments'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import useSWR from 'swr'
 import type {
   KeyboardEvent as ReactKeyboardEvent,
@@ -754,10 +755,15 @@ export function AgentSidebar(props: {
   const [savingConversationName, setSavingConversationName] = useState(false)
   const [conversationNameError, setConversationNameError] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
-  const [settleConversationOpen, setSettleConversationOpen] = useState(false)
+  const [settleToast, setSettleToast] = useState<{
+    conversationId: string
+    title: string
+  } | null>(null)
   useEffect(() => {
-    setSettleConversationOpen(false)
-  }, [selectedConversationId])
+    if (!settleToast) return
+    const timer = window.setTimeout(() => setSettleToast(null), 8000)
+    return () => window.clearTimeout(timer)
+  }, [settleToast])
   const [searchingMessages, setSearchingMessages] = useState(false)
   const lastAgentActivity = useRef<Map<string, string | undefined>>(new Map())
   const notificationsReady = useRef(false)
@@ -1218,7 +1224,7 @@ export function AgentSidebar(props: {
   const conversationInbox = async (
     conversationId: string,
     action: 'read' | 'unread' | 'pin' | 'unpin' | 'archive' | 'unarchive',
-  ): Promise<void> => {
+  ): Promise<{ ok: boolean }> => {
     setActionError(null)
     try {
       await apiPost({
@@ -1226,8 +1232,10 @@ export function AgentSidebar(props: {
         body: { action },
       })
       await load()
+      return { ok: true }
     } catch (failure) {
       setActionError(failure instanceof Error ? failure.message : String(failure))
+      return { ok: false }
     }
   }
   const renameConversation = async (
@@ -1407,9 +1415,30 @@ export function AgentSidebar(props: {
   }
   const settleSelectedConversation = async (): Promise<void> => {
     if (!selectedConversationId) return
+    const conversationId = selectedConversationId
     const settled = Boolean(selectedConversation?.archivedAt)
-    await conversationInbox(selectedConversationId, settled ? 'unarchive' : 'archive')
-    if (!settled) closeConversation()
+    const { ok } = await conversationInbox(
+      conversationId,
+      settled ? 'unarchive' : 'archive',
+    )
+    if (!ok) return
+    if (settled) {
+      setSettleToast((toast) => (toast?.conversationId === conversationId ? null : toast))
+      return
+    }
+    setSettleToast({
+      conversationId,
+      title: selectedConversation?.title ?? 'Untitled conversation',
+    })
+    closeConversation()
+  }
+  const undoSettleConversation = async (): Promise<void> => {
+    if (!settleToast) return
+    const conversationId = settleToast.conversationId
+    setSettleToast(null)
+    const { ok } = await conversationInbox(conversationId, 'unarchive')
+    if (ok && !selectedConversationId && !selectedFeature && !selectedAgentId)
+      openConversation(conversationId)
   }
   const openNotification = useCallback(
     (notification: NotificationItem): void => {
@@ -1881,13 +1910,7 @@ export function AgentSidebar(props: {
                         ? 'Un-settle conversation'
                         : 'Settle conversation'
                     }
-                    onClick={() => {
-                      if (selectedConversation?.archivedAt) {
-                        void settleSelectedConversation()
-                        return
-                      }
-                      setSettleConversationOpen((open) => !open)
-                    }}
+                    onClick={() => void settleSelectedConversation()}
                   >
                     <CheckIcon />
                   </Button>
@@ -1965,42 +1988,6 @@ export function AgentSidebar(props: {
           ) : null}
         </div>
       </div>
-      {settleConversationOpen &&
-      selectedConversation &&
-      !selectedFeature &&
-      !selectedAgentId ? (
-        <div
-          role='group'
-          aria-label='Confirm settle conversation'
-          className='flex shrink-0 flex-col gap-2 rounded-xl border border-border/70 bg-card/40 p-3'
-        >
-          <p className='text-xs text-pretty text-muted-foreground'>
-            Move “{selectedConversation.title ?? 'Untitled conversation'}” to Settled and
-            close it? You can un-settle it from the Settled list.
-          </p>
-          <div className='flex items-center justify-end gap-2'>
-            <Button
-              type='button'
-              size='sm'
-              variant='ghost'
-              onClick={() => setSettleConversationOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type='button'
-              size='sm'
-              autoFocus
-              onClick={() => {
-                setSettleConversationOpen(false)
-                void settleSelectedConversation()
-              }}
-            >
-              Settle
-            </Button>
-          </div>
-        </div>
-      ) : null}
       {selectedConversationId && !selectedFeature && !selectedAgentId ? (
         <AgentConversationPane
           key={selectedConversationId}
@@ -2482,7 +2469,38 @@ export function AgentSidebar(props: {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {settleToast ? (
+        <SettleToast
+          title={settleToast.title}
+          onUndo={() => void undoSettleConversation()}
+        />
+      ) : null}
     </aside>
+  )
+}
+
+function SettleToast(props: { title: string; onUndo: () => void }) {
+  if (typeof document === 'undefined') return null
+  return createPortal(
+    <div className='pointer-events-none fixed inset-x-0 top-4 z-[60] flex justify-center px-4'>
+      <div
+        role='status'
+        aria-live='polite'
+        className='pointer-events-auto flex max-w-[min(440px,calc(100vw-32px))] items-center gap-3 rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg'
+      >
+        <span className='min-w-0 truncate'>“{props.title}” settled</span>
+        <Button
+          type='button'
+          size='xs'
+          variant='ghost'
+          className='shrink-0'
+          onClick={props.onUndo}
+        >
+          Undo
+        </Button>
+      </div>
+    </div>,
+    document.body,
   )
 }
 
