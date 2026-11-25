@@ -92,10 +92,23 @@ export function effectiveUsageWindows(props: {
 }
 
 /**
- * One window in the compact title bar form: every window is listed so the title
- * bar and the provider settings card always report the same numbers. The reset
- * countdown appears only for a window that has no use left; a window blocked by
- * the weekly limit is followed by the weekly window that owns the reset.
+ * Windows worth showing. Once the weekly limit is used up it is the whole story,
+ * so the shorter windows it blocks are hidden instead of repeating a redundant
+ * 0% left next to the weekly reset.
+ */
+export function visibleUsageWindows(props: {
+  windows: EffectiveUsageWindow[]
+  weeklyExhausted: EffectiveUsageWindow | null
+}): { windows: EffectiveUsageWindow[] } {
+  return { windows: props.weeklyExhausted ? [props.weeklyExhausted] : props.windows }
+}
+
+/**
+ * One window in the compact title bar form: every visible window is listed so
+ * the title bar and the provider settings card always report the same numbers.
+ * The reset countdown appears only for a window that has no use left; a window
+ * blocked by the weekly limit is followed by the weekly window that owns the
+ * reset.
  */
 export function formatUsageWindowSummary(props: {
   window: EffectiveUsageWindow

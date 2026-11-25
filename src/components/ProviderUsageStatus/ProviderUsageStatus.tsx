@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 import { SettingsIcon } from 'lucide-react'
 
@@ -9,6 +8,7 @@ import type {
 } from '../../schemas/agentModel.schema'
 import { apiGet } from '../../utils/api'
 import { agentCenterSettingsLink } from '../../lib/agentFeatureUrl'
+import { useNow } from '../../hooks/useNow/useNow'
 import { ProviderLogo } from '../ProviderLogo/ProviderLogo'
 import {
   formatProviderUsage,
@@ -17,11 +17,7 @@ import {
 } from './utils/providerUsageDisplay'
 
 function ProviderStatus(props: { model: AgentModelSummary }) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000)
-    return () => clearInterval(timer)
-  }, [])
+  const { now } = useNow()
   const supported =
     (props.model.provider === 'deepseek' && props.model.auth.type === 'api-key') ||
     (props.model.provider === 'openai' &&

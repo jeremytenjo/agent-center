@@ -65,6 +65,7 @@ import type {
   AgentModelSummary,
 } from '../../schemas/agentModel.schema'
 import type { AgentType } from '../../schemas/agentType.schema'
+import { useNow } from '../../hooks/useNow/useNow'
 import { groupAgentModels } from '../../lib/agentModels'
 import { capitalizeName } from '../../lib/formatName'
 import { apiDelete, apiGet, apiPost } from '../../utils/api'
@@ -170,6 +171,7 @@ function ModelStatus(props: { model: AgentModelSummary }) {
 }
 
 function ProviderUsageDisplay(props: { model: AgentModelSummary }) {
+  const { now } = useNow()
   const supported =
     (props.model.provider === 'deepseek' && props.model.auth.type === 'api-key') ||
     (props.model.provider === 'openai' &&
@@ -254,7 +256,7 @@ function ProviderUsageDisplay(props: { model: AgentModelSummary }) {
                       className='text-xs text-muted-foreground'
                       title={new Date(window.resetsAt * 1000).toLocaleString()}
                     >
-                      {`Resets in ${formatResetCountdown({ resetsAt: window.resetsAt, now: Date.now() })}`}
+                      {`Resets in ${formatResetCountdown({ resetsAt: window.resetsAt, now })}`}
                       {window.blockedByWeekly ? ' · weekly limit reached' : ''}
                     </span>
                   ) : null}
@@ -1561,6 +1563,8 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
       ) : null}
       {view === 'ai-providers' ? (
         <Accordion
+          // A new provider set remounts the list so an added provider starts open.
+          key={groups.map((group) => group.label).join('|')}
           type='multiple'
           defaultValue={groups.map((group) => group.label)}
           className='flex flex-col gap-4'
