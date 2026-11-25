@@ -155,14 +155,18 @@ function readFavicon(props: {
 
 function readProjects(props: Files) {
   let projects: Project[] = []
+  let saved = false
   try {
     const value = JSON.parse(fs.readFileSync(props.file, 'utf8'))
-    if (Array.isArray(value.projects))
+    if (Array.isArray(value.projects)) {
+      saved = true
       projects = value.projects.filter(
         (item: Project) => typeof item.path === 'string' && typeof item.name === 'string',
       )
+    }
   } catch {}
-  if (!projects.length && props.legacyFile) {
+  // The legacy single-project file only seeds a missing list, so removing the last project sticks.
+  if (!saved && props.legacyFile) {
     try {
       const legacy = JSON.parse(fs.readFileSync(props.legacyFile, 'utf8'))
       if (typeof legacy.directory === 'string')
@@ -326,6 +330,33 @@ function setProjectPinned(props: Files & { directory: string; pinned: boolean })
   )
   return { pinned: props.pinned }
 }
+function removeProject(props: Files & { directory: string }) {
+  const projects = readProjects({
+    file: props.file,
+    legacyFile: props.legacyFile,
+  }).projects
+  if (!projects.some((item) => item.path === props.directory))
+    throw new Error('The project is not registered.')
+  fs.writeFileSync(
+    props.file,
+    JSON.stringify(
+      {
+        projects: projects
+          .filter((item) => item.path !== props.directory)
+          .map((item) => ({
+            name: item.name,
+            path: item.path,
+            ...(item.logoPath ? { logoPath: item.logoPath } : {}),
+            ...(item.logoPattern ? { logoPattern: item.logoPattern } : {}),
+            ...(item.pinned ? { pinned: true } : {}),
+          })),
+      },
+      null,
+      2,
+    ),
+  )
+  return { removed: props.directory }
+}
 function createProject(props: ProjectInput) {
   const directory = path.resolve(props.directory)
   if (fs.existsSync(directory))
@@ -370,4 +401,5 @@ export {
   setProjectLogoPattern,
   setProjectLogoPath,
   setProjectPinned,
+  removeProject,
 }

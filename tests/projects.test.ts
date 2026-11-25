@@ -14,6 +14,7 @@ import {
   createProject,
   readProjects,
   registerProject,
+  removeProject,
   setProjectLogoPattern,
   setProjectLogoPath,
   setProjectPinned,
@@ -258,6 +259,37 @@ test('project logo patterns support globs and regular expressions without leavin
         }),
       /valid regular expression/,
     )
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('removes a project from the list without touching its folder or reviving the legacy project', () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'agent-center-remove-project-')))
+  const file = join(root, 'projects.json')
+  const legacyFile = join(root, 'legacy.json')
+  const first = join(root, 'first')
+  const second = join(root, 'second')
+  try {
+    mkdirSync(join(first, '.git'), { recursive: true })
+    mkdirSync(join(second, '.git'), { recursive: true })
+    writeFileSync(legacyFile, JSON.stringify({ directory: first }))
+    registerProject({ file, legacyFile, directory: first })
+    registerProject({ file, legacyFile, directory: second })
+    setProjectPinned({ file, legacyFile, directory: second, pinned: true })
+    assert.deepEqual(removeProject({ file, legacyFile, directory: first }), {
+      removed: first,
+    })
+    assert.deepEqual(
+      readProjects({ file, legacyFile }).projects.map((project) => ({
+        name: project.name,
+        pinned: project.pinned,
+      })),
+      [{ name: 'second', pinned: true }],
+    )
+    assert.equal(readFileSync(join(first, '.git') + '/../.git', 'utf8').length >= 0, false)
+  } catch (error) {
+    if (!(error instanceof Error) || !('code' in error) || error.code !== 'EISDIR') throw error
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

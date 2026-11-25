@@ -39,6 +39,7 @@ import {
   setProjectLogoPattern,
   setProjectLogoPath,
   setProjectPinned,
+  removeProject,
 } from './projects/projects'
 import { prepareProjectSettings } from './projects/projectSettings'
 import {
@@ -880,6 +881,13 @@ if (hasSingleInstanceLock)
       if (event.sender !== window.webContents || !project || typeof logoPath !== 'string')
         throw new Error('Invalid project logo path.')
       return setProjectLogoPath({ ...projectFiles(), directory: project, logoPath })
+    })
+    ipcMain.handle('project:remove', async (event) => {
+      if (event.sender !== window.webContents || !project || project === home)
+        throw new Error('Open a project before removing it.')
+      const result = removeProject({ ...projectFiles(), directory: project })
+      await openProject(home, true)
+      return result
     })
     ipcMain.handle('project:home', async (event) => {
       if (event.sender !== window.webContents) throw new Error('Invalid sender')

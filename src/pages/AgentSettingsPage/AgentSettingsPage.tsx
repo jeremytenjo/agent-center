@@ -4,6 +4,7 @@ import { LayoutGroup, MotionConfig, motion } from 'motion/react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs'
 import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { AgentModelsPage } from '../AgentModelsPage/AgentModelsPage'
+import { DangerZoneSettings } from './DangerZoneSettings/DangerZoneSettings'
 import { KeyboardShortcutsSettings } from './KeyboardShortcutsSettings'
 import {
   ProjectConfigFile,
@@ -12,12 +13,13 @@ import {
 import { ProjectLogoSettings } from './ProjectLogoSettings/ProjectLogoSettings'
 import { ProjectSetupBanner } from '../../components/ProjectSetup/ProjectSetupBanner'
 
-export type AgentSettingsTab = 'general' | 'config' | 'shortcuts'
+export type AgentSettingsTab = 'general' | 'config' | 'shortcuts' | 'danger'
 
 const SETTINGS_TABS: { id: AgentSettingsTab; label: string }[] = [
   { id: 'general', label: 'General' },
   { id: 'config', label: 'Project Configuration' },
   { id: 'shortcuts', label: 'Keyboard Shortcuts' },
+  { id: 'danger', label: 'Danger Zone' },
 ]
 
 export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
@@ -59,7 +61,7 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
             <h1 className='text-3xl font-medium'>Project settings</h1>
             <p className='max-w-2xl text-pretty text-sm text-muted-foreground'>
               Configure the project file, providers, models, defaults, and keyboard
-              shortcuts used by this project.
+              shortcuts used by this project, or remove it from Agent Center.
             </p>
           </div>
           {window.agentCenterDesktop ? null : <ProjectSetupBanner />}
@@ -99,6 +101,9 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
         </TabsContent>
         <TabsContent value='shortcuts'>
           <KeyboardShortcutsSettings />
+        </TabsContent>
+        <TabsContent value='danger' className='flex flex-col gap-6'>
+          <DangerZoneSettings />
         </TabsContent>
       </Tabs>
     </div>
