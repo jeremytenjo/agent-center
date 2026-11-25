@@ -1,4 +1,5 @@
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
+import { resolveCodexCommand } from './codexCommand'
 import { randomUUID } from 'node:crypto'
 import { chmod, mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -183,12 +184,29 @@ export async function resolveCodexAccount(props: {
   })
 }
 
+/**
+ * Starts the interactive Codex sign-in for an isolated account. The CLI opens
+ * the browser flow; the renderer polls the account status until it completes.
+ */
+export async function startCodexLogin(props: { home: string }): Promise<void> {
+  const child = spawn(resolveCodexCommand(), ['login'], {
+    env: { ...process.env, CODEX_HOME: props.home },
+    detached: true,
+    stdio: 'ignore',
+  })
+  await new Promise<void>((resolve, reject) => {
+    child.once('error', reject)
+    child.once('spawn', () => resolve())
+  })
+  child.unref()
+}
+
 export async function readCodexAccountStatus(props: { home: string }): Promise<{
   signedIn: boolean
   detail: string
 }> {
   try {
-    const result = await execFileAsync('codex', ['login', 'status'], {
+    const result = await execFileAsync(resolveCodexCommand(), ['login', 'status'], {
       env: { ...process.env, CODEX_HOME: props.home },
       timeout: 4000,
     })

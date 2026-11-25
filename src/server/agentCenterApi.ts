@@ -153,6 +153,7 @@ import {
   createCodexAccount,
   listCodexAccounts,
   readCodexAccountStatus,
+  startCodexLogin,
 } from '../core/agents/codexAccounts/codexAccounts'
 import {
   discoverProviderModels,
@@ -1066,6 +1067,37 @@ export function agentCenterApiPlugin(props: {
               name: parsed.data.name,
             }),
           })
+          return
+        }
+        if (url.pathname === '/api/codex-accounts/login' && request.method === 'POST') {
+          const parsed = z
+            .object({ accountId: z.string().trim().min(1).max(64) })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose an existing Codex account.',
+            })
+          const { accounts } = await listCodexAccounts({ root: props.root })
+          const account = accounts.find((item) => item.id === parsed.data.accountId)
+          if (!account)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.selectionNotFound,
+              message: 'That Codex account no longer exists.',
+            })
+          try {
+            await startCodexLogin({ home: account.home })
+          } catch (error) {
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error
+                  ? `Could not start Codex sign-in: ${error.message}`
+                  : 'Could not start Codex sign-in.',
+            })
+          }
+          sendJson({ response, status: 200, body: { started: true } })
           return
         }
         if (url.pathname === '/api/codex-accounts/select' && request.method === 'POST') {

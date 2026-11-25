@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
-import { CopyIcon, PlusIcon } from 'lucide-react'
+import { PlusIcon } from 'lucide-react'
 
 import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
@@ -62,7 +62,7 @@ export function CodexAccountsCard(props: {
   const [createOpen, setCreateOpen] = useState(false)
   const [name, setName] = useState('')
   const [creating, setCreating] = useState(false)
-  const [copied, setCopied] = useState(false)
+  const [signingIn, setSigningIn] = useState(false)
   const selected = data?.accounts.find((account) => account.id === data.selectedId)
   const status = data?.statuses.find((item) => item.id === data?.selectedId)
 
@@ -74,7 +74,7 @@ export function CodexAccountsCard(props: {
         path: '/api/codex-accounts/select',
         body: { accountId },
       })
-      setCopied(false)
+      setSigningIn(false)
       await mutate()
       props.onChanged?.()
     } catch (failure) {
@@ -103,14 +103,44 @@ export function CodexAccountsCard(props: {
     }
   }
 
-  const copyCommand = async (command: string): Promise<void> => {
+  const signIn = async (): Promise<void> => {
+    if (!selected || signingIn || busy) return
+    setActionError('')
+    setSigningIn(true)
     try {
-      await navigator.clipboard.writeText(command)
-      setCopied(true)
-    } catch {
-      setCopied(false)
+      await apiPost({
+        path: '/api/codex-accounts/login',
+        body: { accountId: selected.id },
+      })
+    } catch (failure) {
+      setSigningIn(false)
+      setActionError(failure instanceof Error ? failure.message : String(failure))
     }
   }
+
+  useEffect(() => {
+    if (!signingIn) return
+    const interval = setInterval(() => void mutate(), 2000)
+    const timeout = setTimeout(() => setSigningIn(false), 120_000)
+    return () => {
+      clearInterval(interval)
+      clearTimeout(timeout)
+    }
+  }, [mutate, signingIn])
+  useEffect(() => {
+    if (status?.signedIn) setSigningIn(false)
+  }, [status?.signedIn])
+  // A finished sign-in only updates this card's own status. Tell the parent
+  // when the selected account flips to signed in so its model data and
+  // provider model list stop saying "Sign-in required" without a manual
+  // refresh. This also covers a sign-in completed outside the in-app flow
+  // once a focus revalidation reports it.
+  const wasSignedIn = useRef<boolean | undefined>(undefined)
+  useEffect(() => {
+    if (!status) return
+    if (wasSignedIn.current === false && status.signedIn) props.onChanged?.()
+    wasSignedIn.current = status.signedIn
+  }, [props.onChanged, status])
 
   if (isLoading) return null
   if (error || !data)
@@ -119,8 +149,6 @@ export function CodexAccountsCard(props: {
         {error instanceof Error ? error.message : 'Codex accounts are unavailable.'}
       </p>
     )
-
-  const command = selected ? `CODEX_HOME="${selected.home}" codex login` : ''
 
   const body = (
     <>
@@ -164,6 +192,16 @@ export function CodexAccountsCard(props: {
             {status.signedIn ? 'Signed in' : 'Sign-in required'}
           </Badge>
         ) : null}
+        {status && !status.signedIn ? (
+          <Button
+            type='button'
+            size='sm'
+            disabled={busy || signingIn}
+            onClick={() => void signIn()}
+          >
+            {signingIn ? 'Waiting for sign-in…' : 'Sign in'}
+          </Button>
+        ) : null}
         <Button
           type='button'
           variant='ghost'
@@ -177,26 +215,10 @@ export function CodexAccountsCard(props: {
           Refresh
         </Button>
       </div>
-      {status && !status.signedIn && selected ? (
-        <div className='flex flex-col gap-1.5 rounded-lg border border-border bg-muted/30 p-2.5'>
-          <p className='text-xs text-muted-foreground'>
-            Run this once for the account. Projects that select it share the sign-in.
-          </p>
-          <div className='flex min-w-0 items-center gap-2'>
-            <code className='min-w-0 flex-1 truncate font-mono text-[11px]'>
-              {command}
-            </code>
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              onClick={() => void copyCommand(command)}
-            >
-              <CopyIcon data-icon='inline-start' />
-              {copied ? 'Copied' : 'Copy'}
-            </Button>
-          </div>
-        </div>
+      {signingIn ? (
+        <p className='text-xs text-muted-foreground'>
+          Finish signing in in your browser. This updates automatically.
+        </p>
       ) : null}
       {actionError ? (
         <p role='alert' className='text-xs text-destructive'>

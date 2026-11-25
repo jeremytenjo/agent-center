@@ -344,7 +344,9 @@ export async function appendAgentConversationMessages(props: {
     messages: [...existing.messages, ...added].slice(-messageLimit),
     updatedAt: now,
     lastActivityAt: now,
-    ...(last.role === 'user' ? { workingSince: now, unread: undefined } : {}),
+    ...(last.role === 'user'
+      ? { workingSince: now, lastError: undefined, unread: undefined }
+      : {}),
     ...(last.role === 'agent'
       ? { workingSince: undefined, lastError: undefined, unread: true }
       : {}),

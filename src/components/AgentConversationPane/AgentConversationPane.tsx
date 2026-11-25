@@ -731,13 +731,6 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
             : null
         }
         scrollRef={messagesRef}
-        empty={
-          <div className='flex flex-1 flex-col items-center justify-center py-8 text-center'>
-            <p className='text-sm text-muted-foreground'>
-              Send the first message to start this conversation.
-            </p>
-          </div>
-        }
       />
 
       <SourceControlPanel open={sourceControlOpen} onOpenChange={setSourceControlOpen} />

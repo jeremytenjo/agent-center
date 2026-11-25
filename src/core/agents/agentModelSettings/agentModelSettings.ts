@@ -41,30 +41,9 @@ const configDirectory = (props: { root: string }): string =>
 const configFile = (props: { root: string }): string =>
   join(configDirectory(props), 'agent-models.json')
 
-export function resolveCodexCommand(props: { override?: string | null } = {}): string {
-  if (props.override) return props.override
-  if (process.env.FM_CODEX_COMMAND) return process.env.FM_CODEX_COMMAND
-  if (process.platform === 'darwin') {
-    for (const codexHome of new Set([
-      process.env.CODEX_HOME,
-      join(homedir(), '.codex'),
-    ])) {
-      if (!codexHome) continue
-      const bundled = join(
-        codexHome,
-        'plugins',
-        '.plugin-appserver',
-        'codex-cli',
-        'CodexCLI.app',
-        'Contents',
-        'MacOS',
-        'codex',
-      )
-      if (existsSync(bundled)) return bundled
-    }
-  }
-  return 'codex'
-}
+import { resolveCodexCommand } from '../codexAccounts/codexCommand'
+
+export { resolveCodexCommand }
 
 export function resolveDshCommand(props: { override?: string | null } = {}): string {
   if (props.override) return props.override

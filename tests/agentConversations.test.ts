@@ -378,6 +378,15 @@ test('appends messages, tracks working and error state, and persists across read
     })
     assert.equal(reloaded.messages.length, 3)
     assert.equal(reloaded.lastError, 'The runtime stopped unexpectedly.')
+
+    const retried = await appendAgentConversationMessages({
+      root: fixture.root,
+      id: conversation.id,
+      messages: [{ role: 'user', text: 'Try again.' }],
+    })
+    assert.equal(retried.lastError, undefined)
+    assert.ok(retried.workingSince)
+    assert.ok(retried.messages.some((message) => message.role === 'error'))
   } finally {
     await fixture.cleanup()
   }

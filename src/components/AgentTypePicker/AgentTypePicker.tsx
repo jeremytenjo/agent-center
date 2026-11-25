@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import useSWR from 'swr'
 import { ArrowUpRightIcon, BotIcon, LayersIcon, Loader2Icon } from 'lucide-react'
+import { cn } from 'cn'
 
 import {
   Dialog,
@@ -10,7 +11,7 @@ import {
   DialogTitle,
 } from '../ui/dialog'
 import { EmptyState, ErrorState } from '../ui/Ui'
-import { Button } from '../ui/button'
+import { Button, buttonVariants } from '../ui/button'
 import { Skeleton } from '../ui/skeleton'
 import type { AgentType } from '../../schemas/agentType.schema'
 import { apiGet, apiPost } from '../../utils/api'
@@ -28,6 +29,16 @@ const messageOf = (error: unknown): string =>
 
 const effortLabel = (value: string): string =>
   `${value.charAt(0).toUpperCase()}${value.slice(1)}`
+
+// The card is the control, so the Start affordance is visual only and must not
+// become a second focusable target.
+const cardClassName =
+  'flex w-full cursor-pointer items-start gap-2 rounded-xl border border-border/70 bg-card/40 p-3 text-left transition-colors hover:border-border hover:bg-card/70 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-60'
+
+const startChipClassName = cn(
+  buttonVariants({ variant: 'outline', size: 'sm' }),
+  'shrink-0',
+)
 
 // A built-in type can be startable too: Task has no feature and no editing.
 const isStartable = (props: { type: AgentType }): boolean =>
@@ -112,75 +123,107 @@ export function AgentTypePicker(props: AgentTypePickerProps) {
                 ...(props.onCreateFeature ? [{ kind: 'feature' as const }] : []),
                 ...remaining.map((type) => ({ kind: 'type' as const, type })),
               ]
-              return entries.map((entry) =>
-                entry.kind === 'feature' ? (
-                  <li key='feature'>
-                    <div className='flex items-start gap-2 rounded-xl border border-border/70 bg-card/40 p-3'>
-                      <LayersIcon
-                        aria-hidden='true'
-                        className='mt-0.5 size-4 shrink-0 text-muted-foreground'
-                      />
-                      <div className='flex min-w-0 flex-1 flex-col gap-1'>
-                        <span className='text-sm font-medium text-foreground'>
-                          Feature
-                        </span>
-                        <span className='text-xs text-pretty text-muted-foreground'>
-                          Plan, implement, and verify work with a feature agent.
-                        </span>
-                      </div>
-                      <Button
+              return entries.map((entry) => {
+                if (entry.kind === 'feature') {
+                  return (
+                    <li key='feature'>
+                      <button
                         type='button'
-                        size='sm'
-                        variant='outline'
-                        className='shrink-0'
+                        aria-labelledby='agent-feature-title agent-feature-action'
+                        aria-describedby='agent-feature-description'
                         disabled={startingId !== null}
                         onClick={() => {
                           props.onOpenChange(false)
                           props.onCreateFeature?.()
                         }}
+                        className={cardClassName}
                       >
-                        Start
-                      </Button>
-                    </div>
-                  </li>
-                ) : (
+                        <LayersIcon
+                          aria-hidden='true'
+                          className='mt-0.5 size-4 shrink-0 text-muted-foreground'
+                        />
+                        <div className='flex min-w-0 flex-1 flex-col gap-1'>
+                          <span
+                            id='agent-feature-title'
+                            className='text-sm font-medium text-foreground'
+                          >
+                            Feature
+                          </span>
+                          <span
+                            id='agent-feature-description'
+                            className='text-xs text-pretty text-muted-foreground'
+                          >
+                            Plan, implement, and verify work with a feature agent.
+                          </span>
+                        </div>
+                        <span id='agent-feature-action' className='sr-only'>
+                          Start
+                        </span>
+                        <span aria-hidden='true' className={startChipClassName}>
+                          Start
+                        </span>
+                      </button>
+                    </li>
+                  )
+                }
+
+                const id = `agent-type-${entry.type.id}`
+                const starting = startingId === entry.type.id
+                return (
                   <li key={entry.type.id}>
-                    <div className='flex items-start gap-2 rounded-xl border border-border/70 bg-card/40 p-3'>
+                    <button
+                      type='button'
+                      aria-labelledby={`${id}-name ${id}-action`}
+                      aria-describedby={
+                        entry.type.description
+                          ? `${id}-description ${id}-meta`
+                          : `${id}-meta`
+                      }
+                      aria-busy={starting}
+                      disabled={startingId !== null && !starting}
+                      onClick={() => void start(entry.type)}
+                      className={cardClassName}
+                    >
                       <BotIcon
                         aria-hidden='true'
                         className='mt-0.5 size-4 shrink-0 text-muted-foreground'
                       />
                       <div className='flex min-w-0 flex-1 flex-col gap-1'>
-                        <span className='truncate text-sm font-medium text-foreground'>
+                        <span
+                          id={`${id}-name`}
+                          className='truncate text-sm font-medium text-foreground'
+                        >
                           {capitalizeName(entry.type.name)}
                         </span>
                         {entry.type.description ? (
-                          <span className='text-xs text-pretty text-muted-foreground'>
+                          <span
+                            id={`${id}-description`}
+                            className='text-xs text-pretty text-muted-foreground'
+                          >
                             {entry.type.description}
                           </span>
                         ) : null}
-                        <span className='text-[11px] text-muted-foreground'>
+                        <span
+                          id={`${id}-meta`}
+                          className='text-[11px] text-muted-foreground'
+                        >
                           {entry.type.defaultModelId} ·{' '}
                           {effortLabel(entry.type.defaultEffort)} effort
                         </span>
                       </div>
-                      <Button
-                        type='button'
-                        size='sm'
-                        variant='outline'
-                        className='shrink-0'
-                        disabled={startingId !== null}
-                        onClick={() => void start(entry.type)}
-                      >
-                        {startingId === entry.type.id ? (
+                      <span id={`${id}-action`} className='sr-only'>
+                        {starting ? 'Starting' : 'Start'}
+                      </span>
+                      <span aria-hidden='true' className={startChipClassName}>
+                        {starting ? (
                           <Loader2Icon aria-hidden='true' className='animate-spin' />
                         ) : null}
-                        {startingId === entry.type.id ? 'Starting…' : 'Start'}
-                      </Button>
-                    </div>
+                        {starting ? 'Starting…' : 'Start'}
+                      </span>
+                    </button>
                   </li>
-                ),
-              )
+                )
+              })
             })()}
           </ul>
         )}

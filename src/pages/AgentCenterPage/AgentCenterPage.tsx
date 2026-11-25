@@ -754,6 +754,7 @@ export function AgentSidebar(props: {
   const [savingConversationName, setSavingConversationName] = useState(false)
   const [conversationNameError, setConversationNameError] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [settleConversationOpen, setSettleConversationOpen] = useState(false)
   const [searchingMessages, setSearchingMessages] = useState(false)
   const lastAgentActivity = useRef<Map<string, string | undefined>>(new Map())
   const notificationsReady = useRef(false)
@@ -1578,7 +1579,7 @@ export function AgentSidebar(props: {
             ) : null}
           </>
         }
-        error={conversation.lastError}
+        error={conversation.workingSince ? null : conversation.lastError}
         messageMatch={messageMatches.get(key)}
         draft={drafts.get(key)}
         pinned={Boolean(conversation.pinnedAt)}
@@ -1877,7 +1878,13 @@ export function AgentSidebar(props: {
                         ? 'Un-settle conversation'
                         : 'Settle conversation'
                     }
-                    onClick={() => void settleSelectedConversation()}
+                    onClick={() => {
+                      if (selectedConversation?.archivedAt) {
+                        void settleSelectedConversation()
+                        return
+                      }
+                      setSettleConversationOpen(true)
+                    }}
                   >
                     <CheckIcon />
                   </Button>
@@ -2436,6 +2443,28 @@ export function AgentSidebar(props: {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <AlertDialog open={settleConversationOpen} onOpenChange={setSettleConversationOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Settle conversation?</AlertDialogTitle>
+            <AlertDialogDescription>
+              “{selectedConversation?.title ?? 'Untitled conversation'}” moves to Settled
+              and closes. You can un-settle it from the Settled list.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setSettleConversationOpen(false)
+                void settleSelectedConversation()
+              }}
+            >
+              Settle
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </aside>
   )
 }

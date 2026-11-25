@@ -124,6 +124,7 @@ export function ProjectConfigSettings() {
             <FieldLabel htmlFor='preview-npm-script'>NPM script</FieldLabel>
             <Input
               id='preview-npm-script'
+              className='border-border bg-background dark:border-input dark:bg-input/30'
               value={previewScript}
               placeholder='dev'
               onChange={(event) => setPreviewScript(event.target.value)}
@@ -155,6 +156,7 @@ export function ProjectConfigSettings() {
             <FieldLabel htmlFor='features-path'>Path</FieldLabel>
             <Input
               id='features-path'
+              className='border-border bg-background dark:border-input dark:bg-input/30'
               value={featuresPath}
               placeholder='features'
               onChange={(event) => setFeaturesPath(event.target.value)}
