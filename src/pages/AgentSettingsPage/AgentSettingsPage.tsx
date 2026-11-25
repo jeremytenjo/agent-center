@@ -10,6 +10,7 @@ import {
   ProjectConfigFile,
   ProjectConfigSettings,
 } from './ProjectConfigSettings/ProjectConfigSettings'
+import { OpenProjectFolderButton } from './OpenProjectFolderButton/OpenProjectFolderButton'
 import { ProjectLogoSettings } from './ProjectLogoSettings/ProjectLogoSettings'
 import { ProjectSetupBanner } from '../../components/ProjectSetup/ProjectSetupBanner'
 
@@ -58,11 +59,16 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
                 </span>
               </nav>
             )}
-            <h1 className='text-3xl font-medium'>Project settings</h1>
-            <p className='max-w-2xl text-pretty text-sm text-muted-foreground'>
-              Configure the project file, providers, models, defaults, and keyboard
-              shortcuts used by this project, or remove it from Agent Center.
-            </p>
+            <div className='flex items-start justify-between gap-4'>
+              <div className='flex min-w-0 flex-col gap-2'>
+                <h1 className='text-3xl font-medium'>Project settings</h1>
+                <p className='max-w-2xl text-pretty text-sm text-muted-foreground'>
+                  Configure the project file, providers, models, defaults, and keyboard
+                  shortcuts used by this project, or remove it from Agent Center.
+                </p>
+              </div>
+              <OpenProjectFolderButton />
+            </div>
           </div>
           {window.agentCenterDesktop ? null : <ProjectSetupBanner />}
           <MotionConfig reducedMotion='user'>

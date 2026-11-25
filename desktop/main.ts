@@ -882,6 +882,12 @@ if (hasSingleInstanceLock)
         throw new Error('Invalid project logo path.')
       return setProjectLogoPath({ ...projectFiles(), directory: project, logoPath })
     })
+    ipcMain.handle('project:reveal', async (event) => {
+      if (event.sender !== window.webContents || !project || project === home)
+        throw new Error('Open a project before showing its folder.')
+      const error = await shell.openPath(project)
+      if (error) throw new Error(error)
+    })
     ipcMain.handle('project:remove', async (event) => {
       if (event.sender !== window.webContents || !project || project === home)
         throw new Error('Open a project before removing it.')

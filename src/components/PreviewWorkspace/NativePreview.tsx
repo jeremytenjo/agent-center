@@ -47,6 +47,7 @@ declare global {
       createProject: () => Promise<unknown>
       showProjects: () => Promise<void>
       removeProject: () => Promise<{ removed: string }>
+      revealProject: () => Promise<void>
       chooseProject: () => Promise<void>
       createPreview: (props: { id: string; url: string }) => Promise<void>
       loadBrowserHistory: () => Promise<{ entries: BrowserHistoryEntry[] }>
