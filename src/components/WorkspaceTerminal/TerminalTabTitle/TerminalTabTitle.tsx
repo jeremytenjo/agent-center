@@ -20,7 +20,7 @@ export function TerminalTabTitle() {
   ).length
   return (
     <span className='inline-flex items-center gap-2'>
-      <TerminalIcon aria-hidden='true' className='size-4' />
+      <TerminalIcon aria-hidden='true' className='size-3.5' />
       Terminal
       {running > 0 ? (
         <Badge

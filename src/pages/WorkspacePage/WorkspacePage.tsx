@@ -286,7 +286,7 @@ export function WorkspacePage(props: {
         id: 'feature',
         title: (
           <span className='inline-flex items-center gap-2'>
-            <LayersIcon aria-hidden='true' className='size-4' />
+            <LayersIcon aria-hidden='true' className='size-3.5' />
             Feature
             {selectedFeature ? (
               <StatusBadge status={selectedFeature.feature.summary.status} />
@@ -396,7 +396,7 @@ export function WorkspacePage(props: {
           {
             id: 'main',
             title: (
-              <span className='inline-flex items-center gap-1.5'>
+              <span className='inline-flex items-center gap-2'>
                 <GlobeIcon aria-hidden='true' className='size-3.5' />
                 Browser
               </span>
@@ -419,7 +419,7 @@ export function WorkspacePage(props: {
             id: 'files',
             title: (
               <span className='inline-flex items-center gap-2'>
-                <FolderIcon aria-hidden='true' className='size-4' />
+                <FolderIcon aria-hidden='true' className='size-3.5' />
                 Files
               </span>
             ),
@@ -432,7 +432,7 @@ export function WorkspacePage(props: {
             id: 'source-code',
             title: (
               <span className='inline-flex items-center gap-2'>
-                <CodeIcon aria-hidden='true' className='size-4' />
+                <CodeIcon aria-hidden='true' className='size-3.5' />
                 Source Code
               </span>
             ),
@@ -447,7 +447,7 @@ export function WorkspacePage(props: {
             id: 'npm-scripts',
             title: (
               <span className='inline-flex items-center gap-2'>
-                <ListChecksIcon aria-hidden='true' className='size-4' />
+                <ListChecksIcon aria-hidden='true' className='size-3.5' />
                 NPM Scripts
               </span>
             ),
@@ -460,7 +460,7 @@ export function WorkspacePage(props: {
             id: 'settings',
             title: (
               <span className='inline-flex items-center gap-2'>
-                <SettingsIcon aria-hidden='true' className='size-4' />
+                <SettingsIcon aria-hidden='true' className='size-3.5' />
                 Project Settings
               </span>
             ),
