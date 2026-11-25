@@ -117,6 +117,7 @@ function AppSettingsContent(props: { tab: AppSettingsTab; onProjects: () => void
             ) : (
               <ProviderScopeProvider value='global'>
                 <AgentModelsPage view='ai-providers' />
+                <AgentModelsPage view='defaults' />
               </ProviderScopeProvider>
             )}
           </TabsContent>

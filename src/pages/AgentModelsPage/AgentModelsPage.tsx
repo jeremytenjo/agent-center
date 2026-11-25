@@ -539,7 +539,7 @@ function AddProviderDropdown(props: {
 }
 
 export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = {}) {
-  const { owner } = useProviderScope()
+  const { owner, scope } = useProviderScope()
   const { data: providerSource, mutate: mutateProviderSource } = useProviderSource()
   const [settings, setSettings] = useState<AgentModelSettingsView | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -581,6 +581,10 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
     '/api/agent-types',
     (path: string) => apiGet<{ types: AgentType[] }>({ path }),
     { revalidateOnFocus: true },
+  )
+  // Custom agent types belong to one project; Agent Center defaults cover the built-in ones.
+  const scopedTypes = (agentTypes?.types ?? []).filter(
+    (type) => scope === 'project' || type.builtIn,
   )
 
   const loadAvailable = useCallback(async (): Promise<void> => {
@@ -1182,7 +1186,7 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
     settings.planningEffort === globalEffort &&
     settings.commitMessageModelId === settings.defaultModelId &&
     settings.commitMessageEffort === globalEffort &&
-    (agentTypes?.types ?? [])
+    scopedTypes
       .filter((type) => !type.archivedAt)
       .every((type) => {
         const current = settings.typeDefaults[type.id]
@@ -1283,12 +1287,16 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
       {view === 'defaults' ? (
         <>
           <p className='text-sm text-muted-foreground'>
-            Defaults used by new agents, feature planning, and commit messages.
+            {scope === 'global'
+              ? 'Defaults for projects on the Agent Center accounts, used until a project changes its own defaults.'
+              : 'Defaults used by new agents, feature planning, and commit messages.'}
           </p>
           <Card>
             <CardContent className='flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between'>
               <div className='min-w-0'>
-                <h2 className='text-sm font-medium'>Project default</h2>
+                <h2 className='text-sm font-medium'>
+                  {scope === 'global' ? 'Agent Center default' : 'Project default'}
+                </h2>
                 <p className='text-xs text-muted-foreground'>
                   Used for new agents and tasks that do not choose a provider-specific
                   model or effort.
@@ -1318,7 +1326,7 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
                 >
                   <SelectTrigger
                     className='w-full sm:w-64'
-                    aria-label='Project default model'
+                    aria-label={`${scope === 'global' ? 'Agent Center' : 'Project'} default model`}
                   >
                     <SelectValue />
                   </SelectTrigger>
@@ -1341,7 +1349,10 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
                   onValueChange={(value) => void setGlobalEffort(value)}
                   disabled={savingGlobalEffort}
                 >
-                  <SelectTrigger className='w-28' aria-label='Project default effort'>
+                  <SelectTrigger
+                    className='w-28'
+                    aria-label={`${scope === 'global' ? 'Agent Center' : 'Project'} default effort`}
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -1356,7 +1367,7 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
             </CardContent>
           </Card>
           {(() => {
-            const types = (agentTypes?.types ?? []).filter((type) => !type.archivedAt)
+            const types = scopedTypes.filter((type) => !type.archivedAt)
             if (types.length === 0) return null
             const enabled = settings.models.filter((model) => model.enabled)
             const enabledIds = new Set(enabled.map((model) => model.id))
