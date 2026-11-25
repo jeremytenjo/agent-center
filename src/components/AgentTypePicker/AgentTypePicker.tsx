@@ -234,10 +234,7 @@ export function AgentTypePicker(props: AgentTypePickerProps) {
           </p>
         ) : null}
 
-        <div className='flex items-center justify-between gap-2 border-t border-border/60 pt-3'>
-          <span className='text-xs text-muted-foreground'>
-            Prompts are configuration, not permissions.
-          </span>
+        <div className='flex items-center justify-end gap-2 border-t border-border/60 pt-3'>
           <a
             href='#/agent-center/agent-types'
             className='inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline'
