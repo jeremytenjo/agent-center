@@ -126,6 +126,7 @@ import {
   clearAgentTypeDefault,
   createAgentModel,
   deleteAgentModel,
+  deleteAgentProvider,
   importProviderModel,
   listAgentModelSettings,
   readAgentModelSettings,
@@ -1510,6 +1511,37 @@ export function agentCenterApiPlugin(props: {
             status: 200,
             body: await updateProviderConnection({ root: props.root, ...parsed.data }),
           })
+          return
+        }
+        if (
+          url.pathname === '/api/agent-models/provider-remove' &&
+          request.method === 'POST'
+        ) {
+          const parsed = z
+            .object({ providerName: z.string().trim().min(1).max(40) })
+            .strict()
+            .safeParse(await readBody({ request }))
+          if (!parsed.success)
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose a provider to remove.',
+            })
+          try {
+            sendJson({
+              response,
+              status: 200,
+              body: await deleteAgentProvider({
+                root: props.root,
+                providerName: parsed.data.providerName,
+              }),
+            })
+          } catch (error) {
+            throw new FeatureManagerError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error ? error.message : 'Could not remove the provider.',
+            })
+          }
           return
         }
         if (

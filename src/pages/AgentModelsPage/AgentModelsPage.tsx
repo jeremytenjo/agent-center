@@ -530,6 +530,9 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<AgentModelSummary | null>(null)
+  const [removeProviderTarget, setRemoveProviderTarget] = useState<string | null>(null)
+  const [removingProvider, setRemovingProvider] = useState(false)
+  const [removeProviderError, setRemoveProviderError] = useState('')
   const [actionError, setActionError] = useState<string | null>(null)
   const [savingProviderDefault, setSavingProviderDefault] = useState<string | null>(null)
   const [savingProviderEffort, setSavingProviderEffort] = useState<string | null>(null)
@@ -1031,6 +1034,27 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
       setDeleteTarget(null)
     } catch (failure) {
       setActionError(failure instanceof Error ? failure.message : String(failure))
+    }
+  }
+  const removeProvider = async (): Promise<void> => {
+    if (!removeProviderTarget) return
+    setRemovingProvider(true)
+    setRemoveProviderError('')
+    try {
+      setSettings(
+        await apiPost<AgentModelSettingsView>({
+          path: '/api/agent-models/provider-remove',
+          body: { providerName: removeProviderTarget },
+        }),
+      )
+      window.dispatchEvent(new Event('agent-models-changed'))
+      setRemoveProviderTarget(null)
+      setDialogOpen(false)
+      void loadAvailable()
+    } catch (failure) {
+      setRemoveProviderError(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setRemovingProvider(false)
     }
   }
 
@@ -1982,6 +2006,40 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
                 </details>
               </>
             ) : null}
+            {editing && editScope === 'provider' ? (
+              <div className='flex flex-col gap-2 rounded-lg border border-destructive/30 p-3 sm:flex-row sm:items-center sm:justify-between'>
+                <div className='min-w-0'>
+                  <p className='text-sm font-medium'>Remove {editing.providerName}</p>
+                  <p className='text-xs text-muted-foreground'>
+                    Removes{' '}
+                    {
+                      settings.models.filter(
+                        (model) => model.providerName === editing.providerName,
+                      ).length
+                    }{' '}
+                    model
+                    {settings.models.filter(
+                      (model) => model.providerName === editing.providerName,
+                    ).length === 1
+                      ? ''
+                      : 's'}{' '}
+                    and any saved API keys from this project.
+                  </p>
+                </div>
+                <Button
+                  type='button'
+                  variant='outline'
+                  className='text-destructive'
+                  disabled={saving}
+                  onClick={() => {
+                    setRemoveProviderError('')
+                    setRemoveProviderTarget(editing.providerName)
+                  }}
+                >
+                  Remove provider
+                </Button>
+              </div>
+            ) : null}
             {formError ? (
               <p role='alert' className='text-sm text-destructive'>
                 {formError}
@@ -2002,6 +2060,49 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog
+        open={Boolean(removeProviderTarget)}
+        onOpenChange={(open) => {
+          if (!open && !removingProvider) {
+            setRemoveProviderTarget(null)
+            setRemoveProviderError('')
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove {removeProviderTarget}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              All{' '}
+              {
+                settings.models.filter(
+                  (model) => model.providerName === removeProviderTarget,
+                ).length
+              }{' '}
+              models from this provider and any saved API keys are removed from this
+              project. Existing conversations keep their model. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {removeProviderError ? (
+            <p role='alert' className='text-sm text-destructive'>
+              {removeProviderError}
+            </p>
+          ) : null}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={removingProvider}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={removingProvider}
+              onClick={(event) => {
+                event.preventDefault()
+                void removeProvider()
+              }}
+            >
+              {removingProvider ? 'Removing…' : 'Remove provider'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog
         open={Boolean(deleteTarget)}

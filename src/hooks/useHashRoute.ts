@@ -28,7 +28,7 @@ export type Route =
   | { name: 'home' }
   | { name: 'workspace' }
   | { name: 'features' }
-  | { name: 'agent-settings'; tab: 'general' | 'shortcuts' }
+  | { name: 'agent-settings'; tab: 'general' | 'config' | 'shortcuts' }
   | { name: 'agent-types' }
   | {
       name: 'feature'
@@ -53,7 +53,12 @@ function parseHash(hash: string): Route {
     if (segments[1] === 'settings') {
       return {
         name: 'agent-settings',
-        tab: segments[2] === 'shortcuts' ? 'shortcuts' : 'general',
+        tab:
+          segments[2] === 'shortcuts'
+            ? 'shortcuts'
+            : segments[2] === 'config'
+              ? 'config'
+              : 'general',
       }
     }
     return { name: 'agent-settings', tab: 'general' }

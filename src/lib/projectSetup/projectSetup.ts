@@ -35,7 +35,7 @@ export const projectSettingsCta: AgentConversationCta = {
  * The actions open the provider connection flow for the project.
  */
 export const providerSetupMessage: SetupMessage = {
-  text: 'Which AI provider should this project use? Agent Center uses it for the setup assistant and every agent conversation.',
+  text: 'Which AI provider should this project use? Agent Center uses it for the Agent Center Assistant and every agent conversation.',
   ctas: [
     {
       id: 'openai',
@@ -54,7 +54,7 @@ export const providerSetupMessage: SetupMessage = {
 }
 
 export const setupCompleteMessage =
-  'Everything is set up. Have fun! The setup assistant stays in your agents list whenever you need help with updates, migrations, or anything else in Agent Center.'
+  'Everything is set up. Have fun! The Agent Center Assistant stays in your agents list whenever you need help with updates, migrations, or anything else in Agent Center.'
 
 /** One assistant message per missing setup item, then the config questions. */
 export function projectSetupMessages(props: { issues: ProjectSetupIssue[] }): {

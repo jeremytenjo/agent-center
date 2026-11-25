@@ -49,7 +49,11 @@ import {
   encodeAttachments,
 } from '../../lib/chatAttachments/chatAttachments'
 import { apiUrl } from '../../utils/api'
-import { isEmbedded, standaloneAppUrl } from '../../lib/agentFeatureUrl'
+import {
+  isEmbedded,
+  standaloneAppUrl,
+  withAgentCenterParams,
+} from '../../lib/agentFeatureUrl'
 import { composerFocusEvent } from '../../lib/composerFocus/composerFocus'
 import { useSetupProviderCta } from '../../hooks/useSetupProviderCta/useSetupProviderCta'
 import { SetupConversationProgress } from '../ProjectSetup/SetupConversationProgress/SetupConversationProgress'
@@ -432,7 +436,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
         '_blank',
         'noopener',
       )
-    else window.location.hash = '#/agent-center/settings/general'
+    else window.location.hash = withAgentCenterParams('#/agent-center/settings/general')
   }
 
   const handleCta = (cta: AgentConversationCta): void => {

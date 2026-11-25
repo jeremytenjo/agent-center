@@ -13,7 +13,7 @@ npm run desktop
 
 The home page lists your projects. Choose **Create project** to create a Git repository, or **Add existing project** to register and open an existing repository. Select a listed project to open its agents and workspace; use **Projects** in the workspace header to return to the list.
 
-Every project page keeps a full-height, resizable Agents rail on the left, so conversations stay reachable from the project home, settings, and workspace. Toggle the rail with **Cmd/Ctrl+B** or the title-bar button. The setup assistant is a built-in `setup-assistant` agent type that every project has automatically; its "Project setup" conversation shows the setup progress and opens automatically while the project needs setup or an AI provider.
+Every project page keeps a full-height, resizable Agents rail on the left, so conversations stay reachable from the project home, settings, and workspace. Toggle the rail with **Cmd/Ctrl+B** or the title-bar button. The Agent Center Assistant is a built-in `setup-assistant` agent type that every project has automatically; its "Project setup" conversation shows the setup progress and opens automatically while the project needs setup or an AI provider.
 
 The Agent Center menu-bar icon lists your projects and the active project's preview servers. You can open a project or stop and restart an agent's preview from the menu; restarting retains that agent's port. Closing the window keeps Agent Center running in the menu bar. Choose **Quit Agent Center** from the menu to stop its servers and exit.
 
@@ -23,7 +23,7 @@ Select an agent and choose **Preview**. Agent Center starts the project's `web` 
 
 ## Project configuration
 
-The setup assistant can help with configuration, Agent Center questions, troubleshooting, and upgrades. It is a chat: its questions and setup progress live in the Project setup conversation in the agents rail, and questions that offer a choice, such as the project's AI provider, render as actions in the message. The conversation opens automatically while the project needs setup or an AI provider.
+The Agent Center Assistant can help with configuration, Agent Center questions, troubleshooting, upgrades, and fixes or improvements to the Agent Center app itself. It is a chat: its questions and setup progress live in the Project setup conversation in the agents rail, and questions that offer a choice, such as the project's AI provider, render as actions in the message. The conversation opens automatically while the project needs setup or an AI provider.
 
 A project is configured by one tracked `agent-center.config.ts`. Add it at the project root or anywhere inside the project, including a vendored integration such as `integrations/agent-center/agent-center.config.ts`. Agent Center finds it recursively, skips generated folders, and requires exactly one config file. Relative paths always resolve from the project root, not the config file's directory.
 

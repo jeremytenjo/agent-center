@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import useSWR from 'swr'
-import { PencilIcon, RefreshCwIcon } from 'lucide-react'
+import { RefreshCwIcon } from 'lucide-react'
 
+import { FileEdit } from '../../../components/FileEdit/FileEdit'
 import { Badge } from '../../../components/ui/Ui'
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert'
 import { Button } from '../../../components/ui/button'
@@ -15,7 +16,6 @@ import {
 import { Skeleton } from '../../../components/ui/skeleton'
 import type { ProjectConfigView } from '../../../schemas/projectConfig.schema'
 import { apiGet } from '../../../utils/api'
-import { ConfigFileDialog } from './ConfigFileDialog'
 
 const previewLabel = (view: ProjectConfigView): string => {
   const preview = view.config.preview
@@ -26,7 +26,8 @@ const previewLabel = (view: ProjectConfigView): string => {
 }
 
 export function ProjectConfigSettings() {
-  const [editing, setEditing] = useState(false)
+  const save = useRef<(() => void) | null>(null)
+  const [dirty, setDirty] = useState(false)
   const { data, error, isLoading, mutate } = useSWR<ProjectConfigView>(
     '/api/project/config',
     (path: string) => apiGet<ProjectConfigView>({ path }),
@@ -45,7 +46,7 @@ export function ProjectConfigSettings() {
       ? 'Configured'
       : 'Defaults'
   return (
-    <>
+    <div className='flex flex-col gap-6'>
       <Card>
         <CardHeader>
           <div className='flex flex-wrap items-start justify-between gap-3'>
@@ -57,16 +58,6 @@ export function ProjectConfigSettings() {
             </div>
             <div className='flex items-center gap-2'>
               {data ? <Badge tone={tone}>{status}</Badge> : null}
-              <Button
-                type='button'
-                variant='outline'
-                size='sm'
-                disabled={isLoading || !data?.file}
-                onClick={() => setEditing(true)}
-              >
-                <PencilIcon data-icon='inline-start' />
-                Edit
-              </Button>
               <Button
                 type='button'
                 variant='outline'
@@ -144,27 +135,60 @@ export function ProjectConfigSettings() {
               <AlertDescription>{diagnostic.message}</AlertDescription>
             </Alert>
           ))}
-          {data?.source === 'default' && !invalid ? (
-            <div className='rounded-lg border border-border bg-muted/30 p-3 text-sm'>
+        </CardContent>
+      </Card>
+
+      <Card className='overflow-hidden'>
+        <CardHeader className='flex flex-row items-start justify-between gap-3 border-b border-border'>
+          <div className='flex min-w-0 flex-col gap-1'>
+            <CardTitle>Configuration file</CardTitle>
+            <CardDescription className='truncate font-mono text-xs'>
+              {data?.file ?? 'No agent-center.config.ts found'}
+            </CardDescription>
+          </div>
+          <div className='flex shrink-0 items-center gap-2'>
+            {dirty ? (
+              <span className='text-xs text-muted-foreground'>Unsaved changes</span>
+            ) : null}
+            <Button
+              type='button'
+              size='sm'
+              disabled={!dirty || !data?.file}
+              onClick={() => save.current?.()}
+            >
+              Save
+            </Button>
+          </div>
+        </CardHeader>
+        {data?.file ? (
+          <div className='h-[min(60vh,680px)] min-h-[420px]'>
+            <FileEdit
+              key={data.file}
+              path={data.file}
+              line={1}
+              onDirtyChange={setDirty}
+              saveRef={save}
+              onSaved={() => {
+                setDirty(false)
+                void reload().catch(() => undefined)
+              }}
+            />
+          </div>
+        ) : (
+          <CardContent className='flex flex-col gap-3 text-sm'>
+            <div>
               <p className='font-medium'>No project config yet</p>
               <p className='mt-1 text-muted-foreground'>
                 Add <code>agent-center.config.ts</code> anywhere in the project, for
                 example under <code>integrations/agent-center/</code>.
               </p>
-              <pre className='mt-3 overflow-auto text-xs'>
-                {`export default {\n  preview: { npmScript: 'dev', envFile: '.env.local' },\n  features: { path: 'features' },\n  workspaces: { agentWorktrees: false },\n}`}
-              </pre>
             </div>
-          ) : null}
-        </CardContent>
+            <pre className='overflow-auto rounded-lg border border-border bg-muted/30 p-3 text-xs'>
+              {`export default {\n  preview: { npmScript: 'dev', envFile: '.env.local' },\n  features: { path: 'features' },\n  workspaces: { agentWorktrees: false },\n}`}
+            </pre>
+          </CardContent>
+        )}
       </Card>
-      <ConfigFileDialog
-        open={editing}
-        onOpenChange={setEditing}
-        path={data?.file ?? null}
-        displayPath={data?.configFile ?? data?.file ?? null}
-        onSaved={() => void reload().catch(() => undefined)}
-      />
-    </>
+    </div>
   )
 }

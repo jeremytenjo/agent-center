@@ -14,6 +14,7 @@ import {
   clearAgentTypeDefault,
   createAgentModel,
   deleteAgentModel,
+  deleteAgentProvider,
   importProviderModel,
   listAgentModelSettings,
   resolveDshHome,
@@ -255,6 +256,40 @@ test('stores model settings locally, keeps saved keys, and never returns them', 
     assert.equal(listed.models.length, 1)
   } finally {
     await fixture.cleanup()
+  }
+})
+
+test('removes a provider and reassigns defaults to a remaining provider', async () => {
+  const fixture = await createTempRepository()
+  try {
+    await setProviderDefaultAgentModel({
+      root: fixture.root,
+      id: 'gpt-6.1-terra',
+    })
+    await setProviderDefaultAgentModel({
+      root: fixture.root,
+      id: 'deepseek-flash',
+    })
+    const before = await listAgentModelSettings({ root: fixture.root })
+    assert.ok(before.models.some((model) => model.providerName === 'OpenAI'))
+    const after = await deleteAgentProvider({
+      root: fixture.root,
+      providerName: 'OpenAI',
+    })
+    assert.equal(
+      after.models.some((model) => model.providerName === 'OpenAI'),
+      false,
+    )
+    assert.ok(after.models.some((model) => model.providerName === 'DeepSeek'))
+    assert.equal(after.configuredProviders.includes('OpenAI'), false)
+    assert.equal('OpenAI' in after.providerDefaults, false)
+    assert.ok(after.models.some((model) => model.id === after.defaultModelId))
+    await assert.rejects(
+      deleteAgentProvider({ root: fixture.root, providerName: 'DeepSeek' }),
+      /Keep at least one provider/,
+    )
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true })
   }
 })
 

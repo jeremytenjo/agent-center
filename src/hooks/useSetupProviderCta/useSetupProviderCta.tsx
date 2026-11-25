@@ -41,7 +41,7 @@ export function useSetupProviderCta(props: {
         conversationId: props.conversationId,
         messages: [
           {
-            text: 'Provider connected. Agent Center will use it for the setup assistant and every agent conversation.',
+            text: 'Provider connected. Agent Center will use it for the Agent Center Assistant and every agent conversation.',
             ctas: [projectSettingsCta],
           },
         ],

@@ -9,10 +9,11 @@ import { ProjectConfigSettings } from './ProjectConfigSettings/ProjectConfigSett
 import { ProjectLogoSettings } from './ProjectLogoSettings/ProjectLogoSettings'
 import { ProjectSetupBanner } from '../../components/ProjectSetup/ProjectSetupBanner'
 
-export type AgentSettingsTab = 'general' | 'shortcuts'
+export type AgentSettingsTab = 'general' | 'config' | 'shortcuts'
 
 const SETTINGS_TABS: { id: AgentSettingsTab; label: string }[] = [
   { id: 'general', label: 'General' },
+  { id: 'config', label: 'Project Configuration' },
   { id: 'shortcuts', label: 'Keyboard Shortcuts' },
 ]
 
@@ -77,7 +78,7 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
                         aria-hidden='true'
                       />
                     ) : null}
-                    <span className='relative z-10'>{tab.label}</span>
+                    <span className='relative z-10 capitalize'>{tab.label}</span>
                   </TabsTrigger>
                 ))}
               </TabsList>
@@ -85,10 +86,12 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
           </MotionConfig>
         </div>
         <TabsContent value='general' className='flex flex-col gap-6'>
-          <ProjectConfigSettings />
           <ProjectLogoSettings />
           <AgentModelsPage view='ai-providers' />
           <AgentModelsPage view='defaults' />
+        </TabsContent>
+        <TabsContent value='config'>
+          <ProjectConfigSettings />
         </TabsContent>
         <TabsContent value='shortcuts'>
           <KeyboardShortcutsSettings />

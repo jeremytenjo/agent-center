@@ -1148,7 +1148,8 @@ test('an existing setup conversation receives support and upgrade guidance witho
       label: 'setup assistant reply',
     })
     const record = await readJson(recordPath)
-    assert.match(record.stdin, /setup and support assistant/)
+    assert.match(record.stdin, /You are the Agent Center Assistant/)
+    assert.match(record.stdin, /Improving Agent Center/)
     assert.match(record.stdin, /upgrade Agent Center/)
     assert.match(record.stdin, /How do I upgrade Agent Center\?/)
     const saved = await getAgentConversation({ root: fixture.root, id: conversation.id })

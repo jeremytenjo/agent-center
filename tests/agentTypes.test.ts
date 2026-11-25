@@ -76,6 +76,49 @@ test('seeds the built-in Feature Manager type when the types file is missing', a
   }
 })
 
+test('folds the former custom Agent Center Assistant into the built-in type', async () => {
+  const fixture = await createTempRoot()
+  try {
+    await mkdir(join(fixture.root, '.feature-manager'), { recursive: true })
+    await writeFile(
+      typesPath(fixture.root),
+      JSON.stringify({
+        schemaVersion: 1,
+        types: [
+          {
+            id: 'agent-center-assistant',
+            name: 'Agent Center Assistant',
+            description: 'Improves and fixes the Agent Center domain.',
+            systemPrompt: 'You improve the Agent Center domain.',
+            defaultModelId: 'deepseek-flash',
+            defaultEffort: 'high',
+            builtIn: false,
+            instructionProfile: 'general',
+            requiresFeature: false,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+      }),
+    )
+    const { types } = await readAgentTypes({ root: fixture.root })
+    assert.deepEqual(
+      types.map((type) => type.id),
+      [FEATURE_MANAGER_AGENT_TYPE_ID, 'setup-assistant', 'task'],
+    )
+    assert.match(types[1]!.description ?? '', /Agent Center/)
+    await assert.rejects(
+      createAgentType({
+        root: fixture.root,
+        input: typeInput({ name: 'Agent Center Assistant' }),
+      }),
+      /built-in Agent Center Assistant/,
+    )
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
 test('creates, lists, and reloads a custom type from local storage', async () => {
   const fixture = await createTempRoot()
   try {

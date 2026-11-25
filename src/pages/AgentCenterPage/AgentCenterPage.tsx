@@ -125,6 +125,8 @@ import {
 import {
   readAgentChatParam,
   readAgentConversationParam,
+  readStoredAgentConversation,
+  writeStoredAgentConversation,
   readAgentFeatureParam,
   writeAgentCenterParams,
   writeAgentConversationParam,
@@ -710,7 +712,7 @@ export function AgentSidebar(props: {
   )
   const [urlAgentId, setUrlAgentId] = useState<string | null>(() => readAgentChatParam())
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(
-    () => readAgentConversationParam(),
+    () => readAgentConversationParam() ?? readStoredAgentConversation(),
   )
   useEffect(() => {
     const workspaceKey = `${props.workspace?.id}:${props.workspace?.branch ?? ''}`
@@ -730,6 +732,7 @@ export function AgentSidebar(props: {
     setSelectedConversationId(null)
     setUrlFeatureId(feature?.id ?? null)
     setUrlAgentId(null)
+    writeStoredAgentConversation({ conversationId: null })
     writeAgentConversationParam({ conversationId: null }, { replace: true })
     writeAgentCenterParams(
       { featureId: feature?.id ?? null, agentId: null },
@@ -765,11 +768,16 @@ export function AgentSidebar(props: {
     const sync = (): void => {
       setUrlFeatureId(readAgentFeatureParam())
       setUrlAgentId(readAgentChatParam())
-      setSelectedConversationId(readAgentConversationParam())
+      setSelectedConversationId(
+        readAgentConversationParam() ?? readStoredAgentConversation(),
+      )
     }
     window.addEventListener('hashchange', sync)
     return () => window.removeEventListener('hashchange', sync)
   }, [])
+  useEffect(() => {
+    writeStoredAgentConversation({ conversationId: selectedConversationId })
+  }, [selectedConversationId])
   useEffect(() => {
     if (isEmbedded()) return
     if (!features) return
@@ -1146,6 +1154,7 @@ export function AgentSidebar(props: {
     }
   }
   const openConversation = (conversationId: string): void => {
+    writeStoredAgentConversation({ conversationId })
     setActionError(null)
     setSearch('')
     requestComposerFocus()
@@ -1159,6 +1168,7 @@ export function AgentSidebar(props: {
   }
   const closeConversation = (): void => {
     setSelectedConversationId(null)
+    writeStoredAgentConversation({ conversationId: null })
     writeAgentConversationParam({ conversationId: null })
   }
   const autoOpenedConversation = useRef(false)

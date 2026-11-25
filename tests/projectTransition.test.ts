@@ -3,7 +3,7 @@ import test from 'node:test'
 
 import { projectTransitionHtml } from '../desktop/projectTransition/projectTransition'
 
-test('matches the project page header while only the workspace rows load', () => {
+test('matches the project page header and agent sidebar while the page loads', () => {
   const html = projectTransitionHtml({
     projectName: 'mailboxi',
     platform: 'darwin',
@@ -18,6 +18,10 @@ test('matches the project page header while only the workspace rows load', () =>
   assert.match(html, /New feature/)
   assert.match(html, /<h1>Workspaces<\/h1>/)
   assert.match(html, /<th>Workspace<\/th>/)
+  assert.match(html, /class="app"/)
+  assert.match(html, /class="sidebar"/)
+  assert.match(html, /class="search-skeleton"/)
+  assert.equal(html.match(/class="conversation"/g)?.length, 3)
   assert.equal(html.match(/<tr><td><div class="skeleton"/g)?.length, 5)
   assert.match(html, /aria-busy="true"/)
   assert.match(html, /titlebar/)

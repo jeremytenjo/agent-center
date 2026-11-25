@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { BotIcon } from 'lucide-react'
 
 import { AgentSidebar } from '../../pages/AgentCenterPage/AgentCenterPage'
 import { useAgentRailOpen } from '../../hooks/useAgentRailOpen/useAgentRailOpen'
@@ -59,17 +58,7 @@ export function ProjectShell(props: {
               : undefined
           }
         />
-      ) : (
-        <button
-          type='button'
-          onClick={agents.toggle}
-          aria-label='Show agents'
-          title='Show agents (⌘B)'
-          className='flex w-7 shrink-0 items-center justify-center border-r border-border bg-muted/20 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none'
-        >
-          <BotIcon aria-hidden='true' className='size-4' />
-        </button>
-      )}
+      ) : null}
       <div className='flex min-h-0 min-w-0 flex-1 flex-col'>
         {props.header}
         <div

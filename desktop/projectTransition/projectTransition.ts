@@ -34,9 +34,20 @@ export function projectTransitionHtml(props: {
 <style>
   * { box-sizing: border-box; }
   html, body { height: 100%; }
-  body { margin: 0; background: #0f0f0f; color: #ececec; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  body { margin: 0; display: flex; flex-direction: column; background: #0f0f0f; color: #ececec; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
   .titlebar { height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 80px; background: #191919; border-bottom: 1px solid rgb(255 255 255 / 6%); }
   .titlebar-spacer { flex: 1; }
+  .app { display: flex; flex: 1; min-height: 0; }
+  .sidebar { display: flex; width: 384px; flex: 0 0 384px; flex-direction: column; gap: 12px; min-height: 0; padding: 16px; border-right: 1px solid rgb(255 255 255 / 6%); overflow: hidden; }
+  .sidebar-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 4px 0; }
+  .sidebar-title { width: 58px; height: 20px; }
+  .sidebar-actions { display: flex; align-items: center; gap: 8px; }
+  .sidebar-icon { width: 28px; height: 28px; border-radius: 999px; background: #242424; animation: pulse 1.4s ease-in-out infinite; }
+  .search-skeleton { height: 32px; border-radius: 8px; background: #242424; animation: pulse 1.4s ease-in-out infinite; }
+  .conversation { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid #1f1f1f; border-radius: 12px; }
+  .conversation-row { display: flex; align-items: center; gap: 8px; min-height: 14px; }
+  .conversation-dot { width: 6px; height: 6px; flex-shrink: 0; border-radius: 999px; background: #3f3f46; }
+  .main { display: flex; min-width: 0; flex: 1; flex-direction: column; }
   .header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px; border-bottom: 1px solid rgb(255 255 255 / 6%); }
   .crumbs { display: flex; align-items: center; gap: 12px; min-width: 0; font-size: 16px; line-height: 1.5; }
   .logo { width: 28px; height: 28px; flex-shrink: 0; object-fit: contain; }
@@ -48,6 +59,7 @@ export function projectTransitionHtml(props: {
   .button svg, .icon-button svg { width: 16px; height: 16px; flex-shrink: 0; }
   .icon-button { display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; border-radius: 999px; color: #ececec; }
   .bar, .skeleton { background: #242424; border-radius: 6px; animation: pulse 1.4s ease-in-out infinite; }
+  @media (max-width: 980px) { .sidebar { width: 300px; flex-basis: 300px; } }
   .bar { height: 12px; }
   main { padding: 40px 24px; width: 100%; }
   h1 { margin: 0; font-size: 30px; font-weight: 500; letter-spacing: -0.02em; }
@@ -66,7 +78,17 @@ export function projectTransitionHtml(props: {
 <body aria-busy="true">
   <span role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Loading project…</span>
   ${props.platform === 'darwin' ? '<div class="titlebar" aria-hidden="true"><div class="bar" style="width: 72px"></div><div class="bar" style="width: 8px"></div><div class="bar" style="width: 96px"></div><div class="titlebar-spacer"></div><div class="bar" style="width: 16px"></div></div>' : ''}
-  <header class="header">
+  <div class="app">
+    <aside class="sidebar" aria-hidden="true">
+      <div class="sidebar-header">
+        <div class="bar sidebar-title"></div>
+        <div class="sidebar-actions"><span class="sidebar-icon"></span><span class="sidebar-icon"></span></div>
+      </div>
+      <div class="search-skeleton"></div>
+      ${Array.from({ length: 3 }, () => '<div class="conversation"><div class="conversation-row"><span class="conversation-dot"></span><div class="skeleton" style="width: 96px"></div></div><div class="skeleton" style="width: 168px"></div><div class="skeleton" style="width: 128px"></div></div>').join('')}
+    </aside>
+    <div class="main">
+      <header class="header">
     <nav class="crumbs" aria-label="Breadcrumb">
       ${
         props.logoDataUrl
@@ -93,6 +115,8 @@ export function projectTransitionHtml(props: {
       </table>
     </div>
   </main>
+    </div>
+  </div>
 </body>
 </html>`
 }

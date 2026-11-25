@@ -8,7 +8,6 @@ import { FilesPanel } from '../../components/FilesPanel/FilesPanel'
 import { SourceControlPanel } from '../../components/SourceControl/SourceControlPanel'
 import { TerminalDock } from '../../components/WorkspaceTerminal/TerminalDock'
 import { TerminalTabTitle } from '../../components/WorkspaceTerminal/TerminalTabTitle/TerminalTabTitle'
-import { ProjectShell } from '../../components/ProjectShell/ProjectShell'
 import { openAgentRail } from '../../hooks/useAgentRailOpen/useAgentRailOpen'
 import { WorkspaceNpmScripts } from '../../components/WorkspaceNpmScripts/WorkspaceNpmScripts'
 import DockableWorkspace, {
@@ -41,7 +40,6 @@ export function WorkspacePage(props: {
   mainAppUrl: string
   onProjects: () => void
   onProject: () => void
-  onCreateFeature: () => void
   featureRoute?: Extract<Route, { name: 'feature' | 'feature-history' }>
   refreshKey: number
   onRefresh: () => void
@@ -320,7 +318,7 @@ export function WorkspacePage(props: {
     : null
 
   return (
-    <ProjectShell scroll={false} onCreateFeature={props.onCreateFeature}>
+    <>
       <DockableWorkspace
         storageKey='agent-center-workspace-sections-v1'
         layoutVersion={6}
@@ -430,6 +428,6 @@ export function WorkspacePage(props: {
           setFileRequest({ path, id: ++fileRequestId.current })
         }}
       />
-    </ProjectShell>
+    </>
   )
 }

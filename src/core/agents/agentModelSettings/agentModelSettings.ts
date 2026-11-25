@@ -644,6 +644,33 @@ export async function setProviderApiKey(props: {
   return settingsView({ settings: next })
 }
 
+export async function deleteAgentProvider(props: {
+  root: string
+  providerName: string
+}): Promise<AgentModelSettingsView> {
+  const providerName = props.providerName.trim()
+  if (!providerName) throw new Error('Choose a provider to remove.')
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  const targets = settings.models.filter((model) => model.providerName === providerName)
+  if (targets.length === 0) throw new Error('This provider no longer exists.')
+  const models = settings.models.filter((model) => model.providerName !== providerName)
+  if (models.length === 0)
+    throw new Error('Keep at least one provider before removing this one.')
+  const next = normalizeSettings({
+    settings: {
+      ...settings,
+      models,
+      // normalizeSettings drops removed provider defaults, type defaults, and
+      // reassigns the global model when it belonged to this provider.
+      configuredProviders: (settings.configuredProviders ?? []).filter(
+        (candidate) => candidate !== providerName,
+      ),
+    },
+  })
+  await writeAgentModelSettings({ root: props.root, settings: next })
+  return settingsView({ settings: next })
+}
+
 export async function deleteAgentModel(props: {
   root: string
   id: string

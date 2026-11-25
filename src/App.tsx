@@ -92,69 +92,64 @@ export function App() {
 
   if (route.name === 'projects')
     return <ProjectsPage onCurrentProject={() => navigate({ to: '#/' })} />
-  if (route.name === 'home' && window.agentCenterDesktop)
-    return (
-      <ProjectHomePage
-        onProjects={() => navigate({ to: '#/projects' })}
-        onWorkspace={() => navigate({ to: '#/workspace' })}
-        onSettings={() => navigate({ to: '#/agent-center/settings/general' })}
-        onFeature={openCreatedFeature}
-        refreshKey={refreshKey}
-        onOpenFeature={(featureId, status) =>
-          navigate({
-            to: `#/features/${featureId}/${status === 'review' ? 'implement' : 'summary'}`,
-          })
-        }
-      />
-    )
+  const desktopWorkspaceRoute =
+    route.name === 'workspace' ||
+    route.name === 'feature' ||
+    route.name === 'feature-history'
   if (
     window.agentCenterDesktop &&
-    (route.name === 'workspace' ||
-      route.name === 'feature' ||
-      route.name === 'feature-history')
-  )
-    return (
-      <>
-        <WorkspacePage
-          mainAppUrl={mainAppUrl}
-          onProjects={() => navigate({ to: '#/projects' })}
-          onProject={() => navigate({ to: '#/' })}
-          onCreateFeature={() => setCreateFeatureOpen(true)}
-          featureRoute={
-            route.name === 'feature' || route.name === 'feature-history'
-              ? route
-              : undefined
-          }
-          refreshKey={refreshKey}
-          onRefresh={refresh}
-          navigate={navigate}
-        />
-        <NewFeatureDialog
-          open={createFeatureOpen}
-          onOpenChange={setCreateFeatureOpen}
-          onCreated={openCreatedFeature}
-        />
-      </>
-    )
-
-  if (route.name === 'agent-settings' && window.agentCenterDesktop)
+    (route.name === 'home' || route.name === 'agent-settings' || desktopWorkspaceRoute)
+  ) {
+    const settings = route.name === 'agent-settings'
     return (
       <ProjectShell
-        scroll
+        scroll={!desktopWorkspaceRoute}
         onCreateFeature={() => setCreateFeatureOpen(true)}
         header={
-          <ProjectHeader
-            current='settings'
-            onProjects={() => navigate({ to: '#/projects' })}
-            onHome={goHome}
-            onNewFeature={() => setCreateFeatureOpen(true)}
-            onSettings={() => undefined}
-          />
+          desktopWorkspaceRoute ? undefined : (
+            <ProjectHeader
+              current={settings ? 'settings' : 'workspace'}
+              onProjects={() => navigate({ to: '#/projects' })}
+              onHome={settings ? goHome : () => navigate({ to: '#/workspace' })}
+              onNewFeature={() => setCreateFeatureOpen(true)}
+              onSettings={
+                settings
+                  ? () => undefined
+                  : () => navigate({ to: '#/agent-center/settings/general' })
+              }
+            />
+          )
         }
       >
-        <main className='px-6 py-10'>
-          <AgentSettingsPage tab={route.tab} />
-        </main>
+        {desktopWorkspaceRoute ? (
+          <WorkspacePage
+            mainAppUrl={mainAppUrl}
+            onProjects={() => navigate({ to: '#/projects' })}
+            onProject={() => navigate({ to: '#/' })}
+            featureRoute={
+              route.name === 'feature' || route.name === 'feature-history'
+                ? route
+                : undefined
+            }
+            refreshKey={refreshKey}
+            onRefresh={refresh}
+            navigate={navigate}
+          />
+        ) : route.name === 'agent-settings' ? (
+          <main className='px-6 py-10'>
+            <AgentSettingsPage tab={route.tab} />
+          </main>
+        ) : (
+          <ProjectHomePage
+            refreshKey={refreshKey}
+            onCreateFeature={() => setCreateFeatureOpen(true)}
+            onOpenFeature={(featureId, status) =>
+              navigate({
+                to: `#/features/${featureId}/${status === 'review' ? 'implement' : 'summary'}`,
+              })
+            }
+          />
+        )}
         <NewFeatureDialog
           open={createFeatureOpen}
           onOpenChange={setCreateFeatureOpen}
@@ -162,6 +157,7 @@ export function App() {
         />
       </ProjectShell>
     )
+  }
 
   // Desktop uses the project page for the feature list; wait for the redirect
   // rather than flashing the standalone page.

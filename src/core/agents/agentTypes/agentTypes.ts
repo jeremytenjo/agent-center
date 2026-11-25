@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import {
   FEATURE_MANAGER_AGENT_TYPE_ID,
   FEATURE_MANAGER_AGENT_TYPE_PROMPT,
+  LEGACY_AGENT_CENTER_ASSISTANT_NAME,
+  LEGACY_AGENT_CENTER_ASSISTANT_TYPE_ID,
   SETUP_ASSISTANT_AGENT_TYPE_ID,
   SETUP_ASSISTANT_AGENT_TYPE_PROMPT,
   agentTypeInputSchema,
@@ -91,9 +93,9 @@ export function builtInTaskAgentType(): AgentType {
 export function builtInSetupAssistantAgentType(): AgentType {
   return agentTypeSchema.parse({
     id: SETUP_ASSISTANT_AGENT_TYPE_ID,
-    name: 'Setup assistant',
+    name: 'Agent Center Assistant',
     description:
-      'Built-in assistant for project setup, Agent Center questions, troubleshooting, and upgrades. It owns the setup conversation on every project page.',
+      'Built-in assistant for project setup, Agent Center questions, troubleshooting, upgrades, and fixes or improvements to the Agent Center app itself. It owns the setup conversation on every project page.',
     systemPrompt: SETUP_ASSISTANT_AGENT_TYPE_PROMPT,
     defaultModelId: defaultAgentModelSettings.defaultModelId,
     defaultEffort: defaultAgentModelSettings.defaultEffort,
@@ -109,6 +111,13 @@ export function isStartableAgentType(props: { type: AgentType }): boolean {
   return !props.type.requiresFeature
 }
 
+export const isLegacyAgentCenterAssistantName = (name: string): boolean =>
+  name.trim().toLowerCase() === LEGACY_AGENT_CENTER_ASSISTANT_NAME.toLowerCase()
+
+const isLegacyAgentCenterAssistant = (type: AgentType): boolean =>
+  type.id === LEGACY_AGENT_CENTER_ASSISTANT_TYPE_ID ||
+  isLegacyAgentCenterAssistantName(type.name)
+
 /**
  * The built-in type always wins over any stored copy. A stored copy is dropped
  * instead of trusted, so hand-editing the file cannot rewrite or remove the
@@ -119,6 +128,10 @@ const normalizeTypes = (props: { types: AgentType[] }): AgentType[] => {
   const custom = props.types.filter((type) => {
     if (type.id === FEATURE_MANAGER_AGENT_TYPE_ID) return false
     if (type.id === SETUP_ASSISTANT_AGENT_TYPE_ID) return false
+    // The former Agent Center Assistant is now part of the built-in setup
+    // assistant. Historical conversations keep their snapshots; the type is
+    // not startable or editable as a duplicate.
+    if (isLegacyAgentCenterAssistant(type)) return false
     if (type.id === 'task' && type.requiresFeature === false && type.builtIn) return false
     if (seen.has(type.id)) return false
     seen.add(type.id)
@@ -246,6 +259,13 @@ export async function createAgentType(props: {
     value: props.input,
     fallbackMessage: 'The agent type is invalid.',
   })
+  if (isLegacyAgentCenterAssistantName(input.name)) {
+    throw new FeatureManagerError({
+      code: ERROR_CODES.invalidArguments,
+      message:
+        'Agent Center assistance is part of the built-in Agent Center Assistant. Start that type instead.',
+    })
+  }
   const { types } = await readAgentTypes({ root: props.root })
   const now = new Date().toISOString()
   const type = agentTypeSchema.parse({

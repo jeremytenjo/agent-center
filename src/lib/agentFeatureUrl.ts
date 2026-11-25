@@ -14,7 +14,7 @@ export const isEmbedded = (): boolean => Boolean(embedBase)
  */
 export function agentCenterSettingsLink(): { href: string; target?: '_blank' } {
   if (isEmbedded()) return { href: `${embedBase}#/agent-center`, target: '_blank' }
-  return { href: '#/agent-center/settings/general' }
+  return { href: withAgentCenterParams('#/agent-center/settings/general') }
 }
 
 /** Absolute link into the standalone app, for pages the embed cannot show. */
@@ -44,6 +44,30 @@ export function readAgentConversationParam(): string | null {
   if (isEmbedded() || typeof window === 'undefined') return null
   const value = new URLSearchParams(queryFor(window.location.hash)).get('conversation')
   return value?.trim() || null
+}
+
+const storedConversationKey = 'fm:agent-selected-conversation'
+
+export function readStoredAgentConversation(): string | null {
+  if (isEmbedded() || typeof window === 'undefined') return null
+  try {
+    return window.sessionStorage.getItem(storedConversationKey)?.trim() || null
+  } catch {
+    return null
+  }
+}
+
+export function writeStoredAgentConversation(props: {
+  conversationId: string | null
+}): void {
+  if (isEmbedded() || typeof window === 'undefined') return
+  try {
+    if (props.conversationId)
+      window.sessionStorage.setItem(storedConversationKey, props.conversationId)
+    else window.sessionStorage.removeItem(storedConversationKey)
+  } catch {
+    /* Selection still lives in memory. */
+  }
 }
 
 export function writeAgentConversationParam(
