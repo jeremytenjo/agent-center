@@ -291,19 +291,6 @@ export function DesktopTitleBar() {
         </span>
       ) : null}
       <div className='ml-auto flex min-w-0 items-center gap-2'>
-        {route.name === 'projects' ? null : (
-          <Button
-            type='button'
-            variant='titlebar'
-            size='xs'
-            className='[app-region:no-drag]'
-            title='New feature (⇧⌘N)'
-            onClick={() => window.dispatchEvent(new Event(NEW_FEATURE_EVENT))}
-          >
-            <PlusIcon data-icon='inline-start' />
-            New feature
-          </Button>
-        )}
         {route.name === 'projects' ? null : <ProviderUsageStatus />}
         {pinned ? (
           <Button
@@ -320,6 +307,19 @@ export function DesktopTitleBar() {
             <PinStateIcon className='size-4' pinned />
           </Button>
         ) : null}
+        {route.name === 'projects' ? null : (
+          <Button
+            type='button'
+            variant='titlebar'
+            size='xs'
+            className='[app-region:no-drag]'
+            title='New feature (⇧⌘N)'
+            onClick={() => window.dispatchEvent(new Event(NEW_FEATURE_EVENT))}
+          >
+            <PlusIcon data-icon='inline-start' />
+            New feature
+          </Button>
+        )}
         <Button
           type='button'
           variant='titlebar'
