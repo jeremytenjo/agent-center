@@ -86,11 +86,11 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
           </MotionConfig>
         </div>
         <TabsContent value='general' className='flex flex-col gap-6'>
-          <ProjectLogoSettings />
           <AgentModelsPage view='ai-providers' />
           <AgentModelsPage view='defaults' />
         </TabsContent>
-        <TabsContent value='config'>
+        <TabsContent value='config' className='flex flex-col gap-6'>
+          <ProjectLogoSettings />
           <ProjectConfigSettings />
         </TabsContent>
         <TabsContent value='shortcuts'>
