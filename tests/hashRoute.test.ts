@@ -16,6 +16,10 @@ test('settings and agent type routes win over the agents root', () => {
     name: 'agent-settings',
     tab: 'shortcuts',
   })
+  assert.deepEqual(parseHash('#/agent-center/settings/danger'), {
+    name: 'agent-settings',
+    tab: 'danger',
+  })
   assert.deepEqual(parseHash('#/agent-center/agent-types'), { name: 'agent-types' })
   assert.deepEqual(parseHash('#/agent-center'), { name: 'features' })
   assert.deepEqual(parseHash('#/agents'), { name: 'agent-settings', tab: 'general' })

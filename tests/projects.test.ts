@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -287,9 +288,13 @@ test('removes a project from the list without touching its folder or reviving th
       })),
       [{ name: 'second', pinned: true }],
     )
-    assert.equal(readFileSync(join(first, '.git') + '/../.git', 'utf8').length >= 0, false)
-  } catch (error) {
-    if (!(error instanceof Error) || !('code' in error) || error.code !== 'EISDIR') throw error
+    assert.equal(existsSync(join(first, '.git')), true)
+    removeProject({ file, legacyFile, directory: second })
+    assert.deepEqual(readProjects({ file, legacyFile }).projects, [])
+    assert.throws(
+      () => removeProject({ file, legacyFile, directory: second }),
+      /not registered/,
+    )
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

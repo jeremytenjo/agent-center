@@ -77,7 +77,7 @@ export function DangerZoneSettings() {
           >
             <AlertDialogTrigger asChild>
               <Button size='sm' variant='destructive' disabled={!desktop || !project}>
-                Remove project
+                Remove Project
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
@@ -114,7 +114,7 @@ export function DangerZoneSettings() {
                       })
                   }}
                 >
-                  {removing ? 'Removing…' : 'Remove project'}
+                  {removing ? 'Removing…' : 'Remove Project'}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
