@@ -582,6 +582,33 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
     (path: string) => apiGet<{ types: AgentType[] }>({ path }),
     { revalidateOnFocus: true },
   )
+  // A project on Agent Center or shared accounts inherits each default it does not set.
+  const inheritsDefaults =
+    scope === 'project' && Boolean(providerSource) && providerSource?.source.type !== 'own'
+  const inheritedFrom = providerSource?.source.type === 'global' ? 'Agent Center' : 'shared'
+  const overriddenDefaults = new Set(providerSource?.overriddenDefaults ?? [])
+  const overrideBadge = (keys: string[]) =>
+    inheritsDefaults && keys.some((key) => overriddenDefaults.has(key)) ? (
+      <Badge>Overridden</Badge>
+    ) : null
+  const [resettingDefaults, setResettingDefaults] = useState(false)
+  const resetDefaults = async (): Promise<void> => {
+    setResettingDefaults(true)
+    setActionError(null)
+    try {
+      setSettings(
+        await apiPost<AgentModelSettingsView>({
+          path: '/api/provider-source/reset-defaults',
+          body: {},
+        }),
+      )
+      window.dispatchEvent(new Event('agent-models-changed'))
+    } catch (failure) {
+      setActionError(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setResettingDefaults(false)
+    }
+  }
   // Custom agent types belong to one project; Agent Center defaults cover the built-in ones.
   const scopedTypes = (agentTypes?.types ?? []).filter(
     (type) => scope === 'project' || type.builtIn,
@@ -1288,14 +1315,38 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
         <>
           <p className='text-sm text-muted-foreground'>
             {scope === 'global'
-              ? 'Defaults for projects on the Agent Center accounts, used until a project changes its own defaults.'
+              ? 'Defaults for projects on the Agent Center accounts. A project can override any of them in its own settings.'
               : 'Defaults used by new agents, feature planning, and commit messages.'}
           </p>
+          {inheritsDefaults ? (
+            <div className='flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-4 py-3'>
+              <p className='text-xs text-pretty text-muted-foreground'>
+                {overriddenDefaults.size === 0
+                  ? `This project uses the ${inheritedFrom} defaults. Changing one here overrides it for this project only.`
+                  : `This project overrides ${overriddenDefaults.size} of the ${inheritedFrom} defaults. The rest follow the ${inheritedFrom} settings.`}
+              </p>
+              {overriddenDefaults.size > 0 ? (
+                <Button
+                  size='sm'
+                  variant='outline'
+                  disabled={resettingDefaults}
+                  onClick={() => void resetDefaults()}
+                >
+                  {resettingDefaults
+                    ? 'Resetting…'
+                    : inheritedFrom === 'Agent Center'
+                      ? 'Reset to Agent Center Defaults'
+                      : 'Reset to Shared Defaults'}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
           <Card>
             <CardContent className='flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between'>
               <div className='min-w-0'>
-                <h2 className='text-sm font-medium'>
+                <h2 className='flex items-center gap-2 text-sm font-medium'>
                   {scope === 'global' ? 'Agent Center default' : 'Project default'}
+                  {overrideBadge(['defaultModelId', 'defaultEffort'])}
                 </h2>
                 <p className='text-xs text-muted-foreground'>
                   Used for new agents and tasks that do not choose a provider-specific
@@ -1411,6 +1462,7 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
                                 {capitalizeName(type.name)}
                               </span>
                               {type.builtIn ? <Badge>Built-in</Badge> : null}
+                              {overrideBadge([`typeDefaults:${type.id}`])}
                             </p>
                             <p className='truncate text-xs text-muted-foreground'>
                               {type.description || type.id}
@@ -1475,7 +1527,10 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
           <Card>
             <CardContent className='flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between'>
               <div className='min-w-0'>
-                <h2 className='text-sm font-medium'>Create feature model</h2>
+                <h2 className='flex items-center gap-2 text-sm font-medium'>
+                  Create feature model
+                  {overrideBadge(['planningModelId', 'planningEffort'])}
+                </h2>
                 <p className='text-xs text-muted-foreground'>
                   Used by the planning agent when you create a feature. You can still
                   choose another model in the create dialog.
@@ -1529,7 +1584,10 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
           <Card>
             <CardContent className='flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between'>
               <div className='min-w-0'>
-                <h2 className='text-sm font-medium'>Commit message model</h2>
+                <h2 className='flex items-center gap-2 text-sm font-medium'>
+                  Commit message model
+                  {overrideBadge(['commitMessageModelId', 'commitMessageEffort'])}
+                </h2>
                 <p className='text-xs text-muted-foreground'>
                   Model used by Source control to generate commit messages.
                 </p>

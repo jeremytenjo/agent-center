@@ -30,6 +30,7 @@ import {
   resolveProviderRoot,
   settingsRootFor,
   writeProviderSource,
+  type ProviderSource,
 } from '../providerSource/providerSource'
 import {
   agentModelTypeDefaultSchema,
@@ -495,13 +496,22 @@ export async function readAgentModelSettings(props: {
   const result =
     providerRoot === resolve(props.root)
       ? await readSettingsFile({ root: props.root })
-      : await readSettingsFile({ root: providerRoot }).then(async (provider) => ({
-          settings: {
-            ...provider.settings,
-            ...(await readProjectDefaults(props)).defaults,
-          },
-          file: provider.file,
-        }))
+      : await readSettingsFile({ root: providerRoot }).then(async (provider) => {
+          const { defaults } = await readProjectDefaults(props)
+          // Each project override replaces one inherited value; agent type
+          // defaults override per type.
+          return {
+            settings: {
+              ...provider.settings,
+              ...defaults,
+              typeDefaults: {
+                ...provider.settings.typeDefaults,
+                ...defaults.typeDefaults,
+              },
+            },
+            file: provider.file,
+          }
+        })
   return { settings: markConnectedProviders({ settings: result.settings }), file: result.file }
 }
 
@@ -614,19 +624,98 @@ export async function writeAgentModelSettings(props: {
     await writePrivateJson({ file: configFile(props), value: parsed })
     return
   }
-  // Account changes go to the account owner; default choices stay with the project.
+  // Account changes go to the account owner. The project keeps only the
+  // defaults it changed, so every other default follows the account owner.
   const provider = (await readSettingsFile({ root: providerRoot })).settings
   const accounts = Object.fromEntries(accountKeys.map((key) => [key, parsed[key]]))
-  await writePrivateJson({
-    file: configFile({ root: providerRoot }),
-    value: agentModelSettingsSchema.parse(
-      normalizeSettings({ settings: { ...provider, ...accounts } }),
-    ),
-  })
+  const inherited = agentModelSettingsSchema.parse(
+    normalizeSettings({ settings: { ...provider, ...accounts } }),
+  )
+  await writePrivateJson({ file: configFile({ root: providerRoot }), value: inherited })
   await writePrivateJson({
     file: projectDefaultsFile(props),
-    value: projectDefaultsSchema.parse(parsed),
+    value: projectOverrides({ settings: parsed, inherited }).overrides,
   })
+}
+
+const defaultKeys = [
+  'defaultModelId',
+  'defaultEffort',
+  'commitMessageModelId',
+  'commitMessageEffort',
+  'planningModelId',
+  'planningEffort',
+] as const
+
+/** The project defaults that differ from the ones it inherits. */
+function projectOverrides(props: {
+  settings: Partial<AgentModelSettings>
+  inherited: AgentModelSettings
+}): { overrides: z.infer<typeof projectDefaultsSchema> } {
+  const overrides: z.infer<typeof projectDefaultsSchema> = {}
+  defaultKeys.forEach((key) => {
+    const value = props.settings[key]
+    if (value !== undefined && value !== props.inherited[key]) overrides[key] = value
+  })
+  const typeDefaults = Object.fromEntries(
+    Object.entries(props.settings.typeDefaults ?? {}).filter(([typeId, value]) => {
+      const inherited = props.inherited.typeDefaults[typeId]
+      return inherited?.modelId !== value.modelId || inherited.effort !== value.effort
+    }),
+  )
+  if (Object.keys(typeDefaults).length) overrides.typeDefaults = typeDefaults
+  return { overrides: projectDefaultsSchema.parse(overrides) }
+}
+
+/**
+ * Which defaults a project on shared or Agent Center accounts sets itself,
+ * as setting keys and `typeDefaults:<type id>` entries.
+ */
+export async function listProjectDefaultOverrides(props: {
+  root: string
+}): Promise<{ overrides: string[] }> {
+  const { providerRoot } = resolveProviderRoot({ root: props.root })
+  if (providerRoot === resolve(props.root)) return { overrides: [] }
+  const inherited = normalizeSettings({
+    settings: (await readSettingsFile({ root: providerRoot })).settings,
+  })
+  const { settings } = await readAgentModelSettings(props)
+  const { overrides } = projectOverrides({
+    settings: normalizeSettings({ settings }),
+    inherited,
+  })
+  return {
+    overrides: [
+      ...defaultKeys.filter((key) => key in overrides),
+      ...Object.keys(overrides.typeDefaults ?? {}).map((typeId) => `typeDefaults:${typeId}`),
+    ],
+  }
+}
+
+/** Drops a project's own defaults so it follows its account owner again. */
+export async function resetProjectDefaults(props: {
+  root: string
+}): Promise<AgentModelSettingsView> {
+  rmSync(projectDefaultsFile(props), { force: true })
+  return listAgentModelSettings(props)
+}
+
+/**
+ * Changes where a project's provider accounts come from. A project that
+ * starts its own accounts begins with a copy of the ones it used, so it
+ * overrides them instead of starting empty.
+ */
+export async function changeProviderSource(props: {
+  root: string
+  source: ProviderSource
+}): Promise<{ source: ProviderSource; providerRoot: string }> {
+  const seed =
+    props.source.type === 'own' && !existsSync(configFile(props))
+      ? (await readAgentModelSettings(props)).settings
+      : null
+  const result = await writeProviderSource(props)
+  if (seed) await writeAgentModelSettings({ root: props.root, settings: seed })
+  return result
 }
 
 export async function listAgentModelSettings(props: {

@@ -132,6 +132,9 @@ import {
   deleteAgentProvider,
   importProviderModel,
   listAgentModelSettings,
+  listProjectDefaultOverrides,
+  resetProjectDefaults,
+  changeProviderSource,
   readAgentModelSettings,
   resolveAgentModelConfig,
   resolveAgentTypeModelDefault,
@@ -156,7 +159,6 @@ import {
   providerSourceSchema,
   readProviderSource,
   resolveProviderRoot,
-  writeProviderSource,
 } from '../core/agents/providerSource/providerSource'
 import {
   createCodexAccount,
@@ -1046,6 +1048,9 @@ export function agentCenterApiPlugin(props: {
               scope: globalScope ? 'global' : 'project',
               globalAvailable: Boolean(global),
               ...readProviderSource({ root: modelRoot }),
+              overriddenDefaults: globalScope
+                ? []
+                : (await listProjectDefaultOverrides({ root: modelRoot })).overrides,
               providerRoot: accountRoot(),
               usesGlobal: Boolean(global) && accountRoot() === global,
               connectedProviders: (await listAgentModelSettings({ root: modelRoot }))
@@ -1065,7 +1070,7 @@ export function agentCenterApiPlugin(props: {
             sendJson({
               response,
               status: 200,
-              body: await writeProviderSource({ root: modelRoot, source: parsed.data }),
+              body: await changeProviderSource({ root: modelRoot, source: parsed.data }),
             })
           } catch (error) {
             throw new AgentCenterError({
@@ -1076,6 +1081,22 @@ export function agentCenterApiPlugin(props: {
                   : 'Could not change the provider accounts.',
             })
           }
+          return
+        }
+        if (
+          url.pathname === '/api/provider-source/reset-defaults' &&
+          request.method === 'POST'
+        ) {
+          if (globalScope)
+            throw new AgentCenterError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Agent Center defaults have nothing to reset to.',
+            })
+          sendJson({
+            response,
+            status: 200,
+            body: await resetProjectDefaults({ root: modelRoot }),
+          })
           return
         }
         if (url.pathname === '/api/agent-models' && request.method === 'GET') {
@@ -1442,7 +1463,10 @@ export function agentCenterApiPlugin(props: {
               status: 200,
               body: await applyDefaultModelEverywhere({
                 root: modelRoot,
-                typeIds: types.filter((type) => !type.archivedAt).map((type) => type.id),
+                // Custom types belong to one project, so Agent Center sets built-in ones.
+                typeIds: types
+                  .filter((type) => !type.archivedAt && (!globalScope || type.builtIn))
+                  .map((type) => type.id),
               }),
             })
           } catch (error) {

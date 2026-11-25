@@ -7,6 +7,12 @@ import test from 'node:test'
 import { aiProviderRequiredMessage } from '../src/lib/projectSetup/providerSetupSteps'
 import {
   agentModelRuntimeError,
+  changeProviderSource,
+  listProjectDefaultOverrides,
+  resetProjectDefaults,
+  setAgentTypeDefault,
+  setCommitMessageEffort,
+  setPlanningEffort,
   deleteAgentProvider,
   readAgentModelSettings,
   resolveAgentModelConfig,
@@ -155,5 +161,50 @@ test('in the desktop app a conversation does not run on a provider that was neve
     assert.ok(deepseek && openai)
     assert.notEqual(agentModelRuntimeError({ model: deepseek }), aiProviderRequiredMessage)
     assert.equal(agentModelRuntimeError({ model: openai }), aiProviderRequiredMessage)
+  })
+})
+
+test('projects inherit each Agent Center default until they override that one', async () => {
+  await withDesktopSettings(async (props) => {
+    await setProviderApiKey({ root: props.global, providerName: 'DeepSeek', apiKey: 'sk-global' })
+    await setCommitMessageEffort({ root: props.global, effort: 'low' })
+    await setAgentTypeDefault({ root: props.global, typeId: 'task', effort: 'max' })
+
+    await setCommitMessageEffort({ root: props.first, effort: 'high' })
+    await setAgentTypeDefault({ root: props.first, typeId: 'reviewer', effort: 'low' })
+    assert.deepEqual((await listProjectDefaultOverrides({ root: props.first })).overrides, [
+      'commitMessageEffort',
+      'typeDefaults:reviewer',
+    ])
+
+    // Later Agent Center changes still reach the defaults the project did not set.
+    await setPlanningEffort({ root: props.global, effort: 'max' })
+    await setCommitMessageEffort({ root: props.global, effort: 'max' })
+    const project = await listAgentModelSettings({ root: props.first })
+    assert.equal(project.planningEffort, 'max')
+    assert.equal(project.commitMessageEffort, 'high')
+    assert.equal(project.typeDefaults.task?.effort, 'max')
+    assert.equal(project.typeDefaults.reviewer?.effort, 'low')
+
+    const reset = await resetProjectDefaults({ root: props.first })
+    assert.equal(reset.commitMessageEffort, 'max')
+    assert.equal(reset.typeDefaults.reviewer, undefined)
+    assert.deepEqual((await listProjectDefaultOverrides({ root: props.first })).overrides, [])
+  })
+})
+
+test('a project that switches to its own accounts starts from the ones it used', async () => {
+  await withDesktopSettings(async (props) => {
+    await setProviderApiKey({ root: props.global, providerName: 'DeepSeek', apiKey: 'sk-global' })
+    await changeProviderSource({ root: props.first, source: { type: 'own' } })
+    assert.deepEqual((await listAgentModelSettings({ root: props.first })).configuredProviders, [
+      'DeepSeek',
+    ])
+
+    await deleteAgentProvider({ root: props.first, providerName: 'DeepSeek' })
+    // The project's change never reaches the Agent Center accounts it copied.
+    assert.deepEqual((await listAgentModelSettings({ root: props.global })).configuredProviders, [
+      'DeepSeek',
+    ])
   })
 })

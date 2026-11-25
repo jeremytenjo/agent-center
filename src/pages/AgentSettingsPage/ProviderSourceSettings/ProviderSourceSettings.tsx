@@ -31,6 +31,8 @@ export type ProviderSourceView = {
   usesGlobal: boolean
   /** Providers connected on the accounts this project uses. */
   connectedProviders: number
+  /** Defaults this project sets itself instead of inheriting them. */
+  overriddenDefaults: string[]
 }
 
 export const providerSourceKey = '/api/provider-source'
