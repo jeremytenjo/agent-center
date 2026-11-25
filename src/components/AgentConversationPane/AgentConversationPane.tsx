@@ -52,6 +52,7 @@ import { apiUrl } from '../../utils/api'
 import { isEmbedded, standaloneAppUrl } from '../../lib/agentFeatureUrl'
 import { composerFocusEvent } from '../../lib/composerFocus/composerFocus'
 import { useSetupProviderCta } from '../../hooks/useSetupProviderCta/useSetupProviderCta'
+import { SetupConversationProgress } from '../ProjectSetup/SetupConversationProgress/SetupConversationProgress'
 
 export type AgentConversationPaneProps = {
   conversationId: string
@@ -631,6 +632,9 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
       )
     : false
   const runtimeError = inspection.data?.runtimeError ?? null
+  const isSetupConversation =
+    conversation.typeId === 'setup-assistant' ||
+    (conversation.typeId === 'task' && conversation.title === 'Project setup')
   const workingSince = conversation.workingSince
   const progress = inspection.data?.progress ?? ''
 
@@ -666,6 +670,13 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
         <p role='alert' className='shrink-0 text-xs text-destructive'>
           {actionError}
         </p>
+      ) : null}
+
+      {isSetupConversation ? (
+        <SetupConversationProgress
+          canSend={canSend}
+          onStart={(message) => void send({ text: message, files: [] })}
+        />
       ) : null}
 
       <ConversationThread

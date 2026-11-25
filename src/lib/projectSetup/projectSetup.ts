@@ -1,7 +1,10 @@
 import { clearAgentDraft, readAgentDraft } from '../agentDrafts'
 import { apiGet, apiPost } from '../../utils/api'
 import type { ProjectConfigView } from '../../schemas/projectConfig.schema'
-import type { AgentConversationCta } from '../../schemas/agentType.schema'
+import {
+  SETUP_ASSISTANT_AGENT_TYPE_ID,
+  type AgentConversationCta,
+} from '../../schemas/agentType.schema'
 import type {
   AgentModelSettingsView,
   AgentModelSummary,
@@ -165,7 +168,7 @@ export async function startProjectSetupChat(props: {
   const created = await apiPost<{ conversation: { id: string } }>({
     path: '/api/agent-conversations',
     body: {
-      typeId: 'task',
+      typeId: SETUP_ASSISTANT_AGENT_TYPE_ID,
       title: 'Project setup',
       modelId,
       effort,

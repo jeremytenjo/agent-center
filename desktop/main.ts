@@ -754,8 +754,8 @@ if (hasSingleInstanceLock)
           {
             label:
               props?.setupAssistantVisible === true
-                ? 'Disable setup assistant'
-                : 'Enable setup assistant',
+                ? 'Turn off setup assistant auto-open'
+                : 'Turn on setup assistant auto-open',
             enabled: props?.setupAssistantEnabled !== false,
             click: () =>
               window.webContents.send(

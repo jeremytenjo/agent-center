@@ -56,7 +56,7 @@ test('seeds the built-in Feature Manager type when the types file is missing', a
   try {
     const { types, file } = await readAgentTypes({ root: fixture.root })
     assert.equal(file, typesPath(fixture.root))
-    assert.equal(types.length, 2)
+    assert.equal(types.length, 3)
     const builtIn = types[0]
     assert.equal(builtIn.id, FEATURE_MANAGER_AGENT_TYPE_ID)
     assert.equal(builtIn.name, 'Feature Manager')
@@ -69,7 +69,7 @@ test('seeds the built-in Feature Manager type when the types file is missing', a
     const listed = await listAgentTypes({ root: fixture.root })
     assert.deepEqual(
       listed.types.map((type) => type.id),
-      [FEATURE_MANAGER_AGENT_TYPE_ID, 'task'],
+      [FEATURE_MANAGER_AGENT_TYPE_ID, 'setup-assistant', 'task'],
     )
   } finally {
     await fixture.cleanup()
@@ -90,7 +90,7 @@ test('creates, lists, and reloads a custom type from local storage', async () =>
     const listed = await listAgentTypes({ root: fixture.root })
     assert.deepEqual(
       listed.types.map((type) => type.id),
-      [FEATURE_MANAGER_AGENT_TYPE_ID, 'task', 'release-notes'],
+      [FEATURE_MANAGER_AGENT_TYPE_ID, 'setup-assistant', 'task', 'release-notes'],
     )
 
     const fileStat = await stat(typesPath(fixture.root))
@@ -111,7 +111,7 @@ test('creates, lists, and reloads a custom type from local storage', async () =>
       input: typeInput({ name: 'Release notes' }),
     })
     assert.equal(duplicate.type.id, 'release-notes-2')
-    assert.equal((await listAgentTypes({ root: fixture.root })).types.length, 4)
+    assert.equal((await listAgentTypes({ root: fixture.root })).types.length, 5)
   } finally {
     await fixture.cleanup()
   }
@@ -134,7 +134,7 @@ test('rejects empty names and prompts instead of saving a type', async () => {
     )
     // Nothing was written, so the built-in seed is the only visible type.
     await assert.rejects(stat(typesPath(fixture.root)), { code: 'ENOENT' })
-    assert.equal((await listAgentTypes({ root: fixture.root })).types.length, 2)
+    assert.equal((await listAgentTypes({ root: fixture.root })).types.length, 3)
   } finally {
     await fixture.cleanup()
   }
@@ -233,11 +233,11 @@ test('deletes an unreferenced custom type but never the built-in type', async ()
     const deleted = await deleteAgentType({ root: fixture.root, id: 'release-notes' })
     assert.deepEqual(
       deleted.types.map((type) => type.id),
-      [FEATURE_MANAGER_AGENT_TYPE_ID, 'task'],
+      [FEATURE_MANAGER_AGENT_TYPE_ID, 'setup-assistant', 'task'],
     )
     assert.equal(
       (await listAgentTypes({ root: fixture.root, includeArchived: true })).types.length,
-      2,
+      3,
     )
 
     await assert.rejects(
@@ -282,7 +282,7 @@ test('a stored built-in copy cannot rewrite the built-in type', async () => {
       'utf8',
     )
     const { types } = await readAgentTypes({ root: fixture.root })
-    assert.equal(types.length, 2)
+    assert.equal(types.length, 3)
     assert.equal(types[0].id, FEATURE_MANAGER_AGENT_TYPE_ID)
     assert.equal(types[0].name, 'Feature Manager')
     assert.equal(types[0].systemPrompt, FEATURE_MANAGER_AGENT_TYPE_PROMPT)

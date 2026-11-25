@@ -18,8 +18,8 @@ export function SetupAssistantSettings() {
       <CardHeader>
         <CardTitle id='setup-assistant-setting'>Setup assistant</CardTitle>
         <CardDescription id='setup-assistant-setting-description'>
-          Show the assistant for setup, Agent Center questions, troubleshooting, and
-          upgrades.
+          Open the Project setup conversation automatically while the project needs setup
+          or an AI provider. The assistant stays available in the agents list.
         </CardDescription>
         <CardAction>
           <Switch

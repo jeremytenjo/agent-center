@@ -87,6 +87,7 @@ import {
 } from '../../components/AgentComposer/AgentComposer'
 import { AgentConversationPane } from '../../components/AgentConversationPane/AgentConversationPane'
 import { AgentTypePicker } from '../../components/AgentTypePicker/AgentTypePicker'
+import { SETUP_ASSISTANT_AGENT_TYPE_ID } from '../../schemas/agentType.schema'
 import { useProjectSetup } from '../../hooks/useProjectSetup/useProjectSetup'
 import { useSetupProvider } from '../../hooks/useSetupProvider/useSetupProvider'
 import { startProjectSetupChat } from '../../lib/projectSetup/projectSetup'
@@ -582,6 +583,12 @@ function AgentConversationErrors(props: { data: ListedAgentConversations | null 
 
 export function AgentSidebar(props: {
   docked?: boolean
+  /** Which edge of the shell the rail sits on. The default is the web sidebar. */
+  side?: 'left' | 'right'
+  /** Select this conversation once when it appears and nothing else is open. */
+  autoOpenConversationId?: string | null
+  /** The project shell shows setup status inside the setup conversation. */
+  hideSetupBanner?: boolean
   onCreateFeature?: () => void
   createdFeatureId?: string | null
   workspace?: {
@@ -622,7 +629,12 @@ export function AgentSidebar(props: {
       groups: data.groups.map((group) => ({
         ...group,
         conversations: group.conversations.filter((conversation) => {
-          if (!conversation.workspaceId) return props.workspace?.id === 'main'
+          if (!conversation.workspaceId)
+            return (
+              props.workspace?.id === 'main' ||
+              conversation.typeId === SETUP_ASSISTANT_AGENT_TYPE_ID ||
+              (conversation.typeId === 'task' && conversation.title === 'Project setup')
+            )
           return (
             conversation.workspaceId === props.workspace?.id &&
             (conversation.workspaceBranch ?? null) === props.workspace?.branch
@@ -1149,6 +1161,25 @@ export function AgentSidebar(props: {
     setSelectedConversationId(null)
     writeAgentConversationParam({ conversationId: null })
   }
+  const autoOpenedConversation = useRef(false)
+  useEffect(() => {
+    if (autoOpenedConversation.current || !props.autoOpenConversationId) return
+    if (selectedConversationId || selectedFeature || selectedAgentId) return
+    const exists = (agentConversations?.groups ?? []).some((group) =>
+      group.conversations.some(
+        (conversation) => conversation.id === props.autoOpenConversationId,
+      ),
+    )
+    if (!exists) return
+    autoOpenedConversation.current = true
+    openConversation(props.autoOpenConversationId)
+  }, [
+    agentConversations,
+    props.autoOpenConversationId,
+    selectedAgentId,
+    selectedConversationId,
+    selectedFeature,
+  ])
   const startedConversation = (started: { conversationId: string }): void => {
     openConversation(started.conversationId)
     void load()
@@ -1390,8 +1421,11 @@ export function AgentSidebar(props: {
     event.preventDefault()
     const startX = event.clientX
     const startWidth = sidebarWidth
+    const direction = props.side === 'right' ? -1 : 1
     const onMove = (move: PointerEvent): void =>
-      setSidebarWidth(clampAgentSidebarWidth(startWidth + move.clientX - startX))
+      setSidebarWidth(
+        clampAgentSidebarWidth(startWidth + (move.clientX - startX) * direction),
+      )
     const onUp = (): void => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
@@ -1400,13 +1434,14 @@ export function AgentSidebar(props: {
     window.addEventListener('pointerup', onUp, { once: true })
   }
   const resizeSidebarWithKeyboard = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
+    const direction = props.side === 'right' ? -1 : 1
     if (event.key === 'ArrowLeft') {
       event.preventDefault()
-      setSidebarWidth((current) => clampAgentSidebarWidth(current - 16))
+      setSidebarWidth((current) => clampAgentSidebarWidth(current - 16 * direction))
     }
     if (event.key === 'ArrowRight') {
       event.preventDefault()
-      setSidebarWidth((current) => clampAgentSidebarWidth(current + 16))
+      setSidebarWidth((current) => clampAgentSidebarWidth(current + 16 * direction))
     }
     if (event.key === 'Home') {
       event.preventDefault()
@@ -1663,7 +1698,9 @@ export function AgentSidebar(props: {
       className={
         props.docked
           ? 'relative flex h-full min-h-0 shrink-0 flex-col gap-4 overflow-hidden border-r border-border bg-background p-4'
-          : 'sticky top-0 z-10 flex h-screen shrink-0 flex-col gap-4 overflow-hidden border-r border-border bg-background p-4'
+          : props.side === 'right'
+            ? 'relative flex h-full min-h-0 shrink-0 flex-col gap-4 overflow-hidden border-l border-border bg-background p-4'
+            : 'sticky top-0 z-10 flex h-screen shrink-0 flex-col gap-4 overflow-hidden border-r border-border bg-background p-4'
       }
       style={{ width: props.docked ? '100%' : sidebarWidth }}
     >
@@ -2110,7 +2147,7 @@ export function AgentSidebar(props: {
               {actionError}
             </p>
           ) : null}
-          {setup.needsSetup && !props.docked ? (
+          {setup.needsSetup && !props.docked && !props.hideSetupBanner ? (
             <div className='rounded-xl border border-warning/30 bg-warning/10 p-3'>
               <div className='flex items-start gap-2'>
                 <WrenchIcon
@@ -2246,7 +2283,11 @@ export function AgentSidebar(props: {
           onPointerDown={startSidebarResize}
           onKeyDown={resizeSidebarWithKeyboard}
           title='Drag to resize the agent sidebar'
-          className='absolute inset-y-0 right-0 z-20 w-1.5 cursor-col-resize touch-none bg-transparent transition-colors hover:bg-primary/30 focus-visible:bg-primary/40 focus-visible:outline-none'
+          className={
+            props.side === 'right'
+              ? 'absolute inset-y-0 left-0 z-20 w-1.5 cursor-col-resize touch-none bg-transparent transition-colors hover:bg-primary/30 focus-visible:bg-primary/40 focus-visible:outline-none'
+              : 'absolute inset-y-0 right-0 z-20 w-1.5 cursor-col-resize touch-none bg-transparent transition-colors hover:bg-primary/30 focus-visible:bg-primary/40 focus-visible:outline-none'
+          }
         />
       ) : null}
       <AgentTypePicker

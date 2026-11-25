@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import {
   FEATURE_MANAGER_AGENT_TYPE_ID,
   FEATURE_MANAGER_AGENT_TYPE_PROMPT,
+  SETUP_ASSISTANT_AGENT_TYPE_ID,
+  SETUP_ASSISTANT_AGENT_TYPE_PROMPT,
   agentTypeInputSchema,
   agentTypeSchema,
   agentTypeUpdateInputSchema,
@@ -67,7 +69,7 @@ export function builtInFeatureManagerAgentType(): AgentType {
   })
 }
 
-/** A type can start a generic conversation only when it is custom and active. */
+/** Startable types do not require a feature. */
 export function builtInTaskAgentType(): AgentType {
   return agentTypeSchema.parse({
     id: 'task',
@@ -86,6 +88,23 @@ export function builtInTaskAgentType(): AgentType {
   })
 }
 
+export function builtInSetupAssistantAgentType(): AgentType {
+  return agentTypeSchema.parse({
+    id: SETUP_ASSISTANT_AGENT_TYPE_ID,
+    name: 'Setup assistant',
+    description:
+      'Built-in assistant for project setup, Agent Center questions, troubleshooting, and upgrades. It owns the setup conversation on every project page.',
+    systemPrompt: SETUP_ASSISTANT_AGENT_TYPE_PROMPT,
+    defaultModelId: defaultAgentModelSettings.defaultModelId,
+    defaultEffort: defaultAgentModelSettings.defaultEffort,
+    builtIn: true,
+    instructionProfile: 'general' as const,
+    requiresFeature: false,
+    createdAt: builtInTimestamp,
+    updatedAt: builtInTimestamp,
+  })
+}
+
 export function isStartableAgentType(props: { type: AgentType }): boolean {
   return !props.type.requiresFeature
 }
@@ -99,12 +118,18 @@ const normalizeTypes = (props: { types: AgentType[] }): AgentType[] => {
   const seen = new Set<string>([FEATURE_MANAGER_AGENT_TYPE_ID])
   const custom = props.types.filter((type) => {
     if (type.id === FEATURE_MANAGER_AGENT_TYPE_ID) return false
+    if (type.id === SETUP_ASSISTANT_AGENT_TYPE_ID) return false
     if (type.id === 'task' && type.requiresFeature === false && type.builtIn) return false
     if (seen.has(type.id)) return false
     seen.add(type.id)
     return true
   })
-  return [builtInFeatureManagerAgentType(), builtInTaskAgentType(), ...custom]
+  return [
+    builtInFeatureManagerAgentType(),
+    builtInSetupAssistantAgentType(),
+    builtInTaskAgentType(),
+    ...custom,
+  ]
 }
 
 const writeTypesFile = async (props: {
@@ -131,7 +156,14 @@ export async function readAgentTypes(props: {
     raw = await readFile(file, 'utf8')
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return { types: [builtInFeatureManagerAgentType(), builtInTaskAgentType()], file }
+      return {
+        types: [
+          builtInFeatureManagerAgentType(),
+          builtInSetupAssistantAgentType(),
+          builtInTaskAgentType(),
+        ],
+        file,
+      }
     }
     throw error
   }

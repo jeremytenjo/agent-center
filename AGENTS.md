@@ -69,11 +69,12 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center; Feature Ma
 ## Agent types and conversations
 
 - Feature agents stay bound to the built-in `feature-manager` type. That type is non-deletable, requires a feature, and never runs a generic repository conversation.
+- The built-in `setup-assistant` type exists in every project and owns the "Project setup" conversation. The project shell ensures it exists and can auto-open it while setup is pending; legacy Task-typed setup conversations stay readable.
 - Custom agent types and conversations are local state in `.feature-manager/agent-types.json` and `.feature-manager/conversations/<id>.json`. Do not commit them, add a database, or share them across machines.
 - A conversation snapshots the type name, prompt, model, and effort at creation. Never rewrite an existing conversation from a type edit: changes are forward-only, and a referenced type is archived rather than deleted.
 - A custom prompt is configuration, not a security boundary. Custom conversations run in their own project worktrees with normal shell and file tools; do not add per-type tool allowlists or sandboxes without an approved decision.
 - Feature conversations and custom agent conversations share one sidebar conversation list (`D-06`): feature rows open their agents, agent rows open their chat, and the New conversation action belongs to the list header. Do not reintroduce a separate Agent conversations section.
-- The setup assistant is a chat. Manually added assistant messages may carry persisted CTAs (`ctas` on the message) that render as actions in the thread; setup questions belong in the conversation, not in separate setup panels. Provider CTAs open the connection flow from the chat.
+- The setup assistant is a chat inside the project-wide agents rail; there is no separate setup panel. Manually added assistant messages may carry persisted CTAs (`ctas` on the message) that render as actions in the thread. The setup progress renders inside the Project setup conversation. Provider CTAs open the connection flow from the chat.
 
 ## UI
 

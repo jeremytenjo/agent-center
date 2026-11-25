@@ -16,6 +16,8 @@ import {
 } from '../../lib/workspaceServers'
 import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 import { Button } from '../ui/button'
+import { BotIcon } from 'lucide-react'
+import { useAgentRailOpen } from '../../hooks/useAgentRailOpen/useAgentRailOpen'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -117,6 +119,7 @@ export function DesktopTitleBar() {
   const [workspaceError, setWorkspaceError] = useState('')
   const { route } = useHashRoute()
   const activeWorkspaceId = useActiveWorkspaceId()
+  const agentsRail = useAgentRailOpen()
   const setupAssistant = useSetupAssistantVisibility()
   const setupAssistantRef = useRef(setupAssistant)
   setupAssistantRef.current = setupAssistant
@@ -301,6 +304,20 @@ export function DesktopTitleBar() {
       ) : null}
       <div className='ml-auto flex min-w-0 items-center gap-2'>
         {route.name === 'projects' ? null : <ProviderUsageStatus />}
+        {route.name === 'projects' ? null : (
+          <Button
+            type='button'
+            variant='titlebar'
+            size='icon-xs'
+            className='[app-region:no-drag]'
+            aria-label={agentsRail.open ? 'Hide agents' : 'Show agents'}
+            aria-pressed={agentsRail.open}
+            title={agentsRail.open ? 'Hide agents (⌘B)' : 'Show agents (⌘B)'}
+            onClick={agentsRail.toggle}
+          >
+            <BotIcon className='size-4' />
+          </Button>
+        )}
         <Button
           type='button'
           variant='titlebar'

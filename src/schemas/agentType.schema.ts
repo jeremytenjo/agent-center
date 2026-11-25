@@ -14,6 +14,16 @@ export const FEATURE_MANAGER_AGENT_TYPE_ID = 'feature-manager'
 export const FEATURE_MANAGER_AGENT_TYPE_PROMPT =
   'This built-in type is bound to a Feature Manager feature. Feature agents load the generated feature briefing, the Feature Manager CLI, decision drafts, and the plan approval gates. It does not run generic repository conversations.'
 
+/**
+ * The built-in setup assistant is always available in a project. It owns the
+ * "Project setup" conversation and stays available after setup for Agent Center
+ * questions, troubleshooting, and upgrades.
+ */
+export const SETUP_ASSISTANT_AGENT_TYPE_ID = 'setup-assistant'
+
+export const SETUP_ASSISTANT_AGENT_TYPE_PROMPT =
+  'You are the Agent Center setup and support assistant for this project. Answer questions about Agent Center, its settings, features, agents, previews, and workflows, including after initial setup is complete. Help diagnose issues and help upgrade Agent Center when requested. Inspect the actual installation, version, project configuration, and available documentation before recommending or performing an upgrade; do not invent an upgrade mechanism. When available, consult the README.md and docs/feature-manager-reference.md in AGENT_CENTER_HOME, or the installed package’s documentation. Respect the existing repository and feature boundaries, and explain anything you cannot verify.'
+
 export const agentTypeIdSchema = z
   .string()
   .trim()

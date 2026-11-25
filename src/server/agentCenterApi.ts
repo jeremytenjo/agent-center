@@ -66,6 +66,7 @@ import { archiveFeature } from '../core/features/archiveFeature/archiveFeature'
 import { unarchiveFeature } from '../core/features/unarchiveFeature/unarchiveFeature'
 
 import {
+  SETUP_ASSISTANT_AGENT_TYPE_ID,
   agentConversationCtaSchema,
   agentConversationTitleSchema,
 } from '../schemas/agentType.schema'
@@ -1962,7 +1963,11 @@ export function agentCenterApiPlugin(props: {
             root: props.root,
             id: agentConversationSetupMessages[1],
           })
-          if (conversation.typeId !== 'task' || conversation.title !== 'Project setup')
+          const setupConversation =
+            conversation.title === 'Project setup' &&
+            (conversation.typeId === SETUP_ASSISTANT_AGENT_TYPE_ID ||
+              conversation.typeId === 'task')
+          if (!setupConversation)
             throw new FeatureManagerError({
               code: ERROR_CODES.invalidArguments,
               message: 'Setup messages belong to the Project setup conversation.',

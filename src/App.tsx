@@ -11,9 +11,9 @@ import { AgentSidebar } from './pages/AgentCenterPage/AgentCenterPage'
 import { NewFeatureDialog } from './components/NewFeatureDialog/NewFeatureDialog'
 import { AgentSettingsPage } from './pages/AgentSettingsPage/AgentSettingsPage'
 import { AgentTypesPage } from './pages/AgentTypesPage/AgentTypesPage'
-import { ProjectSetupSidebar } from './components/ProjectSetup/ProjectSetupSidebar'
 import { AppShell } from './components/AppShell/AppShell'
-import { ProjectPageLayout } from './components/ProjectPageLayout/ProjectPageLayout'
+import { ProjectHeader } from './components/ProjectHeader/ProjectHeader'
+import { ProjectShell } from './components/ProjectShell/ProjectShell'
 import { ProjectSettingsHeader } from './components/ProjectSettingsHeader/ProjectSettingsHeader'
 import { FeatureDetailPage } from './pages/FeatureDetailPage/FeatureDetailPage'
 import { FeatureHistoryPage } from './pages/FeatureHistoryPage/FeatureHistoryPage'
@@ -21,6 +21,7 @@ import { FeaturesListPage } from './pages/FeaturesListPage/FeaturesListPage'
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts/useGlobalShortcuts'
 import { useHashRoute } from './hooks/useHashRoute'
 import { withAgentCenterParams, writeAgentCenterParams } from './lib/agentFeatureUrl'
+import { toggleAgentRail } from './hooks/useAgentRailOpen/useAgentRailOpen'
 import { resolveMainAppUrl } from './lib/mainAppUrl/mainAppUrl'
 
 export function App() {
@@ -65,7 +66,10 @@ export function App() {
     navigate({ to: '#/' })
   }
   useGlobalShortcuts({
-    'toggle-agents': () => setAgentsOpen((open) => !open),
+    'toggle-agents': () => {
+      setAgentsOpen((open) => !open)
+      toggleAgentRail()
+    },
     'new-feature': () => setCreateFeatureOpen(true),
     'open-workspace': () => {
       if (!window.agentCenterDesktop) return
@@ -135,12 +139,18 @@ export function App() {
 
   if (route.name === 'agent-settings' && window.agentCenterDesktop)
     return (
-      <ProjectPageLayout
-        current='settings'
-        onProjects={() => navigate({ to: '#/projects' })}
-        onHome={goHome}
-        onNewFeature={() => setCreateFeatureOpen(true)}
-        onSettings={() => undefined}
+      <ProjectShell
+        scroll
+        onCreateFeature={() => setCreateFeatureOpen(true)}
+        header={
+          <ProjectHeader
+            current='settings'
+            onProjects={() => navigate({ to: '#/projects' })}
+            onHome={goHome}
+            onNewFeature={() => setCreateFeatureOpen(true)}
+            onSettings={() => undefined}
+          />
+        }
       >
         <main className='px-6 py-10'>
           <AgentSettingsPage tab={route.tab} />
@@ -150,7 +160,7 @@ export function App() {
           onOpenChange={setCreateFeatureOpen}
           onCreated={openCreatedFeature}
         />
-      </ProjectPageLayout>
+      </ProjectShell>
     )
 
   // Desktop uses the project page for the feature list; wait for the redirect
@@ -177,9 +187,7 @@ export function App() {
       }
       hideHeaderActions={route.name === 'agent-settings'}
       sidebar={
-        route.name === 'agent-settings' ? (
-          <ProjectSetupSidebar />
-        ) : agentsOpen ? (
+        agentsOpen ? (
           <AgentSidebar onCreateFeature={() => setCreateFeatureOpen(true)} />
         ) : null
       }

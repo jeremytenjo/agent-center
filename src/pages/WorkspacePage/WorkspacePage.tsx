@@ -1,22 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
-import {
-  BotIcon,
-  CodeIcon,
-  GlobeIcon,
-  FolderIcon,
-  ListChecksIcon,
-  LayersIcon,
-} from 'lucide-react'
+import { CodeIcon, GlobeIcon, FolderIcon, ListChecksIcon, LayersIcon } from 'lucide-react'
 
-import { AgentSidebar } from '../AgentCenterPage/AgentCenterPage'
 import { WorkspaceDock } from './WorkspaceDock'
 import { FileSearch } from '../../components/FileSearch/FileSearch'
 import { FilesPanel } from '../../components/FilesPanel/FilesPanel'
 import { SourceControlPanel } from '../../components/SourceControl/SourceControlPanel'
 import { TerminalDock } from '../../components/WorkspaceTerminal/TerminalDock'
 import { TerminalTabTitle } from '../../components/WorkspaceTerminal/TerminalTabTitle/TerminalTabTitle'
-import { ProjectSetupSidebar } from '../../components/ProjectSetup/ProjectSetupSidebar'
+import { ProjectShell } from '../../components/ProjectShell/ProjectShell'
+import { openAgentRail } from '../../hooks/useAgentRailOpen/useAgentRailOpen'
 import { WorkspaceNpmScripts } from '../../components/WorkspaceNpmScripts/WorkspaceNpmScripts'
 import DockableWorkspace, {
   type DockableWorkspacePanel,
@@ -215,21 +208,6 @@ export function WorkspacePage(props: {
     }
   }, [])
 
-  const sidebar = (
-    <AgentSidebar
-      docked
-      onCreateFeature={props.onCreateFeature}
-      workspace={{
-        projectName: workspaces?.name ?? 'Project',
-        name: activeWorkspace?.name ?? 'Main',
-        id: workspaceId,
-        branch: activeWorkspace?.branch ?? null,
-        featureId: workspaceFeatureId ?? null,
-        onProjects: props.onProjects,
-        onProject: props.onProject,
-      }}
-    />
-  )
   const main = (
     <main className='flex h-full min-h-0 min-w-0 flex-col'>
       {(workspaces?.workspaces ?? [])
@@ -309,11 +287,7 @@ export function WorkspacePage(props: {
                 embedded
                 onRefresh={props.onRefresh}
                 onBack={props.onProject}
-                onAgents={() =>
-                  window.dispatchEvent(
-                    new CustomEvent('workspace-show-panel', { detail: 'agents' }),
-                  )
-                }
+                onAgents={openAgentRail}
                 onRemoved={() => {
                   props.onRefresh()
                   props.onProject()
@@ -345,18 +319,11 @@ export function WorkspacePage(props: {
       }
     : null
 
-  // Match the default split (about 30% for Agents) to the window size.
-  const agentsInitialWidth =
-    typeof window === 'undefined'
-      ? 432
-      : Math.round(Math.min(520, Math.max(360, window.innerWidth * 0.3)))
-
   return (
-    <div className='flex h-screen min-h-0 overflow-hidden bg-background text-foreground'>
-      <ProjectSetupSidebar />
+    <ProjectShell scroll={false} onCreateFeature={props.onCreateFeature}>
       <DockableWorkspace
         storageKey='agent-center-workspace-sections-v1'
-        layoutVersion={5}
+        layoutVersion={6}
         migrateLayout={(props) => {
           const files = props.api.getPanel('files')
           const main = props.api.getPanel('main')
@@ -380,18 +347,6 @@ export function WorkspacePage(props: {
         activePanelKey={featureRoute ? JSON.stringify(featureRoute) : undefined}
         panels={[
           {
-            id: 'agents',
-            title: (
-              <span className='inline-flex items-center gap-2'>
-                <BotIcon aria-hidden='true' className='size-4' />
-                Agents
-              </span>
-            ),
-            label: 'Agents',
-            content: sidebar,
-            initialWidth: agentsInitialWidth,
-          },
-          {
             id: 'main',
             title: (
               <span className='inline-flex items-center gap-1.5'>
@@ -402,7 +357,6 @@ export function WorkspacePage(props: {
             label: 'Browser',
             scrollable: false,
             content: main,
-            defaultPosition: { referencePanel: 'agents', direction: 'right' },
           },
           ...(featurePanel ? [featurePanel] : []),
           {
@@ -476,6 +430,6 @@ export function WorkspacePage(props: {
           setFileRequest({ path, id: ++fileRequestId.current })
         }}
       />
-    </div>
+    </ProjectShell>
   )
 }

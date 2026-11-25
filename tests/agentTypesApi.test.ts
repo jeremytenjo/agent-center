@@ -125,7 +125,7 @@ test('agent type endpoints create, validate, update, archive, and delete locally
         assert.equal(initial.status, 200)
         assert.deepEqual(
           initial.body.types.map((type: { id: string }) => type.id),
-          ['feature-manager', 'task'],
+          ['feature-manager', 'setup-assistant', 'task'],
         )
 
         const invalid = await postJson(
@@ -964,9 +964,11 @@ test('starts the setup chat without a provider and seeds the provider CTAs', asy
           assert.equal(response.status, 200)
           const body = (await response.json()) as {
             conversation: {
+              typeId: string
               messages: { text: string; ctas?: { action: string }[] }[]
             }
           }
+          assert.equal(body.conversation.typeId, 'setup-assistant')
           const providerMessage = body.conversation.messages.find((message) =>
             message.text.startsWith('Which AI provider'),
           )
