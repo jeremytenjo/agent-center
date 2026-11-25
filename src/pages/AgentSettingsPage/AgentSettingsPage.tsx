@@ -34,7 +34,7 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
         }}
         className='gap-6'
       >
-        <div className='sticky top-0 z-20 flex flex-col gap-4 border-b border-border bg-background pb-2'>
+        <div className='flex flex-col gap-4 border-b border-border pb-2'>
           <div className='flex flex-col gap-2'>
             {window.agentCenterDesktop ? null : (
               <nav

@@ -1824,25 +1824,6 @@ export function AgentSidebar(props: {
               <NotificationPopover scope={{ kind: 'global' }} onOpen={openNotification} />
               {selectedConversationId ? (
                 <>
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='icon-sm'
-                    className='shrink-0'
-                    aria-label={
-                      selectedConversation?.archivedAt
-                        ? 'Un-settle conversation'
-                        : 'Settle conversation'
-                    }
-                    title={
-                      selectedConversation?.archivedAt
-                        ? 'Un-settle conversation'
-                        : 'Settle conversation'
-                    }
-                    onClick={() => void settleSelectedConversation()}
-                  >
-                    <CheckIcon />
-                  </Button>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
@@ -1881,6 +1862,25 @@ export function AgentSidebar(props: {
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
+                  <Button
+                    type='button'
+                    variant='outline'
+                    size='icon-sm'
+                    className='shrink-0'
+                    aria-label={
+                      selectedConversation?.archivedAt
+                        ? 'Un-settle conversation'
+                        : 'Settle conversation'
+                    }
+                    title={
+                      selectedConversation?.archivedAt
+                        ? 'Un-settle conversation'
+                        : 'Settle conversation'
+                    }
+                    onClick={() => void settleSelectedConversation()}
+                  >
+                    <CheckIcon />
+                  </Button>
                 </>
               ) : (
                 <Button
