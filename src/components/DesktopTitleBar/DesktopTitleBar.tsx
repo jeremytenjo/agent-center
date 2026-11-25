@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { CheckIcon, EllipsisIcon } from 'lucide-react'
+import { CheckIcon, EllipsisIcon, SettingsIcon } from 'lucide-react'
 import { PinStateIcon } from '../ui/PinStateIcon'
 import { ProviderUsageStatus } from '../ProviderUsageStatus/ProviderUsageStatus'
 import useSWR from 'swr'
@@ -116,6 +116,7 @@ export function DesktopTitleBar() {
   const [pending, setPending] = useState(false)
   const [projectError, setProjectError] = useState('')
   const [workspaceError, setWorkspaceError] = useState('')
+  const togglePinRef = useRef<() => Promise<void>>(async () => undefined)
   const { route } = useHashRoute()
   const activeWorkspaceId = useActiveWorkspaceId()
   const agentsRail = useAgentRailOpen()
@@ -123,6 +124,7 @@ export function DesktopTitleBar() {
     return window.agentCenterDesktop?.onTitleBarMenuAction?.((action) => {
       if (action === 'project-settings')
         window.location.hash = withAgentCenterParams('#/agent-center/settings/general')
+      if (action === 'toggle-pin') void togglePinRef.current()
     })
   }, [])
   const { data, error: loadError } = useWorkspaces()
@@ -278,6 +280,7 @@ export function DesktopTitleBar() {
       setPending(false)
     }
   }
+  togglePinRef.current = toggle
 
   return (
     <div className='flex h-8 shrink-0 items-center gap-2 border-b border-border bg-muted pl-20 pr-2 [app-region:drag]'>
@@ -309,19 +312,38 @@ export function DesktopTitleBar() {
             <BotIcon className='size-4' />
           </Button>
         )}
-        <Button
-          type='button'
-          variant='titlebar'
-          size='icon-xs'
-          className='[app-region:no-drag]'
-          aria-label='Keep window on top'
-          aria-pressed={pinned}
-          title={pinned ? 'Unpin window' : 'Keep window on top'}
-          disabled={pending}
-          onClick={() => void toggle().catch(() => undefined)}
-        >
-          <PinStateIcon className='size-4' pinned={pinned} />
-        </Button>
+        {route.name === 'projects' ? null : (
+          <Button
+            type='button'
+            variant='titlebar'
+            size='icon-xs'
+            className='[app-region:no-drag]'
+            aria-label='Project settings'
+            title='Project settings'
+            onClick={() => {
+              window.location.hash = withAgentCenterParams(
+                '#/agent-center/settings/general',
+              )
+            }}
+          >
+            <SettingsIcon className='size-4' />
+          </Button>
+        )}
+        {pinned ? (
+          <Button
+            type='button'
+            variant='titlebar'
+            size='icon-xs'
+            className='[app-region:no-drag]'
+            aria-label='Unpin from Top'
+            aria-pressed
+            title='Unpin from Top'
+            disabled={pending}
+            onClick={() => void toggle().catch(() => undefined)}
+          >
+            <PinStateIcon className='size-4' pinned />
+          </Button>
+        ) : null}
         <Button
           type='button'
           variant='titlebar'
@@ -332,6 +354,7 @@ export function DesktopTitleBar() {
           onClick={() =>
             window.agentCenterDesktop?.showTitleBarMenu?.({
               projectSettingsEnabled: route.name !== 'projects',
+              pinned,
             })
           }
         >

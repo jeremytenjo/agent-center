@@ -745,10 +745,21 @@ if (hasSingleInstanceLock)
         event,
         props?: {
           projectSettingsEnabled?: boolean
+          pinned?: boolean
         },
       ) => {
         if (event.sender !== window.webContents) return
         const menu = Menu.buildFromTemplate([
+          ...(props?.pinned
+            ? []
+            : [
+                {
+                  label: 'Pin to Top',
+                  click: () =>
+                    window.webContents.send('window:title-menu-action', 'toggle-pin'),
+                },
+                { type: 'separator' as const },
+              ]),
           {
             label: 'Project settings',
             enabled: props?.projectSettingsEnabled !== false,

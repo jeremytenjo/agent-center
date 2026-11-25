@@ -45,6 +45,7 @@ import {
 } from '../ui/dialog'
 import { apiGet, apiPost, apiUrl } from '../../utils/api'
 import { cn } from '../../lib/utils'
+import { firstChangedLine } from '../../lib/sourceControl/diffLine'
 
 type SourceControlFile = {
   path: string
@@ -272,6 +273,14 @@ export function SourceControlPanel(props: {
 
   const closeDiff = (path: string): void => {
     setDiffTabs((tabs) => tabs.filter((tab) => tab.path !== path))
+  }
+  const openInFilesPanel = (path: string, line?: number): void => {
+    window.dispatchEvent(new CustomEvent('workspace-show-panel', { detail: 'main' }))
+    window.dispatchEvent(
+      new CustomEvent('workspace-open-file', {
+        detail: line ? { path, line } : path,
+      }),
+    )
   }
 
   const resetDiffTabs = (): void => {
@@ -617,7 +626,19 @@ export function SourceControlPanel(props: {
       tooltip: tab.path,
       closable: true,
       content: (
-        <div className='flex min-h-0 flex-1 flex-col overflow-hidden p-3'>
+        <div className='flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-3'>
+          {props.inline ? (
+            <div className='flex shrink-0 justify-end'>
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                onClick={() => openInFilesPanel(tab.path, firstChangedLine(tab.diff))}
+              >
+                Open file
+              </Button>
+            </div>
+          ) : null}
           <DiffView
             path={tab.path}
             diff={tab.diff}

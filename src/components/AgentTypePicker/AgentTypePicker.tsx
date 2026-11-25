@@ -76,34 +76,6 @@ export function AgentTypePicker(props: AgentTypePickerProps) {
           </DialogDescription>
         </DialogHeader>
 
-        {props.onCreateFeature ? (
-          <div className='flex items-start gap-2 rounded-xl border border-border/70 bg-card/40 p-3'>
-            <LayersIcon
-              aria-hidden='true'
-              className='mt-0.5 size-4 shrink-0 text-muted-foreground'
-            />
-            <div className='flex min-w-0 flex-1 flex-col gap-1'>
-              <span className='text-sm font-medium text-foreground'>Feature</span>
-              <span className='text-xs text-pretty text-muted-foreground'>
-                Plan, implement, and verify work with a feature agent.
-              </span>
-            </div>
-            <Button
-              type='button'
-              size='sm'
-              variant='outline'
-              className='shrink-0'
-              disabled={startingId !== null}
-              onClick={() => {
-                props.onOpenChange(false)
-                props.onCreateFeature?.()
-              }}
-            >
-              Start
-            </Button>
-          </div>
-        ) : null}
-
         {typesResource.error ? (
           <ErrorState
             message={messageOf(typesResource.error)}
@@ -118,7 +90,7 @@ export function AgentTypePicker(props: AgentTypePickerProps) {
             <Skeleton className='h-16 w-full' />
             <Skeleton className='h-16 w-full' />
           </div>
-        ) : types.length === 0 ? (
+        ) : types.length === 0 && !props.onCreateFeature ? (
           <EmptyState
             title='No agent types yet'
             body='Create an agent type with its own name, system prompt, model, and effort to start a conversation.'
@@ -130,42 +102,86 @@ export function AgentTypePicker(props: AgentTypePickerProps) {
           />
         ) : (
           <ul aria-label='Agent types' className='flex flex-col gap-2'>
-            {types.map((type) => (
-              <li key={type.id}>
-                <div className='flex items-start gap-2 rounded-xl border border-border/70 bg-card/40 p-3'>
-                  <BotIcon
-                    aria-hidden='true'
-                    className='mt-0.5 size-4 shrink-0 text-muted-foreground'
-                  />
-                  <div className='flex min-w-0 flex-1 flex-col gap-1'>
-                    <span className='truncate text-sm font-medium text-foreground'>
-                      {capitalizeName(type.name)}
-                    </span>
-                    {type.description ? (
-                      <span className='text-xs text-pretty text-muted-foreground'>
-                        {type.description}
-                      </span>
-                    ) : null}
-                    <span className='text-[11px] text-muted-foreground'>
-                      {type.defaultModelId} · {effortLabel(type.defaultEffort)} effort
-                    </span>
-                  </div>
-                  <Button
-                    type='button'
-                    size='sm'
-                    variant='outline'
-                    className='shrink-0'
-                    disabled={startingId !== null}
-                    onClick={() => void start(type)}
-                  >
-                    {startingId === type.id ? (
-                      <Loader2Icon aria-hidden='true' className='animate-spin' />
-                    ) : null}
-                    {startingId === type.id ? 'Starting…' : 'Start'}
-                  </Button>
-                </div>
-              </li>
-            ))}
+            {(() => {
+              const task = types.find((type) => type.id === 'task')
+              const remaining = types.filter((type) => type.id !== 'task')
+              const entries: Array<
+                { kind: 'feature' } | { kind: 'type'; type: AgentType }
+              > = [
+                ...(task ? [{ kind: 'type' as const, type: task }] : []),
+                ...(props.onCreateFeature ? [{ kind: 'feature' as const }] : []),
+                ...remaining.map((type) => ({ kind: 'type' as const, type })),
+              ]
+              return entries.map((entry) =>
+                entry.kind === 'feature' ? (
+                  <li key='feature'>
+                    <div className='flex items-start gap-2 rounded-xl border border-border/70 bg-card/40 p-3'>
+                      <LayersIcon
+                        aria-hidden='true'
+                        className='mt-0.5 size-4 shrink-0 text-muted-foreground'
+                      />
+                      <div className='flex min-w-0 flex-1 flex-col gap-1'>
+                        <span className='text-sm font-medium text-foreground'>
+                          Feature
+                        </span>
+                        <span className='text-xs text-pretty text-muted-foreground'>
+                          Plan, implement, and verify work with a feature agent.
+                        </span>
+                      </div>
+                      <Button
+                        type='button'
+                        size='sm'
+                        variant='outline'
+                        className='shrink-0'
+                        disabled={startingId !== null}
+                        onClick={() => {
+                          props.onOpenChange(false)
+                          props.onCreateFeature?.()
+                        }}
+                      >
+                        Start
+                      </Button>
+                    </div>
+                  </li>
+                ) : (
+                  <li key={entry.type.id}>
+                    <div className='flex items-start gap-2 rounded-xl border border-border/70 bg-card/40 p-3'>
+                      <BotIcon
+                        aria-hidden='true'
+                        className='mt-0.5 size-4 shrink-0 text-muted-foreground'
+                      />
+                      <div className='flex min-w-0 flex-1 flex-col gap-1'>
+                        <span className='truncate text-sm font-medium text-foreground'>
+                          {capitalizeName(entry.type.name)}
+                        </span>
+                        {entry.type.description ? (
+                          <span className='text-xs text-pretty text-muted-foreground'>
+                            {entry.type.description}
+                          </span>
+                        ) : null}
+                        <span className='text-[11px] text-muted-foreground'>
+                          {entry.type.defaultModelId} ·{' '}
+                          {effortLabel(entry.type.defaultEffort)} effort
+                        </span>
+                      </div>
+                      <Button
+                        type='button'
+                        size='sm'
+                        variant='outline'
+                        className='shrink-0'
+                        disabled={startingId !== null}
+                        onClick={() => void start(entry.type)}
+                      >
+                        {startingId === entry.type.id ? (
+                          <Loader2Icon aria-hidden='true' className='animate-spin' />
+                        ) : null}
+                        {startingId === entry.type.id ? 'Starting…' : 'Start'}
+                      </Button>
+                    </div>
+                  </li>
+                ),
+              )
+            })()}
           </ul>
         )}
 
