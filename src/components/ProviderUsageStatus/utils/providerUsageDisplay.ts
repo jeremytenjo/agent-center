@@ -44,6 +44,12 @@ export function formatResetCountdown(props: { resetsAt: number; now: number }): 
 
 const WEEK_MINUTES = 10080
 
+export function usageWindowLabel(props: { minutes: number }): { label: string } {
+  if (props.minutes === WEEK_MINUTES) return { label: 'Weekly' }
+  if (props.minutes % 60 === 0) return { label: `${props.minutes / 60}-hour` }
+  return { label: `${props.minutes}-minute` }
+}
+
 export type EffectiveUsageWindow = {
   minutes: number
   /** Whole percent left, 0–100, after the weekly limit is applied. */
@@ -85,33 +91,58 @@ export function effectiveUsageWindows(props: {
   }
 }
 
-export function formatProviderUsage(props: { usage: ProviderUsage; now?: number }): {
+/**
+ * One window in the compact title bar form: every window is listed so the title
+ * bar and the provider settings card always report the same numbers. The reset
+ * countdown appears only for a window that has no use left; a window blocked by
+ * the weekly limit is followed by the weekly window that owns the reset.
+ */
+export function formatUsageWindowSummary(props: {
+  window: EffectiveUsageWindow
+  now: number
+}): { text: string } {
+  const { label } = usageWindowLabel({ minutes: props.window.minutes })
+  const reset =
+    props.window.remaining === 0 &&
+    !props.window.blockedByWeekly &&
+    props.window.resetsAt !== null
+      ? ` · resets in ${formatResetCountdown({ resetsAt: props.window.resetsAt, now: props.now })}`
+      : ''
+  return { text: `${label} ${props.window.remaining}% left${reset}` }
+}
+
+/** One window with its reset time, for the settings card and the title tooltip. */
+export function formatUsageWindow(props: { window: EffectiveUsageWindow; now: number }): {
   text: string
 } {
-  if (props.usage.kind === 'balance')
-    return {
-      text: props.usage.balances
-        .map((balance) => `${balance.total} ${balance.currency} left`)
-        .join(' · '),
-    }
+  const { label } = usageWindowLabel({ minutes: props.window.minutes })
+  const reset =
+    props.window.resetsAt !== null
+      ? ` · resets in ${formatResetCountdown({ resetsAt: props.window.resetsAt, now: props.now })}`
+      : ''
+  const blocked = props.window.blockedByWeekly ? ' · weekly limit reached' : ''
+  return { text: `${label} ${props.window.remaining}% left${reset}${blocked}` }
+}
+
+export function formatProviderUsage(props: { usage: ProviderUsage; now?: number }): {
+  text: string
+  detail: string
+} {
+  if (props.usage.kind === 'balance') {
+    const text = props.usage.balances
+      .map((balance) => `${balance.total} ${balance.currency} left`)
+      .join(' · ')
+    return { text, detail: text }
+  }
   const now = props.now ?? Date.now()
-  const reset = (resetsAt: number | null): string =>
-    resetsAt ? ` · resets in ${formatResetCountdown({ resetsAt, now })}` : ''
-  const effective = effectiveUsageWindows({ windows: props.usage.windows })
-  // An exhausted weekly limit is the whole story: nothing runs until it resets.
-  if (effective.weeklyExhausted)
-    return { text: `0% left${reset(effective.weeklyExhausted.resetsAt)}` }
+  const windows = effectiveUsageWindows({ windows: props.usage.windows }).windows
   return {
     text:
-      effective.windows
-        .filter((window) => window.minutes !== WEEK_MINUTES)
-        .map((window) => {
-          const period =
-            window.minutes % 60 === 0
-              ? `${window.minutes / 60}-hour`
-              : `${window.minutes}-minute`
-          return `${period} ${window.remaining}% left${window.remaining === 0 ? reset(window.resetsAt) : ''}`
-        })
+      windows
+        .map((window) => formatUsageWindowSummary({ window, now }).text)
         .join(' · ') || 'Usage unavailable',
+    detail:
+      windows.map((window) => formatUsageWindow({ window, now }).text).join(' · ') ||
+      'Usage unavailable',
   }
 }

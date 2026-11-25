@@ -11,7 +11,6 @@ import { apiGet } from '../../utils/api'
 import { agentCenterSettingsLink } from '../../lib/agentFeatureUrl'
 import { ProviderLogo } from '../ProviderLogo/ProviderLogo'
 import {
-  effectiveUsageWindows,
   formatProviderUsage,
   hasConfiguredProvider,
   selectUsageProviders,
@@ -36,29 +35,14 @@ function ProviderStatus(props: { model: AgentModelSummary }) {
     (path: string) => apiGet({ path }),
     { refreshInterval: 60_000, revalidateOnFocus: true, shouldRetryOnError: false },
   )
+  const usage = data?.usage ? formatProviderUsage({ usage: data.usage, now }) : undefined
   const details = !supported
     ? 'Usage unavailable'
     : error
       ? 'Usage unavailable'
-      : data?.usage
-        ? formatProviderUsage({ usage: data.usage, now }).text
-        : isLoading
-          ? 'Loading…'
-          : 'Usage unavailable'
-  // An exhausted weekly limit already names its reset in the label.
-  const resetDetails =
-    data?.usage.kind === 'limits' &&
-    !effectiveUsageWindows({ windows: data.usage.windows }).weeklyExhausted
-      ? data.usage.windows
-          .filter((window) => window.resetsAt && window.minutes !== 10080)
-          .map(
-            (window) =>
-              `${window.minutes} min resets ${new Date(window.resetsAt! * 1000).toLocaleString()}`,
-          )
-          .join(' · ')
-      : ''
+      : (usage?.text ?? (isLoading ? 'Loading…' : 'Usage unavailable'))
   const settings = agentCenterSettingsLink()
-  const description = `${props.model.providerName}: ${details}${resetDetails ? ` · ${resetDetails}` : ''}`
+  const description = `${props.model.providerName}: ${usage?.detail ?? details}`
   return (
     <a
       href={settings.href}

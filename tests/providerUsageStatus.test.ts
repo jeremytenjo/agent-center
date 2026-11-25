@@ -69,6 +69,62 @@ test('links provider usage to the AI provider settings page', () => {
   assert.match(html, /app-region:no-drag/)
 })
 
+test('lists every usage window so the title bar matches the settings card', () => {
+  const claudeModel: AgentModelSummary = {
+    id: 'claude-opus-5-5',
+    label: 'Claude Opus 5.5',
+    shortName: 'Opus',
+    description: 'Most capable Claude model for complex agent work.',
+    provider: 'anthropic',
+    providerName: 'Claude',
+    model: 'claude-opus-5-5',
+    runtime: 'claude',
+    auth: { type: 'cli' },
+    command: null,
+    enabled: true,
+    efforts: ['low', 'medium', 'high'],
+    defaultEffort: 'high',
+    hasApiKey: false,
+    ready: true,
+    commandAvailable: true,
+    resolvedCommand: 'claude',
+  }
+  const claudeSettings: AgentModelSettingsView = {
+    ...settings,
+    configuredProviders: ['Claude'],
+    defaultModelId: claudeModel.id,
+    providerDefaults: { Claude: claudeModel.id },
+    models: [claudeModel],
+  }
+  const now = Date.now() / 1000
+  const html = renderToStaticMarkup(
+    createElement(
+      SWRConfig,
+      {
+        value: {
+          fallback: {
+            '/api/agent-models': claudeSettings,
+            [`/api/agent-models/usage?modelId=${claudeModel.id}`]: {
+              usage: {
+                kind: 'limits',
+                windows: [
+                  { minutes: 300, usedPercent: 100, resetsAt: now + 3 * 3600 },
+                  { minutes: 10080, usedPercent: 14, resetsAt: now + 72 * 3600 },
+                ],
+              },
+            },
+          },
+        },
+      },
+      createElement(ProviderUsageStatus),
+    ),
+  )
+  assert.match(html, /Claude: 5-hour 0% left · resets in/)
+  assert.match(html, /Weekly 86% left/)
+  // The tooltip carries the weekly reset even while that window has room left.
+  assert.match(html, /Weekly 86% left · resets in 3d/)
+})
+
 test('links to provider configuration when the project has no ready provider', () => {
   const unconfigured = {
     ...settings,

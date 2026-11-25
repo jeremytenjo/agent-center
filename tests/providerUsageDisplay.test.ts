@@ -22,12 +22,18 @@ test('formats remaining usage and available balances', () => {
         ],
       },
     }).text,
-    '5-hour 68% left',
+    '5-hour 68% left · Weekly 60% left',
   )
   assert.equal(
     formatProviderUsage({
       usage: { kind: 'balance', balances: [{ currency: 'USD', total: '12.50' }] },
     }).text,
+    '12.50 USD left',
+  )
+  assert.deepEqual(
+    formatProviderUsage({
+      usage: { kind: 'balance', balances: [{ currency: 'USD', total: '12.50' }] },
+    }).detail,
     '12.50 USD left',
   )
 })
@@ -131,6 +137,39 @@ test('shows the time until reset when a usage window is exhausted', () => {
   )
 })
 
+test('every provider window appears in the title bar and the settings card', () => {
+  const now = Date.UTC(2026, 0, 1, 12, 0, 0)
+  const usage = {
+    kind: 'limits' as const,
+    windows: [
+      { minutes: 300, usedPercent: 100, resetsAt: (now + 3 * 3600 * 1000) / 1000 },
+      { minutes: 10080, usedPercent: 14, resetsAt: (now + 72 * 3600 * 1000) / 1000 },
+    ],
+  }
+  assert.equal(
+    formatProviderUsage({ usage, now }).text,
+    '5-hour 0% left · resets in 3h · Weekly 86% left',
+  )
+  assert.equal(
+    formatProviderUsage({ usage, now }).detail,
+    '5-hour 0% left · resets in 3h · Weekly 86% left · resets in 3d',
+  )
+  // A shorter exhausted window only names its reset; the weekly window follows.
+  assert.equal(
+    formatProviderUsage({
+      usage: {
+        kind: 'limits',
+        windows: [
+          { minutes: 300, usedPercent: 20, resetsAt: null },
+          { minutes: 10080, usedPercent: 99.4, resetsAt: null },
+        ],
+      },
+      now,
+    }).text,
+    '5-hour 80% left · Weekly 1% left',
+  )
+})
+
 test('formats reset countdowns from under a minute to days', () => {
   const now = Date.UTC(2026, 0, 1, 12, 0, 0)
   const at = (minutes: number): number => (now + minutes * 60_000) / 1000
@@ -152,7 +191,14 @@ test('an exhausted weekly limit reads as 0% left until the weekly reset', () => 
       { minutes: 10080, usedPercent: 100, resetsAt: weeklyReset },
     ],
   }
-  assert.equal(formatProviderUsage({ usage, now }).text, '0% left · resets in 3d 19h')
+  assert.equal(
+    formatProviderUsage({ usage, now }).text,
+    '5-hour 0% left · Weekly 0% left · resets in 3d 19h',
+  )
+  assert.equal(
+    formatProviderUsage({ usage, now }).detail,
+    '5-hour 0% left · resets in 3d 19h · weekly limit reached · Weekly 0% left · resets in 3d 19h',
+  )
   const effective = effectiveUsageWindows({ windows: usage.windows })
   assert.deepEqual(effective.windows[0], {
     minutes: 300,

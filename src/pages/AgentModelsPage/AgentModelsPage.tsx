@@ -13,6 +13,12 @@ import { Popover as PopoverPrimitive } from 'radix-ui'
 
 import { Badge, ErrorState } from '../../components/ui/Ui'
 import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '../../components/ui/accordion'
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -44,7 +50,12 @@ import {
 } from '../../components/ui/select'
 import { Skeleton } from '../../components/ui/skeleton'
 import { ProviderLogo } from '../../components/ProviderLogo/ProviderLogo'
-import { effectiveUsageWindows } from '../../components/ProviderUsageStatus/utils/providerUsageDisplay'
+import {
+  effectiveUsageWindows,
+  formatResetCountdown,
+  usageWindowLabel,
+} from '../../components/ProviderUsageStatus/utils/providerUsageDisplay'
+import type { ProviderUsage } from '../../core/agents/providerUsage/providerUsage'
 import { CodexAccountsCard } from '../../components/CodexAccounts/CodexAccountsCard'
 import { ClaudeAccountCard } from '../../components/ClaudeAccount/ClaudeAccountCard/ClaudeAccountCard'
 import { SetupProviderDialog } from '../../components/ProjectSetup/SetupProviderDialog/SetupProviderDialog'
@@ -158,22 +169,6 @@ function ModelStatus(props: { model: AgentModelSummary }) {
   return <Badge tone='good'>Ready</Badge>
 }
 
-type ProviderUsage =
-  | { kind: 'balance'; balances: { currency: string; total: string }[] }
-  | {
-      kind: 'limits'
-      windows: { minutes: number; usedPercent: number; resetsAt: number | null }[]
-    }
-
-function resetLabel(props: { timestamp: number }): string {
-  const minutes = Math.max(0, Math.ceil((props.timestamp * 1000 - Date.now()) / 60_000))
-  if (minutes === 0) return 'Resetting soon'
-  const days = Math.floor(minutes / 1440)
-  const hours = Math.floor((minutes % 1440) / 60)
-  const remainingMinutes = minutes % 60
-  return `Resets in ${[days ? `${days}d` : '', hours ? `${hours}h` : '', !days && remainingMinutes ? `${remainingMinutes}m` : ''].filter(Boolean).join(' ')}`
-}
-
 function ProviderUsageDisplay(props: { model: AgentModelSummary }) {
   const supported =
     (props.model.provider === 'deepseek' && props.model.auth.type === 'api-key') ||
@@ -229,12 +224,7 @@ function ProviderUsageDisplay(props: { model: AgentModelSummary }) {
         <div className='mt-2 grid gap-3 sm:grid-cols-2'>
           {effectiveUsageWindows({ windows: data.usage.windows }).windows.map(
             (window) => {
-              const label =
-                window.minutes === 10080
-                  ? 'Weekly'
-                  : window.minutes % 60 === 0
-                    ? `${window.minutes / 60}-hour`
-                    : `${window.minutes}-minute`
+              const { label } = usageWindowLabel({ minutes: window.minutes })
               return (
                 <div
                   key={`${window.minutes}-${window.resetsAt}`}
@@ -264,7 +254,7 @@ function ProviderUsageDisplay(props: { model: AgentModelSummary }) {
                       className='text-xs text-muted-foreground'
                       title={new Date(window.resetsAt * 1000).toLocaleString()}
                     >
-                      {resetLabel({ timestamp: window.resetsAt })}
+                      {`Resets in ${formatResetCountdown({ resetsAt: window.resetsAt, now: Date.now() })}`}
                       {window.blockedByWeekly ? ' · weekly limit reached' : ''}
                     </span>
                   ) : null}
@@ -1570,7 +1560,11 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
         </>
       ) : null}
       {view === 'ai-providers' ? (
-        <div className='flex flex-col gap-4'>
+        <Accordion
+          type='multiple'
+          defaultValue={groups.map((group) => group.label)}
+          className='flex flex-col gap-4'
+        >
           {groups.map((group) => {
             const visible = group.models.filter((model) => model.enabled)
             const defaultModel =
@@ -1607,20 +1601,22 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
               savingProviderDefault === group.label ||
               Boolean(importingModelKey?.startsWith(`${group.label}:`))
             return (
-              <Card key={group.label}>
-                <CardContent className='flex flex-col gap-4 p-4'>
-                  <div className='flex flex-wrap items-start justify-between gap-3'>
-                    <div className='flex min-w-0 flex-wrap items-center gap-2'>
-                      <ProviderLogo
-                        provider={group.provider}
-                        className='size-4 text-muted-foreground'
-                      />
-                      <h2 className='text-sm font-medium'>{group.label}</h2>
-                      <span className='text-xs text-muted-foreground'>
-                        {rows.length} {rows.length === 1 ? 'model' : 'models'}
+              <Card key={group.label} className='gap-0 py-0'>
+                <AccordionItem value={group.label} className='border-0'>
+                  <div className='flex flex-wrap items-center justify-between gap-3 px-4 py-3'>
+                    <AccordionTrigger className='flex-none items-center gap-2 py-0'>
+                      <span className='flex min-w-0 flex-wrap items-center gap-2'>
+                        <ProviderLogo
+                          provider={group.provider}
+                          className='size-4 text-muted-foreground'
+                        />
+                        <span className='text-sm font-medium'>{group.label}</span>
+                        <span className='text-xs font-normal text-muted-foreground'>
+                          {rows.length} {rows.length === 1 ? 'model' : 'models'}
+                        </span>
+                        {statusModel ? <ModelStatus model={statusModel} /> : null}
                       </span>
-                      {statusModel ? <ModelStatus model={statusModel} /> : null}
-                    </div>
+                    </AccordionTrigger>
                     <div className='flex flex-wrap items-center gap-2'>
                       <span className='text-xs text-muted-foreground'>Default</span>
                       <Select
@@ -1741,116 +1737,123 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
                       ) : null}
                     </div>
                   </div>
-                  {group.provider === 'openai' ? (
-                    <CodexAccountsCard onChanged={() => void load()} />
-                  ) : null}
-                  {group.provider === 'anthropic' ? (
-                    <ClaudeAccountCard onChanged={() => void load()} />
-                  ) : null}
-                  {defaultModel ? <ProviderUsageDisplay model={defaultModel} /> : null}
-                  {keyModel ? (
-                    <form
-                      className='flex flex-col gap-2 rounded-lg border border-border/60 bg-muted/20 p-2.5 sm:flex-row sm:items-end'
-                      onSubmit={(event) => {
-                        event.preventDefault()
-                        void saveProviderKey(group.label)
-                      }}
-                    >
-                      <Field className='min-w-0 flex-1'>
-                        <FieldLabel htmlFor={`provider-api-key-${group.provider}`}>
-                          API key
-                        </FieldLabel>
-                        <Input
-                          id={`provider-api-key-${group.provider}`}
-                          className='border-input bg-background'
-                          type='password'
-                          autoComplete='off'
-                          placeholder={`Paste your ${group.label} API key`}
-                          value={providerKeyDrafts[group.label] ?? ''}
-                          onChange={(event) =>
-                            setProviderKeyDrafts({
-                              ...providerKeyDrafts,
-                              [group.label]: event.target.value,
-                            })
-                          }
-                          disabled={savingProviderKey === group.label}
-                        />
-                        <span className='text-xs text-muted-foreground'>
-                          Saved locally for this project and never returned to the
-                          browser.
-                        </span>
-                      </Field>
-                      <Button
-                        type='submit'
-                        size='sm'
-                        disabled={
-                          savingProviderKey === group.label ||
-                          !(providerKeyDrafts[group.label] ?? '').trim()
-                        }
-                      >
-                        {savingProviderKey === group.label ? 'Saving…' : 'Save key'}
-                      </Button>
-                    </form>
-                  ) : null}
-                  {availableErrors[group.label] ? (
-                    <p className='text-xs text-muted-foreground'>
-                      Could not load all provider models: {availableErrors[group.label]}
-                    </p>
-                  ) : null}
-                  <div className='flex flex-col divide-y divide-border/60'>
-                    {rows.map((row) => {
-                      const configured = row.configured
-                      const isDefault = configured?.id === defaultModel?.id
-                      return (
-                        <div
-                          key={row.key}
-                          className='flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between'
+                  <AccordionContent className='px-4 pt-0'>
+                    <div className='flex flex-col gap-4'>
+                      {group.provider === 'openai' ? (
+                        <CodexAccountsCard onChanged={() => void load()} />
+                      ) : null}
+                      {group.provider === 'anthropic' ? (
+                        <ClaudeAccountCard onChanged={() => void load()} />
+                      ) : null}
+                      {defaultModel ? (
+                        <ProviderUsageDisplay model={defaultModel} />
+                      ) : null}
+                      {keyModel ? (
+                        <form
+                          className='flex flex-col gap-2 rounded-lg border border-border/60 bg-muted/20 p-2.5 sm:flex-row sm:items-end'
+                          onSubmit={(event) => {
+                            event.preventDefault()
+                            void saveProviderKey(group.label)
+                          }}
                         >
-                          <div className='flex min-w-0 flex-col gap-1'>
-                            <div className='flex flex-wrap items-center gap-2'>
-                              <span className='text-sm font-medium'>{row.name}</span>
-                              {isDefault ? <Badge tone='good'>Default</Badge> : null}
-                              {configured ? null : (
-                                <Badge tone='neutral'>Available</Badge>
-                              )}
+                          <Field className='min-w-0 flex-1'>
+                            <FieldLabel htmlFor={`provider-api-key-${group.provider}`}>
+                              API key
+                            </FieldLabel>
+                            <Input
+                              id={`provider-api-key-${group.provider}`}
+                              className='border-input bg-background'
+                              type='password'
+                              autoComplete='off'
+                              placeholder={`Paste your ${group.label} API key`}
+                              value={providerKeyDrafts[group.label] ?? ''}
+                              onChange={(event) =>
+                                setProviderKeyDrafts({
+                                  ...providerKeyDrafts,
+                                  [group.label]: event.target.value,
+                                })
+                              }
+                              disabled={savingProviderKey === group.label}
+                            />
+                            <span className='text-xs text-muted-foreground'>
+                              Saved locally for this project and never returned to the
+                              browser.
+                            </span>
+                          </Field>
+                          <Button
+                            type='submit'
+                            size='sm'
+                            disabled={
+                              savingProviderKey === group.label ||
+                              !(providerKeyDrafts[group.label] ?? '').trim()
+                            }
+                          >
+                            {savingProviderKey === group.label ? 'Saving…' : 'Save key'}
+                          </Button>
+                        </form>
+                      ) : null}
+                      {availableErrors[group.label] ? (
+                        <p className='text-xs text-muted-foreground'>
+                          Could not load all provider models:{' '}
+                          {availableErrors[group.label]}
+                        </p>
+                      ) : null}
+                      <div className='flex flex-col divide-y divide-border/60'>
+                        {rows.map((row) => {
+                          const configured = row.configured
+                          const isDefault = configured?.id === defaultModel?.id
+                          return (
+                            <div
+                              key={row.key}
+                              className='flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between'
+                            >
+                              <div className='flex min-w-0 flex-col gap-1'>
+                                <div className='flex flex-wrap items-center gap-2'>
+                                  <span className='text-sm font-medium'>{row.name}</span>
+                                  {isDefault ? <Badge tone='good'>Default</Badge> : null}
+                                  {configured ? null : (
+                                    <Badge tone='neutral'>Available</Badge>
+                                  )}
+                                </div>
+                                {row.description ? (
+                                  <p className='text-xs text-muted-foreground'>
+                                    {row.description}
+                                  </p>
+                                ) : null}
+                              </div>
+                              <div className='flex shrink-0 flex-wrap items-center gap-2'>
+                                {configured ? (
+                                  <Button
+                                    variant='ghost'
+                                    size='sm'
+                                    onClick={() => openEdit(configured)}
+                                  >
+                                    Edit
+                                  </Button>
+                                ) : null}
+                                {configured ? (
+                                  <Button
+                                    variant='ghost'
+                                    size='sm'
+                                    className='text-destructive'
+                                    disabled={settings.models.length <= 1}
+                                    onClick={() => setDeleteTarget(configured)}
+                                  >
+                                    Delete
+                                  </Button>
+                                ) : null}
+                              </div>
                             </div>
-                            {row.description ? (
-                              <p className='text-xs text-muted-foreground'>
-                                {row.description}
-                              </p>
-                            ) : null}
-                          </div>
-                          <div className='flex shrink-0 flex-wrap items-center gap-2'>
-                            {configured ? (
-                              <Button
-                                variant='ghost'
-                                size='sm'
-                                onClick={() => openEdit(configured)}
-                              >
-                                Edit
-                              </Button>
-                            ) : null}
-                            {configured ? (
-                              <Button
-                                variant='ghost'
-                                size='sm'
-                                className='text-destructive'
-                                disabled={settings.models.length <= 1}
-                                onClick={() => setDeleteTarget(configured)}
-                              >
-                                Delete
-                              </Button>
-                            ) : null}
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </CardContent>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
               </Card>
             )
           })}
-        </div>
+        </Accordion>
       ) : null}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
