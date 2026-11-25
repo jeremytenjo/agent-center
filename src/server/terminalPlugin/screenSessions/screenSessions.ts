@@ -70,41 +70,38 @@ export function openScreen(props: {
 } {
   const attached = screenExists({ name: props.name }).exists
   const config = screenConfig()
-  if (!attached) {
-    if (props.resumeOnly)
-      throw new Error('The previous terminal session is no longer running.')
-    // Sessions created before the scrollback fix cannot be reused because
-    // screen holds the alternate screen for its whole lifetime.
-    const legacyName = props.name.replace(/^agent-center-v\d+-/, 'agent-center-')
-    if (legacyName !== props.name)
-      spawnSync(executable, ['-S', legacyName, '-X', 'quit'], { timeout: 5000 })
-    const configuredShell = process.env.SHELL
-    const shell =
-      configuredShell && configuredShell !== '/bin/sh'
-        ? configuredShell
-        : userInfo().shell || configuredShell || '/bin/sh'
-    const result = spawnSync(
-      executable,
-      ['-c', config.path, '-U', '-dmS', props.name, shell, '-l'],
-      {
-        cwd: props.root,
-        env: props.env ?? process.env,
-        encoding: 'utf8',
-        timeout: 5000,
-      },
-    )
-    if (result.error || result.status !== 0)
-      throw new Error(
-        `Unable to start persistent terminal: ${result.error?.message ?? result.stderr.trim()}`,
-      )
-  }
   if (attached) {
     // Sessions created by older versions may have started in screen's legacy encoding.
     spawnSync(executable, ['-S', props.name, '-p', '0', '-X', 'utf8', 'on'], {
       timeout: 5000,
     })
+    return { attached, executable, args: ['-c', config.path, '-U', '-x', props.name] }
   }
-  return { attached, executable, args: ['-c', config.path, '-U', '-x', props.name] }
+  if (props.resumeOnly)
+    throw new Error('The previous terminal session is no longer running.')
+  // Sessions created before the scrollback fix cannot be reused because
+  // screen holds the alternate screen for its whole lifetime.
+  const legacyName = props.name.replace(/^agent-center-v\d+-/, 'agent-center-')
+  if (legacyName !== props.name)
+    spawnSync(executable, ['-S', legacyName, '-X', 'quit'], { timeout: 5000 })
+  const configuredShell = process.env.SHELL
+  const shell =
+    configuredShell && configuredShell !== '/bin/sh'
+      ? configuredShell
+      : userInfo().shell || configuredShell || '/bin/sh'
+  /*
+   * Create the session attached, inside the caller's pty. A detached
+   * `screen -dm` session always starts at 80x24 whatever the terminal size, so
+   * the shell drew its first prompt in a 24-row window and screen added the
+   * panel's extra rows above it on attach, leaving the prompt halfway down.
+   * Started inside the pty, the session takes the panel's size from the start,
+   * and screen's autodetach keeps it alive when the client goes away.
+   */
+  return {
+    attached,
+    executable,
+    args: ['-c', config.path, '-U', '-S', props.name, shell, '-l'],
+  }
 }
 export function closeScreen(props: { name: string }): { closed: boolean } {
   const result = spawnSync(executable, ['-S', props.name, '-X', 'quit'], {

@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
-import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer } from 'vite'
@@ -763,6 +763,57 @@ test(
       })
       assert.match(output, /SIZE:47 132/)
     } finally {
+      socket?.terminate()
+      await server.close()
+      closeScreen({ name: terminalScreenName({ root, id: sessionId }).name })
+      await rm(root, { recursive: true, force: true })
+    }
+  },
+)
+
+test(
+  'a new persistent terminal shell starts at the requested size, not screen’s 80x24 default',
+  { skip: !screenAvailable().available },
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), 'workspace-terminal-startsize-'))
+    const sessionId = `test-${randomUUID()}`
+    const sizeFile = join(root, 'startup-size.txt')
+    const shellScript = join(root, 'record-size-shell')
+    // The shell records its size before printing anything, which is when the
+    // first prompt is drawn.
+    await writeFile(
+      shellScript,
+      `#!/bin/sh\nstty size > "${sizeFile}"\nexec /bin/sh "$@"\n`,
+    )
+    await chmod(shellScript, 0o755)
+    const previousShell = process.env.SHELL
+    process.env.SHELL = shellScript
+    const server = await createServer({
+      configFile: false,
+      optimizeDeps: { noDiscovery: true, include: [] },
+      plugins: [terminalPlugin({ root })],
+      server: { host: '127.0.0.1', port: 0 },
+    })
+    let socket: WebSocket | undefined
+    try {
+      await server.listen()
+      const address = server.httpServer!.address()
+      assert.ok(address && typeof address !== 'string')
+      socket = new WebSocket(
+        `ws://127.0.0.1:${address.port}/api/workspace/terminal?session=${sessionId}&cols=132&rows=47`,
+        { origin: `http://127.0.0.1:${address.port}` },
+      )
+      const deadline = Date.now() + 10000
+      let size = ''
+      while (Date.now() < deadline) {
+        size = await readFile(sizeFile, 'utf8').catch(() => '')
+        if (size.trim()) break
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      }
+      assert.equal(size.trim(), '47 132')
+    } finally {
+      if (previousShell === undefined) delete process.env.SHELL
+      else process.env.SHELL = previousShell
       socket?.terminate()
       await server.close()
       closeScreen({ name: terminalScreenName({ root, id: sessionId }).name })
