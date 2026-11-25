@@ -79,8 +79,6 @@ type DshJob = {
   child: ChildProcessWithoutNullStreams
   busy: boolean
   progress: string
-  /** Latest assistant text snapshot, kept apart from reasoning. */
-  answer: string
   stopped?: boolean
   finished?: boolean
   runtimeRoot: string
@@ -383,7 +381,6 @@ export function createConversationRunner(props: {
       child,
       busy: true,
       progress: 'Starting agent…',
-      answer: '',
       runtimeRoot,
       baseline: changesBaseline,
       startRevision,
@@ -416,10 +413,8 @@ export function createConversationRunner(props: {
         events: normalized,
       }).activities
       normalized.forEach((item) => {
-        if (item.kind === 'message' && item.text.trim()) {
+        if (item.kind === 'message' && item.text.trim())
           job.progress = item.text.slice(-4000)
-          job.answer = item.text.slice(-30_000)
-        }
         if (item.kind === 'reasoning' && item.text.trim())
           job.progress = item.text.slice(-4000)
       })
@@ -850,11 +845,7 @@ export function createConversationRunner(props: {
       const job = dshJobs.get(args.conversationId)
       const client = codexClients.get(args.conversationId)
       const busy = Boolean(job?.busy || client?.busy)
-      const progress = job?.busy
-        ? job.answer || job.progress
-        : client?.busy
-          ? client.progress
-          : ''
+      const progress = job?.busy ? job.progress : client?.busy ? client.progress : ''
       let runtimeError: string | null = null
       let runtime: AgentModelConfig['runtime'] | null = null
       try {

@@ -149,7 +149,7 @@ export function agentModelRuntimeError(props: {
   if (props.model.auth.type === 'api-key') {
     const key = props.model.apiKey ?? process.env[props.model.auth.envKey]
     if (!key)
-      return `${props.model.label} needs an API key. Add one in Agent Center model settings or set ${props.model.auth.envKey}.`
+      return `${props.model.label} needs an API key. Add one in Agent Center model settings.`
   }
   const command = agentModelCommand({
     model: props.model,
@@ -178,7 +178,7 @@ export function createAgentModelConnection(props: {
     const key = props.model.apiKey ?? process.env[props.model.auth.envKey]
     if (!key)
       throw new Error(
-        `${props.model.label} needs an API key. Add one in Agent Center model settings or set ${props.model.auth.envKey}.`,
+        `${props.model.label} needs an API key. Add one in Agent Center model settings.`,
       )
     env[props.model.auth.envKey] = key
     secret = key

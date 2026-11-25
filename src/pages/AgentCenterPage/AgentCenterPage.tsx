@@ -755,6 +755,9 @@ export function AgentSidebar(props: {
   const [conversationNameError, setConversationNameError] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [settleConversationOpen, setSettleConversationOpen] = useState(false)
+  useEffect(() => {
+    setSettleConversationOpen(false)
+  }, [selectedConversationId])
   const [searchingMessages, setSearchingMessages] = useState(false)
   const lastAgentActivity = useRef<Map<string, string | undefined>>(new Map())
   const notificationsReady = useRef(false)
@@ -1796,7 +1799,7 @@ export function AgentSidebar(props: {
         ) : props.workspace ? (
           <div className='min-w-0'>
             <div className='flex items-center gap-1'>
-              <h2 className='truncate font-medium'>{props.workspace.projectName}</h2>
+              <h2 className='truncate font-medium'>Agents</h2>
             </div>
           </div>
         ) : (
@@ -1883,7 +1886,7 @@ export function AgentSidebar(props: {
                         void settleSelectedConversation()
                         return
                       }
-                      setSettleConversationOpen(true)
+                      setSettleConversationOpen((open) => !open)
                     }}
                   >
                     <CheckIcon />
@@ -1962,6 +1965,42 @@ export function AgentSidebar(props: {
           ) : null}
         </div>
       </div>
+      {settleConversationOpen &&
+      selectedConversation &&
+      !selectedFeature &&
+      !selectedAgentId ? (
+        <div
+          role='group'
+          aria-label='Confirm settle conversation'
+          className='flex shrink-0 flex-col gap-2 rounded-xl border border-border/70 bg-card/40 p-3'
+        >
+          <p className='text-xs text-pretty text-muted-foreground'>
+            Move “{selectedConversation.title ?? 'Untitled conversation'}” to Settled and
+            close it? You can un-settle it from the Settled list.
+          </p>
+          <div className='flex items-center justify-end gap-2'>
+            <Button
+              type='button'
+              size='sm'
+              variant='ghost'
+              onClick={() => setSettleConversationOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type='button'
+              size='sm'
+              autoFocus
+              onClick={() => {
+                setSettleConversationOpen(false)
+                void settleSelectedConversation()
+              }}
+            >
+              Settle
+            </Button>
+          </div>
+        </div>
+      ) : null}
       {selectedConversationId && !selectedFeature && !selectedAgentId ? (
         <AgentConversationPane
           key={selectedConversationId}
@@ -2443,28 +2482,6 @@ export function AgentSidebar(props: {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <AlertDialog open={settleConversationOpen} onOpenChange={setSettleConversationOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Settle conversation?</AlertDialogTitle>
-            <AlertDialogDescription>
-              “{selectedConversation?.title ?? 'Untitled conversation'}” moves to Settled
-              and closes. You can un-settle it from the Settled list.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                setSettleConversationOpen(false)
-                void settleSelectedConversation()
-              }}
-            >
-              Settle
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </aside>
   )
 }

@@ -39,17 +39,29 @@ export type Route =
     }
   | { name: 'feature-history'; featureId: string; from?: FeatureTab }
 
-function parseHash(hash: string): Route {
+export function parseHash(hash: string): Route {
   const [path, query = ''] = hash.replace(/^#\/?/, '').split('?')
   const clean = path
   const segments = clean.split('/').filter(Boolean)
   if (segments.length === 0) return { name: 'home' }
   if (segments[0] === 'workspace') return { name: 'workspace' }
   if (segments[0] === 'projects') return { name: 'projects' }
-  if (segments[0] === 'agent-center') return { name: 'features' }
-  if (segments[0] === 'agent-center' && segments[1] === 'agent-types')
-    return { name: 'agent-types' }
-  if (segments[0] === 'agent-center' || segments[0] === 'agents') {
+  if (segments[0] === 'agent-center') {
+    if (segments[1] === 'agent-types') return { name: 'agent-types' }
+    if (segments[1] === 'settings') {
+      return {
+        name: 'agent-settings',
+        tab:
+          segments[2] === 'shortcuts'
+            ? 'shortcuts'
+            : segments[2] === 'config'
+              ? 'config'
+              : 'general',
+      }
+    }
+    return { name: 'features' }
+  }
+  if (segments[0] === 'agents') {
     if (segments[1] === 'settings') {
       return {
         name: 'agent-settings',

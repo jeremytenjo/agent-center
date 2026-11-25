@@ -129,13 +129,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   const inspection = useSWR<ConversationInspection>(
     `/api/agent-conversations/${encodeURIComponent(props.conversationId)}`,
     (path: string) => apiGet<ConversationInspection>({ path }),
-    {
-      // Poll faster while a turn runs so the streamed reply grows in view;
-      // fall back to a slow refresh for an idle conversation.
-      refreshInterval: (data) => (data?.busy ? 600 : 1500),
-      revalidateOnFocus: true,
-      shouldRetryOnError: false,
-    },
+    { refreshInterval: 1500, revalidateOnFocus: true, shouldRetryOnError: false },
   )
   const modelSettings = useSWR<AgentModelSettingsView>(
     '/api/agent-models',
@@ -152,7 +146,6 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     isSetupConversation: conversation?.title === 'Project setup',
   })
   const busy = Boolean(inspection.data?.busy)
-  const streamingText = busy ? progress.trim() : ''
   const onSettled = useRef(props.onSettled)
   onSettled.current = props.onSettled
   const [draft, setDraft] = useState(() =>
@@ -230,24 +223,8 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
             createdAt: message.createdAt,
           })),
         ...(inspection.data?.activities ?? []),
-        // The reply is not stored until the turn finishes; render the live
-        // stream as the assistant message while it is still arriving.
-        ...(streamingText
-          ? [
-              {
-                id: `streaming:${props.conversationId}`,
-                type: 'agentMessage' as const,
-                text: streamingText,
-              },
-            ]
-          : []),
       ]),
-    [
-      conversation?.messages,
-      inspection.data?.activities,
-      streamingText,
-      props.conversationId,
-    ],
+    [conversation?.messages, inspection.data?.activities],
   )
   const attachmentsFor = useCallback(
     (item: ConversationItem) => {
@@ -293,7 +270,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   useEffect(() => {
     const element = messagesRef.current
     if (element) element.scrollTop = element.scrollHeight
-  }, [messageCount, optimistic.messages.length, busy, pendingSince, streamingText.length])
+  }, [messageCount, optimistic.messages.length, busy, pendingSince])
 
   // The server reports `busy` only after the run starts. Show the work state as
   // soon as the user sends so the gap never looks like a dropped message.
@@ -661,6 +638,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
           message.role === 'error' && message.text.slice(0, 4_000) === lastError,
       )
     : false
+  const progress = inspection.data?.progress ?? ''
   const runtimeError = inspection.data?.runtimeError ?? null
   const isSetupConversation =
     conversation.typeId === 'setup-assistant' ||
@@ -678,12 +656,15 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
         </p>
       ) : null}
       {runtimeError ? (
-        <p
+        <div
           role='alert'
-          className='shrink-0 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive'
+          className='flex shrink-0 flex-col items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive'
         >
-          {runtimeError}
-        </p>
+          <p>{runtimeError}</p>
+          <Button type='button' size='sm' variant='outline' onClick={openProjectSettings}>
+            Open model settings
+          </Button>
+        </div>
       ) : null}
       {queueError ? (
         <p role='alert' className='shrink-0 text-xs text-destructive'>
@@ -730,7 +711,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
         working={{
           active: busy || pendingSince !== null,
           startedAt: workingSince ?? pendingSince,
-          progress: streamingText ? '' : progress,
+          progress,
         }}
         question={
           inspection.data?.question

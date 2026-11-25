@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+import { parseHash } from '../src/hooks/useHashRoute'
+
+test('settings and agent type routes win over the agents root', () => {
+  assert.deepEqual(parseHash('#/agent-center/settings/general'), {
+    name: 'agent-settings',
+    tab: 'general',
+  })
+  assert.deepEqual(parseHash('#/agent-center/settings/config'), {
+    name: 'agent-settings',
+    tab: 'config',
+  })
+  assert.deepEqual(parseHash('#/agent-center/settings/shortcuts'), {
+    name: 'agent-settings',
+    tab: 'shortcuts',
+  })
+  assert.deepEqual(parseHash('#/agent-center/agent-types'), { name: 'agent-types' })
+  assert.deepEqual(parseHash('#/agent-center'), { name: 'features' })
+  assert.deepEqual(parseHash('#/agents'), { name: 'agent-settings', tab: 'general' })
+})
+
+test('settings tabs keep their query params out of the route', () => {
+  assert.deepEqual(parseHash('#/agent-center/settings/general?conversation=abc'), {
+    name: 'agent-settings',
+    tab: 'general',
+  })
+})
