@@ -10,6 +10,8 @@ import {
   type ProjectWorkspace,
 } from '../core/repositories/listProjectWorkspaces/listProjectWorkspaces'
 import { createDevServers } from './workspaces/devServers'
+import { createElectronPreviews } from './electronPreview/electronPreview'
+import { detectElectronApp } from '../core/repositories/electronApp/electronApp'
 import { removeProjectWorktree } from '../core/repositories/removeProjectWorktree/removeProjectWorktree'
 import { createWorkspaceRoots, type WorkspaceRoots } from './workspaces/workspaceRoots'
 import { searchProjectFiles } from '../core/repositories/searchProjectFiles/searchProjectFiles'
@@ -747,6 +749,7 @@ export function agentCenterApiPlugin(props: {
     root: props.root,
     basePort: Number(new URL(props.mainAppUrl ?? 'http://127.0.0.1:8081').port) || 8081,
   })
+  const electronPreviews = createElectronPreviews({ root: props.root })
   const runner = createRuntimeSupervisor({ root: props.root })
   /** The projects screen manages only the Agent Center global provider accounts. */
   const homeGlobalScope = process.env.AGENT_CENTER_PROVIDER_SCOPE === 'global'
@@ -888,6 +891,7 @@ export function agentCenterApiPlugin(props: {
       ) {
         previews.close()
         devServers.close()
+        electronPreviews.close()
         sendJson({ response, status: 200, body: { ok: true } })
         return
       }
@@ -3841,6 +3845,7 @@ export function agentCenterApiPlugin(props: {
               message: 'The main project checkout cannot be removed.',
             })
           await devServers.stop(input.workspaceId)
+          await electronPreviews.stop(target.id)
           props.terminalLifecycle?.stopWorkspace?.(
             await workspaces.resolveRoot(input.workspaceId),
           )
@@ -3904,6 +3909,109 @@ export function agentCenterApiPlugin(props: {
                 ...(agentCenterUrl ? { agentCenterUrl } : {}),
               }),
             },
+          })
+          return
+        }
+
+        if (url.pathname === '/api/electron-preview' && request.method === 'GET') {
+          const workspace = await workspaces.resolve(url.searchParams.get('workspaceId'))
+          sendJson({
+            response,
+            status: 200,
+            body: {
+              app: await detectElectronApp({ root: workspace.path }),
+              preview: electronPreviews.get(workspace.id),
+            },
+          })
+          return
+        }
+
+        if (url.pathname === '/api/electron-preview' && request.method === 'POST') {
+          const input = z
+            .object({
+              workspaceId: z.string().min(1),
+              action: z.enum(['start', 'stop', 'restart', 'show', 'select-target']),
+              targetId: z.string().min(1).max(256).optional(),
+            })
+            .strict()
+            .parse(await readBody({ request }))
+          const workspace = await workspaces.resolve(input.workspaceId)
+          const target = { workspaceId: workspace.id, checkout: workspace.path }
+          let preview
+          if (input.action === 'start') preview = await electronPreviews.start(target)
+          else if (input.action === 'restart') preview = await electronPreviews.restart(target)
+          else if (input.action === 'stop') preview = await electronPreviews.stop(workspace.id)
+          else if (input.action === 'show') {
+            await electronPreviews.show(workspace.id)
+            preview = electronPreviews.get(workspace.id)
+          } else {
+            if (!input.targetId)
+              throw new AgentCenterError({
+                code: ERROR_CODES.invalidArguments,
+                message: 'Choose a window to show.',
+              })
+            preview = await electronPreviews.selectTarget(workspace.id, input.targetId)
+          }
+          sendJson({ response, status: 200, body: { preview } })
+          return
+        }
+
+        if (url.pathname === '/api/electron-preview/input' && request.method === 'POST') {
+          const modifiers = z.number().int().min(0).max(15).optional()
+          const input = z
+            .object({
+              workspaceId: z.string().min(1),
+              event: z.discriminatedUnion('type', [
+                z
+                  .object({
+                    type: z.literal('mouse'),
+                    action: z.enum(['mousePressed', 'mouseReleased', 'mouseMoved', 'mouseWheel']),
+                    x: z.number().finite(),
+                    y: z.number().finite(),
+                    button: z.enum(['none', 'left', 'middle', 'right']).optional(),
+                    clickCount: z.number().int().min(0).max(3).optional(),
+                    deltaX: z.number().finite().optional(),
+                    deltaY: z.number().finite().optional(),
+                    modifiers,
+                  })
+                  .strict(),
+                z
+                  .object({
+                    type: z.literal('key'),
+                    action: z.enum(['keyDown', 'keyUp', 'rawKeyDown', 'char']),
+                    key: z.string().max(64).optional(),
+                    code: z.string().max(64).optional(),
+                    text: z.string().max(16).optional(),
+                    keyCode: z.number().int().min(0).max(1024).optional(),
+                    modifiers,
+                  })
+                  .strict(),
+                z.object({ type: z.literal('text'), text: z.string().max(10_000) }).strict(),
+              ]),
+            })
+            .strict()
+            .parse(await readBody({ request }))
+          const workspace = await workspaces.resolve(input.workspaceId)
+          await electronPreviews.input(workspace.id, input.event)
+          sendJson({ response, status: 200, body: { ok: true } })
+          return
+        }
+
+        if (url.pathname === '/api/electron-preview/stream' && request.method === 'GET') {
+          const workspace = await workspaces.resolve(url.searchParams.get('workspaceId'))
+          response.writeHead(200, {
+            'Content-Type': 'text/event-stream',
+            'Cache-Control': 'no-cache, no-transform',
+            Connection: 'keep-alive',
+            'X-Accel-Buffering': 'no',
+          })
+          const unsubscribe = electronPreviews.subscribe(workspace.id, (event) => {
+            response.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
+          })
+          const ping = setInterval(() => response.write(': ping\n\n'), 25_000)
+          request.on('close', () => {
+            clearInterval(ping)
+            unsubscribe()
           })
           return
         }
@@ -5141,6 +5249,7 @@ export function agentCenterApiPlugin(props: {
         closeWatcher()
         previews.close()
         devServers.close()
+        electronPreviews.close()
         runner.close()
         conversationRunner.close()
       })
@@ -5160,6 +5269,7 @@ export function agentCenterApiPlugin(props: {
         closeWatcher()
         previews.close()
         devServers.close()
+        electronPreviews.close()
         runner.close()
         conversationRunner.close()
       })
