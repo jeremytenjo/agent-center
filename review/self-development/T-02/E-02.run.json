@@ -1,0 +1,23 @@
+{
+ "evaluationId": "E-02",
+ "result": "pass",
+ "evaluatedBy": "claude-review",
+ "gitRevision": "48e083df87e252069e4fae590d40f8c7681b175a",
+ "score": 1,
+ "findings": [],
+ "evidence": [
+  {
+   "id": "EV-01",
+   "type": "file",
+   "description": "T-02 review",
+   "path": "review/self-development/T-02/review.md"
+  }
+ ],
+ "remediationTaskIds": [],
+ "harness": {
+  "agent": "claude-code",
+  "provider": "anthropic",
+  "model": "claude-opus-5-5"
+ },
+ "notes": "Covers T-02 (Agent Center repository detection and project config)."
+}

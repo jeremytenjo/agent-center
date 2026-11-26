@@ -1,0 +1,29 @@
+{
+ "evaluationId": "E-01",
+ "result": "pass",
+ "evaluatedBy": "claude-review",
+ "gitRevision": "48e083df87e252069e4fae590d40f8c7681b175a",
+ "score": 1,
+ "findings": [],
+ "evidence": [
+  {
+   "id": "EV-01",
+   "type": "log",
+   "description": "Full test suite",
+   "path": "review/self-development/T-02/test.log"
+  },
+  {
+   "id": "EV-02",
+   "type": "log",
+   "description": "Typecheck",
+   "path": "review/self-development/T-02/typecheck.log"
+  }
+ ],
+ "remediationTaskIds": [],
+ "harness": {
+  "agent": "claude-code",
+  "provider": "anthropic",
+  "model": "claude-opus-5-5"
+ },
+ "notes": "Covers T-02 (Agent Center repository detection and project config)."
+}
