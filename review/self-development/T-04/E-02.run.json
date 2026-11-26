@@ -1,0 +1,23 @@
+{
+ "evaluationId": "E-02",
+ "result": "pass",
+ "evaluatedBy": "claude-review",
+ "gitRevision": "27b069eff32626a0007bf63390a4957accd29a0b",
+ "score": 1,
+ "findings": [],
+ "evidence": [
+  {
+   "id": "EV-01",
+   "type": "file",
+   "description": "T-04 review",
+   "path": "review/self-development/T-04/review.md"
+  }
+ ],
+ "remediationTaskIds": [],
+ "harness": {
+  "agent": "claude-code",
+  "provider": "anthropic",
+  "model": "claude-opus-5-5"
+ },
+ "notes": "Covers T-04 (desktop wiring); T-01 reopened for esbuild external and source-mode restart."
+}
