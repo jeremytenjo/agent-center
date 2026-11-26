@@ -143,14 +143,6 @@ declare global {
       disablePreviewEmulation: (id: string) => void
       openPreviewExternal: (id: string) => void
       clearPreviewStorage: (id: string) => Promise<void>
-      /** Supported system browsers whose cookies can be imported (macOS only). */
-      listSignInBrowsers?: () => Promise<{ browsers: { id: string; name: string }[] }>
-      openPreviewInBrowser?: (id: string, browserId: string) => Promise<null>
-      /** Copies the site's cookies from the browser into the preview and reloads it. */
-      importPreviewBrowserCookies?: (
-        id: string,
-        browserId: string,
-      ) => Promise<{ imported: number; domain: string }>
       setPreviewBounds: (props: {
         id: string
         bounds: { x: number; y: number; width: number; height: number }

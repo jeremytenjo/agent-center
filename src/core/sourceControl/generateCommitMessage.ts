@@ -10,6 +10,8 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 
 import {
+  agentModelRuntimeError,
+  connectedModelChoice,
   createAgentModelConnection,
   readAgentModelSettings,
   type AgentModelConnection,
@@ -357,22 +359,21 @@ export async function generateSourceControlMessage(props: {
   const { settings } = await readAgentModelSettings({
     root: props.settingsRoot ?? props.root,
   })
-  const model =
-    settings.models.find(
-      (candidate) => candidate.id === settings.commitMessageModelId && candidate.enabled,
-    ) ??
-    settings.models.find(
-      (candidate) => candidate.id === settings.defaultModelId && candidate.enabled,
-    ) ??
-    settings.models.find((candidate) => candidate.enabled)
+  // A commit model on a provider that was never connected uses the connected default.
+  const choice = connectedModelChoice({
+    settings,
+    modelId: settings.commitMessageModelId ?? settings.defaultModelId,
+    effort: settings.commitMessageEffort ?? '',
+  })
+  const model = settings.models.find(
+    (candidate) => candidate.id === choice.modelId && candidate.enabled,
+  )
   if (!model)
     throw new Error('Choose an enabled commit message model in AI Providers settings.')
+  const readiness = agentModelRuntimeError({ model })
+  if (readiness) throw new Error(readiness)
   const connection = createAgentModelConnection({ model })
-  const modelEfforts = model.efforts?.length ? model.efforts : ['low', 'medium', 'high']
-  const effort =
-    settings.commitMessageEffort && modelEfforts.includes(settings.commitMessageEffort)
-      ? settings.commitMessageEffort
-      : model.defaultEffort
+  const effort = choice.effort || model.defaultEffort
   const prompt = await promptFor({ root: props.root })
   const text =
     model.runtime === 'codex'

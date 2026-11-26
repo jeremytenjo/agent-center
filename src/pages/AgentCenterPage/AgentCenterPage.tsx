@@ -641,7 +641,7 @@ export function AgentSidebar(props: {
   }
 }) {
   const settingsLink = agentCenterSettingsLink()
-  const { modelLabel } = useConnectedModelLabel()
+  const { connectedModel, modelLabel } = useConnectedModelLabel()
   const {
     data: agentsData,
     error: agentsRequestError,
@@ -1658,11 +1658,12 @@ export function AgentSidebar(props: {
         key={conversation.id}
         title={conversation.title ?? 'Untitled conversation'}
         status={status}
-        detail={
-          modelLabel(conversation.modelId) === noAiProviderLabel
-            ? `${capitalizeName(conversation.typeName)} · ${noAiProviderLabel}`
-            : `${capitalizeName(conversation.typeName)} · ${conversation.modelId} · ${conversation.effort} effort`
-        }
+        detail={(() => {
+          const running = connectedModel(conversation.modelId, conversation.effort)
+          return running
+            ? `${capitalizeName(conversation.typeName)} · ${running.modelId} · ${running.effort} effort`
+            : `${capitalizeName(conversation.typeName)} · ${noAiProviderLabel}`
+        })()}
         meta={
           <>
             <span>

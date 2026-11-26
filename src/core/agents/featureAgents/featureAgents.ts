@@ -4,8 +4,12 @@ import { ERROR_CODES, AgentCenterError } from '../../errors/AgentCenterError'
 import { loadFeatureBundle } from '../../features/loadFeatureBundle/loadFeatureBundle'
 import { mutateFeatureState } from '../../repositories/stateRepository/stateRepository'
 import { agentNameFromGoal } from '../../../lib/agentName'
-import { listAgentModelSettings } from '../agentModelSettings/agentModelSettings'
-import { defaultAgentModelSettings } from '../../../lib/agentModels'
+import {
+  connectedModelChoice,
+  listAgentModelSettings,
+  readAgentModelSettings,
+} from '../agentModelSettings/agentModelSettings'
+import { followDefaultModelId } from '../../../lib/agentModels'
 import { AGENT_CENTER_AGENT_TYPE_ID } from '../../../schemas/agentType.schema'
 import type {
   FeatureAgent,
@@ -77,7 +81,8 @@ export function readFeatureAgents(props: {
     name: legacyName || 'Agent 1',
     reasoningEffort: 'medium',
     ...(legacyGoal ? { goal: legacyGoal } : {}),
-    modelId: props.state.featureAgentModel ?? defaultAgentModelSettings.defaultModelId,
+    // No saved model: follow the connected default when the agent runs.
+    modelId: props.state.featureAgentModel ?? followDefaultModelId,
     createdAt: props.state.updatedAt,
     ...(legacyStarted ? { startedAt: props.state.updatedAt } : {}),
     ...(props.state.featureAgentThreadId
@@ -213,6 +218,15 @@ export async function createFeatureAgent(props: {
   input: { name?: string; goal?: string; effort?: string; modelId?: string }
 }): Promise<FeatureAgentsView> {
   const settings = await listAgentModelSettings({ root: props.root })
+  const typeDefault = settings.typeDefaults[AGENT_CENTER_AGENT_TYPE_ID]
+  // A requested or saved default on a provider that was never connected starts
+  // on the connected default instead.
+  const { settings: stored } = await readAgentModelSettings({ root: props.root })
+  const start = connectedModelChoice({
+    settings: stored,
+    modelId: props.input.modelId || typeDefault?.modelId || settings.defaultModelId,
+    effort: props.input.effort ?? typeDefault?.effort ?? settings.defaultEffort,
+  })
   return mutateAgents({
     root: props.root,
     featureId: props.featureId,
@@ -242,7 +256,6 @@ export async function createFeatureAgent(props: {
       const id = nextAgentId({ agents: current.agents })
       const goal = props.input.goal?.trim()
       const generatedName = goal ? agentNameFromGoal(goal) : ''
-      const typeDefault = settings.typeDefaults[AGENT_CENTER_AGENT_TYPE_ID]
       const agent: FeatureAgent = {
         id,
         name:
@@ -250,9 +263,8 @@ export async function createFeatureAgent(props: {
           generatedName ||
           `Agent ${current.agents.length + 1}`,
         ...(goal ? { goal } : {}),
-        reasoningEffort:
-          props.input.effort ?? typeDefault?.effort ?? settings.defaultEffort,
-        modelId: props.input.modelId || typeDefault?.modelId || settings.defaultModelId,
+        reasoningEffort: start.effort,
+        modelId: start.modelId,
         createdAt: new Date().toISOString(),
       }
       return { agents: [...current.agents, agent], activeAgentId: agent.id }

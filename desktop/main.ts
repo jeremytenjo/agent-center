@@ -13,8 +13,7 @@ import {
   utilityProcess,
 } from 'electron'
 import type { ChildProcess } from 'node:child_process'
-import { execFile, spawn } from 'node:child_process'
-import { homedir } from 'node:os'
+import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -23,8 +22,6 @@ import { buildTrayMenu, trayCountTitle } from './tray/tray'
 import { readInspectorRequest } from './inspectorRequest/inspectorRequest'
 import { projectTransitionHtml } from './projectTransition/projectTransition'
 import { readPreviewPopupAction } from './previewPopup/previewPopup'
-import { importBrowserCookies } from './importBrowserCookies/importBrowserCookies'
-import { installedCookieBrowsers } from './importBrowserCookies/utils/cookieBrowsers'
 import { browserFavoritesPath } from './browserFavoritesPath/browserFavoritesPath'
 import { readPreviewHistoryShortcut } from './previewHistoryShortcut/previewHistoryShortcut'
 import {
@@ -228,11 +225,6 @@ function showPreviewPageMenu(
     { label: 'Add to Chat', enabled: false },
     { label: 'Device Emulation', click: () => notify('device-emulation') },
     { label: 'Open in External Browser', click: external },
-    {
-      label: 'Sign In with System Browser…',
-      enabled: /^https?:/i.test(content.getURL()),
-      click: () => notify('system-sign-in'),
-    },
     { type: 'separator' },
     { label: 'History', enabled: false },
     {
@@ -1527,7 +1519,13 @@ if (hasSingleInstanceLock)
                   contextIsolation: true,
                   sandbox: true,
                 },
-                ...(options.webContents ? { webContents: options.webContents } : {}),
+                // Electron passes the popup's own contents here; typed loosely upstream.
+                ...((options as Electron.WebContentsViewConstructorOptions).webContents
+                  ? {
+                      webContents: (options as Electron.WebContentsViewConstructorOptions)
+                        .webContents,
+                    }
+                  : {}),
               })
               pendingPopups.set(panelId, popup)
               setTimeout(() => {
@@ -1687,63 +1685,6 @@ if (hasSingleInstanceLock)
       }
       view.webContents.reload()
       return null
-    })
-    ipcMain.handle('preview:sign-in-browsers', (event) => {
-      if (
-        event.sender !== window.webContents ||
-        !serverUrl ||
-        !event.senderFrame?.url.startsWith(serverUrl + '/')
-      )
-        throw new Error('Invalid preview')
-      return {
-        browsers: installedCookieBrowsers({
-          home: homedir(),
-          platform: process.platform,
-        }).browsers.map((browser) => ({ id: browser.id, name: browser.name })),
-      }
-    })
-    const signInTarget = (
-      event: Electron.IpcMainInvokeEvent,
-      props: { id?: unknown; browserId?: unknown } | undefined,
-    ) => {
-      if (
-        event.sender !== window.webContents ||
-        !serverUrl ||
-        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
-        typeof props?.id !== 'string' ||
-        typeof props.browserId !== 'string'
-      )
-        throw new Error('Invalid preview')
-      const view = views.get(props.id)
-      if (!view) throw new Error('Preview is not available')
-      const browser = installedCookieBrowsers({
-        home: homedir(),
-        platform: process.platform,
-      }).browsers.find((candidate) => candidate.id === props.browserId)
-      if (!browser) throw new Error('That browser is not available.')
-      const url = view.webContents.getURL()
-      if (!/^https?:/i.test(url)) throw new Error('Sign-in needs a loaded website.')
-      return { view, browser, url }
-    }
-    ipcMain.handle('preview:open-in-browser', async (event, props) => {
-      const target = signInTarget(event, props)
-      await new Promise<void>((resolve, reject) =>
-        execFile('/usr/bin/open', ['-b', target.browser.bundleId, target.url], (failure) =>
-          failure ? reject(new Error(`Could not open ${target.browser.name}.`)) : resolve(),
-        ),
-      )
-      return null
-    })
-    ipcMain.handle('preview:import-browser-cookies', async (event, props) => {
-      const target = signInTarget(event, props)
-      const result = await importBrowserCookies({
-        session: target.view.webContents.session,
-        browser: target.browser,
-        siteUrl: target.url,
-        home: homedir(),
-      })
-      if (result.imported > 0) target.view.webContents.reload()
-      return result
     })
     ipcMain.on('preview:bounds', (event, props) => {
       if (

@@ -302,6 +302,31 @@ export function createAgentRunner(props: {
       activeAgentId: agentsState.activeAgentId,
     })
     const model = await resolveAgentModelConfig({ root: props.root, id: agent.modelId })
+    if (model.id !== agent.modelId) {
+      // The saved model cannot run here, so the agent moves to the connected
+      // default. Its old provider session cannot resume; keep the saved transcript.
+      const started = featureAgentStarted({ agent })
+      if (started)
+        await handoffFeatureAgentModel({
+          root: props.root,
+          featureId: args.featureId,
+          agentId: agent.id,
+          modelId: model.id,
+          messages: agent.messages ?? [],
+        })
+      else
+        await setFeatureAgentModel({
+          root: props.root,
+          featureId: args.featureId,
+          agentId: agent.id,
+          modelId: model.id,
+        })
+      agent = {
+        ...agent,
+        modelId: model.id,
+        ...(started ? { threadId: undefined, dshSessionId: undefined } : {}),
+      }
+    }
     const efforts = model.efforts?.length ? model.efforts : ['low', 'medium', 'high']
     if (agent.reasoningEffort && !efforts.includes(agent.reasoningEffort)) {
       const effort =

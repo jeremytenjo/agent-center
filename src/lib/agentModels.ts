@@ -175,3 +175,34 @@ export function resolveAgentModel(props: {
     enabled[0]
   )
 }
+
+/** A saved model id that means "follow the default model". */
+export const followDefaultModelId = 'default'
+
+/**
+ * The connected model and effort a saved choice runs with: the saved model when
+ * its provider is connected, otherwise the default. null when no provider is
+ * connected at all, which is the only case that reads as no AI provider.
+ */
+export function connectedModelFor(props: {
+  models: { id: string; enabled: boolean; efforts?: string[]; defaultEffort?: string }[]
+  defaultModelId: string
+  defaultEffort: string
+  modelId: string
+  effort: string
+}): { modelId: string; effort: string } | null {
+  const connected = props.models.filter((model) => model.enabled)
+  if (connected.length === 0) return null
+  const model =
+    connected.find((candidate) => candidate.id === props.modelId) ??
+    connected.find((candidate) => candidate.id === props.defaultModelId) ??
+    connected[0]
+  const efforts = model.efforts?.length ? model.efforts : ['low', 'medium', 'high']
+  const requested = model.id === props.modelId ? props.effort : props.defaultEffort
+  const effort = efforts.includes(requested)
+    ? requested
+    : model.defaultEffort && efforts.includes(model.defaultEffort)
+      ? model.defaultEffort
+      : efforts[0]
+  return { modelId: model.id, effort }
+}

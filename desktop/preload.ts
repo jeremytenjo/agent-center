@@ -159,11 +159,6 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   openPreviewExternal: (id: string) => ipcRenderer.send('preview:open-external', { id }),
   clearPreviewStorage: (id: string) =>
     ipcRenderer.invoke('preview:clear-storage', { id }),
-  listSignInBrowsers: () => ipcRenderer.invoke('preview:sign-in-browsers'),
-  openPreviewInBrowser: (id: string, browserId: string) =>
-    ipcRenderer.invoke('preview:open-in-browser', { id, browserId }),
-  importPreviewBrowserCookies: (id: string, browserId: string) =>
-    ipcRenderer.invoke('preview:import-browser-cookies', { id, browserId }),
   setPreviewBounds: (props: unknown) => ipcRenderer.send('preview:bounds', props),
   removePreview: (id: string) => ipcRenderer.send('preview:remove', id),
   reloadPreview: (id: string) => ipcRenderer.send('preview:reload', id),

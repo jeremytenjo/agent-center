@@ -30,10 +30,22 @@ import {
   resolveProviderRoot,
   writeProviderSource,
 } from '../src/core/agents/providerSource/providerSource'
+import { connectedModelFor, followDefaultModelId } from '../src/lib/agentModels'
+import {
+  createFeatureAgent,
+  readFeatureAgents,
+} from '../src/core/agents/featureAgents/featureAgents'
+import type { FeatureState } from '../src/schemas/state.schema'
+import { generateSourceControlMessage } from '../src/core/sourceControl/generateCommitMessage'
 import { createTempRepository } from './helpers/fixtures'
 
 async function withDesktopSettings(
-  run: (props: { global: string; first: string; second: string }) => Promise<void>,
+  run: (props: {
+    global: string
+    first: string
+    second: string
+    firstFeatureId: string
+  }) => Promise<void>,
 ): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'agent-center-provider-source-'))
   const global = join(directory, 'global', 'Agent Center')
@@ -50,7 +62,12 @@ async function withDesktopSettings(
   process.env.AGENT_CENTER_GLOBAL_SETTINGS_ROOT = global
   process.env.AGENT_CENTER_PROJECT_SETTINGS_DIR = join(directory, 'project-settings')
   try {
-    await run({ global, first: first.root, second: second.root })
+    await run({
+      global,
+      first: first.root,
+      second: second.root,
+      firstFeatureId: first.featureId,
+    })
   } finally {
     if (previous.global === undefined) delete process.env.AGENT_CENTER_GLOBAL_SETTINGS_ROOT
     else process.env.AGENT_CENTER_GLOBAL_SETTINGS_ROOT = previous.global
@@ -254,6 +271,88 @@ test('built-in types start on the project default; custom types keep their own m
       (await resolveAgentTypeModelDefault({ ...input, builtIn: true })).modelId,
       typeModel.id,
     )
+  })
+})
+
+test('feature agents and model lookups move off a provider that was never connected', async () => {
+  await withDesktopSettings(async (props) => {
+    await setProviderApiKey({ root: props.global, providerName: 'DeepSeek', apiKey: 'sk-global' })
+    const view = await listAgentModelSettings({ root: props.first })
+
+    // A saved or requested OpenAI model resolves to the connected default.
+    const resolved = await resolveAgentModelConfig({ root: props.first, id: 'gpt-6.1-terra' })
+    assert.equal(resolved.id, view.defaultModelId)
+    assert.equal(resolved.providerName, 'DeepSeek')
+
+    const created = await createFeatureAgent({
+      root: props.first,
+      featureId: props.firstFeatureId,
+      input: { name: 'Builder', modelId: 'gpt-6.1-terra', effort: 'medium' },
+    })
+    const agent = created.agents.find((candidate) => candidate.name === 'Builder')
+    assert.equal(agent?.modelId, view.defaultModelId)
+    assert.ok(resolved.efforts?.includes(agent?.reasoningEffort ?? ''))
+  })
+})
+
+test('commit messages report a missing provider instead of running an unconnected model', async () => {
+  await withDesktopSettings(async (props) => {
+    await assert.rejects(
+      generateSourceControlMessage({ root: props.first }),
+      (error: Error) => error.message === aiProviderRequiredMessage,
+    )
+  })
+})
+
+test('a project whose own accounts have no provider runs on the Agent Center accounts', async () => {
+  await withDesktopSettings(async (props) => {
+    await writeProviderSource({ root: props.first, source: { type: 'own' } })
+    // No provider anywhere: the project reports a missing provider.
+    const none = await resolveAgentModelConfig({ root: props.first, id: undefined })
+    assert.equal(agentModelRuntimeError({ model: none }), aiProviderRequiredMessage)
+
+    await setProviderApiKey({ root: props.global, providerName: 'DeepSeek', apiKey: 'sk-global' })
+    const view = await listAgentModelSettings({ root: props.first })
+    assert.deepEqual(view.configuredProviders, ['DeepSeek'])
+    const model = await resolveAgentModelConfig({ root: props.first, id: 'gpt-6.1-terra' })
+    assert.equal(model.providerName, 'DeepSeek')
+    assert.notEqual(agentModelRuntimeError({ model }), aiProviderRequiredMessage)
+  })
+})
+
+test('a saved choice shows the connected model it runs on, and no provider only when none exist', () => {
+  const models = [
+    { id: 'gpt-6.1-terra', enabled: true, efforts: ['low', 'medium', 'high'] },
+    { id: 'claude-opus-5-5', enabled: true, efforts: ['low', 'medium', 'high'] },
+  ]
+  const input = {
+    defaultModelId: 'claude-opus-5-5',
+    defaultEffort: 'medium',
+    modelId: followDefaultModelId,
+    effort: 'high',
+  }
+  assert.equal(connectedModelFor({ ...input, models: [] }), null)
+  assert.deepEqual(connectedModelFor({ ...input, models: models.slice(1) }), {
+    modelId: 'claude-opus-5-5',
+    effort: 'medium',
+  })
+  assert.deepEqual(
+    connectedModelFor({ ...input, models, modelId: 'gpt-6.1-terra' }),
+    { modelId: 'gpt-6.1-terra', effort: 'high' },
+  )
+})
+
+test('a legacy feature agent with no saved model follows the connected default', async () => {
+  await withDesktopSettings(async (props) => {
+    const legacy = readFeatureAgents({
+      state: { updatedAt: new Date().toISOString() } as FeatureState,
+    }).agents[0]
+    assert.equal(legacy.modelId, followDefaultModelId)
+
+    await setProviderApiKey({ root: props.global, providerName: 'DeepSeek', apiKey: 'sk-global' })
+    const view = await listAgentModelSettings({ root: props.first })
+    const model = await resolveAgentModelConfig({ root: props.first, id: legacy.modelId })
+    assert.equal(model.id, view.defaultModelId)
   })
 })
 

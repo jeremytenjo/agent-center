@@ -1,17 +1,22 @@
 import { useEffect } from 'react'
 import useSWR from 'swr'
 
+import { connectedModelFor } from '../../lib/agentModels'
 import type { AgentModelSettingsView } from '../../schemas/agentModel.schema'
 import { apiGet } from '../../utils/api'
 
 export const noAiProviderLabel = 'No AI provider'
 
 /**
- * Names a saved model for display. The settings view lists only models of
- * connected providers, so a model missing from it reads as no provider instead
- * of a built-in default that cannot run.
+ * The model a saved choice runs on, for display. A model whose provider is not
+ * connected runs on the connected default, so only a project with no provider
+ * anywhere (its own, shared, or the Agent Center accounts) reads as no provider.
  */
 export function useConnectedModelLabel(): {
+  connectedModel: (
+    modelId: string,
+    effort: string,
+  ) => { modelId: string; effort: string } | null
   modelLabel: (modelId: string) => string
 } {
   const { data, mutate } = useSWR<AgentModelSettingsView>(
@@ -24,10 +29,22 @@ export function useConnectedModelLabel(): {
     window.addEventListener('agent-models-changed', onChanged)
     return () => window.removeEventListener('agent-models-changed', onChanged)
   }, [mutate])
+  const connectedModel = (
+    modelId: string,
+    effort: string,
+  ): { modelId: string; effort: string } | null =>
+    // Until settings load, show the saved choice rather than a false warning.
+    data
+      ? connectedModelFor({
+          models: data.models,
+          defaultModelId: data.defaultModelId,
+          defaultEffort: data.defaultEffort,
+          modelId,
+          effort,
+        })
+      : { modelId, effort }
   return {
-    modelLabel: (modelId) =>
-      !data || data.models.some((model) => model.id === modelId)
-        ? modelId
-        : noAiProviderLabel,
+    connectedModel,
+    modelLabel: (modelId) => connectedModel(modelId, '')?.modelId ?? noAiProviderLabel,
   }
 }

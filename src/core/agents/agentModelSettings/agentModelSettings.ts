@@ -15,6 +15,7 @@ import { z } from 'zod'
 import {
   agentModelShortName,
   claudeModels,
+  connectedModelFor,
   defaultAgentModelSettings,
   knownModelEfforts,
 } from '../../../lib/agentModels'
@@ -492,27 +493,40 @@ function settingsView(props: { settings: AgentModelSettings }): AgentModelSettin
 export async function readAgentModelSettings(props: {
   root: string
 }): Promise<{ settings: AgentModelSettings; file: string }> {
-  const { providerRoot } = resolveProviderRoot({ root: props.root })
-  const result =
-    providerRoot === resolve(props.root)
-      ? await readSettingsFile({ root: props.root })
-      : await readSettingsFile({ root: providerRoot }).then(async (provider) => {
-          const { defaults } = await readProjectDefaults(props)
-          // Each project override replaces one inherited value; agent type
-          // defaults override per type.
-          return {
-            settings: {
-              ...provider.settings,
-              ...defaults,
-              typeDefaults: {
-                ...provider.settings.typeDefaults,
-                ...defaults.typeDefaults,
-              },
-            },
-            file: provider.file,
-          }
-        })
+  const resolved = resolveProviderRoot({ root: props.root }).providerRoot
+  const global = globalProviderRoot().root
+  let provider = await readSettingsFile({ root: resolved })
+  let providerRoot = resolved
+  // A project whose own or shared accounts have no provider uses the Agent
+  // Center accounts, so a missing provider only shows when none exist anywhere.
+  if (
+    global &&
+    resolved !== resolve(global) &&
+    !hasConfiguredProvider({ settings: provider.settings })
+  ) {
+    providerRoot = resolve(global)
+    provider = await readSettingsFile({ root: providerRoot })
+  }
+  let result = provider
+  if (providerRoot !== resolve(props.root)) {
+    const { defaults } = await readProjectDefaults(props)
+    // Each project override replaces one inherited value; agent type
+    // defaults override per type.
+    result = {
+      settings: {
+        ...provider.settings,
+        ...defaults,
+        typeDefaults: { ...provider.settings.typeDefaults, ...defaults.typeDefaults },
+      },
+      file: provider.file,
+    }
+  }
   return { settings: markConnectedProviders({ settings: result.settings }), file: result.file }
+}
+
+function hasConfiguredProvider(props: { settings: AgentModelSettings }): boolean {
+  const available = new Set(props.settings.models.map((model) => model.providerName))
+  return (props.settings.configuredProviders ?? []).some((name) => available.has(name))
 }
 
 /**
@@ -732,8 +746,14 @@ export async function resolveAgentModelConfig(props: {
   const { settings } = await readAgentModelSettings({ root: props.root })
   const normalized = normalizeSettings({ settings })
   const enabled = normalized.models.filter((model) => model.enabled)
+  // A model whose provider the accounts never connected runs on their default.
+  const choice = connectedModelChoice({
+    settings,
+    modelId: props.id ?? normalized.defaultModelId,
+    effort: normalized.defaultEffort,
+  })
   const model =
-    enabled.find((candidate) => candidate.id === props.id) ??
+    enabled.find((candidate) => candidate.id === choice.modelId) ??
     enabled.find((candidate) => candidate.id === normalized.defaultModelId) ??
     enabled[0]
   if (!model) throw new Error('No agent models are enabled.')
@@ -1185,20 +1205,15 @@ export function connectedModelChoice(props: {
   effort: string
 }): { modelId: string; effort: string } {
   const view = settingsView({ settings: props.settings })
-  const connected = view.models.filter((model) => model.enabled)
-  if (connected.length === 0) return { modelId: props.modelId, effort: props.effort }
-  const model =
-    connected.find((candidate) => candidate.id === props.modelId) ??
-    connected.find((candidate) => candidate.id === view.defaultModelId) ??
-    connected[0]
-  const efforts = model.efforts?.length ? model.efforts : ['low', 'medium', 'high']
-  const requested = model.id === props.modelId ? props.effort : view.defaultEffort
-  const effort = efforts.includes(requested)
-    ? requested
-    : model.defaultEffort && efforts.includes(model.defaultEffort)
-      ? model.defaultEffort
-      : efforts[0]
-  return { modelId: model.id, effort }
+  return (
+    connectedModelFor({
+      models: view.models,
+      defaultModelId: view.defaultModelId,
+      defaultEffort: view.defaultEffort,
+      modelId: props.modelId,
+      effort: props.effort,
+    }) ?? { modelId: props.modelId, effort: props.effort }
+  )
 }
 
 /**

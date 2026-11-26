@@ -54,7 +54,7 @@ const isStartable = (props: { type: AgentType }): boolean =>
  * feature.
  */
 export function AgentTypePicker(props: AgentTypePickerProps) {
-  const { modelLabel } = useConnectedModelLabel()
+  const { connectedModel } = useConnectedModelLabel()
   type TypesResponse = {
     types: AgentType[]
     startDefaults?: Record<string, { modelId: string; effort: string }>
@@ -221,9 +221,13 @@ export function AgentTypePicker(props: AgentTypePickerProps) {
                           id={`${id}-meta`}
                           className='text-[11px] text-muted-foreground'
                         >
-                          {modelLabel(startModelFor(entry.type).modelId) === noAiProviderLabel
-                            ? noAiProviderLabel
-                            : `${startModelFor(entry.type).modelId} · ${effortLabel(startModelFor(entry.type).effort)} effort`}
+                          {(() => {
+                            const start = startModelFor(entry.type)
+                            const running = connectedModel(start.modelId, start.effort)
+                            return running
+                              ? `${running.modelId} · ${effortLabel(running.effort)} effort`
+                              : noAiProviderLabel
+                          })()}
                         </span>
                       </div>
                       <span id={`${id}-action`} className='sr-only'>
