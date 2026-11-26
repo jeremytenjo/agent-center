@@ -6,6 +6,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 import { spawn, execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import path from 'node:path'
+import {
+  defaultUserData,
+  hostRestartExitCode,
+  resolveHostSnapshot,
+} from './hostSnapshot/hostSnapshot'
 const electron = require('electron')
 const env = { ...process.env }
 delete env.ELECTRON_RUN_AS_NODE
@@ -48,6 +53,42 @@ if (process.platform === 'darwin') {
   }
   executable = path.join(bundle, 'Contents', 'MacOS', 'Electron')
 }
+const fromSource = process.argv.includes('--source')
+const electronArgs = process.argv.slice(2).filter((arg) => arg !== '--source')
+
+/**
+ * With a host snapshot, the app runs from that pinned copy of main and nothing
+ * here watches the working checkout, so agent edits cannot restart it. It
+ * starts again from the then-current snapshot when it exits asking to restart.
+ * `--source` keeps the live-from-source mode for working on Agent Center by hand.
+ */
+async function runFromSnapshot(): Promise<boolean> {
+  if (fromSource) return false
+  const first = await resolveHostSnapshot({ userData: defaultUserData() })
+  if (!first) return false
+  let running: ReturnType<typeof spawn> | undefined
+  process.on('SIGINT', () => running?.kill('SIGTERM'))
+  process.on('SIGTERM', () => running?.kill('SIGTERM'))
+  for (;;) {
+    const snapshot = (await resolveHostSnapshot({ userData: defaultUserData() })) ?? first
+    console.log(`Agent Center is running from snapshot ${snapshot.commit.slice(0, 12)}.`)
+    running = spawn(executable, ['.', ...electronArgs], {
+      cwd: snapshot.path,
+      stdio: 'inherit',
+      env,
+    })
+    const code = await new Promise<number | null>((resolve) =>
+      running?.once('exit', (exitCode) => resolve(exitCode)),
+    )
+    if (code !== hostRestartExitCode) {
+      process.exitCode = code ?? 1
+      return true
+    }
+  }
+}
+
+if (await runFromSnapshot()) process.exit()
+
 let child: ReturnType<typeof spawn> | undefined
 let restarting = false
 let stopping = false
@@ -80,7 +121,7 @@ const watcher = await context({
               restarting = false
             }
             if (stopping) return
-            child = spawn(executable, ['.', ...process.argv.slice(2)], {
+            child = spawn(executable, ['.', ...electronArgs], {
               cwd: path.resolve(__dirname, '..'),
               stdio: 'inherit',
               env,
