@@ -6,6 +6,7 @@ import {
   FolderIcon,
   ListChecksIcon,
   LayersIcon,
+  MonitorIcon,
   SettingsIcon,
 } from 'lucide-react'
 
@@ -17,6 +18,10 @@ import { TerminalDock } from '../../components/WorkspaceTerminal/TerminalDock'
 import { TerminalTabTitle } from '../../components/WorkspaceTerminal/TerminalTabTitle/TerminalTabTitle'
 import { openAgentRail } from '../../hooks/useAgentRailOpen/useAgentRailOpen'
 import { WorkspaceNpmScripts } from '../../components/WorkspaceNpmScripts/WorkspaceNpmScripts'
+import {
+  ElectronPreviewPanel,
+  type ElectronPreviewState,
+} from '../../components/ElectronPreview/ElectronPreviewPanel'
 import DockableWorkspace, {
   type DockableWorkspacePanel,
 } from '../../components/DockableWorkspace/DockableWorkspace'
@@ -77,6 +82,11 @@ export function WorkspacePage(props: {
     )
   }, [workspaceId])
   const { data: workspaces, error: workspacesError } = useWorkspaces()
+  // Electron projects get an Electron Preview panel; others never see it.
+  const { data: electronPreview } = useSWR<ElectronPreviewState>(
+    `/api/electron-preview?workspaceId=${encodeURIComponent(workspaceId)}`,
+    (path: string) => apiGet<ElectronPreviewState>({ path }),
+  )
   // The desktop app covers the window with a loading screen while a project
   // opens and removes it on this signal (or after a 15s fallback). Send it once
   // the workspace has its data and has painted underneath.
@@ -405,6 +415,24 @@ export function WorkspacePage(props: {
             scrollable: false,
             content: main,
           },
+          ...(electronPreview?.app.electron
+            ? [
+                {
+                  id: 'electron-preview',
+                  title: (
+                    <span className='inline-flex items-center gap-2'>
+                      <MonitorIcon aria-hidden='true' className='size-3.5' />
+                      Electron Preview
+                    </span>
+                  ),
+                  label: 'Electron Preview',
+                  scrollable: false,
+                  content: <ElectronPreviewPanel key={workspaceId} workspaceId={workspaceId} />,
+                  defaultPosition: { referencePanel: 'main', direction: 'within' as const },
+                  inactive: true,
+                },
+              ]
+            : []),
           ...(featurePanel ? [featurePanel] : []),
           {
             id: 'terminal',
