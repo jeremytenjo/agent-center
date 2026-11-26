@@ -13,7 +13,7 @@ import {
 import type { ChildProcess } from 'node:child_process'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { buildTrayMenu } from './tray/tray'
@@ -43,6 +43,16 @@ import {
 } from './projects/projects'
 import { prepareProjectSettings } from './projects/projectSettings'
 import {
+  hostRestartExitCode,
+  hostStatus,
+  rollbackHostSnapshot,
+  updateHostSnapshot,
+} from './hostSnapshot/hostSnapshot'
+import {
+  findAgentCenterRepository,
+  isHostRepository,
+} from '../src/core/repositories/selfProject/selfProject'
+import {
   createProjectSwitchQueue,
   projectIsolation,
 } from './projects/projectIsolation/projectIsolation'
@@ -51,7 +61,9 @@ import {
   writeWindowPreferences,
 } from './windowPreferences/windowPreferences'
 
-const userData = app.getPath('userData')
+// An Electron Preview of Agent Center runs with its own user data folder, so it
+// never opens the host's projects, settings, or provider accounts.
+const userData = process.env.AGENT_CENTER_USER_DATA || app.getPath('userData')
 app.setName('Agent Center')
 app.setPath('userData', userData)
 
@@ -59,6 +71,11 @@ const home = path.resolve(__dirname, '../..')
 let window: BrowserWindow
 let server: ChildProcess | undefined
 let project = ''
+/**
+ * The Projects screen is a state, not a path: the Agent Center repository the
+ * host comes from can also be open as an ordinary project.
+ */
+let projectsScreen = false
 let serverUrl: string | undefined
 let tray: Tray
 let isQuitting = false
@@ -439,6 +456,7 @@ async function switchProject(
   closeViews()
   await stopServer()
   project = directory
+  projectsScreen = isHome
   const port = await freePort()
   server = spawn(
     process.execPath,
@@ -486,6 +504,113 @@ async function switchProject(
   if (preserveTransition) clearProjectTransition()
   throw new Error('Agent Center server did not start.')
 }
+/** What the title bar needs to offer host updates on the Agent Center project. */
+async function readHostView() {
+  const { repo } = await findAgentCenterRepository({ hostHome: home })
+  if (!repo)
+    return { available: false as const, isHostProject: false, runningFromSnapshot: false }
+  const status = await hostStatus({ repo, userData })
+  return {
+    available: true as const,
+    repo,
+    runningFromSnapshot: status.current?.path === home,
+    isHostProject:
+      Boolean(project) &&
+      !projectsScreen &&
+      (await isHostRepository({ root: project, hostHome: home })),
+    current: status.current,
+    previous: status.previous,
+    latestCommit: status.latestCommit,
+    behind: status.behind,
+    updateAvailable: status.updateAvailable,
+  }
+}
+
+const pidAlive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM'
+  }
+}
+
+/**
+ * Updating or rolling back restarts the host, which would cut off a running
+ * agent. Agent runs keep a journal under `.agent-center/agent-runtime/`; any
+ * journal still starting or running with a live owner means wait.
+ */
+async function runningAgentReason(): Promise<string | null> {
+  const roots = new Set([
+    ...readProjects(projectFiles()).projects.map((item) => item.path),
+    ...(project ? [project] : []),
+  ])
+  for (const root of roots) {
+    const directory = path.join(root, '.agent-center', 'agent-runtime')
+    let files: string[] = []
+    try {
+      files = readdirSync(directory).filter((file) => file.endsWith('.json'))
+    } catch {
+      continue
+    }
+    for (const file of files) {
+      try {
+        const journal = JSON.parse(readFileSync(path.join(directory, file), 'utf8')) as {
+          status?: string
+          ownerPid?: number
+        }
+        if (
+          (journal.status === 'starting' || journal.status === 'running') &&
+          Number.isInteger(journal.ownerPid) &&
+          pidAlive(Number(journal.ownerPid))
+        )
+          return `An agent is still running in ${path.basename(root)}. Wait for it to finish before updating Agent Center.`
+      } catch {
+        /* An unreadable journal is not a running agent. */
+      }
+    }
+  }
+  return null
+}
+
+/**
+ * Restart into the current snapshot: desktop/start.ts starts Electron again
+ * when it exits with hostRestartExitCode.
+ */
+function scheduleHostRestart(): void {
+  setTimeout(() => {
+    isQuitting = true
+    sessionFlushStarted = true
+    closeViews()
+    clearProjectTransition()
+    void Promise.all(
+      [session.defaultSession, ...previewSessions].map((current) =>
+        flushWebSession({ session: current }),
+      ),
+    )
+      .catch(() => undefined)
+      .then(() => stopServer())
+      .finally(() => app.exit(hostRestartExitCode))
+  }, 300)
+}
+
+/**
+ * List the Agent Center repository on the Projects screen once, so it can be
+ * opened like any project. A user who removes it is not asked again.
+ */
+async function listAgentCenterProject(): Promise<void> {
+  const marker = path.join(userData, 'agent-center-project-listed')
+  if (existsSync(marker)) return
+  const { repo } = await findAgentCenterRepository({ hostHome: home })
+  if (!repo) return
+  try {
+    registerProject({ ...projectFiles(), directory: repo })
+    writeFileSync(marker, `${repo}\n`)
+  } catch {
+    /* Listing is a convenience; the user can still add the folder by hand. */
+  }
+}
+
 /** The Agent Center global provider accounts, the default for every project. */
 function globalSettingsRoot(): string {
   const root = path.join(userData, 'global-settings', 'Agent Center')
@@ -537,7 +662,7 @@ async function showTrayMenu() {
   const items = buildTrayMenu({
     projects: readProjects(projectFiles()).projects,
     previews,
-    currentProject: project && project !== home ? path.basename(project) : undefined,
+    currentProject: project && !projectsScreen ? path.basename(project) : undefined,
     serverRunning: Boolean(
       server && server.exitCode === null && server.signalCode === null,
     ),
@@ -892,17 +1017,35 @@ if (hasSingleInstanceLock)
       return setProjectLogoPath({ ...projectFiles(), directory: project, logoPath })
     })
     ipcMain.handle('project:reveal', async (event) => {
-      if (event.sender !== window.webContents || !project || project === home)
+      if (event.sender !== window.webContents || !project || projectsScreen)
         throw new Error('Open a project before showing its folder.')
       const error = await shell.openPath(project)
       if (error) throw new Error(error)
     })
     ipcMain.handle('project:remove', async (event) => {
-      if (event.sender !== window.webContents || !project || project === home)
+      if (event.sender !== window.webContents || !project || projectsScreen)
         throw new Error('Open a project before removing it.')
       const result = removeProject({ ...projectFiles(), directory: project })
       await openProject(home, true)
       return result
+    })
+    ipcMain.handle('host:status', async (event) => {
+      if (event.sender !== window.webContents) throw new Error('Invalid sender')
+      return readHostView()
+    })
+    ipcMain.handle('host:update', async (event) => {
+      if (event.sender !== window.webContents) throw new Error('Invalid sender')
+      const { repo } = await findAgentCenterRepository({ hostHome: home })
+      if (!repo) throw new Error('Agent Center is not running from a git checkout.')
+      const state = await updateHostSnapshot({ repo, userData, busy: runningAgentReason })
+      scheduleHostRestart()
+      return state
+    })
+    ipcMain.handle('host:rollback', async (event) => {
+      if (event.sender !== window.webContents) throw new Error('Invalid sender')
+      const state = await rollbackHostSnapshot({ userData, busy: runningAgentReason })
+      scheduleHostRestart()
+      return state
     })
     ipcMain.handle('project:home', async (event) => {
       if (event.sender !== window.webContents) throw new Error('Invalid sender')
@@ -1435,6 +1578,7 @@ if (hasSingleInstanceLock)
       void stopServer().finally(() => window.destroy())
     })
     window.on('closed', () => app.quit())
+    await listAgentCenterProject()
     try {
       const requestedProject = projectArgument({ argv: process.argv })
       if (requestedProject) await openRegisteredProject({ directory: requestedProject })

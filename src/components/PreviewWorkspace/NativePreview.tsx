@@ -1,6 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import type { BrowserHistoryEntry } from '../../lib/browserHistory'
 
+type HostSnapshotView = { commit: string; path: string; createdAt: string }
+export type HostView =
+  | { available: false; isHostProject: false; runningFromSnapshot: false }
+  | {
+      available: true
+      repo: string
+      runningFromSnapshot: boolean
+      isHostProject: boolean
+      current: HostSnapshotView | null
+      previous: HostSnapshotView | null
+      latestCommit: string | null
+      behind: number
+      updateAvailable: boolean
+    }
+
 declare global {
   interface Window {
     agentCenterDesktop?: {
@@ -48,6 +63,12 @@ declare global {
       showProjects: () => Promise<void>
       removeProject: () => Promise<{ removed: string }>
       revealProject: () => Promise<void>
+      /** The pinned Agent Center snapshot the host runs from, for the Agent Center project. */
+      hostStatus?: () => Promise<HostView>
+      /** Pins the host to local main and restarts; refused while an agent runs. */
+      updateHost?: () => Promise<unknown>
+      /** Restores the previous snapshot and restarts; refused while an agent runs. */
+      rollbackHost?: () => Promise<unknown>
       chooseProject: () => Promise<void>
       createPreview: (props: { id: string; url: string }) => Promise<void>
       loadBrowserHistory: () => Promise<{ entries: BrowserHistoryEntry[] }>
