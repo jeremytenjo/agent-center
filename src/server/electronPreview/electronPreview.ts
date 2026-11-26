@@ -381,6 +381,9 @@ export function createElectronPreviews(props: {
     const existing = previews.get(input.workspaceId)
     if (existing && (existing.status === 'running' || existing.status === 'starting'))
       return view(existing)
+    // An app that errored without exiting (no window on its debugging port) is
+    // still running; stop it so a new start never leaves a second copy behind.
+    if (existing?.child) await stop(input.workspaceId)
     const app = await detectElectronApp({ root: input.checkout })
     if (!app.electron)
       throw new AgentCenterError({

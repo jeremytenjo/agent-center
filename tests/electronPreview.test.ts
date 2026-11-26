@@ -315,3 +315,40 @@ test('a worktree reuses dependencies only when its lock file matches', async () 
     await rm(base, { recursive: true, force: true })
   }
 })
+
+test('starting again stops an app that never opened a window', async () => {
+  const base = await realpath(await mkdtemp(join(tmpdir(), 'ac-electron-')))
+  const root = await electronProject({ base, name: 'silent', script: 'node silent.cjs' })
+  await writeFile(
+    join(root, 'silent.cjs'),
+    "require('node:fs').appendFileSync('pids.log', process.pid + '\\n')\nsetInterval(() => {}, 1000)\nprocess.on('SIGTERM', () => process.exit(0))\n",
+  )
+  const previews = createElectronPreviews({
+    root,
+    dataRoot: join(base, 'data'),
+    startTimeoutMs: 300,
+  })
+  const events: ElectronPreviewEvent[] = []
+  previews.subscribe('main', (event) => events.push(event))
+  try {
+    await previews.start({ workspaceId: 'main', checkout: root })
+    const failed = await waitFor({
+      events,
+      check: (event) => event.type === 'status' && event.preview.status === 'error',
+    })
+    assert.match(
+      failed.type === 'status' ? String(failed.preview.message) : '',
+      /never opened a window/,
+    )
+    const pidsFile = join(root, 'pids.log')
+    const first = Number((await readFile(pidsFile, 'utf8')).trim())
+    process.kill(first, 0)
+
+    await previews.start({ workspaceId: 'main', checkout: root })
+    assert.throws(() => process.kill(first, 0))
+  } finally {
+    await previews.stop('main')
+    previews.close()
+    await rm(base, { recursive: true, force: true })
+  }
+})
