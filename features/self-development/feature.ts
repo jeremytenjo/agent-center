@@ -9,7 +9,7 @@ export default defineFeature({
   discovery: {
     problem:
       'The desktop app runs straight from the Agent Center checkout, so agents working on Agent Center change the code the user is running: desktop edits restart the whole app, source edits reload every window mid-chat, and a broken change can take down the tool needed to fix it.',
-    targetUsers: ['Agent Center maintainers'],
+    targetUsers: ['Agent Center maintainers', 'Developers of Electron apps in Agent Center'],
     userNeeds: [
       {
         id: 'UN-01',
@@ -20,7 +20,7 @@ export default defineFeature({
       {
         id: 'UN-02',
         description:
-          'Try an agent’s Agent Center changes in a real desktop app before merging, without risking my real projects, settings, or provider accounts.',
+          'Try an agent’s changes to an Electron app, including Agent Center itself, in a live preview inside its workspace before merging, without risking my real projects, settings, or provider accounts.',
         role: 'Agent Center maintainer',
       },
       {
@@ -31,7 +31,7 @@ export default defineFeature({
       },
     ],
     desiredOutcome:
-      'The Agent Center repository is an ordinary project in Agent Center. The host app runs from a pinned snapshot of local main, agents work in worktrees, a separate dev app previews a worktree with its own settings, and the user updates the host after a merge when no agent is running.',
+      'The Agent Center repository is listed on the Projects screen and opens as an ordinary project workspace. The host app runs from a pinned snapshot of local main, agents work in worktrees, an Electron Preview panel in the workspace shows a live, interactive preview of the workspace’s Electron app with its own data, and the user updates the host after a merge when no agent is running. The Electron Preview panel works for any imported Electron project.',
     evidence: [
       {
         id: 'EV-01',
@@ -55,6 +55,20 @@ export default defineFeature({
         type: 'observation',
       },
       {
+        id: 'EV-05',
+        description:
+          'The desktop host treats the project whose path equals its own folder as the Projects screen, so the Agent Center repository cannot also be opened as a project while the host runs from it.',
+        source: 'Repository inspection: desktop/main.ts project === home checks',
+        type: 'observation',
+      },
+      {
+        id: 'EV-06',
+        description:
+          'A real snapshot of this repository was created in 4.4 seconds with a copy-on-write node_modules clone, and its Vite server served the feature API.',
+        source: 'Manual check during T-01',
+        type: 'observation',
+      },
+      {
         id: 'EV-04',
         description:
           'The repository has no agent-center.config.ts, so agents for this project share the main checkout instead of worktrees.',
@@ -75,18 +89,18 @@ export default defineFeature({
       {
         id: 'AS-02',
         description:
-          'Electron accepts a per-instance user data folder, so a dev app can run beside the host app without sharing projects, settings, or provider accounts.',
+          'An Electron app started with remote debugging can be mirrored into a panel through the Chrome DevTools Protocol screencast, with mouse and keyboard input sent back, at a usable frame rate.',
         status: 'unvalidated',
         impact: 'critical',
         validationPlan:
-          'Launch a dev instance with its own user data folder while the host is open and confirm both keep separate projects and settings.',
+          'Start Agent Center and a sample Electron app with remote debugging, mirror each into the panel, and click and type in them.',
       },
     ],
     openQuestions: [
       {
         id: 'Q-01',
         question:
-          'Should a dev app instance reuse the host snapshot’s node_modules when the worktree’s package-lock.json is unchanged, or always run npm ci in the worktree?',
+          'Should an Electron preview reuse the host snapshot’s node_modules when the worktree’s package-lock.json is unchanged, or always run npm ci in the worktree?',
         status: 'resolved',
         blocking: false,
         answer:
@@ -108,13 +122,14 @@ export default defineFeature({
     constraints: [
       'Never let an agent write to the host snapshot; agents change only their worktrees.',
       'Do not update or restart the host while an agent is running; refuse with the reason.',
-      'Keep a dev app instance’s projects, settings, provider accounts, and supervisors separate from the host’s.',
+      'Keep an Electron preview’s user data, settings, provider accounts, and supervisors separate from the host’s.',
       'Keep repository access server-side and inside the configured root.',
     ],
     nonGoals: [
       'Publishing signed or notarized release builds.',
       'Automatic host updates without the user choosing them.',
-      'Running a dev app instance on another machine.',
+      'Showing native menus, dialogs, or tray icons inside the panel; the Show Window action covers them.',
+      'Previewing Electron apps that are not npm projects.',
     ],
     successMetrics: [
       {
@@ -129,9 +144,9 @@ export default defineFeature({
         id: 'SM-02',
         name: 'Isolated preview',
         description:
-          'A dev app instance runs a worktree’s code without reading or writing the host’s user data.',
+          'The Electron Preview panel runs a workspace’s Electron app without reading or writing the host’s user data.',
         type: 'quality',
-        measurement: 'Automated tests of the instance launch arguments and data folders.',
+        measurement: 'Automated tests of the preview launch arguments, data folders, and mirror protocol.',
       },
     ],
   },
@@ -148,15 +163,15 @@ export default defineFeature({
       id: 'REQ-02',
       title: 'Agent Center as a project',
       description:
-        'Recognize when the open project is the Agent Center repository the host was built from, and run its agents in worktrees.',
+        'List the Agent Center repository the host snapshot comes from on the Projects screen and open it as an ordinary project workspace whose agents run in worktrees. The Projects screen is tracked by state, not by comparing a project path with the host folder.',
       priority: 'must',
       userNeedIds: ['UN-01'],
     },
     {
       id: 'REQ-03',
-      title: 'Dev app instance',
+      title: 'Electron Preview panel',
       description:
-        'Open a separate Agent Center Dev desktop app from a workspace’s checkout, with its own user data folder, and stop it when asked or when the host quits.',
+        'For any project whose package.json depends on electron, add an Electron Preview workspace panel that starts the app from the active workspace’s checkout with its own user data folder and remote debugging, mirrors its window live with mouse and keyboard input, offers Start, Stop, Restart, and Show Window, shows its output, and stops the app when the workspace closes or the host quits.',
       priority: 'must',
       userNeedIds: ['UN-02'],
     },
@@ -183,21 +198,21 @@ export default defineFeature({
     {
       id: 'AC-02',
       description:
-        'Opening the Agent Center repository marks it as the host’s own project, and its agents start in worktrees.',
+        'The Agent Center repository appears on the Projects screen, opens as a normal project workspace without being mistaken for the Projects screen, and its agents start in worktrees.',
       requirementIds: ['REQ-02'],
       verification: {
         type: 'automated',
-        method: 'Run the self-project detection and worktree tests.',
+        method: 'Run the self-project detection, project listing, and worktree tests.',
       },
     },
     {
       id: 'AC-03',
       description:
-        'Opening a dev app starts Electron from the chosen checkout with a separate user data folder, reports a clear error when it cannot start, and stops it on request and when the host quits.',
+        'In an Electron project, the Electron Preview panel starts the workspace’s app with a separate user data folder and remote debugging, shows its window and responds to clicks and typing, reports a clear error when it cannot start, and stops on request, when the workspace closes, and when the host quits. Projects without electron show no panel.',
       requirementIds: ['REQ-03'],
       verification: {
         type: 'automated',
-        method: 'Run the dev instance tests covering launch arguments, data folders, failure, and shutdown.',
+        method: 'Run the Electron app detection, preview launch, mirror protocol, and panel tests.',
       },
     },
     {
@@ -207,25 +222,25 @@ export default defineFeature({
       requirementIds: ['REQ-04'],
       verification: {
         type: 'automated',
-        method: 'Run the host snapshot update, refusal, and rollback tests plus the self-development UI tests.',
+        method: 'Run the host snapshot update, refusal, and rollback tests plus the host update UI tests.',
       },
     },
   ],
   screens: [
     {
       id: 'SCR-01',
-      title: 'Agent Center project',
-      description:
-        'The Agent Center repository open as a project, with title bar controls for the dev app and host updates.',
-      route: '/',
-      states: ['ready', 'update-available', 'updating', 'error'],
+      title: 'Projects screen',
+      description: 'The project list, including the Agent Center repository.',
+      route: '/projects',
+      states: ['ready'],
     },
     {
       id: 'SCR-02',
-      title: 'Agent Center Dev app',
-      description: 'A separate desktop window running a workspace’s checkout with its own data.',
-      route: '/projects',
-      states: ['starting', 'ready', 'error'],
+      title: 'Project workspace',
+      description:
+        'A project’s workspace with the Electron Preview panel beside Browser, Terminal, Files, Source Code, NPM Scripts, and Project Settings, and host update controls in the title bar for the Agent Center project.',
+      route: '/workspace',
+      states: ['stopped', 'starting', 'running', 'error', 'update-available'],
     },
   ],
   flows: [
@@ -233,14 +248,14 @@ export default defineFeature({
       id: 'FLOW-01',
       title: 'Build, preview, merge, and update',
       description:
-        'An agent changes Agent Center in a worktree, the user previews it in a dev app, merges it, then updates the host.',
+        'Open Agent Center from the Projects screen, let an agent change it in a workspace, try it in the Electron Preview panel, merge, then update the host.',
       screenIds: ['SCR-01', 'SCR-02'],
       steps: [
-        { from: 'SCR-01', to: 'SCR-02', label: 'Open dev app from a workspace' },
-        { from: 'SCR-02', to: 'SCR-01', label: 'Close dev app after review' },
+        { from: 'SCR-01', to: 'SCR-02', label: 'Open the Agent Center project' },
+        { from: 'SCR-02', to: 'SCR-02', label: 'Start the Electron preview for a workspace' },
         {
-          from: 'SCR-01',
-          to: 'SCR-01',
+          from: 'SCR-02',
+          to: 'SCR-02',
           label: 'Update host and restart',
           condition: 'Local main is ahead of the snapshot and no agent is running',
         },
@@ -268,9 +283,9 @@ export default defineFeature({
     },
     {
       id: 'T-02',
-      title: 'Treat the Agent Center repository as a project',
+      title: 'Recognize the Agent Center repository',
       description:
-        'Detect when a project is the host’s own repository, expose it to the UI, and add the repository’s project config with agent worktrees on.',
+        'Detect the Agent Center repository a host snapshot comes from and whether a project is it, and add the repository’s project config with agent worktrees on.',
       dependsOn: [],
       acceptanceCriteria: ['AC-02'],
       requirementIds: ['REQ-02'],
@@ -280,36 +295,37 @@ export default defineFeature({
         { path: 'agent-center.config.ts', operation: 'create' },
         { path: 'src/core/repositories/selfProject/selfProject.ts', operation: 'create' },
         { path: 'tests/selfProject.test.ts', operation: 'create' },
-        { path: 'src/server/agentCenterApi.ts', operation: 'modify' },
       ],
-      complexity: 'medium',
+      complexity: 'small',
     },
     {
       id: 'T-03',
-      title: 'Launch an isolated dev app instance',
+      title: 'Run and mirror an Electron preview',
       description:
-        'Add the module that starts, tracks, and stops an Electron dev app from a checkout with its own user data folder. It links the host snapshot’s node_modules when package-lock.json matches and runs npm ci otherwise.',
+        'Detect Electron projects and their start command, start the workspace’s app with its own user data folder and remote debugging, mirror its window through the DevTools Protocol screencast, forward input, and expose start, stop, restart, show window, status, output, and frames through the project server API. It reuses the host snapshot’s node_modules when package-lock.json matches and runs npm ci otherwise.',
       dependsOn: [],
       acceptanceCriteria: ['AC-03'],
       requirementIds: ['REQ-03'],
       screenIds: ['SCR-02'],
       rubricCriteria: ['RC-02'],
       files: [
-        { path: 'desktop/devInstance/devInstance.ts', operation: 'create' },
-        { path: 'tests/devInstance.test.ts', operation: 'create' },
+        { path: 'src/core/repositories/electronApp/electronApp.ts', operation: 'create' },
+        { path: 'src/server/electronPreview/electronPreview.ts', operation: 'create' },
+        { path: 'tests/electronPreview.test.ts', operation: 'create' },
+        { path: 'src/server/agentCenterApi.ts', operation: 'modify' },
       ],
-      complexity: 'medium',
+      complexity: 'large',
     },
     {
       id: 'T-04',
-      title: 'Wire snapshot and dev app into the desktop host',
+      title: 'Wire the snapshot and Agent Center project into the desktop host',
       description:
-        'Honor a per-instance user data folder at startup, and expose open dev app, update host, and rollback over IPC, refusing updates while an agent runs.',
-      dependsOn: ['T-01', 'T-03'],
-      acceptanceCriteria: ['AC-03', 'AC-04'],
-      requirementIds: ['REQ-03', 'REQ-04'],
+        'Track the Projects screen by state instead of the host path, list the Agent Center repository on the Projects screen, honor a per-instance user data folder, stop Electron previews on quit, and expose host status, update, and rollback over IPC, refusing updates while an agent runs.',
+      dependsOn: ['T-01', 'T-02'],
+      acceptanceCriteria: ['AC-02', 'AC-04'],
+      requirementIds: ['REQ-02', 'REQ-04'],
       screenIds: ['SCR-01', 'SCR-02'],
-      rubricCriteria: ['RC-02', 'RC-03'],
+      rubricCriteria: ['RC-01', 'RC-03'],
       files: [
         { path: 'desktop/main.ts', operation: 'modify' },
         { path: 'desktop/preload.ts', operation: 'modify' },
@@ -319,20 +335,37 @@ export default defineFeature({
     },
     {
       id: 'T-05',
-      title: 'Add self-development controls to the title bar',
+      title: 'Add the Electron Preview workspace panel',
       description:
-        'On the Agent Center project, show Open Dev App for the active workspace and an update indicator with Update and Restart and Roll Back actions.',
-      dependsOn: ['T-02', 'T-04'],
-      acceptanceCriteria: ['AC-02', 'AC-03', 'AC-04'],
-      requirementIds: ['REQ-02', 'REQ-03', 'REQ-04'],
-      screenIds: ['SCR-01'],
-      rubricCriteria: ['RC-03'],
+        'Add the Electron Preview panel to project workspaces that have an Electron app: the live mirror with input, Start, Stop, Restart, and Show Window, status, and output.',
+      dependsOn: ['T-03'],
+      acceptanceCriteria: ['AC-03'],
+      requirementIds: ['REQ-03'],
+      screenIds: ['SCR-02'],
+      rubricCriteria: ['RC-02'],
       files: [
         {
-          path: 'src/components/SelfDevelopmentControls/SelfDevelopmentControls.tsx',
+          path: 'src/components/ElectronPreview/ElectronPreviewPanel.tsx',
           operation: 'create',
         },
-        { path: 'tests/selfDevelopmentUi.test.ts', operation: 'create' },
+        { path: 'tests/electronPreviewUi.test.ts', operation: 'create' },
+        { path: 'src/pages/WorkspacePage/WorkspacePage.tsx', operation: 'modify' },
+      ],
+      complexity: 'medium',
+    },
+    {
+      id: 'T-06',
+      title: 'Add host update controls to the title bar',
+      description:
+        'On the Agent Center project, show an update indicator with Update and Restart and Roll Back actions, and the reason when an update is refused.',
+      dependsOn: ['T-04'],
+      acceptanceCriteria: ['AC-04'],
+      requirementIds: ['REQ-04'],
+      screenIds: ['SCR-02'],
+      rubricCriteria: ['RC-03'],
+      files: [
+        { path: 'src/components/HostUpdateControls/HostUpdateControls.tsx', operation: 'create' },
+        { path: 'tests/hostUpdateUi.test.ts', operation: 'create' },
         { path: 'src/components/DesktopTitleBar/DesktopTitleBar.tsx', operation: 'modify' },
       ],
       complexity: 'small',
@@ -342,13 +375,13 @@ export default defineFeature({
     {
       id: 'RUB-01',
       title: 'Safe self-development',
-      version: 1,
+      version: 2,
       criteria: [
         {
           id: 'RC-01',
           description: 'The host app never runs code an agent is editing.',
           expectation:
-            'The host and its servers run from the snapshot, and Agent Center project agents work in worktrees.',
+            'The host and its servers run from the snapshot, the Agent Center project is a normal project, and its agents work in worktrees.',
           weight: 2,
           critical: true,
           evidenceRequired: [],
@@ -357,9 +390,9 @@ export default defineFeature({
         },
         {
           id: 'RC-02',
-          description: 'A dev app instance is isolated from the host.',
+          description: 'An Electron preview is live, usable, and isolated from the host.',
           expectation:
-            'It uses its own user data folder, settings, provider accounts, and supervisors, and stops with the host.',
+            'The panel mirrors the app and forwards input; the app uses its own user data folder and stops with its workspace and the host.',
           weight: 1,
           critical: true,
           evidenceRequired: [],
@@ -385,11 +418,11 @@ export default defineFeature({
       id: 'E-01',
       title: 'Self-development test suite',
       description:
-        'Exercise snapshot creation, update, refusal, and rollback; self-project detection; dev app launch and shutdown; and the title bar controls.',
+        'Exercise snapshot creation, update, refusal, and rollback; Agent Center project detection and listing; Electron app detection, preview launch, mirror protocol, and shutdown; and the panel and title bar controls.',
       method: 'automated_test',
       requirements: ['REQ-01', 'REQ-02', 'REQ-03', 'REQ-04'],
       rubricCriteria: ['RC-01', 'RC-02', 'RC-03'],
-      taskIds: ['T-01', 'T-02', 'T-03', 'T-04', 'T-05'],
+      taskIds: ['T-01', 'T-02', 'T-03', 'T-04', 'T-05', 'T-06'],
       expectedOutcome: 'New tests, the full suite, and typecheck pass.',
       evidenceRequired: [],
     },
@@ -397,12 +430,12 @@ export default defineFeature({
       id: 'E-02',
       title: 'Self-development review',
       description:
-        'Review that no path lets the host run working-checkout code, that dev instances cannot reach host data, and that updates refuse while agents run.',
+        'Review that no path lets the host run working-checkout code, that Electron previews cannot reach host data, and that updates refuse while agents run.',
       method: 'agent_review',
       requirements: ['REQ-01', 'REQ-02', 'REQ-03', 'REQ-04'],
       rubricCriteria: ['RC-01', 'RC-02', 'RC-03'],
-      taskIds: ['T-01', 'T-02', 'T-03', 'T-04', 'T-05'],
-      expectedOutcome: 'Host stability, instance isolation, and update safety hold.',
+      taskIds: ['T-01', 'T-02', 'T-03', 'T-04', 'T-05', 'T-06'],
+      expectedOutcome: 'Host stability, preview isolation, and update safety hold.',
       evidenceRequired: [],
     },
   ],
@@ -436,33 +469,36 @@ export default defineFeature({
       ],
       status: 'proposed',
       affectedRequirementIds: ['REQ-01', 'REQ-04'],
-      affectedTaskIds: ['T-01', 'T-04', 'T-05'],
+      affectedTaskIds: ['T-01', 'T-04', 'T-06'],
     },
     {
       id: 'D-02',
-      title: 'Preview changes in a separate dev app',
+      title: 'Preview Electron apps as a live mirror in a workspace panel',
       context:
-        'Agent Center changes include desktop-only behavior that a web preview cannot run.',
+        'The user wants an Electron Preview panel in the workspace, for Agent Center and any other Electron project. macOS cannot place another process’s window inside a panel.',
       decision:
-        'Preview a workspace by launching a separate Agent Center Dev desktop app from its checkout with its own user data folder.',
+        'Start the workspace’s Electron app with remote debugging and its own user data folder, mirror its window into the panel through the DevTools Protocol screencast, and forward mouse and keyboard input. A Show Window action brings up the real window for native menus and dialogs.',
       alternatives: [
         {
-          option: 'Web UI in the preview pane',
-          rationale: 'Run the worktree’s Vite server against a sample project.',
-          tradeoffs: 'Projects, Finder, and settings roots need the desktop host and would not work.',
+          option: 'Panel controls plus its own window',
+          rationale: 'Start, stop, and show output in the panel while the app opens beside Agent Center.',
+          tradeoffs: 'Exact rendering, but the app is not inside the panel.',
         },
         {
-          option: 'Both',
-          rationale: 'Web preview by default, with a button for a full dev app.',
-          tradeoffs: 'Two preview paths to build and keep working.',
+          option: 'Separate dev app from a title bar button',
+          rationale: 'The earlier plan: launch Agent Center Dev from the title bar.',
+          tradeoffs: 'Only works for Agent Center and is not part of the workspace.',
         },
       ],
       rationale:
-        'The user picked a full dev app so desktop behavior can be checked before merge without touching real data.',
-      tradeoffs: ['A second Electron process per preview.'],
+        'The user picked the live mirror so the preview lives in the workspace like the Browser panel and works for every Electron project.',
+      tradeoffs: [
+        'Native menus, dialogs, and tray icons are not mirrored.',
+        'Screencast frames add some latency and CPU use.',
+      ],
       status: 'proposed',
       affectedRequirementIds: ['REQ-03'],
-      affectedTaskIds: ['T-03', 'T-04', 'T-05'],
+      affectedTaskIds: ['T-03', 'T-05'],
     },
   ],
   repositoryConstraints: [
