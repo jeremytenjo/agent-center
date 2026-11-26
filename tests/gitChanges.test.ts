@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -32,6 +32,31 @@ test('reads working-tree file changes for the response card', async () => {
     assert.equal(changes[0]?.path, 'example.ts')
     assert.equal(changes[0]?.kind, 'M')
     assert.match(changes[0]?.diff ?? '', /\+const value = 2/)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('leaves Agent Center state files out of the response card', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'agent-center-git-changes-'))
+  try {
+    git(root, ['init'])
+    git(root, ['config', 'user.email', 'agent@example.com'])
+    git(root, ['config', 'user.name', 'Agent'])
+    await writeFile(join(root, 'example.ts'), 'const value = 1\n')
+    git(root, ['add', 'example.ts'])
+    git(root, ['commit', '-m', 'initial'])
+    await writeFile(join(root, 'example.ts'), 'const value = 2\n')
+    await mkdir(join(root, '.agent-center', 'conversations'), { recursive: true })
+    await writeFile(join(root, '.agent-center', 'conversations', 'a.json'), '{}\n')
+    await mkdir(join(root, 'features', 'f-1', '.agent-center'), { recursive: true })
+    await writeFile(join(root, 'features', 'f-1', '.agent-center', 'state.json'), '{}\n')
+
+    const changes = await readGitChanges({ root })
+    assert.deepEqual(
+      changes.map((change) => change.path),
+      ['example.ts'],
+    )
   } finally {
     await rm(root, { recursive: true, force: true })
   }

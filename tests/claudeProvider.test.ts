@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -15,6 +15,7 @@ import {
 import {
   clearClaudeAuthStatusCache,
   isClaudeSignInFailure,
+  resolveClaudeCommand,
 } from '../src/core/agents/claudeAccounts/claudeAccounts'
 import {
   claudeTurnArgs,
@@ -383,5 +384,43 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     )
   } finally {
     await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('the newest installed Claude Code CLI runs agents', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'agent-center-claude-home-'))
+  const previous = process.env.AC_CLAUDE_COMMAND
+  delete process.env.AC_CLAUDE_COMMAND
+  try {
+    const versions = join(home, '.local', 'share', 'claude', 'versions')
+    await mkdir(versions, { recursive: true })
+    await mkdir(join(home, '.local', 'bin'), { recursive: true })
+    await writeFile(join(versions, '2.1.179'), '')
+    const local = join(home, '.local', 'bin', 'claude')
+    await symlink(join(versions, '2.1.179'), local)
+    assert.equal(resolveClaudeCommand({ home }), local)
+
+    const desktopBuild = (version: string): string =>
+      join(home, 'Library', 'Application Support', 'Claude', 'claude-code', version, 'build')
+    const bundled = (version: string): string =>
+      join(desktopBuild(version), 'claude.app', 'Contents', 'MacOS', 'claude')
+    for (const version of ['2.1.100', '2.1.331']) {
+      await mkdir(join(desktopBuild(version), 'claude.app', 'Contents', 'MacOS'), {
+        recursive: true,
+      })
+      await writeFile(bundled(version), '')
+      await writeFile(join(desktopBuild(version), '.verified'), '')
+    }
+    // An unverified newer copy is still downloading; skip it.
+    await mkdir(join(desktopBuild('2.1.400'), 'claude.app', 'Contents', 'MacOS'), {
+      recursive: true,
+    })
+    await writeFile(bundled('2.1.400'), '')
+    assert.equal(resolveClaudeCommand({ home }), bundled('2.1.331'))
+    assert.equal(resolveClaudeCommand({ home, override: '/custom/claude' }), '/custom/claude')
+  } finally {
+    if (previous === undefined) delete process.env.AC_CLAUDE_COMMAND
+    else process.env.AC_CLAUDE_COMMAND = previous
+    await rm(home, { recursive: true, force: true })
   }
 })

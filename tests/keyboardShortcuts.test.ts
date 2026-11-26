@@ -11,6 +11,7 @@ import {
   formatShortcut,
   resolveKeyboardShortcuts,
   shortcutConflict,
+  shortcutKeycaps,
 } from '../src/lib/keyboardShortcuts/keyboardShortcuts'
 import {
   readKeyboardShortcuts,
@@ -56,7 +57,9 @@ test('builds canonical bindings from keyboard events', () => {
     'mod+shift+n',
   )
   assert.equal(
-    bindingFromKeyboardEvent({ event: event({ code: 'KeyB', key: 'b', ctrlKey: true }) }),
+    bindingFromKeyboardEvent({
+      event: event({ code: 'KeyB', key: 'b', ctrlKey: true }),
+    }),
     'mod+b',
   )
   assert.equal(
@@ -66,7 +69,9 @@ test('builds canonical bindings from keyboard events', () => {
     'mod+,',
   )
   assert.equal(
-    bindingFromKeyboardEvent({ event: event({ code: 'KeyG', key: 'g', altKey: true }) }),
+    bindingFromKeyboardEvent({
+      event: event({ code: 'KeyG', key: 'g', altKey: true }),
+    }),
     'alt+g',
   )
   assert.equal(
@@ -80,7 +85,9 @@ test('builds canonical bindings from keyboard events', () => {
     null,
   )
   assert.equal(
-    bindingFromKeyboardEvent({ event: event({ code: 'ShiftLeft', key: 'Shift' }) }),
+    bindingFromKeyboardEvent({
+      event: event({ code: 'ShiftLeft', key: 'Shift' }),
+    }),
     null,
   )
   assert.equal(
@@ -188,4 +195,25 @@ test('stores shortcuts per project and falls back to defaults on a broken file',
   } finally {
     await rm(root, { recursive: true, force: true })
   }
+})
+
+test('named keycaps spell out macOS modifiers and leave other keys alone', () => {
+  assert.deepEqual(
+    shortcutKeycaps({
+      binding: 'mod+alt+shift+ctrl+k',
+      mac: true,
+      named: true,
+    }),
+    ['⌥ Option', '⇧ Shift', '⌘ Command', '⌃ Control', 'K'],
+  )
+  assert.deepEqual(shortcutKeycaps({ binding: 'mod+shift+n', mac: true }), [
+    '⇧',
+    '⌘',
+    'N',
+  ])
+  assert.deepEqual(shortcutKeycaps({ binding: 'mod+shift+n', mac: false, named: true }), [
+    'Ctrl',
+    'Shift',
+    'N',
+  ])
 })

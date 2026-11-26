@@ -228,6 +228,13 @@ import {
 import type { AgentType } from '../schemas/agentType.schema'
 import { buildTaskContext } from '../core/context/buildTaskContext/buildTaskContext'
 import { resolveGitIdentity } from '../core/repositories/resolveGitIdentity/resolveGitIdentity'
+import {
+  findFreePort,
+  localPortOf,
+  readMainPreviewUrl,
+  readPortOwnership,
+  writeMainPreviewPort,
+} from '../core/repositories/portOwner/portOwner'
 import { resolveRepositoryPath } from '../core/repositories/repositoryScanner/scanRepository/scanRepository'
 
 const agentTypeIdBodySchema = z
@@ -751,6 +758,14 @@ export function agentCenterApiPlugin(props: {
     basePort: Number(new URL(props.mainAppUrl ?? 'http://127.0.0.1:8081').port) || 8081,
   })
   const electronPreviews = createElectronPreviews({ root: props.root })
+  /** Main's preview address, after any local move off a port another app holds. */
+  const mainPreviewUrl = async (): Promise<string> =>
+    (
+      await readMainPreviewUrl({
+        root: props.root,
+        fallback: props.mainAppUrl ?? 'http://127.0.0.1:8081',
+      })
+    ).url
   const runner = createRuntimeSupervisor({ root: props.root })
   /** The projects screen manages only the Agent Center global provider accounts. */
   const homeGlobalScope = process.env.AGENT_CENTER_PROVIDER_SCOPE === 'global'
@@ -3816,6 +3831,43 @@ export function agentCenterApiPlugin(props: {
           })
           return
         }
+        if (url.pathname === '/api/project/preview-port' && request.method === 'GET') {
+          const { port } = localPortOf({ url: url.searchParams.get('url') ?? '' })
+          if (port === null)
+            throw new AgentCenterError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Choose a local http address to check.',
+            })
+          const ownership = await readPortOwnership({ root: props.root, port })
+          const free =
+            ownership.owner && !ownership.sameProject
+              ? (await findFreePort({ from: port })).port
+              : null
+          sendJson({ response, status: 200, body: { ...ownership, freePort: free } })
+          return
+        }
+        if (url.pathname === '/api/project/preview-port' && request.method === 'POST') {
+          const input = z
+            .object({ port: z.number().int().min(1).max(65535) })
+            .strict()
+            .parse(await readBody({ request }))
+          const owner = await readPortOwnership({ root: props.root, port: input.port })
+          if (owner.owner && !owner.sameProject)
+            throw new AgentCenterError({
+              code: ERROR_CODES.conflict,
+              message: `Port ${input.port} is used by ${owner.owner.name}. Choose another port.`,
+            })
+          sendJson({
+            response,
+            status: 200,
+            body: await writeMainPreviewPort({
+              root: props.root,
+              port: input.port,
+              fallback: props.mainAppUrl ?? 'http://127.0.0.1:8081',
+            }),
+          })
+          return
+        }
         if (url.pathname === '/api/project/workspaces' && request.method === 'GET') {
           const listed = await listProjectWorkspaces({ root: props.root })
           sendJson({
@@ -3823,7 +3875,7 @@ export function agentCenterApiPlugin(props: {
             status: 200,
             body: {
               name: listed.name,
-              baseUrl: props.mainAppUrl ?? 'http://127.0.0.1:8081',
+              baseUrl: await mainPreviewUrl(),
               workspaces: listed.workspaces.map((workspace: ProjectWorkspace) => ({
                 ...workspace,
                 dev: devServers.get(workspace.id),
@@ -3866,7 +3918,7 @@ export function agentCenterApiPlugin(props: {
             response,
             status: 200,
             body: {
-              baseUrl: props.mainAppUrl ?? 'http://127.0.0.1:8081',
+              baseUrl: await mainPreviewUrl(),
               servers: devServers.views(),
             },
           })

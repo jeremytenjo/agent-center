@@ -314,16 +314,18 @@ export function KeyboardShortcutRecorder(props: {
         <div className='flex flex-col gap-4'>
           <div className='flex min-h-16 items-center justify-center gap-2 rounded-xl border border-border bg-muted/20 px-4 py-3'>
             {candidate ? (
-              shortcutKeycaps({ binding: candidate, mac: props.mac }).map(
-                (key, index) => (
-                  <kbd
-                    key={`${key}-${index}`}
-                    className='rounded-md border border-border bg-card px-2.5 py-1 font-mono text-sm text-foreground shadow-[0_2px_0_var(--border)]'
-                  >
-                    {key}
-                  </kbd>
-                ),
-              )
+              shortcutKeycaps({
+                binding: candidate,
+                mac: props.mac,
+                named: true,
+              }).map((key, index) => (
+                <kbd
+                  key={`${key}-${index}`}
+                  className='rounded-md border border-border bg-card px-2.5 py-1 font-mono text-sm text-foreground shadow-[0_2px_0_var(--border)]'
+                >
+                  {key}
+                </kbd>
+              ))
             ) : (
               <span className='text-sm text-muted-foreground'>Unassigned</span>
             )}

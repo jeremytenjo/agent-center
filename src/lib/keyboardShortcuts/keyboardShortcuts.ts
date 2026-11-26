@@ -206,8 +206,30 @@ export function formatShortcut(props: { binding: string; mac?: boolean }): strin
   return [...modifiers, keyLabel].join('+')
 }
 
-/** A binding's parts, rendered as individual keycaps. */
-export function shortcutKeycaps(props: { binding: string; mac?: boolean }): string[] {
+const macModifierNames: Record<string, string> = {
+  '⌘': 'Command',
+  '⌃': 'Control',
+  '⌥': 'Option',
+  '⇧': 'Shift',
+}
+
+/**
+ * A binding's parts, rendered as individual keycaps. With `named`, macOS
+ * modifier symbols carry their name too (`⌘ Command`).
+ */
+export function shortcutKeycaps(props: {
+  binding: string
+  mac?: boolean
+  named?: boolean
+}): string[] {
+  const keycaps = symbolKeycaps(props)
+  if (!props.named) return keycaps
+  return keycaps.map((key) =>
+    macModifierNames[key] ? `${key} ${macModifierNames[key]}` : key,
+  )
+}
+
+function symbolKeycaps(props: { binding: string; mac?: boolean }): string[] {
   if (!props.binding) return []
   const mac = props.mac ?? isMacPlatform()
   const order = mac

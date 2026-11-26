@@ -1,9 +1,9 @@
 import { execFile, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync, realpathSync } from 'node:fs'
 import { mkdir, realpath } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 
 const execFileAsync = promisify(execFile)
@@ -17,12 +17,69 @@ export type ClaudeAuthStatus = {
 }
 
 /** The Claude Code CLI used for status, sign-in, and agent runs. */
-export function resolveClaudeCommand(props: { override?: string | null } = {}): string {
+export function resolveClaudeCommand(
+  props: { override?: string | null; home?: string } = {},
+): string {
   if (props.override) return props.override
   if (process.env.AC_CLAUDE_COMMAND) return process.env.AC_CLAUDE_COMMAND
-  const local = join(homedir(), '.local', 'bin', 'claude')
-  if (existsSync(local)) return local
-  return 'claude'
+  // New models need a recent Claude Code, and the standalone install can lag
+  // behind the one the Claude desktop app keeps updated. Use the newest.
+  const newest = installedClaudeCommands({ home: props.home ?? homedir() }).sort(
+    (a, b) => compareVersions(b.version, a.version),
+  )[0]
+  return newest?.command ?? 'claude'
+}
+
+type InstalledClaude = { command: string; version: string }
+
+const versionPattern = /^\d+\.\d+\.\d+$/
+
+/** Compares dotted numeric versions; an unknown version sorts first. */
+function compareVersions(a: string, b: string): number {
+  const left = a.split('.').map(Number)
+  const right = b.split('.').map(Number)
+  for (let index = 0; index < 3; index++) {
+    const difference = (left[index] || 0) - (right[index] || 0)
+    if (difference) return difference
+  }
+  return 0
+}
+
+const listDirectory = (directory: string): string[] => {
+  try {
+    return readdirSync(directory)
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Claude Code CLIs on this machine: the standalone install, whose link names
+ * its version, and the verified copies the Claude desktop app keeps on macOS.
+ */
+function installedClaudeCommands(props: { home: string }): InstalledClaude[] {
+  const found: InstalledClaude[] = []
+  const local = join(props.home, '.local', 'bin', 'claude')
+  if (existsSync(local)) {
+    let version = '0.0.0'
+    try {
+      const target = basename(realpathSync(local))
+      if (versionPattern.test(target)) version = target
+    } catch {
+      /* An unreadable link still counts as an install of unknown version. */
+    }
+    found.push({ command: local, version })
+  }
+  const desktop = join(props.home, 'Library', 'Application Support', 'Claude', 'claude-code')
+  for (const version of listDirectory(desktop).filter((name) => versionPattern.test(name))) {
+    for (const build of listDirectory(join(desktop, version))) {
+      const directory = join(desktop, version, build)
+      const command = join(directory, 'claude.app', 'Contents', 'MacOS', 'claude')
+      if (existsSync(join(directory, '.verified')) && existsSync(command))
+        found.push({ command, version })
+    }
+  }
+  return found
 }
 
 const accountsDirectory = (): string =>

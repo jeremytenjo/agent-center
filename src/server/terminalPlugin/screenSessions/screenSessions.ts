@@ -75,7 +75,18 @@ export function openScreen(props: {
     spawnSync(executable, ['-S', props.name, '-p', '0', '-X', 'utf8', 'on'], {
       timeout: 5000,
     })
-    return { attached, executable, args: ['-c', config.path, '-U', '-x', props.name] }
+    /*
+     * `-d -r` detaches every other display before attaching. With `-x` each
+     * reconnect added a display, and clients left behind by a server that
+     * died never went away; screen kept drawing to their unread terminals
+     * until the session stopped updating. One server process shares one
+     * client per session across its sockets, so a single display is enough.
+     */
+    return {
+      attached,
+      executable,
+      args: ['-c', config.path, '-U', '-d', '-r', props.name],
+    }
   }
   if (props.resumeOnly)
     throw new Error('The previous terminal session is no longer running.')

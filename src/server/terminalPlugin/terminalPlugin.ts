@@ -367,7 +367,23 @@ export function terminalPlugin(props: {
         client.on('error', () => client.terminate())
       },
     )
+    /*
+     * Kill the pty clients when the process exits, not only when the HTTP
+     * server closes cleanly. The screen sessions keep running; only their
+     * `screen -r` clients go, so a restart does not leave them attached.
+     */
+    const killClients = (): void => {
+      sessions.forEach((session) => {
+        try {
+          session.terminal.kill()
+        } catch {
+          /* Already exited. */
+        }
+      })
+    }
+    process.once('exit', killClients)
     server.on('close', () => {
+      process.off('exit', killClients)
       sessions.forEach((session) => {
         if (session.timer) clearTimeout(session.timer)
         try {

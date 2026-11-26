@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { randomUUID } from 'node:crypto'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { chmod, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -16,13 +16,16 @@ import {
 import { prepareTerminalLayout } from '../src/components/WorkspaceTerminal/utils/prepareTerminalLayout/prepareTerminalLayout'
 import {
   closeScreen,
+  openScreen,
   screenAvailable,
   screenExists,
   terminalScreenName,
 } from '../src/server/terminalPlugin/screenSessions/screenSessions'
 
 test('persisting terminal layout keeps script identity without mutating live commands', () => {
-  const live = { panels: { dev: { params: { command: 'npm run dev', script: 'dev' } } } }
+  const live = {
+    panels: { dev: { params: { command: 'npm run dev', script: 'dev' } } },
+  }
   const snapshot = prepareTerminalLayout({ layout: live }).layout
   assert.deepEqual(snapshot.panels?.dev?.params, { script: 'dev' })
   assert.equal(live.panels.dev.params.command, 'npm run dev')
@@ -41,13 +44,19 @@ test('identifies the foreground command of the matching terminal session', () =>
   ].join('\n')
   const processes = parseProcessList({ output }).processes
   assert.equal(
-    findForegroundProcess({ processes, pid: 999, screenName: 'agent-center-example' })
-      .title,
+    findForegroundProcess({
+      processes,
+      pid: 999,
+      screenName: 'agent-center-example',
+    }).title,
     'npm run dev',
   )
   assert.equal(
-    findForegroundProcess({ processes, pid: 999, screenName: 'agent-center-other' })
-      .title,
+    findForegroundProcess({
+      processes,
+      pid: 999,
+      screenName: 'agent-center-other',
+    }).title,
     null,
   )
   assert.equal(
@@ -58,7 +67,9 @@ test('identifies the foreground command of the matching terminal session', () =>
 
 test('terminal layout stores the original title instead of a running command', () => {
   const live = {
-    panels: { one: { title: 'npm run dev', params: { defaultTitle: 'Terminal 1' } } },
+    panels: {
+      one: { title: 'npm run dev', params: { defaultTitle: 'Terminal 1' } },
+    },
   }
   assert.equal(
     prepareTerminalLayout({ layout: live }).layout.panels?.one?.title,
@@ -94,7 +105,9 @@ test(
     const sessionId = `title-${randomUUID()}`
     await writeFile(
       join(root, 'package.json'),
-      JSON.stringify({ scripts: { hold: 'node -e "setTimeout(() => {}, 4500)"' } }),
+      JSON.stringify({
+        scripts: { hold: 'node -e "setTimeout(() => {}, 4500)"' },
+      }),
     )
     const server = await createServer({
       configFile: false,
@@ -440,7 +453,9 @@ test('terminal sessions are independent and disposing one leaves the other runni
     second.terminate()
     await server.close()
     if (screenAvailable().available) {
-      closeScreen({ name: terminalScreenName({ root: process.cwd(), id: firstId }).name })
+      closeScreen({
+        name: terminalScreenName({ root: process.cwd(), id: firstId }).name,
+      })
       closeScreen({
         name: terminalScreenName({ root: process.cwd(), id: secondId }).name,
       })
@@ -690,7 +705,10 @@ test(
         socket!.on('error', reject)
         socket!.on('open', () => {
           socket!.send(
-            JSON.stringify({ type: 'input', data: "printf '\\nSCROLL_READY\\n'\n" }),
+            JSON.stringify({
+              type: 'input',
+              data: "printf '\\nSCROLL_READY\\n'\n",
+            }),
           )
         })
         socket!.on('message', (data) => {
@@ -817,6 +835,32 @@ test(
       socket?.terminate()
       await server.close()
       closeScreen({ name: terminalScreenName({ root, id: sessionId }).name })
+      await rm(root, { recursive: true, force: true })
+    }
+  },
+)
+
+test(
+  'reattaching a persistent terminal detaches other displays instead of adding one',
+  { skip: !screenAvailable().available },
+  async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'ac-screen-reattach-')))
+    const name = terminalScreenName({ root, id: randomUUID() }).name
+    try {
+      const started = spawnSync('/usr/bin/screen', [
+        '-dmS',
+        name,
+        '/bin/sh',
+        '-c',
+        'sleep 30',
+      ])
+      assert.equal(started.status, 0)
+      const screen = openScreen({ root, name, resumeOnly: true })
+      assert.equal(screen.attached, true)
+      assert.deepEqual(screen.args.slice(-3), ['-d', '-r', name])
+      assert.equal(screen.args.includes('-x'), false)
+    } finally {
+      closeScreen({ name })
       await rm(root, { recursive: true, force: true })
     }
   },

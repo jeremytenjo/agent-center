@@ -7,6 +7,13 @@ import type { ProviderActivity } from '../../../schemas/providerEvent.schema'
 
 const run = promisify(execFile)
 
+/**
+ * Agent Center writes its own state (conversations, runtime records, feature
+ * state) under `.agent-center/` while an agent works. Those are not the agent's
+ * edits, so the per-turn summary leaves them out.
+ */
+const agentCenterStatePathspec = ':(exclude,glob)**/.agent-center/**'
+
 export type GitChange = {
   path: string
   kind?: string
@@ -48,7 +55,17 @@ async function readUntrackedChanges(root: string): Promise<GitChange[]> {
   try {
     const { stdout } = await run(
       'git',
-      ['-C', root, 'ls-files', '--others', '--exclude-standard', '-z'],
+      [
+        '-C',
+        root,
+        'ls-files',
+        '--others',
+        '--exclude-standard',
+        '-z',
+        '--',
+        '.',
+        agentCenterStatePathspec,
+      ],
       { maxBuffer: 4 * 1024 * 1024 },
     )
     const changes: GitChange[] = []
@@ -100,6 +117,8 @@ export async function readGitChanges(props: {
         '--unified=3',
         props.revision ?? 'HEAD',
         '--',
+        '.',
+        agentCenterStatePathspec,
       ],
       { maxBuffer: 4 * 1024 * 1024 },
     )

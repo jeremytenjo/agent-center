@@ -31,7 +31,14 @@ import { PinStateIcon } from '../../components/ui/PinStateIcon'
 import { apiGet, apiUrl } from '../../utils/api'
 import { getProjectMedia } from '../../lib/projectMedia/projectMedia'
 import { getNpmScriptRunsSnapshot, subscribeNpmScriptRuns } from '../../lib/npmScriptRuns'
-import { restartWorkspaceDevServer } from '../../lib/workspaceServers'
+import {
+  moveMainPreviewPort,
+  restartWorkspaceDevServer,
+} from '../../lib/workspaceServers'
+import {
+  PortConflictNotice,
+  type PortConflict,
+} from '../../components/PortConflictNotice/PortConflictNotice'
 import {
   getActiveWorkspaceId,
   MAIN_WORKSPACE_ID,
@@ -371,6 +378,36 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
       if (timer) clearTimeout(timer)
     }
   }, [props.params.project, props.params.url, devStarting, devRunning, attempt])
+  // Another project may already serve this address; check before showing it.
+  const [conflict, setConflict] = useState<PortConflict | null>(null)
+  const [openedAnyway, setOpenedAnyway] = useState<string | null>(null)
+  const checksOwner = Boolean(props.params.project) && workspaceId === MAIN_WORKSPACE_ID
+  const [ownerChecked, setOwnerChecked] = useState<string | null>(null)
+  useEffect(() => {
+    setConflict(null)
+    if (!checksOwner || status !== 'running') return
+    let disposed = false
+    void apiGet<{
+      port: number
+      owner: PortConflict['owner'] | null
+      sameProject: boolean
+      freePort: number | null
+    }>({
+      path: `/api/project/preview-port?url=${encodeURIComponent(props.params.url)}`,
+    })
+      .then((result) => {
+        if (disposed || !result.owner || result.sameProject) return
+        setConflict({ port: result.port, owner: result.owner, freePort: result.freePort })
+      })
+      // Without an answer, show the preview as before.
+      .catch(() => undefined)
+      .finally(() => {
+        if (!disposed) setOwnerChecked(props.params.url)
+      })
+    return () => {
+      disposed = true
+    }
+  }, [checksOwner, props.params.url, status, attempt])
   const frame = useRef<HTMLIFrameElement>(null)
   useEffect(() => {
     const refresh = (event: Event) => {
@@ -464,6 +501,28 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
           </>
         )}
       </div>
+    )
+  }
+  if (checksOwner && ownerChecked !== props.params.url) {
+    return (
+      <div className='flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground'>
+        Checking project preview…
+      </div>
+    )
+  }
+  if (conflict && openedAnyway !== props.params.url) {
+    return (
+      <PortConflictNotice
+        conflict={conflict}
+        onMove={async (port) => {
+          await moveMainPreviewPort(port)
+          // The new address starts the project's own preview when it is free.
+          autoStartRequested.current = false
+          setConflict(null)
+        }}
+        onOpenAnyway={() => setOpenedAnyway(props.params.url)}
+        onRetry={() => setAttempt((value) => value + 1)}
+      />
     )
   }
   const previewId = previewIdFor({ workspaceId, panelId: props.api.id })

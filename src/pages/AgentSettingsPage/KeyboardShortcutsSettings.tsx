@@ -131,7 +131,7 @@ export function KeyboardShortcutsSettings() {
           {KEYBOARD_SHORTCUT_ACTIONS.map((action) => {
             const binding = bindings[action.id] ?? ''
             const custom = Object.prototype.hasOwnProperty.call(overrides, action.id)
-            const keycaps = shortcutKeycaps({ binding, mac })
+            const keycaps = shortcutKeycaps({ binding, mac, named: true })
             return (
               <div
                 key={action.id}

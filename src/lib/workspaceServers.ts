@@ -56,6 +56,12 @@ export function useWorkspaces() {
   )
 }
 
+/** Moves Main's preview to a free port when another app holds its usual one. */
+export async function moveMainPreviewPort(port: number): Promise<void> {
+  await apiPost({ path: '/api/project/preview-port', body: { port } })
+  await refreshWorkspaces().catch(() => undefined)
+}
+
 export async function startWorkspaceDevServer(workspaceId: string): Promise<void> {
   await apiPost({
     path: '/api/workspaces/dev-servers',
