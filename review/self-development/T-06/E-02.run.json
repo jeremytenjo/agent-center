@@ -1,0 +1,3 @@
+{"evaluationId":"E-02","result":"pass","evaluatedBy":"claude-review","gitRevision":"1250eefd01c16600aa84aaa81880e42803d4688c","score":1,"findings":[],
+"evidence":[{"id":"EV-01","type":"file","description":"T-06 review","path":"review/self-development/T-06/review.md"}],
+"remediationTaskIds":[],"harness":{"agent":"claude-code","provider":"anthropic","model":"claude-opus-5-5"},"notes":"Covers T-06 (host update controls)."}
