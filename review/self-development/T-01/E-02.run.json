@@ -1,0 +1,5 @@
+{"evaluationId":"E-02","result":"pass","evaluatedBy":"claude-review","gitRevision":"3439b92e13c0b2b1170b75b7bbce2ba170758164","score":1,
+"findings":[{"id":"F-01","severity":"info","description":"Known flaky terminal test failed once in the full run and passed alone; unrelated to T-01."}],
+"evidence":[{"id":"EV-01","type":"file","description":"T-01 review","path":"review/self-development/T-01/review.md"}],"remediationTaskIds":[],
+"harness":{"agent":"claude-code","provider":"anthropic","model":"claude-opus-5-5"},
+"notes":"Covers T-01 (host snapshot). Later tasks record their own runs."}
