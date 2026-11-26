@@ -48,7 +48,7 @@ test('serves the project config without exposing environment values', async () =
           file: string | null
           configFile: string | null
           config: {
-            preview: { envKeys: string[]; script: string | null }
+            preview: { envKeys: string[]; script: string | null; npmScript: string | null }
             features: { path: string; fullPath: string; exists: boolean }
             workspaces: { agentWorktrees: boolean | null }
           }

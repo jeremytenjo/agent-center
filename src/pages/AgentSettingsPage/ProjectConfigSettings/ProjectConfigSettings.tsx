@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactElement } from 'react'
 import useSWR, { mutate as mutateSwr } from 'swr'
-import { PlusIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
+import { FileCode2Icon, PlusIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
 
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert'
 import { Button } from '../../../components/ui/button'
@@ -23,6 +23,7 @@ import {
 import { Skeleton } from '../../../components/ui/skeleton'
 import { Textarea } from '../../../components/ui/textarea'
 import type { ProjectConfigPatch, ProjectConfigView } from '../../../schemas/projectConfig.schema'
+import { withAgentCenterParams } from '../../../lib/agentFeatureUrl'
 import { ProjectLogoSettings } from '../ProjectLogoSettings/ProjectLogoSettings'
 import { apiGet, apiPost } from '../../../utils/api'
 
@@ -133,17 +134,15 @@ const snapshotsEqual = (left: FormSnapshot, right: FormSnapshot): boolean => {
   )
 }
 
-/**
- * Names the config file the Project Configuration tab writes to, with a reload.
- * It renders above every section of the tab, so it owns its own config query;
- * SWR shares the cache with `ProjectConfigSettings`.
- */
-export function ProjectConfigFile() {
+/** Reload and open actions for the Project Configuration tab header. */
+export function ProjectConfigHeaderActions() {
   const { data, isLoading, mutate } = useSWR<ProjectConfigView>(
     '/api/project/config',
     (path: string) => apiGet<ProjectConfigView>({ path }),
   )
   const [reloading, setReloading] = useState(false)
+  const configPath = data?.file ?? 'agent-center.config.ts'
+
   const reload = async (): Promise<void> => {
     setReloading(true)
     try {
@@ -157,16 +156,24 @@ export function ProjectConfigFile() {
       setReloading(false)
     }
   }
+
+  const openInEditor = (): void => {
+    const open = (): void => {
+      window.dispatchEvent(new CustomEvent('workspace-show-panel', { detail: 'main' }))
+      window.dispatchEvent(
+        new CustomEvent('workspace-open-file', { detail: { path: configPath } }),
+      )
+    }
+    if (!window.agentCenterDesktop) {
+      window.location.hash = withAgentCenterParams('#/')
+      requestAnimationFrame(open)
+      return
+    }
+    open()
+  }
+
   return (
-    <div className='flex flex-wrap items-center justify-between gap-2'>
-      <div className='flex min-w-0 flex-col gap-0.5'>
-        <p className='truncate font-mono text-xs text-muted-foreground'>
-          {data?.file ?? 'agent-center.config.ts'}
-        </p>
-        <p className='text-xs text-muted-foreground'>
-          Project settings are saved to this file.
-        </p>
-      </div>
+    <>
       <Button
         type='button'
         variant='outline'
@@ -177,7 +184,11 @@ export function ProjectConfigFile() {
         <RefreshCwIcon data-icon='inline-start' />
         Reload
       </Button>
-    </div>
+      <Button type='button' variant='outline' size='sm' onClick={openInEditor}>
+        <FileCode2Icon data-icon='inline-start' />
+        Open config
+      </Button>
+    </>
   )
 }
 

@@ -1,13 +1,16 @@
 import { useEffect } from 'react'
 import { LayoutGroup, MotionConfig, motion } from 'motion/react'
+import useSWR from 'swr'
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs'
+import type { ProjectConfigView } from '../../schemas/projectConfig.schema'
+import { apiGet } from '../../utils/api'
 import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { AgentModelsPage } from '../AgentModelsPage/AgentModelsPage'
 import { DangerZoneSettings } from './DangerZoneSettings/DangerZoneSettings'
 import { KeyboardShortcutsSettings } from './KeyboardShortcutsSettings'
 import {
-  ProjectConfigFile,
+  ProjectConfigHeaderActions,
   ProjectConfigSettings,
 } from './ProjectConfigSettings/ProjectConfigSettings'
 import { OpenProjectFolderButton } from './OpenProjectFolderButton/OpenProjectFolderButton'
@@ -28,6 +31,11 @@ const SETTINGS_TABS: { id: AgentSettingsTab; label: string }[] = [
 
 export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
   const { data: providerSource } = useProviderSource()
+  const { data: projectConfig } = useSWR<ProjectConfigView>(
+    props.tab === 'config' ? '/api/project/config' : null,
+    (path: string) => apiGet<ProjectConfigView>({ path }),
+  )
+  const configFile = projectConfig?.file ?? 'agent-center.config.ts'
   useEffect(() => {
     const scroller = document.querySelector<HTMLElement>('[data-project-scroll]')
     if (scroller) scroller.scrollTop = 0
@@ -67,11 +75,25 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
               <div className='flex min-w-0 flex-col gap-2'>
                 <h1 className='text-3xl font-medium'>Project settings</h1>
                 <p className='max-w-2xl text-pretty text-sm text-muted-foreground'>
-                  Configure the project file, providers, models, defaults, and keyboard
-                  shortcuts used by this project, or remove it from Agent Center.
+                  {props.tab === 'config' ? (
+                    <>
+                      Configure preview, features, workspaces, and logo in{' '}
+                      <code className='font-mono text-xs'>{configFile}</code>. Project
+                      settings are saved to this file.
+                    </>
+                  ) : (
+                    <>
+                      Configure the project file, providers, models, defaults, and
+                      keyboard shortcuts used by this project, or remove it from Agent
+                      Center.
+                    </>
+                  )}
                 </p>
               </div>
-              <OpenProjectFolderButton />
+              <div className='flex shrink-0 flex-wrap items-start justify-end gap-2'>
+                {props.tab === 'config' ? <ProjectConfigHeaderActions /> : null}
+                <OpenProjectFolderButton />
+              </div>
             </div>
           </div>
           {window.agentCenterDesktop ? null : <ProjectSetupBanner />}
@@ -107,7 +129,6 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
           <AgentModelsPage key={`defaults:${providerSource?.providerRoot}`} view='defaults' />
         </TabsContent>
         <TabsContent value='config' className='flex flex-col gap-6'>
-          <ProjectConfigFile />
           <ProjectConfigSettings />
         </TabsContent>
         <TabsContent value='shortcuts'>
