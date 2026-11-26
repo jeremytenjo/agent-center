@@ -14,3 +14,9 @@ desktop/hostSnapshot/hostSnapshot.ts, desktop/start.ts, package.json, tests/host
 ## Findings
 - info: dependencies are reused when the candidate's package-lock.json matches; a checkout whose node_modules is stale relative to its own lock file would be cloned as-is. Accepted: the host already runs on that checkout's node_modules today.
 - info: tests/workspaceTerminal.test.ts "persistent terminal process survives..." failed once in the full run and passed alone; it is a known flaky test unrelated to this change.
+
+## Reopened review (after T-04)
+Fixes in commit range since the second claim: desktop/hostSnapshot/hostSnapshot.ts, desktop/start.ts, tests/hostSnapshot.test.ts.
+- Both desktop builds now mark esbuild external. desktop/main.ts bundles the snapshot module, which loads esbuild lazily; inlining esbuild broke its binary lookup (esbuild warned "require.resolve" during the T-04 preview run). A test builds a desktop entry that imports esbuild and checks it stays external; a direct bundle of desktop/main.ts now builds without the warning.
+- In source mode, an exit with code 75 (host update or rollback) disposes the watcher and continues in snapshot mode instead of exiting, so the first update from a source-mode host switches it to the snapshot.
+- Full suite 616/616 and typecheck pass (test.log, typecheck.log replaced with this run).
