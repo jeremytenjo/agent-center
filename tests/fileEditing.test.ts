@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { readProjectFile } from '../src/core/repositories/projectFiles/projectFiles'
 import {
   diagnoseProjectFile,
+  findProjectCompletions,
   findProjectDefinition,
   formatAndSaveProjectFile,
 } from '../src/server/fileEditing/fileEditing'
@@ -104,6 +105,37 @@ test('format on save respects project configuration and protects external change
       /changed on disk/,
     )
     assert.equal(await readFile(join(root, 'file.ts'), 'utf8'), 'external change')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('completion resolves imported module members for unsaved editor text', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'file-completion-'))
+  try {
+    await writeFile(
+      join(root, 'tsconfig.json'),
+      JSON.stringify({
+        compilerOptions: { strict: true, noEmit: true, allowJs: true },
+        include: ['*.ts'],
+      }),
+    )
+    await writeFile(
+      join(root, 'app.config.ts'),
+      'export default { port: 3003, host: "127.0.0.1" }\n',
+    )
+    await writeFile(join(root, 'agent-center.config.ts'), 'export {}\n')
+    const text =
+      "import appConfig from './app.config'\nexport const preview = { port: appConfig."
+    const result = await findProjectCompletions({
+      root,
+      path: 'agent-center.config.ts',
+      text,
+      position: text.length,
+    })
+    assert.ok(result)
+    assert.ok(result!.options.some((option) => option.label === 'port'))
+    assert.ok(result!.options.some((option) => option.label === 'host'))
   } finally {
     await rm(root, { recursive: true, force: true })
   }

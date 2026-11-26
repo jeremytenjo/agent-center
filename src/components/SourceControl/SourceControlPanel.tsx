@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import useSWRSubscription from 'swr/subscription'
 import { PatchDiff } from '@pierre/diffs/react'
 import {
   scopedProjectPath,
@@ -46,6 +47,16 @@ import {
 import { apiGet, apiPost, apiUrl } from '../../utils/api'
 import { cn } from '../../lib/utils'
 import { firstChangedLine } from '../../lib/sourceControl/diffLine'
+import {
+  dispatchSourceControlChanged,
+  SOURCE_CONTROL_CHANGES_KEY,
+  subscribeSourceControlChanges,
+} from '../../lib/sourceControl/sourceControlEvents'
+import {
+  PROJECT_FILE_CHANGES_KEY,
+  sameProjectRelativePath,
+  subscribeProjectFileChanges,
+} from '../../lib/workspaceProjectFile/workspaceProjectFile'
 
 type SourceControlFile = {
   path: string
@@ -176,6 +187,7 @@ function DiffView(props: {
       </div>
       <div className='min-h-0 min-w-0 flex-1 overflow-auto rounded-lg border border-border'>
         <PatchDiff
+          key={props.diff.length}
           patch={props.diff}
           options={{
             diffStyle: layout,
@@ -211,9 +223,21 @@ export function SourceControlPanel(props: {
     [basePath, props.basePath, workspaceId],
   )
   const [diffTabs, setDiffTabs] = useState<OpenDiff[]>([])
+  const diffTabsRef = useRef(diffTabs)
+  diffTabsRef.current = diffTabs
   const [activeTab, setActiveTab] = useState('changes')
   const [changesOpen, setChangesOpen] = useState(true)
   const [discardOpen, setDiscardOpen] = useState(false)
+  const fileChangesKey = props.open ? PROJECT_FILE_CHANGES_KEY : null
+  const sourceControlKey = props.open ? SOURCE_CONTROL_CHANGES_KEY : null
+  const { data: changedFilePath } = useSWRSubscription(
+    fileChangesKey,
+    subscribeProjectFileChanges,
+  )
+  const { data: sourceControlRevision } = useSWRSubscription(
+    sourceControlKey,
+    subscribeSourceControlChanges,
+  )
 
   const loadStatus = useCallback(async (): Promise<void> => {
     setBusy((current) => current ?? 'status')
@@ -230,6 +254,43 @@ export function SourceControlPanel(props: {
     }
   }, [sourcePath])
 
+  const refreshAllOpenDiffs = useCallback(async (): Promise<void> => {
+    const tabs = diffTabsRef.current
+    if (tabs.length === 0) return
+    const updated = await Promise.all(
+      tabs.map(async (tab) => {
+        try {
+          return await apiGet<OpenDiff>({
+            path: sourcePath(`/diff?path=${encodeURIComponent(tab.path)}`),
+          })
+        } catch {
+          return tab
+        }
+      }),
+    )
+    setDiffTabs(updated)
+  }, [sourcePath])
+
+  const refreshDiffForPath = useCallback(
+    async (filePath: string): Promise<void> => {
+      const tab = diffTabsRef.current.find((entry) =>
+        sameProjectRelativePath(entry.path, filePath),
+      )
+      if (!tab) return
+      try {
+        const next = await apiGet<OpenDiff>({
+          path: sourcePath(`/diff?path=${encodeURIComponent(tab.path)}`),
+        })
+        setDiffTabs((tabs) =>
+          tabs.map((entry) => (entry.path === tab.path ? next : entry)),
+        )
+      } catch {
+        /* Keep the previous diff if revalidation fails. */
+      }
+    },
+    [sourcePath],
+  )
+
   useEffect(() => {
     if (!props.open) return
     setDiffTabs([])
@@ -238,15 +299,26 @@ export function SourceControlPanel(props: {
   }, [loadStatus, props.open])
 
   useEffect(() => {
+    if (!props.open || !changedFilePath) return
+    void loadStatus()
+    void refreshDiffForPath(changedFilePath)
+  }, [changedFilePath, loadStatus, props.open, refreshDiffForPath])
+
+  useEffect(() => {
+    if (!props.open || sourceControlRevision === undefined) return
+    void loadStatus()
+    void refreshAllOpenDiffs()
+  }, [loadStatus, props.open, refreshAllOpenDiffs, sourceControlRevision])
+
+  useEffect(() => {
     if (!props.open || !props.inline) return
-    const refresh = () => void loadStatus()
-    window.addEventListener('source-control-changed', refresh)
-    window.addEventListener('focus', refresh)
-    return () => {
-      window.removeEventListener('source-control-changed', refresh)
-      window.removeEventListener('focus', refresh)
+    const refresh = (): void => {
+      void loadStatus()
+      void refreshAllOpenDiffs()
     }
-  }, [loadStatus, props.open, props.inline])
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [loadStatus, props.open, props.inline, refreshAllOpenDiffs])
 
   const openDiff = async (file: SourceControlFile): Promise<void> => {
     if (diffTabs.some((tab) => tab.path === file.path)) {
@@ -377,7 +449,7 @@ export function SourceControlPanel(props: {
   }
 
   const notifySourceControlChanged = (): void => {
-    window.dispatchEvent(new Event('source-control-changed'))
+    dispatchSourceControlChanged()
   }
   const disabled = Boolean(busy)
   const canCommit = Boolean(

@@ -6,14 +6,33 @@ import { Button } from '../ui/button'
 import { startNpmScriptRun, stopNpmScriptRun } from '../../lib/npmScriptRuns'
 import { clearTerminalActivity, setTerminalActivity } from '../../lib/terminalActivity'
 import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
+import { terminalFailureMessage } from '../../lib/terminalFailureMessage/terminalFailureMessage'
 
 const sentCommands = new Set<string>()
+
+function reportPreviewStartFailure(props: {
+  previewStart?: boolean
+  workspaceId: string
+  message: string
+}): void {
+  if (!props.previewStart) return
+  window.dispatchEvent(
+    new CustomEvent('workspace-preview-dev-result', {
+      detail: {
+        workspaceId: props.workspaceId,
+        success: false,
+        message: props.message,
+      },
+    }),
+  )
+}
 
 export function WorkspaceTerminal(props: {
   sessionKey: string
   command?: string
   script?: string
   preview?: boolean
+  previewStart?: boolean
   exitAfterCommand?: boolean
   onProcessChange?: (title: string | null) => void
 }) {
@@ -91,6 +110,7 @@ export function WorkspaceTerminal(props: {
     let resizeTimer: ReturnType<typeof setTimeout> | undefined
     let commandTimer: ReturnType<typeof setTimeout> | undefined
     let reattached = false
+    let outputBuffer = ''
     const command = props.command?.trim()
     const scheduleCommand = () => {
       commandTimer = setTimeout(() => {
@@ -194,7 +214,10 @@ export function WorkspaceTerminal(props: {
             workspaceId,
             startedAt: Date.now(),
           })
-        if (message.type === 'data') terminal.write(message.data)
+        if (message.type === 'data') {
+          terminal.write(message.data)
+          outputBuffer = (outputBuffer + message.data).slice(-50_000)
+        }
         if (
           message.type === 'process' &&
           (typeof message.title === 'string' || message.title === null)
@@ -207,31 +230,68 @@ export function WorkspaceTerminal(props: {
             longRunning: message.longRunning === true,
           })
         }
-        if (message.type === 'error') setError(message.message)
+        if (message.type === 'error') {
+          const text =
+            typeof message.message === 'string'
+              ? message.message
+              : 'The dev command failed to start.'
+          setError(text)
+          reportPreviewStartFailure({
+            previewStart: props.previewStart,
+            workspaceId,
+            message: text,
+          })
+        }
         if (message.type === 'exit') {
           if (disposed) return
           sentCommands.delete(sessionId)
           onProcessChange.current?.(null)
           clearTerminalActivity({ workspaceId, panelId: props.sessionKey })
           stopNpmScriptRun(props.sessionKey, workspaceId)
-          setError(
-            typeof message.exitCode === 'number'
-              ? `Shell exited with code ${message.exitCode}.`
-              : 'Terminal session ended.',
-          )
+          const text = terminalFailureMessage({
+            output:
+              typeof message.output === 'string' && message.output
+                ? message.output
+                : outputBuffer,
+            exitCode: typeof message.exitCode === 'number' ? message.exitCode : undefined,
+            fallback: 'Terminal session ended.',
+          })
+          setError(text)
+          reportPreviewStartFailure({
+            previewStart: props.previewStart,
+            workspaceId,
+            message: text,
+          })
         }
       } catch {
         setError('Received an invalid terminal response.')
       }
     })
     socket.addEventListener('error', () => {
-      if (!disposed) setError('Unable to connect to the terminal.')
+      if (disposed) return
+      const text = 'Unable to connect to the terminal.'
+      setError(text)
+      reportPreviewStartFailure({
+        previewStart: props.previewStart,
+        workspaceId,
+        message: text,
+      })
     })
     socket.addEventListener('close', () => {
       if (disposed) return
       clearTerminalActivity({ workspaceId, panelId: props.sessionKey })
       stopNpmScriptRun(props.sessionKey, workspaceId)
-      setError((current) => current || 'Terminal disconnected.')
+      const text = 'Terminal disconnected.'
+      setError((current) => {
+        const next = current || text
+        if (!current)
+          reportPreviewStartFailure({
+            previewStart: props.previewStart,
+            workspaceId,
+            message: next,
+          })
+        return next
+      })
     })
     const closeSession = (event: Event) => {
       if ((event as CustomEvent<string>).detail !== props.sessionKey) return
@@ -267,6 +327,7 @@ export function WorkspaceTerminal(props: {
     props.command,
     props.exitAfterCommand,
     props.preview,
+    props.previewStart,
     props.script,
     props.sessionKey,
     sessionId,

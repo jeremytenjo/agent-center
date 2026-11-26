@@ -31,6 +31,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from '../../components/ui/dialog'
+import { dispatchWorkspaceProjectFileChanged } from '../../lib/workspaceProjectFile/workspaceProjectFile'
 import { apiGet } from '../../utils/api'
 import { cn } from '../../lib/utils'
 import {
@@ -212,11 +213,7 @@ export function WorkspacePage(props: {
           column?: unknown
         }
         if (data.type === 'project-file-changed' && typeof data.path === 'string') {
-          window.dispatchEvent(
-            new CustomEvent('workspace-config-file-changed', {
-              detail: { path: data.path },
-            }),
-          )
+          dispatchWorkspaceProjectFileChanged(data.path)
           return
         }
         if (data.type !== 'open-file' || typeof data.path !== 'string') return

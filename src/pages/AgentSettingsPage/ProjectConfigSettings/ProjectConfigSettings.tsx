@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import useSWR, { mutate as mutateSwr } from 'swr'
 import { FileCode2Icon, PlusIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
 
@@ -23,7 +23,9 @@ import {
 import { Skeleton } from '../../../components/ui/skeleton'
 import { Textarea } from '../../../components/ui/textarea'
 import type { ProjectConfigPatch, ProjectConfigView } from '../../../schemas/projectConfig.schema'
+import { dispatchWorkspaceProjectFileChanged } from '../../../lib/workspaceProjectFile/workspaceProjectFile'
 import { withAgentCenterParams } from '../../../lib/agentFeatureUrl'
+import { useProjectConfigFileChange } from '../../../hooks/useProjectConfigFileChange/useProjectConfigFileChange'
 import { ProjectLogoSettings } from '../ProjectLogoSettings/ProjectLogoSettings'
 import { apiGet, apiPost } from '../../../utils/api'
 
@@ -114,6 +116,58 @@ const envRowsDirty = (rows: EnvRow[], baselineRows: EnvRow[]): boolean =>
     (row, index) =>
       row.key !== baselineRows[index]?.key || row.value !== baselineRows[index]?.value,
   )
+
+type ConfigSaveErrorSection = 'preview' | 'project' | 'features' | 'workspaces' | 'general'
+
+const configSaveErrorSection = (message: string): ConfigSaveErrorSection => {
+  const normalized = message.toLowerCase()
+  if (
+    normalized.includes('preview.') ||
+    normalized.includes('preview ') ||
+    normalized.includes('npm script') ||
+    normalized.includes('runner')
+  )
+    return 'preview'
+  if (normalized.includes('features.')) return 'features'
+  if (normalized.includes('workspaces.')) return 'workspaces'
+  if (
+    normalized.includes('project.') ||
+    normalized.includes('logo') ||
+    normalized.includes('image path')
+  )
+    return 'project'
+  return 'general'
+}
+
+const previewRunnerFromForm = (props: {
+  npmScript: string
+  command: string
+  argsText: string
+}): { npmScript: string | null; command: string | null; args: string[] | null; error: string | null } => {
+  const npmScript = props.npmScript.trim() || null
+  const args = argsFromText(props.argsText)
+  const commandRaw = props.command.trim() || null
+  const command = args ? commandRaw : null
+  if (npmScript && command)
+    return { npmScript, command, args, error: 'Set only one of preview.npmScript or preview.command.' }
+  if (args && !command)
+    return {
+      npmScript,
+      command,
+      args,
+      error: 'Set preview.command and preview.args together.',
+    }
+  return { npmScript, command, args, error: null }
+}
+
+function ConfigSaveErrorAlert(props: { message: string }): ReactElement {
+  return (
+    <Alert variant='destructive'>
+      <AlertTitle>Could not save</AlertTitle>
+      <AlertDescription className='text-pretty'>{props.message}</AlertDescription>
+    </Alert>
+  )
+}
 
 const snapshotsEqual = (left: FormSnapshot, right: FormSnapshot): boolean => {
   if (
@@ -240,17 +294,33 @@ export function ProjectConfigSettings() {
     logoPath,
   }
   const dirty = baseline ? !snapshotsEqual(currentSnapshot, baseline) : false
+  const dirtyRef = useRef(dirty)
+  dirtyRef.current = dirty
+  const savingRef = useRef(saving)
+  savingRef.current = saving
 
-  const refresh = async (): Promise<void> => {
+  const refresh = useCallback(async (): Promise<void> => {
     const next = await apiGet<ProjectConfigView>({
       path: '/api/project/config?refresh=1',
     })
     await mutate(next, false)
-  }
+    await mutateSwr('desktop:projects')
+  }, [mutate])
+
+  useProjectConfigFileChange(data?.file, () => {
+    if (dirtyRef.current || savingRef.current) return
+    void refresh()
+  })
 
   const save = (): void => {
     void (async () => {
       if (!baseline) return
+      const previewRunner = previewRunnerFromForm({ npmScript, command, argsText })
+      if (previewRunner.error) {
+        setActionError(previewRunner.error)
+        return
+      }
+
       setSaving(true)
       setActionError('')
       try {
@@ -266,9 +336,9 @@ export function ProjectConfigSettings() {
         }
 
         const preview: NonNullable<ProjectConfigPatch['preview']> = {
-          npmScript: npmScript.trim() || null,
-          command: command.trim() || null,
-          args: argsFromText(argsText),
+          npmScript: previewRunner.npmScript,
+          command: previewRunner.command,
+          args: previewRunner.args,
           port: previewPort,
           envFile: envFile.trim() || null,
         }
@@ -289,11 +359,7 @@ export function ProjectConfigSettings() {
           path: '/api/project/config',
           body: patch,
         })
-        window.dispatchEvent(
-          new CustomEvent('workspace-config-file-changed', {
-            detail: { path: saved.file },
-          }),
-        )
+        dispatchWorkspaceProjectFileChanged(saved.file)
         await refresh()
         await mutateSwr('desktop:projects')
       } catch (failure) {
@@ -312,6 +378,10 @@ export function ProjectConfigSettings() {
       </div>
     )
 
+  const saveErrorSection = actionError ? configSaveErrorSection(actionError) : null
+  const showSaveErrorInPreview =
+    actionError && (saveErrorSection === 'preview' || saveErrorSection === 'general')
+
   return (
     <div className='flex flex-col gap-4 pb-28'>
       {error ? (
@@ -320,16 +390,12 @@ export function ProjectConfigSettings() {
           <AlertDescription>{String(error)}</AlertDescription>
         </Alert>
       ) : null}
-      {actionError ? (
-        <p role='alert' className='text-sm text-destructive'>
-          {actionError}
-        </p>
-      ) : null}
 
       <ProjectLogoSettings
         logoPath={logoPath}
         onLogoPathChange={setLogoPath}
         disabled={Boolean(data?.diagnostics.length) || saving}
+        saveError={saveErrorSection === 'project' ? actionError : undefined}
       />
 
       <Card>
@@ -342,6 +408,7 @@ export function ProjectConfigSettings() {
           </CardDescription>
         </CardHeader>
         <CardContent className='flex flex-col gap-4'>
+          {showSaveErrorInPreview ? <ConfigSaveErrorAlert message={actionError} /> : null}
           <Field>
             <OptionalFieldLabel htmlFor='preview-npm-script' label='Npm script' />
             <Input
@@ -474,7 +541,10 @@ export function ProjectConfigSettings() {
             <code className='text-xs'>agent-center.config.ts</code>.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className='flex flex-col gap-4'>
+          {saveErrorSection === 'features' ? (
+            <ConfigSaveErrorAlert message={actionError} />
+          ) : null}
           <Field>
             <OptionalFieldLabel htmlFor='features-path' label='Path' />
             <Input
@@ -497,7 +567,10 @@ export function ProjectConfigSettings() {
             <code className='text-xs'>agent-center.config.ts</code>.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className='flex flex-col gap-4'>
+          {saveErrorSection === 'workspaces' ? (
+            <ConfigSaveErrorAlert message={actionError} />
+          ) : null}
           <Field>
             <OptionalFieldLabel
               htmlFor='workspaces-agent-worktrees'
@@ -529,11 +602,18 @@ export function ProjectConfigSettings() {
         className='pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center p-4'
         aria-live='polite'
       >
-        <div className='pointer-events-auto flex max-w-sm flex-col items-center gap-2 rounded-xl border border-border bg-background/95 px-4 py-3 text-center shadow-lg backdrop-blur supports-backdrop-filter:bg-background/80'>
-          <p className='text-pretty text-xs text-muted-foreground'>
+        <div className='pointer-events-auto flex w-full max-w-md flex-col gap-2 rounded-xl border border-border bg-background/95 px-4 py-3 shadow-lg backdrop-blur supports-backdrop-filter:bg-background/80'>
+          {actionError ? <ConfigSaveErrorAlert message={actionError} /> : null}
+          <p className='text-pretty text-center text-xs text-muted-foreground'>
             Writes all sections of the config file together.
           </p>
-          <Button type='button' size='sm' disabled={!dirty || saving} onClick={save}>
+          <Button
+            type='button'
+            size='sm'
+            className='self-center'
+            disabled={!dirty || saving}
+            onClick={save}
+          >
             {saving ? 'Saving…' : 'Save project configuration'}
           </Button>
         </div>

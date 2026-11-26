@@ -1,6 +1,7 @@
 import { useState, type ReactElement } from 'react'
 
 import { FileSearch } from '../../../components/FileSearch/FileSearch'
+import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert'
 import { Button } from '../../../components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../components/ui/card'
 import { Field, FieldDescription, FieldLabel } from '../../../components/ui/field'
@@ -12,6 +13,7 @@ export function ProjectLogoSettings(props: {
   logoPath: string
   onLogoPathChange: (path: string) => void
   disabled?: boolean
+  saveError?: string
 }): ReactElement {
   const [pickerOpen, setPickerOpen] = useState(false)
   const [previewError, setPreviewError] = useState(false)
@@ -29,6 +31,12 @@ export function ProjectLogoSettings(props: {
         </CardDescription>
       </CardHeader>
       <CardContent className='flex flex-col gap-4'>
+        {props.saveError ? (
+          <Alert variant='destructive'>
+            <AlertTitle>Could not save</AlertTitle>
+            <AlertDescription className='text-pretty'>{props.saveError}</AlertDescription>
+          </Alert>
+        ) : null}
         {preview && !previewError ? (
           <img
             src={preview}

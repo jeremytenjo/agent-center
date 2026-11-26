@@ -1,9 +1,17 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import useSWR from 'swr'
+import useSWRSubscription from 'swr/subscription'
 import { ChevronDownIcon, ChevronUpIcon, Undo2Icon, XIcon } from 'lucide-react'
 import { EditorView, keymap } from '@codemirror/view'
-import { EditorSelection, EditorState } from '@codemirror/state'
+import { Compartment, EditorSelection, EditorState } from '@codemirror/state'
 import { basicSetup } from 'codemirror'
 import { forceLinting, lintGutter, lintKeymap, linter } from '@codemirror/lint'
+import {
+  PROJECT_FILE_CHANGES_KEY,
+  projectFileSwrKey,
+  sameProjectRelativePath,
+  subscribeProjectFileChanges,
+} from '../../lib/workspaceProjectFile/workspaceProjectFile'
 import { apiGet, apiPost } from '../../utils/api'
 import { getActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 import { Button } from '../ui/button'
@@ -12,6 +20,17 @@ import { fileEditLanguage } from './fileEditLanguage'
 import { fileEditTheme } from './fileEditTheme'
 import { inlineDiagnostics } from './inlineDiagnostics/inlineDiagnostics'
 import { definitionHover } from './definitionHover/definitionHover'
+import { fileEditCompletions } from './fileEditCompletions/fileEditCompletions'
+import {
+  fileEditCommandKeymap,
+  fileEditDefinitionClick,
+  fileEditHover,
+  fileEditRuler,
+  fileEditSearchExtensions,
+  fileEditSettingsExtensions,
+} from './fileEditExtensions/fileEditExtensions'
+import { FileEditToolbar } from './FileEditToolbar'
+import { readFileEditSettings, type FileEditSettings } from './fileEditSettings'
 import {
   computeInlineChangeHunks,
   computeInlineChanges,
@@ -78,10 +97,39 @@ export function FileEdit(props: {
   const saveRef = useRef<() => void>(() => {})
   const definitionRequest = useRef(0)
   const [dirty, setDirty] = useState(false)
+  const dirtyRef = useRef(false)
+  dirtyRef.current = dirty
+  const fileKey = projectFileSwrKey(props.path)
+  const {
+    data: fileData,
+    error: fileLoadError,
+    isLoading: fileLoading,
+    mutate: mutateFile,
+  } = useSWR<{ text: string; version: string }>(
+    fileKey,
+    (path: string) => apiGet<{ text: string; version: string }>({ path }),
+    { revalidateOnFocus: false, revalidateOnReconnect: false },
+  )
+  const { data: changedPath } = useSWRSubscription(
+    PROJECT_FILE_CHANGES_KEY,
+    subscribeProjectFileChanges,
+  )
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [diagnosticError, setDiagnosticError] = useState('')
   const [definitionStatus, setDefinitionStatus] = useState('')
+  const settingsCompartment = useRef(new Compartment())
+  const [editorSettings, setEditorSettings] = useState<FileEditSettings>(() =>
+    readFileEditSettings(),
+  )
+  const tsEnabled = /\.[cm]?[jt]sx?$/i.test(props.path)
+  const openDefinition = useCallback((location: { path: string; line: number; column?: number }) => {
+    window.dispatchEvent(
+      new CustomEvent('workspace-open-file', {
+        detail: location,
+      }),
+    )
+  }, [])
   const [changePopup, setChangePopup] = useState<{
     hunk: InlineChangeHunk
     index: number
@@ -105,6 +153,37 @@ export function FileEdit(props: {
   const savingRef = useRef(false)
   const saveQueued = useRef(false)
   const changeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const applyFileFromServer = (result: { text: string; version: string }): void => {
+    const editor = view.current
+    if (!editor || dirtyRef.current) return
+    if (result.version === version.current && result.text === editor.state.sliceDoc())
+      return
+    saved.current = result.text
+    version.current = result.version
+    editor.dispatch({
+      changes: { from: 0, to: editor.state.doc.length, insert: result.text },
+    })
+    hunks.current = []
+    editor.dispatch({
+      effects: setInlineChanges.of({ added: [], modified: [], deleted: [] }),
+    })
+    setChangePopup(null)
+    setDirty(false)
+    dirtyCallback.current(false)
+  }
+
+  useEffect(() => {
+    if (!changedPath || dirtyRef.current) return
+    if (!sameProjectRelativePath(changedPath, props.path)) return
+    void mutateFile()
+  }, [changedPath, mutateFile, props.path])
+
+  useEffect(() => {
+    if (fileLoadError)
+      setError(fileLoadError instanceof Error ? fileLoadError.message : String(fileLoadError))
+    else if (!fileLoading) setError('')
+  }, [fileLoadError, fileLoading])
+
   const scheduleInlineChanges = () => {
     if (changeTimer.current) clearTimeout(changeTimer.current)
     changeTimer.current = setTimeout(() => {
@@ -121,23 +200,28 @@ export function FileEdit(props: {
     }, 180)
   }
   useEffect(() => {
+    if (!fileData || !host.current) {
+      setLoading(fileLoading)
+      return
+    }
+    if (view.current) {
+      applyFileFromServer(fileData)
+      setLoading(false)
+      return
+    }
     let cancelled = false
-    setLoading(true)
+    setLoading(false)
     hunks.current = []
     setChangePopup(null)
-    void apiGet<{ text: string; version: string }>({
-      path: `/api/project/file?path=${encodeURIComponent(props.path)}`,
-    })
-      .then((result) => {
-        if (cancelled || !host.current) return
-        saved.current = result.text
-        version.current = result.version
-        dirtyCallback.current(false)
-        setError('')
-        const editor = new EditorView({
-          parent: host.current,
-          state: EditorState.create({
-            doc: result.text,
+    const result = fileData
+    saved.current = result.text
+    version.current = result.version
+    dirtyCallback.current(false)
+    setError('')
+    const editor = new EditorView({
+      parent: host.current,
+      state: EditorState.create({
+        doc: result.text,
             extensions: [
               EditorState.lineSeparator.of(result.text.includes('\r\n') ? '\r\n' : '\n'),
               basicSetup,
@@ -241,7 +325,26 @@ export function FileEdit(props: {
                 },
               }),
               ...fileEditLanguage({ path: props.path }).extensions,
-              EditorView.lineWrapping,
+              fileEditCompletions({
+                path: props.path,
+                enabled: tsEnabled,
+              }),
+              fileEditSearchExtensions(),
+              fileEditHover({ path: props.path, enabled: tsEnabled }),
+              fileEditCommandKeymap({
+                path: props.path,
+                enabled: tsEnabled,
+                onNavigate: openDefinition,
+              }),
+              fileEditDefinitionClick({
+                path: props.path,
+                enabled: tsEnabled,
+                onNavigate: openDefinition,
+              }),
+              settingsCompartment.current.of([
+                ...fileEditSettingsExtensions(editorSettings),
+                fileEditRuler(editorSettings),
+              ]),
               lintGutter(),
               inlineDiagnostics,
               keymap.of(lintKeymap),
@@ -297,19 +400,11 @@ export function FileEdit(props: {
                 dirtyCallback.current(changed)
                 scheduleInlineChanges()
               }),
-            ],
-          }),
-        })
-        view.current = editor
-        revealLocation({ view: editor, line: props.line, column: props.column })
-      })
-      .catch((failure) => {
-        if (!cancelled)
-          setError(failure instanceof Error ? failure.message : String(failure))
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
+        ],
+      }),
+    })
+    view.current = editor
+    revealLocation({ view: editor, line: props.line, column: props.column })
     return () => {
       cancelled = true
       if (changeTimer.current) {
@@ -320,33 +415,75 @@ export function FileEdit(props: {
       view.current = null
       dirtyCallback.current(false)
     }
-  }, [props.path])
+  }, [fileData, fileLoading, openDefinition, props.column, props.line, props.path, tsEnabled])
+
   useEffect(() => {
-    const reloadFromDisk = (): void => {
-      if (dirty || !view.current) return
-      void apiGet<{ text: string; version: string }>({
-        path: `/api/project/file?path=${encodeURIComponent(props.path)}`,
+    const editor = view.current
+    if (!editor) return
+    editor.dispatch({
+      effects: settingsCompartment.current.reconfigure([
+        ...fileEditSettingsExtensions(editorSettings),
+        fileEditRuler(editorSettings),
+      ]),
+    })
+  }, [editorSettings])
+
+  const formatDocument = useCallback(async (): Promise<void> => {
+    const editor = view.current
+    if (!editor) return
+    try {
+      const text = editor.state.sliceDoc()
+      const result = await apiPost<{ text: string }>({
+        path: '/api/project/file-format',
+        body: { path: props.path, text },
       })
-        .then((result) => {
-          const editor = view.current
-          if (!editor || editor.state.sliceDoc() !== saved.current) return
-          saved.current = result.text
-          version.current = result.version
-          editor.dispatch({
-            changes: { from: 0, to: editor.state.doc.length, insert: result.text },
-          })
-          setDirty(false)
-          dirtyCallback.current(false)
-        })
-        .catch(() => undefined)
+      if (view.current !== editor) return
+      editor.dispatch({
+        changes: { from: 0, to: editor.state.doc.length, insert: result.text },
+      })
+      setError('')
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure))
     }
-    const onConfigSaved = (event: Event): void => {
-      const path = (event as CustomEvent<{ path?: string }>).detail?.path
-      if (path === props.path) reloadFromDisk()
+  }, [props.path])
+
+  const organizeImports = useCallback(async (): Promise<void> => {
+    const editor = view.current
+    if (!editor || !tsEnabled) return
+    try {
+      const text = editor.state.sliceDoc()
+      const result = await apiPost<{ text: string } | null>({
+        path: '/api/project/file-organize-imports',
+        body: { path: props.path, text },
+      })
+      if (!result || view.current !== editor) return
+      editor.dispatch({
+        changes: { from: 0, to: editor.state.doc.length, insert: result.text },
+      })
+      forceLinting(editor)
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure))
     }
-    window.addEventListener('workspace-config-file-changed', onConfigSaved)
-    return () => window.removeEventListener('workspace-config-file-changed', onConfigSaved)
-  }, [dirty, props.path])
+  }, [props.path, tsEnabled])
+
+  useEffect(() => {
+    const root = host.current
+    if (!root) return
+    const onFormat = (): void => void formatDocument()
+    const onOrganize = (): void => void organizeImports()
+    root.addEventListener('file-edit-format', onFormat)
+    root.addEventListener('file-edit-organize-imports', onOrganize)
+    return () => {
+      root.removeEventListener('file-edit-format', onFormat)
+      root.removeEventListener('file-edit-organize-imports', onOrganize)
+    }
+  }, [formatDocument, organizeImports])
+
+  useEffect(() => {
+    if (!dirty || !editorSettings.autoSave) return
+    const timer = setTimeout(() => saveRef.current(), 2000)
+    return () => clearTimeout(timer)
+  }, [dirty, editorSettings.autoSave])
   useEffect(() => {
     revealLocation({ view: view.current, line: props.line, column: props.column })
   }, [props.column, props.line, props.path])
@@ -489,6 +626,7 @@ export function FileEdit(props: {
       dirtyCallback.current(changed)
       if (view.current) forceLinting(view.current)
       setError('')
+      void mutateFile({ text: result.text, version: result.version }, { revalidate: false })
       props.onSaved?.()
     } catch (failure) {
       if (view.current === editor) {
@@ -526,9 +664,18 @@ export function FileEdit(props: {
   }, [dirty])
   return (
     <div className='relative flex h-full min-h-0 flex-col bg-background'>
-      <div className='flex h-8 shrink-0 items-center border-b border-border px-3'>
+      <div className='flex h-8 shrink-0 items-center gap-2 border-b border-border px-3'>
         <FileBreadcrumbs path={props.path} />
       </div>
+      <FileEditToolbar
+        path={props.path}
+        viewRef={view}
+        tsEnabled={tsEnabled}
+        onSettingsChange={setEditorSettings}
+        onRevealLine={(line) => revealLocation({ view: view.current, line })}
+        onFormat={() => void formatDocument()}
+        onOrganizeImports={() => void organizeImports()}
+      />
       {loading ? (
         <p className='p-3 text-sm text-muted-foreground'>Loading file…</p>
       ) : null}

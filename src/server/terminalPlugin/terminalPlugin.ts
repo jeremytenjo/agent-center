@@ -22,6 +22,7 @@ import {
   screenAvailable,
   terminalScreenName,
 } from './screenSessions/screenSessions'
+import { summarizeTerminalOutputForFailure } from '../../lib/terminalFailureMessage/terminalFailureMessage'
 
 const require = createRequire(import.meta.url)
 
@@ -262,12 +263,14 @@ export function terminalPlugin(props: {
             terminal.onExit(({ exitCode }) => {
               if (sessions.get(id) === current) sessions.delete(id)
               if (current.timer) clearTimeout(current.timer)
+              const output = summarizeTerminalOutputForFailure(current.history)
               current.clients.forEach((peer) => {
                 if (peer.readyState === WebSocket.OPEN) {
                   peer.send(
                     JSON.stringify({
                       type: 'exit',
-                      ...(current.screenName ? {} : { exitCode }),
+                      exitCode,
+                      ...(output ? { output } : {}),
                     }),
                   )
                   peer.close()

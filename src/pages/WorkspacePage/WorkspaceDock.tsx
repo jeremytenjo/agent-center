@@ -292,6 +292,10 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
       (activity) => activity.workspaceId === workspaceKey && activity.longRunning,
     )
   const devStarting = props.params.starting === true
+  const [manualPreviewStarting, setManualPreviewStarting] = useState(false)
+  const [previewStartError, setPreviewStartError] = useState<string | null>(null)
+  const previewBooting =
+    (devStarting || manualPreviewStarting) && !previewStartError
   const workspaceName = props.params.workspaceName ?? props.api.title
   const [visible, setVisible] = useState(props.api.isVisible)
   const [status, setStatus] = useState<PreviewStatus>(
@@ -422,7 +426,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
           setStatus('unavailable')
           // A booting dev server and a freshly started npm script both need a
           // moment before the port answers.
-          if (devStarting || devRunning) timer = setTimeout(check, 1500)
+          if (previewBooting || devRunning) timer = setTimeout(check, 1500)
         })
     }
     check()
@@ -431,7 +435,42 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
       controller.abort()
       if (timer) clearTimeout(timer)
     }
-  }, [props.params.project, props.params.url, devStarting, devRunning, attempt])
+  }, [props.params.project, props.params.url, previewBooting, devRunning, attempt])
+  useEffect(() => {
+    if (status !== 'running') return
+    setManualPreviewStarting(false)
+    setPreviewStartError(null)
+  }, [status])
+  useEffect(() => {
+    const onResult = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{
+          workspaceId?: string
+          success?: boolean
+          message?: string
+        }>
+      ).detail
+      if (detail?.workspaceId !== workspaceKey || detail.success === true) return
+      setManualPreviewStarting(false)
+      setPreviewStartError(
+        typeof detail.message === 'string' && detail.message
+          ? detail.message
+          : 'The dev command failed.',
+      )
+    }
+    window.addEventListener('workspace-preview-dev-result', onResult)
+    return () => window.removeEventListener('workspace-preview-dev-result', onResult)
+  }, [workspaceKey])
+  useEffect(() => {
+    if (!manualPreviewStarting || status === 'running') return
+    const timer = window.setTimeout(() => {
+      setManualPreviewStarting(false)
+      setPreviewStartError(
+        'Timed out waiting for the development server. Open the terminal tab to inspect the output.',
+      )
+    }, 120_000)
+    return () => window.clearTimeout(timer)
+  }, [manualPreviewStarting, status])
   // Another project may already serve this address; check before showing it.
   const [conflict, setConflict] = useState<PortConflict | null>(null)
   const [openedAnyway, setOpenedAnyway] = useState<string | null>(null)
@@ -483,7 +522,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     window.addEventListener('workspace-refresh-preview', refresh)
     return () => window.removeEventListener('workspace-refresh-preview', refresh)
   }, [props.api.id, status, workspaceId])
-  if (devStarting && status !== 'running') {
+  if (previewBooting && status !== 'running') {
     return (
       <div className='flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground'>
         <LoaderIcon className='size-4 animate-spin' aria-hidden='true' />
@@ -508,6 +547,14 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
             {!isWorktree && previewSetupError ? (
               <p role='alert' className='max-w-prose text-balance text-destructive'>
                 {previewSetupError}
+              </p>
+            ) : null}
+            {!isWorktree && previewStartError ? (
+              <p
+                role='alert'
+                className='max-w-prose whitespace-pre-wrap text-pretty text-destructive'
+              >
+                {previewStartError}
               </p>
             ) : null}
             <p>Project preview is unavailable at {props.params.url}.</p>
@@ -550,20 +597,25 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
               {isWorktree || previewSetupError || !previewCommand ? null : (
                 <Button
                   size='sm'
-                  onClick={() =>
+                  onClick={() => {
+                    setPreviewStartError(null)
+                    setManualPreviewStarting(true)
                     window.dispatchEvent(
                       new CustomEvent('workspace-terminal-run', {
                         detail: {
                           title: previewCommand,
                           command: previewCommand,
                           script: previewScript,
+                          forceNew: true,
+                          background: true,
+                          previewStart: true,
                         },
                       }),
                     )
-                  }
+                  }}
                 >
                   <PlayIcon />
-                  {devRunning ? 'Open dev terminal' : 'Run dev'}
+                  Run dev command
                 </Button>
               )}
               <Button
@@ -571,6 +623,8 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
                 size='sm'
                 onClick={() => {
                   autoStartRequested.current = false
+                  setManualPreviewStarting(false)
+                  setPreviewStartError(null)
                   setAttempt((value) => value + 1)
                 }}
               >

@@ -34,6 +34,7 @@ type TerminalParams = {
   script?: string
   defaultTitle?: string
   preview?: boolean
+  previewStart?: boolean
 }
 
 function TerminalPanel(props: IDockviewPanelProps<TerminalParams>) {
@@ -44,6 +45,7 @@ function TerminalPanel(props: IDockviewPanelProps<TerminalParams>) {
       command={props.params.command}
       script={props.params.script}
       preview={props.params.preview}
+      previewStart={props.params.previewStart}
       exitAfterCommand={Boolean(props.params.script)}
       onProcessChange={(title) => props.api.setTitle(title ?? defaultTitle.current)}
     />
@@ -105,6 +107,8 @@ export function TerminalDock() {
       script?: string
       background?: boolean
       preview?: boolean
+      forceNew?: boolean
+      previewStart?: boolean
     }[]
   >([])
   useDockviewTabNavigation({ api: dock, container: element })
@@ -146,6 +150,8 @@ export function TerminalDock() {
       script?: string
       background?: boolean
       preview?: boolean
+      forceNew?: boolean
+      previewStart?: boolean
     }) => {
       if (!dock.current || !ready.current) {
         pendingRuns.current.push(props)
@@ -159,7 +165,7 @@ export function TerminalDock() {
           panel.api.close()
         })
       }
-      if (props.script) {
+      if (props.script && !props.forceNew) {
         const existing = getNpmScriptRun(props.script, workspaceId)
         if (existing) {
           const panel = dock.current.panels.find((item) => item.id === existing.panelId)
@@ -208,6 +214,7 @@ export function TerminalDock() {
           command: props.command,
           defaultTitle: props.title,
           ...(props.preview ? { preview: true } : {}),
+          ...(props.previewStart ? { previewStart: true } : {}),
           ...(props.script ? { script: props.script } : {}),
         },
       })
@@ -356,6 +363,9 @@ export function TerminalDock() {
           title?: unknown
           command?: unknown
           script?: unknown
+          forceNew?: unknown
+          background?: unknown
+          previewStart?: unknown
         }>
       ).detail
       if (typeof detail?.title !== 'string' || typeof detail.command !== 'string') return
@@ -363,6 +373,9 @@ export function TerminalDock() {
         title: detail.title,
         command: detail.command,
         script: typeof detail.script === 'string' ? detail.script : undefined,
+        forceNew: detail.forceNew === true,
+        background: detail.background === true,
+        previewStart: detail.previewStart === true,
       })
     }
     window.addEventListener('workspace-terminal-run', run)

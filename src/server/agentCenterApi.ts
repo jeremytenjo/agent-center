@@ -2,8 +2,15 @@ import { createAgentPreviews } from './agents/agentPreviews/agentPreviews'
 import { getBrowserSuggestions } from './browserSuggestions/browserSuggestions'
 import {
   diagnoseProjectFile,
+  findProjectCodeActions,
+  findProjectCompletions,
   findProjectDefinition,
+  findProjectDocumentSymbols,
+  findProjectHover,
+  findProjectSignatureHelp,
   formatAndSaveProjectFile,
+  formatProjectFileText,
+  organizeProjectImports,
 } from './fileEditing/fileEditing'
 import {
   listProjectWorkspaces,
@@ -3729,11 +3736,16 @@ export function agentCenterApiPlugin(props: {
             })
             .strict()
             .parse(await readBody({ request, maxBytes: 6 * 1024 * 1024 + 4096 }))
-          sendJson({
-            response,
-            status: 200,
-            body: await formatAndSaveProjectFile({ root: await projectRoot(), ...input }),
+          const saved = await formatAndSaveProjectFile({
+            root: await projectRoot(),
+            ...input,
           })
+          broadcast({
+            type: 'project-file-changed',
+            path: input.path,
+            at: new Date().toISOString(),
+          })
+          sendJson({ response, status: 200, body: saved })
           return
         }
         if (
@@ -3757,6 +3769,113 @@ export function agentCenterApiPlugin(props: {
             response,
             status: 200,
             body: await findProjectDefinition({ root: await projectRoot(), ...input }),
+          })
+          return
+        }
+        if (
+          url.pathname === '/api/project/file-completion' &&
+          request.method === 'POST'
+        ) {
+          const input = z
+            .object({
+              path: z.string().min(1),
+              text: z.string(),
+              position: z.number().int().nonnegative(),
+            })
+            .strict()
+            .parse(await readBody({ request, maxBytes: 6 * 1024 * 1024 + 4096 }))
+          if (Buffer.byteLength(input.text, 'utf8') > 1024 * 1024)
+            throw new AgentCenterError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'File is too large to check.',
+            })
+          sendJson({
+            response,
+            status: 200,
+            body: await findProjectCompletions({ root: await projectRoot(), ...input }),
+          })
+          return
+        }
+        if (url.pathname === '/api/project/file-hover' && request.method === 'POST') {
+          const input = z
+            .object({
+              path: z.string().min(1),
+              text: z.string(),
+              position: z.number().int().nonnegative(),
+            })
+            .strict()
+            .parse(await readBody({ request, maxBytes: 6 * 1024 * 1024 + 4096 }))
+          sendJson({
+            response,
+            status: 200,
+            body: await findProjectHover({ root: await projectRoot(), ...input }),
+          })
+          return
+        }
+        if (url.pathname === '/api/project/file-signature' && request.method === 'POST') {
+          const input = z
+            .object({
+              path: z.string().min(1),
+              text: z.string(),
+              position: z.number().int().nonnegative(),
+            })
+            .strict()
+            .parse(await readBody({ request, maxBytes: 6 * 1024 * 1024 + 4096 }))
+          sendJson({
+            response,
+            status: 200,
+            body: await findProjectSignatureHelp({ root: await projectRoot(), ...input }),
+          })
+          return
+        }
+        if (url.pathname === '/api/project/file-symbols' && request.method === 'POST') {
+          const input = z.object({ path: z.string().min(1), text: z.string() }).strict().parse(
+            await readBody({ request, maxBytes: 6 * 1024 * 1024 + 4096 }),
+          )
+          sendJson({
+            response,
+            status: 200,
+            body: await findProjectDocumentSymbols({ root: await projectRoot(), ...input }),
+          })
+          return
+        }
+        if (url.pathname === '/api/project/file-code-actions' && request.method === 'POST') {
+          const input = z
+            .object({
+              path: z.string().min(1),
+              text: z.string(),
+              position: z.number().int().nonnegative(),
+            })
+            .strict()
+            .parse(await readBody({ request, maxBytes: 6 * 1024 * 1024 + 4096 }))
+          sendJson({
+            response,
+            status: 200,
+            body: await findProjectCodeActions({ root: await projectRoot(), ...input }),
+          })
+          return
+        }
+        if (url.pathname === '/api/project/file-organize-imports' && request.method === 'POST') {
+          const input = z.object({ path: z.string().min(1), text: z.string() }).strict().parse(
+            await readBody({ request, maxBytes: 6 * 1024 * 1024 + 4096 }),
+          )
+          sendJson({
+            response,
+            status: 200,
+            body: await organizeProjectImports({ root: await projectRoot(), ...input }),
+          })
+          return
+        }
+        if (url.pathname === '/api/project/file-format' && request.method === 'POST') {
+          const input = z.object({ path: z.string().min(1), text: z.string() }).strict().parse(
+            await readBody({ request, maxBytes: 6 * 1024 * 1024 + 4096 }),
+          )
+          sendJson({
+            response,
+            status: 200,
+            body: {
+              text: await formatProjectFileText({ root: await projectRoot(), ...input }),
+            },
           })
           return
         }
