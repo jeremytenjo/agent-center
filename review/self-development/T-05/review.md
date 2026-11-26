@@ -14,4 +14,4 @@ This branch's server was run against a small real Electron app with the desktop 
 
 ## Findings
 - fixed during the live check: the frame image sized the flex layout (1280 px frames pushed the dock off screen); it is now absolutely positioned inside the mirror.
-- info: the full suite had one failure in the known flaky terminal test, which passed when rerun alone (flaky-terminal-retest.log).
+- correction: the review first said the flaky terminal test passed when rerun alone. It did not: that single rerun also failed (flaky-terminal-retest.log, '' !== 'survived'). Three more reruns on this branch passed (flaky-terminal-reruns.log), and three runs on main passed too, so it fails intermittently on both and this branch does not touch terminal code. The earlier E-01 run's note was wrong; a corrected run is recorded.
