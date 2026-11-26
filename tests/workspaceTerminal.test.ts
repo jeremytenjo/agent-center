@@ -410,6 +410,73 @@ test('reconnecting a terminal restores output and the same shell state', async (
   }
 })
 
+test('a fresh terminal connection replaces the shell left on the same session', async () => {
+  const sessionId = `test-${randomUUID()}`
+  const server = await createServer({
+    configFile: false,
+    optimizeDeps: { noDiscovery: true, include: [] },
+    plugins: [terminalPlugin({ root: process.cwd() })],
+    server: { host: '127.0.0.1', port: 0 },
+  })
+  await server.listen()
+  const address = server.httpServer!.address()
+  assert.ok(address && typeof address !== 'string')
+  const origin = `http://127.0.0.1:${address.port}`
+  const url = `ws://127.0.0.1:${address.port}/api/workspace/terminal?session=${sessionId}`
+  const first = new WebSocket(url, { origin })
+  let second: WebSocket | undefined
+  const collect = (socket: WebSocket) => {
+    const state = { output: '', reattached: undefined as boolean | undefined }
+    socket.on('message', (data) => {
+      const message = JSON.parse(data.toString())
+      if (message.type === 'data') state.output += message.data
+      if (message.type === 'session') state.reattached = message.reattached === true
+    })
+    return state
+  }
+  const until = async (check: () => boolean, label: string) => {
+    const deadline = Date.now() + 10000
+    while (!check()) {
+      if (Date.now() > deadline) throw new Error(`Timed out waiting for ${label}`)
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+  }
+  try {
+    const firstState = collect(first)
+    await new Promise<void>((resolve) => first.on('open', resolve))
+    first.send(
+      JSON.stringify({
+        type: 'input',
+        data: 'export AC_FRESH_VALUE=stale-shell; printf \'%s\\n\' "$AC_FRESH_VALUE"\n',
+      }),
+    )
+    await until(() => firstState.output.includes('stale-shell'), 'first shell')
+    first.terminate()
+    await new Promise<void>((resolve) => first.on('close', resolve))
+    second = new WebSocket(`${url}&restart=1&fresh=1`, { origin })
+    const secondState = collect(second)
+    await new Promise<void>((resolve) => second!.on('open', resolve))
+    await until(() => secondState.reattached !== undefined, 'session message')
+    assert.equal(secondState.reattached, false)
+    second.send(
+      JSON.stringify({
+        type: 'input',
+        data: 'printf \'VALUE:[%s]\\n\' "$AC_FRESH_VALUE"\n',
+      }),
+    )
+    await until(() => secondState.output.includes('VALUE:[]'), 'fresh shell output')
+    assert.doesNotMatch(secondState.output, /stale-shell/)
+  } finally {
+    first.terminate()
+    second?.terminate()
+    await server.close()
+    if (screenAvailable().available)
+      closeScreen({
+        name: terminalScreenName({ root: process.cwd(), id: sessionId }).name,
+      })
+  }
+})
+
 test('terminal sessions are independent and disposing one leaves the other running', async () => {
   const firstId = `test-${randomUUID()}`
   const secondId = `test-${randomUUID()}`

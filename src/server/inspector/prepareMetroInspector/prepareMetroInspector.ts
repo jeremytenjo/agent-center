@@ -110,22 +110,25 @@ const projectRoot = ${JSON.stringify(props.root)}
 const projectRequire = createRequire(${JSON.stringify(projectRequire)})
 const projectConfigPath = ${metroConfig ? JSON.stringify(metroConfig) : 'null'}
 
-let config
-if (projectConfigPath) {
-  const loaded = await import(pathToFileURL(projectConfigPath).href)
-  const exported = loaded.default ?? loaded
-  config = typeof exported === 'function' ? await exported() : await exported
-} else {
-  const { getDefaultConfig } = projectRequire('expo/metro-config')
-  config = getDefaultConfig(projectRoot)
-}
-
-export default withCodeInspectorMetro(config, {
-  projectRoot,
-  injectTo: ${JSON.stringify(layout)},
-  showSwitch: false,
-  hotKeys: ${JSON.stringify(props.hotKeys ?? (process.platform === 'darwin' ? ['metaKey', 'shiftKey'] : ['ctrlKey', 'shiftKey']))},
-})
+// Expo loads this file with require() and awaits its default export, so the
+// config is a promise rather than top-level await (require rejects that).
+export default (async () => {
+  let config
+  if (projectConfigPath) {
+    const loaded = await import(pathToFileURL(projectConfigPath).href)
+    const exported = loaded.default ?? loaded
+    config = typeof exported === 'function' ? await exported() : await exported
+  } else {
+    const { getDefaultConfig } = projectRequire('expo/metro-config')
+    config = getDefaultConfig(projectRoot)
+  }
+  return withCodeInspectorMetro(config, {
+    projectRoot,
+    injectTo: ${JSON.stringify(layout)},
+    showSwitch: false,
+    hotKeys: ${JSON.stringify(props.hotKeys ?? (process.platform === 'darwin' ? ['metaKey', 'shiftKey'] : ['ctrlKey', 'shiftKey']))},
+  })
+})()
 `,
   )
   return {

@@ -98,6 +98,10 @@ declare global {
       /** Restores the previous snapshot and restarts; refused while an agent runs. */
       rollbackHost?: () => Promise<unknown>
       chooseProject: () => Promise<void>
+      /** Steps of adding or creating a project, while it initializes. */
+      onProjectInitProgress?: (
+        callback: (progress: import('../../lib/projectInitialization/projectInitialization').ProjectInitProgress) => void,
+      ) => () => void
       createPreview: (props: { id: string; url: string }) => Promise<void>
       loadBrowserHistory: () => Promise<{ entries: BrowserHistoryEntry[] }>
       loadBrowserFavorites: () => Promise<{ entries: BrowserHistoryEntry[] }>

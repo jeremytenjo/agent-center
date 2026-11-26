@@ -6,6 +6,11 @@ import { Badge } from '../ui/Ui'
 import { Button } from '../ui/button'
 import { startNpmScriptRun, stopNpmScriptRun } from '../../lib/npmScriptRuns'
 import { clearTerminalActivity, setTerminalActivity } from '../../lib/terminalActivity'
+import {
+  resetPreviewTerminalOutput,
+  setPreviewTerminalOutput,
+  visibleOutputLines,
+} from '../../lib/previewTerminalOutput/previewTerminalOutput'
 import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 import {
   terminalFailureMessage,
@@ -13,6 +18,18 @@ import {
 } from '../../lib/terminalFailureMessage/terminalFailureMessage'
 
 const sentCommands = new Set<string>()
+
+/**
+ * Lets the next panel mounted with this session key send its command again.
+ * A replaced panel unmounts before its command finishes, so it never clears
+ * its own entry.
+ */
+export function forgetTerminalCommand(props: {
+  sessionKey: string
+  workspaceId: string
+}): void {
+  sentCommands.delete(`${props.sessionKey}@${props.workspaceId}`)
+}
 
 function reportPreviewStartFailure(props: {
   previewStart?: boolean
@@ -111,8 +128,11 @@ export function WorkspaceTerminal(props: {
     // A command is an explicit run, so it also clears a termination recorded by
     // the Debug page for the panel it reuses (the preview terminal).
     const restart = attempt > 0 || Boolean(props.command)
+    // A command that has not been sent yet starts in a new shell instead of
+    // reattaching to one left over from an earlier run of the same panel.
+    const fresh = Boolean(props.command) && !sentCommands.has(sessionId)
     const socket = new WebSocket(
-      `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/api/workspace/terminal?session=${encodeURIComponent(sessionId)}&workspace=${encodeURIComponent(workspaceId)}&cols=${terminal.cols}&rows=${terminal.rows}${resumeOnly ? '&resume=1' : ''}${props.preview ? '&preview=1' : ''}${props.script ? `&script=${encodeURIComponent(props.script)}` : ''}${restart ? '&restart=1' : ''}`,
+      `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/api/workspace/terminal?session=${encodeURIComponent(sessionId)}&workspace=${encodeURIComponent(workspaceId)}&cols=${terminal.cols}&rows=${terminal.rows}${resumeOnly ? '&resume=1' : ''}${props.preview ? '&preview=1' : ''}${props.script ? `&script=${encodeURIComponent(props.script)}` : ''}${restart ? '&restart=1' : ''}${fresh ? '&fresh=1' : ''}`,
     )
     let lastCols = 0
     let lastRows = 0
@@ -120,6 +140,19 @@ export function WorkspaceTerminal(props: {
     let commandTimer: ReturnType<typeof setTimeout> | undefined
     let reattached = false
     let outputBuffer = ''
+    let ranProcess = false
+    const publishPreviewOutput = () => {
+      if (disposed) return
+      const buffer = terminal.buffer.active
+      const end = buffer.baseY + buffer.cursorY
+      const rows: string[] = []
+      for (let index = Math.max(0, end - 40); index <= end; index += 1)
+        rows.push(buffer.getLine(index)?.translateToString(true) ?? '')
+      setPreviewTerminalOutput({
+        workspaceId,
+        lines: visibleOutputLines({ rows, limit: 12 }).lines,
+      })
+    }
     const command = props.command?.trim()
     const scheduleCommand = () => {
       commandTimer = setTimeout(() => {
@@ -214,23 +247,35 @@ export function WorkspaceTerminal(props: {
         const message = JSON.parse(event.data)
         if (message.type === 'session') {
           reattached = message.reattached === true
+          // The server replays a reattached session's history next, so the
+          // preview output always starts from this session's own output.
+          if (props.preview) resetPreviewTerminalOutput({ workspaceId })
           if (!reattached && command && !sentCommands.has(sessionId)) scheduleCommand()
         }
-        if (message.type === 'session' && message.reattached && props.script)
+        if (message.type === 'session' && message.reattached && props.script) {
+          // Assume the reattached script still runs; the process state the
+          // server sends next clears it when the shell is idle at its prompt.
+          ranProcess = true
           startNpmScriptRun({
             script: props.script,
             panelId: props.sessionKey,
             workspaceId,
             startedAt: Date.now(),
           })
+        }
         if (message.type === 'data') {
-          terminal.write(message.data)
+          terminal.write(message.data, props.preview ? publishPreviewOutput : undefined)
           outputBuffer = (outputBuffer + message.data).slice(-50_000)
         }
         if (
           message.type === 'process' &&
           (typeof message.title === 'string' || message.title === null)
         ) {
+          // A script stopped at the prompt (Ctrl-C) leaves the shell open, so
+          // no exit arrives. Its foreground process ending is the end of the run.
+          if (typeof message.title === 'string') ranProcess = true
+          else if (ranProcess && props.script)
+            stopNpmScriptRun(props.sessionKey, workspaceId)
           onProcessChange.current?.(message.title)
           setTerminalActivity({
             workspaceId,

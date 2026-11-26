@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
 import {
   ArrowRightIcon,
@@ -26,6 +26,8 @@ import {
   EmptyTitle,
 } from '../../components/ui/empty'
 import { apiGet } from '../../utils/api'
+import { ProjectInitProgress } from '../../components/ProjectInitProgress/ProjectInitProgress'
+import type { ProjectInitProgress as InitProgress } from '../../lib/projectInitialization/projectInitialization'
 
 type Project = {
   name: string
@@ -51,6 +53,11 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
   const projects = data?.projects ?? []
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [initProgress, setInitProgress] = useState<InitProgress | null>(null)
+  useEffect(
+    () => window.agentCenterDesktop?.onProjectInitProgress?.((progress) => setInitProgress(progress)),
+    [],
+  )
   const [search, setSearch] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
   const resultRefs = useRef(new Map<string, HTMLButtonElement>())
@@ -63,6 +70,7 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
   const create = async (): Promise<void> => {
     setBusy(true)
     setError(null)
+    setInitProgress(null)
     try {
       await window.agentCenterDesktop?.createProject()
       await mutate()
@@ -75,6 +83,7 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
   const addExisting = async (): Promise<void> => {
     setBusy(true)
     setError(null)
+    setInitProgress(null)
     try {
       await window.agentCenterDesktop?.chooseProject()
       await mutate()
@@ -186,7 +195,15 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
             {matchingProjects.length} matching projects
           </p>
         ) : null}
-        {error || loadError ? (
+        {initProgress ? (
+          <ProjectInitProgress
+            progress={initProgress}
+            onDismiss={() => setInitProgress(null)}
+          />
+        ) : null}
+        {/* The progress card already shows an add or create failure. */}
+        {(error && !(initProgress?.error && error.includes(initProgress.error))) ||
+        loadError ? (
           <p role='alert' className='text-sm text-destructive'>
             {error ?? String(loadError)}
           </p>

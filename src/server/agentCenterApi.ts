@@ -1,3 +1,4 @@
+import { setupProjectInspector } from './inspector/projectInspectorSetup/projectInspectorSetup'
 import { createAgentPreviews } from './agents/agentPreviews/agentPreviews'
 import { getBrowserSuggestions } from './browserSuggestions/browserSuggestions'
 import {
@@ -4002,6 +4003,14 @@ export function agentCenterApiPlugin(props: {
               shortcuts: parsed.data.shortcuts,
             }),
           })
+          return
+        }
+        if (url.pathname === '/api/project/inspector/setup' && request.method === 'POST') {
+          const { steps } = await setupProjectInspector({
+            root: props.root,
+            agentCenterUrl: `http://${request.headers.host ?? '127.0.0.1'}`,
+          })
+          sendJson({ response, status: 200, body: { steps } })
           return
         }
         if (url.pathname === '/api/project/preview-port' && request.method === 'GET') {

@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { startServer } from '@jeremytenjo/code-inspector-core'
+import { getProjectRecord, startServer } from '@jeremytenjo/code-inspector-core'
 
 function isWebDevelopmentBundle(url) {
   const request = new URL(url || '/', 'http://localhost')
@@ -45,7 +45,7 @@ function resolveEditorCli(editor) {
  * from @jeremytenjo/code-inspector-metro, kept in-tree so Agent Center owns the
  * Metro integration and only depends on the shared inspector core.
  */
-export function withCodeInspectorMetro(config, options) {
+export async function withCodeInspectorMetro(config, options) {
   if (!options.projectRoot || !options.injectTo) {
     throw new Error('Code Inspector Metro requires projectRoot and injectTo.')
   }
@@ -55,6 +55,35 @@ export function withCodeInspectorMetro(config, options) {
   if (!originalTransformerPath) {
     throw new Error('Code Inspector Metro requires an existing Babel transformer.')
   }
+  const record = {
+    output: join(options.projectRoot, 'node_modules/.cache/code-inspector-metro'),
+    root: options.projectRoot,
+    envDir: options.projectRoot,
+    entry: '',
+    port: 0,
+  }
+  const inspectorOptions = {
+    bundler: 'metro',
+    showSwitch: options.showSwitch ?? false,
+    hotKeys,
+    editor: options.editor,
+    pathType: 'relative',
+  }
+  let serverStartup
+
+  const ensureInspectorServer = () => {
+    if (serverStartup) return serverStartup
+    serverStartup = startServer(inspectorOptions, record).catch((error) => {
+      serverStartup = undefined
+      throw error
+    })
+    return serverStartup
+  }
+  // Start the server before Metro's workers read this config. The injected
+  // client calls the server's port, and Metro caches transformed files across
+  // runs, so the port is part of the transform cache key (see transformer.cjs).
+  await ensureInspectorServer()
+  const port = getProjectRecord(record)?.port || 0
   process.env.CODE_INSPECTOR_METRO_CONFIG = JSON.stringify({
     projectRoot: options.projectRoot,
     injectTo: options.injectTo,
@@ -62,32 +91,9 @@ export function withCodeInspectorMetro(config, options) {
     hotKeys,
     editor: options.editor,
     originalTransformerPath,
+    port,
   })
   const originalEnhance = config.server?.enhanceMiddleware
-  let serverStartup
-
-  const ensureInspectorServer = () => {
-    if (serverStartup) return serverStartup
-    const record = {
-      output: join(options.projectRoot, 'node_modules/.cache/code-inspector-metro'),
-      root: options.projectRoot,
-      envDir: options.projectRoot,
-      entry: '',
-      port: 0,
-    }
-    const inspectorOptions = {
-      bundler: 'metro',
-      showSwitch: options.showSwitch ?? false,
-      hotKeys,
-      editor: options.editor,
-      pathType: 'relative',
-    }
-    serverStartup = startServer(inspectorOptions, record).catch((error) => {
-      serverStartup = undefined
-      throw error
-    })
-    return serverStartup
-  }
 
   const moduleUrl = import.meta.url
   return {

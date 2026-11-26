@@ -376,7 +376,20 @@ function removeProject(props: Files & { directory: string }) {
   )
   return { removed: props.directory }
 }
-function createProject(props: ProjectInput) {
+/** The create steps in order, so a caller can show them before they run. */
+const CREATE_PROJECT_STEPS = [
+  { id: 'folder', label: 'Create folder' },
+  { id: 'git', label: 'Initialize Git' },
+  { id: 'files', label: 'Write starter files' },
+  { id: 'commit', label: 'Create first commit' },
+] as const
+
+function createProject(
+  props: ProjectInput & {
+    /** Called as each step starts, with the id of a CREATE_PROJECT_STEPS entry. */
+    onStep?: (id: (typeof CREATE_PROJECT_STEPS)[number]['id']) => void
+  },
+) {
   const directory = path.resolve(props.directory)
   if (fs.existsSync(directory))
     throw new Error('That path already exists. Choose a new folder name.')
@@ -385,8 +398,11 @@ function createProject(props: ProjectInput) {
   } catch {
     throw new Error('Configure your Git name and email before creating a project.')
   }
+  props.onStep?.('folder')
   fs.mkdirSync(directory)
+  props.onStep?.('git')
   execFileSync('git', ['init', directory], { stdio: 'pipe' })
+  props.onStep?.('files')
   fs.writeFileSync(path.join(directory, 'README.md'), `# ${path.basename(directory)}\n`)
   fs.writeFileSync(
     path.join(directory, '.gitignore'),
@@ -408,12 +424,14 @@ function createProject(props: ProjectInput) {
     ['-C', directory, 'add', 'README.md', '.gitignore', 'agent-center.config.ts'],
     { stdio: 'pipe' },
   )
+  props.onStep?.('commit')
   execFileSync('git', ['-C', directory, 'commit', '-m', 'Initial commit'], {
     stdio: 'pipe',
   })
-  return registerProject({ ...props, directory })
+  return registerProject({ file: props.file, legacyFile: props.legacyFile, directory })
 }
 export {
+  CREATE_PROJECT_STEPS,
   readProjects,
   registerProject,
   createProject,

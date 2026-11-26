@@ -48,11 +48,15 @@ import {
   type PortConflict,
 } from '../../components/PortConflictNotice/PortConflictNotice'
 import {
-  getActiveWorkspaceId,
   MAIN_WORKSPACE_ID,
+  useActiveWorkspaceId,
 } from '../../lib/workspaceScope/workspaceScope'
 import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { requestPreviewTerminalRun } from '../../lib/previewTerminalRun'
+import {
+  getPreviewTerminalOutputSnapshot,
+  subscribePreviewTerminalOutput,
+} from '../../lib/previewTerminalOutput/previewTerminalOutput'
 import { cn } from '../../lib/utils'
 import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
 import { useDockTabCycle } from '../../hooks/useDockTabCycle/useDockTabCycle'
@@ -269,6 +273,7 @@ function WebsiteTab(props: IDockviewPanelHeaderProps<WebsiteParams>) {
 
 function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   const workspaceId = useContext(WorkspaceIdentityContext)
+  const activeWorkspaceId = useActiveWorkspaceId()
   const mainFavorite = useContext(MainPreviewFavoriteContext)
   const initialUrl = useRef(props.params.url)
   const workspaceKey = props.params.workspaceId ?? 'main'
@@ -296,14 +301,26 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   const [previewStartError, setPreviewStartError] = useState<string | null>(null)
   const previewBooting =
     (devStarting || manualPreviewStarting) && !previewStartError
+  const previewOutput = useSyncExternalStore(
+    subscribePreviewTerminalOutput,
+    getPreviewTerminalOutputSnapshot,
+    getPreviewTerminalOutputSnapshot,
+  )
+  const bootLines = previewOutput[workspaceKey] ?? []
   const workspaceName = props.params.workspaceName ?? props.api.title
   const [visible, setVisible] = useState(props.api.isVisible)
   const [status, setStatus] = useState<PreviewStatus>(
     props.params.project ? 'checking' : 'running',
   )
   const [attempt, setAttempt] = useState(0)
+  const checkedKey = useRef<string | null>(null)
   useEffect(() => {
-    if (!props.params.project || workspaceId !== MAIN_WORKSPACE_ID || !visible) return
+    if (
+      !props.params.project ||
+      workspaceId !== MAIN_WORKSPACE_ID ||
+      activeWorkspaceId !== workspaceId
+    )
+      return
     let cancelled = false
     void Promise.all([
       apiGet<{
@@ -322,7 +339,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
       }),
     ])
       .then(([config, scripts]) => {
-        if (cancelled || getActiveWorkspaceId() !== workspaceId) return
+        if (cancelled) return
         if (config.diagnostics.length > 0) {
           setPreviewSetupError(
             config.diagnostics[0]?.message ??
@@ -362,21 +379,22 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     return () => {
       cancelled = true
     }
-  }, [props.params.project, props.params.url, workspaceId, visible, attempt])
+  }, [props.params.project, props.params.url, workspaceId, activeWorkspaceId, attempt])
   useEffect(() => {
     if (
       !props.params.project ||
       workspaceId !== MAIN_WORKSPACE_ID ||
-      !visible ||
+      activeWorkspaceId !== workspaceId ||
       previewSetupError ||
       !previewCommand ||
       !previewScript ||
       !shouldStartPreview({ status, devRunning }) ||
-      autoStartRequested.current ||
-      getActiveWorkspaceId() !== workspaceId
+      autoStartRequested.current
     )
       return
     autoStartRequested.current = true
+    setPreviewStartError(null)
+    setManualPreviewStarting(true)
     requestPreviewTerminalRun({
       workspaceId,
       title: previewCommand,
@@ -389,7 +407,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     previewScript,
     props.params.project,
     workspaceId,
-    visible,
+    activeWorkspaceId,
     devRunning,
     status,
   ])
@@ -415,7 +433,14 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     const controller = new AbortController()
     let disposed = false
     let timer: ReturnType<typeof setTimeout> | undefined
-    setStatus('checking')
+    // Only a new address or an explicit retry hides the current result. The
+    // dev-running and booting flags change while the server starts, and
+    // resetting on them flashes "Checking" over the start screen.
+    const key = `${props.params.url}#${attempt}`
+    if (checkedKey.current !== key) {
+      checkedKey.current = key
+      setStatus('checking')
+    }
     const check = (): void => {
       void fetch(props.params.url, { mode: 'no-cors', signal: controller.signal })
         .then(() => {
@@ -438,6 +463,10 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   }, [props.params.project, props.params.url, previewBooting, devRunning, attempt])
   useEffect(() => {
     if (status !== 'running') return
+    // Auto start is for opening a project whose server is down. Once the
+    // preview has served, a stopped server stays stopped until the person
+    // runs the dev command or retries.
+    autoStartRequested.current = true
     setManualPreviewStarting(false)
     setPreviewStartError(null)
   }, [status])
@@ -527,6 +556,19 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
       <div className='flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground'>
         <LoaderIcon className='size-4 animate-spin' aria-hidden='true' />
         <p className='text-balance'>Starting the {workspaceName} development server…</p>
+        {bootLines.length > 0 ? (
+          <pre
+            aria-label='Development server output'
+            aria-live='polite'
+            className='w-full max-w-2xl overflow-hidden rounded-md border bg-muted/30 p-3 text-left font-mono text-xs leading-5 text-muted-foreground'
+          >
+            {bootLines.map((line, index) => (
+              <span key={index} className='block truncate'>
+                {line}
+              </span>
+            ))}
+          </pre>
+        ) : null}
       </div>
     )
   }
@@ -598,20 +640,18 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
                 <Button
                   size='sm'
                   onClick={() => {
+                    // Same path as the automatic start: it replaces the earlier
+                    // preview terminal, so a stopped or stale dev server never
+                    // holds the port or swallows the command.
+                    autoStartRequested.current = true
                     setPreviewStartError(null)
                     setManualPreviewStarting(true)
-                    window.dispatchEvent(
-                      new CustomEvent('workspace-terminal-run', {
-                        detail: {
-                          title: previewCommand,
-                          command: previewCommand,
-                          script: previewScript,
-                          forceNew: true,
-                          background: true,
-                          previewStart: true,
-                        },
-                      }),
-                    )
+                    requestPreviewTerminalRun({
+                      workspaceId: MAIN_WORKSPACE_ID,
+                      title: previewCommand,
+                      command: previewCommand,
+                      script: previewScript,
+                    })
                   }}
                 >
                   <PlayIcon />

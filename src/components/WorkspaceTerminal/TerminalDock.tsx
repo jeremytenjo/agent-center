@@ -11,7 +11,7 @@ import {
 } from 'dockview-react'
 import { PlusIcon, TerminalIcon } from 'lucide-react'
 import { Button } from '../ui/button'
-import { WorkspaceTerminal } from './WorkspaceTerminal'
+import { forgetTerminalCommand, WorkspaceTerminal } from './WorkspaceTerminal'
 import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
 import { useDockTabCycle } from '../../hooks/useDockTabCycle/useDockTabCycle'
 import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
@@ -21,6 +21,7 @@ import {
   subscribePreviewTerminalRun,
   takePreviewTerminalRun,
 } from '../../lib/previewTerminalRun'
+import { resetPreviewTerminalOutput } from '../../lib/previewTerminalOutput/previewTerminalOutput'
 import {
   getNpmScriptRun,
   startNpmScriptRun,
@@ -28,6 +29,7 @@ import {
 } from '../../lib/npmScriptRuns'
 
 const storageKey = 'agent-center-terminal-layout-v1'
+const PREVIEW_PANEL_ID = 'preview-dev'
 const AddTerminalContext = createContext<() => void>(() => {})
 type TerminalParams = {
   command?: string
@@ -158,14 +160,29 @@ export function TerminalDock() {
         return
       }
       if (props.preview) {
-        dock.current.panels.forEach((panel) => {
+        // Replace every earlier preview terminal. The shared 'preview-dev'
+        // session is replaced by the server when the new panel connects; any
+        // other preview panel is disposed so its dev server frees the port.
+        ;[...dock.current.panels].forEach((panel) => {
           const params = (panel.params ?? {}) as TerminalParams
-          if (!params.preview && panel.id !== 'preview-dev') return
+          if (
+            !params.preview &&
+            panel.id !== PREVIEW_PANEL_ID &&
+            !(props.script && params.script === props.script)
+          )
+            return
           stopNpmScriptRun(panel.id, workspaceId)
+          if (panel.id === PREVIEW_PANEL_ID)
+            forgetTerminalCommand({ sessionKey: panel.id, workspaceId })
+          else
+            window.dispatchEvent(
+              new CustomEvent('workspace-terminal-close', { detail: panel.id }),
+            )
           panel.api.close()
         })
-      }
-      if (props.script && !props.forceNew) {
+        forgetTerminalCommand({ sessionKey: PREVIEW_PANEL_ID, workspaceId })
+        resetPreviewTerminalOutput({ workspaceId })
+      } else if (props.script && !props.forceNew) {
         const existing = getNpmScriptRun(props.script, workspaceId)
         if (existing) {
           const panel = dock.current.panels.find((item) => item.id === existing.panelId)
@@ -180,31 +197,7 @@ export function TerminalDock() {
           stopNpmScriptRun(existing.panelId, workspaceId)
         }
       }
-      const restored = props.preview
-        ? (dock.current.getPanel('preview-dev') ??
-          dock.current.panels.find(
-            (panel) =>
-              (panel.params as TerminalParams | undefined)?.script === props.script,
-          ))
-        : undefined
-      const panelId =
-        restored?.id ?? (props.preview ? 'preview-dev' : crypto.randomUUID())
-      if (restored && props.preview) {
-        if (props.script)
-          startNpmScriptRun({
-            script: props.script,
-            panelId,
-            workspaceId,
-            startedAt: Date.now(),
-          })
-        restored.api.updateParameters({
-          ...restored.api.getParameters(),
-          command: props.command,
-          script: props.script,
-          preview: true,
-        })
-        return
-      }
+      const panelId = props.preview ? PREVIEW_PANEL_ID : crypto.randomUUID()
       const panel = dock.current.addPanel({
         id: panelId,
         component: 'terminal',
@@ -305,7 +298,8 @@ export function TerminalDock() {
       pendingRuns.current = []
       pending.forEach((run) => runScript(run))
       const preview = takePreviewTerminalRun({ workspaceId }).request
-      if (preview) runScript({ ...preview, background: true, preview: true })
+      if (preview)
+        runScript({ ...preview, background: true, preview: true, previewStart: true })
       event.api.onDidLayoutChange(save)
       event.api.onDidRemovePanel((panel) => {
         stopNpmScriptRun(panel.id, workspaceId)
@@ -349,7 +343,8 @@ export function TerminalDock() {
     const start = () => {
       if (!ready.current) return
       const preview = takePreviewTerminalRun({ workspaceId }).request
-      if (preview) runScript({ ...preview, background: true, preview: true })
+      if (preview)
+        runScript({ ...preview, background: true, preview: true, previewStart: true })
     }
     const unsubscribe = subscribePreviewTerminalRun(start)
     start()

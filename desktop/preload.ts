@@ -47,6 +47,12 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   updateHost: () => ipcRenderer.invoke('host:update'),
   rollbackHost: () => ipcRenderer.invoke('host:rollback'),
   chooseProject: () => ipcRenderer.invoke('project:choose'),
+  onProjectInitProgress: (callback: (progress: unknown) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, progress: unknown) =>
+      callback(progress)
+    ipcRenderer.on('project:init-progress', listener)
+    return () => ipcRenderer.removeListener('project:init-progress', listener)
+  },
   createPreview: (props: unknown) => ipcRenderer.invoke('preview:create', props),
   loadBrowserHistory: () => ipcRenderer.invoke('browser-history:load'),
   loadBrowserFavorites: () => ipcRenderer.invoke('browser-favorites:load'),

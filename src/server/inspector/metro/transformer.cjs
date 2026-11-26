@@ -74,10 +74,12 @@ async function transform(props) {
   if (path.resolve(props.filename) === path.resolve(config.injectTo)) {
     const options = injectedOptions(config)
     const record = recordFor(config)
-    await core.startServer(options, record)
+    // The config starts the server and records its port; fall back to
+    // starting it here for a config written before that.
+    if (!config.port) await core.startServer(options, record)
     const client = core.getInjectedCode(
       options,
-      core.getProjectRecord(record)?.port || 0,
+      config.port || core.getProjectRecord(record)?.port || 0,
       false,
     )
     source = `${client}\n${source}`
@@ -87,12 +89,13 @@ async function transform(props) {
 }
 
 function getCacheKey(props) {
-  const { hotKeys, showSwitch, editor, injectTo } = readConfig()
-  return `code-inspector-metro-2:${JSON.stringify({
+  const { hotKeys, showSwitch, editor, injectTo, port } = readConfig()
+  return `code-inspector-metro-3:${JSON.stringify({
     hotKeys,
     showSwitch,
     editor,
     injectTo,
+    port,
   })}:${originalTransformer().getCacheKey?.(props) || ''}`
 }
 

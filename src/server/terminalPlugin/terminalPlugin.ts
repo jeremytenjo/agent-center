@@ -242,6 +242,7 @@ export function terminalPlugin(props: {
           workspaceId ?? 'main',
           scriptParameter(url.searchParams.get('script')),
           url.searchParams.get('restart') === '1',
+          url.searchParams.get('fresh') === '1',
         ),
       )
     }
@@ -263,8 +264,26 @@ export function terminalPlugin(props: {
         workspaceId: string,
         script: string | null,
         restart: boolean,
+        fresh: boolean,
       ) => {
         if (restart) processes.forget({ sessionId: id })
+        // An explicit command run replaces whatever shell still holds this
+        // session id. Reattaching would skip the command, so a dev server that
+        // was stopped at its prompt would never start again.
+        if (fresh && persistent) {
+          const previous = sessions.get(id)
+          if (previous) {
+            sessions.delete(id)
+            if (previous.timer) clearTimeout(previous.timer)
+            try {
+              previous.terminal.kill()
+            } catch {
+              /* Already exited. */
+            }
+          }
+          if (screenAvailable().available)
+            closeScreen({ name: terminalScreenName({ root: cwd, id }).name })
+        }
         const stopped = processes.terminated({ sessionId: id })
         if (stopped) {
           client.send(
@@ -283,7 +302,7 @@ export function terminalPlugin(props: {
         try {
           let env = process.env
           if (!session && preview) {
-            env = (await readPreviewEnvironment({ root: cwd })).env
+            env = (await readPreviewEnvironment({ root: cwd, agentCenterUrl })).env
             if (client.readyState !== WebSocket.OPEN) return
             session = sessions.get(id)
             if (session) reattached = true

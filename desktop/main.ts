@@ -34,6 +34,7 @@ import {
   watchSessionCookies,
 } from './sessionPersistence/sessionPersistence'
 import {
+  CREATE_PROJECT_STEPS,
   readProjects,
   registerProject,
   createProject,
@@ -43,6 +44,12 @@ import {
   removeProject,
 } from './projects/projects'
 import { prepareProjectSettings } from './projects/projectSettings'
+import {
+  waitingInspectorSteps,
+  type ProjectInitProgress,
+  type ProjectInitStep,
+} from '../src/lib/projectInitialization/projectInitialization'
+import { createProjectInitTracker, type ProjectInit } from './projectInit/projectInit'
 import { createNotificationHub } from './notifications/notifications'
 import type { HostNotification } from './notifications/notificationProtocol'
 import {
@@ -515,21 +522,68 @@ async function openHostNotification(item: HostNotification): Promise<void> {
   await openProject(item.projectPath, false, true)
 }
 
+/** Sends the steps of adding or creating a project to the Projects page. */
+function createProjectInit(props: {
+  flow: ProjectInitProgress['flow']
+  projectName: string
+  steps: Omit<ProjectInitStep, 'status'>[]
+}): ProjectInit {
+  return createProjectInitTracker({
+    ...props,
+    send: (progress) => {
+      if (!window.isDestroyed()) window.webContents.send('project:init-progress', progress)
+    },
+  })
+}
+
 function openProject(
   directory: string,
   isHome = false,
   preserveTransition = false,
+  init?: ProjectInit,
 ): Promise<void> {
-  return projectSwitch.enqueue(() => switchProject(directory, isHome, preserveTransition))
+  return projectSwitch.enqueue(() =>
+    switchProject(directory, isHome, preserveTransition, init),
+  )
+}
+
+/**
+ * Ask the new project's server to detect its framework and prepare inspect
+ * element. It never blocks opening the project: a failure becomes a warning.
+ */
+async function prepareInspector(props: { url: string; init: ProjectInit }) {
+  props.init.start('framework')
+  try {
+    const response = await fetch(`${props.url}/api/project/inspector/setup`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(20_000),
+    })
+    if (!response.ok) throw new Error(`The project server answered ${response.status}.`)
+    const { steps } = (await response.json()) as { steps: ProjectInitStep[] }
+    props.init.update(steps)
+  } catch (error) {
+    props.init.update([
+      { id: 'framework', label: 'Detect framework', status: 'skipped' },
+      {
+        id: 'inspector',
+        label: 'Prepare inspect element',
+        status: 'warning',
+        detail: `Not prepared: ${error instanceof Error ? error.message : String(error)}. It is set up when the preview starts.`,
+      },
+    ])
+  }
 }
 
 async function switchProject(
   directory: string,
   isHome = false,
   preserveTransition = false,
+  init?: ProjectInit,
 ) {
+  init?.start('git')
   if (!isHome && !existsSync(path.join(directory, '.git')))
     throw new Error('Choose a Git project directory.')
+  init?.start('server')
   const settingsRoot = prepareProjectSettings({ userData, directory }).root
   if (preserveTransition)
     await showProjectTransition({
@@ -576,6 +630,8 @@ async function switchProject(
     }
     try {
       if ((await fetch(`${url}/api/health`)).ok) {
+        if (init) await prepareInspector({ url, init })
+        init?.start('open')
         await window.loadURL(url + (isHome ? '/#/projects' : '/#/'))
         if (!isHome) registerProject({ ...projectFiles(), directory })
         return
@@ -727,8 +783,30 @@ async function chooseProject() {
     title: 'Open project',
     properties: ['openDirectory'],
   })
-  if (!result.canceled && result.filePaths[0])
-    await openProject(result.filePaths[0], false, true)
+  const directory = result.filePaths[0]
+  if (result.canceled || !directory) return
+  // On the Projects page the progress list stays in view while the project
+  // initializes; elsewhere the skeleton transition covers the old project.
+  const init = projectsScreen
+    ? createProjectInit({
+        flow: 'add',
+        projectName: path.basename(directory),
+        steps: [
+          { id: 'git', label: 'Check Git repository' },
+          { id: 'server', label: 'Start project server' },
+          { id: 'framework', label: 'Detect framework' },
+          { id: 'inspector', label: 'Prepare inspect element' },
+          { id: 'open', label: 'Open project' },
+        ],
+      })
+    : undefined
+  try {
+    await openProject(directory, false, !init, init)
+    init?.finish()
+  } catch (error) {
+    init?.fail(error)
+    throw error
+  }
 }
 async function showTrayMenu() {
   let previews = []
@@ -1229,7 +1307,33 @@ if (hasSingleInstanceLock)
         defaultPath: path.join(app.getPath('documents'), 'new-project'),
       })
       if (result.canceled || !result.filePath) return null
-      return createProject({ ...projectFiles(), directory: result.filePath })
+      const inspector = waitingInspectorSteps().steps
+      const init = createProjectInit({
+        flow: 'create',
+        projectName: path.basename(result.filePath),
+        steps: [
+          ...CREATE_PROJECT_STEPS,
+          { id: 'register', label: 'Add to Agent Center' },
+          ...inspector,
+        ],
+      })
+      try {
+        const created = createProject({
+          ...projectFiles(),
+          directory: result.filePath,
+          onStep: (id) => init.start(id),
+        })
+        init.start('register')
+        // A new project has no framework yet; its preview sets up inspect
+        // element once the project adds Vite, Next.js, or Expo.
+        init.start('framework')
+        init.update(inspector)
+        init.finish()
+        return created
+      } catch (error) {
+        init.fail(error)
+        throw error
+      }
     })
     ipcMain.handle('project:choose', async (event) => {
       if (event.sender !== window.webContents) throw new Error('Invalid sender')
