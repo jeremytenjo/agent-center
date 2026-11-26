@@ -62,7 +62,9 @@ const electronArgs = process.argv.slice(2).filter((arg) => arg !== '--source')
  * starts again from the then-current snapshot when it exits asking to restart.
  * `--source` keeps the live-from-source mode for working on Agent Center by hand.
  */
-async function runFromSnapshot(options: { afterUpdate?: boolean } = {}): Promise<boolean> {
+async function runFromSnapshot(
+  options: { afterUpdate?: boolean } = {},
+): Promise<boolean> {
   if (fromSource && !options.afterUpdate) return false
   const first = await resolveHostSnapshot({ userData: defaultUserData() })
   if (!first) return false
@@ -95,7 +97,11 @@ let stopping = false
 let restartQueue = Promise.resolve()
 
 const watcher = await context({
-  entryPoints: ['desktop/main.ts', 'desktop/preload.ts'],
+  entryPoints: {
+    main: 'desktop/main.ts',
+    preload: 'desktop/preload.ts',
+    notificationWorker: 'desktop/notifications/notificationWorker.ts',
+  },
   outdir: 'desktop/.build',
   outExtension: { '.js': '.cjs' },
   bundle: true,

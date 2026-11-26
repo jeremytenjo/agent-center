@@ -18,6 +18,8 @@ import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 import { Button } from '../ui/button'
 import { useAgentRailOpen } from '../../hooks/useAgentRailOpen/useAgentRailOpen'
 import { NEW_FEATURE_EVENT } from '../../lib/newFeatureEvent'
+import { requestOpenNotification } from '../../lib/openNotificationEvent'
+import { NotificationPopover } from '../NotificationPopover/NotificationPopover'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -125,6 +127,18 @@ export function DesktopTitleBar() {
   const agentsRail = useAgentRailOpen()
   const toggleAgentsRef = useRef(agentsRail.toggle)
   toggleAgentsRef.current = agentsRail.toggle
+  useEffect(() => {
+    // The host hands over notifications opened from the bell or from macOS,
+    // including one whose project was still loading.
+    const bridge = window.agentCenterDesktop
+    void bridge
+      ?.takePendingNotification?.()
+      .then((notification) => {
+        if (notification) requestOpenNotification(notification)
+      })
+      .catch(() => undefined)
+    return bridge?.onNotificationOpen?.(requestOpenNotification)
+  }, [])
   useEffect(() => {
     return window.agentCenterDesktop?.onTitleBarMenuAction?.((action) => {
       if (action === 'toggle-pin') void togglePinRef.current()
@@ -328,6 +342,14 @@ export function DesktopTitleBar() {
             New feature
           </Button>
         )}
+        <NotificationPopover
+          scope={{ kind: 'global' }}
+          source='desktop'
+          onOpen={(notification) =>
+            void window.agentCenterDesktop?.openNotification?.(notification)
+          }
+          placement='titlebar'
+        />
         <Button
           type='button'
           variant='titlebar'

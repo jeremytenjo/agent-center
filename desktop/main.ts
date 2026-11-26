@@ -9,18 +9,22 @@ import {
   Tray,
   Menu,
   nativeImage,
+  Notification,
+  utilityProcess,
 } from 'electron'
 import type { ChildProcess } from 'node:child_process'
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
+import { homedir } from 'node:os'
 import { createServer } from 'node:net'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { createHash } from 'node:crypto'
-import { buildTrayMenu } from './tray/tray'
+import { createHash, randomUUID } from 'node:crypto'
+import { buildTrayMenu, trayCountTitle } from './tray/tray'
 import { readInspectorRequest } from './inspectorRequest/inspectorRequest'
 import { projectTransitionHtml } from './projectTransition/projectTransition'
 import { readPreviewPopupAction } from './previewPopup/previewPopup'
-import { previewUserAgent } from './previewUserAgent/previewUserAgent'
+import { importBrowserCookies } from './importBrowserCookies/importBrowserCookies'
+import { installedCookieBrowsers } from './importBrowserCookies/utils/cookieBrowsers'
 import { browserFavoritesPath } from './browserFavoritesPath/browserFavoritesPath'
 import { readPreviewHistoryShortcut } from './previewHistoryShortcut/previewHistoryShortcut'
 import {
@@ -42,6 +46,8 @@ import {
   removeProject,
 } from './projects/projects'
 import { prepareProjectSettings } from './projects/projectSettings'
+import { createNotificationHub } from './notifications/notifications'
+import type { HostNotification } from './notifications/notificationProtocol'
 import {
   hostRestartExitCode,
   hostStatus,
@@ -82,6 +88,12 @@ let isQuitting = false
 let sessionFlushStarted = false
 let appEditableFocus = false
 const views = new Map<string, WebContentsView>()
+/**
+ * Pages opened with `window.open` (OAuth popups) wait here, keyed by the new
+ * tab's panel id, until the renderer adds the tab and adopts the view.
+ */
+const pendingPopups = new Map<string, WebContentsView>()
+const POPUP_ADOPT_TIMEOUT_MS = 15_000
 let projectTransition: WebContentsView | undefined
 let projectTransitionTimer: ReturnType<typeof setTimeout> | undefined
 /**
@@ -115,7 +127,11 @@ function clearProjectTransition() {
 async function showProjectTransition(props: { projectName: string }) {
   clearProjectTransition()
   const view = new WebContentsView({
-    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+    webPreferences: {
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
   })
   const html = projectTransitionHtml({
     projectName: props.projectName,
@@ -212,6 +228,11 @@ function showPreviewPageMenu(
     { label: 'Add to Chat', enabled: false },
     { label: 'Device Emulation', click: () => notify('device-emulation') },
     { label: 'Open in External Browser', click: external },
+    {
+      label: 'Sign In with System Browser…',
+      enabled: /^https?:/i.test(content.getURL()),
+      click: () => notify('system-sign-in'),
+    },
     { type: 'separator' },
     { label: 'History', enabled: false },
     {
@@ -433,6 +454,75 @@ async function stopServer() {
 }
 const projectSwitch = createProjectSwitchQueue()
 
+/** A notification the user opened for a project that is still loading. */
+let pendingNotification: HostNotification | undefined
+const notificationHub = createNotificationHub({
+  worker: () => {
+    const child = utilityProcess.fork(
+      path.join(__dirname, 'notificationWorker.cjs'),
+      [],
+      {
+        serviceName: 'Agent Center notifications',
+        env: { ...process.env, AC_FEATURE_ID: '' },
+      },
+    )
+    return {
+      postMessage: (message) => child.postMessage(message),
+      onMessage: (listener) => child.on('message', listener),
+      onExit: (listener) => child.once('exit', listener),
+    }
+  },
+  projects: () =>
+    readProjects(projectFiles())
+      .projects.filter((item) => item.available)
+      .map((item) => ({ name: item.name, path: item.path })),
+  currentProject: () => (project && !projectsScreen ? project : undefined),
+  shouldAnnounce: () => !window || window.isDestroyed() || !window.isFocused(),
+  announce: (item) => {
+    if (!Notification.isSupported()) return
+    const notification = new Notification({
+      title: item.title,
+      subtitle: item.projectName,
+      ...(item.body ? { body: item.body } : {}),
+    })
+    notification.on('click', () => void openHostNotification(item).catch(() => undefined))
+    notification.show()
+  },
+  onChange: () => {
+    if (window && !window.isDestroyed()) window.webContents.send('notifications:changed')
+  },
+  onUnreadCount: (count) => {
+    // The menu bar shows the unread count beside the Agent Center icon.
+    tray?.setTitle(trayCountTitle({ count }), { fontType: 'monospacedDigit' })
+    tray?.setToolTip(
+      count > 0
+        ? `Agent Center · ${count} unread notification${count === 1 ? '' : 's'}`
+        : 'Agent Center',
+    )
+  },
+})
+
+/** Show a notification's agent, switching to its project first when needed. */
+async function openHostNotification(item: HostNotification): Promise<void> {
+  if (window && !window.isDestroyed()) {
+    if (window.isMinimized()) window.restore()
+    window.show()
+    window.focus()
+  }
+  if (item.projectPath === project && !projectsScreen) {
+    window.webContents.send('notifications:open', item)
+    return
+  }
+  if (
+    !readProjects(projectFiles()).projects.some(
+      (entry) => entry.path === item.projectPath,
+    )
+  )
+    throw new Error('Project is not registered.')
+  pendingNotification = item
+  await openProject(item.projectPath, false, true)
+}
+
 function openProject(
   directory: string,
   isHome = false,
@@ -450,9 +540,9 @@ async function switchProject(
     throw new Error('Choose a Git project directory.')
   const settingsRoot = prepareProjectSettings({ userData, directory }).root
   if (preserveTransition)
-    await showProjectTransition({ projectName: path.basename(directory) }).catch(
-      () => undefined,
-    )
+    await showProjectTransition({
+      projectName: path.basename(directory),
+    }).catch(() => undefined)
   closeViews()
   await stopServer()
   project = directory
@@ -508,7 +598,11 @@ async function switchProject(
 async function readHostView() {
   const { repo } = await findAgentCenterRepository({ hostHome: home })
   if (!repo)
-    return { available: false as const, isHostProject: false, runningFromSnapshot: false }
+    return {
+      available: false as const,
+      isHostProject: false,
+      runningFromSnapshot: false,
+    }
   const status = await hostStatus({ repo, userData })
   return {
     available: true as const,
@@ -740,12 +834,9 @@ function projectPreviewSession(): Electron.Session {
   )
   if (previewSessions.has(webSession)) return webSession
   previewSessions.add(webSession)
-  webSession.setUserAgent(
-    previewUserAgent({
-      platform: process.platform,
-      chrome: process.versions.chrome,
-    }),
-  )
+  // Keep Electron's own user agent and request headers, like VS Code's
+  // integrated browser. Claiming to be Chrome while the client hints say
+  // otherwise is the mismatch Google's sign-in rejects.
   watchSessionCookies({ session: webSession })
   void persistExistingSessionCookies({ session: webSession }).catch(() => undefined)
   webSession.webRequest.onBeforeRequest(
@@ -791,7 +882,10 @@ if (hasSingleInstanceLock)
       alwaysOnTop: readWindowPreferences({ directory: app.getPath('userData') })
         .alwaysOnTop,
       ...(process.platform === 'darwin'
-        ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 9 } }
+        ? {
+            titleBarStyle: 'hiddenInset' as const,
+            trafficLightPosition: { x: 14, y: 9 },
+          }
         : {}),
       webPreferences: {
         preload: path.join(__dirname, 'preload.cjs'),
@@ -993,6 +1087,63 @@ if (hasSingleInstanceLock)
       if (data.length > 1000000) throw new Error('Layout is too large')
       writeFileSync(layoutPath(layoutScope(scope), layoutWorkspace(scope)), data)
     })
+    ipcMain.handle('notifications:list', (event, props: unknown) => {
+      if (event.sender !== window.webContents) throw new Error('Invalid sender')
+      const options = (props ?? {}) as {
+        includeArchived?: unknown
+        refresh?: unknown
+      }
+      return notificationHub.list({
+        includeArchived: options.includeArchived === true,
+        refresh: options.refresh === true,
+      })
+    })
+    ipcMain.handle('notifications:archive', (event, props: unknown) => {
+      const options = (props ?? {}) as { archived?: unknown; items?: unknown }
+      const items = Array.isArray(options.items) ? options.items : undefined
+      if (
+        event.sender !== window.webContents ||
+        typeof options.archived !== 'boolean' ||
+        (options.items !== undefined && !items) ||
+        items?.some(
+          (item) =>
+            !item || typeof item.projectPath !== 'string' || typeof item.id !== 'string',
+        )
+      )
+        throw new Error('Invalid notification archive request.')
+      return notificationHub.archive({
+        archived: options.archived,
+        ...(items
+          ? {
+              items: items.map((item: { projectPath: string; id: string }) => ({
+                projectPath: item.projectPath,
+                id: item.id,
+              })),
+            }
+          : {}),
+      })
+    })
+    ipcMain.handle('notifications:open', (event, item: unknown) => {
+      const candidate = item as Partial<HostNotification> | null
+      if (
+        event.sender !== window.webContents ||
+        !candidate ||
+        typeof candidate.projectPath !== 'string' ||
+        typeof candidate.id !== 'string' ||
+        typeof candidate.featureId !== 'string'
+      )
+        throw new Error('Invalid notification.')
+      return openHostNotification(candidate as HostNotification)
+    })
+    ipcMain.handle('notifications:take-pending', (event) => {
+      if (event.sender !== window.webContents) throw new Error('Invalid sender')
+      const item = pendingNotification
+      if (!item || item.projectPath !== project || projectsScreen) return null
+      pendingNotification = undefined
+      return item
+    })
+    void notificationHub.poll().catch(() => undefined)
+    setInterval(() => void notificationHub.poll().catch(() => undefined), 30_000)
     ipcMain.handle('project:list', (event) => {
       if (event.sender !== window.webContents) throw new Error('Invalid sender')
       return readProjects(projectFiles())
@@ -1009,12 +1160,20 @@ if (hasSingleInstanceLock)
     ipcMain.handle('project:set-logo-pattern', (event, pattern: unknown) => {
       if (event.sender !== window.webContents || !project || typeof pattern !== 'string')
         throw new Error('Invalid project logo pattern.')
-      return setProjectLogoPattern({ ...projectFiles(), directory: project, pattern })
+      return setProjectLogoPattern({
+        ...projectFiles(),
+        directory: project,
+        pattern,
+      })
     })
     ipcMain.handle('project:set-logo-path', (event, logoPath: unknown) => {
       if (event.sender !== window.webContents || !project || typeof logoPath !== 'string')
         throw new Error('Invalid project logo path.')
-      return setProjectLogoPath({ ...projectFiles(), directory: project, logoPath })
+      return setProjectLogoPath({
+        ...projectFiles(),
+        directory: project,
+        logoPath,
+      })
     })
     ipcMain.handle('project:reveal', async (event) => {
       if (event.sender !== window.webContents || !project || projectsScreen)
@@ -1037,13 +1196,20 @@ if (hasSingleInstanceLock)
       if (event.sender !== window.webContents) throw new Error('Invalid sender')
       const { repo } = await findAgentCenterRepository({ hostHome: home })
       if (!repo) throw new Error('Agent Center is not running from a git checkout.')
-      const state = await updateHostSnapshot({ repo, userData, busy: runningAgentReason })
+      const state = await updateHostSnapshot({
+        repo,
+        userData,
+        busy: runningAgentReason,
+      })
       scheduleHostRestart()
       return state
     })
     ipcMain.handle('host:rollback', async (event) => {
       if (event.sender !== window.webContents) throw new Error('Invalid sender')
-      const state = await rollbackHostSnapshot({ userData, busy: runningAgentReason })
+      const state = await rollbackHostSnapshot({
+        userData,
+        busy: runningAgentReason,
+      })
       scheduleHostRestart()
       return state
     })
@@ -1168,15 +1334,23 @@ if (hasSingleInstanceLock)
         throw new Error('Preview must use an HTTP or HTTPS URL')
       let view = views.get(props.id)
       const retained = Boolean(view)
+      const popupKey = view
+        ? undefined
+        : [...pendingPopups.keys()].find((key) => props.id.endsWith(`-${key}`))
+      const adopted = popupKey ? pendingPopups.get(popupKey) : undefined
+      if (popupKey) pendingPopups.delete(popupKey)
       if (!view) {
-        view = new WebContentsView({
-          webPreferences: {
-            session: projectPreviewSession(),
-            nodeIntegration: false,
-            contextIsolation: true,
-            sandbox: true,
-          },
-        })
+        view =
+          adopted && !adopted.webContents.isDestroyed()
+            ? adopted
+            : new WebContentsView({
+                webPreferences: {
+                  session: projectPreviewSession(),
+                  nodeIntegration: false,
+                  contextIsolation: true,
+                  sandbox: true,
+                },
+              })
         view.webContents.on('context-menu', (_event, params) => {
           showPreviewPageMenu(props.id, view!, params.selectionText)
         })
@@ -1263,13 +1437,17 @@ if (hasSingleInstanceLock)
           if (key === 't' && !input.shift) {
             event.preventDefault()
             window.webContents.focus()
-            window.webContents.send('preview:new-tab-request', { id: props.id })
+            window.webContents.send('preview:new-tab-request', {
+              id: props.id,
+            })
             return
           }
           if (key === 'w' && !input.shift) {
             event.preventDefault()
             window.webContents.focus()
-            window.webContents.send('preview:close-tab-request', { id: props.id })
+            window.webContents.send('preview:close-tab-request', {
+              id: props.id,
+            })
             return
           }
           if (key === '=' || key === '+' || key === 'add') {
@@ -1290,9 +1468,22 @@ if (hasSingleInstanceLock)
         views.set(props.id, view)
         window.contentView.addChildView(view)
         const preview = view
+        // A page that closes itself (an OAuth popup after sign-in) closes its tab.
+        view.webContents.once('destroyed', () => {
+          if (views.get(props.id) !== preview) return
+          views.delete(props.id)
+          previewEmulations.delete(props.id)
+          if (!window.isDestroyed()) {
+            window.contentView.removeChildView(preview)
+            window.webContents.send('preview:closed', { id: props.id })
+          }
+        })
         const sendMetadata = (metadata: { title?: string; favicon?: string }) => {
           if (views.get(props.id) === preview && !window.isDestroyed())
-            window.webContents.send('preview:metadata', { id: props.id, ...metadata })
+            window.webContents.send('preview:metadata', {
+              id: props.id,
+              ...metadata,
+            })
         }
         const sendState = () => sendPreviewState(props.id, preview)
         view.webContents.on('did-start-loading', sendState)
@@ -1316,20 +1507,40 @@ if (hasSingleInstanceLock)
           }
         })
         view.webContents.setWindowOpenHandler(({ url: target, disposition }) => {
-          const action = readPreviewPopupAction({ url: target, disposition }).action
+          const action = readPreviewPopupAction({
+            url: target,
+            disposition,
+          }).action
           if (action === 'external') void shell.openExternal(target)
-          if (action !== 'window') return { action: 'deny' }
+          if (action !== 'tab') return { action: 'deny' }
+          // Like VS Code's integrated browser: the popup becomes an in-app tab
+          // that keeps its `window.opener`, so OAuth can post back and close it.
           return {
             action: 'allow',
-            overrideBrowserWindowOptions: {
-              width: 520,
-              height: 720,
-              autoHideMenuBar: true,
-              webPreferences: {
-                nodeIntegration: false,
-                contextIsolation: true,
-                sandbox: true,
-              },
+            outlivesOpener: true,
+            createWindow: (options) => {
+              const panelId = randomUUID()
+              const popup = new WebContentsView({
+                webPreferences: {
+                  session: projectPreviewSession(),
+                  nodeIntegration: false,
+                  contextIsolation: true,
+                  sandbox: true,
+                },
+                ...(options.webContents ? { webContents: options.webContents } : {}),
+              })
+              pendingPopups.set(panelId, popup)
+              setTimeout(() => {
+                if (pendingPopups.get(panelId) !== popup) return
+                pendingPopups.delete(panelId)
+                if (!popup.webContents.isDestroyed()) popup.webContents.close()
+              }, POPUP_ADOPT_TIMEOUT_MS)
+              window.webContents.send('preview:popup-tab', {
+                openerId: props.id,
+                panelId,
+                url: target,
+              })
+              return popup.webContents
             },
           }
         })
@@ -1342,7 +1553,8 @@ if (hasSingleInstanceLock)
           /* Load the requested URL. */
         }
       }
-      if (!retained || !sameOrigin) await view.webContents.loadURL(url.href)
+      // An adopted popup is already loading its page and must keep its opener.
+      if (!adopted && (!retained || !sameOrigin)) await view.webContents.loadURL(url.href)
       sendPreviewState(props.id, view)
       const title = view.webContents.getTitle()
       if (title && !window.isDestroyed())
@@ -1476,6 +1688,63 @@ if (hasSingleInstanceLock)
       view.webContents.reload()
       return null
     })
+    ipcMain.handle('preview:sign-in-browsers', (event) => {
+      if (
+        event.sender !== window.webContents ||
+        !serverUrl ||
+        !event.senderFrame?.url.startsWith(serverUrl + '/')
+      )
+        throw new Error('Invalid preview')
+      return {
+        browsers: installedCookieBrowsers({
+          home: homedir(),
+          platform: process.platform,
+        }).browsers.map((browser) => ({ id: browser.id, name: browser.name })),
+      }
+    })
+    const signInTarget = (
+      event: Electron.IpcMainInvokeEvent,
+      props: { id?: unknown; browserId?: unknown } | undefined,
+    ) => {
+      if (
+        event.sender !== window.webContents ||
+        !serverUrl ||
+        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        typeof props?.id !== 'string' ||
+        typeof props.browserId !== 'string'
+      )
+        throw new Error('Invalid preview')
+      const view = views.get(props.id)
+      if (!view) throw new Error('Preview is not available')
+      const browser = installedCookieBrowsers({
+        home: homedir(),
+        platform: process.platform,
+      }).browsers.find((candidate) => candidate.id === props.browserId)
+      if (!browser) throw new Error('That browser is not available.')
+      const url = view.webContents.getURL()
+      if (!/^https?:/i.test(url)) throw new Error('Sign-in needs a loaded website.')
+      return { view, browser, url }
+    }
+    ipcMain.handle('preview:open-in-browser', async (event, props) => {
+      const target = signInTarget(event, props)
+      await new Promise<void>((resolve, reject) =>
+        execFile('/usr/bin/open', ['-b', target.browser.bundleId, target.url], (failure) =>
+          failure ? reject(new Error(`Could not open ${target.browser.name}.`)) : resolve(),
+        ),
+      )
+      return null
+    })
+    ipcMain.handle('preview:import-browser-cookies', async (event, props) => {
+      const target = signInTarget(event, props)
+      const result = await importBrowserCookies({
+        session: target.view.webContents.session,
+        browser: target.browser,
+        siteUrl: target.url,
+        home: homedir(),
+      })
+      if (result.imported > 0) target.view.webContents.reload()
+      return result
+    })
     ipcMain.on('preview:bounds', (event, props) => {
       if (
         event.sender !== window.webContents ||
@@ -1584,7 +1853,10 @@ if (hasSingleInstanceLock)
       if (requestedProject) await openRegisteredProject({ directory: requestedProject })
       else await openProject(home, true)
     } catch (error) {
-      await dialog.showMessageBox(window, { type: 'error', message: String(error) })
+      await dialog.showMessageBox(window, {
+        type: 'error',
+        message: String(error),
+      })
     }
   })
 app.on('before-quit', (event) => {

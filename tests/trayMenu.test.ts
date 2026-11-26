@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { buildTrayMenu } from '../desktop/tray/tray'
+import { buildTrayMenu, trayCountTitle } from '../desktop/tray/tray'
 
 test('lists projects and controls the current agent preview server', () => {
   const actions: string[] = []
@@ -18,4 +18,10 @@ test('lists projects and controls the current agent preview server', () => {
   menu.find((item) => item.label === 'Project')?.click?.()
   menu.find((item) => item.label === 'Agent · running · 8888')?.submenu?.[0]?.click?.()
   assert.deepEqual(actions, ['/project', 'agent:stop'])
+})
+
+test('the menu bar shows the unread count and hides zero', () => {
+  assert.equal(trayCountTitle({ count: 0 }), '')
+  assert.equal(trayCountTitle({ count: 7 }), '7')
+  assert.equal(trayCountTitle({ count: 120 }), '99+')
 })

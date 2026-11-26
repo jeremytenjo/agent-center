@@ -9,6 +9,9 @@ import { aiProviderRequiredMessage } from '../src/lib/projectSetup/providerSetup
 import {
   agentModelRuntimeError,
   changeProviderSource,
+  connectedModelChoice,
+  createAgentModel,
+  resolveAgentTypeModelDefault,
   listProjectDefaultOverrides,
   resetProjectDefaults,
   setAgentTypeDefault,
@@ -163,6 +166,94 @@ test('in the desktop app a conversation does not run on a provider that was neve
     assert.ok(deepseek && openai)
     assert.notEqual(agentModelRuntimeError({ model: deepseek }), aiProviderRequiredMessage)
     assert.equal(agentModelRuntimeError({ model: openai }), aiProviderRequiredMessage)
+  })
+})
+
+test('a conversation on a model the accounts never connected uses the Agent Center default', async () => {
+  await withDesktopSettings(async (props) => {
+    // No provider anywhere: keep the choice so readiness reports it.
+    assert.deepEqual(
+      await resolveAgentTypeModelDefault({
+        root: props.first,
+        typeId: 'task',
+        builtIn: true,
+        typeModelId: 'gpt-6.1-terra',
+        typeEffort: 'medium',
+      }),
+      { modelId: 'gpt-6.1-terra', effort: 'medium' },
+    )
+
+    await setProviderApiKey({ root: props.global, providerName: 'DeepSeek', apiKey: 'sk-global' })
+    const view = await listAgentModelSettings({ root: props.first })
+    const created = await resolveAgentTypeModelDefault({
+      root: props.first,
+      typeId: 'task',
+      builtIn: true,
+      typeModelId: 'gpt-6.1-terra',
+      typeEffort: 'medium',
+    })
+    assert.equal(created.modelId, view.defaultModelId)
+    const model = view.models.find((candidate) => candidate.id === created.modelId)
+    assert.equal(model?.providerName, 'DeepSeek')
+    assert.ok(model?.efforts?.includes(created.effort))
+
+    // A connected model keeps its own choice.
+    const { settings } = await readAgentModelSettings({ root: props.first })
+    assert.deepEqual(
+      connectedModelChoice({ settings, modelId: created.modelId, effort: created.effort }),
+      created,
+    )
+  })
+})
+
+test('built-in types start on the project default; custom types keep their own model', async () => {
+  await withDesktopSettings(async (props) => {
+    await setProviderApiKey({ root: props.global, providerName: 'DeepSeek', apiKey: 'sk-global' })
+    await createAgentModel({
+      root: props.global,
+      input: {
+        id: 'deepseek-pro-test',
+        label: 'DeepSeek Pro test',
+        provider: 'deepseek',
+        providerName: 'DeepSeek',
+        model: 'deepseek-pro',
+        runtime: 'dsh',
+        auth: { type: 'api-key', envKey: 'DEEPSEEK_API_KEY' },
+        apiKey: 'sk-global',
+        efforts: ['low', 'high'],
+        defaultEffort: 'high',
+      },
+    })
+    const deepseek = (await listAgentModelSettings({ root: props.first })).models.filter(
+      (model) => model.providerName === 'DeepSeek' && model.enabled,
+    )
+    const typeModel = deepseek.find((model) => model.id === 'deepseek-flash')
+    const chosen = deepseek.find((model) => model.id === 'deepseek-pro-test')
+    assert.ok(typeModel && chosen)
+    await setDefaultAgentModel({ root: props.first, id: chosen.id })
+    const view = await listAgentModelSettings({ root: props.first })
+    const input = {
+      root: props.first,
+      typeId: 'task',
+      typeModelId: typeModel.id,
+      typeEffort: typeModel.defaultEffort ?? 'medium',
+    }
+
+    assert.deepEqual(await resolveAgentTypeModelDefault({ ...input, builtIn: true }), {
+      modelId: chosen.id,
+      effort: view.defaultEffort,
+    })
+    assert.equal(
+      (await resolveAgentTypeModelDefault({ ...input, builtIn: false })).modelId,
+      typeModel.id,
+    )
+
+    // A per-type default still wins over the project default.
+    await setAgentTypeDefault({ root: props.first, typeId: 'task', modelId: typeModel.id })
+    assert.equal(
+      (await resolveAgentTypeModelDefault({ ...input, builtIn: true })).modelId,
+      typeModel.id,
+    )
   })
 })
 

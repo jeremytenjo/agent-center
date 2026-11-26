@@ -108,6 +108,11 @@ import {
   NotificationPopover,
   type NotificationItem,
 } from '../../components/NotificationPopover/NotificationPopover'
+import {
+  OPEN_NOTIFICATION_EVENT,
+  takePendingNotification,
+  titleBarOwnsNotifications,
+} from '../../lib/openNotificationEvent'
 import { useConversation, type ConversationItem } from '../../hooks/useConversation'
 import { useReviewerIdentity } from '../../hooks/useReviewerIdentity'
 import { resolveAgentModel } from '../../lib/agentModels'
@@ -152,7 +157,11 @@ import type {
 import { apiDelete, apiGet, apiPost } from '../../utils/api'
 import type { AgentRun } from '../../schemas/state.schema'
 
-type ListedRun = AgentRun & { featureId: string; featureTitle: string; taskTitle: string }
+type ListedRun = AgentRun & {
+  featureId: string
+  featureTitle: string
+  taskTitle: string
+}
 type ListedAgent = {
   id: string
   name: string
@@ -283,7 +292,11 @@ function MergeReviewPanel(props: {
     path,
     (requestPath: string) =>
       apiGet<{ reviews: MergeReviewView[] }>({ path: requestPath }),
-    { refreshInterval: 5000, revalidateOnFocus: true, shouldRetryOnError: false },
+    {
+      refreshInterval: 5000,
+      revalidateOnFocus: true,
+      shouldRetryOnError: false,
+    },
   )
   const [busy, setBusy] = useState<'approve' | 'merge' | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -458,7 +471,10 @@ type FeatureAgentSummary = {
   worktreeBranch?: string
   createdAt: string
 }
-type FeatureAgentsResponse = { agents: FeatureAgentSummary[]; activeAgentId: string }
+type FeatureAgentsResponse = {
+  agents: FeatureAgentSummary[]
+  activeAgentId: string
+}
 const fetchFeatureAgents = (path: string): Promise<FeatureAgentsResponse> =>
   apiGet<FeatureAgentsResponse>({ path })
 
@@ -918,7 +934,9 @@ export function AgentSidebar(props: {
   useEffect(() => {
     if (!features) return
     const present = new Map<string, string | undefined>()
+    // On desktop the host announces every project's notifications natively.
     const enabled =
+      !titleBarOwnsNotifications() &&
       notificationsEnabled &&
       typeof Notification !== 'undefined' &&
       Notification.permission === 'granted'
@@ -1082,7 +1100,12 @@ export function AgentSidebar(props: {
     currentFeature?.agents.filter((agent) => !isUnstartedFeatureConversation(agent)) ?? []
   const filteredAgents = useMemo(() => {
     if (!currentFeature) return []
-    const statusOrder = { failed: 0, working: 1, finished: 2, idle: 3 } as const
+    const statusOrder = {
+      failed: 0,
+      working: 1,
+      finished: 2,
+      idle: 3,
+    } as const
     return visibleAgents
       .filter((agent) => true)
       .filter(
@@ -1367,7 +1390,11 @@ export function AgentSidebar(props: {
       clearAgentDraft(currentFeature.id, 'new')
       setNewAgentMessage('')
       setFeatureAttachments([])
-      setPendingFeatureMessage({ id: `feature-message-${Date.now()}`, text, files })
+      setPendingFeatureMessage({
+        id: `feature-message-${Date.now()}`,
+        text,
+        files,
+      })
       setSelectedAgentId(agentId)
       requestComposerFocus()
       writeAgentCenterParams({ featureId: currentFeature.id, agentId })
@@ -1465,7 +1492,10 @@ export function AgentSidebar(props: {
       void (async () => {
         const fresh = await mutateAgents().catch(() => undefined)
         const pool = fresh?.features ?? features ?? []
-        const target = resolveNotificationTarget({ notification, features: pool })
+        const target = resolveNotificationTarget({
+          notification,
+          features: pool,
+        })
         if (!target) return
         const feature = pool.find((candidate) => candidate.id === target.featureId)
         if (!feature) return
@@ -1474,11 +1504,28 @@ export function AgentSidebar(props: {
         setSelectedConversationId(null)
         setSearch('')
         requestComposerFocus()
-        writeAgentCenterParams({ featureId: feature.id, agentId: target.agentId })
+        writeAgentCenterParams({
+          featureId: feature.id,
+          agentId: target.agentId,
+        })
       })()
     },
     [features, mutateAgents],
   )
+  const openNotificationRef = useRef(openNotification)
+  openNotificationRef.current = openNotification
+  // The desktop title bar owns the bell; it may open this rail to show a
+  // notification, so take the request on mount and on each later event.
+  useEffect(() => {
+    const take = (): void => {
+      const notification = takePendingNotification()
+      if (notification) openNotificationRef.current(notification)
+    }
+    take()
+    window.addEventListener(OPEN_NOTIFICATION_EVENT, take)
+    return () => window.removeEventListener(OPEN_NOTIFICATION_EVENT, take)
+  }, [])
+  const showNotificationBell = !titleBarOwnsNotifications()
 
   const startSidebarResize = (event: ReactPointerEvent<HTMLDivElement>): void => {
     if (event.button !== 0) return
@@ -1878,7 +1925,12 @@ export function AgentSidebar(props: {
         <div className='flex shrink-0 items-center gap-1'>
           {!selectedFeature && !selectedAgentId ? (
             <>
-              <NotificationPopover scope={{ kind: 'global' }} onOpen={openNotification} />
+              {showNotificationBell ? (
+                <NotificationPopover
+                  scope={{ kind: 'global' }}
+                  onOpen={openNotification}
+                />
+              ) : null}
               {selectedConversationId ? (
                 <>
                   <DropdownMenu>
@@ -1955,10 +2007,12 @@ export function AgentSidebar(props: {
           ) : null}
           {selectedFeature && !selectedAgentId ? (
             <>
-              <NotificationPopover
-                scope={{ kind: 'feature', featureId: selectedFeature.id }}
-                onOpen={openNotification}
-              />
+              {showNotificationBell ? (
+                <NotificationPopover
+                  scope={{ kind: 'feature', featureId: selectedFeature.id }}
+                  onOpen={openNotification}
+                />
+              ) : null}
               <Button
                 type='button'
                 size='sm'
@@ -1974,7 +2028,7 @@ export function AgentSidebar(props: {
           ) : null}
           {selectedAgentId ? (
             <>
-              {activeFeatureId ? (
+              {showNotificationBell && activeFeatureId ? (
                 <NotificationPopover
                   scope={{
                     kind: 'agent',
@@ -2645,7 +2699,11 @@ export function AgentCenterPage(props: {
   }>(
     selected ? `${sourceControlBasePath}/status` : null,
     (path: string) => apiGet<{ isRepo: boolean; changedFiles: number }>({ path }),
-    { refreshInterval: 5000, revalidateOnFocus: true, shouldRetryOnError: false },
+    {
+      refreshInterval: 5000,
+      revalidateOnFocus: true,
+      shouldRetryOnError: false,
+    },
   )
   useEffect(() => {
     const onChange = (): void => {
@@ -3000,7 +3058,10 @@ export function AgentCenterPage(props: {
       enqueueMessage(outgoing, filesToSend)
       return
     }
-    const optimisticId = optimistic.append({ text: outgoing, files: filesToSend })
+    const optimisticId = optimistic.append({
+      text: outgoing,
+      files: filesToSend,
+    })
     if (!override) {
       setMessage('')
       if (draftAgentId) clearAgentDraft(selected.featureId, draftAgentId)
@@ -3010,7 +3071,9 @@ export function AgentCenterPage(props: {
     setDelivery('')
     setSending(true)
     try {
-      const { attachments: files } = await encodeAttachments({ files: filesToSend })
+      const { attachments: files } = await encodeAttachments({
+        files: filesToSend,
+      })
       await apiPost({
         path:
           selected.id === 'feature'
@@ -3561,8 +3624,14 @@ export function AgentCenterPage(props: {
       groups={conversationGroups}
       actions={threadActions}
       optimisticMessages={optimistic.messages}
-      optimisticActions={{ onRetry: retryOptimistic, onDelete: deleteOptimistic }}
-      activityWorking={{ active: workingInActivity, startedAt: workingStartedAt }}
+      optimisticActions={{
+        onRetry: retryOptimistic,
+        onDelete: deleteOptimistic,
+      }}
+      activityWorking={{
+        active: workingInActivity,
+        startedAt: workingStartedAt,
+      }}
       working={{
         active: Boolean(conversation?.busy) && !workingInActivity,
         startedAt: workingStartedAt,

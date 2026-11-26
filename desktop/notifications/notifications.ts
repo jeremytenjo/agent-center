@@ -1,0 +1,193 @@
+import type {
+  HostNotification,
+  HostNotificationList,
+  NotificationWorkerRequest,
+  NotificationWorkerResponse,
+  ProjectNotifications,
+  ProjectSyncMode,
+} from './notificationProtocol'
+
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
+
+const byNewest = (left: HostNotification, right: HostNotification): number =>
+  right.createdAt.localeCompare(left.createdAt) || right.id.localeCompare(left.id)
+
+/** Flatten per-project lists into one newest-first inbox tagged with project names. */
+export function mergeProjectNotifications(props: {
+  projects: ProjectNotifications[]
+}): HostNotificationList {
+  const notifications = props.projects
+    .flatMap((project) =>
+      project.notifications.map((notification) => ({
+        ...notification,
+        projectName: project.name,
+        projectPath: project.path,
+      })),
+    )
+    .sort(byNewest)
+  return {
+    notifications,
+    unreadCount: notifications.filter((notification) => !notification.archivedAt).length,
+    errors: props.projects.flatMap((project) =>
+      project.error ? [{ projectName: project.name, message: project.error }] : [],
+    ),
+  }
+}
+
+export const notificationKey = (props: { projectPath: string; id: string }): string =>
+  `${props.projectPath}\u0000${props.id}`
+
+/**
+ * Inbox entries not seen in an earlier poll. The first poll only records a
+ * baseline so opening the app never replays old notifications.
+ */
+export function findNewNotifications(props: {
+  seen: Set<string> | null
+  notifications: HostNotification[]
+}): { fresh: HostNotification[]; seen: Set<string> } {
+  const next = new Set(props.notifications.map((item) => notificationKey(item)))
+  if (!props.seen) return { fresh: [], seen: next }
+  const previous = props.seen
+  const fresh = props.notifications.filter(
+    (item) => !item.archivedAt && !previous.has(notificationKey(item)),
+  )
+  // Keep earlier keys so an entry archived and restored is not announced twice.
+  previous.forEach((key) => next.add(key))
+  return { fresh, seen: next }
+}
+
+export type NotificationWorker = {
+  postMessage: (message: NotificationWorkerRequest) => void
+  onMessage: (listener: (message: NotificationWorkerResponse) => void) => void
+  onExit: (listener: () => void) => void
+}
+
+export type HubProject = { name: string; path: string }
+
+/**
+ * The desktop host's view of every registered project's inbox. It talks to the
+ * notification worker, announces new entries while the window is in the
+ * background, and serves the title bar bell on every screen.
+ */
+export function createNotificationHub(props: {
+  worker: () => NotificationWorker
+  projects: () => HubProject[]
+  /** The open project, which also syncs merge reviews. */
+  currentProject: () => string | undefined
+  shouldAnnounce: () => boolean
+  announce: (notification: HostNotification) => void
+  onChange: () => void
+  /** The inbox size across every project, after each poll or archive. */
+  onUnreadCount?: (count: number) => void
+}) {
+  let worker: NotificationWorker | undefined
+  let nextId = 1
+  const pending = new Map<
+    number,
+    {
+      resolve: (result: ProjectNotifications[]) => void
+      reject: (error: Error) => void
+    }
+  >()
+  let seen: Set<string> | null = null
+  let polling: Promise<HostNotificationList> | undefined
+
+  const request = (
+    message: DistributiveOmit<NotificationWorkerRequest, 'id'>,
+  ): Promise<ProjectNotifications[]> => {
+    if (!worker) {
+      const started = props.worker()
+      worker = started
+      started.onMessage((response) => {
+        const entry = pending.get(response.id)
+        if (!entry) return
+        pending.delete(response.id)
+        if (response.error) entry.reject(new Error(response.error))
+        else entry.resolve(response.result?.projects ?? [])
+      })
+      // A crashed worker fails its open requests; the next request starts a new one.
+      started.onExit(() => {
+        if (worker === started) worker = undefined
+        pending.forEach((entry) => entry.reject(new Error('Notifications stopped.')))
+        pending.clear()
+      })
+    }
+    const id = nextId++
+    const active = worker
+    return new Promise((resolve, reject) => {
+      pending.set(id, { resolve, reject })
+      active.postMessage({ ...message, id } as NotificationWorkerRequest)
+    })
+  }
+
+  const list = async (options: {
+    includeArchived: boolean
+    sync: 'none' | 'background' | 'full'
+  }): Promise<HostNotificationList> => {
+    const current = props.currentProject()
+    const projects = await request({
+      type: 'list',
+      includeArchived: options.includeArchived,
+      projects: props.projects().map((project) => {
+        const sync: ProjectSyncMode =
+          options.sync === 'none'
+            ? 'none'
+            : options.sync === 'full' || project.path === current
+              ? 'full'
+              : 'activity'
+        return { ...project, sync }
+      }),
+    })
+    return mergeProjectNotifications({ projects })
+  }
+
+  const poll = (sync: 'background' | 'full' = 'background') => {
+    polling ??= list({ includeArchived: false, sync })
+      .then((view) => {
+        const result = findNewNotifications({
+          seen,
+          notifications: view.notifications,
+        })
+        const announce = seen !== null && props.shouldAnnounce()
+        seen = result.seen
+        if (announce) result.fresh.forEach((notification) => props.announce(notification))
+        if (result.fresh.length > 0) props.onChange()
+        props.onUnreadCount?.(view.unreadCount)
+        return view
+      })
+      .finally(() => {
+        polling = undefined
+      })
+    return polling
+  }
+
+  return {
+    poll,
+    async list(options: { includeArchived: boolean; refresh: boolean }) {
+      if (options.refresh) await poll('full').catch(() => undefined)
+      return list({ includeArchived: options.includeArchived, sync: 'none' })
+    },
+    async archive(options: {
+      archived: boolean
+      items?: { projectPath: string; id: string }[]
+    }) {
+      const known = new Set(props.projects().map((project) => project.path))
+      const targets = options.items
+        ? [...new Set(options.items.map((item) => item.projectPath))]
+            .filter((path) => known.has(path))
+            .map((path) => ({
+              path,
+              ids: options
+                .items!.filter((item) => item.projectPath === path)
+                .map((item) => item.id),
+            }))
+        : [...known].map((path) => ({ path }))
+      await request({ type: 'archive', archived: options.archived, targets })
+      props.onChange()
+      if (props.onUnreadCount) {
+        const view = await list({ includeArchived: false, sync: 'none' })
+        props.onUnreadCount(view.unreadCount)
+      }
+    },
+  }
+}

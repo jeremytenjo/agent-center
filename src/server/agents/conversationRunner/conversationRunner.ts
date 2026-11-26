@@ -63,6 +63,7 @@ import { describeCodexTurnFailure } from '../runtimeFailures/runtimeFailures'
 import {
   agentModelRuntimeError,
   createAgentModelConnection,
+  connectedModelChoice,
   readAgentModelSettings,
   resolveDshHome,
   type AgentModelConnection,
@@ -210,17 +211,30 @@ export function createConversationRunner(props: {
       id: conversationId,
     })
     const { settings } = await readAgentModelSettings({ root: props.root })
+    // A model from a provider the accounts never connected runs on their default.
+    const choice = connectedModelChoice({
+      settings,
+      modelId: conversation.modelId,
+      effort: conversation.effort,
+    })
     const model = settings.models.find(
-      (candidate) => candidate.id === conversation.modelId && candidate.enabled,
+      (candidate) => candidate.id === choice.modelId && candidate.enabled,
     )
     if (!model) {
       throw new Error(
-        `The model "${conversation.modelId}" is not enabled in Agent Center model settings. Choose an enabled model before sending.`,
+        `The model "${choice.modelId}" is not enabled in Agent Center model settings. Choose an enabled model before sending.`,
       )
     }
     const efforts = model.efforts?.length ? model.efforts : ['low', 'medium', 'high']
-    if (!efforts.includes(conversation.effort)) {
+    if (!efforts.includes(choice.effort)) {
       throw new Error(`This model supports ${efforts.join(', ')} effort.`)
+    }
+    // Record the fallback so the conversation shows the model it runs on.
+    if (choice.modelId !== conversation.modelId || choice.effort !== conversation.effort) {
+      const updated = await enqueueSettle(() =>
+        updateAgentConversation({ root: props.root, id: conversationId, input: choice }),
+      )
+      return { conversation: updated, model }
     }
     return { conversation, model }
   }
@@ -926,6 +940,11 @@ export function createConversationRunner(props: {
       let runtime: AgentModelConfig['runtime'] | null = null
       try {
         const resolved = await resolveConversation(args.conversationId)
+        conversation = {
+          ...conversation,
+          modelId: resolved.conversation.modelId,
+          effort: resolved.conversation.effort,
+        }
         runtime = resolved.model.runtime
         runtimeError = readinessFor(resolved.model)
       } catch (error) {

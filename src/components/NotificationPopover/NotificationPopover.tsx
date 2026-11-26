@@ -33,13 +33,79 @@ export type NotificationItem = {
   createdAt: string
   archivedAt?: string
   reviewId?: string
+  /** Set by the desktop host, whose inbox spans every registered project. */
+  projectName?: string
+  projectPath?: string
 }
 
 type NotificationListResponse = {
-  scope: NotificationScopeView
   notifications: NotificationItem[]
   unreadCount: number
-  archivedCount: number
+  errors?: { projectName: string; message: string }[]
+}
+
+/** Where the bell reads its inbox: one project's API or the desktop host. */
+type NotificationSource = {
+  key: string
+  list: (props: {
+    includeArchived: boolean
+    refresh: boolean
+  }) => Promise<NotificationListResponse>
+  archive: (props: { archived: boolean; items?: NotificationItem[] }) => Promise<void>
+  /** The host polls every project itself; a project view asks its server to sync. */
+  syncInBackground: boolean
+  subscribe?: (onChange: () => void) => () => void
+}
+
+const projectSource = (props: { scope: NotificationScopeView }): NotificationSource => ({
+  key: `project:${notificationsPath({ scope: props.scope, includeArchived: false })}`,
+  syncInBackground: true,
+  list: ({ includeArchived, refresh }) =>
+    refresh
+      ? apiPost<NotificationListResponse>({
+          path: '/api/notifications/sync',
+          body: { scope: props.scope, includeArchived },
+        })
+      : apiGet<NotificationListResponse>({
+          path: notificationsPath({ scope: props.scope, includeArchived }),
+        }),
+  archive: async ({ archived, items }) => {
+    await apiPost<NotificationListResponse>({
+      path: '/api/notifications/archive',
+      body: {
+        action: archived ? 'archive' : 'restore',
+        ...(items ? { ids: items.map((item) => item.id) } : {}),
+        scope: props.scope,
+      },
+    })
+  },
+})
+
+const desktopSource = (): NotificationSource | null => {
+  const bridge = typeof window === 'undefined' ? undefined : window.agentCenterDesktop
+  if (!bridge?.listNotifications || !bridge.archiveNotifications) return null
+  const list = bridge.listNotifications
+  const archive = bridge.archiveNotifications
+  return {
+    key: 'desktop:notifications',
+    syncInBackground: false,
+    list: (props) => list(props),
+    archive: async ({ archived, items }) => {
+      await archive({
+        archived,
+        ...(items
+          ? {
+              items: items.flatMap((item) =>
+                item.projectPath ? [{ projectPath: item.projectPath, id: item.id }] : [],
+              ),
+            }
+          : {}),
+      })
+    },
+    ...(bridge.onNotificationsChanged
+      ? { subscribe: bridge.onNotificationsChanged }
+      : {}),
+  }
 }
 
 const notificationsPath = (props: {
@@ -74,7 +140,12 @@ export function NotificationPopover(props: {
   scope: NotificationScopeView
   onOpen: (notification: NotificationItem) => void
   className?: string
+  /** `titlebar` renders a compact bell and aligns the panel to its end edge. */
+  placement?: 'rail' | 'titlebar'
+  /** `desktop` reads every project's inbox from the desktop host. */
+  source?: 'project' | 'desktop'
 }) {
+  const anchorToTrigger = props.placement === 'titlebar'
   const [open, setOpen] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
@@ -93,10 +164,14 @@ export function NotificationPopover(props: {
           : { kind: 'agent', featureId, agentId },
     [kind, featureId, agentId],
   )
-  const path = notificationsPath({ scope, includeArchived: showArchived })
+  const source = useMemo(
+    () =>
+      (props.source === 'desktop' ? desktopSource() : null) ?? projectSource({ scope }),
+    [props.source, scope],
+  )
   const { data, error, mutate } = useSWR<NotificationListResponse>(
-    path,
-    (requestPath: string) => apiGet<NotificationListResponse>({ path: requestPath }),
+    [source.key, showArchived],
+    () => source.list({ includeArchived: showArchived, refresh: false }),
     {
       refreshInterval: 30_000,
       revalidateOnFocus: true,
@@ -106,20 +181,17 @@ export function NotificationPopover(props: {
 
   const sync = useCallback(async (): Promise<void> => {
     try {
-      await apiPost<NotificationListResponse>({
-        path: '/api/notifications/sync',
-        body: { scope, includeArchived: showArchived },
-      })
+      await source.list({ includeArchived: showArchived, refresh: true })
       setActionError(null)
       await mutate()
     } catch (failure) {
       setActionError(failure instanceof Error ? failure.message : String(failure))
     }
-  }, [mutate, scope, showArchived])
+  }, [mutate, source, showArchived])
 
   useEffect(() => {
-    void sync()
-  }, [sync])
+    if (source.syncInBackground) void sync()
+  }, [source, sync])
 
   useEffect(() => {
     if (!open) return
@@ -127,24 +199,22 @@ export function NotificationPopover(props: {
   }, [open, sync])
 
   useEffect(() => {
+    if (!source.syncInBackground) return
     const timer = window.setInterval(() => {
       void sync()
     }, 30_000)
     return () => window.clearInterval(timer)
-  }, [sync])
+  }, [source, sync])
 
-  const archive = async (next: { ids?: string[]; archived: boolean }): Promise<void> => {
-    setBusy(next.ids?.[0] ?? 'all')
+  useEffect(() => source.subscribe?.(() => void mutate()), [source, mutate])
+
+  const archive = async (next: {
+    items?: NotificationItem[]
+    archived: boolean
+  }): Promise<void> => {
+    setBusy(next.items?.[0]?.id ?? 'all')
     try {
-      await apiPost<NotificationListResponse>({
-        path: '/api/notifications/archive',
-        body: {
-          action: next.archived ? 'archive' : 'restore',
-          ...(next.ids ? { ids: next.ids } : {}),
-          scope,
-          includeArchived: showArchived,
-        },
-      })
+      await source.archive(next)
       setActionError(null)
       await mutate()
     } catch (failure) {
@@ -163,9 +233,9 @@ export function NotificationPopover(props: {
         <PopoverPrimitive.Trigger asChild>
           <Button
             type='button'
-            variant='ghost'
-            size='icon-sm'
-            className='relative'
+            variant={anchorToTrigger ? 'titlebar' : 'ghost'}
+            size={anchorToTrigger ? 'icon-xs' : 'icon-sm'}
+            className={cn('relative', anchorToTrigger && '[app-region:no-drag]')}
             aria-label={
               unread > 0 ? `Open notifications, ${unread} unread` : 'Open notifications'
             }
@@ -183,18 +253,27 @@ export function NotificationPopover(props: {
             ) : null}
           </Button>
         </PopoverPrimitive.Trigger>
-        <PopoverPrimitive.Anchor asChild>
-          <span
-            aria-hidden='true'
-            className='pointer-events-none absolute inset-x-0 top-full h-0'
-          />
-        </PopoverPrimitive.Anchor>
+        {anchorToTrigger ? null : (
+          <PopoverPrimitive.Anchor asChild>
+            <span
+              aria-hidden='true'
+              className='pointer-events-none absolute inset-x-0 top-full h-0'
+            />
+          </PopoverPrimitive.Anchor>
+        )}
         <PopoverPrimitive.Portal>
           <PopoverPrimitive.Content
-            align='center'
+            align={anchorToTrigger ? 'end' : 'center'}
             sideOffset={6}
+            collisionPadding={8}
             aria-label='Notifications'
-            className='z-50 flex w-[min(360px,var(--radix-popover-trigger-width),calc(100vw-2rem))] flex-col rounded-xl border border-border bg-popover p-0 text-popover-foreground shadow-xl ring-1 ring-foreground/10 outline-none'
+            className={cn(
+              'z-50 flex flex-col',
+              anchorToTrigger
+                ? 'w-[min(360px,calc(100vw-2rem))]'
+                : 'w-[min(360px,var(--radix-popover-trigger-width),calc(100vw-2rem))]',
+              'rounded-xl border border-border bg-popover p-0 text-popover-foreground shadow-xl ring-1 ring-foreground/10 outline-none',
+            )}
           >
             <div className='flex flex-wrap items-center justify-between gap-2 border-b border-border px-2 py-1.5'>
               <div
@@ -240,7 +319,7 @@ export function NotificationPopover(props: {
               ) : null}
             </div>
             <ul
-              aria-label={`${scopeLabel({ scope })} notifications`}
+              aria-label={`${props.source === 'desktop' ? 'All projects' : scopeLabel({ scope })} notifications`}
               aria-live='polite'
               className='flex max-h-80 list-none flex-col overflow-y-auto p-0'
             >
@@ -272,6 +351,16 @@ export function NotificationPopover(props: {
                   {error instanceof Error ? error.message : String(error)}
                 </p>
               ) : null}
+              {data?.errors?.map((failure) => (
+                <p
+                  key={failure.projectName}
+                  role='alert'
+                  className='mx-2 mt-2 truncate text-[11px] text-destructive'
+                  title={failure.message}
+                >
+                  {failure.projectName}: notifications unavailable
+                </p>
+              ))}
               {data && notifications.length === 0 ? (
                 <p className='p-4 text-center text-xs text-muted-foreground'>
                   {showArchived
@@ -281,7 +370,7 @@ export function NotificationPopover(props: {
               ) : null}
               {notifications.map((notification) => (
                 <li
-                  key={notification.id}
+                  key={`${notification.projectPath ?? ''}:${notification.id}`}
                   className='group flex items-stretch gap-1 border-b border-border/60 px-1 last:border-b-0'
                 >
                   <button
@@ -313,14 +402,24 @@ export function NotificationPopover(props: {
                         {formatNotificationBody({ body: notification.body }).body}
                       </span>
                     ) : null}
-                    <span className='flex items-center gap-1.5 text-[10px] text-muted-foreground'>
-                      <span>
+                    <span className='flex min-w-0 items-center gap-1.5 text-[10px] text-muted-foreground'>
+                      {notification.projectName ? (
+                        <>
+                          <span className='truncate text-muted-foreground/80'>
+                            {notification.projectName}
+                          </span>
+                          <span aria-hidden='true'>·</span>
+                        </>
+                      ) : null}
+                      <span className='shrink-0'>
                         {notification.kind === 'merge-review'
                           ? 'Merge review'
                           : 'Agent activity'}
                       </span>
                       <span aria-hidden='true'>·</span>
-                      <span>{formatRelative({ iso: notification.createdAt })}</span>
+                      <span className='shrink-0'>
+                        {formatRelative({ iso: notification.createdAt })}
+                      </span>
                     </span>
                   </button>
                   <button
@@ -339,7 +438,7 @@ export function NotificationPopover(props: {
                     disabled={busy !== null}
                     onClick={() =>
                       void archive({
-                        ids: [notification.id],
+                        items: [notification],
                         archived: !notification.archivedAt,
                       })
                     }

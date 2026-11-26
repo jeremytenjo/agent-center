@@ -176,11 +176,17 @@ test('the snapshot desktop build keeps electron and esbuild external', async () 
       "import 'electron'\nexport const build = () => import('esbuild')\n",
     )
     await writeFile(join(base, 'desktop', 'preload.ts'), "import 'electron'\n")
+    await mkdir(join(base, 'desktop', 'notifications'), { recursive: true })
+    await writeFile(
+      join(base, 'desktop', 'notifications', 'notificationWorker.ts'),
+      'export {}\n',
+    )
     await buildDesktop({ path: base })
     const main = await readFile(join(base, 'desktop', '.build', 'main.cjs'), 'utf8')
     assert.match(main, /(import|require)\("esbuild"\)/)
     assert.doesNotMatch(main, /require\.resolve\("esbuild"\)/)
     assert.ok(existsSync(join(base, 'desktop', '.build', 'preload.cjs')))
+    assert.ok(existsSync(join(base, 'desktop', '.build', 'notificationWorker.cjs')))
   } finally {
     await rm(base, { recursive: true, force: true })
   }

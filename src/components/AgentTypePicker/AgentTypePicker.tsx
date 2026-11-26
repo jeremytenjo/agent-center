@@ -55,11 +55,20 @@ const isStartable = (props: { type: AgentType }): boolean =>
  */
 export function AgentTypePicker(props: AgentTypePickerProps) {
   const { modelLabel } = useConnectedModelLabel()
-  const typesResource = useSWR<{ types: AgentType[] }>(
+  type TypesResponse = {
+    types: AgentType[]
+    startDefaults?: Record<string, { modelId: string; effort: string }>
+  }
+  const typesResource = useSWR<TypesResponse>(
     props.open ? '/api/agent-types' : null,
-    (path: string) => apiGet<{ types: AgentType[] }>({ path }),
+    (path: string) => apiGet<TypesResponse>({ path }),
     { revalidateOnFocus: true, shouldRetryOnError: false },
   )
+  const startModelFor = (type: AgentType): { modelId: string; effort: string } =>
+    typesResource.data?.startDefaults?.[type.id] ?? {
+      modelId: type.defaultModelId,
+      effort: type.defaultEffort,
+    }
   const [startingId, setStartingId] = useState<string | null>(null)
   const [startError, setStartError] = useState<string | null>(null)
   const types = (typesResource.data?.types ?? []).filter((type) => isStartable({ type }))
@@ -212,9 +221,9 @@ export function AgentTypePicker(props: AgentTypePickerProps) {
                           id={`${id}-meta`}
                           className='text-[11px] text-muted-foreground'
                         >
-                          {modelLabel(entry.type.defaultModelId) === noAiProviderLabel
+                          {modelLabel(startModelFor(entry.type).modelId) === noAiProviderLabel
                             ? noAiProviderLabel
-                            : `${entry.type.defaultModelId} · ${effortLabel(entry.type.defaultEffort)} effort`}
+                            : `${startModelFor(entry.type).modelId} · ${effortLabel(startModelFor(entry.type).effort)} effort`}
                         </span>
                       </div>
                       <span id={`${id}-action`} className='sr-only'>

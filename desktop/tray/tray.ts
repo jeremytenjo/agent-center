@@ -71,4 +71,10 @@ function buildTrayMenu(props: TrayProps): TrayItem[] {
     { label: 'Quit Agent Center', click: props.quit },
   ]
 }
-export { buildTrayMenu }
+/** Menu bar text beside the icon: the unread notification count, or nothing. */
+function trayCountTitle(props: { count: number }): string {
+  if (props.count <= 0) return ''
+  return props.count > 99 ? '99+' : String(props.count)
+}
+
+export { buildTrayMenu, trayCountTitle }

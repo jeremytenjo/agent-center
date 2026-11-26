@@ -32,6 +32,7 @@ import {
 } from '../../components/ui/alert-dialog'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
+import { SystemSignInDialog } from '../../components/SystemSignInDialog/SystemSignInDialog'
 import type { PreviewState } from '../../components/PreviewWorkspace/NativePreview'
 import {
   getBrowserHistorySnapshot,
@@ -94,6 +95,7 @@ export function WebsiteToolbar(props: {
   const [emulationWidth, setEmulationWidth] = useState(400)
   const [emulationHeight, setEmulationHeight] = useState(900)
   const [clearOpen, setClearOpen] = useState(false)
+  const [signInOpen, setSignInOpen] = useState(false)
   const [pageTitle, setPageTitle] = useState('')
   const [pageFavicon, setPageFavicon] = useState('')
   const [suggestionsOpen, setSuggestionsOpen] = useState(false)
@@ -123,6 +125,7 @@ export function WebsiteToolbar(props: {
   const mainFavorite = state.url === props.mainFavoriteUrl
   const favorite = mainFavorite || favorites.some((entry) => entry.url === state.url)
   const canFavorite = /^https?:\/\//i.test(state.url)
+  const embeddedSignInBlocked = /^https:\/\/accounts\.google\.com\//i.test(state.url)
 
   const updateFavorite = (value: boolean): void => {
     if (!canFavorite || mainFavorite) return
@@ -382,6 +385,7 @@ export function WebsiteToolbar(props: {
       else if (action.action === 'find') setFindOpen(true)
       else if (action.action === 'device-emulation') toggleEmulation()
       else if (action.action === 'clear-storage') setClearOpen(true)
+      else if (action.action === 'system-sign-in') setSignInOpen(true)
       else if (action.action === 'add-favorite') updateFavorite(true)
     })
   }, [bridge, props.previewId, toggleEmulation])
@@ -822,12 +826,33 @@ export function WebsiteToolbar(props: {
           </Button>
         </div>
       ) : null}
+      {embeddedSignInBlocked && bridge?.listSignInBrowsers ? (
+        <div className='flex items-center gap-2 px-2 pb-1 text-xs text-muted-foreground'>
+          <span className='min-w-0 flex-1 truncate'>
+            Google blocks sign-in inside embedded browsers.
+          </span>
+          <Button
+            type='button'
+            variant='outline'
+            size='xs'
+            className='shrink-0'
+            onClick={() => setSignInOpen(true)}
+          >
+            Sign in with system browser
+          </Button>
+        </div>
+      ) : null}
       {error ? (
         <p role='alert' className='px-2 pb-1 text-xs text-destructive'>
           {error}
         </p>
       ) : null}
 
+      <SystemSignInDialog
+        previewId={props.previewId}
+        open={signInOpen}
+        onOpenChange={setSignInOpen}
+      />
       <AlertDialog open={clearOpen} onOpenChange={setClearOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

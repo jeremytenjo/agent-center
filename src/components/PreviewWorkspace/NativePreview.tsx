@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { NotificationItem } from '../NotificationPopover/NotificationPopover'
 import type { BrowserHistoryEntry } from '../../lib/browserHistory'
 
 type HostSnapshotView = { commit: string; path: string; createdAt: string }
@@ -32,7 +33,10 @@ declare global {
           | 'workspace'
           | 'sections'
           | 'terminal'
-          | { scope: 'workspace' | 'sections' | 'terminal'; workspaceId: string },
+          | {
+              scope: 'workspace' | 'sections' | 'terminal'
+              workspaceId: string
+            },
       ) => Promise<unknown>
       saveLayout: (
         layout: unknown,
@@ -41,7 +45,10 @@ declare global {
           | 'workspace'
           | 'sections'
           | 'terminal'
-          | { scope: 'workspace' | 'sections' | 'terminal'; workspaceId: string },
+          | {
+              scope: 'workspace' | 'sections' | 'terminal'
+              workspaceId: string
+            },
       ) => Promise<void>
       listProjects: () => Promise<{
         projects: {
@@ -55,6 +62,27 @@ declare global {
         }[]
       }>
       projectHomeReady: () => void
+      /** Every registered project's inbox, newest first, tagged with project names. */
+      listNotifications?: (props: {
+        includeArchived: boolean
+        refresh: boolean
+      }) => Promise<{
+        notifications: NotificationItem[]
+        unreadCount: number
+        errors: { projectName: string; message: string }[]
+      }>
+      archiveNotifications?: (props: {
+        archived: boolean
+        items?: { projectPath: string; id: string }[]
+      }) => Promise<void>
+      /** Shows the notification's agent, switching projects when needed. */
+      openNotification?: (notification: NotificationItem) => Promise<void>
+      /** A notification opened while its project was loading, once it has loaded. */
+      takePendingNotification?: () => Promise<NotificationItem | null>
+      onNotificationsChanged?: (callback: () => void) => () => void
+      onNotificationOpen?: (
+        callback: (notification: NotificationItem) => void,
+      ) => () => void
       setProjectLogoPattern: (pattern: string) => Promise<{ pattern: string }>
       setProjectLogoPath: (path: string) => Promise<{ logoPath: string }>
       setProjectPinned: (path: string, pinned: boolean) => Promise<{ pinned: boolean }>
@@ -88,6 +116,12 @@ declare global {
       onPreviewFindRequest: (callback: (request: { id: string }) => void) => () => void
       onPreviewFocusAddress: (callback: (request: { id: string }) => void) => () => void
       onPreviewNewTabRequest: (callback: (request: { id: string }) => void) => () => void
+      /** A page in `openerId` opened a popup (OAuth); add it as tab `panelId`. */
+      onPreviewPopupTab?: (
+        callback: (request: { openerId: string; panelId: string; url: string }) => void,
+      ) => () => void
+      /** The page closed itself (`window.close()`); close its tab. */
+      onPreviewClosed?: (callback: (request: { id: string }) => void) => () => void
       onPreviewCloseTabRequest: (
         callback: (request: { id: string }) => void,
       ) => () => void
@@ -109,6 +143,14 @@ declare global {
       disablePreviewEmulation: (id: string) => void
       openPreviewExternal: (id: string) => void
       clearPreviewStorage: (id: string) => Promise<void>
+      /** Supported system browsers whose cookies can be imported (macOS only). */
+      listSignInBrowsers?: () => Promise<{ browsers: { id: string; name: string }[] }>
+      openPreviewInBrowser?: (id: string, browserId: string) => Promise<null>
+      /** Copies the site's cookies from the browser into the preview and reloads it. */
+      importPreviewBrowserCookies?: (
+        id: string,
+        browserId: string,
+      ) => Promise<{ imported: number; domain: string }>
       setPreviewBounds: (props: {
         id: string
         bounds: { x: number; y: number; width: number; height: number }
@@ -195,7 +237,12 @@ export function NativePreview(props: {
       if (hasOverlappingPopup && posterRef.current) {
         bridge.setPreviewBounds({
           id: props.id,
-          bounds: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+          bounds: {
+            x: rect.x,
+            y: rect.y,
+            width: rect.width,
+            height: rect.height,
+          },
           visible: false,
         })
         return
@@ -211,7 +258,12 @@ export function NativePreview(props: {
         }
         bridge.setPreviewBounds({
           id: props.id,
-          bounds: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+          bounds: {
+            x: rect.x,
+            y: rect.y,
+            width: rect.width,
+            height: rect.height,
+          },
           visible: previewVisible,
         })
         return
@@ -220,7 +272,12 @@ export function NativePreview(props: {
       if (!bridge.capturePreview) {
         bridge.setPreviewBounds({
           id: props.id,
-          bounds: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+          bounds: {
+            x: rect.x,
+            y: rect.y,
+            width: rect.width,
+            height: rect.height,
+          },
           visible: false,
         })
         return
@@ -249,7 +306,12 @@ export function NativePreview(props: {
           if (overlayOpen.current) {
             bridge.setPreviewBounds({
               id: props.id,
-              bounds: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+              bounds: {
+                x: rect.x,
+                y: rect.y,
+                width: rect.width,
+                height: rect.height,
+              },
               visible: false,
             })
             schedule()

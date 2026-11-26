@@ -15,6 +15,23 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   saveLayout: (layout: unknown, scope?: unknown) =>
     ipcRenderer.invoke('layout:save', layout, scope),
   listProjects: () => ipcRenderer.invoke('project:list'),
+  listNotifications: (props: unknown) => ipcRenderer.invoke('notifications:list', props),
+  archiveNotifications: (props: unknown) =>
+    ipcRenderer.invoke('notifications:archive', props),
+  openNotification: (notification: unknown) =>
+    ipcRenderer.invoke('notifications:open', notification),
+  takePendingNotification: () => ipcRenderer.invoke('notifications:take-pending'),
+  onNotificationsChanged: (callback: () => void) => {
+    const listener = () => callback()
+    ipcRenderer.on('notifications:changed', listener)
+    return () => ipcRenderer.removeListener('notifications:changed', listener)
+  },
+  onNotificationOpen: (callback: (notification: unknown) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, notification: unknown) =>
+      callback(notification)
+    ipcRenderer.on('notifications:open', listener)
+    return () => ipcRenderer.removeListener('notifications:open', listener)
+  },
   projectHomeReady: () => ipcRenderer.send('project:home-ready'),
   setProjectPinned: (path: string, pinned: boolean) =>
     ipcRenderer.invoke('project:set-pinned', path, pinned),
@@ -70,6 +87,18 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
       callback(request)
     ipcRenderer.on('preview:focus-address', listener)
     return () => ipcRenderer.removeListener('preview:focus-address', listener)
+  },
+  onPreviewPopupTab: (callback: (request: unknown) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, request: unknown) =>
+      callback(request)
+    ipcRenderer.on('preview:popup-tab', listener)
+    return () => ipcRenderer.removeListener('preview:popup-tab', listener)
+  },
+  onPreviewClosed: (callback: (request: unknown) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, request: unknown) =>
+      callback(request)
+    ipcRenderer.on('preview:closed', listener)
+    return () => ipcRenderer.removeListener('preview:closed', listener)
   },
   onPreviewNewTabRequest: (callback: (request: unknown) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, request: unknown) =>
@@ -130,6 +159,11 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   openPreviewExternal: (id: string) => ipcRenderer.send('preview:open-external', { id }),
   clearPreviewStorage: (id: string) =>
     ipcRenderer.invoke('preview:clear-storage', { id }),
+  listSignInBrowsers: () => ipcRenderer.invoke('preview:sign-in-browsers'),
+  openPreviewInBrowser: (id: string, browserId: string) =>
+    ipcRenderer.invoke('preview:open-in-browser', { id, browserId }),
+  importPreviewBrowserCookies: (id: string, browserId: string) =>
+    ipcRenderer.invoke('preview:import-browser-cookies', { id, browserId }),
   setPreviewBounds: (props: unknown) => ipcRenderer.send('preview:bounds', props),
   removePreview: (id: string) => ipcRenderer.send('preview:remove', id),
   reloadPreview: (id: string) => ipcRenderer.send('preview:reload', id),

@@ -139,6 +139,7 @@ import {
   changeProviderSource,
   readAgentModelSettings,
   resolveAgentModelConfig,
+  listAgentTypeStartDefaults,
   resolveAgentTypeModelDefault,
   setAgentModelDefaultEffort,
   setAgentTypeDefault,
@@ -1985,11 +1986,12 @@ export function agentCenterApiPlugin(props: {
           const includeArchived = ['1', 'true'].includes(
             url.searchParams.get('includeArchived') ?? '',
           )
-          sendJson({
-            response,
-            status: 200,
-            body: await listAgentTypes({ root: props.root, includeArchived }),
+          const listed = await listAgentTypes({ root: props.root, includeArchived })
+          const { startDefaults } = await listAgentTypeStartDefaults({
+            root: props.root,
+            types: listed.types,
           })
+          sendJson({ response, status: 200, body: { ...listed, startDefaults } })
           return
         }
         if (url.pathname === '/api/agent-types' && request.method === 'POST') {
@@ -2435,6 +2437,7 @@ export function agentCenterApiPlugin(props: {
           const typeDefault = await resolveAgentTypeModelDefault({
             root: props.root,
             typeId: type.id,
+            builtIn: Boolean(type.builtIn),
             typeModelId: type.defaultModelId,
             typeEffort: type.defaultEffort,
           })

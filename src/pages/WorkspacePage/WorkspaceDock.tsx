@@ -908,6 +908,40 @@ export function WorkspaceDock(props: {
     }
   }, [])
 
+  // OAuth popups open as tabs next to the page that opened them, and close
+  // with their page, like VS Code's integrated browser.
+  useEffect(() => {
+    const bridge = window.agentCenterDesktop
+    const prefix = `workspace-${props.workspaceId ?? 'main'}-`
+    const unsubscribePopup = bridge?.onPreviewPopupTab?.((request) => {
+      if (!request.openerId.startsWith(prefix)) return
+      const opener = dock.current?.getPanel(request.openerId.slice(prefix.length))
+      let title = 'New tab'
+      try {
+        title = new URL(request.url).hostname || title
+      } catch {
+        /* Keep the default title. */
+      }
+      addWebsiteTab({
+        id: request.panelId,
+        url: request.url,
+        title,
+        groupId: opener?.api.group.id,
+      })
+    })
+    const unsubscribeClosed = bridge?.onPreviewClosed?.((request) => {
+      if (!request.id.startsWith(prefix)) return
+      const panel = dock.current?.getPanel(request.id.slice(prefix.length))
+      if (!panel || panel.view.contentComponent !== 'website') return
+      panel.api.close()
+      save()
+    })
+    return () => {
+      unsubscribePopup?.()
+      unsubscribeClosed?.()
+    }
+  }, [])
+
   useEffect(() => {
     return window.agentCenterDesktop?.onPreviewState((state) => {
       const prefix = `workspace-${props.workspaceId ?? 'main'}-`
@@ -1018,13 +1052,14 @@ export function WorkspaceDock(props: {
   }, [])
 
   const addWebsiteTab = (props: {
+    id?: string
     groupId?: string
     url?: string
     title?: string
   }): void => {
     if (!dock.current || !layoutReady.current) return
     const panel = dock.current.addPanel({
-      id: crypto.randomUUID(),
+      id: props.id ?? crypto.randomUUID(),
       component: 'website',
       tabComponent: 'websiteTab',
       title: props.title ?? 'New tab',

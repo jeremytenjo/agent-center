@@ -14,15 +14,12 @@ test('mirrors the main workspace while the project loads', () => {
   assert.match(html, /class="sidebar"/)
   assert.match(html, /class="search-skeleton"/)
   assert.equal(html.match(/class="conversation"/g)?.length, 3)
-  // Workspace panels, with Browser in front.
-  const tabs = [
-    ...html.matchAll(/<span class="panel-tab( active)?">.*?<\/svg>([^<]+)<\/span>/g),
-  ]
-  assert.deepEqual(
-    tabs.map((tab) => tab[2]),
-    ['Browser', 'Terminal', 'Files', 'Source Code', 'NPM Scripts', 'Project Settings'],
-  )
+  // Workspace panel tabs are skeletons, with the first (Browser) in front.
+  const tabs = [...html.matchAll(/<span class="panel-tab( active)?"><span class="tab-icon">/g)]
+  assert.equal(tabs.length, 6)
   assert.equal(tabs[0]?.[1], ' active')
+  assert.equal(tabs.filter((tab) => tab[1]).length, 1)
+  assert.doesNotMatch(html, /Project Settings|NPM Scripts|Source Code/)
   assert.match(html, /class="address"/)
   assert.match(html, /aria-busy="true"/)
   // The old project home is gone.

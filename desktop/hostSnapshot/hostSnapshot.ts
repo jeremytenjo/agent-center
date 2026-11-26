@@ -157,7 +157,11 @@ export async function buildDesktop(props: { path: string }): Promise<void> {
   const { build } = await import('esbuild')
   await build({
     absWorkingDir: props.path,
-    entryPoints: ['desktop/main.ts', 'desktop/preload.ts'],
+    entryPoints: {
+      main: 'desktop/main.ts',
+      preload: 'desktop/preload.ts',
+      notificationWorker: 'desktop/notifications/notificationWorker.ts',
+    },
     outdir: 'desktop/.build',
     outExtension: { '.js': '.cjs' },
     bundle: true,

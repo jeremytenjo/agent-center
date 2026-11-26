@@ -269,6 +269,7 @@ export async function createAgentConversation(props: {
   const resolved = await resolveAgentTypeModelDefault({
     root: props.root,
     typeId: type.id,
+    builtIn: Boolean(type.builtIn),
     typeModelId: type.defaultModelId,
     typeEffort: type.defaultEffort,
   })

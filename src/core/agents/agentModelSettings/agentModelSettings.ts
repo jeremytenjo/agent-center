@@ -1173,18 +1173,91 @@ export async function setPlanningEffort(props: {
 }
 
 /** The effective default for a type: the settings override, then the type's own. */
+/**
+ * The model and effort a conversation runs with. A model whose provider the
+ * project's accounts never connected falls back to their default model and
+ * effort, so a project without its own providers uses the Agent Center ones.
+ * With no connected provider at all the choice is kept and readiness reports it.
+ */
+export function connectedModelChoice(props: {
+  settings: AgentModelSettings
+  modelId: string
+  effort: string
+}): { modelId: string; effort: string } {
+  const view = settingsView({ settings: props.settings })
+  const connected = view.models.filter((model) => model.enabled)
+  if (connected.length === 0) return { modelId: props.modelId, effort: props.effort }
+  const model =
+    connected.find((candidate) => candidate.id === props.modelId) ??
+    connected.find((candidate) => candidate.id === view.defaultModelId) ??
+    connected[0]
+  const efforts = model.efforts?.length ? model.efforts : ['low', 'medium', 'high']
+  const requested = model.id === props.modelId ? props.effort : view.defaultEffort
+  const effort = efforts.includes(requested)
+    ? requested
+    : model.defaultEffort && efforts.includes(model.defaultEffort)
+      ? model.defaultEffort
+      : efforts[0]
+  return { modelId: model.id, effort }
+}
+
+/**
+ * The model and effort a new conversation of one type starts with: the type's
+ * settings default, then the project default for a built-in type, then the
+ * type's own default. Built-in types ship a fixed model that need not be the
+ * one the project chose.
+ */
 export async function resolveAgentTypeModelDefault(props: {
   root: string
   typeId: string
+  builtIn: boolean
   typeModelId: string
   typeEffort: string
 }): Promise<{ modelId: string; effort: string }> {
   const { settings } = await readAgentModelSettings({ root: props.root })
-  const override = settingsView({ settings }).typeDefaults[props.typeId]
+  return typeModelDefault({ ...props, settings })
+}
+
+/** The model and effort each type's new conversations start with. */
+export async function listAgentTypeStartDefaults(props: {
+  root: string
+  types: { id: string; builtIn: boolean; defaultModelId: string; defaultEffort: string }[]
+}): Promise<{ startDefaults: Record<string, { modelId: string; effort: string }> }> {
+  const { settings } = await readAgentModelSettings({ root: props.root })
   return {
-    modelId: override?.modelId ?? props.typeModelId,
-    effort: override?.effort ?? props.typeEffort,
+    startDefaults: Object.fromEntries(
+      props.types.map((type) => [
+        type.id,
+        typeModelDefault({
+          settings,
+          typeId: type.id,
+          builtIn: type.builtIn,
+          typeModelId: type.defaultModelId,
+          typeEffort: type.defaultEffort,
+        }),
+      ]),
+    ),
   }
+}
+
+function typeModelDefault(props: {
+  settings: AgentModelSettings
+  typeId: string
+  builtIn: boolean
+  typeModelId: string
+  typeEffort: string
+}): { modelId: string; effort: string } {
+  const settings = props.settings
+  const view = settingsView({ settings })
+  const override = view.typeDefaults[props.typeId]
+  const base = props.builtIn
+    ? { modelId: view.defaultModelId, effort: view.defaultEffort }
+    : { modelId: props.typeModelId, effort: props.typeEffort }
+  return connectedModelChoice({
+    settings,
+    modelId: override?.modelId ?? base.modelId,
+    effort: override?.effort ?? base.effort,
+  })
 }
 
 /**

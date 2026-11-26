@@ -324,8 +324,8 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
       await inspection.mutate()
       return true
     } catch (error) {
+      // The failed bubble shows the reason with Retry; a second alert repeats it.
       optimistic.markFailed(optimisticId, messageOf(error))
-      setActionError(messageOf(error))
       queuePaused.current = true
       clearPending()
       return false

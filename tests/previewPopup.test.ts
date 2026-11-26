@@ -3,17 +3,17 @@ import test from 'node:test'
 
 import { readPreviewPopupAction } from '../desktop/previewPopup/previewPopup'
 
-test('keeps script-opened sign-in popups in the app', () => {
+test('opens script-opened sign-in popups as in-app tabs', () => {
   assert.deepEqual(
     readPreviewPopupAction({
       url: 'https://accounts.google.com/o/oauth2/v2/auth',
       disposition: 'new-window',
     }),
-    { action: 'window' },
+    { action: 'tab' },
   )
   assert.deepEqual(
     readPreviewPopupAction({ url: 'about:blank', disposition: 'new-window' }),
-    { action: 'window' },
+    { action: 'tab' },
   )
 })
 
