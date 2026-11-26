@@ -32,7 +32,24 @@ const DEFINE_FUNCTIONS = new Set([
   'defineAgentCenterConfig',
 ])
 
-const RESOLVE_EXTENSIONS = ['', '.ts', '.tsx', '/index.ts', '/index.tsx']
+const RESOLVE_EXTENSIONS = [
+  '',
+  '.ts',
+  '.tsx',
+  '.js',
+  '.mjs',
+  '.cjs',
+  '/index.ts',
+  '/index.tsx',
+  '/index.js',
+]
+
+const scriptKindForPath = (path: string): ts.ScriptKind => {
+  if (path.endsWith('.tsx')) return ts.ScriptKind.TSX
+  if (path.endsWith('.js') || path.endsWith('.mjs') || path.endsWith('.cjs'))
+    return ts.ScriptKind.JS
+  return ts.ScriptKind.TS
+}
 
 type ModuleState = {
   imports: Map<string, ImportBinding>
@@ -113,7 +130,7 @@ export class StaticModuleLoader {
       source,
       ts.ScriptTarget.Latest,
       true,
-      props.path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+      scriptKindForPath(props.path),
     )
     this.sourceFiles.set(props.path, sourceFile)
 
@@ -537,6 +554,63 @@ export class StaticModuleLoader {
       return this.evaluateIdentifier({ ...props, name: node.text })
     }
 
+    if (ts.isPropertyAccessExpression(node)) {
+      const object = await this.evaluate({ ...props, node: node.expression })
+      if (!object || typeof object !== 'object' || Array.isArray(object)) {
+        this.addDiagnostic({
+          code: 'AC100',
+          message: `Property access in ${this.label}s must target a plain object.`,
+          file: props.file,
+          line: this.lineOf({ sourceFile: props.sourceFile, node }),
+        })
+        return undefined
+      }
+      const name = node.name.text
+      if (!Object.prototype.hasOwnProperty.call(object, name)) {
+        this.addDiagnostic({
+          code: 'AC103',
+          message: `Property "${name}" does not exist on the referenced ${this.label} value.`,
+          file: props.file,
+          line: this.lineOf({ sourceFile: props.sourceFile, node: node.name }),
+        })
+        return undefined
+      }
+      return (object as Record<string, unknown>)[name]
+    }
+
+    if (ts.isElementAccessExpression(node)) {
+      const object = await this.evaluate({ ...props, node: node.expression })
+      if (!object || typeof object !== 'object') {
+        this.addDiagnostic({
+          code: 'AC100',
+          message: `Indexed access in ${this.label}s must target an array or object.`,
+          file: props.file,
+          line: this.lineOf({ sourceFile: props.sourceFile, node }),
+        })
+        return undefined
+      }
+      const key = await this.evaluate({ ...props, node: node.argumentExpression })
+      if (typeof key !== 'string' && typeof key !== 'number') {
+        this.addDiagnostic({
+          code: 'AC100',
+          message: `Only string and number indexes are supported in ${this.label}s.`,
+          file: props.file,
+          line: this.lineOf({ sourceFile: props.sourceFile, node: node.argumentExpression }),
+        })
+        return undefined
+      }
+      const value = (object as Record<string, unknown>)[String(key)]
+      if (value === undefined) {
+        this.addDiagnostic({
+          code: 'AC103',
+          message: `Index ${JSON.stringify(key)} does not exist on the referenced ${this.label} value.`,
+          file: props.file,
+          line: this.lineOf({ sourceFile: props.sourceFile, node: node.argumentExpression }),
+        })
+      }
+      return value
+    }
+
     if (ts.isPrefixUnaryExpression(node)) {
       const operand = await this.evaluate({ ...props, node: node.operand })
       if (node.operator === ts.SyntaxKind.MinusToken && typeof operand === 'number')
@@ -560,6 +634,15 @@ export class StaticModuleLoader {
         if (typeof left === 'number' && typeof right === 'number') return left + right
         if (typeof left === 'string' || typeof right === 'string')
           return String(left) + String(right)
+      }
+      if (
+        this.label === 'project config' &&
+        (node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+          node.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken)
+      ) {
+        const equals = node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken
+        if (equals) return left === right
+        return left !== right
       }
       this.addDiagnostic({
         code: 'AC100',
@@ -612,6 +695,7 @@ export class StaticModuleLoader {
     sourceFile: ts.SourceFile
   }): Promise<unknown> {
     if (props.name === 'undefined') return undefined
+    if (this.label === 'project config' && props.name === 'process') return { env: {} }
 
     const local = props.state.locals.get(props.name)
     if (local) {

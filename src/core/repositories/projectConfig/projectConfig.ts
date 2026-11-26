@@ -1,5 +1,5 @@
 import { realpathSync } from 'node:fs'
-import { readdir, realpath, stat, writeFile } from 'node:fs/promises'
+import { readFile, readdir, realpath, stat, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 import {
@@ -7,9 +7,11 @@ import {
   projectConfigViewSchema,
   type ProjectConfig,
   type ProjectConfigDiagnostic,
+  type ProjectConfigPatch,
   type ProjectConfigView,
 } from '../../../schemas/projectConfig.schema'
 import { StaticModuleLoader } from '../../loading/staticModuleLoader/staticModuleLoader'
+import { assertProjectLogoReadable } from './projectLogoPath'
 
 const CONFIG_FILE_NAME = 'agent-center.config.ts'
 const CACHE_FOR_MS = 1000
@@ -216,7 +218,12 @@ async function readConfigFile(props: { root: string; file: ProjectConfigFile }):
     )
     return { config: {}, diagnostics }
   }
-  return { config: parsed.data, diagnostics }
+  return {
+    config: parsed.data,
+    diagnostics: diagnostics.filter(
+      (diagnostic) => diagnostic.file === props.file.relativePath,
+    ),
+  }
 }
 
 /**
@@ -282,12 +289,150 @@ export async function readProjectConfig(props: {
   }
 }
 
-export type ProjectConfigPatch = {
-  preview?: { npmScript?: string | null }
-  features?: { path?: string | null }
-}
+export type { ProjectConfigPatch }
 
 const quote = (value: string): string => JSON.stringify(value)
+
+function isPortOnlyPatch(patch: ProjectConfigPatch): boolean {
+  if (
+    patch.features !== undefined ||
+    patch.workspaces !== undefined ||
+    patch.project !== undefined
+  )
+    return false
+  if (!patch.preview) return false
+  const keys = Object.keys(patch.preview)
+  return keys.length === 1 && keys[0] === 'port'
+}
+
+function applyProjectConfigPatch(props: {
+  base: ProjectConfig
+  patch: ProjectConfigPatch
+}): ProjectConfig {
+  const next: ProjectConfig = { ...props.base }
+
+  if (props.patch.preview) {
+    const preview = { ...(props.base.preview ?? {}) }
+    const patch = props.patch.preview
+
+    if ('npmScript' in patch) {
+      const value = patch.npmScript?.trim()
+      if (value) {
+        preview.npmScript = value
+        delete preview.script
+        delete preview.command
+        delete preview.args
+      } else {
+        delete preview.npmScript
+      }
+    }
+    if ('command' in patch) {
+      const value = patch.command?.trim()
+      if (value) {
+        preview.command = value
+        delete preview.npmScript
+        delete preview.script
+      } else {
+        delete preview.command
+      }
+    }
+    if ('args' in patch) {
+      if (patch.args === null || patch.args === undefined || patch.args.length === 0)
+        delete preview.args
+      else preview.args = patch.args
+    }
+    if ('port' in patch) {
+      if (patch.port === null || patch.port === undefined) delete preview.port
+      else preview.port = patch.port
+    }
+    if ('envFile' in patch) {
+      const value = patch.envFile?.trim()
+      if (value) preview.envFile = value
+      else delete preview.envFile
+    }
+    if ('env' in patch) {
+      if (patch.env === null) delete preview.env
+      else if (patch.env) {
+        const merged = { ...(props.base.preview?.env ?? {}) }
+        for (const [key, value] of Object.entries(patch.env)) {
+          const nextValue = value.trim()
+          if (nextValue) merged[key] = nextValue
+          else delete merged[key]
+        }
+        if (Object.keys(merged).length > 0) preview.env = merged
+        else delete preview.env
+      }
+    }
+
+    if (Object.keys(preview).length > 0) next.preview = preview
+    else delete next.preview
+  }
+
+  if (props.patch.features) {
+    const features = { ...props.base.features }
+    if ('path' in props.patch.features) {
+      const value = props.patch.features.path?.trim()
+      if (value) features.path = value
+      else delete features.path
+    }
+    if (Object.keys(features).length > 0) next.features = features
+    else delete next.features
+  }
+
+  if (props.patch.workspaces) {
+    const workspaces = { ...(props.base.workspaces ?? {}) }
+    if ('agentWorktrees' in props.patch.workspaces) {
+      const value = props.patch.workspaces.agentWorktrees
+      if (value === null || value === undefined) delete workspaces.agentWorktrees
+      else workspaces.agentWorktrees = value
+    }
+    if (Object.keys(workspaces).length > 0) next.workspaces = workspaces
+    else delete next.workspaces
+  }
+
+  if (props.patch.project) {
+    const project = { ...(props.base.project ?? {}) }
+    if ('logoPath' in props.patch.project) {
+      const value = props.patch.project.logoPath?.trim()
+      if (value) project.logoPath = value
+      else delete project.logoPath
+    }
+    if (Object.keys(project).length > 0) next.project = project
+    else delete next.project
+  }
+
+  const parsed = projectConfigSchema.safeParse(next)
+  if (!parsed.success) {
+    throw new Error(parsed.error.issues[0]?.message ?? 'Invalid project configuration.')
+  }
+  return parsed.data
+}
+
+/** Adds or updates `preview.port` in the on-disk config without reformatting the file. */
+export function patchPreviewPortInSource(props: {
+  source: string
+  port: number | null
+}): string | null {
+  if (!/\bpreview:\s*\{/.test(props.source)) return null
+  if (props.port === null)
+    return props.source.replace(/^\s*port:\s*\d+,?\s*\r?\n/m, '')
+  const existing = props.source.match(/^(\s*)port:\s*\d+,?\s*$/m)
+  if (existing) {
+    return props.source.replace(
+      /^(\s*)port:\s*\d+,?\s*$/m,
+      `$1port: ${props.port},`,
+    )
+  }
+  const opening = props.source.match(/(\bpreview:\s*\{\s*\r?\n)/)
+  if (!opening) return null
+  const lineStart = props.source.lastIndexOf('\n', opening.index ?? 0) + 1
+  const baseIndent = props.source.slice(lineStart, opening.index).match(/^(\s*)/)?.[1] ?? ''
+  const indent = `${baseIndent}  `
+  return props.source.replace(
+    /(\bpreview:\s*\{\s*\r?\n)/,
+    `$1${indent}port: ${props.port},\n`,
+  )
+}
 
 const serializeProjectConfig = (config: ProjectConfig): string => {
   const lines = [
@@ -300,6 +445,7 @@ const serializeProjectConfig = (config: ProjectConfig): string => {
     lines.push('  preview: {')
     if (preview.script) lines.push(`    script: ${quote(preview.script)},`)
     if (preview.npmScript) lines.push(`    npmScript: ${quote(preview.npmScript)},`)
+    if (preview.port !== undefined) lines.push(`    port: ${preview.port},`)
     if (preview.command) lines.push(`    command: ${quote(preview.command)},`)
     if (preview.args) lines.push(`    args: ${JSON.stringify(preview.args)},`)
     if (preview.envFile) lines.push(`    envFile: ${quote(preview.envFile)},`)
@@ -317,14 +463,19 @@ const serializeProjectConfig = (config: ProjectConfig): string => {
     lines.push(`    agentWorktrees: ${config.workspaces.agentWorktrees},`)
     lines.push('  },')
   }
+  if (config.project?.logoPath) {
+    lines.push('  project: {')
+    lines.push(`    logoPath: ${quote(config.project.logoPath)},`)
+    lines.push('  },')
+  }
   lines.push('})', '')
   return lines.join('\n')
 }
 
 /**
- * Update the authored config through the two editable sections. Other preview
- * fields and workspaces are preserved; setting npmScript replaces the other
- * preview command forms because the schema allows only one.
+ * Update the authored config from a bounded patch. Setting npmScript or script
+ * replaces the other preview runner forms because the schema allows only one.
+ * Inline env values merge on save so keys returned without values stay secret.
  */
 export async function updateProjectConfig(props: {
   root: string
@@ -335,35 +486,29 @@ export async function updateProjectConfig(props: {
     throw new Error(
       'Fix the agent-center.config.ts errors before saving project configuration.',
     )
-  const next: ProjectConfig = { ...result.config }
-  if (props.patch.preview) {
-    const preview = { ...result.config.preview }
-    if ('npmScript' in props.patch.preview) {
-      const value = props.patch.preview.npmScript?.trim()
-      if (value) {
-        preview.npmScript = value
-        delete preview.script
-        delete preview.command
-        delete preview.args
-      } else {
-        delete preview.npmScript
-      }
-    }
-    if (Object.keys(preview).length > 0) next.preview = preview
-    else delete next.preview
-  }
-  if (props.patch.features) {
-    const features = { ...result.config.features }
-    if ('path' in props.patch.features) {
-      const value = props.patch.features.path?.trim()
-      if (value) features.path = value
-      else delete features.path
-    }
-    if (Object.keys(features).length > 0) next.features = features
-    else delete next.features
+  const next = applyProjectConfigPatch({ base: result.config, patch: props.patch })
+  if (props.patch.project?.logoPath) {
+    await assertProjectLogoReadable({
+      root: props.root,
+      logoPath: props.patch.project.logoPath,
+    })
   }
   const file = result.file ?? CONFIG_FILE_NAME
-  await writeFile(resolve(props.root, file), serializeProjectConfig(next), 'utf8')
+  const absolute = resolve(props.root, file)
+  let sourceWritten = false
+  if (isPortOnlyPatch(props.patch) && result.file) {
+    const source = await readFile(absolute, 'utf8')
+    const patched = patchPreviewPortInSource({
+      source,
+      port: props.patch.preview!.port ?? null,
+    })
+    if (patched) {
+      if (patched !== source) await writeFile(absolute, patched, 'utf8')
+      sourceWritten = true
+    }
+  }
+  if (!sourceWritten)
+    await writeFile(absolute, serializeProjectConfig(next), 'utf8')
   clearProjectConfigCache({ root: props.root })
   return { file, config: next }
 }
@@ -381,6 +526,7 @@ export function toProjectConfigView(props: {
   result: ProjectConfigResult
   featuresPath: string
   featuresExists: boolean
+  defaultPreviewPort: number
   diagnostics?: ProjectConfigDiagnostic[]
 }): ProjectConfigView {
   const preview = props.result.config.preview
@@ -389,8 +535,10 @@ export function toProjectConfigView(props: {
       preview: {
         command: preview?.command ?? null,
         args: preview?.args ?? null,
-        script: preview?.script ?? null,
-        npmScript: preview?.npmScript ?? null,
+        script: null,
+        npmScript: preview?.npmScript ?? preview?.script ?? null,
+        port: preview?.port ?? null,
+        defaultPort: props.defaultPreviewPort,
         envFile: preview?.envFile ?? null,
         envKeys: Object.keys(preview?.env ?? {}).sort(),
       },
@@ -402,11 +550,14 @@ export function toProjectConfigView(props: {
       workspaces: {
         agentWorktrees: props.result.config.workspaces?.agentWorktrees ?? null,
       },
+      project: {
+        logoPath: props.result.config.project?.logoPath ?? null,
+      },
     },
     source: props.result.source,
     file: props.result.file,
     configFile: props.result.file ? join(props.root, props.result.file) : null,
-    diagnostics: [...props.result.diagnostics, ...(props.diagnostics ?? [])],
+    diagnostics: props.diagnostics ?? props.result.diagnostics,
     warnings: props.result.warnings,
   }
   return projectConfigViewSchema.parse(view)

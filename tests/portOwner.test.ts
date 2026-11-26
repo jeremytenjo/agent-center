@@ -82,6 +82,11 @@ test('a moved main preview keeps its host and changes only the port', async () =
       'http://127.0.0.1:3001',
     )
     assert.equal((await readMainPreviewUrl({ root, fallback })).url, 'http://127.0.0.1:3001')
+    assert.equal(
+      (await writeMainPreviewPort({ root, port: 3000, fallback })).url,
+      fallback,
+    )
+    assert.equal((await readMainPreviewUrl({ root, fallback })).url, fallback)
   } finally {
     if (previous === undefined) delete process.env.AGENT_CENTER_SETTINGS_ROOT
     else process.env.AGENT_CENTER_SETTINGS_ROOT = previous

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { resolveMainAppUrl } from '../src/lib/mainAppUrl/mainAppUrl'
+import { applyPreviewPort, resolveMainAppUrl } from '../src/lib/mainAppUrl/mainAppUrl'
 
 test('the main preview uses the selected project framework and explicit address', () => {
   assert.equal(
@@ -22,5 +22,16 @@ test('the main preview uses the selected project framework and explicit address'
       dependencies: { next: '16' },
     }).url,
     'http://localhost:4321',
+  )
+})
+
+test('applyPreviewPort keeps the host and changes only the port', () => {
+  assert.equal(
+    applyPreviewPort({ url: 'http://127.0.0.1:3000', port: 3010 }),
+    'http://127.0.0.1:3010',
+  )
+  assert.equal(
+    applyPreviewPort({ url: 'http://127.0.0.1:3000', port: null }),
+    'http://127.0.0.1:3000',
   )
 })

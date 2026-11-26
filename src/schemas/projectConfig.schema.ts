@@ -1,5 +1,34 @@
 import { z } from 'zod'
 
+const invalidLogoPathSegment = (value: string): boolean => {
+  const parts = value.replace(/\\/g, '/').split('/')
+  return parts.some(
+    (part) =>
+      !part ||
+      part === '.' ||
+      part === '..' ||
+      part === '.git' ||
+      part === '.agent-center' ||
+      part === 'node_modules',
+  )
+}
+
+const projectLogoPathSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(1024)
+  .refine(
+    (value) => !value.includes('\0') && !value.startsWith('/') && !/^[A-Za-z]:/.test(value),
+    { message: 'Choose a project-relative image path.' },
+  )
+  .refine((value) => !invalidLogoPathSegment(value), {
+    message: 'Choose a project-relative image path.',
+  })
+  .refine((value) => /\.(png|ico|jpe?g|webp|svg)$/i.test(value), {
+    message: 'Choose a PNG, ICO, JPG, WebP, or SVG image.',
+  })
+
 /**
  * Project configuration is authored as a declarative object in
  * `agent-center.config.ts`. It is statically parsed and never executed, so
@@ -11,6 +40,7 @@ export const projectConfigSchema = z
       .object({
         script: z.string().trim().min(1).max(64).optional(),
         npmScript: z.string().trim().min(1).max(64).optional(),
+        port: z.number().int().min(1).max(65535).optional(),
         command: z.string().trim().min(1).max(256).optional(),
         args: z.array(z.string().max(2048)).max(64).optional(),
         envFile: z.string().trim().min(1).max(1024).optional(),
@@ -25,7 +55,7 @@ export const projectConfigSchema = z
           [value.npmScript, value.script, value.command].filter(Boolean).length <= 1,
         {
           message:
-            'Set only one of preview.npmScript, preview.script, or preview.command.',
+            'Set only one of preview.npmScript or preview.command.',
         },
       )
       .optional(),
@@ -41,11 +71,53 @@ export const projectConfigSchema = z
       })
       .strict()
       .optional(),
+    project: z
+      .object({
+        logoPath: projectLogoPathSchema.optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict()
 
 export type ProjectConfig = z.infer<typeof projectConfigSchema>
 export type ProjectConfigInput = z.input<typeof projectConfigSchema>
+
+const previewPatchSchema = z
+  .object({
+    npmScript: z.string().trim().max(64).nullable().optional(),
+    port: z.number().int().min(1).max(65535).nullable().optional(),
+    command: z.string().trim().max(256).nullable().optional(),
+    args: z.array(z.string().max(2048)).max(64).nullable().optional(),
+    envFile: z.string().trim().max(1024).nullable().optional(),
+    env: z.record(z.string().min(1).max(256), z.string().max(8192)).nullable().optional(),
+  })
+  .strict()
+
+export const projectConfigPatchSchema = z
+  .object({
+    preview: previewPatchSchema.optional(),
+    features: z.object({ path: z.string().trim().max(256).nullable() }).strict().optional(),
+    workspaces: z
+      .object({ agentWorktrees: z.boolean().nullable().optional() })
+      .strict()
+      .optional(),
+    project: z
+      .object({ logoPath: z.string().trim().max(1024).nullable().optional() })
+      .strict()
+      .optional(),
+  })
+  .strict()
+  .refine(
+    (value) =>
+      value.preview !== undefined ||
+      value.features !== undefined ||
+      value.workspaces !== undefined ||
+      value.project !== undefined,
+    { message: 'Choose a project setting to save.' },
+  )
+
+export type ProjectConfigPatch = z.infer<typeof projectConfigPatchSchema>
 
 export const projectConfigDiagnosticSchema = z
   .object({
@@ -66,6 +138,8 @@ export const projectConfigViewSchema = z
             args: z.array(z.string()).nullable(),
             script: z.string().nullable(),
             npmScript: z.string().nullable(),
+            port: z.number().int().nullable(),
+            defaultPort: z.number().int(),
             envFile: z.string().nullable(),
             envKeys: z.array(z.string()),
           })
@@ -80,6 +154,11 @@ export const projectConfigViewSchema = z
         workspaces: z
           .object({
             agentWorktrees: z.boolean().nullable(),
+          })
+          .strict(),
+        project: z
+          .object({
+            logoPath: z.string().nullable(),
           })
           .strict(),
       })

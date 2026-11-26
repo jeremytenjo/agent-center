@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -65,6 +65,41 @@ const withServer = async (props: {
     await server.close()
   }
 }
+
+test('main preview port settings read and update the workspace base url', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'agent-center-preview-port-'))
+  const root = join(directory, 'project')
+  try {
+    git(['init', '-b', 'main', root])
+    await writeFile(join(root, 'shared.txt'), 'main content\n')
+    commit(root, 'initial')
+    await withServer({
+      root,
+      run: async (base) => {
+        const initial = await getJson(`${base}/api/project/preview-port`)
+        assert.equal(initial.status, 200)
+        assert.equal(initial.body.port, 8099)
+        assert.equal(initial.body.defaultPort, 8099)
+        assert.equal(initial.body.customized, false)
+        const moved = await postJson(`${base}/api/project/preview-port`, { port: 8101 })
+        assert.equal(moved.status, 200)
+        assert.equal(moved.body.url, 'http://127.0.0.1:8101')
+        const workspaces = await getJson(`${base}/api/project/workspaces`)
+        assert.equal(workspaces.body.baseUrl, 'http://127.0.0.1:8101')
+        assert.match(
+          await readFile(join(root, 'agent-center.config.ts'), 'utf8'),
+          /port: 8101/,
+        )
+        const cleared = await postJson(`${base}/api/project/preview-port`, { port: 8099 })
+        assert.equal(cleared.body.url, 'http://127.0.0.1:8099')
+        const after = await getJson(`${base}/api/project/workspaces`)
+        assert.equal(after.body.baseUrl, 'http://127.0.0.1:8099')
+      },
+    })
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
 
 test('project panels read the selected worktree and keep Main on the checkout', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'agent-center-switch-'))

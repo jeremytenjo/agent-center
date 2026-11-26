@@ -5,6 +5,11 @@ import { readFile, realpath } from 'node:fs/promises'
 import { parseEnv } from 'node:util'
 
 import { readProjectConfig } from '../../../core/repositories/projectConfig/projectConfig'
+import type { NextConfigOverlayState } from '../../inspector/nextConfigOverlay/nextConfigOverlay'
+import {
+  installNextConfigOverlay,
+  removeNextConfigOverlay,
+} from '../../inspector/nextConfigOverlay/nextConfigOverlay'
 import { preparePreviewInspector } from '../../inspector/preparePreviewInspector/preparePreviewInspector'
 
 type Preview = {
@@ -18,6 +23,7 @@ type Preview = {
   error?: string
   output: string
   ready?: boolean
+  nextOverlay?: NextConfigOverlayState
 }
 
 /** Each key identifies one agent, not a browser tab. */
@@ -133,21 +139,34 @@ export function createAgentPreviews() {
         settingsRoot: props.projectRoot ?? props.root,
       })
       if (inspector.warning) console.warn(`[agent-center] ${inspector.warning}`)
-      const child = spawn(command, inspector.args ? [...args, ...inspector.args] : args, {
-        cwd: props.root,
-        env: {
-          ...process.env,
-          CI: '1',
-          BROWSER: 'none',
-          ...(previewConfig?.npmScript ? { PORT: String(port) } : {}),
-          EXPO_PUBLIC_AGENT_CENTER_PREVIEW: '1',
-          ...fileEnvironment,
-          ...(environment as Record<string, string> | undefined),
-          ...inspector.env,
-        },
-        detached: process.platform !== 'win32',
-        stdio: ['ignore', 'pipe', 'pipe'],
-      })
+      let nextOverlay: NextConfigOverlayState | undefined
+      if (inspector.nextWrapperPath) {
+        nextOverlay = installNextConfigOverlay({
+          root: props.root,
+          wrapperPath: inspector.nextWrapperPath,
+        })
+      }
+      let child: ChildProcess
+      try {
+        child = spawn(command, inspector.args ? [...args, ...inspector.args] : args, {
+          cwd: props.root,
+          env: {
+            ...process.env,
+            CI: '1',
+            BROWSER: 'none',
+            ...(previewConfig?.npmScript ? { PORT: String(port) } : {}),
+            EXPO_PUBLIC_AGENT_CENTER_PREVIEW: '1',
+            ...fileEnvironment,
+            ...(environment as Record<string, string> | undefined),
+            ...inspector.env,
+          },
+          detached: process.platform !== 'win32',
+          stdio: ['ignore', 'pipe', 'pipe'],
+        })
+      } catch (error) {
+        if (nextOverlay) removeNextConfigOverlay(nextOverlay)
+        throw error
+      }
       const preview: Preview = {
         port,
         child,
@@ -155,6 +174,7 @@ export function createAgentPreviews() {
         projectRoot: props.projectRoot,
         label: props.label ?? current?.label ?? props.key,
         output: '',
+        ...(nextOverlay ? { nextOverlay } : {}),
       }
       previews.set(props.key, preview)
       const capture = (chunk: Buffer): void => {
@@ -163,9 +183,11 @@ export function createAgentPreviews() {
       child.stdout?.on('data', capture)
       child.stderr?.on('data', capture)
       child.on('error', (error) => {
+        if (preview.nextOverlay) removeNextConfigOverlay(preview.nextOverlay)
         if (!preview.stopped) preview.error = error.message
       })
       child.on('exit', (code, signal) => {
+        if (preview.nextOverlay) removeNextConfigOverlay(preview.nextOverlay)
         if (!preview.stopped)
           preview.error = `Preview exited (${signal ?? code}). ${preview.output}`.trim()
       })
@@ -211,6 +233,7 @@ export function createAgentPreviews() {
         if (preview.child.exitCode === null && preview.child.signalCode === null)
           throw new Error('Preview server did not stop.')
       }
+      if (preview.nextOverlay) removeNextConfigOverlay(preview.nextOverlay)
       const reservation = createServer()
       await new Promise<void>((resolve, reject) => {
         reservation.once('error', reject)
@@ -247,6 +270,7 @@ export function createAgentPreviews() {
     if (!preview) return
     previews.delete(props.key)
     preview.reservation?.close()
+    if (preview.nextOverlay) removeNextConfigOverlay(preview.nextOverlay)
     if (
       preview.child.pid &&
       preview.child.exitCode === null &&

@@ -25,3 +25,11 @@ export function resolveMainAppUrl(props: {
 }
 
 export type MainAppUrl = ReturnType<typeof resolveMainAppUrl>
+
+/** Overrides the port on a local preview origin while keeping the host and scheme. */
+export function applyPreviewPort(props: { url: string; port?: number | null }): string {
+  if (props.port === undefined || props.port === null) return props.url
+  const next = new URL(props.url)
+  next.port = String(props.port)
+  return next.origin
+}

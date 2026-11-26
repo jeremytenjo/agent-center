@@ -1,10 +1,15 @@
 import { strict as assert } from 'node:assert'
+import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
 import { detectPreviewFramework } from '../src/server/inspector/detectPreviewFramework/detectPreviewFramework'
+import {
+  installNextConfigOverlay,
+  removeNextConfigOverlay,
+} from '../src/server/inspector/nextConfigOverlay/nextConfigOverlay'
 import { prepareMetroInspector } from '../src/server/inspector/prepareMetroInspector/prepareMetroInspector'
 import { preparePreviewInspector } from '../src/server/inspector/preparePreviewInspector/preparePreviewInspector'
 
@@ -97,6 +102,36 @@ test('adds the Vite inspector config to a Vite preview', async () => {
     const config = await readFile(configPath, 'utf8')
     assert.match(config, /codeInspectorPlugin/)
     assert.match(config, /hotKeys: \[.*shiftKey/)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('adds the Next.js inspector config to a Next preview', async () => {
+  const root = await project({ 'next.config.js': 'module.exports = {}' }, { next: '15.1.0' })
+  try {
+    const result = await preparePreviewInspector({ root, agentCenterUrl })
+    assert.equal(result.framework, 'next')
+    assert.match(result.env.CODE_EDITOR, /open-in-agent-center\.cjs$/)
+    assert.ok(result.nextWrapperPath)
+    const config = await readFile(result.nextWrapperPath!, 'utf8')
+    assert.match(config, /codeInspectorPlugin/)
+    assert.match(config, /experimental/)
+    assert.match(config, /const hotKeys = \["metaKey","shiftKey"\]/)
+    const overlay = installNextConfigOverlay({
+      root,
+      wrapperPath: result.nextWrapperPath!,
+    })
+  try {
+      assert.ok(existsSync(join(root, 'next.config.mjs')))
+      const installed = await readFile(join(root, 'next.config.mjs'), 'utf8')
+      assert.match(installed, /agent-center-next-inspector/)
+      assert.equal(existsSync(join(root, 'next.config.js')), false)
+    } finally {
+      removeNextConfigOverlay(overlay)
+      assert.ok(existsSync(join(root, 'next.config.js')))
+      assert.equal(existsSync(join(root, 'next.config.mjs')), false)
+    }
   } finally {
     await rm(root, { recursive: true, force: true })
   }

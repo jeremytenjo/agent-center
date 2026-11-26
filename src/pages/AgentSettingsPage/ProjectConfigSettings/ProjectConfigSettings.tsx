@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
-import useSWR from 'swr'
-import { RefreshCwIcon } from 'lucide-react'
+import { useEffect, useMemo, useState, type ReactElement } from 'react'
+import useSWR, { mutate as mutateSwr } from 'swr'
+import { PlusIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
 
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert'
 import { Button } from '../../../components/ui/button'
@@ -8,19 +8,130 @@ import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
-  CardFooterActions,
-  CardFooterHint,
   CardHeader,
   CardTitle,
 } from '../../../components/ui/card'
-import { Field, FieldLabel } from '../../../components/ui/field'
+import { Field, FieldDescription, FieldLabel } from '../../../components/ui/field'
 import { Input } from '../../../components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../../../components/ui/select'
 import { Skeleton } from '../../../components/ui/skeleton'
-import type { ProjectConfigView } from '../../../schemas/projectConfig.schema'
+import { Textarea } from '../../../components/ui/textarea'
+import type { ProjectConfigPatch, ProjectConfigView } from '../../../schemas/projectConfig.schema'
+import { ProjectLogoSettings } from '../ProjectLogoSettings/ProjectLogoSettings'
 import { apiGet, apiPost } from '../../../utils/api'
 
-type Section = 'preview' | 'features'
+type EnvRow = { key: string; value: string }
+type AgentWorktreesChoice = 'unset' | 'on' | 'off'
+
+function OptionalFieldLabel(props: {
+  htmlFor?: string
+  label: string
+}): ReactElement {
+  return (
+    <FieldLabel htmlFor={props.htmlFor}>
+      {props.label}{' '}
+      <span className='font-normal text-muted-foreground'>(optional)</span>
+    </FieldLabel>
+  )
+}
+
+type FormSnapshot = {
+  npmScript: string
+  command: string
+  argsText: string
+  port: string
+  envFile: string
+  envRows: EnvRow[]
+  featuresPath: string
+  agentWorktrees: AgentWorktreesChoice
+  logoPath: string
+}
+
+const snapshotFromView = (data: ProjectConfigView): FormSnapshot => {
+  const preview = data.config.preview
+  const configuredPort = preview.port
+  const port =
+    configuredPort !== null
+      ? String(configuredPort)
+      : preview.defaultPort !== null
+        ? String(preview.defaultPort)
+        : ''
+  const worktrees = data.config.workspaces.agentWorktrees
+  return {
+    npmScript: preview.npmScript ?? preview.script ?? '',
+    command: preview.command ?? '',
+    argsText: (preview.args ?? []).join('\n'),
+    port,
+    envFile: preview.envFile ?? '',
+    envRows: preview.envKeys.map((key) => ({ key, value: '' })),
+    featuresPath: data.config.features.path,
+    agentWorktrees:
+      worktrees === null ? 'unset' : worktrees ? 'on' : 'off',
+    logoPath: data.config.project.logoPath ?? '',
+  }
+}
+
+const argsFromText = (text: string): string[] | null => {
+  const args = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+  return args.length > 0 ? args : null
+}
+
+const envPatchFromRows = (
+  rows: EnvRow[],
+  baselineRows: EnvRow[],
+): Record<string, string> | null => {
+  const env: Record<string, string> = {}
+  const baselineKeys = new Set(baselineRows.map((row) => row.key.trim()).filter(Boolean))
+  for (const row of rows) {
+    const key = row.key.trim()
+    if (!key) continue
+    const value = row.value.trim()
+    if (value) env[key] = value
+    else if (!baselineKeys.has(key)) continue
+    else env[key] = ''
+  }
+  for (const row of baselineRows) {
+    const key = row.key.trim()
+    if (!key) continue
+    if (!rows.some((entry) => entry.key.trim() === key)) env[key] = ''
+  }
+  return Object.keys(env).length > 0 ? env : null
+}
+
+const envRowsDirty = (rows: EnvRow[], baselineRows: EnvRow[]): boolean =>
+  rows.length !== baselineRows.length ||
+  rows.some(
+    (row, index) =>
+      row.key !== baselineRows[index]?.key || row.value !== baselineRows[index]?.value,
+  )
+
+const snapshotsEqual = (left: FormSnapshot, right: FormSnapshot): boolean => {
+  if (
+    left.npmScript !== right.npmScript ||
+    left.command !== right.command ||
+    left.argsText !== right.argsText ||
+    left.port !== right.port ||
+    left.envFile !== right.envFile ||
+    left.featuresPath !== right.featuresPath ||
+    left.agentWorktrees !== right.agentWorktrees ||
+    left.logoPath !== right.logoPath
+  )
+    return false
+  if (left.envRows.length !== right.envRows.length) return false
+  return left.envRows.every(
+    (row, index) =>
+      row.key === right.envRows[index]!.key && row.value === right.envRows[index]!.value,
+  )
+}
 
 /**
  * Names the config file the Project Configuration tab writes to, with a reload.
@@ -75,22 +186,49 @@ export function ProjectConfigSettings() {
     '/api/project/config',
     (path: string) => apiGet<ProjectConfigView>({ path }),
   )
-  // The project's npm scripts, offered as choices for the preview script.
   const { data: npmScripts } = useSWR<{ scripts: { name: string; command: string }[] }>(
     '/api/project/npm-scripts',
     (path: string) => apiGet<{ scripts: { name: string; command: string }[] }>({ path }),
   )
-  const savedPreview = data?.config.preview.npmScript ?? ''
-  const savedFeatures = data?.config.features.path ?? ''
-  const [previewScript, setPreviewScript] = useState(savedPreview)
-  const [featuresPath, setFeaturesPath] = useState(savedFeatures)
-  const [saving, setSaving] = useState<Section | null>(null)
+  const baseline = useMemo(() => (data ? snapshotFromView(data) : null), [data])
+  const defaultPort = data?.config.preview.defaultPort ?? null
+  const [npmScript, setNpmScript] = useState('')
+  const [command, setCommand] = useState('')
+  const [argsText, setArgsText] = useState('')
+  const [port, setPort] = useState('')
+  const [envFile, setEnvFile] = useState('')
+  const [envRows, setEnvRows] = useState<EnvRow[]>([])
+  const [featuresPath, setFeaturesPath] = useState('')
+  const [agentWorktrees, setAgentWorktrees] = useState<AgentWorktreesChoice>('unset')
+  const [logoPath, setLogoPath] = useState('')
+  const [saving, setSaving] = useState(false)
   const [actionError, setActionError] = useState('')
 
   useEffect(() => {
-    setPreviewScript(savedPreview)
-    setFeaturesPath(savedFeatures)
-  }, [savedFeatures, savedPreview])
+    if (!baseline) return
+    setNpmScript(baseline.npmScript)
+    setCommand(baseline.command)
+    setArgsText(baseline.argsText)
+    setPort(baseline.port)
+    setEnvFile(baseline.envFile)
+    setEnvRows(baseline.envRows)
+    setFeaturesPath(baseline.featuresPath)
+    setAgentWorktrees(baseline.agentWorktrees)
+    setLogoPath(baseline.logoPath)
+  }, [baseline])
+
+  const currentSnapshot: FormSnapshot = {
+    npmScript,
+    command,
+    argsText,
+    port,
+    envFile,
+    envRows,
+    featuresPath,
+    agentWorktrees,
+    logoPath,
+  }
+  const dirty = baseline ? !snapshotsEqual(currentSnapshot, baseline) : false
 
   const refresh = async (): Promise<void> => {
     const next = await apiGet<ProjectConfigView>({
@@ -98,30 +236,61 @@ export function ProjectConfigSettings() {
     })
     await mutate(next, false)
   }
-  const save = async (section: Section, body: unknown): Promise<void> => {
-    setSaving(section)
-    setActionError('')
-    try {
-      await apiPost({ path: '/api/project/config', body })
-      await refresh()
-    } catch (failure) {
-      setActionError(failure instanceof Error ? failure.message : String(failure))
-    } finally {
-      setSaving(null)
-    }
-  }
-  const savePreview = (): void => {
-    void save('preview', {
-      preview: { npmScript: previewScript.trim() || null },
-    })
-  }
-  const saveFeatures = (): void => {
-    const path = featuresPath.trim()
-    if (!path) {
-      setActionError('Enter a features folder.')
-      return
-    }
-    void save('features', { features: { path } })
+
+  const save = (): void => {
+    void (async () => {
+      if (!baseline) return
+      setSaving(true)
+      setActionError('')
+      try {
+        const portValue = Number(port.trim())
+        let previewPort: number | null = null
+        if (port.trim()) {
+          if (!Number.isInteger(portValue) || portValue < 1 || portValue > 65535) {
+            setActionError('Enter a port between 1 and 65535.')
+            return
+          }
+          previewPort =
+            defaultPort !== null && portValue === defaultPort ? null : portValue
+        }
+
+        const preview: NonNullable<ProjectConfigPatch['preview']> = {
+          npmScript: npmScript.trim() || null,
+          command: command.trim() || null,
+          args: argsFromText(argsText),
+          port: previewPort,
+          envFile: envFile.trim() || null,
+        }
+        if (envRowsDirty(envRows, baseline.envRows)) {
+          preview.env = envPatchFromRows(envRows, baseline.envRows)
+        }
+
+        const patch: ProjectConfigPatch = {
+          preview,
+          features: { path: featuresPath.trim() || null },
+          workspaces: {
+            agentWorktrees: agentWorktrees === 'unset' ? null : agentWorktrees === 'on',
+          },
+          project: { logoPath: logoPath.trim() || null },
+        }
+
+        const saved = await apiPost<{ ok: true; file: string }>({
+          path: '/api/project/config',
+          body: patch,
+        })
+        window.dispatchEvent(
+          new CustomEvent('workspace-config-file-changed', {
+            detail: { path: saved.file },
+          }),
+        )
+        await refresh()
+        await mutateSwr('desktop:projects')
+      } catch (failure) {
+        setActionError(failure instanceof Error ? failure.message : String(failure))
+      } finally {
+        setSaving(false)
+      }
+    })()
   }
 
   if (isLoading && !data)
@@ -132,11 +301,8 @@ export function ProjectConfigSettings() {
       </div>
     )
 
-  const previewDirty = previewScript.trim() !== savedPreview
-  const featuresDirty = featuresPath.trim() !== savedFeatures
-
   return (
-    <div className='flex flex-col gap-4'>
+    <div className='flex flex-col gap-4 pb-28'>
       {error ? (
         <Alert variant='destructive'>
           <AlertTitle>Could not load project configuration</AlertTitle>
@@ -149,52 +315,157 @@ export function ProjectConfigSettings() {
         </p>
       ) : null}
 
+      <ProjectLogoSettings
+        logoPath={logoPath}
+        onLogoPathChange={setLogoPath}
+        disabled={Boolean(data?.diagnostics.length) || saving}
+      />
+
       <Card>
         <CardHeader>
           <CardTitle>Preview</CardTitle>
-          <CardDescription>How Agent Center starts the project preview.</CardDescription>
+          <CardDescription>
+            Maps to <code className='text-xs'>preview</code> in{' '}
+            <code className='text-xs'>agent-center.config.ts</code>. Set only one runner: npm
+            script or command with args.
+          </CardDescription>
         </CardHeader>
         <CardContent className='flex flex-col gap-4'>
           <Field>
-            <FieldLabel htmlFor='preview-npm-script'>NPM script</FieldLabel>
+            <OptionalFieldLabel htmlFor='preview-npm-script' label='Npm script' />
             <Input
               id='preview-npm-script'
               className='border-border bg-background dark:border-input dark:bg-input/30'
-              value={previewScript}
+              value={npmScript}
               placeholder='dev'
-              options={(npmScripts?.scripts ?? []).map((script) => ({
-                value: script.name,
-                description: script.command,
+              options={(npmScripts?.scripts ?? []).map((entry) => ({
+                value: entry.name,
+                description: entry.command,
               }))}
-              onChange={(event) => setPreviewScript(event.target.value)}
+              onChange={(event) => setNpmScript(event.target.value)}
+            />
+            <FieldDescription>
+              Runs <code className='text-xs'>npm run &lt;script&gt;</code> in the main checkout.
+            </FieldDescription>
+          </Field>
+          <Field>
+            <OptionalFieldLabel htmlFor='preview-command' label='Command' />
+            <Input
+              id='preview-command'
+              className='border-border bg-background dark:border-input dark:bg-input/30'
+              value={command}
+              placeholder='npm'
+              onChange={(event) => setCommand(event.target.value)}
             />
           </Field>
+          <Field>
+            <OptionalFieldLabel htmlFor='preview-args' label='Args' />
+            <Textarea
+              id='preview-args'
+              className='min-h-28 font-mono text-xs'
+              value={argsText}
+              placeholder={'run\ndev:nextjs\n--\n-p\n{port}'}
+              onChange={(event) => setArgsText(event.target.value)}
+            />
+            <FieldDescription>One argument per line. Use {'{port}'} for the preview port.</FieldDescription>
+          </Field>
+          <Field>
+            <OptionalFieldLabel htmlFor='preview-port' label='Port' />
+            <Input
+              id='preview-port'
+              type='number'
+              min={1}
+              max={65535}
+              inputMode='numeric'
+              className='border-border bg-background dark:border-input dark:bg-input/30'
+              value={port}
+              placeholder={defaultPort !== null ? String(defaultPort) : '8081'}
+              disabled={defaultPort === null}
+              onChange={(event) => setPort(event.target.value)}
+            />
+            <FieldDescription>
+              Browser address for the main checkout. Omit from the file when it matches the
+              project default ({defaultPort ?? 'unavailable'}).
+            </FieldDescription>
+          </Field>
+          <Field>
+            <OptionalFieldLabel htmlFor='preview-env-file' label='Env file' />
+            <Input
+              id='preview-env-file'
+              className='border-border bg-background dark:border-input dark:bg-input/30'
+              value={envFile}
+              placeholder='.env.local'
+              onChange={(event) => setEnvFile(event.target.value)}
+            />
+          </Field>
+          <Field>
+            <OptionalFieldLabel label='Environment variables' />
+            <FieldDescription>
+              Values from the config file are not shown. Leave a value blank to keep the
+              current secret; clear the value to remove a key on save.
+            </FieldDescription>
+            <div className='flex flex-col gap-2'>
+              {envRows.map((row, index) => (
+                <div key={`env-${index}`} className='flex flex-wrap items-center gap-2'>
+                  <Input
+                    aria-label={`Environment variable ${index + 1} name`}
+                    className='min-w-32 flex-1 border-border bg-background dark:border-input dark:bg-input/30'
+                    value={row.key}
+                    placeholder='VAR_NAME'
+                    onChange={(event) => {
+                      const next = [...envRows]
+                      next[index] = { ...row, key: event.target.value }
+                      setEnvRows(next)
+                    }}
+                  />
+                  <Input
+                    aria-label={`Environment variable ${index + 1} value`}
+                    className='min-w-40 flex-[2] border-border bg-background dark:border-input dark:bg-input/30'
+                    value={row.value}
+                    placeholder='Leave blank to keep existing'
+                    onChange={(event) => {
+                      const next = [...envRows]
+                      next[index] = { ...row, value: event.target.value }
+                      setEnvRows(next)
+                    }}
+                  />
+                  <Button
+                    type='button'
+                    variant='outline'
+                    size='icon-sm'
+                    aria-label='Remove environment variable'
+                    onClick={() => setEnvRows(envRows.filter((_, rowIndex) => rowIndex !== index))}
+                  >
+                    <Trash2Icon className='size-4' />
+                  </Button>
+                </div>
+              ))}
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                className='w-fit'
+                onClick={() => setEnvRows([...envRows, { key: '', value: '' }])}
+              >
+                <PlusIcon data-icon='inline-start' className='size-4' />
+                Add variable
+              </Button>
+            </div>
+          </Field>
         </CardContent>
-        <CardFooter>
-          <CardFooterHint>
-            Runs with <code>npm run &lt;script&gt;</code>.
-          </CardFooterHint>
-          <CardFooterActions>
-            <Button
-              type='button'
-              size='sm'
-              disabled={!previewDirty || saving !== null}
-              onClick={savePreview}
-            >
-              {saving === 'preview' ? 'Saving…' : 'Save'}
-            </Button>
-          </CardFooterActions>
-        </CardFooter>
       </Card>
 
       <Card>
         <CardHeader>
           <CardTitle>Features</CardTitle>
-          <CardDescription>Where feature definitions are stored.</CardDescription>
+          <CardDescription>
+            Maps to <code className='text-xs'>features</code> in{' '}
+            <code className='text-xs'>agent-center.config.ts</code>.
+          </CardDescription>
         </CardHeader>
-        <CardContent className='flex flex-col gap-4'>
+        <CardContent>
           <Field>
-            <FieldLabel htmlFor='features-path'>Path</FieldLabel>
+            <OptionalFieldLabel htmlFor='features-path' label='Path' />
             <Input
               id='features-path'
               className='border-border bg-background dark:border-input dark:bg-input/30'
@@ -202,24 +473,60 @@ export function ProjectConfigSettings() {
               placeholder='features'
               onChange={(event) => setFeaturesPath(event.target.value)}
             />
+            <FieldDescription>Relative to the project root.</FieldDescription>
           </Field>
         </CardContent>
-        <CardFooter>
-          <CardFooterHint>
-            Relative to the project root. Defaults to <code>features</code>.
-          </CardFooterHint>
-          <CardFooterActions>
-            <Button
-              type='button'
-              size='sm'
-              disabled={!featuresDirty || saving !== null}
-              onClick={saveFeatures}
-            >
-              {saving === 'features' ? 'Saving…' : 'Save'}
-            </Button>
-          </CardFooterActions>
-        </CardFooter>
       </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Workspaces</CardTitle>
+          <CardDescription>
+            Maps to <code className='text-xs'>workspaces</code> in{' '}
+            <code className='text-xs'>agent-center.config.ts</code>.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Field>
+            <OptionalFieldLabel
+              htmlFor='workspaces-agent-worktrees'
+              label='Agent worktrees'
+            />
+            <Select
+              value={agentWorktrees}
+              onValueChange={(value) =>
+                setAgentWorktrees(value as AgentWorktreesChoice)
+              }
+            >
+              <SelectTrigger id='workspaces-agent-worktrees' className='w-full sm:w-96'>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value='unset'>Unset (omit from config)</SelectItem>
+                <SelectItem value='on'>Enabled</SelectItem>
+                <SelectItem value='off'>Disabled</SelectItem>
+              </SelectContent>
+            </Select>
+            <FieldDescription>
+              When enabled, agents use isolated git worktrees under the project.
+            </FieldDescription>
+          </Field>
+        </CardContent>
+      </Card>
+
+      <div
+        className='pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center p-4'
+        aria-live='polite'
+      >
+        <div className='pointer-events-auto flex max-w-sm flex-col items-center gap-2 rounded-xl border border-border bg-background/95 px-4 py-3 text-center shadow-lg backdrop-blur supports-backdrop-filter:bg-background/80'>
+          <p className='text-pretty text-xs text-muted-foreground'>
+            Writes all sections of the config file together.
+          </p>
+          <Button type='button' size='sm' disabled={!dirty || saving} onClick={save}>
+            {saving ? 'Saving…' : 'Save project configuration'}
+          </Button>
+        </div>
+      </div>
 
       {data?.warnings.map((warning) => (
         <Alert key={warning}>

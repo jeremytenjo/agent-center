@@ -1,16 +1,17 @@
 import { readFile, realpath } from 'node:fs/promises'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { parseEnv } from 'node:util'
+import { readMainPreviewUrl } from '../../../core/repositories/portOwner/portOwner'
 import { readProjectConfig } from '../../../core/repositories/projectConfig/projectConfig'
 
 export async function readPreviewEnvironment(props: {
   root: string
+  fallbackPreviewUrl?: string
 }): Promise<{ env: NodeJS.ProcessEnv }> {
   const result = await readProjectConfig({ root: props.root })
-  if (result.diagnostics.length) throw new Error(result.diagnostics[0]!.message)
   const preview = result.config.preview
   let fileEnvironment: NodeJS.Dict<string> = {}
-  if (preview?.envFile) {
+  if (preview?.envFile && result.diagnostics.length === 0) {
     if (isAbsolute(preview.envFile))
       throw new Error('The preview environment file must be inside the project.')
     const root = await realpath(props.root)
@@ -20,5 +21,20 @@ export async function readPreviewEnvironment(props: {
       throw new Error('The preview environment file must be inside the project.')
     fileEnvironment = parseEnv(await readFile(file, 'utf8'))
   }
-  return { env: { ...process.env, BROWSER: 'none', ...fileEnvironment, ...preview?.env } }
+  const fallback = props.fallbackPreviewUrl ?? 'http://127.0.0.1:3000'
+  const previewUrl =
+    preview?.port !== undefined
+      ? new URL(fallback)
+      : new URL((await readMainPreviewUrl({ root: props.root, fallback })).url)
+  if (preview?.port !== undefined) previewUrl.port = String(preview.port)
+  const port = previewUrl.port || (previewUrl.protocol === 'https:' ? '443' : '80')
+  return {
+    env: {
+      ...process.env,
+      BROWSER: 'none',
+      PORT: port,
+      ...fileEnvironment,
+      ...preview?.env,
+    },
+  }
 }

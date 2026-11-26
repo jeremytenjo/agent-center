@@ -151,6 +151,14 @@ export function TerminalDock() {
         pendingRuns.current.push(props)
         return
       }
+      if (props.preview) {
+        dock.current.panels.forEach((panel) => {
+          const params = (panel.params ?? {}) as TerminalParams
+          if (!params.preview && panel.id !== 'preview-dev') return
+          stopNpmScriptRun(panel.id, workspaceId)
+          panel.api.close()
+        })
+      }
       if (props.script) {
         const existing = getNpmScriptRun(props.script, workspaceId)
         if (existing) {

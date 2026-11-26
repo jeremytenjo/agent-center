@@ -30,7 +30,15 @@ import { Button } from '../../components/ui/button'
 import { PinStateIcon } from '../../components/ui/PinStateIcon'
 import { apiGet, apiUrl } from '../../utils/api'
 import { getProjectMedia } from '../../lib/projectMedia/projectMedia'
-import { getNpmScriptRunsSnapshot, subscribeNpmScriptRuns } from '../../lib/npmScriptRuns'
+import {
+  getNpmScriptRunsSnapshot,
+  subscribeNpmScriptRuns,
+  workspaceHasNpmScriptRun,
+} from '../../lib/npmScriptRuns'
+import {
+  getTerminalActivitySnapshot,
+  subscribeTerminalActivity,
+} from '../../lib/terminalActivity'
 import {
   moveMainPreviewPort,
   restartWorkspaceDevServer,
@@ -43,6 +51,7 @@ import {
   getActiveWorkspaceId,
   MAIN_WORKSPACE_ID,
 } from '../../lib/workspaceScope/workspaceScope'
+import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { requestPreviewTerminalRun } from '../../lib/previewTerminalRun'
 import { cn } from '../../lib/utils'
 import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
@@ -262,19 +271,26 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   const workspaceId = useContext(WorkspaceIdentityContext)
   const mainFavorite = useContext(MainPreviewFavoriteContext)
   const initialUrl = useRef(props.params.url)
+  const workspaceKey = props.params.workspaceId ?? 'main'
   const runs = useSyncExternalStore(
     subscribeNpmScriptRuns,
     getNpmScriptRunsSnapshot,
     getNpmScriptRunsSnapshot,
   )
-  const [previewScript, setPreviewScript] = useState('dev')
-  const [previewCommand, setPreviewCommand] = useState('npm run dev')
-  const autoStartRequested = useRef(false)
-  const devRunning = runs.some(
-    (run) =>
-      run.script === previewScript &&
-      run.workspaceId === (props.params.workspaceId ?? 'main'),
+  const activities = useSyncExternalStore(
+    subscribeTerminalActivity,
+    getTerminalActivitySnapshot,
+    getTerminalActivitySnapshot,
   )
+  const [previewScript, setPreviewScript] = useState('')
+  const [previewCommand, setPreviewCommand] = useState('')
+  const [previewSetupError, setPreviewSetupError] = useState<string | null>(null)
+  const autoStartRequested = useRef(false)
+  const devRunning =
+    workspaceHasNpmScriptRun(workspaceKey) ||
+    activities.some(
+      (activity) => activity.workspaceId === workspaceKey && activity.longRunning,
+    )
   const devStarting = props.params.starting === true
   const workspaceName = props.params.workspaceName ?? props.api.title
   const [visible, setVisible] = useState(props.api.isVisible)
@@ -283,15 +299,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   )
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
-    if (
-      !props.params.project ||
-      workspaceId !== MAIN_WORKSPACE_ID ||
-      !visible ||
-      !shouldStartPreview({ status, devRunning }) ||
-      autoStartRequested.current ||
-      getActiveWorkspaceId() !== workspaceId
-    )
-      return
+    if (!props.params.project || workspaceId !== MAIN_WORKSPACE_ID || !visible) return
     let cancelled = false
     void Promise.all([
       apiGet<{
@@ -303,38 +311,84 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
             args: string[] | null
           }
         }
-        diagnostics: unknown[]
+        diagnostics: { message?: string }[]
       }>({ path: '/api/project/config?workspace=main' }),
       apiGet<{ scripts: { name: string }[] }>({
         path: '/api/project/npm-scripts?workspace=main',
       }),
     ])
       .then(([config, scripts]) => {
-        if (
-          cancelled ||
-          autoStartRequested.current ||
-          config.diagnostics.length ||
-          getActiveWorkspaceId() !== workspaceId
-        )
+        if (cancelled || getActiveWorkspaceId() !== workspaceId) return
+        if (config.diagnostics.length > 0) {
+          setPreviewSetupError(
+            config.diagnostics[0]?.message ??
+              'Fix agent-center.config.ts in Project settings before starting the preview.',
+          )
+          setPreviewScript('')
+          setPreviewCommand('')
           return
-        const { script, command } = resolvePreviewScript({
-          configured: config.config.preview.npmScript ?? config.config.preview.script,
-          customCommand: config.config.preview.command,
-          args: config.config.preview.args,
+        }
+        const preview = config.config?.preview
+        const resolved = resolvePreviewScript({
+          configured: preview?.npmScript ?? preview?.script ?? null,
+          customCommand: preview?.command ?? null,
+          args: preview?.args ?? null,
           port: new URL(props.params.url).port,
           scripts: scripts.scripts.map((item) => item.name),
         })
-        if (!script || !command) return
-        autoStartRequested.current = true
-        setPreviewScript(script)
-        setPreviewCommand(command)
-        requestPreviewTerminalRun({ workspaceId, title: command, command, script })
+        if (resolved.error) {
+          setPreviewSetupError(resolved.error)
+          setPreviewScript('')
+          setPreviewCommand('')
+          return
+        }
+        setPreviewSetupError(null)
+        if (resolved.script && resolved.command) {
+          setPreviewScript(resolved.script)
+          setPreviewCommand(resolved.command)
+        }
       })
-      .catch(() => undefined)
+      .catch(() => {
+        if (!cancelled) {
+          setPreviewSetupError('Could not load project configuration.')
+          setPreviewScript('')
+          setPreviewCommand('')
+        }
+      })
     return () => {
       cancelled = true
     }
-  }, [props.params.project, workspaceId, visible, devRunning, status])
+  }, [props.params.project, props.params.url, workspaceId, visible, attempt])
+  useEffect(() => {
+    if (
+      !props.params.project ||
+      workspaceId !== MAIN_WORKSPACE_ID ||
+      !visible ||
+      previewSetupError ||
+      !previewCommand ||
+      !previewScript ||
+      !shouldStartPreview({ status, devRunning }) ||
+      autoStartRequested.current ||
+      getActiveWorkspaceId() !== workspaceId
+    )
+      return
+    autoStartRequested.current = true
+    requestPreviewTerminalRun({
+      workspaceId,
+      title: previewCommand,
+      command: previewCommand,
+      script: previewScript,
+    })
+  }, [
+    previewSetupError,
+    previewCommand,
+    previewScript,
+    props.params.project,
+    workspaceId,
+    visible,
+    devRunning,
+    status,
+  ])
   useEffect(() => {
     const subscription = props.api.onDidVisibilityChange((event) =>
       setVisible(event.isVisible),
@@ -451,13 +505,35 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
                 {props.params.devMessage}
               </p>
             ) : null}
+            {!isWorktree && previewSetupError ? (
+              <p role='alert' className='max-w-prose text-balance text-destructive'>
+                {previewSetupError}
+              </p>
+            ) : null}
             <p>Project preview is unavailable at {props.params.url}.</p>
             <p className='text-pretty'>
               {isWorktree
                 ? 'The dev server for this worktree is not serving yet.'
-                : 'Run the project’s development server to open the preview.'}
+                : previewSetupError
+                  ? 'Update the preview script in Project settings, then retry.'
+                  : 'Run the project’s development server to open the preview.'}
             </p>
-            <div className='flex items-center gap-2'>
+            <div className='flex flex-wrap items-center justify-center gap-2'>
+              {!isWorktree && previewSetupError ? (
+                <Button
+                  size='sm'
+                  onClick={() => {
+                    window.location.hash = withAgentCenterParams(
+                      '#/agent-center/settings/config',
+                    )
+                    window.dispatchEvent(
+                      new CustomEvent('workspace-show-panel', { detail: 'settings' }),
+                    )
+                  }}
+                >
+                  Open project settings
+                </Button>
+              ) : null}
               {isWorktree ? (
                 <Button
                   size='sm'
@@ -471,7 +547,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
                   Restart dev server
                 </Button>
               ) : null}
-              {isWorktree ? null : (
+              {isWorktree || previewSetupError || !previewCommand ? null : (
                 <Button
                   size='sm'
                   onClick={() =>
@@ -493,7 +569,10 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
               <Button
                 variant='outline'
                 size='sm'
-                onClick={() => setAttempt((value) => value + 1)}
+                onClick={() => {
+                  autoStartRequested.current = false
+                  setAttempt((value) => value + 1)
+                }}
               >
                 Retry
               </Button>

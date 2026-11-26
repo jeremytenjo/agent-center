@@ -322,6 +322,32 @@ export function FileEdit(props: {
     }
   }, [props.path])
   useEffect(() => {
+    const reloadFromDisk = (): void => {
+      if (dirty || !view.current) return
+      void apiGet<{ text: string; version: string }>({
+        path: `/api/project/file?path=${encodeURIComponent(props.path)}`,
+      })
+        .then((result) => {
+          const editor = view.current
+          if (!editor || editor.state.sliceDoc() !== saved.current) return
+          saved.current = result.text
+          version.current = result.version
+          editor.dispatch({
+            changes: { from: 0, to: editor.state.doc.length, insert: result.text },
+          })
+          setDirty(false)
+          dirtyCallback.current(false)
+        })
+        .catch(() => undefined)
+    }
+    const onConfigSaved = (event: Event): void => {
+      const path = (event as CustomEvent<{ path?: string }>).detail?.path
+      if (path === props.path) reloadFromDisk()
+    }
+    window.addEventListener('workspace-config-file-changed', onConfigSaved)
+    return () => window.removeEventListener('workspace-config-file-changed', onConfigSaved)
+  }, [dirty, props.path])
+  useEffect(() => {
     revealLocation({ view: view.current, line: props.line, column: props.column })
   }, [props.column, props.line, props.path])
   useEffect(() => {

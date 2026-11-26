@@ -13,6 +13,7 @@ export type ProjectConfigInput = {
   preview?: {
     script?: string
     npmScript?: string
+    port?: number
     command?: string
     args?: string[]
     envFile?: string
@@ -23,6 +24,9 @@ export type ProjectConfigInput = {
   }
   workspaces?: {
     agentWorktrees?: boolean
+  }
+  project?: {
+    logoPath?: string
   }
 }
 

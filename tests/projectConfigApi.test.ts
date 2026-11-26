@@ -63,7 +63,8 @@ test('serves the project config without exposing environment values', async () =
         assert.equal(body.config.features.path, 'product/features')
         assert.equal(body.config.features.fullPath, join(realRoot, 'product/features'))
         assert.equal(body.config.features.exists, true)
-        assert.equal(body.config.preview.script, 'web')
+        assert.equal(body.config.preview.npmScript, 'web')
+        assert.equal(body.config.preview.script, null)
         assert.deepEqual(body.config.preview.envKeys, ['SECRET'])
         assert.equal(body.config.workspaces.agentWorktrees, true)
         assert.deepEqual(body.diagnostics, [])
@@ -100,6 +101,80 @@ test('reports multiple config files instead of choosing one', async () => {
         }
         assert.equal(body.source, 'default')
         assert.match(body.diagnostics[0]!.message, /more than one/)
+      },
+    })
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('accepts a full preview patch from the project configuration form', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'agent-center-config-api-full-'))
+  try {
+    await writeFile(
+      join(root, 'agent-center.config.ts'),
+      `export default { features: { path: 'features' } }\n`,
+    )
+    await withServer({
+      root,
+      run: async (base) => {
+        const response = await fetch(`${base}/api/project/config`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            preview: {
+              command: 'npm',
+              args: ['run', 'web'],
+              port: 3033,
+              envFile: '.env.preview',
+            },
+            workspaces: { agentWorktrees: false },
+          }),
+        })
+        assert.equal(response.status, 200)
+        const read = await fetch(`${base}/api/project/config?refresh=1`)
+        const body = (await read.json()) as {
+          config: {
+            preview: { command: string | null; envFile: string | null; port: number | null }
+            workspaces: { agentWorktrees: boolean | null }
+          }
+        }
+        assert.equal(body.config.preview.command, 'npm')
+        assert.equal(body.config.preview.envFile, '.env.preview')
+        assert.equal(body.config.preview.port, 3033)
+        assert.equal(body.config.workspaces.agentWorktrees, false)
+      },
+    })
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('accepts a preview port save without an npm script field', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'agent-center-config-api-port-'))
+  try {
+    await writeFile(
+      join(root, 'agent-center.config.ts'),
+      `export default {
+  preview: {
+    command: 'npm',
+    args: ['run', 'dev:nextjs', '--', '-p', '{port}'],
+  },
+}
+`,
+    )
+    await withServer({
+      root,
+      run: async (base) => {
+        const response = await fetch(`${base}/api/project/config`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ preview: { port: 3003 } }),
+        })
+        assert.equal(response.status, 200)
+        const source = await readFile(join(root, 'agent-center.config.ts'), 'utf8')
+        assert.match(source, /port: 3003/)
+        assert.match(source, /command: ['"]npm['"]/)
       },
     })
   } finally {

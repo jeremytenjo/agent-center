@@ -211,6 +211,14 @@ export function WorkspacePage(props: {
           line?: unknown
           column?: unknown
         }
+        if (data.type === 'project-file-changed' && typeof data.path === 'string') {
+          window.dispatchEvent(
+            new CustomEvent('workspace-config-file-changed', {
+              detail: { path: data.path },
+            }),
+          )
+          return
+        }
         if (data.type !== 'open-file' || typeof data.path !== 'string') return
         window.dispatchEvent(new CustomEvent('workspace-show-panel', { detail: 'main' }))
         window.dispatchEvent(

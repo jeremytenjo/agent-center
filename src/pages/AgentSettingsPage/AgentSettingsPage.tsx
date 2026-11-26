@@ -11,7 +11,6 @@ import {
   ProjectConfigSettings,
 } from './ProjectConfigSettings/ProjectConfigSettings'
 import { OpenProjectFolderButton } from './OpenProjectFolderButton/OpenProjectFolderButton'
-import { ProjectLogoSettings } from './ProjectLogoSettings/ProjectLogoSettings'
 import {
   ProviderSourceSettings,
   useProviderSource,
@@ -109,7 +108,6 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
         </TabsContent>
         <TabsContent value='config' className='flex flex-col gap-6'>
           <ProjectConfigFile />
-          <ProjectLogoSettings />
           <ProjectConfigSettings />
         </TabsContent>
         <TabsContent value='shortcuts'>

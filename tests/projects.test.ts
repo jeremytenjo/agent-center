@@ -21,7 +21,7 @@ import {
   setProjectPinned,
 } from '../desktop/projects/projects'
 
-test('pinned projects stay first and retain their pin when reopened or their logo changes', () => {
+test('pinned projects stay first and retain their pin when reopened or their logo changes', async () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'agent-center-pinned-projects-')))
   const file = join(root, 'projects.json')
   const legacyFile = join(root, 'legacy.json')
@@ -39,7 +39,7 @@ test('pinned projects stay first and retain their pin when reopened or their log
       ['first', 'second'],
     )
     registerProject({ file, legacyFile, directory: second })
-    setProjectLogoPath({ file, legacyFile, directory: first, logoPath: 'logo.png' })
+    await setProjectLogoPath({ file, legacyFile, directory: first, logoPath: 'logo.png' })
     registerProject({ file, legacyFile, directory: first })
     assert.equal(readProjects({ file, legacyFile }).projects[0]?.pinned, true)
     setProjectPinned({ file, legacyFile, directory: first, pinned: false })
@@ -147,7 +147,7 @@ test('reads the configured project favicon and ignores paths outside the project
   }
 })
 
-test('project logo patterns support globs and regular expressions without leaving the project', () => {
+test('project logo patterns support globs and regular expressions without leaving the project', async () => {
   const root = mkdtempSync(join(tmpdir(), 'agent-center-logo-pattern-'))
   const project = join(root, 'project')
   const file = join(root, 'projects.json')
@@ -202,7 +202,7 @@ test('project logo patterns support globs and regular expressions without leavin
       'regex:^assets/.*/favicon\\.png$',
     )
     writeFileSync(join(project, 'assets', 'brand', 'logo[1].png'), 'chosen')
-    setProjectLogoPath({
+    await setProjectLogoPath({
       file,
       legacyFile,
       directory: project,
@@ -216,24 +216,22 @@ test('project logo patterns support globs and regular expressions without leavin
       readProjects({ file, legacyFile }).projects[0]?.favicon,
       `data:image/png;base64,${Buffer.from('chosen').toString('base64')}`,
     )
-    assert.throws(
-      () =>
-        setProjectLogoPath({
-          file,
-          legacyFile,
-          directory: project,
-          logoPath: '../outside.png',
-        }),
+    await assert.rejects(
+      setProjectLogoPath({
+        file,
+        legacyFile,
+        directory: project,
+        logoPath: '../outside.png',
+      }),
       /inside the project/,
     )
-    assert.throws(
-      () =>
-        setProjectLogoPath({
-          file,
-          legacyFile,
-          directory: project,
-          logoPath: 'assets/missing.png',
-        }),
+    await assert.rejects(
+      setProjectLogoPath({
+        file,
+        legacyFile,
+        directory: project,
+        logoPath: 'assets/missing.png',
+      }),
       /could not be read/,
     )
     assert.equal(

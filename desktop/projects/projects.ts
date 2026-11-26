@@ -1,6 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
+
+import { updateProjectConfig } from '../../src/core/repositories/projectConfig/projectConfig'
 type Project = {
   name: string
   path: string
@@ -12,6 +14,18 @@ type Files = { file: string; legacyFile: string }
 type ProjectInput = Files & { directory: string }
 
 const defaultLogoPattern = '**/**/favicon.*'
+
+function readLogoPathFromConfig(directory: string): string | undefined {
+  try {
+    const configPath = path.join(directory, 'agent-center.config.ts')
+    if (!fs.existsSync(configPath)) return undefined
+    const source = fs.readFileSync(configPath, 'utf8')
+    const match = source.match(/logoPath:\s*(['"])([^'"]+)\1/)
+    return match?.[2]
+  } catch {
+    return undefined
+  }
+}
 
 function validateLogoPattern(props: { pattern: string }): { pattern: string } {
   const pattern = props.pattern.trim() || defaultLogoPattern
@@ -175,15 +189,19 @@ function readProjects(props: Files) {
   }
   return {
     projects: projects
-      .map((item) => ({
-        ...item,
-        available: fs.existsSync(path.join(item.path, '.git')),
-        ...readFavicon({
-          directory: item.path,
-          logoPattern: item.logoPattern,
-          logoPath: item.logoPath,
-        }),
-      }))
+      .map((item) => {
+        const logoPath = readLogoPathFromConfig(item.path) ?? item.logoPath
+        return {
+          ...item,
+          ...(logoPath ? { logoPath } : {}),
+          available: fs.existsSync(path.join(item.path, '.git')),
+          ...readFavicon({
+            directory: item.path,
+            logoPattern: item.logoPattern,
+            logoPath,
+          }),
+        }
+      })
       .sort((a, b) => Number(b.pinned === true) - Number(a.pinned === true)),
   }
 }
@@ -252,7 +270,7 @@ function setProjectLogoPattern(props: ProjectInput & { pattern: string }) {
   )
   return { pattern }
 }
-function setProjectLogoPath(props: ProjectInput & { logoPath: string }) {
+async function setProjectLogoPath(props: ProjectInput & { logoPath: string }) {
   const directory = fs.realpathSync(props.directory)
   const logoPath = props.logoPath
   if (
@@ -281,6 +299,7 @@ function setProjectLogoPath(props: ProjectInput & { logoPath: string }) {
     throw new Error('The project is not registered.')
   if (!readFavicon({ directory, logoPath }).favicon)
     throw new Error('The selected project image could not be read.')
+  await updateProjectConfig({ root: directory, patch: { project: { logoPath } } })
   fs.writeFileSync(
     props.file,
     JSON.stringify(
@@ -290,7 +309,7 @@ function setProjectLogoPath(props: ProjectInput & { logoPath: string }) {
           path: item.path,
           ...(item.pinned ? { pinned: true } : {}),
           ...(item.path === directory
-            ? { logoPath }
+            ? {}
             : {
                 ...(item.logoPath ? { logoPath: item.logoPath } : {}),
                 ...(item.logoPattern ? { logoPattern: item.logoPattern } : {}),

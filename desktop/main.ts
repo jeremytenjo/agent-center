@@ -1158,7 +1158,7 @@ if (hasSingleInstanceLock)
         pattern,
       })
     })
-    ipcMain.handle('project:set-logo-path', (event, logoPath: unknown) => {
+    ipcMain.handle('project:set-logo-path', async (event, logoPath: unknown) => {
       if (event.sender !== window.webContents || !project || typeof logoPath !== 'string')
         throw new Error('Invalid project logo path.')
       return setProjectLogoPath({

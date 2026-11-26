@@ -89,9 +89,32 @@ test('preview terminals receive configured environment', async () => {
       join(root, 'agent-center.config.ts'),
       "export default { preview: { envFile: '.env.local', env: { AC_PREVIEW_TEST: 'configured' } } }",
     )
-    const { env } = await readPreviewEnvironment({ root })
+    const { env } = await readPreviewEnvironment({ root, fallbackPreviewUrl: 'http://127.0.0.1:4000' })
     assert.equal(env.AC_PREVIEW_TEST, 'configured')
     assert.equal(env.AC_PREVIEW_ONLY, 'present')
+    assert.equal(env.PORT, '4000')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('preview terminals start even when project config has diagnostics', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'terminal-preview-invalid-config-'))
+  try {
+    await writeFile(
+      join(root, 'package.json'),
+      JSON.stringify({ scripts: { dev: 'next dev' } }),
+    )
+    await writeFile(
+      join(root, 'agent-center.config.ts'),
+      'export default { preview: { npmScript: "dev" }, value: process.env.MISSING }',
+    )
+    const { env } = await readPreviewEnvironment({
+      root,
+      fallbackPreviewUrl: 'http://127.0.0.1:3003',
+    })
+    assert.equal(env.BROWSER, 'none')
+    assert.equal(env.PORT, '3003')
   } finally {
     await rm(root, { recursive: true, force: true })
   }

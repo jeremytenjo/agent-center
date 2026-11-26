@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
@@ -161,6 +161,15 @@ export async function writeMainPreviewPort(props: {
   fallback: string
 }): Promise<{ url: string }> {
   const { port } = previewPortSchema.parse({ port: props.port })
+  const fallbackPort = localPortOf({ url: props.fallback }).port
+  if (fallbackPort !== null && port === fallbackPort) {
+    try {
+      await unlink(previewPortFile(props))
+    } catch {
+      // No local override to clear.
+    }
+    return { url: props.fallback }
+  }
   const file = previewPortFile(props)
   await mkdir(dirname(file), { recursive: true, mode: 0o700 })
   const temporary = `${file}.${process.pid}.tmp`

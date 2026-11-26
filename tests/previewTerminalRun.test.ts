@@ -10,7 +10,7 @@ import {
   subscribePreviewTerminalRun,
 } from '../src/lib/previewTerminalRun'
 
-test('uses the configured preview script or an available dev script', () => {
+test('uses only the configured preview script or command', () => {
   assert.deepEqual(
     resolvePreviewScript({
       configured: 'web',
@@ -19,7 +19,7 @@ test('uses the configured preview script or an available dev script', () => {
       port: '3000',
       scripts: ['dev', 'web'],
     }),
-    { script: 'web', command: 'npm run web' },
+    { script: 'web', command: 'npm run web', error: null },
   )
   assert.deepEqual(
     resolvePreviewScript({
@@ -29,7 +29,21 @@ test('uses the configured preview script or an available dev script', () => {
       port: '3000',
       scripts: ['dev'],
     }),
-    { script: 'dev', command: 'npm run dev' },
+    {
+      script: null,
+      command: null,
+      error: 'Set the preview npm script in Project settings before starting the dev server.',
+    },
+  )
+  assert.deepEqual(
+    resolvePreviewScript({
+      configured: 'dev',
+      customCommand: null,
+      args: null,
+      port: '3003',
+      scripts: ['dev', 'dev:nextjs'],
+    }),
+    { script: 'dev', command: 'npm run dev', error: null },
   )
   assert.deepEqual(
     resolvePreviewScript({
@@ -39,7 +53,11 @@ test('uses the configured preview script or an available dev script', () => {
       port: '3000',
       scripts: ['dev'],
     }),
-    { script: null, command: null },
+    {
+      script: null,
+      command: null,
+      error: 'The preview script “missing” is not in package.json. Update it in Project settings.',
+    },
   )
   assert.deepEqual(
     resolvePreviewScript({
@@ -49,7 +67,7 @@ test('uses the configured preview script or an available dev script', () => {
       port: '3000',
       scripts: [],
     }),
-    { script: '__preview__', command: 'vite --port 3000' },
+    { script: '__preview__', command: 'vite --port 3000', error: null },
   )
 })
 

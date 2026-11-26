@@ -4,6 +4,7 @@ import {
   type PreviewFramework,
 } from '../detectPreviewFramework/detectPreviewFramework'
 import { prepareMetroInspector } from '../prepareMetroInspector/prepareMetroInspector'
+import { prepareNextInspector } from '../prepareNextInspector/prepareNextInspector'
 import { prepareViteInspector } from '../prepareViteInspector/prepareViteInspector'
 import { readKeyboardShortcuts } from '../../../core/repositories/keyboardShortcuts/keyboardShortcuts'
 import {
@@ -27,6 +28,7 @@ export async function preparePreviewInspector(props: {
   env: Record<string, string>
   args?: string[]
   warning?: string
+  nextWrapperPath?: string
 }> {
   const { framework } = detectPreviewFramework({ root: props.root })
   const { path } = createEditorHelper()
@@ -71,10 +73,26 @@ export async function preparePreviewInspector(props: {
       ...(vite.warning ? { warning: vite.warning } : {}),
     }
   }
+  if (framework === 'next') {
+    const next = prepareNextInspector({
+      root: props.root,
+      agentCenterUrl: props.agentCenterUrl,
+      editorPath: path,
+      script: props.script,
+      custom: props.custom,
+      hotKeys,
+    })
+    return {
+      framework,
+      env: next.env,
+      ...(next.wrapperPath ? { nextWrapperPath: next.wrapperPath } : {}),
+      ...(next.warning ? { warning: next.warning } : {}),
+    }
+  }
   return {
     framework,
     env: base,
-    ...(framework === 'next' || framework === 'webpack'
+    ...(framework === 'webpack'
       ? {
           warning: `Code Inspector is detected as ${framework}, but its preview adapter is not wired yet.`,
         }

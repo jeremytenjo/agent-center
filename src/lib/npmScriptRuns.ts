@@ -23,6 +23,10 @@ export function getNpmScriptRunsSnapshot(): NpmScriptRun[] {
   return snapshot
 }
 
+export function workspaceHasNpmScriptRun(workspaceId: string): boolean {
+  return getNpmScriptRunsSnapshot().some((run) => run.workspaceId === workspaceId)
+}
+
 export function getNpmScriptRun(
   script: string,
   workspaceId: string,

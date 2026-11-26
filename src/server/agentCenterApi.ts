@@ -21,6 +21,7 @@ import {
   readProjectFile,
 } from '../core/repositories/projectFiles/projectFiles'
 import { getProjectMedia } from '../lib/projectMedia/projectMedia'
+import { applyPreviewPort } from '../lib/mainAppUrl/mainAppUrl'
 import {
   clearProjectConfigCache,
   readProjectConfig,
@@ -74,6 +75,7 @@ import {
   agentModelRuntimeSchema,
 } from '../schemas/agentModel.schema'
 import { keyboardShortcutsResponseSchema } from '../schemas/keyboardShortcut.schema'
+import { projectConfigPatchSchema } from '../schemas/projectConfig.schema'
 import type { FeatureState, SectionApproval } from '../schemas/state.schema'
 import { approveDecision } from '../core/approvals/approveDecision/approveDecision'
 import { resolvePlanApproval } from '../core/approvals/resolvePlanApproval/resolvePlanApproval'
@@ -233,7 +235,6 @@ import {
   localPortOf,
   readMainPreviewUrl,
   readPortOwnership,
-  writeMainPreviewPort,
 } from '../core/repositories/portOwner/portOwner'
 import { resolveRepositoryPath } from '../core/repositories/repositoryScanner/scanRepository/scanRepository'
 
@@ -758,14 +759,17 @@ export function agentCenterApiPlugin(props: {
     basePort: Number(new URL(props.mainAppUrl ?? 'http://127.0.0.1:8081').port) || 8081,
   })
   const electronPreviews = createElectronPreviews({ root: props.root })
-  /** Main's preview address, after any local move off a port another app holds. */
-  const mainPreviewUrl = async (): Promise<string> =>
-    (
-      await readMainPreviewUrl({
-        root: props.root,
-        fallback: props.mainAppUrl ?? 'http://127.0.0.1:8081',
-      })
-    ).url
+  const defaultMainPreviewUrl = (): string => props.mainAppUrl ?? 'http://127.0.0.1:8081'
+  const defaultMainPreviewPort = (): number =>
+    localPortOf({ url: defaultMainPreviewUrl() }).port ?? 8081
+  /** Main's preview address from preview.port, with a legacy local override as fallback. */
+  const mainPreviewUrl = async (): Promise<string> => {
+    const fallback = defaultMainPreviewUrl()
+    const configured = (await readProjectConfig({ root: props.root })).config.preview
+      ?.port
+    if (configured) return applyPreviewPort({ url: fallback, port: configured })
+    return (await readMainPreviewUrl({ root: props.root, fallback })).url
+  }
   const runner = createRuntimeSupervisor({ root: props.root })
   /** The projects screen manages only the Agent Center global provider accounts. */
   const homeGlobalScope = process.env.AGENT_CENTER_PROVIDER_SCOPE === 'global'
@@ -3584,31 +3588,14 @@ export function agentCenterApiPlugin(props: {
               result,
               featuresPath,
               featuresExists,
+              defaultPreviewPort: defaultMainPreviewPort(),
               diagnostics,
             }),
           })
           return
         }
         if (url.pathname === '/api/project/config' && request.method === 'POST') {
-          const parsed = z
-            .object({
-              preview: z
-                .object({
-                  npmScript: z.string().trim().max(64).nullable(),
-                })
-                .strict()
-                .optional(),
-              features: z
-                .object({ path: z.string().trim().max(256).nullable() })
-                .strict()
-                .optional(),
-            })
-            .strict()
-            .refine(
-              (value) => value.preview !== undefined || value.features !== undefined,
-              { message: 'Choose a project setting to save.' },
-            )
-            .safeParse(await readBody({ request }))
+          const parsed = projectConfigPatchSchema.safeParse(await readBody({ request }))
           if (!parsed.success)
             throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
@@ -3619,6 +3606,11 @@ export function agentCenterApiPlugin(props: {
             const updated = await updateProjectConfig({
               root: await projectRoot(),
               patch: parsed.data,
+            })
+            broadcast({
+              type: 'project-file-changed',
+              path: updated.file,
+              at: new Date().toISOString(),
             })
             sendJson({ response, status: 200, body: { ok: true, file: updated.file } })
           } catch (error) {
@@ -3832,7 +3824,33 @@ export function agentCenterApiPlugin(props: {
           return
         }
         if (url.pathname === '/api/project/preview-port' && request.method === 'GET') {
-          const { port } = localPortOf({ url: url.searchParams.get('url') ?? '' })
+          const checkUrl = url.searchParams.get('url')
+          if (!checkUrl) {
+            const fallback = defaultMainPreviewUrl()
+            const previewUrl = await mainPreviewUrl()
+            const current = localPortOf({ url: previewUrl })
+            const defaults = localPortOf({ url: fallback })
+            const configured = (await readProjectConfig({ root: props.root })).config
+              .preview?.port
+            if (current.port === null || defaults.port === null)
+              throw new AgentCenterError({
+                code: ERROR_CODES.invalidArguments,
+                message: 'The main preview needs a local http address.',
+              })
+            sendJson({
+              response,
+              status: 200,
+              body: {
+                url: previewUrl,
+                port: current.port,
+                defaultUrl: fallback,
+                defaultPort: defaults.port,
+                customized: Boolean(configured) || previewUrl !== fallback,
+              },
+            })
+            return
+          }
+          const { port } = localPortOf({ url: checkUrl })
           if (port === null)
             throw new AgentCenterError({
               code: ERROR_CODES.invalidArguments,
@@ -3857,14 +3875,23 @@ export function agentCenterApiPlugin(props: {
               code: ERROR_CODES.conflict,
               message: `Port ${input.port} is used by ${owner.owner.name}. Choose another port.`,
             })
+          const fallback = defaultMainPreviewUrl()
+          const defaultPort = defaultMainPreviewPort()
+          await updateProjectConfig({
+            root: props.root,
+            patch: {
+              preview: { port: input.port === defaultPort ? null : input.port },
+            },
+          })
           sendJson({
             response,
             status: 200,
-            body: await writeMainPreviewPort({
-              root: props.root,
-              port: input.port,
-              fallback: props.mainAppUrl ?? 'http://127.0.0.1:8081',
-            }),
+            body: {
+              url: applyPreviewPort({
+                url: fallback,
+                port: input.port === defaultPort ? null : input.port,
+              }),
+            },
           })
           return
         }

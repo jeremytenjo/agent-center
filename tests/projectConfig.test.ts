@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -37,6 +45,70 @@ test('finds a config at the root or inside a vendored integration', async () => 
     const resolved = await resolveFeaturesRoot({ root, refresh: true })
     assert.equal(resolved.featuresPath, 'product/features')
     assert.equal(resolved.featuresRoot, join(await realpath(root), 'product', 'features'))
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('writes preview.port without disturbing preview.command', async () => {
+  const root = await createRoot()
+  try {
+    await writeFile(
+      join(root, 'agent-center.config.ts'),
+      `export default {
+  preview: {
+    // Keep this comment when saving preview.port.
+    command: 'npm',
+    args: ['run', 'dev:nextjs', '--', '-p', '{port}'],
+  },
+}
+`,
+    )
+    await updateProjectConfig({ root, patch: { preview: { port: 3010 } } })
+    const result = await readProjectConfig({ root, refresh: true })
+    assert.equal(result.config.preview?.port, 3010)
+    assert.equal(result.config.preview?.command, 'npm')
+    assert.deepEqual(result.config.preview?.args, [
+      'run',
+      'dev:nextjs',
+      '--',
+      '-p',
+      '{port}',
+    ])
+    const source = await readFile(join(root, 'agent-center.config.ts'), 'utf8')
+    assert.match(source, /port: 3010/)
+    assert.match(source, /Keep this comment/)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('updates preview command, workspaces, and env together', async () => {
+  const root = await createRoot()
+  try {
+    await writeFile(
+      join(root, 'agent-center.config.ts'),
+      `export default { preview: { npmScript: 'dev' }, features: { path: 'features' } }\n`,
+    )
+    await updateProjectConfig({
+      root,
+      patch: {
+        preview: {
+          npmScript: null,
+          command: 'npm',
+          args: ['run', 'dev:nextjs', '--', '-p', '{port}'],
+          port: 3005,
+          env: { PUBLIC_URL: 'http://localhost:3005' },
+        },
+        workspaces: { agentWorktrees: true },
+      },
+    })
+    const result = await readProjectConfig({ root, refresh: true })
+    assert.equal(result.config.preview?.command, 'npm')
+    assert.equal(result.config.preview?.npmScript, undefined)
+    assert.equal(result.config.preview?.port, 3005)
+    assert.deepEqual(result.config.preview?.env, { PUBLIC_URL: 'http://localhost:3005' })
+    assert.equal(result.config.workspaces?.agentWorktrees, true)
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -155,7 +227,7 @@ export default defineAgentCenterConfig({
     await writeFile(path, `export default { preview: { script: process.env.SCRIPT } }\n`)
     const invalid = await readProjectConfig({ root, refresh: true })
     assert.equal(invalid.source, 'config')
-    assert.ok(invalid.diagnostics.some((diagnostic) => diagnostic.code === 'AC100'))
+    assert.ok(invalid.diagnostics.some((diagnostic) => diagnostic.code === 'AC103'))
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -211,6 +283,7 @@ test('redacts inline environment values from the API view', async () => {
       result,
       featuresPath: 'features',
       featuresExists: false,
+      defaultPreviewPort: 8081,
     })
     assert.deepEqual(view.config.preview.envKeys, ['SECRET_VALUE'])
     assert.equal(view.configFile, join(root, 'agent-center.config.ts'))
@@ -287,12 +360,103 @@ test('ignores unrelated asset files when applying the discovery budget', async (
         result: config,
         featuresPath: 'features',
         featuresExists: false,
+        defaultPreviewPort: 8081,
       }).config.preview.npmScript,
       'dev',
     )
     await mkdir(join(root, 'another'))
     const bounded = await findProjectConfigFiles({ root, maxEntries: 1 })
     assert.match(bounded.diagnostics[0]?.message ?? '', /Stopped looking/)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('writes project.logoPath to the config file', async () => {
+  const root = await createRoot()
+  try {
+    await writeFile(join(root, 'logo.png'), 'logo')
+    await writeFile(join(root, 'agent-center.config.ts'), `export default { features: { path: 'features' } }\n`)
+    await updateProjectConfig({
+      root,
+      patch: { project: { logoPath: 'logo.png' } },
+    })
+    const result = await readProjectConfig({ root, refresh: true })
+    assert.equal(result.diagnostics.length, 0)
+    assert.equal(result.config.project?.logoPath, 'logo.png')
+    const source = await readFile(join(root, 'agent-center.config.ts'), 'utf8')
+    assert.match(source, /logoPath: ['"]logo\.png['"]/)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('reads preview port from an imported app.config.js module', async () => {
+  const root = await createRoot()
+  try {
+    await writeFile(
+      join(root, 'app.config.js'),
+      `const appConfig = {
+  nextjs: { port: 3003 },
+  featureFlags: { email: { enabled: process.env.NODE_ENV === 'production' } },
+}
+export default appConfig
+`,
+    )
+    await writeFile(
+      join(root, 'agent-center.config.ts'),
+      `import { defineAgentCenterConfig } from '@agent-center/schemas/define'
+import appConfig from './app.config'
+
+export default defineAgentCenterConfig({
+  preview: {
+    port: appConfig.nextjs.port,
+    command: 'npm',
+    args: ['run', 'dev:nextjs', '--', '-p', '{port}'],
+  },
+})
+`,
+    )
+    const result = await readProjectConfig({ root, refresh: true })
+    assert.equal(result.diagnostics.length, 0)
+    assert.equal(result.config.preview?.port, 3003)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('reads preview values from imported declarative config objects', async () => {
+  const root = await createRoot()
+  try {
+    await writeFile(
+      join(root, 'app.config.ts'),
+      `export default { nextjs: { port: 3003 } }\n`,
+    )
+    await writeFile(
+      join(root, 'agent-center.config.ts'),
+      `import { defineAgentCenterConfig } from '@agent-center/schemas/define'
+import appConfig from './app.config'
+
+export default defineAgentCenterConfig({
+  preview: {
+    port: appConfig.nextjs.port,
+    command: 'npm',
+    args: ['run', 'dev:nextjs', '--', '-p', '{port}'],
+  },
+})
+`,
+    )
+    const result = await readProjectConfig({ root, refresh: true })
+    assert.equal(result.diagnostics.length, 0)
+    assert.equal(result.config.preview?.port, 3003)
+    assert.equal(result.config.preview?.command, 'npm')
+    assert.deepEqual(result.config.preview?.args, [
+      'run',
+      'dev:nextjs',
+      '--',
+      '-p',
+      '{port}',
+    ])
   } finally {
     await rm(root, { recursive: true, force: true })
   }
