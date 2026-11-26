@@ -58,6 +58,10 @@ import {
   subscribePreviewTerminalOutput,
 } from '../../lib/previewTerminalOutput/previewTerminalOutput'
 import { cn } from '../../lib/utils'
+import {
+  PreviewCheckLog,
+  type PreviewCheckStep,
+} from '../../components/PreviewCheckLog/PreviewCheckLog'
 import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
 import { useDockTabCycle } from '../../hooks/useDockTabCycle/useDockTabCycle'
 import { getPersistablePreviewUrl, readWorkspaceLayout } from './utils/workspaceLayout'
@@ -551,6 +555,57 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     window.addEventListener('workspace-refresh-preview', refresh)
     return () => window.removeEventListener('workspace-refresh-preview', refresh)
   }, [props.api.id, status, workspaceId])
+  const previewUrl = props.params.url
+  const checkSteps = (check: { checkingOwner: boolean }): PreviewCheckStep[] => {
+    const isMain = workspaceId === MAIN_WORKSPACE_ID
+    const port = (() => {
+      try {
+        return new URL(previewUrl).port
+      } catch {
+        return ''
+      }
+    })()
+    const steps: PreviewCheckStep[] = []
+    if (isMain)
+      steps.push(
+        previewCommand
+          ? {
+              id: 'config',
+              text: `Preview command: ${previewCommand}`,
+              state: 'done',
+            }
+          : previewSetupError
+            ? { id: 'config', text: previewSetupError, state: 'failed' }
+            : {
+                id: 'config',
+                text: 'Reading project config…',
+                state: 'running',
+              },
+      )
+    steps.push({
+      id: 'dev',
+      text: devRunning
+        ? 'Dev server process is running in the terminal'
+        : 'No dev server process running yet',
+      state: 'info',
+    })
+    steps.push(
+      check.checkingOwner
+        ? { id: 'probe', text: `${previewUrl} answered`, state: 'done' }
+        : {
+            id: 'probe',
+            text: `Waiting for ${previewUrl} to answer…`,
+            state: 'running',
+          },
+    )
+    if (check.checkingOwner)
+      steps.push({
+        id: 'owner',
+        text: `Checking which project serves port ${port || 'this port'}…`,
+        state: 'running',
+      })
+    return steps
+  }
   if (previewBooting && status !== 'running') {
     return (
       <div className='flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground'>
@@ -578,7 +633,13 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     return (
       <div className='flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground'>
         {status === 'checking' ? (
-          'Checking project preview…'
+          <>
+            <p>Checking project preview…</p>
+            <PreviewCheckLog
+              steps={checkSteps({ checkingOwner: false })}
+              output={bootLines}
+            />
+          </>
         ) : (
           <>
             {props.params.devMessage ? (
@@ -679,7 +740,8 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   if (checksOwner && ownerChecked !== props.params.url) {
     return (
       <div className='flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground'>
-        Checking project preview…
+        <p>Checking project preview…</p>
+        <PreviewCheckLog steps={checkSteps({ checkingOwner: true })} output={bootLines} />
       </div>
     )
   }
