@@ -464,3 +464,75 @@ test('self-verification is refused by default and allowed with an explicit flag'
     await fixture.cleanup()
   }
 })
+
+test('the feature’s own review evidence does not count against task scope', async () => {
+  const fixture = await createTempRepository()
+  try {
+    initGit({ root: fixture.root })
+    const claim = await claimTask({
+      feature: fixture.feature,
+      stateFile: fixture.stateFile,
+      planVersion: fixture.planVersion,
+      taskId: 'T-01',
+      agent: 'codex',
+      root: fixture.root,
+    })
+    await mkdir(join(fixture.root, 'src'), { recursive: true })
+    await writeFile(join(fixture.root, 'src', 'workflow.ts'), 'export const workflow = true\n')
+    const evidence = join(fixture.root, 'review', fixture.feature.id, 'T-01')
+    await mkdir(evidence, { recursive: true })
+    await writeFile(join(evidence, 'test.log'), 'ok\n')
+    execFileSync('git', ['add', '.'], { cwd: fixture.root })
+    execFileSync('git', ['commit', '-m', 'work and evidence'], {
+      cwd: fixture.root,
+      stdio: 'ignore',
+    })
+
+    const completed = await completeTask({
+      feature: fixture.feature,
+      stateFile: fixture.stateFile,
+      planVersion: fixture.planVersion,
+      taskId: 'T-01',
+      agent: 'codex',
+      session: claim.session,
+      root: fixture.root,
+    })
+    assert.deepEqual(completed.scope?.changedFiles, ['src/workflow.ts'])
+
+    // Another feature's review folder is still outside this task's scope.
+    const other = join(fixture.root, 'review', 'another-feature')
+    await mkdir(other, { recursive: true })
+    await writeFile(join(other, 'notes.md'), 'not this feature\n')
+    await startReview({
+      feature: fixture.feature,
+      stateFile: fixture.stateFile,
+      taskId: 'T-01',
+      reviewer: 'reviewer',
+    })
+    await recordEvaluation({
+      feature: fixture.feature,
+      stateFile: fixture.stateFile,
+      planVersion: fixture.planVersion,
+      evaluationId: 'E-01',
+      result: 'pass',
+      evaluatedBy: 'reviewer',
+    })
+    await assert.rejects(
+      () =>
+        verifyTask({
+          feature: fixture.feature,
+          stateFile: fixture.stateFile,
+          planVersion: fixture.planVersion,
+          taskId: 'T-01',
+          reviewer: 'reviewer',
+          root: fixture.root,
+        }),
+      (error: unknown) =>
+        error instanceof AgentCenterError &&
+        error.code === 'E_TASK_SCOPE_VIOLATION' &&
+        error.message.includes('review/another-feature/notes.md'),
+    )
+  } finally {
+    await fixture.cleanup()
+  }
+})

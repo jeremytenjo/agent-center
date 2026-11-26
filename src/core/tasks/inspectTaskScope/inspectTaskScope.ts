@@ -29,6 +29,12 @@ export function inspectTaskScope(props: {
   files: FeatureDefinition['tasks'][number]['files']
   baseRevision?: string
   claimChangedFiles?: string[]
+  /**
+   * The feature whose review evidence (`review/<featureId>/`) the workflow asks
+   * agents to commit. Those logs are not implementation changes, so they never
+   * count against a task's writable files.
+   */
+  featureId?: string
 }): TaskScopeResult {
   const insideWorkTree = runGit({
     root: props.root,
@@ -68,8 +74,10 @@ export function inspectTaskScope(props: {
       .forEach((file) => changed.add(file))
   }
 
+  const evidencePrefix = props.featureId ? `review/${props.featureId}/` : undefined
   const changedFiles = [...changed]
     .filter((file) => !file.includes('.agent-center/'))
+    .filter((file) => !evidencePrefix || !file.startsWith(evidencePrefix))
     .filter((file) => !baseline.has(file))
     .sort()
   const writable = new Set(

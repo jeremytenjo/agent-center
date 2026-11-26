@@ -155,7 +155,7 @@ export async function claimTask(props: {
     })
   }
   const baseline = worktreeRoot
-    ? inspectTaskScope({ root: worktreeRoot, files: task.files })
+    ? inspectTaskScope({ root: worktreeRoot, files: task.files, featureId: props.feature.id })
     : undefined
   const session = props.session?.trim() || `session-${randomUUID()}`
   const agent = props.agent.trim()
@@ -318,6 +318,7 @@ export async function completeTask(props: {
         ? inspectTaskScope({
             root: scopeRoot,
             files: task.files,
+            featureId: props.feature.id,
             ...(current.baseRevision ? { baseRevision: current.baseRevision } : {}),
             ...(current.claimChangedFiles
               ? { claimChangedFiles: current.claimChangedFiles }
@@ -766,6 +767,7 @@ export async function verifyTask(props: {
         ? inspectTaskScope({
             root: scopeRoot,
             files: task.files,
+            featureId: props.feature.id,
             ...(current.baseRevision ? { baseRevision: current.baseRevision } : {}),
             ...(current.claimChangedFiles
               ? { claimChangedFiles: current.claimChangedFiles }
