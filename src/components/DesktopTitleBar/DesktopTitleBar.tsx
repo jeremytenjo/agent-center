@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CheckIcon, EllipsisIcon, PlusIcon } from 'lucide-react'
 import { PinStateIcon } from '../ui/PinStateIcon'
 import { ProviderUsageStatus } from '../ProviderUsageStatus/ProviderUsageStatus'
+import { HostUpdateControls } from '../HostUpdateControls/HostUpdateControls'
 import useSWR from 'swr'
 
 import { useHashRoute } from '../../hooks/useHashRoute'
@@ -297,6 +298,7 @@ export function DesktopTitleBar() {
         </span>
       ) : null}
       <div className='ml-auto flex min-w-0 items-center gap-2'>
+        {outsideProject ? null : <HostUpdateControls />}
         {outsideProject ? null : <ProviderUsageStatus />}
         {pinned ? (
           <Button
