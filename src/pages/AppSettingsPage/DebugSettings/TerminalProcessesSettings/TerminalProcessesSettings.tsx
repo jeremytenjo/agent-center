@@ -285,7 +285,7 @@ export function TerminalProcessesSettings() {
             </AlertDialogTitle>
             <AlertDialogDescription className='text-pretty'>
               {pending
-                ? `This ends the process in ${pending.workspaceName}. Its terminal tab keeps the session and shows it as terminated until you restart it.`
+                ? `This ends the process in ${data?.project.name ?? 'this project'} / ${pending.workspaceName}. Its terminal tab keeps the session and shows it as terminated until you restart it.`
                 : 'The process ends and its terminal tab shows the session as terminated.'}
             </AlertDialogDescription>
           </AlertDialogHeader>

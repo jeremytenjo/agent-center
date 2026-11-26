@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import test from 'node:test'
 import { randomUUID } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
@@ -363,6 +363,10 @@ test('terminal process endpoints list and terminate sessions', async () => {
         const listed = await getJson(`${base}/api/terminal/processes`)
         assert.equal(listed.status, 200)
         assert.equal(listed.body.available, true)
+        assert.deepEqual(listed.body.project, {
+          name: basename(fixture.root),
+          root: fixture.root,
+        })
         const processes = listed.body.processes as TerminalProcess[]
         assert.equal(processes.length, 1)
         assert.equal(processes[0]?.id, 'panel-1@main')
