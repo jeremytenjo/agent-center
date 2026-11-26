@@ -163,7 +163,9 @@ export async function buildDesktop(props: { path: string }): Promise<void> {
     bundle: true,
     platform: 'node',
     format: 'cjs',
-    external: ['electron'],
+    // main.ts bundles this module, which loads esbuild lazily; bundling esbuild
+    // itself breaks its binary lookup at runtime.
+    external: ['electron', 'esbuild'],
     logLevel: 'silent',
   })
 }

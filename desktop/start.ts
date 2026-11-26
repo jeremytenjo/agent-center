@@ -62,8 +62,8 @@ const electronArgs = process.argv.slice(2).filter((arg) => arg !== '--source')
  * starts again from the then-current snapshot when it exits asking to restart.
  * `--source` keeps the live-from-source mode for working on Agent Center by hand.
  */
-async function runFromSnapshot(): Promise<boolean> {
-  if (fromSource) return false
+async function runFromSnapshot(options: { afterUpdate?: boolean } = {}): Promise<boolean> {
+  if (fromSource && !options.afterUpdate) return false
   const first = await resolveHostSnapshot({ userData: defaultUserData() })
   if (!first) return false
   let running: ReturnType<typeof spawn> | undefined
@@ -101,7 +101,7 @@ const watcher = await context({
   bundle: true,
   platform: 'node',
   format: 'cjs',
-  external: ['electron'],
+  external: ['electron', 'esbuild'],
   plugins: [
     {
       name: 'restart-electron',
@@ -129,6 +129,17 @@ const watcher = await context({
             child.once('exit', (code) => {
               if (restarting || stopping) return
               stopping = true
+              // The app was updated to a snapshot: leave source mode and run from it.
+              if (code === hostRestartExitCode) {
+                void watcher
+                  .dispose()
+                  .then(() => runFromSnapshot({ afterUpdate: true }))
+                  .then((ran) => {
+                    if (!ran) process.exitCode = 1
+                    process.exit()
+                  })
+                return
+              }
               process.exitCode = code ?? 1
               void watcher.dispose()
             })

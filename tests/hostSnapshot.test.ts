@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 
 import {
+  buildDesktop,
   hostStatus,
   readHostState,
   resolveHostSnapshot,
@@ -163,5 +164,24 @@ test('a failed install leaves no half-made snapshot behind', async () => {
     assert.equal(fixture.git('worktree', 'list').split('\n').length, 1)
   } finally {
     await fixture.cleanup()
+  }
+})
+
+test('the snapshot desktop build keeps electron and esbuild external', async () => {
+  const base = await realpath(await mkdtemp(join(tmpdir(), 'ac-host-build-')))
+  try {
+    await mkdir(join(base, 'desktop'), { recursive: true })
+    await writeFile(
+      join(base, 'desktop', 'main.ts'),
+      "import 'electron'\nexport const build = () => import('esbuild')\n",
+    )
+    await writeFile(join(base, 'desktop', 'preload.ts'), "import 'electron'\n")
+    await buildDesktop({ path: base })
+    const main = await readFile(join(base, 'desktop', '.build', 'main.cjs'), 'utf8')
+    assert.match(main, /(import|require)\("esbuild"\)/)
+    assert.doesNotMatch(main, /require\.resolve\("esbuild"\)/)
+    assert.ok(existsSync(join(base, 'desktop', '.build', 'preload.cjs')))
+  } finally {
+    await rm(base, { recursive: true, force: true })
   }
 })
