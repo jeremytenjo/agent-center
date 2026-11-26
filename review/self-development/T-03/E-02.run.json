@@ -1,0 +1,23 @@
+{
+ "evaluationId": "E-02",
+ "result": "pass",
+ "evaluatedBy": "claude-review",
+ "gitRevision": "ed48512beb4a58c31de88e8e1af7e5a2721a12f0",
+ "score": 1,
+ "findings": [],
+ "evidence": [
+  {
+   "id": "EV-01",
+   "type": "file",
+   "description": "T-03 review",
+   "path": "review/self-development/T-03/review.md"
+  }
+ ],
+ "remediationTaskIds": [],
+ "harness": {
+  "agent": "claude-code",
+  "provider": "anthropic",
+  "model": "claude-opus-5-5"
+ },
+ "notes": "Covers T-03 (Electron app detection, preview manager, API)."
+}
