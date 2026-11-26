@@ -1,0 +1,30 @@
+(node:78476) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✖ persistent terminal process survives termination of its parent process group (4134.016291ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4699.956958
+
+✖ failing tests:
+
+test at tests/workspaceTerminal.test.ts:5:1430
+✖ persistent terminal process survives termination of its parent process group (4134.016291ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  '' !== 'survived'
+  
+      at TestContext.<anonymous> (/Users/jeremytenjo/Dev/agent-center/tests/workspaceTerminal.test.ts:649:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: 'survived',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

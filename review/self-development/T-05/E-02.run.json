@@ -1,0 +1,23 @@
+{
+ "evaluationId": "E-02",
+ "result": "pass",
+ "evaluatedBy": "claude-review",
+ "gitRevision": "08b874a630c37a46ee9a50c7f0675f532748a19a",
+ "score": 1,
+ "findings": [],
+ "evidence": [
+  {
+   "id": "EV-01",
+   "type": "file",
+   "description": "T-05 review",
+   "path": "review/self-development/T-05/review.md"
+  }
+ ],
+ "remediationTaskIds": [],
+ "harness": {
+  "agent": "claude-code",
+  "provider": "anthropic",
+  "model": "claude-opus-5-5"
+ },
+ "notes": "Covers T-05 (Electron Preview panel). One known flaky terminal test failed in the full run and passed alone."
+}
