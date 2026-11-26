@@ -31,3 +31,10 @@ export function terminalFailureMessage(props: {
 export function summarizeTerminalOutputForFailure(history: string): string {
   return stripTerminalAnsi(history).slice(-12_000)
 }
+
+/** The line a terminal tab shows after the Debug page terminated its process. */
+export function terminalTerminatedMessage(props: { at?: string }): string {
+  const at = props.at ? new Date(props.at) : null
+  const when = at && Number.isFinite(at.getTime()) ? ` at ${at.toLocaleTimeString()}` : ''
+  return `Terminated from the Debug page${when}.`
+}

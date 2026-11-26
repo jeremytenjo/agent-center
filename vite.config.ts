@@ -10,6 +10,7 @@ import { resolveMainAppUrl } from './src/lib/mainAppUrl/mainAppUrl'
 import { agentCenterApiPlugin } from './src/server/agentCenterApi'
 import { resolveServerRoot } from './src/server/resolveServerRoot/resolveServerRoot'
 import { terminalPlugin } from './src/server/terminalPlugin/terminalPlugin'
+import type { TerminalRuntime } from './src/server/terminalPlugin/terminalRuntime'
 import { createWorkspaceRoots } from './src/server/workspaces/workspaceRoots'
 
 const integrationDirectory = dirname(fileURLToPath(import.meta.url))
@@ -34,7 +35,7 @@ export default defineConfig(async ({ mode }) => {
     dependencies,
   }).url
   const workspaceRoots = createWorkspaceRoots({ root: repositoryRoot })
-  const terminalLifecycle: { stopWorkspace?: (root: string) => void } = {}
+  const terminalLifecycle: TerminalRuntime = {}
   return {
     plugins: [
       react(),
@@ -49,6 +50,7 @@ export default defineConfig(async ({ mode }) => {
       terminalPlugin({
         root: repositoryRoot,
         resolveWorkspaceRoot: (id) => workspaceRoots.resolveRoot(id),
+        listWorkspaces: () => workspaceRoots.list(),
         lifecycle: terminalLifecycle,
       }),
     ],

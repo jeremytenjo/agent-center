@@ -2,11 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
+import { Badge } from '../ui/Ui'
 import { Button } from '../ui/button'
 import { startNpmScriptRun, stopNpmScriptRun } from '../../lib/npmScriptRuns'
 import { clearTerminalActivity, setTerminalActivity } from '../../lib/terminalActivity'
 import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
-import { terminalFailureMessage } from '../../lib/terminalFailureMessage/terminalFailureMessage'
+import {
+  terminalFailureMessage,
+  terminalTerminatedMessage,
+} from '../../lib/terminalFailureMessage/terminalFailureMessage'
 
 const sentCommands = new Set<string>()
 
@@ -41,6 +45,7 @@ export function WorkspaceTerminal(props: {
   const sessionId = `${props.sessionKey}@${workspaceId}`
   const [attempt, setAttempt] = useState(0)
   const [error, setError] = useState('')
+  const [terminated, setTerminated] = useState(false)
   const [measured, setMeasured] = useState(Boolean(props.command || props.script))
   const onProcessChange = useRef(props.onProcessChange)
   onProcessChange.current = props.onProcessChange
@@ -63,6 +68,7 @@ export function WorkspaceTerminal(props: {
     if (!element.current || !measured) return
     let disposed = false
     setError('')
+    setTerminated(false)
     const theme = () => {
       const styles = getComputedStyle(element.current!)
       const color = (name: string) => styles.getPropertyValue(name).trim()
@@ -102,8 +108,11 @@ export function WorkspaceTerminal(props: {
     terminal.open(element.current)
     if (element.current.clientWidth > 0 && element.current.clientHeight > 0) fit.fit()
     const resumeOnly = Boolean(props.script && !props.command && attempt === 0)
+    // A command is an explicit run, so it also clears a termination recorded by
+    // the Debug page for the panel it reuses (the preview terminal).
+    const restart = attempt > 0 || Boolean(props.command)
     const socket = new WebSocket(
-      `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/api/workspace/terminal?session=${encodeURIComponent(sessionId)}&workspace=${encodeURIComponent(workspaceId)}&cols=${terminal.cols}&rows=${terminal.rows}${resumeOnly ? '&resume=1' : ''}${props.preview ? '&preview=1' : ''}`,
+      `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/api/workspace/terminal?session=${encodeURIComponent(sessionId)}&workspace=${encodeURIComponent(workspaceId)}&cols=${terminal.cols}&rows=${terminal.rows}${resumeOnly ? '&resume=1' : ''}${props.preview ? '&preview=1' : ''}${props.script ? `&script=${encodeURIComponent(props.script)}` : ''}${restart ? '&restart=1' : ''}`,
     )
     let lastCols = 0
     let lastRows = 0
@@ -242,20 +251,42 @@ export function WorkspaceTerminal(props: {
             message: text,
           })
         }
+        if (message.type === 'terminated') {
+          setTerminated(true)
+          sentCommands.delete(sessionId)
+          onProcessChange.current?.(null)
+          clearTerminalActivity({ workspaceId, panelId: props.sessionKey })
+          stopNpmScriptRun(props.sessionKey, workspaceId)
+          const text = terminalTerminatedMessage({
+            at:
+              typeof message.terminatedAt === 'string' ? message.terminatedAt : undefined,
+          })
+          setError(text)
+          reportPreviewStartFailure({
+            previewStart: props.previewStart,
+            workspaceId,
+            message: text,
+          })
+        }
         if (message.type === 'exit') {
           if (disposed) return
           sentCommands.delete(sessionId)
           onProcessChange.current?.(null)
           clearTerminalActivity({ workspaceId, panelId: props.sessionKey })
           stopNpmScriptRun(props.sessionKey, workspaceId)
-          const text = terminalFailureMessage({
-            output:
-              typeof message.output === 'string' && message.output
-                ? message.output
-                : outputBuffer,
-            exitCode: typeof message.exitCode === 'number' ? message.exitCode : undefined,
-            fallback: 'Terminal session ended.',
-          })
+          const text =
+            message.terminated === true
+              ? terminalTerminatedMessage({})
+              : terminalFailureMessage({
+                  output:
+                    typeof message.output === 'string' && message.output
+                      ? message.output
+                      : outputBuffer,
+                  exitCode:
+                    typeof message.exitCode === 'number' ? message.exitCode : undefined,
+                  fallback: 'Terminal session ended.',
+                })
+          if (message.terminated === true) setTerminated(true)
           setError(text)
           reportPreviewStartFailure({
             previewStart: props.previewStart,
@@ -338,9 +369,10 @@ export function WorkspaceTerminal(props: {
       {error ? (
         <div
           role='alert'
-          className='flex items-center gap-2 text-sm text-muted-foreground'
+          className='flex flex-wrap items-center gap-2 text-sm text-muted-foreground'
         >
-          <span>{error}</span>
+          {terminated ? <Badge tone='bad'>Terminated</Badge> : null}
+          <span className='text-pretty'>{error}</span>
           <Button
             variant='outline'
             size='sm'

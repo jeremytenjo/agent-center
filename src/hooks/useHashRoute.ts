@@ -23,9 +23,13 @@ export const FEATURE_TABS: { id: FeatureTab; label: string }[] = [
   { id: 'implement', label: 'Review' },
 ]
 
+export type AppSettingsTab = 'ai-providers' | 'debug'
+export type DebugSection = 'terminal-processes'
+
 export type Route =
   | { name: 'projects' }
   | { name: 'app-settings'; tab: 'ai-providers' }
+  | { name: 'app-settings'; tab: 'debug'; section: DebugSection }
   | { name: 'home' }
   | { name: 'workspace' }
   | { name: 'features' }
@@ -47,7 +51,10 @@ export function parseHash(hash: string): Route {
   if (segments.length === 0) return { name: 'home' }
   if (segments[0] === 'workspace') return { name: 'workspace' }
   if (segments[0] === 'projects') return { name: 'projects' }
-  if (segments[0] === 'settings') return { name: 'app-settings', tab: 'ai-providers' }
+  if (segments[0] === 'settings')
+    return segments[1] === 'debug'
+      ? { name: 'app-settings', tab: 'debug', section: 'terminal-processes' }
+      : { name: 'app-settings', tab: 'ai-providers' }
   if (segments[0] === 'agent-center') {
     if (segments[1] === 'agent-types') return { name: 'agent-types' }
     if (segments[1] === 'settings') {

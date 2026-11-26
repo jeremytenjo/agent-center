@@ -24,6 +24,46 @@ const configText = [
 export function screenAvailable(): { available: boolean } {
   return { available: process.platform !== 'win32' && existsSync(executable) }
 }
+export function terminalScreenHash(props: { root: string }): { hash: string } {
+  return {
+    hash: createHash('sha256')
+      .update(realpathSync(props.root))
+      .digest('hex')
+      .slice(0, 16),
+  }
+}
+/**
+ * Reads the session id back out of a screen name this version created. Screen
+ * names hashed the workspace path, so the caller still has to match the hash to
+ * a workspace root it owns.
+ */
+export function parseTerminalScreenName(props: { name: string }): {
+  hash: string
+  sessionId: string
+} | null {
+  const match = props.name.match(/^agent-center-v\d+-([0-9a-f]{16})-(.+)$/)
+  return match ? { hash: match[1]!, sessionId: match[2]! } : null
+}
+export type ScreenSession = { pid: number; name: string; state: string }
+/** Lines screen prints for `-ls`: `<pid>.<name>\t(<state>)`. */
+export function parseScreenList(props: { output: string }): {
+  screens: ScreenSession[]
+} {
+  const screens: ScreenSession[] = []
+  props.output.split('\n').forEach((line) => {
+    const match = line.match(/^\s*(\d+)\.(\S+)\s+\((.*)\)\s*$/)
+    if (!match) return
+    screens.push({ pid: Number(match[1]), name: match[2]!, state: match[3]!.trim() })
+  })
+  return { screens }
+}
+export function listScreenSessions(): { screens: ScreenSession[] } {
+  if (!screenAvailable().available) return { screens: [] }
+  const result = spawnSync(executable, ['-ls'], { encoding: 'utf8', timeout: 5000 })
+  return parseScreenList({
+    output: `${result.stdout ?? ''}\n${result.stderr ?? ''}`,
+  })
+}
 function screenConfig(): { path: string } {
   mkdirSync(configDirectory, { recursive: true })
   writeFileSync(configFile, configText)
@@ -32,31 +72,36 @@ function screenConfig(): { path: string } {
 function screenName(props: { root: string; id: string; version?: number }): {
   name: string
 } {
-  const hash = createHash('sha256').update(realpathSync(props.root)).digest('hex')
+  const hash = terminalScreenHash({ root: props.root }).hash
   const prefix = props.version ? `agent-center-v${props.version}` : 'agent-center'
-  return { name: `${prefix}-${hash.slice(0, 16)}-${props.id}` }
+  return { name: `${prefix}-${hash}-${props.id}` }
 }
 export function terminalScreenName(props: { root: string; id: string }): {
   name: string
 } {
   return screenName({ ...props, version: configVersion })
 }
-export function screenExists(props: { name: string }): { exists: boolean } {
+function screenSession(props: { name: string }): {
+  exists: boolean
+  pid: number | null
+} {
   const result = spawnSync(executable, ['-ls', props.name], {
     encoding: 'utf8',
     timeout: 5000,
   })
-  return {
-    exists:
-      result.stdout?.split('\n').some(
-        (line) =>
-          /^\d+\./.test(line.trim()) &&
-          line
-            .trim()
-            .split('\t')[0]
-            ?.replace(/^\d+\./, '') === props.name,
-      ) ?? false,
-  }
+  const line = (result.stdout ?? '')
+    .split('\n')
+    .map((value) => value.trim())
+    .find(
+      (value) =>
+        /^\d+\./.test(value) &&
+        value.split('\t')[0]?.replace(/^\d+\./, '') === props.name,
+    )
+  if (!line) return { exists: false, pid: null }
+  return { exists: true, pid: Number(line.split('.')[0]) || null }
+}
+export function screenExists(props: { name: string }): { exists: boolean } {
+  return { exists: screenSession({ name: props.name }).exists }
 }
 export function openScreen(props: {
   root: string
@@ -119,5 +164,17 @@ export function closeScreen(props: { name: string }): { closed: boolean } {
     encoding: 'utf8',
     timeout: 5000,
   })
+  /*
+   * Screen 4.00 keeps a quit session listed for seconds. A terminal tab must
+   * not reattach to it, so end the screen server itself when it is still there.
+   */
+  const session = screenSession({ name: props.name })
+  if (session.pid) {
+    try {
+      process.kill(session.pid, 'SIGTERM')
+    } catch {
+      /* Already exited. */
+    }
+  }
   return { closed: result.status === 0 }
 }

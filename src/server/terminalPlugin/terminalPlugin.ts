@@ -14,6 +14,12 @@ import {
   trackTerminalProcess,
   type TerminalProcessActivity,
 } from './processActivity/processActivity'
+import {
+  createTerminalProcesses,
+  type TerminalProcessSession,
+  type TerminalWorkspaceRoot,
+} from './terminalProcesses/terminalProcesses'
+import type { TerminalRuntime } from './terminalRuntime'
 import { readPreviewEnvironment } from './previewEnvironment/previewEnvironment'
 import { createEditorHelper } from '../inspector/createEditorHelper/createEditorHelper'
 import {
@@ -36,28 +42,80 @@ function prepareHelper() {
   candidates.filter((path) => existsSync(path)).forEach((path) => chmodSync(path, 0o755))
 }
 
+type TerminalSession = {
+  terminal: IPty
+  clients: Set<WebSocket>
+  history: string
+  cols: number
+  rows: number
+  screenName?: string
+  timer?: ReturnType<typeof setTimeout>
+  cwd: string
+  workspaceId: string
+  startedAt: number
+  script: string | null
+  preview: boolean
+  activity?: TerminalProcessActivity
+  termination?: 'debug'
+}
+
+const scriptParameter = (value: string | null): string | null =>
+  value && /^[A-Za-z0-9:._-]{1,80}$/.test(value) ? value : null
+
 export function terminalPlugin(props: {
   root: string
   /** Resolves the workspace a terminal session runs in; defaults to the root. */
   resolveWorkspaceRoot?: (id: string | null) => Promise<string>
-  lifecycle?: { stopWorkspace?: (root: string) => void }
+  /** The project's checkouts, so listing terminals can find detached sessions. */
+  listWorkspaces?: () => Promise<TerminalWorkspaceRoot[]>
+  lifecycle?: TerminalRuntime
 }): Plugin {
   const editorHelper = createEditorHelper()
   const attach = (server: HttpServer) => {
-    const sessions = new Map<
-      string,
-      {
-        terminal: IPty
-        clients: Set<WebSocket>
-        history: string
-        cols: number
-        rows: number
-        screenName?: string
-        timer?: ReturnType<typeof setTimeout>
-        cwd: string
-        activity?: TerminalProcessActivity
+    const sessions = new Map<string, TerminalSession>()
+    const sessionSnapshot = (
+      sessionId: string,
+      session: TerminalSession,
+    ): TerminalProcessSession => ({
+      id: sessionId,
+      workspaceId: session.workspaceId,
+      pid: session.terminal.pid,
+      clients: session.clients.size,
+      startedAt: session.startedAt,
+      script: session.script,
+      preview: session.preview,
+      title: session.activity?.title ?? null,
+    })
+    const terminateSession = (params: {
+      sessionId: string
+    }): TerminalProcessSession | null => {
+      const session = sessions.get(params.sessionId)
+      if (!session) return null
+      const snapshot = sessionSnapshot(params.sessionId, session)
+      session.termination = 'debug'
+      if (session.screenName) closeScreen({ name: session.screenName })
+      try {
+        session.terminal.kill()
+      } catch {
+        /* Already exited. */
       }
-    >()
+      return snapshot
+    }
+    const processes = createTerminalProcesses({
+      root: props.root,
+      listWorkspaces: async () => {
+        const root = { id: 'main', path: props.root, name: 'Main', branch: null }
+        if (!props.listWorkspaces) return [root]
+        const listed = await props.listWorkspaces().catch(() => [])
+        return listed.length > 0 ? listed : [root]
+      },
+      listSessions: () =>
+        [...sessions.entries()].map(([sessionId, session]) =>
+          sessionSnapshot(sessionId, session),
+        ),
+      terminateSession,
+    })
+    if (props.lifecycle) props.lifecycle.processes = processes
     let processPollRunning = false
     const pollProcesses = () => {
       if (
@@ -74,11 +132,11 @@ export function terminalPlugin(props: {
         (error, output) => {
           processPollRunning = false
           if (error) return
-          const { processes } = parseProcessList({ output })
+          const { processes: processList } = parseProcessList({ output })
           sessions.forEach((session) => {
             if (!session.clients.size) return
             const { title } = findForegroundProcess({
-              processes,
+              processes: processList,
               pid: session.terminal.pid,
               screenName: session.screenName,
             })
@@ -181,6 +239,9 @@ export function terminalPlugin(props: {
           cwd,
           url.searchParams.get('preview') === '1',
           agentCenterUrl,
+          workspaceId ?? 'main',
+          scriptParameter(url.searchParams.get('script')),
+          url.searchParams.get('restart') === '1',
         ),
       )
     }
@@ -199,7 +260,23 @@ export function terminalPlugin(props: {
         cwd: string,
         preview: boolean,
         agentCenterUrl: string,
+        workspaceId: string,
+        script: string | null,
+        restart: boolean,
       ) => {
+        if (restart) processes.forget({ sessionId: id })
+        const stopped = processes.terminated({ sessionId: id })
+        if (stopped) {
+          client.send(
+            JSON.stringify({
+              type: 'terminated',
+              title: stopped.title,
+              ...(stopped.terminatedAt ? { terminatedAt: stopped.terminatedAt } : {}),
+            }),
+          )
+          client.close()
+          return
+        }
         let session = sessions.get(id)
         let reattached = Boolean(session)
         let createdScreen: string | undefined
@@ -249,6 +326,10 @@ export function terminalPlugin(props: {
               rows,
               cwd,
               screenName,
+              workspaceId,
+              startedAt: Date.now(),
+              script,
+              preview,
             }
             sessions.set(id, session)
             createdScreen = undefined
@@ -264,6 +345,7 @@ export function terminalPlugin(props: {
               if (sessions.get(id) === current) sessions.delete(id)
               if (current.timer) clearTimeout(current.timer)
               const output = summarizeTerminalOutputForFailure(current.history)
+              const terminated = current.termination === 'debug'
               current.clients.forEach((peer) => {
                 if (peer.readyState === WebSocket.OPEN) {
                   peer.send(
@@ -271,6 +353,7 @@ export function terminalPlugin(props: {
                       type: 'exit',
                       exitCode,
                       ...(output ? { output } : {}),
+                      ...(terminated ? { terminated: true } : {}),
                     }),
                   )
                   peer.close()
@@ -313,6 +396,7 @@ export function terminalPlugin(props: {
             if (!value || typeof value !== 'object') return
             const input = value as Record<string, unknown>
             if (input.type === 'dispose') {
+              processes.forget({ sessionId: id })
               if (sessions.get(id) === current) sessions.delete(id)
               if (current.timer) clearTimeout(current.timer)
               if (current.screenName) closeScreen({ name: current.screenName })

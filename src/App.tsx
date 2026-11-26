@@ -99,7 +99,13 @@ export function App() {
   if (route.name === 'projects')
     return <ProjectsPage onCurrentProject={() => navigate({ to: '#/' })} />
   if (route.name === 'app-settings')
-    return <AppSettingsPage tab={route.tab} onProjects={() => navigate({ to: '#/projects' })} />
+    return (
+      <AppSettingsPage
+        tab={route.tab}
+        {...(route.tab === 'debug' ? { section: route.section } : {})}
+        onProjects={() => navigate({ to: '#/projects' })}
+      />
+    )
   // In the desktop app the project home is the workspace, and features and
   // project settings are panels in it.
   const desktopWorkspaceRoute =

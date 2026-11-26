@@ -12,14 +12,16 @@ import {
 } from '../../components/ui/empty'
 import { Skeleton } from '../../components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs'
+import type { AppSettingsTab, DebugSection } from '../../hooks/useHashRoute'
+import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { setActiveProviderScope } from '../../lib/providerScope/providerScope'
 import { AgentModelsPage } from '../AgentModelsPage/AgentModelsPage'
 import { useProviderSource } from '../AgentSettingsPage/ProviderSourceSettings/ProviderSourceSettings'
-
-export type AppSettingsTab = 'ai-providers'
+import { DebugSettings } from './DebugSettings/DebugSettings'
 
 const APP_SETTINGS_TABS: { id: AppSettingsTab; label: string }[] = [
   { id: 'ai-providers', label: 'AI Providers' },
+  { id: 'debug', label: 'Debug' },
 ]
 
 /**
@@ -27,7 +29,11 @@ const APP_SETTINGS_TABS: { id: AppSettingsTab; label: string }[] = [
  * target the global accounts from any window, with a cache of their own so
  * the project's provider data is never mixed in.
  */
-export function AppSettingsPage(props: { tab: AppSettingsTab; onProjects: () => void }) {
+export function AppSettingsPage(props: {
+  tab: AppSettingsTab
+  section?: DebugSection
+  onProjects: () => void
+}) {
   const [ready, setReady] = useState(false)
   useLayoutEffect(() => {
     setActiveProviderScope('global')
@@ -46,13 +52,22 @@ export function AppSettingsPage(props: { tab: AppSettingsTab; onProjects: () => 
   if (!ready) return null
   return (
     <SWRConfig value={{ provider: () => new Map() }}>
-      <AppSettingsContent tab={props.tab} onProjects={props.onProjects} />
+      <AppSettingsContent
+        tab={props.tab}
+        {...(props.section ? { section: props.section } : {})}
+        onProjects={props.onProjects}
+      />
     </SWRConfig>
   )
 }
 
-function AppSettingsContent(props: { tab: AppSettingsTab; onProjects: () => void }) {
+function AppSettingsContent(props: {
+  tab: AppSettingsTab
+  section?: DebugSection
+  onProjects: () => void
+}) {
   const { data, error } = useProviderSource()
+  const debug = props.tab === 'debug'
   return (
     <div
       className={
@@ -70,14 +85,30 @@ function AppSettingsContent(props: { tab: AppSettingsTab; onProjects: () => void
         </div>
       </header>
       <main className='mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-10'>
-        <Tabs value={props.tab} className='gap-6'>
+        <Tabs
+          value={props.tab}
+          onValueChange={(value) => {
+            if (!APP_SETTINGS_TABS.some((tab) => tab.id === value)) return
+            window.location.hash = withAgentCenterParams(`#/settings/${value}`)
+          }}
+          className='gap-6'
+        >
           <div className='flex flex-col gap-4 border-b border-border pb-2'>
             <div className='flex flex-col gap-2'>
               <h1 className='text-3xl font-medium'>Agent Center settings</h1>
               <p className='max-w-2xl text-pretty text-sm text-muted-foreground'>
-                Accounts added here are the default for every project. A project can
-                use them, share another project&apos;s accounts, or add its own in its
-                project settings.
+                {debug ? (
+                  <>
+                    Debug tools for this machine. They inspect the project server running
+                    now, so a project&apos;s processes appear while it is open.
+                  </>
+                ) : (
+                  <>
+                    Accounts added here are the default for every project. A project can
+                    use them, share another project&apos;s accounts, or add its own in its
+                    project settings.
+                  </>
+                )}
               </p>
             </div>
             <TabsList variant='pill' className='h-auto w-full justify-start sm:w-fit'>
@@ -120,6 +151,9 @@ function AppSettingsContent(props: { tab: AppSettingsTab; onProjects: () => void
                 <AgentModelsPage view='defaults' />
               </ProviderScopeProvider>
             )}
+          </TabsContent>
+          <TabsContent value='debug' className='flex flex-col gap-6'>
+            <DebugSettings section={props.section ?? 'terminal-processes'} />
           </TabsContent>
         </Tabs>
       </main>

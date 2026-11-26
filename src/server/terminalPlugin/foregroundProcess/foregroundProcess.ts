@@ -1,6 +1,6 @@
 import { basename } from 'node:path'
 
-type Process = {
+export type ProcessEntry = {
   pid: number
   parent: number
   group: number
@@ -9,8 +9,10 @@ type Process = {
   command: string
 }
 
-export function parseProcessList(props: { output: string }): { processes: Process[] } {
-  const processes: Process[] = []
+export function parseProcessList(props: { output: string }): {
+  processes: ProcessEntry[]
+} {
+  const processes: ProcessEntry[] = []
   props.output.split('\n').forEach((line) => {
     const match = line.match(/^\s*(\d+)\s+(\d+)\s+(\d+)\s+(-?\d+)\s+(\S+)\s+(.+)$/)
     if (match)
@@ -43,7 +45,7 @@ function commandTitle(props: { command: string }): { title: string | null } {
 }
 
 export function findForegroundProcess(props: {
-  processes: Process[]
+  processes: ProcessEntry[]
   pid: number
   screenName?: string
 }): { title: string | null } {

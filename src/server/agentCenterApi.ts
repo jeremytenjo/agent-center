@@ -42,6 +42,12 @@ import {
   writeKeyboardShortcuts,
 } from '../core/repositories/keyboardShortcuts/keyboardShortcuts'
 import { readNpmScripts } from '../core/repositories/npmScripts/npmScripts'
+import type { TerminalRuntime } from './terminalPlugin/terminalRuntime'
+import { TerminalProcessNotFoundError } from './terminalPlugin/terminalProcesses/terminalProcesses'
+import {
+  terminateTerminalProcessSchema,
+  terminalProcessesViewSchema,
+} from '../schemas/terminalProcess.schema'
 import { resolveAgentRuntimeRoot } from '../core/agents/agentRuntimeRoot/resolveAgentRuntimeRoot'
 import { createReviewServer } from './reviewPages/reviewServer/reviewServer'
 import {
@@ -752,7 +758,8 @@ export function agentCenterApiPlugin(props: {
   /** The project's own development server; Main keeps using this origin. */
   mainAppUrl?: string
   workspaces?: WorkspaceRoots
-  terminalLifecycle?: { stopWorkspace?: (root: string) => void }
+  /** Filled in by the terminal plugin so this API can list and end sessions. */
+  terminalLifecycle?: TerminalRuntime
   /** `packages/schemas` in the Agent Center installation projects import types from. */
   schemasPackageDirectory?: string
 }): Plugin {
@@ -945,6 +952,61 @@ export function agentCenterApiPlugin(props: {
           if (input.action === 'stop') await previews.pause({ key: input.key })
           else await previews.resume({ key: input.key })
           sendJson({ response, status: 200, body: await previews.list() })
+          return
+        }
+        if (url.pathname === '/api/terminal/processes' && request.method === 'GET') {
+          const processes = props.terminalLifecycle?.processes ?? null
+          sendJson({
+            response,
+            status: 200,
+            body: terminalProcessesViewSchema.parse({
+              available: Boolean(processes),
+              project: {
+                name: basename(props.root) || 'Project',
+                root: props.root,
+              },
+              processes: processes ? await processes.list() : [],
+            }),
+          })
+          return
+        }
+        if (
+          url.pathname === '/api/terminal/processes/terminate' &&
+          request.method === 'POST'
+        ) {
+          const parsed = terminateTerminalProcessSchema.safeParse(
+            await readBody({ request }),
+          )
+          if (!parsed.success) {
+            throw new AgentCenterError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'A terminal session id is required.',
+            })
+          }
+          const processes = props.terminalLifecycle?.processes
+          if (!processes)
+            throw new AgentCenterError({
+              code: ERROR_CODES.invalidArguments,
+              message: 'Terminal processes are not available in this build.',
+            })
+          try {
+            sendJson({
+              response,
+              status: 200,
+              body: await processes.terminate({ sessionId: parsed.data.sessionId }),
+            })
+          } catch (error) {
+            throw new AgentCenterError({
+              code:
+                error instanceof TerminalProcessNotFoundError
+                  ? ERROR_CODES.selectionNotFound
+                  : ERROR_CODES.internal,
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'The terminal process could not be terminated.',
+            })
+          }
           return
         }
         const evidenceMedia = url.pathname.match(
