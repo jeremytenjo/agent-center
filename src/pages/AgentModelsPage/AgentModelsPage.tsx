@@ -1399,12 +1399,12 @@ export function AgentModelsPage(
                   {scope === 'global' ? 'Agent Center default' : 'Project default'}
                   {overrideBadge(['defaultModelId', 'defaultEffort'])}
                 </h2>
-                <p className='text-xs text-muted-foreground'>
+                <p className='text-xs text-foreground/70'>
                   Used for new agents and tasks that do not choose a provider-specific
                   model or effort.
                 </p>
                 {defaultUsedEverywhere ? (
-                  <p className='mt-2 text-xs text-muted-foreground'>
+                  <p className='mt-2 text-xs text-foreground/70'>
                     Used for every agent type, feature planning, and commit messages.
                   </p>
                 ) : (
@@ -1445,7 +1445,7 @@ export function AgentModelsPage(
                       ))}
                   </SelectContent>
                 </Select>
-                <span className='text-xs text-muted-foreground'>Effort</span>
+                <span className='text-xs text-foreground/70'>Effort</span>
                 <Select
                   value={globalEffort}
                   onValueChange={(value) => void setGlobalEffort(value)}
@@ -1478,12 +1478,12 @@ export function AgentModelsPage(
                 <CardContent className='flex flex-col gap-4 p-4'>
                   <div className='min-w-0'>
                     <h2 className='text-sm font-medium'>Agent type defaults</h2>
-                    <p className='text-xs text-muted-foreground'>
+                    <p className='text-xs text-foreground/70'>
                       Used when a conversation starts from a type. This overrides the
-                      type's own default without editing the type.
+                      type&apos;s own default without editing the type.
                     </p>
                   </div>
-                  <div className='flex flex-col gap-3'>
+                  <div className='flex flex-col gap-2.5'>
                     {types.map((type) => {
                       const value = settings.typeDefaults[type.id]
                       const requestedModel = value?.modelId ?? type.defaultModelId
@@ -1505,21 +1505,30 @@ export function AgentModelsPage(
                       return (
                         <div
                           key={type.id}
-                          className='flex flex-col gap-3 border-t border-border/60 pt-3 first:border-t-0 first:pt-0 sm:flex-row sm:items-center sm:justify-between'
+                          className='flex flex-col gap-3 rounded-xl border border-border/60 bg-secondary/30 px-4 py-2.5 lg:flex-row lg:items-center lg:gap-4'
                         >
-                          <div className='min-w-0'>
-                            <p className='flex items-center gap-2 text-sm'>
-                              <span className='truncate'>
-                                {capitalizeName(type.name)}
-                              </span>
-                              {type.builtIn ? <Badge>Built-in</Badge> : null}
-                              {overrideBadge([`typeDefaults:${type.id}`])}
-                            </p>
-                            <p className='truncate text-xs text-muted-foreground'>
-                              {type.description || type.id}
-                            </p>
+                          <div className='flex shrink-0 items-center gap-2'>
+                            <span className='text-sm font-semibold text-foreground'>
+                              {capitalizeName(type.name)}
+                            </span>
+                            {type.builtIn ? <Badge tone='neutral'>Built-in</Badge> : null}
+                            {overrideBadge([`typeDefaults:${type.id}`])}
                           </div>
-                          <div className='flex flex-wrap items-center gap-2'>
+                          <span
+                            className='hidden h-4 w-px shrink-0 bg-border lg:block'
+                            aria-hidden='true'
+                          />
+                          <p
+                            className='min-w-0 flex-1 truncate text-xs text-foreground/70'
+                            title={type.description || type.id}
+                          >
+                            {type.description || type.id}
+                          </p>
+                          <span
+                            className='hidden h-4 w-px shrink-0 bg-border lg:block'
+                            aria-hidden='true'
+                          />
+                          <div className='flex shrink-0 flex-wrap items-center gap-2.5'>
                             <Select
                               value={modelId}
                               onValueChange={(next) =>
@@ -1528,7 +1537,8 @@ export function AgentModelsPage(
                               disabled={savingTypeDefault === type.id}
                             >
                               <SelectTrigger
-                                className='w-full sm:w-56'
+                                size='sm'
+                                className='w-full bg-background/60 sm:w-56'
                                 aria-label={`${capitalizeName(type.name)} default model`}
                               >
                                 <SelectValue />
@@ -1537,14 +1547,14 @@ export function AgentModelsPage(
                                 {enabled.map((candidate) => (
                                   <SelectItem key={candidate.id} value={candidate.id}>
                                     {candidate.label}
-                                    <span className='ml-auto text-xs text-muted-foreground'>
+                                    <span className='ml-auto text-xs text-foreground/65'>
                                       {candidate.providerName}
                                     </span>
                                   </SelectItem>
                                 ))}
                               </SelectContent>
                             </Select>
-                            <span className='text-xs text-muted-foreground'>Effort</span>
+                            <span className='text-xs text-foreground/70'>Effort</span>
                             <Select
                               value={effort}
                               onValueChange={(next) =>
@@ -1553,7 +1563,8 @@ export function AgentModelsPage(
                               disabled={savingTypeDefault === type.id}
                             >
                               <SelectTrigger
-                                className='w-28'
+                                size='sm'
+                                className='w-28 bg-background/60'
                                 aria-label={`${capitalizeName(type.name)} default effort`}
                               >
                                 <SelectValue />
@@ -1582,7 +1593,7 @@ export function AgentModelsPage(
                   Create feature model
                   {overrideBadge(['planningModelId', 'planningEffort'])}
                 </h2>
-                <p className='text-xs text-muted-foreground'>
+                <p className='text-xs text-foreground/70'>
                   Used by the planning agent when you create a feature. You can still
                   choose another model in the create dialog.
                 </p>
@@ -1612,7 +1623,7 @@ export function AgentModelsPage(
                       ))}
                   </SelectContent>
                 </Select>
-                <span className='text-xs text-muted-foreground'>Effort</span>
+                <span className='text-xs text-foreground/70'>Effort</span>
                 <Select
                   value={planningEffort}
                   onValueChange={(value) => void setPlanningEffort(value)}
@@ -1639,7 +1650,7 @@ export function AgentModelsPage(
                   Commit message model
                   {overrideBadge(['commitMessageModelId', 'commitMessageEffort'])}
                 </h2>
-                <p className='text-xs text-muted-foreground'>
+                <p className='text-xs text-foreground/70'>
                   Model used by Source control to generate commit messages.
                 </p>
               </div>
@@ -1668,7 +1679,7 @@ export function AgentModelsPage(
                       ))}
                   </SelectContent>
                 </Select>
-                <span className='text-xs text-muted-foreground'>Effort</span>
+                <span className='text-xs text-foreground/70'>Effort</span>
                 <Select
                   value={commitEffort}
                   onValueChange={(value) => void setCommitMessageEffort(value)}

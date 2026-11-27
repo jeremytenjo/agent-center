@@ -77,6 +77,7 @@ export function TerminalProcessesSettings() {
   const [pending, setPending] = useState<TerminalProcess | null>(null)
   const [terminating, setTerminating] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [projectError, setProjectError] = useState<string | null>(null)
   const processes = data?.processes ?? []
   const running = processes.filter((process) => process.status === 'running').length
 
@@ -96,6 +97,14 @@ export function TerminalProcessesSettings() {
     } finally {
       setTerminating(false)
     }
+  }
+
+  // The desktop app focuses the project's window when one is open, or opens it.
+  const openProject = (root: string): void => {
+    setProjectError(null)
+    void window.agentCenterDesktop?.openProject(root).catch((failure: unknown) => {
+      setProjectError(failure instanceof Error ? failure.message : String(failure))
+    })
   }
 
   const closeDialog = (): void => {
@@ -134,6 +143,11 @@ export function TerminalProcessesSettings() {
           Refresh
         </Button>
       </div>
+      {projectError ? (
+        <Alert variant='destructive'>
+          <AlertDescription>{projectError}</AlertDescription>
+        </Alert>
+      ) : null}
       {error ? (
         <ErrorState
           message={error instanceof Error ? error.message : String(error)}
@@ -212,7 +226,17 @@ export function TerminalProcessesSettings() {
                       className='max-w-48 truncate text-muted-foreground'
                       title={data.project.root}
                     >
-                      {data.project.name}
+                      {window.agentCenterDesktop ? (
+                        <button
+                          type='button'
+                          className='max-w-full truncate rounded-sm underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+                          onClick={() => openProject(data.project.root)}
+                        >
+                          {data.project.name}
+                        </button>
+                      ) : (
+                        data.project.name
+                      )}
                     </TableCell>
                     <TableCell className='max-w-56 truncate text-muted-foreground'>
                       {process.workspaceName}
