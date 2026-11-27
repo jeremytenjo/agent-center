@@ -7,7 +7,6 @@
  */
 import * as nodeModule from 'node:module'
 import { dirname, sep } from 'node:path'
-import * as hooks from './hooks.mjs'
 
 const { createRequire } = nodeModule
 
@@ -20,10 +19,13 @@ const settings = (() => {
 })()
 
 if (settings) {
-  if (typeof nodeModule.registerHooks === 'function') {
-    hooks.initialize(settings)
-    nodeModule.registerHooks({ resolve: hooks.resolve, load: hooks.load })
-  } else nodeModule.register('./hooks.mjs', import.meta.url, { data: settings })
+  // Use async `module.register` instead of synchronous `module.registerHooks`:
+  // in Node 24, `registerHooks` runs for CJS and conflicts with other loaders
+  // like `tsx` (ERR_INVALID_RETURN_PROPERTY_VALUE on `load` source) and breaks
+  // CJS tools that read `require.extensions` (such as Next.js).
+  if (typeof nodeModule.register === 'function') {
+    nodeModule.register('./hooks.mjs', import.meta.url, { data: settings })
+  }
   patchNextConfig(settings)
 }
 

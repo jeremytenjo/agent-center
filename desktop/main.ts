@@ -496,9 +496,7 @@ else
       void openRegisteredProject({ directory }).catch(reportError)
       return
     }
-    const target = recentWindow()
-    if (target) focusWindow(target)
-    else void openProjectsWindow().catch(reportError)
+    void openProjectsWindow().catch(reportError)
   })
 
 function reportError(error: unknown) {
@@ -967,9 +965,7 @@ async function showTrayMenu() {
     ),
     serverPort: serverUrl ? new URL(serverUrl).port : undefined,
     showWindow: () => {
-      const target = recentWindow()
-      if (target) focusWindow(target)
-      else void openProjectsWindow().catch(report)
+      void openProjectsWindow().catch(report)
     },
     openProject: (directory) => {
       void openProjectWindow({ directory }).catch(report)

@@ -145,3 +145,25 @@ test('the preload adds Code Inspector to a Next.js dev config from inside the pr
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test('the preload preserves CJS require.extensions and coexists with other module loaders', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'main-preview-cjs-'))
+  try {
+    await writeFile(
+      join(root, 'check.cjs'),
+      "module.exports = { hasJsHook: typeof require.extensions['.js'] === 'function' }",
+    )
+    const output = await withPreload(
+      `
+      import { createRequire } from 'node:module'
+      const require = createRequire(import.meta.url)
+      const result = require(${JSON.stringify(join(root, 'check.cjs'))})
+      console.log(JSON.stringify(result))
+      `,
+      root,
+    )
+    assert.deepEqual(JSON.parse(output), { hasJsHook: true })
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

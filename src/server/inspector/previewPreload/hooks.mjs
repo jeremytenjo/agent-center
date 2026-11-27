@@ -15,30 +15,24 @@ export function initialize(data) {
   settings = data
 }
 
-// The same hooks serve `module.registerHooks` (synchronous, Node 22.15+) and
-// `module.register` (asynchronous, older Node), so each step accepts either.
-const then = (value, next) =>
-  value && typeof value.then === 'function' ? value.then(next) : next(value)
-
-export function resolve(specifier, context, nextResolve) {
+export async function resolve(specifier, context, nextResolve) {
   if (specifier.startsWith(WRAPPED)) return { url: specifier, shortCircuit: true }
-  return then(nextResolve(specifier, context), (result) => {
-    if (
-      !settings ||
-      !result.url.startsWith('file:') ||
-      result.url.includes(ORIGINAL) ||
-      !VITE_CONFIG.test(result.url)
-    )
-      return result
-    return {
-      url: `${WRAPPED}?target=${encodeURIComponent(result.url)}`,
-      format: 'module',
-      shortCircuit: true,
-    }
-  })
+  const result = await nextResolve(specifier, context)
+  if (
+    !settings ||
+    !result.url.startsWith('file:') ||
+    result.url.includes(ORIGINAL) ||
+    !VITE_CONFIG.test(result.url)
+  )
+    return result
+  return {
+    url: `${WRAPPED}?target=${encodeURIComponent(result.url)}`,
+    format: 'module',
+    shortCircuit: true,
+  }
 }
 
-export function load(url, context, nextLoad) {
+export async function load(url, context, nextLoad) {
   if (!url.startsWith(WRAPPED)) return nextLoad(url, context)
   const target = new URL(url).searchParams.get('target') ?? ''
   const original = `${target}${target.includes('?') ? '&' : '?'}${ORIGINAL}`
