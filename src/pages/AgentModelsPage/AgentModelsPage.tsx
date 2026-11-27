@@ -194,7 +194,7 @@ function DefaultModelRow(props: {
 }) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-4 rounded-xl border border-border/60 bg-secondary/30 px-4 py-3 lg:flex-row lg:items-center lg:gap-5">
+    <div className="flex flex-col gap-4 rounded-xl border border-border/60 bg-card px-4 py-3 lg:flex-row lg:items-center lg:gap-5">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex items-center gap-2">
           <span className="text-sm font-semibold text-foreground">
