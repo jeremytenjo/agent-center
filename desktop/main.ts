@@ -24,6 +24,7 @@ import {
 } from './browserControl/createBrowserControlServer/createBrowserControlServer'
 import { buildTrayMenu, trayCountTitle } from './tray/tray'
 import { readInspectorRequest } from './inspectorRequest/inspectorRequest'
+import { launchScreenHtml } from './launchScreenHtml/launchScreenHtml'
 import { projectTransitionHtml } from './projectTransition/projectTransition'
 import { readPreviewPopupAction } from './previewPopup/previewPopup'
 import { browserFavoritesPath } from './browserFavoritesPath/browserFavoritesPath'
@@ -110,6 +111,8 @@ type AppWindow = {
   editableFocus: boolean
   /** Set once the window starts closing; its page may no longer add previews. */
   closing: boolean
+  /** The startup splash. The project page waits for it so the two loads cannot cross. */
+  launchScreen?: Promise<void>
   queue: ReturnType<typeof createProjectSwitchQueue>
 }
 const appWindows = new Set<AppWindow>()
@@ -764,6 +767,7 @@ async function loadProject(
       if ((await fetch(`${url}/api/health`)).ok) {
         if (init) await prepareInspector({ url, init })
         init?.start('open')
+        await target.launchScreen?.catch(() => undefined)
         await target.window.loadURL(url + (isHome ? '/#/projects' : '/#/'))
         target.window.setTitle(isHome ? 'Agent Center' : path.basename(directory))
         if (!isHome) registerProject({ ...projectFiles(), directory })
@@ -1084,6 +1088,7 @@ function createAppWindow(props: { directory: string; projectsScreen: boolean }):
     width: 1440,
     height: 900,
     show: true,
+    backgroundColor: '#070708',
     title: props.projectsScreen ? 'Agent Center' : path.basename(props.directory),
     alwaysOnTop: readWindowPreferences({ directory: app.getPath('userData') }).alwaysOnTop,
     ...(process.platform === 'darwin'
@@ -1111,6 +1116,16 @@ function createAppWindow(props: { directory: string; projectsScreen: boolean }):
     closing: false,
     queue: createProjectSwitchQueue(),
   }
+  const logoFile = existsSync(path.join(home, 'public', 'agent-center-logo.png'))
+    ? path.join(home, 'public', 'agent-center-logo.png')
+    : path.join(home, 'public', 'logo-dark.png')
+  target.launchScreen = window.loadURL(
+    `data:text/html;charset=utf-8,${encodeURIComponent(
+      launchScreenHtml({
+        logoDataUrl: `data:image/png;base64,${readFileSync(logoFile).toString('base64')}`,
+      }).html,
+    )}`,
+  )
   appWindows.add(target)
   focusOrder = [target, ...focusOrder.filter((item) => item !== target)]
   window.on('focus', () => {
