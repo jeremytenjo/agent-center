@@ -8,6 +8,10 @@ import {
 import { useEffect, useState } from 'react'
 
 import { AgentSidebar } from './pages/AgentCenterPage/AgentCenterPage'
+import {
+  CommandBar,
+  type WorkspaceTabPanelId,
+} from './components/CommandBar/CommandBar'
 import { NewFeatureDialog } from './components/NewFeatureDialog/NewFeatureDialog'
 import { AgentSettingsPage } from './pages/AgentSettingsPage/AgentSettingsPage'
 import { AgentTypesPage } from './pages/AgentTypesPage/AgentTypesPage'
@@ -32,6 +36,7 @@ export function App() {
   const [refreshKey, setRefreshKey] = useState(0)
   const [agentsOpen, setAgentsOpen] = useState(true)
   const [createFeatureOpen, setCreateFeatureOpen] = useState(false)
+  const [commandBarOpen, setCommandBarOpen] = useState(false)
   const mainAppUrl = resolveMainAppUrl({ configured: import.meta.env.VITE_APP_URL }).url
   useEffect(() => {
     if (route.name !== 'agent-settings') return
@@ -71,11 +76,30 @@ export function App() {
     setPreviewOpen(false)
     navigate({ to: '#/' })
   }
+  const toggleAgents = (): void => {
+    setAgentsOpen((open) => !open)
+    toggleAgentRail()
+  }
+  const focusWorkspaceTab = (panelId: WorkspaceTabPanelId): void => {
+    setPreviewOpen(false)
+    if (route.name === 'projects' || route.name === 'app-settings') {
+      navigate({ to: '#/workspace' })
+      requestAnimationFrame(() => {
+        window.dispatchEvent(new CustomEvent('workspace-show-panel', { detail: panelId }))
+      })
+      return
+    }
+    window.dispatchEvent(new CustomEvent('workspace-show-panel', { detail: panelId }))
+  }
   useGlobalShortcuts({
-    'toggle-agents': () => {
-      setAgentsOpen((open) => !open)
-      toggleAgentRail()
-    },
+    'command-bar': () => setCommandBarOpen((open) => !open),
+    'focus-tab-browser': () => focusWorkspaceTab('main'),
+    'focus-tab-terminal': () => focusWorkspaceTab('terminal'),
+    'focus-tab-files': () => focusWorkspaceTab('files'),
+    'focus-tab-source-code': () => focusWorkspaceTab('source-code'),
+    'focus-tab-npm-scripts': () => focusWorkspaceTab('npm-scripts'),
+    'focus-tab-settings': () => focusWorkspaceTab('settings'),
+    'toggle-agents': toggleAgents,
     'new-feature': () => setCreateFeatureOpen(true),
     'open-workspace': () => {
       if (!window.agentCenterDesktop) return
@@ -135,6 +159,15 @@ export function App() {
           open={createFeatureOpen}
           onOpenChange={setCreateFeatureOpen}
           onCreated={openCreatedFeature}
+        />
+        <CommandBar
+          open={commandBarOpen}
+          onOpenChange={setCommandBarOpen}
+          onFocusTab={focusWorkspaceTab}
+          onToggleAgents={toggleAgents}
+          onNewFeature={() => setCreateFeatureOpen(true)}
+          onProjectHome={goHome}
+          onRefresh={refresh}
         />
       </ProjectShell>
     )
@@ -239,6 +272,15 @@ export function App() {
           />
         )}
       </div>
+      <CommandBar
+        open={commandBarOpen}
+        onOpenChange={setCommandBarOpen}
+        onFocusTab={focusWorkspaceTab}
+        onToggleAgents={toggleAgents}
+        onNewFeature={() => setCreateFeatureOpen(true)}
+        onProjectHome={goHome}
+        onRefresh={refresh}
+      />
     </AppShell>
   )
 }

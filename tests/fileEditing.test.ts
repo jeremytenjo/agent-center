@@ -8,9 +8,11 @@ import { tmpdir } from 'node:os'
 import { readProjectFile } from '../src/core/repositories/projectFiles/projectFiles'
 import {
   diagnoseProjectFile,
+  findProjectCodeActions,
   findProjectCompletions,
   findProjectDefinition,
   formatAndSaveProjectFile,
+  organizeProjectImports,
 } from '../src/server/fileEditing/fileEditing'
 
 test('definition lookup resolves imports and unsaved edits within the workspace', async () => {
@@ -134,8 +136,66 @@ test('completion resolves imported module members for unsaved editor text', asyn
       position: text.length,
     })
     assert.ok(result)
-    assert.ok(result!.options.some((option) => option.label === 'port'))
-    assert.ok(result!.options.some((option) => option.label === 'host'))
+    assert.ok(result!.options.some((option) => option.label === 'port' && option.type === 'property'))
+    assert.ok(result!.options.some((option) => option.label === 'host' && option.type === 'property'))
+
+    const prefixText =
+      "import appConfig from './app.config'\nconst myLocalHelper = () => 1\nmyLoc"
+    const prefixResult = await findProjectCompletions({
+      root,
+      path: 'agent-center.config.ts',
+      text: prefixText,
+      position: prefixText.length,
+    })
+    assert.ok(prefixResult)
+    assert.equal(prefixResult!.from, prefixText.length - 'myLoc'.length)
+    assert.equal(prefixResult!.to, prefixText.length)
+    assert.ok(
+      prefixResult!.options.some(
+        (option) => option.label === 'myLocalHelper' && option.type === 'constant',
+      ),
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('organizeProjectImports removes unused imports and findProjectCodeActions uses descriptions', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'file-ts-actions-'))
+  try {
+    await writeFile(
+      join(root, 'tsconfig.json'),
+      JSON.stringify({
+        compilerOptions: { strict: true, noEmit: true },
+        include: ['*.ts'],
+      }),
+    )
+    await writeFile(join(root, 'a.ts'), 'export const alpha = 1\nexport const beta = 2\n')
+    await writeFile(join(root, 'b.ts'), 'export {}\n')
+    const unorganized = "import { beta, alpha } from './a'\nexport const out = alpha\n"
+    const organized = await organizeProjectImports({
+      root,
+      path: 'b.ts',
+      text: unorganized,
+    })
+    assert.ok(organized)
+    assert.equal(organized!.text.includes('beta'), false)
+    assert.equal(organized!.text.includes('alpha'), true)
+
+    const missingImport = 'export const out = alpha\n'
+    const actions = await findProjectCodeActions({
+      root,
+      path: 'b.ts',
+      text: missingImport,
+      position: missingImport.indexOf('alpha') + 1,
+    })
+    assert.ok(
+      actions.some(
+        (action) =>
+          /import/i.test(action.title) &&
+          action.edits.some((edit) => edit.insert.includes('alpha')),
+      ),
+    )
   } finally {
     await rm(root, { recursive: true, force: true })
   }

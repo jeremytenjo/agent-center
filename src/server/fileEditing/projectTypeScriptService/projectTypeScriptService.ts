@@ -8,34 +8,51 @@ import { readProjectFile, resolveProjectFile } from '../../../core/repositories/
 const require = createRequire(import.meta.url)
 const typescriptRoot = dirname(require.resolve('typescript/package.json'))
 
-const completionKinds = [
-  'method',
-  'function',
-  'constructor',
-  'field',
-  'variable',
-  'class',
-  'struct',
-  'interface',
-  'module',
-  'property',
-  'event',
-  'operator',
-  'unit',
-  'value',
-  'constant',
-  'enum',
-  'enumMember',
-  'keyword',
-  'text',
-  'color',
-  'file',
-  'reference',
-  'custom',
-  'folder',
-  'typeParameter',
-  'snippet',
-] as const
+const scriptElementKindToCompletionType: Record<string, string> = {
+  method: 'method',
+  function: 'function',
+  'local function': 'function',
+  constructor: 'function',
+  class: 'class',
+  'local class': 'class',
+  interface: 'interface',
+  type: 'type',
+  'type parameter': 'type',
+  'primitive type': 'type',
+  module: 'namespace',
+  'external module name': 'namespace',
+  property: 'property',
+  getter: 'property',
+  setter: 'property',
+  'JSX attribute': 'property',
+  var: 'variable',
+  'local var': 'variable',
+  let: 'variable',
+  parameter: 'variable',
+  const: 'constant',
+  enum: 'enum',
+  'enum member': 'enum',
+  keyword: 'keyword',
+  alias: 'variable',
+}
+
+function completionTypeFor(kind: string): string {
+  return scriptElementKindToCompletionType[kind] ?? 'text'
+}
+
+function realPathOrSelf(value: string): string {
+  try {
+    return realpathSync(value)
+  } catch {
+    return resolve(value)
+  }
+}
+
+function identifierPrefixAt(text: string, position: number): { from: number; prefix: string } {
+  let from = position
+  while (from > 0 && /[\w$]/.test(text[from - 1]!)) from -= 1
+  return { from, prefix: text.slice(from, position) }
+}
 
 function inside(base: string, value: string): boolean {
   return value === base || value.startsWith(base + sep)
@@ -122,6 +139,7 @@ function fileMtimeVersion(fileName: string): string {
 
 type CachedLanguageService = {
   service: ts.LanguageService
+  realRoot: string
   configPath?: string
   configMtime: string
   names: Set<string>
@@ -132,7 +150,7 @@ type CachedLanguageService = {
 
 const serviceCache = new Map<string, CachedLanguageService>()
 const MAX_CACHED_SERVICES = 4
-const SERVICE_IDLE_MS = 60_000
+const SERVICE_IDLE_MS = 5 * 60_000
 
 function evictService(key: string): void {
   const entry = serviceCache.get(key)
@@ -146,23 +164,24 @@ function withLanguageService<T>(props: {
   root: string
   target: string
   text: string
-  run: (service: ts.LanguageService) => T
+  run: (service: ts.LanguageService, realRoot: string) => T
 }): T {
-  const safeSys = createSafeSys(props.root)
-  const targetPath = resolve(props.target)
-  const configDir = dirname(props.target)
+  const realRoot = realPathOrSelf(props.root)
+  const targetPath = realPathOrSelf(props.target)
+  const safeSys = createSafeSys(realRoot)
+  const configDir = dirname(targetPath)
   let configPath: string | undefined
   let dir = configDir
-  while (inside(props.root, dir)) {
+  while (inside(realRoot, dir)) {
     const candidate = join(dir, 'tsconfig.json')
     if (safeSys.fileExists(candidate)) {
       configPath = candidate
       break
     }
-    if (dir === props.root) break
+    if (dir === realRoot) break
     dir = dirname(dir)
   }
-  const cacheKey = `${props.root}::${configPath ?? ''}`
+  const cacheKey = `${realRoot}::${configPath ?? ''}`
   const configMtime = configPath ? fileMtimeVersion(configPath) : '0'
   let cached = serviceCache.get(cacheKey)
   if (cached && cached.configMtime !== configMtime) {
@@ -174,10 +193,11 @@ function withLanguageService<T>(props: {
       const oldestKey = serviceCache.keys().next().value
       if (oldestKey) evictService(oldestKey)
     }
-    const { options, names } = resolveTsProgram(props.root, props.target, safeSys)
+    const { options, names } = resolveTsProgram(realRoot, targetPath, safeSys)
     const nameSet = new Set(names)
     const entry: CachedLanguageService = {
       service: null as unknown as ts.LanguageService,
+      realRoot,
       configPath,
       configMtime,
       names: nameSet,
@@ -191,15 +211,15 @@ function withLanguageService<T>(props: {
       getCompilationSettings: () => options,
       getScriptFileNames: () => [...entry.names],
       getScriptVersion: (fileName: string) => {
-        if (entry.overlay && resolve(fileName) === entry.overlay.path)
+        if (entry.overlay && realPathOrSelf(fileName) === entry.overlay.path)
           return `overlay-${entry.overlay.version}`
         return fileMtimeVersion(fileName)
       },
-      getCurrentDirectory: () => props.root,
+      getCurrentDirectory: () => realRoot,
       getDefaultLibFileName: (opts: ts.CompilerOptions) => ts.getDefaultLibFilePath(opts),
       getScriptSnapshot: (fileName: string) => {
         const content =
-          entry.overlay && resolve(fileName) === entry.overlay.path
+          entry.overlay && realPathOrSelf(fileName) === entry.overlay.path
             ? entry.overlay.text
             : safeSys.readFile(fileName)
         return content === undefined ? undefined : ts.ScriptSnapshot.fromString(content)
@@ -212,11 +232,11 @@ function withLanguageService<T>(props: {
     clearTimeout(cached.timer)
     cached.timer = setTimeout(() => evictService(cacheKey), SERVICE_IDLE_MS).unref()
   }
-  cached.names.add(props.target)
+  cached.names.add(targetPath)
   cached.overlayVersion += 1
   cached.overlay = { path: targetPath, text: props.text, version: cached.overlayVersion }
   try {
-    return props.run(cached.service)
+    return props.run(cached.service, cached.realRoot)
   } finally {
     cached.overlay = null
   }
@@ -251,13 +271,15 @@ export async function findProjectCompletions(props: {
     props.position > props.text.length
   )
     throw new Error('Invalid editor position.')
-  const target = await assertTypeScriptFile(props)
+  const target = realPathOrSelf(await assertTypeScriptFile(props))
   let queryText = props.text
   let queryPosition = props.position
   if (queryPosition === props.text.length && props.text.endsWith('.')) {
     queryText = `${props.text}x`
     queryPosition = queryText.length - 1
   }
+  const { from: prefixFrom, prefix } = identifierPrefixAt(props.text, props.position)
+  const lowerPrefix = prefix.toLowerCase()
   return withLanguageService({
     root: props.root,
     target,
@@ -269,7 +291,7 @@ export async function findProjectCompletions(props: {
         requestPosition <= queryText.length &&
         queryText[requestPosition - 1] === '.'
       const info = service.getCompletionsAtPosition(target, requestPosition, {
-        includeExternalModuleExports: true,
+        includeExternalModuleExports: !triggerDot && lowerPrefix.length >= 2,
         includeInsertTextCompletions: true,
         ...(triggerDot
           ? {
@@ -278,45 +300,40 @@ export async function findProjectCompletions(props: {
             }
           : {}),
       })
-      if (!info) return null
-      const start =
-        'start' in info && typeof info.start === 'number' ? info.start : props.position
-      const length =
-        'length' in info && typeof info.length === 'number' ? info.length : 0
-      const from = start
-      const to = length > 0 ? start + length : props.position
-      const options = (info.entries ?? []).slice(0, 100).map((entry) => {
-        const source = entry.source
-        const detail =
-          (typeof source === 'string'
-            ? source
-            : source && typeof source === 'object' && 'displayName' in source
-              ? String((source as { displayName?: string }).displayName ?? '')
-              : ''
-          ).trim() || undefined
-        let infoText: string | undefined
-        const details = (
-          service.getCompletionEntryDetails as (
-            fileName: string,
-            position: number,
-            entryName: string,
-            formatOptions?: ts.FormatCodeOptions,
-            source?: string,
-            preferences?: ts.UserPreferences,
-            data?: ts.CompletionEntryData,
-          ) => ts.CompletionEntryDetails | undefined
-        )(target, props.position, entry.name)
-        infoText = details?.documentation
-          ? ts.displayPartsToString(details.documentation)
-          : details?.displayParts
-            ? ts.displayPartsToString(details.displayParts)
-            : undefined
+      if (!info?.entries.length) return null
+      const span = info.optionalReplacementSpan
+      const from = span
+        ? Math.max(0, Math.min(span.start, props.text.length))
+        : triggerDot
+          ? props.position
+          : prefixFrom
+      const to = span
+        ? Math.max(from, Math.min(span.start + span.length, props.text.length))
+        : props.position
+      const filtered = lowerPrefix
+        ? info.entries
+            .filter((entry) => entry.name.toLowerCase().includes(lowerPrefix))
+            .sort((left, right) => {
+              const leftStarts = left.name.toLowerCase().startsWith(lowerPrefix) ? 0 : 1
+              const rightStarts = right.name.toLowerCase().startsWith(lowerPrefix) ? 0 : 1
+              if (leftStarts !== rightStarts) return leftStarts - rightStarts
+              return left.sortText.localeCompare(right.sortText)
+            })
+        : [...info.entries].sort((left, right) =>
+            left.sortText.localeCompare(right.sortText),
+          )
+      const options = filtered.slice(0, 60).map((entry) => {
+        const source = entry.sourceDisplay
+          ? ts.displayPartsToString(entry.sourceDisplay)
+          : typeof entry.source === 'string'
+            ? entry.source
+            : ''
+        const detail = source.trim() || undefined
         return {
           label: entry.name,
-          type: typeof entry.kind === 'number' ? (completionKinds[entry.kind] ?? 'text') : 'text',
+          type: completionTypeFor(String(entry.kind)),
           detail,
           apply: entry.insertText || entry.name,
-          info: infoText,
         }
       })
       return options.length ? { from, to, options } : null
@@ -337,12 +354,12 @@ export async function findProjectDefinition(props: {
     props.position > props.text.length
   )
     throw new Error('Invalid editor position.')
-  const target = await assertTypeScriptFile(props)
+  const target = realPathOrSelf(await assertTypeScriptFile(props))
   const located = withLanguageService({
     root: props.root,
     target,
     text: props.text,
-    run: (service) => {
+    run: (service, realRoot) => {
       const definitions = service.getDefinitionAtPosition(target, props.position) ?? []
       const program = service.getProgram()
       return definitions.flatMap((definition) => {
@@ -353,11 +370,11 @@ export async function findProjectDefinition(props: {
         } catch {
           return []
         }
-        if (!inside(props.root, resolved)) return []
+        if (!inside(realRoot, resolved)) return []
         const source = program?.getSourceFile(definition.fileName)
         if (!source) return []
         const location = source.getLineAndCharacterOfPosition(definition.textSpan.start)
-        const rel = relative(props.root, file).split(sep).join('/')
+        const rel = relative(realRoot, resolved).split(sep).join('/')
         return [{ path: rel, line: location.line + 1, column: location.character + 1 }]
       })
     },
@@ -382,7 +399,7 @@ export async function findProjectHover(props: {
   position: number
 }): Promise<{ contents: string; from: number; to: number } | null> {
   if (!/\.[cm]?[jt]sx?$/i.test(props.path)) return null
-  const target = await assertTypeScriptFile(props)
+  const target = realPathOrSelf(await assertTypeScriptFile(props))
   return withLanguageService({
     root: props.root,
     target,
@@ -420,7 +437,7 @@ export async function findProjectSignatureHelp(props: {
   from: number
 } | null> {
   if (!/\.[cm]?[jt]sx?$/i.test(props.path)) return null
-  const target = await assertTypeScriptFile(props)
+  const target = realPathOrSelf(await assertTypeScriptFile(props))
   return withLanguageService({
     root: props.root,
     target,
@@ -486,7 +503,7 @@ export async function findProjectDocumentSymbols(props: {
   text: string
 }): Promise<DocumentSymbol[]> {
   if (!/\.[cm]?[jt]sx?$/i.test(props.path)) return []
-  const target = await assertTypeScriptFile(props)
+  const target = realPathOrSelf(await assertTypeScriptFile(props))
   return withLanguageService({
     root: props.root,
     target,
@@ -505,21 +522,22 @@ export type CodeAction = {
   edits: { from: number; to: number; insert: string }[]
 }
 
-function editsFromFix(
-  fix: ts.CodeFixAction,
+function editsFromFileChanges(
+  changes: readonly ts.FileTextChanges[],
   target: string,
 ): CodeAction['edits'] {
+  const realTarget = realPathOrSelf(target)
   const edits: CodeAction['edits'] = []
-  for (const change of fix.changes) {
-    if (resolve(change.fileName) !== resolve(target)) continue
-    for (const textChange of change.textChanges) {
+  changes.forEach((change) => {
+    if (realPathOrSelf(change.fileName) !== realTarget) return
+    change.textChanges.forEach((textChange) => {
       edits.push({
         from: textChange.span.start,
         to: textChange.span.start + textChange.span.length,
         insert: textChange.newText,
       })
-    }
-  }
+    })
+  })
   return edits
 }
 
@@ -530,7 +548,7 @@ export async function findProjectCodeActions(props: {
   position: number
 }): Promise<CodeAction[]> {
   if (!/\.[cm]?[jt]sx?$/i.test(props.path)) return []
-  const target = await assertTypeScriptFile(props)
+  const target = realPathOrSelf(await assertTypeScriptFile(props))
   return withLanguageService({
     root: props.root,
     target,
@@ -548,20 +566,23 @@ export async function findProjectCodeActions(props: {
         return props.position >= start && props.position <= end
       })
       const formatOptions: ts.FormatCodeSettings = {}
-      const preferences: ts.UserPreferences = {}
+      const preferences: ts.UserPreferences = {
+        includeCompletionsForModuleExports: true,
+        importModuleSpecifierPreference: 'shortest',
+      }
       const fixes = service.getCodeFixesAtPosition(
         target,
         props.position,
-        props.position + 1,
+        Math.min(props.position + 1, props.text.length),
         diagnostics.map((diagnostic) => diagnostic.code),
         formatOptions,
         preferences,
       )
       const actions: CodeAction[] = []
-      for (const fix of fixes.slice(0, 20)) {
-        const edits = editsFromFix(fix, target)
-        if (edits.length) actions.push({ title: fix.fixName, edits })
-      }
+      fixes.slice(0, 20).forEach((fix) => {
+        const edits = editsFromFileChanges(fix.changes, target)
+        if (edits.length) actions.push({ title: fix.description || fix.fixName, edits })
+      })
       return actions
     },
   })
@@ -573,31 +594,23 @@ export async function organizeProjectImports(props: {
   text: string
 }): Promise<{ text: string } | null> {
   if (!/\.[cm]?[jt]sx?$/i.test(props.path)) return null
-  const target = await assertTypeScriptFile(props)
+  const target = realPathOrSelf(await assertTypeScriptFile(props))
   return withLanguageService({
     root: props.root,
     target,
     text: props.text,
     run: (service) => {
-      const formatOptions: ts.FormatCodeSettings = {}
-      const preferences: ts.UserPreferences = {}
-      const fixes = service.getCodeFixesAtPosition(
-        target,
-        0,
-        props.text.length,
-        [],
-        formatOptions,
-        preferences,
+      const changes = service.organizeImports(
+        { type: 'file', fileName: target },
+        {},
+        {},
       )
-      const organize = fixes.find((fix) =>
-        fix.fixName.toLowerCase().includes('organize imports'),
-      )
-      if (!organize) return { text: props.text }
-      const edits = editsFromFix(organize, target).sort((a, b) => b.from - a.from)
+      const edits = editsFromFileChanges(changes, target).sort((a, b) => b.from - a.from)
+      if (!edits.length) return { text: props.text }
       let next = props.text
-      for (const edit of edits) {
+      edits.forEach((edit) => {
         next = next.slice(0, edit.from) + edit.insert + next.slice(edit.to)
-      }
+      })
       return { text: next }
     },
   })
@@ -617,7 +630,7 @@ export async function diagnoseTypeScriptFile(props: {
   }[]
 > {
   if (!/\.[cm]?[jt]sx?$/i.test(props.path)) return []
-  const target = await assertTypeScriptFile(props)
+  const target = realPathOrSelf(await assertTypeScriptFile(props))
   return withLanguageService({
     root: props.root,
     target,

@@ -217,3 +217,25 @@ test('named keycaps spell out macOS modifiers and leave other keys alone', () =>
     'N',
   ])
 })
+
+test('registers command bar and workspace tab focus shortcuts with unique defaults', () => {
+  const bindings = resolveKeyboardShortcuts({ overrides: {} })
+  assert.equal(bindings['command-bar'], 'mod+k')
+  assert.equal(bindings['focus-tab-browser'], 'mod+1')
+  assert.equal(bindings['focus-tab-terminal'], 'mod+2')
+  assert.equal(bindings['focus-tab-files'], 'mod+3')
+  assert.equal(bindings['focus-tab-source-code'], 'mod+4')
+  assert.equal(bindings['focus-tab-npm-scripts'], 'mod+5')
+  assert.equal(bindings['focus-tab-settings'], 'mod+6')
+
+  // Every default binding must be unique so no actions conflict out of the box.
+  const values = Object.values(bindings)
+  assert.equal(new Set(values).size, values.length)
+
+  assert.deepEqual(
+    keyboardShortcutsResponseSchema.parse({
+      shortcuts: { 'command-bar': 'mod+j', 'focus-tab-terminal': 'alt+t' },
+    }),
+    { shortcuts: { 'command-bar': 'mod+j', 'focus-tab-terminal': 'alt+t' } },
+  )
+})

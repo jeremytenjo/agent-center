@@ -1,6 +1,13 @@
 import { z } from 'zod'
 
 export const keyboardShortcutActionIds = [
+  'command-bar',
+  'focus-tab-browser',
+  'focus-tab-terminal',
+  'focus-tab-files',
+  'focus-tab-source-code',
+  'focus-tab-npm-scripts',
+  'focus-tab-settings',
   'toggle-agents',
   'new-feature',
   'open-workspace',

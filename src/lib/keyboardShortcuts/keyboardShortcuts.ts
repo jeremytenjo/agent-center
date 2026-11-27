@@ -15,6 +15,48 @@ export const KEYBOARD_SHORTCUTS_PATH = '/api/project/shortcuts'
 
 export const KEYBOARD_SHORTCUT_ACTIONS: KeyboardShortcutAction[] = [
   {
+    id: 'command-bar',
+    label: 'Command bar',
+    description: 'Open or close the global command bar.',
+    defaultBinding: 'mod+k',
+  },
+  {
+    id: 'focus-tab-browser',
+    label: 'Focus Browser tab',
+    description: 'Switch focus to the Browser tab in the workspace.',
+    defaultBinding: 'mod+1',
+  },
+  {
+    id: 'focus-tab-terminal',
+    label: 'Focus Terminal tab',
+    description: 'Switch focus to the Terminal tab in the workspace.',
+    defaultBinding: 'mod+2',
+  },
+  {
+    id: 'focus-tab-files',
+    label: 'Focus Files tab',
+    description: 'Switch focus to the Files tab in the workspace.',
+    defaultBinding: 'mod+3',
+  },
+  {
+    id: 'focus-tab-source-code',
+    label: 'Focus Source Code tab',
+    description: 'Switch focus to the Source Code tab in the workspace.',
+    defaultBinding: 'mod+4',
+  },
+  {
+    id: 'focus-tab-npm-scripts',
+    label: 'Focus NPM Scripts tab',
+    description: 'Switch focus to the NPM Scripts tab in the workspace.',
+    defaultBinding: 'mod+5',
+  },
+  {
+    id: 'focus-tab-settings',
+    label: 'Focus Project Settings tab',
+    description: 'Switch focus to the Project Settings tab in the workspace.',
+    defaultBinding: 'mod+6',
+  },
+  {
     id: 'toggle-agents',
     label: 'Toggle agents sidebar',
     description: 'Show or hide the agents sidebar.',
@@ -61,6 +103,13 @@ export const KEYBOARD_SHORTCUT_ACTIONS: KeyboardShortcutAction[] = [
 ]
 
 export const DEFAULT_KEYBOARD_SHORTCUTS = {
+  'command-bar': 'mod+k',
+  'focus-tab-browser': 'mod+1',
+  'focus-tab-terminal': 'mod+2',
+  'focus-tab-files': 'mod+3',
+  'focus-tab-source-code': 'mod+4',
+  'focus-tab-npm-scripts': 'mod+5',
+  'focus-tab-settings': 'mod+6',
   'toggle-agents': 'mod+b',
   'new-feature': 'mod+shift+n',
   'open-workspace': 'mod+shift+o',

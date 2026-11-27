@@ -32,13 +32,14 @@ export function useGlobalShortcuts(props: GlobalShortcutHandlers): void {
     const bindings = resolveKeyboardShortcuts({ overrides: data?.shortcuts })
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.defaultPrevented || event.isComposing || event.repeat) return
-      if (isShortcutCaptureActive() || isEditableTarget(event.target)) return
+      if (isShortcutCaptureActive()) return
       const binding = bindingFromKeyboardEvent({ event })
       if (!binding) return
       const action = KEYBOARD_SHORTCUT_ACTIONS.find(
         (candidate) => bindings[candidate.id] === binding,
       )
       if (!action) return
+      if (action.id !== 'command-bar' && isEditableTarget(event.target)) return
       const handler = handlers.current[action.id]
       if (!handler) return
       event.preventDefault()

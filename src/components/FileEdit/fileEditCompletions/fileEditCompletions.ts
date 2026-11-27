@@ -31,18 +31,14 @@ export function fileEditCompletions(props: {
         const word = context.matchBefore(/(?:\w+\.)*\w*/)
         if (!context.explicit && !afterDot && (!word || word.from === word.to)) return null
 
-        let text = context.state.sliceDoc()
-        let position = context.pos
-        if (position === text.length && text.endsWith('.')) {
-          text = `${text}_`
-          position = text.length
-        }
+        const originalText = context.state.sliceDoc()
+        if (context.aborted) return null
         const result = await apiPost<CompletionResponse | null>({
           path: '/api/project/file-completion',
-          body: { path: props.path, text, position },
+          body: { path: props.path, text: originalText, position: context.pos },
         })
-        if (!result?.options.length) return null
-        if (context.state.sliceDoc() !== text) return null
+        if (context.aborted || !result?.options.length) return null
+        if (context.state.sliceDoc() !== originalText) return null
 
         const options: Completion[] = result.options.map((option) => ({
           label: option.label,
@@ -62,6 +58,7 @@ export function fileEditCompletions(props: {
           from: Math.max(0, Math.min(result.from, context.state.doc.length)),
           to: Math.max(0, Math.min(result.to, context.state.doc.length)),
           options,
+          ...(afterDot ? {} : { validFor: /^[\w$]*$/ }),
         }
       },
     ],

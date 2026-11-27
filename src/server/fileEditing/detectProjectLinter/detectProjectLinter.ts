@@ -249,7 +249,7 @@ function resolvePackageBinary(props: {
   }
 }
 
-function bundledOxlint(): LinterExecutable | null {
+export function resolveBundledOxlint(): LinterExecutable | null {
   try {
     const require = createRequire(import.meta.url)
     const manifestPath = require.resolve('oxlint/package.json')
@@ -276,5 +276,5 @@ export function resolveLinterExecutable(props: {
     packageName,
   })
   if (project) return project
-  return props.name === 'oxlint' ? bundledOxlint() : null
+  return props.name === 'oxlint' ? resolveBundledOxlint() : null
 }
