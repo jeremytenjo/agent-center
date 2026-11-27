@@ -2653,7 +2653,7 @@ function settleKey(props: { target: SettleTarget }): string {
 function SettleToast(props: { title: string; onUndo: () => void }) {
   if (typeof document === 'undefined') return null
   return createPortal(
-    <div className='pointer-events-none fixed inset-x-0 top-4 z-[60] flex justify-center px-4'>
+    <div className='pointer-events-none fixed right-4 bottom-4 z-[60] flex justify-end'>
       <div
         role='status'
         aria-live='polite'
@@ -2730,7 +2730,7 @@ export function AgentCenterPage(props: {
     return () => window.clearTimeout(timer)
   }, [delivery])
   const deliveryToast = delivery ? (
-    <div className='pointer-events-none fixed inset-x-0 top-4 z-[60] flex justify-center px-4'>
+    <div className='pointer-events-none fixed right-4 bottom-4 z-[60] flex justify-end'>
       <div
         role='status'
         aria-live='polite'
@@ -3846,7 +3846,7 @@ export function AgentCenterPage(props: {
         </div>
         {deliveryToast}
         {sourceControlToast ? (
-          <div className='pointer-events-none fixed inset-x-0 top-4 z-[60] flex justify-center px-4'>
+          <div className='pointer-events-none fixed right-4 bottom-4 z-[60] flex justify-end'>
             <div
               role='status'
               aria-live='polite'
@@ -4116,7 +4116,7 @@ export function AgentCenterPage(props: {
       )}
       {deliveryToast}
       {sourceControlToast ? (
-        <div className='pointer-events-none fixed inset-x-0 top-4 z-[60] flex justify-center px-4'>
+        <div className='pointer-events-none fixed right-4 bottom-4 z-[60] flex justify-end'>
           <div
             role='status'
             aria-live='polite'

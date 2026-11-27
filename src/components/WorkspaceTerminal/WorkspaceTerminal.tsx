@@ -16,6 +16,8 @@ import {
   terminalFailureMessage,
   terminalTerminatedMessage,
 } from '../../lib/terminalFailureMessage/terminalFailureMessage'
+import { useWorkspaces } from '../../lib/workspaceServers'
+import { findTerminalFileLinks } from './terminalFileLinks/terminalFileLinks'
 
 const sentCommands = new Set<string>()
 
@@ -59,6 +61,11 @@ export function WorkspaceTerminal(props: {
 }) {
   const element = useRef<HTMLDivElement>(null)
   const workspaceId = useActiveWorkspaceId()
+  const { data: workspacesData } = useWorkspaces()
+  const workspaceRootRef = useRef<string | undefined>(undefined)
+  workspaceRootRef.current = workspacesData?.workspaces.find((workspace) =>
+    workspaceId === 'main' ? workspace.main : workspace.id === workspaceId,
+  )?.path
   const sessionId = `${props.sessionKey}@${workspaceId}`
   const [attempt, setAttempt] = useState(0)
   const [error, setError] = useState('')
@@ -122,6 +129,49 @@ export function WorkspaceTerminal(props: {
     })
     const fit = new FitAddon()
     terminal.loadAddon(fit)
+    const linkProvider = terminal.registerLinkProvider({
+      provideLinks(bufferLineNumber, callback) {
+        const line = terminal.buffer.active.getLine(bufferLineNumber - 1)
+        if (!line) {
+          callback(undefined)
+          return
+        }
+        const lineText = line.translateToString(true)
+        const matches = findTerminalFileLinks({
+          lineText,
+          rootPath: workspaceRootRef.current,
+        })
+        if (matches.length === 0) {
+          callback(undefined)
+          return
+        }
+        callback(
+          matches.map((match) => ({
+            range: {
+              start: { x: match.startX, y: bufferLineNumber },
+              end: { x: match.endX, y: bufferLineNumber },
+            },
+            text: match.raw,
+            decorations: { pointerCursor: true, underline: true },
+            activate(event) {
+              if (!event.altKey && !event.metaKey && !event.ctrlKey) return
+              window.dispatchEvent(
+                new CustomEvent('workspace-open-file', {
+                  detail: {
+                    path: match.path,
+                    ...(match.line !== undefined ? { line: match.line } : {}),
+                    ...(match.column !== undefined ? { column: match.column } : {}),
+                  },
+                }),
+              )
+              window.dispatchEvent(
+                new CustomEvent('workspace-show-panel', { detail: 'main' }),
+              )
+            },
+          })),
+        )
+      },
+    })
     terminal.open(element.current)
     if (element.current.clientWidth > 0 && element.current.clientHeight > 0) fit.fit()
     const resumeOnly = Boolean(props.script && !props.command && attempt === 0)
@@ -393,6 +443,7 @@ export function WorkspaceTerminal(props: {
       themeObserver.disconnect()
       if (resizeTimer) clearTimeout(resizeTimer)
       if (commandTimer) clearTimeout(commandTimer)
+      linkProvider.dispose()
       input.dispose()
       socket.close()
       terminal.dispose()
