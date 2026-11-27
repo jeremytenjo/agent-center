@@ -138,7 +138,7 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
             <img
               src='/agent-center-logo.png'
               alt=''
-              className='size-[1em] shrink-0 object-contain'
+              className='size-7 shrink-0 object-contain'
             />
             <span className='font-medium'>Agent Center</span>
           </div>
