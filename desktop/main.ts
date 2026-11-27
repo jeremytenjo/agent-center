@@ -41,10 +41,10 @@ import {
 } from './sessionPersistence/sessionPersistence'
 import {
   CREATE_PROJECT_STEPS,
+  listProjects,
   readProjects,
   registerProject,
   createProject,
-  setProjectLogoPattern,
   setProjectLogoPath,
   setProjectPinned,
   removeProject,
@@ -1558,7 +1558,7 @@ if (hasSingleInstanceLock)
       const target = windowFor(event.sender)
       if (!target) throw new Error('Invalid sender')
       const { window, views, pendingPopups, previewEmulations, project } = target
-      return readProjects(projectFiles())
+      return listProjects(projectFiles())
     })
     ipcMain.handle('project:set-pinned', (event, directory: unknown, pinned: unknown) => {
       const target = windowFor(event.sender)
@@ -1572,17 +1572,6 @@ if (hasSingleInstanceLock)
       const result = setProjectPinned({ ...projectFiles(), directory, pinned })
       refreshDockMenu()
       return result
-    })
-    ipcMain.handle('project:set-logo-pattern', (event, pattern: unknown) => {
-      const target = windowFor(event.sender)
-      if (!target || !target.project || typeof pattern !== 'string')
-        throw new Error('Invalid project logo pattern.')
-      const { window, views, pendingPopups, previewEmulations, project } = target
-      return setProjectLogoPattern({
-        ...projectFiles(),
-        directory: project,
-        pattern,
-      })
     })
     ipcMain.handle('project:set-logo-path', async (event, logoPath: unknown) => {
       const target = windowFor(event.sender)

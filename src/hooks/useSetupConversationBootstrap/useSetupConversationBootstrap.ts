@@ -11,6 +11,7 @@ import { apiGet } from '../../utils/api'
 
 const COMPLETION_MAX_WAIT_MS = 2 * 60_000
 const COMPLETION_RETRY_MS = 5_000
+const START_RETRY_MS = 5_000
 
 /**
  * Keeps the built-in setup agent conversation available on every project page.
@@ -27,6 +28,8 @@ export function useSetupConversationBootstrap(): {
   const provider = useSetupProvider()
   const [conversationId, setConversationId] = useState<string | null>(null)
   const started = useRef(false)
+  // Bumped after a failed start so the effect below tries again.
+  const [startAttempt, setStartAttempt] = useState(0)
   const [completionRecorded, setCompletionRecorded] = useState(false)
 
   useEffect(() => {
@@ -35,15 +38,29 @@ export function useSetupConversationBootstrap(): {
     // assistant stays available through New conversation.
     if (!setup.needsSetup && provider.ready) return
     started.current = true
+    let retryTimer: ReturnType<typeof setTimeout> | undefined
     void startProjectSetupChat({
       issues: setup.issues,
       needsProvider: !provider.ready,
     })
       .then((result) => setConversationId(result.conversationId))
       .catch(() => {
+        // Clearing the flag alone never re-runs the effect; schedule a retry.
         started.current = false
+        retryTimer = setTimeout(
+          () => setStartAttempt((attempt) => attempt + 1),
+          START_RETRY_MS,
+        )
       })
-  }, [provider.loading, provider.ready, setup.issues, setup.loading, setup.needsSetup])
+    return () => clearTimeout(retryTimer)
+  }, [
+    provider.loading,
+    provider.ready,
+    setup.issues,
+    setup.loading,
+    setup.needsSetup,
+    startAttempt,
+  ])
 
   const setupDone =
     Boolean(conversationId) && !setup.loading && !setup.needsSetup && provider.ready

@@ -56,7 +56,6 @@ declare global {
           path: string
           available: boolean
           favicon?: string
-          logoPattern?: string
           logoPath?: string
           pinned?: boolean
         }[]
@@ -83,7 +82,6 @@ declare global {
       onNotificationOpen?: (
         callback: (notification: NotificationItem) => void,
       ) => () => void
-      setProjectLogoPattern: (pattern: string) => Promise<{ pattern: string }>
       setProjectLogoPath: (path: string) => Promise<{ logoPath: string }>
       setProjectPinned: (path: string, pinned: boolean) => Promise<{ pinned: boolean }>
       /**

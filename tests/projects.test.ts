@@ -13,10 +13,10 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import {
   createProject,
+  listProjects,
   readProjects,
   registerProject,
   removeProject,
-  setProjectLogoPattern,
   setProjectLogoPath,
   setProjectPinned,
 } from '../desktop/projects/projects'
@@ -115,7 +115,7 @@ test('imports the previously opened project and marks a missing folder unavailab
   }
 })
 
-test('reads the configured project favicon and ignores paths outside the project', () => {
+test('falls back to the project favicon and ignores paths outside the project', async () => {
   const root = mkdtempSync(join(tmpdir(), 'agent-center-icons-'))
   const file = join(root, 'projects.json')
   const legacyFile = join(root, 'project.json')
@@ -124,22 +124,19 @@ test('reads the configured project favicon and ignores paths outside the project
   mkdirSync(join(project, '.git'))
   try {
     writeFileSync(join(project, 'assets', 'favicon.png'), Buffer.from([137, 80, 78, 71]))
-    writeFileSync(
-      join(project, 'app.json'),
-      JSON.stringify({ expo: { web: { favicon: './assets/favicon.png' } } }),
-    )
     registerProject({ file, legacyFile, directory: project })
     assert.equal(
-      readProjects({ file, legacyFile }).projects[0]?.favicon,
+      (await listProjects({ file, legacyFile })).projects[0]?.favicon,
       'data:image/png;base64,iVBORw==',
     )
-    writeFileSync(
-      join(project, 'app.json'),
-      JSON.stringify({ expo: { web: { favicon: '../outside.png' } } }),
-    )
+    // An invalid config path never reads the file outside the project.
     writeFileSync(join(root, 'outside.png'), 'private')
+    writeFileSync(
+      join(project, 'agent-center.config.ts'),
+      `export default { project: { logoPath: '../outside.png' } }\n`,
+    )
     assert.equal(
-      readProjects({ file, legacyFile }).projects[0]?.favicon,
+      (await listProjects({ file, legacyFile })).projects[0]?.favicon,
       'data:image/png;base64,iVBORw==',
     )
   } finally {
@@ -147,82 +144,62 @@ test('reads the configured project favicon and ignores paths outside the project
   }
 })
 
-test('project logo patterns support globs and regular expressions without leaving the project', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'agent-center-logo-pattern-'))
+test('the project logo comes only from project.logoPath in agent-center.config.ts', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'agent-center-icon-config-'))
   const project = join(root, 'project')
   const file = join(root, 'projects.json')
   const legacyFile = join(root, 'legacy.json')
+  const configFile = join(project, 'agent-center.config.ts')
+  const dataUrl = (type: string, value: string) =>
+    `data:${type};base64,${Buffer.from(value).toString('base64')}`
+  const listed = async () => (await listProjects({ file, legacyFile })).projects[0]
   mkdirSync(join(project, '.git'), { recursive: true })
   mkdirSync(join(project, 'assets', 'brand'), { recursive: true })
   try {
     writeFileSync(join(project, 'assets', 'brand', 'favicon.png'), 'favicon')
     writeFileSync(join(project, 'assets', 'brand', 'logo.svg'), '<svg/>')
-    registerProject({ file, legacyFile, directory: project })
-    assert.equal(
-      readProjects({ file, legacyFile }).projects[0]?.favicon,
-      `data:image/png;base64,${Buffer.from('favicon').toString('base64')}`,
-    )
-    setProjectLogoPattern({
-      file,
-      legacyFile,
-      directory: project,
-      pattern: 'assets/**/logo.*',
-    })
-    assert.equal(
-      readProjects({ file, legacyFile }).projects[0]?.favicon,
-      `data:image/svg+xml;base64,${Buffer.from('<svg/>').toString('base64')}`,
-    )
-    registerProject({ file, legacyFile, directory: project })
-    assert.equal(
-      readProjects({ file, legacyFile }).projects[0]?.logoPattern,
-      'assets/**/logo.*',
-    )
-    setProjectLogoPattern({
-      file,
-      legacyFile,
-      directory: project,
-      pattern: 'regex:^assets/.*/favicon\\.png$',
-    })
-    assert.equal(
-      readProjects({ file, legacyFile }).projects[0]?.favicon,
-      `data:image/png;base64,${Buffer.from('favicon').toString('base64')}`,
-    )
-    assert.throws(
-      () =>
-        setProjectLogoPattern({
-          file,
-          legacyFile,
-          directory: project,
-          pattern: '**/missing.png',
-        }),
-      /No readable project image matches/,
-    )
-    assert.equal(
-      readProjects({ file, legacyFile }).projects[0]?.logoPattern,
-      'regex:^assets/.*/favicon\\.png$',
-    )
     writeFileSync(join(project, 'assets', 'brand', 'logo[1].png'), 'chosen')
+    registerProject({ file, legacyFile, directory: project })
+
+    // Saving writes the config file, not the app's project list.
     await setProjectLogoPath({
       file,
       legacyFile,
       directory: project,
       logoPath: 'assets/brand/logo[1].png',
     })
-    assert.equal(
-      readProjects({ file, legacyFile }).projects[0]?.logoPath,
-      'assets/brand/logo[1].png',
+    assert.match(readFileSync(configFile, 'utf8'), /logoPath: "assets\/brand\/logo\[1\]\.png"/)
+    assert.doesNotMatch(readFileSync(file, 'utf8'), /logoPath|logoPattern/)
+    assert.equal((await listed())?.logoPath, 'assets/brand/logo[1].png')
+    assert.equal((await listed())?.favicon, dataUrl('image/png', 'chosen'))
+
+    // Editing the config by hand changes the logo; comments are not read.
+    writeFileSync(
+      configFile,
+      `export default {\n  // project: { logoPath: 'assets/brand/favicon.png' },\n  project: { logoPath: 'assets/brand/logo.svg' },\n}\n`,
     )
-    assert.equal(
-      readProjects({ file, legacyFile }).projects[0]?.favicon,
-      `data:image/png;base64,${Buffer.from('chosen').toString('base64')}`,
-    )
-    await assert.rejects(
-      setProjectLogoPath({
-        file,
-        legacyFile,
-        directory: project,
-        logoPath: '../outside.png',
+    assert.equal((await listed())?.favicon, dataUrl('image/svg+xml', '<svg/>'))
+
+    // Logos saved in the app's project list by older versions are ignored.
+    writeFileSync(
+      file,
+      JSON.stringify({
+        projects: [
+          {
+            name: 'project',
+            path: realpathSync(project),
+            logoPath: 'assets/brand/logo.svg',
+            logoPattern: '**/logo.*',
+          },
+        ],
       }),
+    )
+    writeFileSync(configFile, `export default { features: { path: 'features' } }\n`)
+    assert.equal((await listed())?.logoPath, undefined)
+    assert.equal((await listed())?.favicon, dataUrl('image/png', 'favicon'))
+
+    await assert.rejects(
+      setProjectLogoPath({ file, legacyFile, directory: project, logoPath: '../outside.png' }),
       /inside the project/,
     )
     await assert.rejects(
@@ -233,30 +210,6 @@ test('project logo patterns support globs and regular expressions without leavin
         logoPath: 'assets/missing.png',
       }),
       /could not be read/,
-    )
-    assert.equal(
-      readProjects({ file, legacyFile }).projects[0]?.logoPath,
-      'assets/brand/logo[1].png',
-    )
-    assert.throws(
-      () =>
-        setProjectLogoPattern({
-          file,
-          legacyFile,
-          directory: project,
-          pattern: '../outside.png',
-        }),
-      /project-relative/,
-    )
-    assert.throws(
-      () =>
-        setProjectLogoPattern({
-          file,
-          legacyFile,
-          directory: project,
-          pattern: 'regex:[',
-        }),
-      /valid regular expression/,
     )
   } finally {
     rmSync(root, { recursive: true, force: true })
