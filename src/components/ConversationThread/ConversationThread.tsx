@@ -16,6 +16,7 @@ import {
 import { ConversationFileChanges } from '../ConversationFileChanges/ConversationFileChanges'
 import {
   ConversationMessage,
+  MessageText,
   OptimisticConversationMessage,
 } from '../ConversationMessage/ConversationMessage'
 import { DiffLines } from '../DiffLines/DiffLines'
@@ -223,11 +224,14 @@ function ConversationActivityGroup(props: {
   compact: boolean
   working?: boolean
   startedAt?: string | null
+  progress?: string
 }) {
   const [open, setOpen] = useState(false)
   return (
     <div className='flex flex-col gap-2'>
-      {props.working ? <LiveAgentWork startedAt={props.startedAt} /> : null}
+      {props.working ? (
+        <LiveAgentWork startedAt={props.startedAt} progress={props.progress} />
+      ) : null}
       <div className='rounded-xl border border-border/70 bg-card/40'>
         <button
           type='button'
@@ -255,6 +259,23 @@ function ConversationActivityGroup(props: {
           </div>
         ) : null}
       </div>
+    </div>
+  )
+}
+
+/** A short narration the agent wrote mid-turn, kept visible so the human stays in the loop. */
+function ConversationUpdate(props: {
+  item: ConversationItem
+  featureId: string
+  agentId: string | null
+}) {
+  return (
+    <div className='border-l-2 border-border/70 pl-3 text-xs text-muted-foreground text-pretty'>
+      <MessageText
+        text={props.item.text ?? ''}
+        featureId={props.featureId}
+        agentId={props.agentId}
+      />
     </div>
   )
 }
@@ -346,6 +367,20 @@ export function ConversationThread(props: {
   const lastGroup = props.groups[props.groups.length - 1]
   const showEmpty =
     props.groups.length === 0 && optimistic.length === 0 && Boolean(props.empty)
+  // Mid-turn updates already show the agent's narration, so the working row
+  // drops its duplicate progress text when any are on screen.
+  const showsUpdates = props.groups.some(
+    (entry) => 'item' in entry && entry.item.type === 'agentUpdate',
+  )
+  const workingProgress = showsUpdates ? undefined : props.working?.progress
+  // A live working row sits above the trailing activity group, not below it.
+  const workingAboveActivity =
+    Boolean(props.working?.active) &&
+    !props.question &&
+    !props.approval &&
+    optimistic.length === 0 &&
+    lastGroup !== undefined &&
+    'activity' in lastGroup
   return (
     <div
       ref={props.scrollRef}
@@ -367,8 +402,23 @@ export function ConversationThread(props: {
                 key={entry.activity[0].id}
                 items={entry.activity}
                 compact={props.compact}
-                working={Boolean(props.activityWorking?.active) && entry === lastGroup}
-                startedAt={props.activityWorking?.startedAt}
+                working={
+                  entry === lastGroup &&
+                  (Boolean(props.activityWorking?.active) || workingAboveActivity)
+                }
+                startedAt={
+                  workingAboveActivity
+                    ? props.working?.startedAt
+                    : props.activityWorking?.startedAt
+                }
+                progress={workingAboveActivity ? workingProgress : undefined}
+              />
+            ) : entry.item.type === 'agentUpdate' ? (
+              <ConversationUpdate
+                key={entry.item.id}
+                item={entry.item}
+                featureId={props.actions.featureId}
+                agentId={props.actions.agentId}
               />
             ) : (
               <ConversationMessage
@@ -411,10 +461,10 @@ export function ConversationThread(props: {
           error={props.approval.error}
           onRespond={props.approval.onRespond}
         />
-      ) : props.working?.active ? (
+      ) : props.working?.active && !workingAboveActivity ? (
         <LiveAgentWork
           startedAt={props.working.startedAt}
-          progress={props.working.progress}
+          progress={workingProgress}
         />
       ) : null}
     </div>

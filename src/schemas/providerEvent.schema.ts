@@ -50,3 +50,5 @@ export type ProviderEvent = z.infer<typeof providerEventSchema>
 export type ProviderActivity =
   | Extract<ProviderEvent, { kind: 'activity' }>
   | (Extract<ProviderEvent, { kind: 'reasoning' }> & { id: string })
+  /** A complete narration block the agent wrote between tool calls. */
+  | { kind: 'update'; id: string; text: string }

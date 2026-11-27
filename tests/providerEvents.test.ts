@@ -159,3 +159,31 @@ process.stdin.on('end', () => {
     await fixture.cleanup()
   }
 })
+
+test('complete agent narration becomes ordered update items between tool activity', () => {
+  const events = [
+    { type: 'text', text: 'Reading the config first.' },
+    { type: 'tool_call', callId: 'a', tool: 'Bash', input: { command: 'ls' } },
+    { type: 'tool_result', callId: 'a', result: 'next.config.ts' },
+    { type: 'text', text: 'Root cause confirmed.' },
+    { type: 'text', text: 'Root cause confirmed.' },
+    { type: 'text', text: '   ' },
+  ].flatMap(
+    (input) => translateProviderEvent({ provider: 'claude', input }).events,
+  )
+  const { activities } = applyProviderEvents({ activities: [], events })
+  const items = providerActivityItems({ activities }).items
+  assert.deepEqual(
+    items.map((item) => [item.type, item.text ?? item.tool]),
+    [
+      ['agentUpdate', 'Reading the config first.'],
+      ['mcpToolCall', 'Bash'],
+      ['agentUpdate', 'Root cause confirmed.'],
+    ],
+  )
+  const codexDelta = applyProviderEvents({
+    activities: [],
+    events: [{ kind: 'message', mode: 'delta', text: 'partial' }],
+  }).activities
+  assert.deepEqual(codexDelta, [])
+})

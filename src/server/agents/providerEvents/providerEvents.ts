@@ -186,6 +186,23 @@ export function applyProviderEvents(props: {
         ) + 1
       activities.push({ ...event, id: `reasoning-${nextId}` })
     }
+    // Complete narration blocks (not streamed deltas) keep the human in the loop
+    // while the agent works; tool output stays inside the activity group.
+    if (event.kind === 'message' && event.mode === 'replace') {
+      const text = event.text.trim()
+      const previous = [...activities].reverse().find((item) => item.kind === 'update')
+      if (!text || (previous?.kind === 'update' && previous.text === text)) return
+      const nextId =
+        activities.reduce(
+          (max, item) =>
+            item.kind === 'update'
+              ? Math.max(max, Number(item.id.slice('update-'.length)) || 0)
+              : max,
+          0,
+        ) + 1
+      activities.push({ kind: 'update', id: `update-${nextId}`, text })
+      return
+    }
     if (event.kind !== 'activity') return
     const index = activities.findIndex(
       (item) => item.kind === 'activity' && item.id === event.id,
@@ -207,7 +224,9 @@ export function providerActivityItems(props: { activities: ProviderActivity[] })
 } {
   return {
     items: props.activities.map((activity) =>
-      activity.kind === 'reasoning'
+      activity.kind === 'update'
+        ? { id: activity.id, type: 'agentUpdate', text: activity.text }
+        : activity.kind === 'reasoning'
         ? {
             id: activity.id,
             type: 'reasoning',

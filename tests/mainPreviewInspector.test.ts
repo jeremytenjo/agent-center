@@ -146,6 +146,53 @@ test('the preload adds Code Inspector to a Next.js dev config from inside the pr
   }
 })
 
+test('the preload replaces hotKeys of a project-wired Next.js inspector with the configured ones', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'main-preview-next-own-'))
+  try {
+    await mkdir(join(root, 'node_modules'), { recursive: true })
+    const adapter = pathToFileURL(join(preloadDirectory, 'nextInspector.mjs')).href
+    // A project that wires code-inspector itself, pinned to Alt.
+    const output = await withPreload(
+      `
+      const { withNextInspector } = await import(${JSON.stringify(adapter)})
+      const inspectorLoader = (hotKeys) => ({
+        loader: '/project/node_modules/@code-inspector/webpack/dist/loader.js',
+        options: { bundler: 'turbopack', hotKeys, hideConsole: true, close: false },
+      })
+      const config = {
+        turbopack: {
+          rules: {
+            '*.svg': { loaders: ['svg-loader'] },
+            '**/*.{jsx,tsx,js,ts}': { loaders: [inspectorLoader(['altKey']), inspectorLoader(['altKey'])] },
+          },
+        },
+      }
+      const next = await withNextInspector(config, ${settings}, process.cwd())
+      console.log(JSON.stringify({
+        svg: next.turbopack.rules['*.svg'],
+        hotKeys: next.turbopack.rules['**/*.{jsx,tsx,js,ts}'].loaders.map((loader) => loader.options.hotKeys),
+        originalHotKeys: config.turbopack.rules['**/*.{jsx,tsx,js,ts}'].loaders[0].options.hotKeys,
+      }))
+      `,
+      root,
+    )
+    const result = JSON.parse(output) as {
+      svg: { loaders: string[] }
+      hotKeys: string[][]
+      originalHotKeys: string[]
+    }
+    assert.deepEqual(result.svg, { loaders: ['svg-loader'] })
+    assert.deepEqual(result.hotKeys, [
+      ['metaKey', 'shiftKey'],
+      ['metaKey', 'shiftKey'],
+    ])
+    // The project's own config object is not mutated.
+    assert.deepEqual(result.originalHotKeys, ['altKey'])
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 test('the preload preserves CJS require.extensions and coexists with other module loaders', async () => {
   const root = await mkdtemp(join(tmpdir(), 'main-preview-cjs-'))
   try {

@@ -131,7 +131,7 @@ function CodeBlock({ children }: { children?: ReactNode }) {
   )
 }
 
-function MessageText(props: { text: string; featureId: string; agentId: string | null }) {
+export function MessageText(props: { text: string; featureId: string; agentId: string | null }) {
   return (
     <div className='chat-markdown min-w-0 max-w-full [overflow-wrap:anywhere]'>
       <Markdown

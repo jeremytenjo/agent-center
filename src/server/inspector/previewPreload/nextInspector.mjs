@@ -74,5 +74,35 @@ export async function withNextInspector(config, settings, projectRoot) {
         ...codeInspectorPlugin({ bundler: 'turbopack', ...options }),
       },
     }
+  else
+    // The project wires its own inspector (with its own hotKeys). Agent Center's
+    // inspect element setting is the one the user configured, so it wins.
+    next.turbopack = {
+      ...next.turbopack,
+      rules: withInspectorHotKeys(next.turbopack.rules, settings.hotKeys),
+    }
   return next
+}
+
+function isInspectorLoader(loader) {
+  return typeof loader?.loader === 'string' && loader.loader.includes('code-inspector')
+}
+
+/** Copy Turbopack rules with the inspector loaders' hotKeys replaced. */
+function withInspectorHotKeys(rules, hotKeys) {
+  return Object.fromEntries(
+    Object.entries(rules ?? {}).map(([glob, rule]) => [
+      glob,
+      Array.isArray(rule?.loaders) && rule.loaders.some(isInspectorLoader)
+        ? {
+            ...rule,
+            loaders: rule.loaders.map((loader) =>
+              isInspectorLoader(loader) && loader.options
+                ? { ...loader, options: { ...loader.options, hotKeys } }
+                : loader,
+            ),
+          }
+        : rule,
+    ]),
+  )
 }
