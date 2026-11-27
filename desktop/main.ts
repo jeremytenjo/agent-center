@@ -158,6 +158,11 @@ function projectWindow(directory: string): AppWindow | undefined {
 function projectsWindow(): AppWindow | undefined {
   return liveWindows().find((item) => item.projectsScreen)
 }
+function closeProjectsWindow(): void {
+  liveWindows()
+    .filter((item) => item.projectsScreen && !item.closing)
+    .forEach((item) => item.window.close())
+}
 function recentWindow(): AppWindow | undefined {
   return focusOrder.find((item) => !item.window.isDestroyed()) ?? liveWindows()[0]
 }
@@ -593,6 +598,7 @@ async function openHostNotification(item: HostNotification): Promise<void> {
   const open = projectWindow(item.projectPath)
   if (open?.serverUrl) {
     focusWindow(open)
+    closeProjectsWindow()
     open.window.webContents.send('notifications:open', item)
     return
   }
@@ -634,6 +640,7 @@ async function openProjectWindow(props: {
   if (open) {
     focusWindow(open)
     props.init?.start('open')
+    closeProjectsWindow()
     return
   }
   props.init?.start('git')
@@ -649,6 +656,7 @@ async function openProjectWindow(props: {
     if (!target.window.isDestroyed()) target.window.destroy()
     throw error
   }
+  if (!target.window.isDestroyed()) closeProjectsWindow()
 }
 
 /** Focus the Projects window, or open one. */

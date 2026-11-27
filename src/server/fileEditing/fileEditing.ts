@@ -204,10 +204,15 @@ function lintWithOxlint(props: {
       child.stdin.write(`Content-Length: ${body.length}\r\n\r\n`)
       child.stdin.write(body)
     }
+    let stderr = ''
     child.on('error', (error) => finish(error))
-    child.on('close', () => finish(new Error('Linting stopped unexpectedly.')))
+    child.on('close', () =>
+      finish(new Error(stderr.trim() || 'Linting stopped unexpectedly.')),
+    )
     child.stdin.on('error', () => {})
-    child.stderr.resume()
+    child.stderr.on('data', (chunk: Buffer) => {
+      if (stderr.length < 1000) stderr += chunk.toString('utf8')
+    })
     child.stdout.on('data', (chunk: Buffer) => {
       buffer = Buffer.concat([buffer, chunk])
       if (buffer.length > 3_000_000) {
@@ -259,9 +264,13 @@ function lintWithOxlint(props: {
             params: {
               textDocument: {
                 uri,
-                languageId: /\.[cm]?tsx?$/i.test(props.target)
-                  ? 'typescript'
-                  : 'javascript',
+                languageId: /\.tsx$/i.test(props.target)
+                  ? 'typescriptreact'
+                  : /\.jsx$/i.test(props.target)
+                    ? 'javascriptreact'
+                    : /\.[cm]?ts$/i.test(props.target)
+                      ? 'typescript'
+                      : 'javascript',
                 version: 1,
                 text: props.text,
               },
@@ -474,7 +483,7 @@ export async function diagnoseProjectFile(props: {
   const { target } = await resolveProjectFile({ root: props.root, path: props.path })
   await readProjectFile({ root: props.root, path: props.path })
   const diagnostics: Diagnostic[] = []
-  const tasks: { name: string; promise: Promise<void> }[] = []
+  const tasks: { name: string; optional?: boolean; promise: Promise<void> }[] = []
   if (/\.[cm]?[jt]sx?$/i.test(props.path)) {
     tasks.push({
       name: 'TypeScript',
@@ -486,9 +495,10 @@ export async function diagnoseProjectFile(props: {
         diagnostics.push(...result)
       }),
     })
-    const { linter } = detectProjectLinter({ root: props.root })
+    const { linter } = detectProjectLinter({ root: props.root, target })
     tasks.push({
       name: linter.name,
+      optional: linter.source === 'fallback',
       promise: lintProjectDocument({
         root: props.root,
         path: props.path,
@@ -502,7 +512,9 @@ export async function diagnoseProjectFile(props: {
   }
   const results = await Promise.allSettled(tasks.map((task) => task.promise))
   const unavailableSources = tasks
-    .filter((_, index) => results[index]?.status === 'rejected')
+    .filter(
+      (task, index) => !task.optional && results[index]?.status === 'rejected',
+    )
     .map((task) => task.name)
   return {
     diagnostics: diagnostics.map((diagnostic) => ({

@@ -179,17 +179,40 @@ function linterFromDependencies(
   return null
 }
 
-export function detectProjectLinter(props: { root: string }): {
+export function detectProjectLinter(props: {
+  root: string
+  target?: string
+}): {
   linter: ProjectLinterChoice
 } {
-  const packageJson = readPackage({ root: props.root })
-  const linter = linterFromScripts({ root: props.root, packageJson }) ??
-    linterFromConfig(props.root) ??
-    linterFromDependencies(packageJson) ?? {
+  const rootDir = resolve(props.root)
+  const dirs: string[] = []
+  if (props.target) {
+    let current = resolve(dirname(props.target))
+    while (current === rootDir || current.startsWith(`${rootDir}/`) || current.startsWith(`${rootDir}\\`)) {
+      dirs.push(current)
+      if (current === rootDir) break
+      const parent = dirname(current)
+      if (parent === current) break
+      current = parent
+    }
+  }
+  if (!dirs.includes(rootDir)) dirs.push(rootDir)
+
+  for (const dir of dirs) {
+    const packageJson = readPackage({ root: dir })
+    const found =
+      linterFromScripts({ root: dir, packageJson }) ??
+      linterFromConfig(dir) ??
+      linterFromDependencies(packageJson)
+    if (found) return { linter: found }
+  }
+  return {
+    linter: {
       name: 'oxlint' as const,
       source: 'fallback' as const,
-    }
-  return { linter }
+    },
+  }
 }
 
 function executableKind(executable: string): 'node' | 'native' {
