@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import useSWR from 'swr'
 
 import { useProjectSetup } from '../useProjectSetup/useProjectSetup'
 import { useSetupProvider } from '../useSetupProvider/useSetupProvider'
@@ -6,6 +7,7 @@ import {
   recordSetupCompletion,
   startProjectSetupChat,
 } from '../../lib/projectSetup/projectSetup'
+import { apiGet } from '../../utils/api'
 
 /**
  * Keeps the built-in setup agent conversation available on every project page.
@@ -22,6 +24,7 @@ export function useSetupConversationBootstrap(): {
   const provider = useSetupProvider()
   const [conversationId, setConversationId] = useState<string | null>(null)
   const started = useRef(false)
+  const [completionRecorded, setCompletionRecorded] = useState(false)
 
   useEffect(() => {
     if (setup.loading || provider.loading || started.current) return
@@ -39,10 +42,28 @@ export function useSetupConversationBootstrap(): {
       })
   }, [provider.loading, provider.ready, setup.issues, setup.loading, setup.needsSetup])
 
+  const setupDone =
+    Boolean(conversationId) && !setup.loading && !setup.needsSetup && provider.ready
+  // The setup agent usually fixes the config itself, so the checks can pass
+  // mid-turn (e.g. while it is still verifying). Wait for the turn to end so
+  // the completion message does not appear while the agent is still working.
+  // Same key as AgentConversationPane, so SWR shares the request.
+  const inspection = useSWR<{ busy: boolean; conversation: { workingSince?: string } }>(
+    setupDone && conversationId && !completionRecorded
+      ? `/api/agent-conversations/${encodeURIComponent(conversationId)}`
+      : null,
+    (path: string) => apiGet({ path }),
+    { refreshInterval: 1500, shouldRetryOnError: false },
+  )
+  const agentIdle = Boolean(
+    inspection.data && !inspection.data.busy && !inspection.data.conversation.workingSince,
+  )
+
   useEffect(() => {
-    if (!conversationId || setup.loading || setup.needsSetup || !provider.ready) return
-    void recordSetupCompletion({ conversationId })
-  }, [conversationId, provider.ready, setup.loading, setup.needsSetup])
+    if (!conversationId || !setupDone || !agentIdle || completionRecorded) return
+    setCompletionRecorded(true)
+    void recordSetupCompletion({ conversationId }).catch(() => setCompletionRecorded(false))
+  }, [agentIdle, completionRecorded, conversationId, setupDone])
 
   return {
     conversationId,
