@@ -21,7 +21,14 @@ import {
   type IDockviewHeaderActionsProps,
 } from 'dockview-react'
 import 'dockview-react/dist/styles/dockview.css'
-import { FileIcon, GlobeIcon, PlayIcon, PlusIcon, XIcon } from 'lucide-react'
+import {
+  FileIcon,
+  GlobeIcon,
+  PlayIcon,
+  PlusIcon,
+  RotateCwIcon,
+  XIcon,
+} from 'lucide-react'
 
 import { NativePreview } from '../../components/PreviewWorkspace/NativePreview'
 import { FileEdit } from '../../components/FileEdit/FileEdit'
@@ -606,6 +613,38 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
       })
     return steps
   }
+  const restartPreview = (): void => {
+    const isWorktree = Boolean(workspaceId && workspaceId !== MAIN_WORKSPACE_ID)
+    if (isWorktree) {
+      if (workspaceId)
+        void restartWorkspaceDevServer(workspaceId).catch(() => undefined)
+      setAttempt((value) => value + 1)
+      return
+    }
+    if (!previewSetupError && previewCommand) {
+      autoStartRequested.current = true
+      setPreviewStartError(null)
+      setManualPreviewStarting(true)
+      requestPreviewTerminalRun({
+        workspaceId: MAIN_WORKSPACE_ID,
+        title: previewCommand,
+        command: previewCommand,
+        script: previewScript,
+      })
+      setAttempt((value) => value + 1)
+      return
+    }
+    autoStartRequested.current = false
+    setManualPreviewStarting(false)
+    setPreviewStartError(null)
+    setAttempt((value) => value + 1)
+  }
+  const restartButton = (
+    <Button variant='outline' size='sm' onClick={restartPreview}>
+      <RotateCwIcon data-icon='inline-start' />
+      Restart
+    </Button>
+  )
   if (previewBooting && status !== 'running') {
     return (
       <div className='flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground'>
@@ -622,6 +661,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
             },
           ]}
           output={bootLines}
+          actions={restartButton}
         />
       </div>
     )
@@ -638,6 +678,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
               label='Preview check progress'
               steps={checkSteps({ checkingOwner: false })}
               output={bootLines}
+              actions={restartButton}
             />
           </>
         ) : (
@@ -772,6 +813,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
           label='Preview check progress'
           steps={checkSteps({ checkingOwner: true })}
           output={bootLines}
+          actions={restartButton}
         />
       </div>
     )
