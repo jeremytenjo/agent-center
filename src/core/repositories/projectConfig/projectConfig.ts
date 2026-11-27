@@ -12,6 +12,8 @@ import {
 } from '../../../schemas/projectConfig.schema'
 import { StaticModuleLoader } from '../../loading/staticModuleLoader/staticModuleLoader'
 import { assertProjectLogoReadable } from './projectLogoPath'
+import { formatProjectSourceOrKeep } from '../../formatting/formatProjectSource'
+import { editProjectConfigSource } from './projectConfigSourceEdit'
 
 const CONFIG_FILE_NAME = 'agent-center.config.ts'
 const CACHE_FOR_MS = 1000
@@ -293,18 +295,6 @@ export type { ProjectConfigPatch }
 
 const quote = (value: string): string => JSON.stringify(value)
 
-function isPortOnlyPatch(patch: ProjectConfigPatch): boolean {
-  if (
-    patch.features !== undefined ||
-    patch.workspaces !== undefined ||
-    patch.project !== undefined
-  )
-    return false
-  if (!patch.preview) return false
-  const keys = Object.keys(patch.preview)
-  return keys.length === 1 && keys[0] === 'port'
-}
-
 function applyProjectConfigPatch(props: {
   base: ProjectConfig
   patch: ProjectConfigPatch
@@ -408,32 +398,6 @@ function applyProjectConfigPatch(props: {
   return parsed.data
 }
 
-/** Adds or updates `preview.port` in the on-disk config without reformatting the file. */
-export function patchPreviewPortInSource(props: {
-  source: string
-  port: number | null
-}): string | null {
-  if (!/\bpreview:\s*\{/.test(props.source)) return null
-  if (props.port === null)
-    return props.source.replace(/^\s*port:\s*\d+,?\s*\r?\n/m, '')
-  const existing = props.source.match(/^(\s*)port:\s*\d+,?\s*$/m)
-  if (existing) {
-    return props.source.replace(
-      /^(\s*)port:\s*\d+,?\s*$/m,
-      `$1port: ${props.port},`,
-    )
-  }
-  const opening = props.source.match(/(\bpreview:\s*\{\s*\r?\n)/)
-  if (!opening) return null
-  const lineStart = props.source.lastIndexOf('\n', opening.index ?? 0) + 1
-  const baseIndent = props.source.slice(lineStart, opening.index).match(/^(\s*)/)?.[1] ?? ''
-  const indent = `${baseIndent}  `
-  return props.source.replace(
-    /(\bpreview:\s*\{\s*\r?\n)/,
-    `$1${indent}port: ${props.port},\n`,
-  )
-}
-
 const serializeProjectConfig = (config: ProjectConfig): string => {
   const lines = [
     "import { defineAgentCenterConfig } from '@agent-center/schemas/define'",
@@ -495,20 +459,20 @@ export async function updateProjectConfig(props: {
   }
   const file = result.file ?? CONFIG_FILE_NAME
   const absolute = resolve(props.root, file)
-  let sourceWritten = false
-  if (isPortOnlyPatch(props.patch) && result.file) {
-    const source = await readFile(absolute, 'utf8')
-    const patched = patchPreviewPortInSource({
-      source,
-      port: props.patch.preview!.port ?? null,
-    })
-    if (patched) {
-      if (patched !== source) await writeFile(absolute, patched, 'utf8')
-      sourceWritten = true
-    }
-  }
-  if (!sourceWritten)
-    await writeFile(absolute, serializeProjectConfig(next), 'utf8')
+  // Edit only the values that changed so comments, imports, and hand-written
+  // code survive; regenerate the file only when it cannot be edited in place.
+  const source = result.file ? await readFile(absolute, 'utf8') : null
+  const edited =
+    source === null
+      ? null
+      : editProjectConfigSource({ source, current: result.config, desired: next })
+  const text = edited ?? serializeProjectConfig(next)
+  if (text !== source)
+    await writeFile(
+      absolute,
+      await formatProjectSourceOrKeep({ root: props.root, path: file, text }),
+      'utf8',
+    )
   clearProjectConfigCache({ root: props.root })
   return { file, config: next }
 }

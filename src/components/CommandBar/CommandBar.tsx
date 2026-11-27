@@ -1,3 +1,4 @@
+import { Fragment, useEffect, useState } from 'react'
 import useSWR from 'swr'
 import {
   CodeIcon,
@@ -34,6 +35,10 @@ import type {
   KeyboardShortcutsResponse,
 } from '../../schemas/keyboardShortcut.schema'
 import { apiGet } from '../../utils/api'
+import {
+  readCommandBarRecents,
+  recordCommandBarRecent,
+} from '../../lib/commandBarRecents/commandBarRecents'
 
 export type WorkspaceTabPanelId =
   | 'main'
@@ -96,6 +101,16 @@ export const WORKSPACE_TAB_COMMANDS: TabCommand[] = [
   },
 ]
 
+type CommandEntry = {
+  id: string
+  group: 'tabs' | 'actions'
+  label: string
+  value: string
+  icon: typeof GlobeIcon
+  shortcut: string | null
+  onSelect: () => void
+}
+
 export function CommandBar(props: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -111,6 +126,12 @@ export function CommandBar(props: {
   )
   const bindings = resolveKeyboardShortcuts({ overrides: data?.shortcuts })
   const mac = isMacPlatform()
+  const [recents, setRecents] = useState<string[]>([])
+
+  // Re-read on open: the project scope can change while the bar is mounted.
+  useEffect(() => {
+    if (props.open) setRecents(readCommandBarRecents())
+  }, [props.open])
 
   const shortcutFor = (actionId: KeyboardShortcutActionId): string | null => {
     const binding = bindings[actionId]
@@ -118,10 +139,91 @@ export function CommandBar(props: {
     return formatShortcut({ binding, mac })
   }
 
-  const run = (callback: () => void): void => {
+  const commands: CommandEntry[] = [
+    ...WORKSPACE_TAB_COMMANDS.map(
+      (item): CommandEntry => ({
+        id: item.actionId,
+        group: 'tabs',
+        label: item.label,
+        value: `${item.label} ${item.keywords.join(' ')}`,
+        icon: item.icon,
+        shortcut: shortcutFor(item.actionId),
+        onSelect: () => props.onFocusTab(item.panelId),
+      }),
+    ),
+    {
+      id: 'toggle-agents',
+      group: 'actions',
+      label: 'Toggle agents sidebar',
+      value: 'Toggle agents sidebar',
+      icon: PanelLeftIcon,
+      shortcut: shortcutFor('toggle-agents'),
+      onSelect: props.onToggleAgents,
+    },
+    {
+      id: 'new-feature',
+      group: 'actions',
+      label: 'New feature',
+      value: 'New feature',
+      icon: PlusIcon,
+      shortcut: shortcutFor('new-feature'),
+      onSelect: props.onNewFeature,
+    },
+    {
+      id: 'refresh',
+      group: 'actions',
+      label: 'Refresh data',
+      value: 'Refresh data',
+      icon: RefreshCwIcon,
+      shortcut: shortcutFor('refresh'),
+      onSelect: props.onRefresh,
+    },
+    {
+      id: 'project-home',
+      group: 'actions',
+      label: 'Project home',
+      value: 'Project home',
+      icon: HomeIcon,
+      shortcut: shortcutFor('project-home'),
+      onSelect: props.onProjectHome,
+    },
+  ]
+
+  const byId = new Map(commands.map((command) => [command.id, command]))
+  const recentCommands = recents
+    .map((id) => byId.get(id))
+    .filter((command): command is CommandEntry => Boolean(command))
+  const recentIds = new Set(recentCommands.map((command) => command.id))
+  // Recent commands are listed once, at the top, so cmdk values stay unique.
+  const tabCommands = commands.filter(
+    (command) => command.group === 'tabs' && !recentIds.has(command.id),
+  )
+  const actionCommands = commands.filter(
+    (command) => command.group === 'actions' && !recentIds.has(command.id),
+  )
+
+  const run = (command: CommandEntry): void => {
+    setRecents(recordCommandBarRecent({ commandId: command.id }))
     props.onOpenChange(false)
-    callback()
+    command.onSelect()
   }
+
+  const renderItem = (command: CommandEntry) => {
+    const Icon = command.icon
+    return (
+      <CommandItem key={command.id} value={command.value} onSelect={() => run(command)}>
+        <Icon aria-hidden='true' />
+        <span>{command.label}</span>
+        {command.shortcut ? <CommandShortcut>{command.shortcut}</CommandShortcut> : null}
+      </CommandItem>
+    )
+  }
+
+  const groups = [
+    { heading: 'Recent', items: recentCommands },
+    { heading: 'Focus tab', items: tabCommands },
+    { heading: 'Actions', items: actionCommands },
+  ].filter((group) => group.items.length > 0)
 
   return (
     <CommandDialog
@@ -134,57 +236,14 @@ export function CommandBar(props: {
         <CommandInput placeholder='Type a command or focus a tab…' />
         <CommandList>
           <CommandEmpty>No matching commands.</CommandEmpty>
-          <CommandGroup heading='Focus tab'>
-            {WORKSPACE_TAB_COMMANDS.map((item) => {
-              const Icon = item.icon
-              const shortcut = shortcutFor(item.actionId)
-              return (
-                <CommandItem
-                  key={item.actionId}
-                  value={`${item.label} ${item.keywords.join(' ')}`}
-                  onSelect={() => run(() => props.onFocusTab(item.panelId))}
-                >
-                  <Icon aria-hidden='true' />
-                  <span>{item.label}</span>
-                  {shortcut ? <CommandShortcut>{shortcut}</CommandShortcut> : null}
-                </CommandItem>
-              )
-            })}
-          </CommandGroup>
-          <CommandSeparator />
-          <CommandGroup heading='Actions'>
-            <CommandItem
-              value='Toggle agents sidebar'
-              onSelect={() => run(props.onToggleAgents)}
-            >
-              <PanelLeftIcon aria-hidden='true' />
-              <span>Toggle agents sidebar</span>
-              {shortcutFor('toggle-agents') ? (
-                <CommandShortcut>{shortcutFor('toggle-agents')}</CommandShortcut>
-              ) : null}
-            </CommandItem>
-            <CommandItem value='New feature' onSelect={() => run(props.onNewFeature)}>
-              <PlusIcon aria-hidden='true' />
-              <span>New feature</span>
-              {shortcutFor('new-feature') ? (
-                <CommandShortcut>{shortcutFor('new-feature')}</CommandShortcut>
-              ) : null}
-            </CommandItem>
-            <CommandItem value='Refresh data' onSelect={() => run(props.onRefresh)}>
-              <RefreshCwIcon aria-hidden='true' />
-              <span>Refresh data</span>
-              {shortcutFor('refresh') ? (
-                <CommandShortcut>{shortcutFor('refresh')}</CommandShortcut>
-              ) : null}
-            </CommandItem>
-            <CommandItem value='Project home' onSelect={() => run(props.onProjectHome)}>
-              <HomeIcon aria-hidden='true' />
-              <span>Project home</span>
-              {shortcutFor('project-home') ? (
-                <CommandShortcut>{shortcutFor('project-home')}</CommandShortcut>
-              ) : null}
-            </CommandItem>
-          </CommandGroup>
+          {groups.map((group, index) => (
+            <Fragment key={group.heading}>
+              {index > 0 ? <CommandSeparator /> : null}
+              <CommandGroup heading={group.heading}>
+                {group.items.map(renderItem)}
+              </CommandGroup>
+            </Fragment>
+          ))}
         </CommandList>
       </Command>
     </CommandDialog>

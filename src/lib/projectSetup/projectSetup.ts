@@ -45,12 +45,13 @@ export function projectSetupMessages(props: { issues: ProjectSetupIssue[] }): {
         '1. Where should the file live? The project root is the default.',
         '2. Which npm script starts the dev server? The default is `dev` (`npm run dev`).',
         '3. Should agents use separate worktrees? The default is a shared workspace.',
+        '4. Which code formatter should Agent Center use when it writes files: oxfmt, Prettier, Biome, or none? The default is the one this project already sets up; I’ll check it and help set one up if it’s missing.',
         '',
         'I’ll use `preview.npmScript` for an npm script that serves the port in `PORT`, or `preview.command` + `preview.args` with `{port}` when the script uses a fixed port. I’ll set `workspaces.agentWorktrees` only when you choose separate worktrees.',
         '',
         "I’ll write the file with Agent Center’s helper so it gets types and editor support: `import { defineAgentCenterConfig } from '@agent-center/schemas/define'`, then `export default defineAgentCenterConfig({ ... })`.",
         '',
-        'Reply with your answers. I’ll create the config at that location, verify that Agent Center loads it, and tell you what I wrote.',
+        'Reply with your answers. I’ll create the config at that location, verify that Agent Center loads it and formats with your formatter, and tell you what I wrote.',
       ].join('\n'),
     )
   if (messages.length === 0) messages.push(setupCompleteMessage)

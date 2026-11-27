@@ -479,3 +479,66 @@ test('accepts npmScript and rejects conflicting preview command options', async 
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test('saving edits only the changed values and keeps comments and hand-written code', async () => {
+  const root = await createRoot()
+  const path = join(root, 'agent-center.config.ts')
+  try {
+    await writeFile(join(root, 'logo.png'), 'logo')
+    const original = `import { defineAgentCenterConfig } from '@agent-center/schemas/define'
+
+// Agent Center develops itself in Agent Center.
+const host = '127.0.0.1'
+
+export default defineAgentCenterConfig({
+  preview: {
+    // Vite serves the preview.
+    command: 'npx',
+    args: ['vite', '--host', host, '--port', '{port}'],
+  },
+  features: { path: 'features' }, // keep plans here
+  workspaces: {
+    agentWorktrees: true,
+  },
+})
+`
+    await writeFile(path, original)
+
+    await updateProjectConfig({ root, patch: { project: { logoPath: 'logo.png' } } })
+    let source = await readFile(path, 'utf8')
+    assert.equal(
+      source,
+      original.replace(
+        '    agentWorktrees: true,\n  },\n',
+        '    agentWorktrees: true,\n  },\n  project: {\n    logoPath: "logo.png",\n  },\n',
+      ),
+    )
+
+    // A port save leaves the command, its comment, and the shared constant alone.
+    await updateProjectConfig({ root, patch: { preview: { port: 4173 } } })
+    source = await readFile(path, 'utf8')
+    assert.match(source, /\/\/ Agent Center develops itself in Agent Center\./)
+    assert.match(source, /\/\/ Vite serves the preview\.\n    command: 'npx',/)
+    assert.match(source, /args: \['vite', '--host', host, '--port', '\{port\}'\],\n    port: 4173,/)
+    assert.match(source, /features: \{ path: 'features' \}, \/\/ keep plans here/)
+
+    // Switching to an npm script removes only the runner keys it replaces.
+    await updateProjectConfig({ root, patch: { preview: { npmScript: 'dev' } } })
+    source = await readFile(path, 'utf8')
+    assert.doesNotMatch(source, /command:|args:|Vite serves/)
+    assert.match(source, /port: 4173,\n    npmScript: "dev",/)
+    assert.match(source, /const host = '127\.0\.0\.1'/)
+
+    // Clearing the logo removes the now-empty project section and keeps the rest.
+    await updateProjectConfig({ root, patch: { project: { logoPath: null } } })
+    source = await readFile(path, 'utf8')
+    assert.doesNotMatch(source, /project:|logoPath/)
+    assert.match(source, /features: \{ path: 'features' \}, \/\/ keep plans here\n  workspaces: \{\n    agentWorktrees: true,\n  \},\n\}\)\n$/)
+    const result = await readProjectConfig({ root, refresh: true })
+    assert.equal(result.diagnostics.length, 0)
+    assert.deepEqual(result.config.preview, { port: 4173, npmScript: 'dev' })
+    assert.equal(result.config.project, undefined)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

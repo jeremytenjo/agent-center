@@ -10,6 +10,7 @@ import { oneLineDescription, provisionalTitle } from '../../../lib/featureNaming
 import { computePlanVersion } from '../../version/computePlanVersion/computePlanVersion'
 import { resolveFeaturesRoot } from '../../repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { ensureFeatureWorktree } from '../featureWorktrees/featureWorktrees'
+import { formatSourceForPath } from '../../formatting/formatProjectSource'
 
 const MAX_SLUG_LENGTH = 60
 
@@ -155,7 +156,11 @@ export async function createFeatureDraft(props: {
   const path = join(featureDirectory, 'feature.ts')
   await writeFile(
     path,
-    `import { defineFeature } from '@agent-center/schemas/define'\n\nexport default defineFeature(${JSON.stringify(feature, null, 2)})\n`,
+    await formatSourceForPath({
+      root: props.root,
+      path,
+      text: `import { defineFeature } from '@agent-center/schemas/define'\n\nexport default defineFeature(${JSON.stringify(feature, null, 2)})\n`,
+    }),
     'utf8',
   )
   // Preserve the draft if workspace creation fails and report how to recover it.

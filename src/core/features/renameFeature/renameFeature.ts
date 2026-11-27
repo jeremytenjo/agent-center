@@ -8,6 +8,7 @@ import {
   computePlanSections,
 } from '../../version/computePlanSections/computePlanSections'
 import { loadFeatureBundle } from '../loadFeatureBundle/loadFeatureBundle'
+import { formatSourceForPath } from '../../formatting/formatProjectSource'
 
 function titleLiteralRange(props: { path: string; source: string }): {
   start: number
@@ -92,7 +93,10 @@ export async function renameFeature(props: {
   const path = before.entryFile
   const source = await readFile(path, 'utf8')
   const range = titleLiteralRange({ path, source })
-  const nextSource = `${source.slice(0, range.start)}${JSON.stringify(title)}${source.slice(range.end)}`
+  const nextSource = await formatSourceForPath({
+    path,
+    text: `${source.slice(0, range.start)}${JSON.stringify(title)}${source.slice(range.end)}`,
+  })
   const temporary = `${path}.${process.pid}.tmp`
   await writeFile(temporary, nextSource, 'utf8')
   await rename(temporary, path)

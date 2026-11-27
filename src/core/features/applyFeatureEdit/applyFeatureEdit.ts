@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import * as ts from 'typescript'
 
 import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
+import { formatSourceForPath } from '../../formatting/formatProjectSource'
 
 export type FeatureArrayProperty = 'openQuestions' | 'decisions'
 
@@ -138,7 +139,10 @@ export async function applyFeatureEdit(props: {
     value: props.value,
     indentation: location.indentation,
   })
-  const nextSource = `${location.source.slice(0, location.start)}${serialized}${location.source.slice(location.end)}`
+  const nextSource = await formatSourceForPath({
+    path: location.path,
+    text: `${location.source.slice(0, location.start)}${serialized}${location.source.slice(location.end)}`,
+  })
   const temporary = `${location.path}.${process.pid}.tmp`
   await writeFile(temporary, nextSource, 'utf8')
   await rename(temporary, location.path)

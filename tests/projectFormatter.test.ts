@@ -7,7 +7,7 @@ import test from 'node:test'
 import {
   detectProjectFormatter,
   resolveFormatterExecutable,
-} from '../src/server/fileEditing/detectProjectFormatter/detectProjectFormatter'
+} from '../src/core/formatting/detectProjectFormatter'
 import { formatAndSaveProjectFile } from '../src/server/fileEditing/fileEditing'
 import { readProjectFile } from '../src/core/repositories/projectFiles/projectFiles'
 
@@ -148,6 +148,33 @@ process.stdin.on('end', () => {
     ])
     const executable = resolveFormatterExecutable({ root, name: 'prettier' })
     assert.equal(executable?.kind, 'node')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('config saves follow the project formatter and leave projects without one alone', async () => {
+  const { updateProjectConfig } = await import(
+    '../src/core/repositories/projectConfig/projectConfig'
+  )
+  const root = await createRoot()
+  try {
+    await writeFile(join(root, 'agent-center.config.ts'), `export default { features: { path: 'features' } }\n`)
+    await writeJson({ root, path: 'package.json', value: {} })
+    await updateProjectConfig({ root, patch: { preview: { npmScript: 'dev' } } })
+    const unformatted = await readFile(join(root, 'agent-center.config.ts'), 'utf8')
+    assert.match(unformatted, /npmScript: "dev",/)
+
+    await writeJson({
+      root,
+      path: 'package.json',
+      value: { scripts: { format: 'oxfmt --write .' } },
+    })
+    await writeJson({ root, path: '.oxfmtrc.json', value: { singleQuote: true, semi: false } })
+    await updateProjectConfig({ root, patch: { preview: { npmScript: 'web' } } })
+    const formatted = await readFile(join(root, 'agent-center.config.ts'), 'utf8')
+    assert.match(formatted, /npmScript: 'web',/)
+    assert.match(formatted, /features: \{ path: 'features' \}/)
   } finally {
     await rm(root, { recursive: true, force: true })
   }
