@@ -82,18 +82,17 @@ export function WorkspacePage(props: {
       current.includes(workspaceId) ? current : [...current, workspaceId],
     )
   }, [workspaceId])
-  const { data: workspaces, error: workspacesError } = useWorkspaces()
+  const { data: workspaces } = useWorkspaces()
   // Electron projects get an Electron Preview panel; others never see it.
   const { data: electronPreview } = useSWR<ElectronPreviewState>(
     `/api/electron-preview?workspaceId=${encodeURIComponent(workspaceId)}`,
     (path: string) => apiGet<ElectronPreviewState>({ path }),
   )
   // The desktop app covers the window with a loading screen while a project
-  // opens and removes it on this signal (or after a 15s fallback). Send it once
-  // the workspace has its data and has painted underneath.
-  const workspacesSettled = Boolean(workspaces || workspacesError)
+  // opens and removes it on this signal (or after a 15s fallback). Send it as
+  // soon as the workspace shell has painted so tabs and navigation are usable
+  // immediately while pane data loads.
   useEffect(() => {
-    if (!workspacesSettled) return
     let second = 0
     const first = requestAnimationFrame(() => {
       second = requestAnimationFrame(() => window.agentCenterDesktop?.projectHomeReady())
@@ -102,7 +101,7 @@ export function WorkspacePage(props: {
       cancelAnimationFrame(first)
       cancelAnimationFrame(second)
     }
-  }, [workspacesSettled])
+  }, [])
   const activeWorkspace = workspaces?.workspaces.find((workspace) =>
     workspaceId === 'main' ? workspace.main : workspace.id === workspaceId,
   )

@@ -57,7 +57,7 @@ export function FeaturesListPage(props: {
   const [removeError, setRemoveError] = useState('')
   const [removeBusy, setRemoveBusy] = useState(false)
   useEffect(() => {
-    if (!props.embedded || (!workspaces && !error)) return
+    if (!props.embedded) return
     let second = 0
     const first = requestAnimationFrame(() => {
       second = requestAnimationFrame(() => window.agentCenterDesktop?.projectHomeReady())
@@ -66,7 +66,7 @@ export function FeaturesListPage(props: {
       cancelAnimationFrame(first)
       cancelAnimationFrame(second)
     }
-  }, [props.embedded, workspaces, error])
+  }, [props.embedded])
 
   if (error && !workspaces)
     return (
