@@ -9,6 +9,9 @@ import {
 } from '../../lib/projectSetup/projectSetup'
 import { apiGet } from '../../utils/api'
 
+const COMPLETION_MAX_WAIT_MS = 2 * 60_000
+const COMPLETION_RETRY_MS = 5_000
+
 /**
  * Keeps the built-in setup agent conversation available on every project page.
  * The old setup sidebar owned this; now the conversation lives in the agents
@@ -58,12 +61,31 @@ export function useSetupConversationBootstrap(): {
   const agentIdle = Boolean(
     inspection.data && !inspection.data.busy && !inspection.data.conversation.workingSince,
   )
-
+  // Never let the completion message hang: if the agent stays busy (waiting
+  // on a question, or a stuck turn) or the conversation cannot be read, post
+  // it anyway after a bounded wait.
+  const [waitExpired, setWaitExpired] = useState(false)
   useEffect(() => {
-    if (!conversationId || !setupDone || !agentIdle || completionRecorded) return
-    setCompletionRecorded(true)
-    void recordSetupCompletion({ conversationId }).catch(() => setCompletionRecorded(false))
-  }, [agentIdle, completionRecorded, conversationId, setupDone])
+    if (!setupDone || completionRecorded) return
+    const timer = setTimeout(() => setWaitExpired(true), COMPLETION_MAX_WAIT_MS)
+    return () => clearTimeout(timer)
+  }, [completionRecorded, setupDone])
+  const readyToRecord = agentIdle || Boolean(inspection.error) || waitExpired
+
+  // A failed post retries after a delay instead of looping immediately.
+  const [retryAt, setRetryAt] = useState(0)
+  useEffect(() => {
+    if (!conversationId || !setupDone || !readyToRecord || completionRecorded) return
+    const delay = Math.max(0, retryAt - Date.now())
+    const timer = setTimeout(() => {
+      setCompletionRecorded(true)
+      recordSetupCompletion({ conversationId }).catch(() => {
+        setRetryAt(Date.now() + COMPLETION_RETRY_MS)
+        setCompletionRecorded(false)
+      })
+    }, delay)
+    return () => clearTimeout(timer)
+  }, [completionRecorded, conversationId, readyToRecord, retryAt, setupDone])
 
   return {
     conversationId,
