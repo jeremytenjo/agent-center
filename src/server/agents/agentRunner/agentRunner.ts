@@ -11,6 +11,13 @@ import {
   type PerTurnEvent,
 } from '../claudeStream/claudeStream'
 import {
+  BROWSER_PANEL_PROMPT_NOTE,
+  codexBrowserMcpArgs,
+  dshBrowserMcpPatchLines,
+  resolveBrowserMcpSpec,
+  writeClaudeBrowserMcpConfig,
+} from '../browserMcpConfig/browserMcpConfig'
+import {
   applyProviderEvents,
   normalizeCodexHistory,
   providerActivityItems,
@@ -256,6 +263,7 @@ const agentSystemInstructions = (props: {
       (process.env.AGENT_CENTER_HOME ?? '.') +
       `/.agents/skills/feature-agent/SKILL.md and follow it. Run Agent Center with "$AC_CLI" (never edit ${props.featuresPath}/** directly). Start from "$AC_CLI decision dossier <feature>". Propose decisions as drafts; never approve or accept them.`,
     'When you create or save an image, show it inline in your reply using markdown image syntax: ![short description](path-or-url).',
+    resolveBrowserMcpSpec({}).spec ? BROWSER_PANEL_PROMPT_NOTE : '',
     props.handoff ?? '',
   ]
     .filter(Boolean)
@@ -438,9 +446,11 @@ export function createAgentRunner(props: {
         'index.js',
       ),
     ).href
+    const browserLines = dshBrowserMcpPatchLines({}).lines
+    const browserPatch = browserLines.length ? `${browserLines.join('\n')}\n` : ''
     await writeFile(
       file,
-      `- id: agent-default-model\n  name: "@deepseek-ai/dsh-agent-default-model"\n  config:\n    provider: deepseek-official\n    model: ${JSON.stringify(model.model)}\n${effortLine}- insert:\n    - id: agent-center-feature-context\n      name: ${JSON.stringify(bridgeUrl)}\n`,
+      `- id: agent-default-model\n  name: "@deepseek-ai/dsh-agent-default-model"\n  config:\n    provider: deepseek-official\n    model: ${JSON.stringify(model.model)}\n${effortLine}- insert:\n    - id: agent-center-feature-context\n      name: ${JSON.stringify(bridgeUrl)}\n${browserPatch}`,
       { mode: 0o600 },
     )
     return { directory, file }
@@ -555,6 +565,10 @@ export function createAgentRunner(props: {
       root: props.root,
       cwd: runtimeRoot,
     })
+    const browserMcpConfig =
+      runtime === 'claude'
+        ? await writeClaudeBrowserMcpConfig({ directory: patch.directory })
+        : { file: null }
     const child = spawn(
       args.connection.command,
       runtime === 'claude'
@@ -564,6 +578,7 @@ export function createAgentRunner(props: {
             systemPromptFile: patch.file,
             readOnly: Boolean(args.agent.worktreePrunedAt),
             addDirs: [featureDirectory, sandboxTempRoot, ...sandboxDirectories],
+            ...(browserMcpConfig.file ? { mcpConfigFile: browserMcpConfig.file } : {}),
             ...(sessionId ? { sessionId } : {}),
           })
         : [
@@ -822,6 +837,7 @@ export function createAgentRunner(props: {
         sandboxTempRoot,
         ...sandboxDirectories.flatMap((directory) => ['--add-dir', directory]),
         'app-server',
+        ...codexBrowserMcpArgs({}).args,
         '--listen',
         'stdio://',
       ],

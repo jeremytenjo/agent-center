@@ -15,7 +15,6 @@ const icon = (paths: string): string =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`
 
 const icons = {
-  plus: icon('<path d="M5 12h14"/><path d="M12 5v14"/>'),
   chevron: icon('<path d="m9 18 6-6-6-6"/>'),
   ellipsis: icon(
     '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
@@ -49,12 +48,11 @@ export function projectTransitionHtml(props: {
   html, body { height: 100%; }
   body { margin: 0; display: flex; flex-direction: column; background: #0f0f0f; color: #ececec; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
   svg { width: 14px; height: 14px; flex-shrink: 0; }
-  .titlebar { height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 80px; background: #191919; border-bottom: 1px solid rgb(255 255 255 / 6%); font-size: 13px; color: #a1a1aa; white-space: nowrap; }
+  .titlebar { height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 80px; background: #191919; border-bottom: 1px solid rgb(255 255 255 / 6%); font-size: 13px; color: #a1a1aa; white-space: nowrap; user-select: none; -webkit-app-region: drag; app-region: drag; }
   .titlebar .crumbs { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .titlebar .crumbs svg { width: 12px; height: 12px; }
   .titlebar .current { color: #ececec; overflow: hidden; text-overflow: ellipsis; }
   .titlebar-actions { display: flex; align-items: center; gap: 12px; margin-left: auto; }
-  .titlebar-action { display: inline-flex; align-items: center; gap: 4px; }
   .app { display: flex; flex: 1; min-height: 0; }
   .sidebar { display: flex; width: 384px; flex: 0 0 384px; flex-direction: column; gap: 12px; min-height: 0; padding: 16px; border-right: 1px solid rgb(255 255 255 / 6%); overflow: hidden; }
   .sidebar-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 4px 0; }
@@ -94,7 +92,7 @@ export function projectTransitionHtml(props: {
       <span>Agent Center</span>${icons.chevron}<span class="current">${escapeHtml(props.projectName)}</span>${icons.chevron}<span class="current">Main</span>
     </div>
     <div class="titlebar-actions">
-      <span class="titlebar-action">${icons.plus}New feature</span>
+      <div class="bar" style="width: 96px"></div>
       <div class="bar" style="width: 112px"></div>
       ${icons.ellipsis}
     </div>

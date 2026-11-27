@@ -5,11 +5,17 @@ import { projectTransitionHtml } from '../desktop/projectTransition/projectTrans
 
 test('mirrors the main workspace while the project loads', () => {
   const html = projectTransitionHtml({ projectName: 'mailboxi', platform: 'darwin' })
-  // Title bar: the same breadcrumbs and actions the real title bar shows.
+  // Title bar: draggable, with breadcrumbs and skeleton actions.
+  assert.match(html, /\.titlebar\s*\{[^}]*-webkit-app-region:\s*drag/)
+  assert.match(html, /\.titlebar\s*\{[^}]*\bapp-region:\s*drag/)
   assert.match(html, /class="titlebar"/)
   assert.match(html, /<span class="current">mailboxi<\/span>/)
   assert.match(html, /<span class="current">Main<\/span>/)
-  assert.match(html, /New feature/)
+  assert.doesNotMatch(html, /New feature/)
+  assert.match(
+    html,
+    /<div class="titlebar-actions">[\s\S]*?<div class="bar" style="width: 96px"><\/div>[\s\S]*?<div class="bar" style="width: 112px"><\/div>/,
+  )
   // Agents sidebar skeleton.
   assert.match(html, /class="sidebar"/)
   assert.match(html, /class="search-skeleton"/)

@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { access, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
@@ -155,12 +156,14 @@ async function npmCi(props: { path: string }): Promise<void> {
 /** Builds desktop/.build in the snapshot so Electron can start from it. */
 export async function buildDesktop(props: { path: string }): Promise<void> {
   const { build } = await import('esbuild')
+  const browserMcpEntry = path.join(props.path, 'src/mcp/browserServer.ts')
   await build({
     absWorkingDir: props.path,
     entryPoints: {
       main: 'desktop/main.ts',
       preload: 'desktop/preload.ts',
       notificationWorker: 'desktop/notifications/notificationWorker.ts',
+      ...(existsSync(browserMcpEntry) ? { browserMcp: 'src/mcp/browserServer.ts' } : {}),
     },
     outdir: 'desktop/.build',
     outExtension: { '.js': '.cjs' },

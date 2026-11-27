@@ -109,6 +109,7 @@ const watcher = await context({
     main: 'desktop/main.ts',
     preload: 'desktop/preload.ts',
     notificationWorker: 'desktop/notifications/notificationWorker.ts',
+    browserMcp: 'src/mcp/browserServer.ts',
   },
   outdir: 'desktop/.build',
   outExtension: { '.js': '.cjs' },

@@ -58,6 +58,7 @@ export function claudeTurnArgs(props: {
   sessionId?: string
   readOnly?: boolean
   addDirs?: string[]
+  mcpConfigFile?: string
 }): string[] {
   return [
     '-p',
@@ -76,6 +77,7 @@ export function claudeTurnArgs(props: {
       ? ['--permission-mode', 'plan']
       : ['--dangerously-skip-permissions']),
     ...(props.addDirs ?? []).flatMap((directory) => ['--add-dir', directory]),
+    ...(props.mcpConfigFile ? ['--mcp-config', props.mcpConfigFile] : []),
     ...(props.sessionId ? ['--resume', props.sessionId] : []),
   ]
 }

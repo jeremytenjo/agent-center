@@ -17,7 +17,11 @@ import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import {
+  createBrowserControlServer,
+  type BrowserControlView,
+} from './browserControl/createBrowserControlServer/createBrowserControlServer'
 import { buildTrayMenu, trayCountTitle } from './tray/tray'
 import { readInspectorRequest } from './inspectorRequest/inspectorRequest'
 import { projectTransitionHtml } from './projectTransition/projectTransition'
@@ -93,6 +97,7 @@ type AppWindow = {
    */
   projectsScreen: boolean
   serverUrl?: string
+  browserControlToken?: string
   views: Map<string, WebContentsView>
   /**
    * Pages opened with `window.open` (OAuth popups) wait here, keyed by the new
@@ -114,6 +119,19 @@ let tray: Tray
 let isQuitting = false
 let sessionFlushStarted = false
 const POPUP_ADOPT_TIMEOUT_MS = 15_000
+let browserControlUrl: string | undefined
+const browserControlServer = createBrowserControlServer({
+  resolveWindow: (props) => {
+    const match = liveWindows().find(
+      (item) => item.browserControlToken && item.browserControlToken === props.token,
+    )
+    if (!match) return undefined
+    return {
+      views: match.views as unknown as Map<string, BrowserControlView>,
+      isDestroyed: () => match.window.isDestroyed(),
+    }
+  },
+})
 
 function liveWindows(): AppWindow[] {
   return [...appWindows].filter((item) => !item.window.isDestroyed())
@@ -509,6 +527,7 @@ async function stopServer(target: AppWindow) {
   const url = target.serverUrl
   target.server = undefined
   target.serverUrl = undefined
+  target.browserControlToken = undefined
   if (url) {
     try {
       await fetch(url + '/api/desktop/shutdown', {
@@ -691,6 +710,8 @@ async function loadProject(
   await stopServer(target)
   target.project = directory
   target.projectsScreen = isHome
+  const browserControlToken = isHome ? undefined : randomBytes(24).toString('hex')
+  target.browserControlToken = browserControlToken
   const port = await freePort()
   const server = spawn(
     process.execPath,
@@ -715,6 +736,12 @@ async function loadProject(
         AGENT_CENTER_GLOBAL_SETTINGS_ROOT: globalSettingsRoot(),
         AGENT_CENTER_PROJECT_SETTINGS_DIR: path.join(userData, 'project-settings'),
         AGENT_CENTER_PROVIDER_SCOPE: isHome ? 'global' : 'project',
+        ...(browserControlUrl && browserControlToken
+          ? {
+              AGENT_CENTER_BROWSER_CONTROL_URL: browserControlUrl,
+              AGENT_CENTER_BROWSER_CONTROL_TOKEN: browserControlToken,
+            }
+          : {}),
       },
       stdio: 'inherit',
     },
@@ -1179,6 +1206,11 @@ if (hasSingleInstanceLock)
       app.setAccessibilitySupportEnabled(true)
     if (process.platform === 'darwin')
       app.dock?.setIcon(path.join(home, 'public', 'agent-center-app-icon.png'))
+    try {
+      browserControlUrl = (await browserControlServer.start()).url
+    } catch {
+      browserControlUrl = undefined
+    }
     installApplicationMenu()
     ipcMain.handle('window:toggle-always-on-top', (event) => {
       const target = windowFor(event.sender)
@@ -2108,11 +2140,12 @@ app.on('before-quit', (event) => {
   if (sessionFlushStarted || !app.isReady()) return
   sessionFlushStarted = true
   event.preventDefault()
-  void Promise.all(
-    [session.defaultSession, ...previewSessions].map((current) =>
+  void Promise.all([
+    browserControlServer.close(),
+    ...[session.defaultSession, ...previewSessions].map((current) =>
       flushWebSession({ session: current }),
     ),
-  ).finally(() => app.quit())
+  ]).finally(() => app.quit())
 })
 process.on('SIGTERM', () => app.quit())
 app.on('activate', () => {
