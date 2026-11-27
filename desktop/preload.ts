@@ -38,7 +38,8 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   setProjectLogoPattern: (pattern: string) =>
     ipcRenderer.invoke('project:set-logo-pattern', pattern),
   setProjectLogoPath: (path: string) => ipcRenderer.invoke('project:set-logo-path', path),
-  openProject: (directory: string) => ipcRenderer.invoke('project:open', directory),
+  openProject: (directory: string, options?: { keepCaller?: boolean }) =>
+    ipcRenderer.invoke('project:open', directory, options),
   createProject: () => ipcRenderer.invoke('project:create'),
   showProjects: () => ipcRenderer.invoke('project:home'),
   removeProject: () => ipcRenderer.invoke('project:remove'),

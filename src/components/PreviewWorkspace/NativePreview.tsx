@@ -86,7 +86,11 @@ declare global {
       setProjectLogoPattern: (pattern: string) => Promise<{ pattern: string }>
       setProjectLogoPath: (path: string) => Promise<{ logoPath: string }>
       setProjectPinned: (path: string, pinned: boolean) => Promise<{ pinned: boolean }>
-      openProject: (path: string) => Promise<void>
+      /**
+       * Focus the project's window, or open one. With `keepCaller` the calling
+       * window keeps its page and stays open.
+       */
+      openProject: (path: string, options?: { keepCaller?: boolean }) => Promise<void>
       createProject: () => Promise<unknown>
       showProjects: () => Promise<void>
       removeProject: () => Promise<{ removed: string }>
@@ -100,7 +104,9 @@ declare global {
       chooseProject: () => Promise<void>
       /** Steps of adding or creating a project, while it initializes. */
       onProjectInitProgress?: (
-        callback: (progress: import('../../lib/projectInitialization/projectInitialization').ProjectInitProgress) => void,
+        callback: (
+          progress: import('../../lib/projectInitialization/projectInitialization').ProjectInitProgress,
+        ) => void,
       ) => () => void
       createPreview: (props: { id: string; url: string }) => Promise<void>
       loadBrowserHistory: () => Promise<{ entries: BrowserHistoryEntry[] }>

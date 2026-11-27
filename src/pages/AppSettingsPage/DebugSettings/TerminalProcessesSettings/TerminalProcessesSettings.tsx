@@ -100,11 +100,14 @@ export function TerminalProcessesSettings() {
   }
 
   // The desktop app focuses the project's window when one is open, or opens it.
+  // This window stays on Agent Center settings either way.
   const openProject = (root: string): void => {
     setProjectError(null)
-    void window.agentCenterDesktop?.openProject(root).catch((failure: unknown) => {
-      setProjectError(failure instanceof Error ? failure.message : String(failure))
-    })
+    void window.agentCenterDesktop
+      ?.openProject(root, { keepCaller: true })
+      .catch((failure: unknown) => {
+        setProjectError(failure instanceof Error ? failure.message : String(failure))
+      })
   }
 
   const closeDialog = (): void => {

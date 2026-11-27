@@ -716,12 +716,14 @@ function createProjectInit(target: AppWindow, props: {
 async function openProjectWindow(props: {
   directory: string
   init?: ProjectInit
+  /** Leave the Projects window open, for a caller that is still showing a page. */
+  keepProjectsWindow?: boolean
 }): Promise<void> {
   const open = projectWindow(props.directory)
   if (open) {
     focusWindow(open)
     props.init?.start('open')
-    closeProjectsWindow()
+    if (!props.keepProjectsWindow) closeProjectsWindow()
     return
   }
   props.init?.start('git')
@@ -737,7 +739,7 @@ async function openProjectWindow(props: {
     if (!target.window.isDestroyed()) target.window.destroy()
     throw error
   }
-  if (!target.window.isDestroyed()) closeProjectsWindow()
+  if (!target.window.isDestroyed() && !props.keepProjectsWindow) closeProjectsWindow()
 }
 
 /** Focus the Projects window, or open one. */
@@ -1649,13 +1651,27 @@ if (hasSingleInstanceLock)
       if (!target) throw new Error('Invalid sender')
       await openProjectsWindow()
     })
-    ipcMain.handle('project:open', async (event, directory) => {
+    ipcMain.handle('project:open', async (event, directory, options: unknown) => {
       const target = windowFor(event.sender)
       if (
         !target ||
         !readProjects(projectFiles()).projects.some((item) => item.path === directory)
       )
         throw new Error('Project is not registered.')
+      // A caller that keeps its page (App Settings) only brings the project's
+      // window forward; it is never navigated or closed.
+      const keepCaller =
+        typeof options === 'object' &&
+        options !== null &&
+        (options as { keepCaller?: unknown }).keepCaller === true
+      if (keepCaller) {
+        if (!target.projectsScreen && target.project === directory) {
+          focusWindow(target)
+          return
+        }
+        await openProjectWindow({ directory, keepProjectsWindow: true })
+        return
+      }
       // A project window asking for its own project just goes to its home.
       if (!target.projectsScreen && target.project === directory && target.serverUrl) {
         await target.window.loadURL(target.serverUrl + '/#/')
