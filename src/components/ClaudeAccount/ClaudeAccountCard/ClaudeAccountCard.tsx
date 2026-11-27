@@ -46,11 +46,10 @@ export function ClaudeAccountCard(props: { onChanged?: () => void }) {
   }
 
   return (
-    <div className='flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/20 p-3'>
+    <div className='flex flex-wrap items-center justify-between gap-3'>
       <div className='min-w-0'>
-        <p className='text-sm font-medium'>Claude account</p>
         {signedIn ? (
-          <p className='truncate text-xs text-muted-foreground'>
+          <p className='truncate text-xs text-foreground/75'>
             Signed in{selected?.email ? ` as ${selected.email}` : ''} ·{' '}
             {claudeAccountSource(data.selected, owner)}
           </p>

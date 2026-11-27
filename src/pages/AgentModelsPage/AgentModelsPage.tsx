@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import useSWR from 'swr'
 import {
   ArrowLeftIcon,
   ChevronRightIcon,
   Loader2Icon,
+  MoreHorizontalIcon,
+  PencilIcon,
   PlusIcon,
   RefreshCwIcon,
   SearchIcon,
   SettingsIcon,
+  Trash2Icon,
 } from 'lucide-react'
 import { Popover as PopoverPrimitive } from 'radix-ui'
+import { cn } from 'cn'
 
 import { Badge, ErrorState } from '../../components/ui/Ui'
 import {
@@ -39,6 +44,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '../../components/ui/dropdown-menu'
 import { Field, FieldLabel } from '../../components/ui/field'
 import { Input } from '../../components/ui/input'
 import {
@@ -176,6 +188,8 @@ function ModelStatus(props: { model: AgentModelSummary }) {
   return <Badge tone='good'>Ready</Badge>
 }
 
+const LOW_USAGE_THRESHOLD = 30
+
 function ProviderUsageDisplay(props: { model: AgentModelSummary }) {
   const { now } = useNow()
   const { usage, error, isLoading, supported, refresh } = useProviderUsage({
@@ -187,57 +201,73 @@ function ProviderUsageDisplay(props: { model: AgentModelSummary }) {
   const visibleWindows = effective ? visibleUsageWindows(effective).windows : []
   return (
     <div
-      className='rounded-lg border border-border/60 bg-muted/20 px-3 py-2.5'
+      className='rounded-xl bg-secondary/50 px-4 py-3.5'
       aria-label={`${props.model.providerName} usage`}
     >
       <div className='flex items-center justify-between gap-3'>
-        <span className='text-xs font-medium text-muted-foreground'>
+        <h3 className='text-xs font-medium text-foreground/75'>
           {usage?.kind === 'balance' ? 'Available balance' : 'Usage limits'}
-        </span>
+        </h3>
         <Button
           type='button'
           variant='ghost'
           size='icon-sm'
-          className='size-6'
+          className='size-6 text-foreground/70 hover:text-foreground'
           aria-label={`Refresh ${props.model.providerName} usage`}
           title='Refresh usage'
           onClick={() => refresh()}
         >
-          <RefreshCwIcon />
+          <RefreshCwIcon className='size-3.5' />
         </Button>
       </div>
       {isLoading ? (
-        <p className='mt-1 text-xs text-muted-foreground'>Loading…</p>
+        <p className='mt-2 text-xs text-foreground/70'>Loading…</p>
       ) : error ? (
-        <p className='mt-1 text-xs text-muted-foreground'>Usage unavailable</p>
+        <p className='mt-2 text-xs text-foreground/70'>Usage unavailable</p>
       ) : usage?.kind === 'balance' ? (
-        <div className='mt-1 flex flex-wrap gap-4'>
+        <div className='mt-2 flex flex-wrap gap-5'>
           {usage.balances.map((balance) => (
-            <p key={balance.currency} className='text-sm font-medium tabular-nums'>
+            <p key={balance.currency} className='text-base font-semibold tabular-nums'>
               {balance.total}{' '}
-              <span className='text-xs font-normal text-muted-foreground'>
+              <span className='text-xs font-normal text-foreground/70'>
                 {balance.currency}
               </span>
             </p>
           ))}
         </div>
       ) : usage?.kind === 'limits' ? (
-        <div className='mt-2 grid gap-3 sm:grid-cols-2'>
+        <div className='mt-3 grid gap-4 sm:grid-cols-2'>
           {visibleWindows.map((window) => {
             const { label } = usageWindowLabel({ minutes: window.minutes })
+            const low = window.remaining <= LOW_USAGE_THRESHOLD || window.blockedByWeekly
             return (
               <div
                 key={`${window.minutes}-${window.resetsAt}`}
-                className='flex min-w-0 flex-col gap-1.5'
+                className='flex min-w-0 flex-col gap-2'
               >
-                <div className='flex items-baseline justify-between gap-3 text-xs'>
-                  <span className='text-muted-foreground'>{label}</span>
-                  <span className='font-medium tabular-nums'>
-                    {window.remaining}% left
+                <div className='flex items-baseline justify-between gap-3'>
+                  <span className='text-xs font-medium text-foreground/80'>{label}</span>
+                  <span className='flex items-baseline gap-1 tabular-nums'>
+                    <span
+                      className={cn(
+                        'text-base font-semibold',
+                        low ? 'text-warning' : 'text-foreground',
+                      )}
+                    >
+                      {window.remaining}%
+                    </span>
+                    <span
+                      className={cn(
+                        'text-xs font-normal',
+                        low ? 'text-warning/85' : 'text-foreground/70',
+                      )}
+                    >
+                      left
+                    </span>
                   </span>
                 </div>
                 <div
-                  className='h-1 overflow-hidden rounded-full bg-muted'
+                  className='h-2 overflow-hidden rounded-full bg-background/80'
                   role='progressbar'
                   aria-label={`${label} usage remaining`}
                   aria-valuemin={0}
@@ -245,13 +275,16 @@ function ProviderUsageDisplay(props: { model: AgentModelSummary }) {
                   aria-valuenow={window.remaining}
                 >
                   <div
-                    className='h-full rounded-full bg-foreground/60'
+                    className={cn(
+                      'h-full rounded-full transition-[width]',
+                      low ? 'bg-warning' : 'bg-foreground/75',
+                    )}
                     style={{ width: `${window.remaining}%` }}
                   />
                 </div>
                 {window.resetsAt ? (
                   <span
-                    className='text-xs text-muted-foreground'
+                    className='text-xs text-foreground/65'
                     title={new Date(window.resetsAt * 1000).toLocaleString()}
                   >
                     {`Resets in ${formatResetCountdown({ resetsAt: window.resetsAt, now })}`}
@@ -538,7 +571,12 @@ function AddProviderDropdown(props: {
   )
 }
 
-export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = {}) {
+export function AgentModelsPage(
+  props: {
+    view?: 'ai-providers' | 'defaults'
+    headerActionsTarget?: HTMLElement | null
+  } = {},
+) {
   const { owner, scope } = useProviderScope()
   const { data: providerSource, mutate: mutateProviderSource } = useProviderSource()
   const [settings, setSettings] = useState<AgentModelSettingsView | null>(null)
@@ -1231,52 +1269,62 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
   const commitEffort = commitEfforts.includes(settings.commitMessageEffort)
     ? settings.commitMessageEffort
     : (commitModel?.defaultEffort ?? commitEfforts[0])
+  const addProviderControl = (
+    <PopoverPrimitive.Root>
+      <PopoverPrimitive.Trigger asChild>
+        <Button>
+          <PlusIcon data-icon='inline-start' />
+          Add provider
+        </Button>
+      </PopoverPrimitive.Trigger>
+      <PopoverPrimitive.Portal>
+        <PopoverPrimitive.Content
+          align='end'
+          sideOffset={6}
+          className='z-50 rounded-xl border border-border bg-popover p-0 text-popover-foreground shadow-xl ring-1 ring-foreground/10 outline-none'
+        >
+          <AddProviderDropdown
+            groups={providerGroups}
+            available={availableModels}
+            errors={availableErrors}
+            configuredModels={settings.models}
+            configuredProviders={settings.configuredProviders}
+            onConnect={setConnectProvider}
+            importingKey={importingModelKey}
+            onAdd={(providerName, model) =>
+              void importModel({
+                providerName,
+                modelId: model.id,
+                label: model.name,
+                description: model.description,
+                efforts: model.efforts,
+                defaultEffort: model.defaultEffort,
+                makeDefault: false,
+              })
+            }
+          />
+        </PopoverPrimitive.Content>
+      </PopoverPrimitive.Portal>
+    </PopoverPrimitive.Root>
+  )
+
   return (
     <div className='flex flex-col gap-6'>
       {view === 'ai-providers' ? (
-        <header className='flex flex-wrap items-start justify-between gap-4'>
-          <p className='max-w-2xl text-pretty text-sm text-muted-foreground'>
-            Manage the provider configurations for {owner}. Each provider has a
-            default model and a set of models shown in the composer. Use a CLI sign-in
-            when the installed tool is already authenticated, or store an API key for
-            headless runs. API keys are stored locally and never returned to the browser.
-          </p>
-          <PopoverPrimitive.Root>
-            <PopoverPrimitive.Trigger asChild>
-              <Button>
-                <PlusIcon data-icon='inline-start' />
-                Add provider
-              </Button>
-            </PopoverPrimitive.Trigger>
-            <PopoverPrimitive.Portal>
-              <PopoverPrimitive.Content
-                align='end'
-                sideOffset={6}
-                className='z-50 rounded-xl border border-border bg-popover p-0 text-popover-foreground shadow-xl ring-1 ring-foreground/10 outline-none'
-              >
-                <AddProviderDropdown
-                  groups={providerGroups}
-                  available={availableModels}
-                  errors={availableErrors}
-                  configuredModels={settings.models}
-                  configuredProviders={settings.configuredProviders}
-                  onConnect={setConnectProvider}
-                  importingKey={importingModelKey}
-                  onAdd={(providerName, model) =>
-                    void importModel({
-                      providerName,
-                      modelId: model.id,
-                      label: model.name,
-                      description: model.description,
-                      efforts: model.efforts,
-                      defaultEffort: model.defaultEffort,
-                      makeDefault: false,
-                    })
-                  }
-                />
-              </PopoverPrimitive.Content>
-            </PopoverPrimitive.Portal>
-          </PopoverPrimitive.Root>
+        <>
+          {props.headerActionsTarget ? (
+            createPortal(addProviderControl, props.headerActionsTarget)
+          ) : (
+            <header className='flex flex-wrap items-center justify-between gap-4'>
+              <div className='flex flex-col gap-1'>
+                <h2 className='text-lg font-semibold tracking-tight'>AI providers</h2>
+                <p className='text-sm text-foreground/75'>
+                  Configure provider accounts and models for {owner}.
+                </p>
+              </div>
+              {addProviderControl}
+            </header>
+          )}
           <SetupProviderDialog
             provider={connectProvider}
             onOpenChange={(open) => {
@@ -1289,7 +1337,7 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
             }}
             onConnected={() => setConnectProvider(null)}
           />
-        </header>
+        </>
       ) : null}
       {error ? (
         <p role='alert' className='text-sm text-destructive'>
@@ -1313,14 +1361,17 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
       ) : null}
       {view === 'defaults' ? (
         <>
-          <p className='text-sm text-muted-foreground'>
-            {scope === 'global'
-              ? 'Defaults for projects on the Agent Center accounts. A project can override any of them in its own settings.'
-              : 'Defaults used by new agents, feature planning, and commit messages.'}
-          </p>
+          <div className='flex flex-col gap-1'>
+            <h2 className='text-lg font-semibold tracking-tight'>Defaults</h2>
+            <p className='text-sm text-foreground/75'>
+              {scope === 'global'
+                ? 'Defaults for projects using Agent Center accounts. Projects can override any of these.'
+                : 'Defaults used by new agents, feature planning, and commit messages.'}
+            </p>
+          </div>
           {inheritsDefaults ? (
-            <div className='flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-4 py-3'>
-              <p className='text-xs text-pretty text-muted-foreground'>
+            <div className='flex flex-wrap items-center justify-between gap-3 rounded-xl bg-secondary/50 px-4 py-3'>
+              <p className='text-xs text-pretty text-foreground/75'>
                 {overriddenDefaults.size === 0
                   ? `This project uses the ${inheritedFrom} defaults. Changing one here overrides it for this project only.`
                   : `This project overrides ${overriddenDefaults.size} of the ${inheritedFrom} defaults. The rest follow the ${inheritedFrom} settings.`}
@@ -1683,132 +1734,31 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
               savingProviderDefault === group.label ||
               Boolean(importingModelKey?.startsWith(`${group.label}:`))
             return (
-              <Card key={group.label} className='gap-0 py-0'>
+              <Card key={group.label} className='gap-0 overflow-hidden py-0'>
                 <AccordionItem value={group.label} className='border-0'>
-                  <div className='flex flex-wrap items-center justify-between gap-3 px-4 py-3'>
-                    <AccordionTrigger className='flex-none items-center gap-2 py-0'>
-                      <span className='flex min-w-0 flex-wrap items-center gap-2'>
-                        <ProviderLogo
-                          provider={group.provider}
-                          className='size-4 text-muted-foreground'
-                        />
-                        <span className='text-sm font-medium'>{group.label}</span>
-                        <span className='text-xs font-normal text-muted-foreground'>
-                          {rows.length} {rows.length === 1 ? 'model' : 'models'}
-                        </span>
-                        {statusModel ? <ModelStatus model={statusModel} /> : null}
-                      </span>
-                    </AccordionTrigger>
-                    <div className='flex flex-wrap items-center gap-2'>
-                      <span className='text-xs text-muted-foreground'>Default</span>
-                      <Select
-                        value={defaultValue}
-                        onValueChange={(value) => {
-                          if (value.startsWith('model:'))
-                            void setProviderDefault(
-                              group.label,
-                              value.slice('model:'.length),
-                            )
-                        }}
-                        disabled={defaultOptions.length === 0 || busyProvider}
-                      >
-                        <SelectTrigger
-                          size='sm'
-                          className='w-fit min-w-44 max-w-72'
-                          aria-label={`Default model for ${group.label}`}
-                        >
-                          <SelectValue
-                            placeholder={
-                              defaultOptions.length ? 'Choose a model' : 'No models'
-                            }
+                  <div className='flex flex-col gap-3 px-5 py-4'>
+                    <div className='flex flex-wrap items-center justify-between gap-3'>
+                      <AccordionTrigger className='flex-none items-center gap-2.5 py-0 hover:no-underline'>
+                        <span className='flex min-w-0 flex-wrap items-center gap-2.5'>
+                          <ProviderLogo
+                            provider={group.provider}
+                            className='size-5 text-foreground/85'
                           />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {defaultOptions.map((model) => (
-                            <SelectItem
-                              key={`model:${model.id}`}
-                              value={`model:${model.id}`}
-                            >
-                              {model.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      {defaultModel ? (
-                        <>
-                          <span className='text-xs text-muted-foreground'>Effort</span>
-                          <Select
-                            value={providerEffort}
-                            onValueChange={(value) =>
-                              void setProviderEffort(defaultModel.id, value)
-                            }
-                            disabled={
-                              busyProvider || savingProviderEffort === defaultModel.id
-                            }
-                          >
-                            <SelectTrigger
-                              size='sm'
-                              className='w-24'
-                              aria-label={`Default effort for ${group.label}`}
-                            >
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {providerEfforts.map((effort) => (
-                                <SelectItem key={effort} value={effort}>
-                                  {effortDisplay(effort)}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </>
-                      ) : null}
-                      <PopoverPrimitive.Root>
-                        <PopoverPrimitive.Trigger asChild>
-                          <Button variant='outline' size='sm'>
-                            <PlusIcon data-icon='inline-start' />
-                            Add model
-                          </Button>
-                        </PopoverPrimitive.Trigger>
-                        <PopoverPrimitive.Portal>
-                          <PopoverPrimitive.Content
-                            align='end'
-                            sideOffset={6}
-                            className='z-50 rounded-xl border border-border bg-popover p-0 text-popover-foreground shadow-xl ring-1 ring-foreground/10 outline-none'
-                          >
-                            <AddModelDropdown
-                              groups={[group]}
-                              available={availableModels}
-                              errors={availableErrors}
-                              configuredModels={settings.models}
-                              importingKey={importingModelKey}
-                              onAdd={(providerName, model) =>
-                                void importModel({
-                                  providerName,
-                                  modelId: model.id,
-                                  label: model.name,
-                                  description: model.description,
-                                  efforts: model.efforts,
-                                  defaultEffort: model.defaultEffort,
-                                  makeDefault: false,
-                                })
-                              }
-                              onCustom={() =>
-                                openCreate(
-                                  group.provider,
-                                  group.label,
-                                  defaultModel?.runtime,
-                                )
-                              }
-                            />
-                          </PopoverPrimitive.Content>
-                        </PopoverPrimitive.Portal>
-                      </PopoverPrimitive.Root>
+                          <span className='text-base font-semibold text-foreground'>
+                            {group.label}
+                          </span>
+                          <span className='text-xs font-normal text-foreground/65'>
+                            {rows.length} {rows.length === 1 ? 'model' : 'models'}
+                          </span>
+                          {statusModel ? <ModelStatus model={statusModel} /> : null}
+                        </span>
+                      </AccordionTrigger>
                       {defaultModel ? (
                         <Button
                           type='button'
-                          variant='outline'
+                          variant='ghost'
                           size='sm'
+                          className='text-foreground/75 hover:text-foreground'
                           aria-label={`Configure ${group.label}`}
                           title={`Configure ${group.label}`}
                           onClick={() => openEdit(defaultModel, 'provider')}
@@ -1818,31 +1768,107 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
                         </Button>
                       ) : null}
                     </div>
+                    {group.provider === 'openai' ? (
+                      <CodexAccountsCard
+                        onChanged={() => {
+                          revalidateProviderUsage()
+                          void load()
+                        }}
+                      />
+                    ) : null}
+                    {group.provider === 'anthropic' ? (
+                      <ClaudeAccountCard
+                        onChanged={() => {
+                          revalidateProviderUsage()
+                          void load()
+                        }}
+                      />
+                    ) : null}
                   </div>
-                  <AccordionContent className='px-4 pt-0'>
+                  <AccordionContent className='px-5 pt-0 pb-5'>
                     <div className='flex flex-col gap-4'>
-                      {group.provider === 'openai' ? (
-                        <CodexAccountsCard
-                          onChanged={() => {
-                            revalidateProviderUsage()
-                            void load()
-                          }}
-                        />
-                      ) : null}
-                      {group.provider === 'anthropic' ? (
-                        <ClaudeAccountCard
-                          onChanged={() => {
-                            revalidateProviderUsage()
-                            void load()
-                          }}
-                        />
-                      ) : null}
+                      <div className='rounded-xl bg-secondary/50 px-4 py-3.5'>
+                        <h3 className='text-xs font-medium text-foreground/75'>
+                          Default configuration
+                        </h3>
+                        <div className='mt-2.5 flex flex-wrap items-end gap-4'>
+                          <div className='flex min-w-0 flex-col gap-1.5'>
+                            <span className='text-xs font-medium text-foreground/70'>
+                              Default model
+                            </span>
+                            <Select
+                              value={defaultValue}
+                              onValueChange={(value) => {
+                                if (value.startsWith('model:'))
+                                  void setProviderDefault(
+                                    group.label,
+                                    value.slice('model:'.length),
+                                  )
+                              }}
+                              disabled={defaultOptions.length === 0 || busyProvider}
+                            >
+                              <SelectTrigger
+                                size='sm'
+                                className='w-fit min-w-52 max-w-72 bg-background/80'
+                                aria-label={`Default model for ${group.label}`}
+                              >
+                                <SelectValue
+                                  placeholder={
+                                    defaultOptions.length ? 'Choose a model' : 'No models'
+                                  }
+                                />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {defaultOptions.map((model) => (
+                                  <SelectItem
+                                    key={`model:${model.id}`}
+                                    value={`model:${model.id}`}
+                                  >
+                                    {model.label}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          {defaultModel ? (
+                            <div className='flex flex-col gap-1.5'>
+                              <span className='text-xs font-medium text-foreground/70'>
+                                Effort
+                              </span>
+                              <Select
+                                value={providerEffort}
+                                onValueChange={(value) =>
+                                  void setProviderEffort(defaultModel.id, value)
+                                }
+                                disabled={
+                                  busyProvider || savingProviderEffort === defaultModel.id
+                                }
+                              >
+                                <SelectTrigger
+                                  size='sm'
+                                  className='w-32 bg-background/80'
+                                  aria-label={`Default effort for ${group.label}`}
+                                >
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {providerEfforts.map((effort) => (
+                                    <SelectItem key={effort} value={effort}>
+                                      {effortDisplay(effort)}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          ) : null}
+                        </div>
+                      </div>
                       {defaultModel ? (
                         <ProviderUsageDisplay model={defaultModel} />
                       ) : null}
                       {keyModel ? (
                         <form
-                          className='flex flex-col gap-2 rounded-lg border border-border/60 bg-muted/20 p-2.5 sm:flex-row sm:items-end'
+                          className='flex flex-col gap-3 rounded-xl bg-secondary/50 p-4 sm:flex-row sm:items-end'
                           onSubmit={(event) => {
                             event.preventDefault()
                             void saveProviderKey(group.label)
@@ -1867,7 +1893,7 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
                               }
                               disabled={savingProviderKey === group.label}
                             />
-                            <span className='text-xs text-muted-foreground'>
+                            <span className='text-xs text-foreground/70'>
                               Saved locally for {owner} and never returned to the
                               browser.
                             </span>
@@ -1885,59 +1911,121 @@ export function AgentModelsPage(props: { view?: 'ai-providers' | 'defaults' } = 
                         </form>
                       ) : null}
                       {availableErrors[group.label] ? (
-                        <p className='text-xs text-muted-foreground'>
+                        <p className='text-xs text-foreground/70'>
                           Could not load all provider models:{' '}
                           {availableErrors[group.label]}
                         </p>
                       ) : null}
-                      <div className='flex flex-col divide-y divide-border/60'>
-                        {rows.map((row) => {
-                          const configured = row.configured
-                          const isDefault = configured?.id === defaultModel?.id
-                          return (
-                            <div
-                              key={row.key}
-                              className='flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between'
-                            >
-                              <div className='flex min-w-0 flex-col gap-1'>
-                                <div className='flex flex-wrap items-center gap-2'>
-                                  <span className='text-sm font-medium'>{row.name}</span>
-                                  {isDefault ? <Badge tone='good'>Default</Badge> : null}
-                                  {configured ? null : (
-                                    <Badge tone='neutral'>Available</Badge>
-                                  )}
+                      <div className='flex flex-col gap-2.5'>
+                        <div className='flex items-center justify-between gap-3'>
+                          <h3 className='text-sm font-semibold text-foreground'>
+                            Models
+                          </h3>
+                          <PopoverPrimitive.Root>
+                            <PopoverPrimitive.Trigger asChild>
+                              <Button variant='outline' size='sm'>
+                                <PlusIcon data-icon='inline-start' />
+                                Add model
+                              </Button>
+                            </PopoverPrimitive.Trigger>
+                            <PopoverPrimitive.Portal>
+                              <PopoverPrimitive.Content
+                                align='end'
+                                sideOffset={6}
+                                className='z-50 rounded-xl border border-border bg-popover p-0 text-popover-foreground shadow-xl ring-1 ring-foreground/10 outline-none'
+                              >
+                                <AddModelDropdown
+                                  groups={[group]}
+                                  available={availableModels}
+                                  errors={availableErrors}
+                                  configuredModels={settings.models}
+                                  importingKey={importingModelKey}
+                                  onAdd={(providerName, model) =>
+                                    void importModel({
+                                      providerName,
+                                      modelId: model.id,
+                                      label: model.name,
+                                      description: model.description,
+                                      efforts: model.efforts,
+                                      defaultEffort: model.defaultEffort,
+                                      makeDefault: false,
+                                    })
+                                  }
+                                  onCustom={() =>
+                                    openCreate(
+                                      group.provider,
+                                      group.label,
+                                      defaultModel?.runtime,
+                                    )
+                                  }
+                                />
+                              </PopoverPrimitive.Content>
+                            </PopoverPrimitive.Portal>
+                          </PopoverPrimitive.Root>
+                        </div>
+                        <div className='flex flex-col divide-y divide-border/50 rounded-xl bg-secondary/30 px-4'>
+                          {rows.map((row) => {
+                            const configured = row.configured
+                            const isDefault = configured?.id === defaultModel?.id
+                            return (
+                              <div
+                                key={row.key}
+                                className='flex items-center justify-between gap-4 py-3'
+                              >
+                                <div className='flex min-w-0 flex-col gap-0.5'>
+                                  <div className='flex flex-wrap items-center gap-2'>
+                                    <span className='text-sm font-medium text-foreground'>
+                                      {row.name}
+                                    </span>
+                                    {isDefault ? (
+                                      <Badge tone='good'>Default</Badge>
+                                    ) : null}
+                                    {configured ? null : (
+                                      <Badge tone='neutral'>Available</Badge>
+                                    )}
+                                  </div>
+                                  {row.description ? (
+                                    <p className='text-xs text-foreground/70'>
+                                      {row.description}
+                                    </p>
+                                  ) : null}
                                 </div>
-                                {row.description ? (
-                                  <p className='text-xs text-muted-foreground'>
-                                    {row.description}
-                                  </p>
+                                {configured ? (
+                                  <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                      <Button
+                                        type='button'
+                                        variant='ghost'
+                                        size='icon-sm'
+                                        className='shrink-0 text-foreground/70 hover:text-foreground'
+                                        aria-label={`Actions for ${row.name}`}
+                                      >
+                                        <MoreHorizontalIcon className='size-4' />
+                                      </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align='end'>
+                                      <DropdownMenuItem
+                                        onSelect={() => openEdit(configured)}
+                                      >
+                                        <PencilIcon className='size-3.5' />
+                                        Edit
+                                      </DropdownMenuItem>
+                                      <DropdownMenuSeparator />
+                                      <DropdownMenuItem
+                                        variant='destructive'
+                                        disabled={settings.models.length <= 1}
+                                        onSelect={() => setDeleteTarget(configured)}
+                                      >
+                                        <Trash2Icon className='size-3.5' />
+                                        Delete
+                                      </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                  </DropdownMenu>
                                 ) : null}
                               </div>
-                              <div className='flex shrink-0 flex-wrap items-center gap-2'>
-                                {configured ? (
-                                  <Button
-                                    variant='ghost'
-                                    size='sm'
-                                    onClick={() => openEdit(configured)}
-                                  >
-                                    Edit
-                                  </Button>
-                                ) : null}
-                                {configured ? (
-                                  <Button
-                                    variant='ghost'
-                                    size='sm'
-                                    className='text-destructive'
-                                    disabled={settings.models.length <= 1}
-                                    onClick={() => setDeleteTarget(configured)}
-                                  >
-                                    Delete
-                                  </Button>
-                                ) : null}
-                              </div>
-                            </div>
-                          )
-                        })}
+                            )
+                          })}
+                        </div>
                       </div>
                     </div>
                   </AccordionContent>

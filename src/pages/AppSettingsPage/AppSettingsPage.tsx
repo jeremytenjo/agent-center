@@ -67,6 +67,7 @@ function AppSettingsContent(props: {
   onProjects: () => void
 }) {
   const { data, error } = useProviderSource()
+  const [headerActions, setHeaderActions] = useState<HTMLDivElement | null>(null)
   const debug = props.tab === 'debug'
   return (
     <div
@@ -77,14 +78,14 @@ function AppSettingsContent(props: {
       }
     >
       <header className='border-b border-border'>
-        <div className='flex w-full items-center gap-3 px-6 py-5'>
+        <div className='flex w-full items-center gap-3 px-6 py-4'>
           <Button variant='ghost' size='sm' onClick={props.onProjects}>
             <ArrowLeftIcon data-icon='inline-start' />
             Projects
           </Button>
         </div>
       </header>
-      <main className='mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-10'>
+      <main className='mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-8'>
         <Tabs
           value={props.tab}
           onValueChange={(value) => {
@@ -93,37 +94,38 @@ function AppSettingsContent(props: {
           }}
           className='gap-6'
         >
-          <div className='flex flex-col gap-4 border-b border-border pb-2'>
-            <div className='flex flex-col gap-2'>
-              <h1 className='text-3xl font-medium'>Agent Center settings</h1>
-              <p className='max-w-2xl text-pretty text-sm text-muted-foreground'>
-                {debug ? (
-                  <>
-                    Debug tools for this machine. They inspect the project server running
-                    now, so a project&apos;s processes appear while it is open.
-                  </>
-                ) : (
-                  <>
-                    Accounts added here are the default for every project. A project can
-                    use them, share another project&apos;s accounts, or add its own in its
-                    project settings.
-                  </>
-                )}
-              </p>
+          <div className='flex flex-col gap-4 border-b border-border pb-4'>
+            <div className='flex flex-wrap items-start justify-between gap-4'>
+              <div className='flex flex-col gap-1.5'>
+                <h1 className='text-2xl font-semibold tracking-tight sm:text-3xl'>
+                  Agent Center settings
+                </h1>
+                <p className='max-w-xl text-pretty text-sm text-foreground/75'>
+                  {debug
+                    ? 'Inspect running project servers and processes on this machine.'
+                    : 'Shared provider accounts and model defaults across projects.'}
+                </p>
+              </div>
+              {!debug ? (
+                <div
+                  ref={setHeaderActions}
+                  className='flex shrink-0 items-center gap-2'
+                />
+              ) : null}
             </div>
             <TabsList variant='pill' className='h-auto w-full justify-start sm:w-fit'>
               {APP_SETTINGS_TABS.map((tab) => (
                 <TabsTrigger
                   key={tab.id}
                   value={tab.id}
-                  className='h-auto min-h-10 rounded-lg px-4 py-2'
+                  className='h-auto min-h-9 rounded-lg px-4 py-1.5'
                 >
                   {tab.label}
                 </TabsTrigger>
               ))}
             </TabsList>
           </div>
-          <TabsContent value='ai-providers' className='flex flex-col gap-6'>
+          <TabsContent value='ai-providers' className='flex flex-col gap-8'>
             {error ? (
               <Empty>
                 <EmptyHeader>
@@ -147,7 +149,10 @@ function AppSettingsContent(props: {
               </Empty>
             ) : (
               <ProviderScopeProvider value='global'>
-                <AgentModelsPage view='ai-providers' />
+                <AgentModelsPage
+                  view='ai-providers'
+                  headerActionsTarget={headerActions}
+                />
                 <AgentModelsPage view='defaults' />
               </ProviderScopeProvider>
             )}
