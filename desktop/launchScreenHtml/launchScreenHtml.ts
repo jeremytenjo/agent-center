@@ -29,6 +29,7 @@ export function launchScreenHtml(props: { logoDataUrl: string }): { html: string
     inset: 0;
     overflow: hidden;
     pointer-events: none;
+    will-change: opacity;
   }
   .glass {
     position: absolute;
@@ -83,6 +84,7 @@ export function launchScreenHtml(props: { logoDataUrl: string }): { html: string
     border-radius: 50%;
     overflow: hidden;
     box-shadow: 0 0 42px rgb(255 255 255 / 16%), 0 0 8px rgb(255 255 255 / 28%);
+    will-change: transform, opacity;
   }
   .mark img {
     width: 352px;
@@ -127,30 +129,44 @@ export function launchScreenHtml(props: { logoDataUrl: string }): { html: string
     z-index: 0;
     pointer-events: none;
     background: linear-gradient(162deg, #1a1a1d 0%, #101012 34%, #080809 62%, #141416 100%);
-    animation: exit-fade 900ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    animation: exit-fade 560ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    will-change: opacity;
   }
   body.is-exiting .atmosphere {
-    animation: exit-fade 900ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    animation: exit-fade 560ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
   }
+  body.is-exiting .veil,
+  body.is-exiting .sheet-tl,
+  body.is-exiting .sheet-br,
+  body.is-exiting .mist-tl,
+  body.is-exiting .mist-br,
+  body.is-exiting .pool-tl,
+  body.is-exiting .pool-br {
+    animation-play-state: paused;
+  }
+  body.is-exiting .grain { display: none; }
   body.is-exiting h1,
   body.is-exiting .track,
   body.is-exiting .status {
-    animation: exit-copy 900ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    animation: exit-copy 560ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    will-change: opacity;
   }
   body.is-exiting .mark {
-    box-shadow: none;
-    animation: enter-orb 900ms cubic-bezier(0.5, 0, 0.18, 1) forwards;
-    will-change: transform, opacity;
+    animation: enter-orb 560ms linear forwards;
+    -webkit-mask-image: radial-gradient(circle, #000 68%, transparent 86%);
+    mask-image: radial-gradient(circle, #000 68%, transparent 86%);
   }
   @keyframes exit-fade { to { opacity: 0; } }
   @keyframes exit-copy {
-    0%, 24% { opacity: 1; }
-    52%, 100% { opacity: 0; }
+    0%, 22% { opacity: 1; }
+    62%, 100% { opacity: 0; }
   }
   @keyframes enter-orb {
-    0% { transform: scale(1); filter: blur(0); opacity: 1; }
-    16% { transform: scale(0.94); filter: blur(0); opacity: 1; }
-    100% { transform: scale(16); filter: blur(18px); opacity: 0; }
+    0% { transform: scale(1); opacity: 1; }
+    16% { transform: scale(0.94); opacity: 1; }
+    44% { transform: scale(1.45); opacity: 0.9; }
+    72% { transform: scale(2.7); opacity: 0.28; }
+    100% { transform: scale(4.2); opacity: 0; }
   }
   @media (prefers-reduced-motion: reduce) {
     .fill { animation: none; width: 46%; }
@@ -160,7 +176,7 @@ export function launchScreenHtml(props: { logoDataUrl: string }): { html: string
     body.is-exiting h1,
     body.is-exiting .track,
     body.is-exiting .status { animation: exit-fade 280ms ease forwards; }
-    body.is-exiting .mark { animation: exit-fade 280ms ease forwards; filter: none; }
+    body.is-exiting .mark { animation: exit-fade 280ms ease forwards; -webkit-mask-image: none; mask-image: none; }
   }
 </style>
 </head>
@@ -280,7 +296,7 @@ export function launchScreenHtml(props: { logoDataUrl: string }): { html: string
             fill.style.width = '100%'
           }
           document.body.classList.add('is-exiting')
-          setTimeout(resolve, reduce ? 280 : 900)
+          setTimeout(resolve, reduce ? 280 : 560)
         })
       })
     }

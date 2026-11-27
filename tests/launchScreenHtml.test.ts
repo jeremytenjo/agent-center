@@ -12,6 +12,6 @@ test('shows the orb, the name, and an initializing bar', () => {
   assert.match(html, /-webkit-app-region:\s*drag/)
   assert.match(html, /prefers-reduced-motion/)
   assert.match(html, /is-exiting/)
-  assert.match(html, /enter-orb 900ms/)
+  assert.match(html, /enter-orb 560ms/)
   assert.match(html, /window\.launchExit/)
 })
