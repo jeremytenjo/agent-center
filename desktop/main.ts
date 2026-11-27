@@ -245,12 +245,20 @@ async function coverUntilPainted(target: AppWindow): Promise<void> {
     }
     const bounds = target.window.getContentBounds()
     view.setBounds({ x: 0, y: 0, width: bounds.width, height: bounds.height })
+    view.setBackgroundColor('#1a1a1d')
     target.window.contentView.addChildView(view)
     target.launchCover = view
   } catch (error) {
     view.webContents.close()
     throw error
   }
+}
+
+async function playLaunchExit(target: AppWindow): Promise<void> {
+  const cover = target.launchCover
+  if (!cover || cover.webContents.isDestroyed()) return
+  cover.setBackgroundColor('#00000000')
+  await cover.webContents.executeJavaScript('window.launchExit()').catch(() => undefined)
 }
 
 async function waitForAppPaint(target: AppWindow): Promise<void> {
@@ -837,7 +845,10 @@ async function loadProject(
         await coverUntilPainted(target)
         try {
           await target.window.loadURL(url + (isHome ? '/#/projects' : '/#/'))
-          if (target.launchCover) await waitForAppPaint(target)
+          if (target.launchCover) {
+            await waitForAppPaint(target)
+            await playLaunchExit(target)
+          }
         } finally {
           clearLaunchCover(target)
         }

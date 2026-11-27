@@ -119,9 +119,48 @@ export function launchScreenHtml(props: { logoDataUrl: string }): { html: string
     color: #8d8d92;
   }
   @keyframes fill { from { width: 8%; } to { width: 92%; } }
+  body.is-exiting { background: transparent; }
+  body.is-exiting::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: linear-gradient(162deg, #1a1a1d 0%, #101012 34%, #080809 62%, #141416 100%);
+    animation: exit-fade 900ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+  body.is-exiting .atmosphere {
+    animation: exit-fade 900ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+  body.is-exiting h1,
+  body.is-exiting .track,
+  body.is-exiting .status {
+    animation: exit-copy 900ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+  body.is-exiting .mark {
+    box-shadow: none;
+    animation: enter-orb 900ms cubic-bezier(0.5, 0, 0.18, 1) forwards;
+    will-change: transform, opacity;
+  }
+  @keyframes exit-fade { to { opacity: 0; } }
+  @keyframes exit-copy {
+    0%, 24% { opacity: 1; }
+    52%, 100% { opacity: 0; }
+  }
+  @keyframes enter-orb {
+    0% { transform: scale(1); filter: blur(0); opacity: 1; }
+    16% { transform: scale(0.94); filter: blur(0); opacity: 1; }
+    100% { transform: scale(16); filter: blur(18px); opacity: 0; }
+  }
   @media (prefers-reduced-motion: reduce) {
     .fill { animation: none; width: 46%; }
     .veil, .sheet-tl, .sheet-br, .mist-tl, .mist-br, .pool-tl, .pool-br { animation: none; }
+    body.is-exiting::before,
+    body.is-exiting .atmosphere { animation: exit-fade 280ms ease forwards; }
+    body.is-exiting h1,
+    body.is-exiting .track,
+    body.is-exiting .status { animation: exit-fade 280ms ease forwards; }
+    body.is-exiting .mark { animation: exit-fade 280ms ease forwards; filter: none; }
   }
 </style>
 </head>
@@ -226,6 +265,26 @@ export function launchScreenHtml(props: { logoDataUrl: string }): { html: string
     <div class="track" role="progressbar" aria-label="Initializing"><div class="fill"></div></div>
     <p class="status">Initializing...</p>
   </main>
+  <script>
+    window.launchExit = function () {
+      return new Promise(function (resolve) {
+        var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        var fill = document.querySelector('.fill')
+        if (fill && !reduce) {
+          fill.style.width = getComputedStyle(fill).width
+          fill.style.animation = 'none'
+        }
+        requestAnimationFrame(function () {
+          if (fill && !reduce) {
+            fill.style.transition = 'width 280ms cubic-bezier(0.22, 0.8, 0.28, 1)'
+            fill.style.width = '100%'
+          }
+          document.body.classList.add('is-exiting')
+          setTimeout(resolve, reduce ? 280 : 900)
+        })
+      })
+    }
+  </script>
 </body>
 </html>`,
   }
