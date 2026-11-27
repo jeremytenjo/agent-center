@@ -113,6 +113,8 @@ type AppWindow = {
   closing: boolean
   /** The startup splash. The project page waits for it so the two loads cannot cross. */
   launchScreen?: Promise<void>
+  /** Covers the window while the real page replaces the splash, until it has painted. */
+  launchCover?: WebContentsView
   queue: ReturnType<typeof createProjectSwitchQueue>
 }
 const appWindows = new Set<AppWindow>()
@@ -204,6 +206,70 @@ async function openInspectedFile(
     body: JSON.stringify(props),
     signal: AbortSignal.timeout(3000),
   }).catch(() => undefined)
+}
+
+function launchScreenAddress(): string {
+  const logoFile = existsSync(path.join(home, 'public', 'agent-center-logo.png'))
+    ? path.join(home, 'public', 'agent-center-logo.png')
+    : path.join(home, 'public', 'logo-dark.png')
+  return `data:text/html;charset=utf-8,${encodeURIComponent(
+    launchScreenHtml({
+      logoDataUrl: `data:image/png;base64,${readFileSync(logoFile).toString('base64')}`,
+    }).html,
+  )}`
+}
+
+function clearLaunchCover(target: AppWindow) {
+  const cover = target.launchCover
+  if (!cover) return
+  target.launchCover = undefined
+  if (!target.window.isDestroyed()) target.window.contentView.removeChildView(cover)
+  cover.webContents.close()
+}
+
+/** Keep the splash above the window until the loaded page has something to show. */
+async function coverUntilPainted(target: AppWindow): Promise<void> {
+  if (target.projectTransition || target.window.isDestroyed()) return
+  const view = new WebContentsView({
+    webPreferences: {
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  })
+  try {
+    await view.webContents.loadURL(launchScreenAddress())
+    if (target.window.isDestroyed()) {
+      view.webContents.close()
+      return
+    }
+    const bounds = target.window.getContentBounds()
+    view.setBounds({ x: 0, y: 0, width: bounds.width, height: bounds.height })
+    target.window.contentView.addChildView(view)
+    target.launchCover = view
+  } catch (error) {
+    view.webContents.close()
+    throw error
+  }
+}
+
+async function waitForAppPaint(target: AppWindow): Promise<void> {
+  const painted = target.window.webContents
+    .executeJavaScript(
+      `new Promise((resolve) => {
+        const tick = () => {
+          const root = document.getElementById('root')
+          if (root && root.childElementCount > 0) requestAnimationFrame(() => resolve(true))
+          else requestAnimationFrame(tick)
+        }
+        tick()
+      })`,
+    )
+    .catch(() => undefined)
+  await Promise.race([
+    painted,
+    new Promise((resolve) => setTimeout(resolve, 15000)),
+  ])
 }
 
 function clearProjectTransition(target: AppWindow) {
@@ -768,7 +834,13 @@ async function loadProject(
         if (init) await prepareInspector({ url, init })
         init?.start('open')
         await target.launchScreen?.catch(() => undefined)
-        await target.window.loadURL(url + (isHome ? '/#/projects' : '/#/'))
+        await coverUntilPainted(target)
+        try {
+          await target.window.loadURL(url + (isHome ? '/#/projects' : '/#/'))
+          if (target.launchCover) await waitForAppPaint(target)
+        } finally {
+          clearLaunchCover(target)
+        }
         target.window.setTitle(isHome ? 'Agent Center' : path.basename(directory))
         if (!isHome) registerProject({ ...projectFiles(), directory })
         return
@@ -1116,30 +1188,17 @@ function createAppWindow(props: { directory: string; projectsScreen: boolean }):
     closing: false,
     queue: createProjectSwitchQueue(),
   }
-  const logoFile = existsSync(path.join(home, 'public', 'agent-center-logo.png'))
-    ? path.join(home, 'public', 'agent-center-logo.png')
-    : path.join(home, 'public', 'logo-dark.png')
-  target.launchScreen = window.loadURL(
-    `data:text/html;charset=utf-8,${encodeURIComponent(
-      launchScreenHtml({
-        logoDataUrl: `data:image/png;base64,${readFileSync(logoFile).toString('base64')}`,
-      }).html,
-    )}`,
-  )
+  target.launchScreen = window.loadURL(launchScreenAddress())
   appWindows.add(target)
   focusOrder = [target, ...focusOrder.filter((item) => item !== target)]
   window.on('focus', () => {
     focusOrder = [target, ...focusOrder.filter((item) => item !== target)]
   })
   window.on('resize', () => {
-    if (!target.projectTransition) return
     const bounds = window.getContentBounds()
-    target.projectTransition.setBounds({
-      x: 0,
-      y: 0,
-      width: bounds.width,
-      height: bounds.height,
-    })
+    const next = { x: 0, y: 0, width: bounds.width, height: bounds.height }
+    target.projectTransition?.setBounds(next)
+    target.launchCover?.setBounds(next)
   })
   window.webContents.on('context-menu', (_event, params) => {
     const template: Electron.MenuItemConstructorOptions[] = []
@@ -1197,6 +1256,7 @@ function createAppWindow(props: { directory: string; projectsScreen: boolean }):
     target.closing = true
     closeViews(target)
     clearProjectTransition(target)
+    clearLaunchCover(target)
     void stopServer(target).finally(() => {
       if (!window.isDestroyed()) window.destroy()
     })
