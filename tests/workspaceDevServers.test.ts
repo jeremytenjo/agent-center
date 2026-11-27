@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -19,8 +20,70 @@ const waitFor = async (props: {
   throw new Error(`Timed out waiting for ${props.label}.`)
 }
 
-const project = async (props: { dev: boolean }): Promise<string> => {
+// Dev servers run detached in their own process group, so a failed, timed-out or
+// interrupted test would otherwise leave them running. Every project root is
+// tracked until its cleanup runs, and its process groups are killed directly
+// rather than through stop(), whose liveness check can fail under load.
+const liveRoots = new Set<string>()
+
+const devServerGroups = (root: string): number[] => {
+  try {
+    const records: unknown = JSON.parse(
+      readFileSync(join(root, '.agent-center', 'dev-servers', 'registry.json'), 'utf8'),
+    )
+    return Array.isArray(records)
+      ? records
+          .map((record: { pid?: unknown }) => record?.pid)
+          .filter((pid): pid is number => typeof pid === 'number' && pid > 1)
+      : []
+  } catch {
+    return []
+  }
+}
+
+const killGroups = (pids: number[]): void => {
+  for (const pid of pids) {
+    try {
+      process.kill(-pid, 'SIGKILL')
+    } catch {
+      /* Already stopped. */
+    }
+  }
+}
+
+const killAllDevServerGroups = (): void =>
+  liveRoots.forEach((root) => killGroups(devServerGroups(root)))
+process.once('exit', killAllDevServerGroups)
+for (const signal of ['SIGINT', 'SIGTERM'] as const)
+  process.once(signal, () => {
+    killAllDevServerGroups()
+    process.exit(1)
+  })
+
+const newRoot = async (): Promise<string> => {
   const root = await mkdtemp(join(tmpdir(), 'agent-center-dev-server-'))
+  liveRoots.add(root)
+  return root
+}
+
+const cleanUp = async (props: {
+  root: string
+  servers: Array<ReturnType<typeof createDevServers> | undefined>
+}): Promise<void> => {
+  // Read the groups before stop() prunes stopped servers from the registry.
+  const groups = devServerGroups(props.root)
+  for (const servers of props.servers) {
+    if (!servers) continue
+    await Promise.all(servers.views().map((server) => servers.stop(server.workspaceId)))
+    servers.close()
+  }
+  killGroups(groups)
+  liveRoots.delete(props.root)
+  await rm(props.root, { recursive: true, force: true })
+}
+
+const project = async (props: { dev: boolean }): Promise<string> => {
+  const root = await newRoot()
   await writeFile(
     join(root, 'package.json'),
     JSON.stringify({ scripts: props.dev ? { dev: 'node dev.js' } : { test: 'true' } }),
@@ -71,16 +134,12 @@ test('a worktree dev server boots on its own port and stops on request', async (
     await devServers.stop('worktree-example')
     assert.equal(devServers.get('worktree-example')?.status, 'stopped')
   } finally {
-    await Promise.all(
-      devServers.views().map((server) => devServers.stop(server.workspaceId)),
-    )
-    devServers.close()
-    await rm(root, { recursive: true, force: true })
+    await cleanUp({ root, servers: [devServers] })
   }
 })
 
 test('a script that rejects --port still boots on the allocated port', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'agent-center-dev-server-'))
+  const root = await newRoot()
   await writeFile(
     join(root, 'package.json'),
     JSON.stringify({ scripts: { dev: 'node dev.js' } }),
@@ -113,11 +172,7 @@ test('a script that rejects --port still boots on the allocated port', async () 
     assert.equal(running.port, started.port)
     assert.match(running.log, /Retrying without --port/)
   } finally {
-    await Promise.all(
-      devServers.views().map((server) => devServers.stop(server.workspaceId)),
-    )
-    devServers.close()
-    await rm(root, { recursive: true, force: true })
+    await cleanUp({ root, servers: [devServers] })
   }
 })
 
@@ -133,11 +188,7 @@ test('a workspace without a dev script reports why it cannot boot', async () => 
     assert.equal(started.status, 'error')
     assert.match(started.message ?? '', /no dev script/)
   } finally {
-    await Promise.all(
-      devServers.views().map((server) => devServers.stop(server.workspaceId)),
-    )
-    devServers.close()
-    await rm(root, { recursive: true, force: true })
+    await cleanUp({ root, servers: [devServers] })
   }
 })
 
@@ -169,10 +220,7 @@ test('a running server reconnects after the API server closes', async () => {
       started.port,
     )
   } finally {
-    await restored?.stop('feature-one')
-    restored?.close()
-    first.close()
-    await rm(root, { recursive: true, force: true })
+    await cleanUp({ root, servers: [restored, first] })
   }
 })
 
@@ -192,9 +240,7 @@ test('concurrent workspaces receive distinct ports', async () => {
       label: 'both servers',
     })
   } finally {
-    await Promise.all(servers.views().map((server) => servers.stop(server.workspaceId)))
-    servers.close()
-    await rm(root, { recursive: true, force: true })
+    await cleanUp({ root, servers: [servers] })
   }
 })
 
@@ -248,8 +294,6 @@ test('a dev server survives termination of its API server process', async () => 
     assert.equal(restored.get('feature-one')?.port, started.port)
   } finally {
     child.kill('SIGKILL')
-    await restored?.stop('feature-one')
-    restored?.close()
-    await rm(root, { recursive: true, force: true })
+    await cleanUp({ root, servers: [restored] })
   }
 })
