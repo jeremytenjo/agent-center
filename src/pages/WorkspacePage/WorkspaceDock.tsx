@@ -642,25 +642,49 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
           </>
         ) : (
           <>
-            {props.params.devMessage ? (
-              <p role='alert' className='max-w-prose text-balance text-destructive'>
-                {props.params.devMessage}
-              </p>
-            ) : null}
-            {!isWorktree && previewSetupError ? (
-              <p role='alert' className='max-w-prose text-balance text-destructive'>
-                {previewSetupError}
-              </p>
-            ) : null}
-            {!isWorktree && previewStartError ? (
-              <p
-                role='alert'
-                className='max-w-prose whitespace-pre-wrap text-pretty text-destructive'
-              >
-                {previewStartError}
-              </p>
-            ) : null}
             <p>Project preview is unavailable at {props.params.url}.</p>
+            {props.params.devMessage ||
+            (!isWorktree && (previewSetupError || previewStartError)) ? (
+              <ProcessLogsCard
+                label='Development server error'
+                steps={[
+                  ...(props.params.devMessage
+                    ? [
+                        {
+                          id: 'dev-message',
+                          text: props.params.devMessage,
+                          state: 'failed' as const,
+                        },
+                      ]
+                    : []),
+                  ...(!isWorktree && previewSetupError
+                    ? [
+                        {
+                          id: 'setup-error',
+                          text: previewSetupError,
+                          state: 'failed' as const,
+                        },
+                      ]
+                    : []),
+                  ...(!isWorktree && previewStartError
+                    ? [
+                        {
+                          id: 'start-error',
+                          text: previewCommand
+                            ? `${previewCommand} failed`
+                            : 'Dev server failed to start',
+                          state: 'failed' as const,
+                        },
+                      ]
+                    : []),
+                ]}
+                output={
+                  !isWorktree && previewStartError
+                    ? previewStartError.split('\n').filter((line) => line.length > 0)
+                    : []
+                }
+              />
+            ) : null}
             <p className='text-pretty'>
               {isWorktree
                 ? 'The dev server for this worktree is not serving yet.'
