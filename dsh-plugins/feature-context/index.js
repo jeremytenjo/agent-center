@@ -32,10 +32,7 @@ export function apply(ctx) {
       planVersion ? `Plan version: ${planVersion}` : '',
       'Load `.agents/skills/feature-agent/SKILL.md` and follow it. Run Agent Center with "$AC_CLI"; use it for decisions and questions, and validate structural plan edits. Propose decisions as drafts; never approve or accept them.',
       'When you create or save an image, show it inline in your reply using markdown image syntax: ![short description](path-or-url).',
-      process.env.AGENT_CENTER_BROWSER_CONTROL_URL &&
-      process.env.AGENT_CENTER_BROWSER_CONTROL_TOKEN
-        ? 'You have access to the "agent-center-browser" MCP server (browser_list_tabs, browser_screenshot, browser_snapshot, browser_navigate, browser_click, browser_type, browser_press_key, browser_scroll, browser_eval, browser_wait), which directly controls the embedded Browser panel in Agent Center. When you need to view, test, or interact with a web page or the running dev server, use these tools on the Browser panel instead of opening an external browser.'
-        : '',
+      (process.env.AC_CAPABILITY_PROMPT ?? '').trim(),
       briefing ? `\n${briefing}` : '',
     ].filter(Boolean)
     ctx.systemPrompt.section({

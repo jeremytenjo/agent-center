@@ -13,12 +13,8 @@ import {
   type BrowserControlView,
 } from '../desktop/browserControl/createBrowserControlServer/createBrowserControlServer'
 import { createBrowserPanelServer } from '../src/mcp/createBrowserServer/createBrowserServer'
-import {
-  codexBrowserMcpArgs,
-  dshBrowserMcpPatchLines,
-  resolveBrowserMcpSpec,
-  writeClaudeBrowserMcpConfig,
-} from '../src/server/agents/browserMcpConfig/browserMcpConfig'
+import { resolveAgentCapabilities } from '../src/server/agents/agentCapabilities/resolveAgentCapabilities/resolveAgentCapabilities'
+import { prepareRuntimeCapabilities } from '../src/server/agents/agentCapabilities/runtimeCapabilityAdapters/runtimeCapabilityAdapters'
 import { claudeTurnArgs } from '../src/server/agents/claudeStream/claudeStream'
 
 function createMockView(props: {
@@ -202,36 +198,34 @@ test('createBrowserControlServer authenticates requests and drives the active Br
   assert.equal(active.events.at(-1)?.type, 'keyUp')
 })
 
-test('browserMcpConfig generates Claude and Codex MCP arguments when bridge env is set', async (t) => {
-  assert.equal(resolveBrowserMcpSpec({ env: {} }).spec, null)
-  assert.deepEqual(codexBrowserMcpArgs({ env: {} }).args, [])
+test('resolveAgentCapabilities and runtime adapters wire Browser MCP when bridge env is set', async (t) => {
+  assert.deepEqual(resolveAgentCapabilities({ env: {} }).capabilities.mcpServers, [])
 
   const env = {
     AGENT_CENTER_BROWSER_CONTROL_URL: 'http://127.0.0.1:41234',
     AGENT_CENTER_BROWSER_CONTROL_TOKEN: 'secret-token',
   }
-  const { spec } = resolveBrowserMcpSpec({
+  const { capabilities } = resolveAgentCapabilities({
     env,
     home: process.cwd(),
     execPath: '/usr/local/bin/node',
   })
-  assert.ok(spec)
-  assert.equal(spec.name, 'agent-center-browser')
-  assert.equal(spec.env.AGENT_CENTER_BROWSER_CONTROL_URL, 'http://127.0.0.1:41234')
-  assert.equal(spec.env.AGENT_CENTER_BROWSER_CONTROL_TOKEN, 'secret-token')
+  assert.equal(capabilities.mcpServers.length, 1)
+  assert.equal(capabilities.mcpServers[0]?.name, 'agent-center-browser')
+  assert.equal(capabilities.promptAddenda.length, 1)
 
   const tempDir = await mkdtemp(join(tmpdir(), 'ac-browser-mcp-test-'))
   t.after(async () => {
     await rm(tempDir, { recursive: true, force: true })
   })
-  const { file } = await writeClaudeBrowserMcpConfig({
-    directory: tempDir,
-    env,
-    home: process.cwd(),
-    execPath: '/usr/local/bin/node',
+
+  const claude = await prepareRuntimeCapabilities({
+    runtime: 'claude',
+    capabilities,
+    tempDirectory: tempDir,
   })
-  assert.ok(file)
-  const parsed = JSON.parse(await readFile(file, 'utf8')) as {
+  assert.ok(claude.launch.mcpConfigFile)
+  const parsed = JSON.parse(await readFile(claude.launch.mcpConfigFile, 'utf8')) as {
     mcpServers: Record<string, { command: string; args: string[]; env: Record<string, string> }>
   }
   assert.equal(parsed.mcpServers['agent-center-browser']?.command, '/usr/local/bin/node')
@@ -240,25 +234,19 @@ test('browserMcpConfig generates Claude and Codex MCP arguments when bridge env 
     model: 'claude-sonnet-4-5',
     effort: 'medium',
     systemPromptFile: '/tmp/prompt.md',
-    mcpConfigFile: file,
+    mcpConfigFile: claude.launch.mcpConfigFile,
   })
   assert.ok(turnArgs.includes('--mcp-config'))
-  assert.ok(turnArgs.includes(file))
+  assert.ok(turnArgs.includes(claude.launch.mcpConfigFile))
 
-  const codexArgs = codexBrowserMcpArgs({
-    env,
-    home: process.cwd(),
-    execPath: '/usr/local/bin/node',
-  }).args
-  assert.equal(codexArgs.length, 6)
-  assert.ok(codexArgs[1]?.startsWith('mcp_servers.agent_center_browser.command='))
+  const codex = await prepareRuntimeCapabilities({ runtime: 'codex', capabilities })
+  assert.equal(codex.launch.cliArgs.length, 6)
+  assert.ok(
+    codex.launch.cliArgs[1]?.startsWith('mcp_servers.agent_center_browser.command='),
+  )
 
-  assert.deepEqual(dshBrowserMcpPatchLines({ env: {} }).lines, [])
-  const dshPatch = dshBrowserMcpPatchLines({
-    env,
-    home: process.cwd(),
-    execPath: '/usr/local/bin/node',
-  }).lines.join('\n')
+  const dsh = await prepareRuntimeCapabilities({ runtime: 'dsh', capabilities })
+  const dshPatch = dsh.launch.dshPatchLines.join('\n')
   assert.ok(dshPatch.includes('name: "@deepseek-ai/dsh-mcp-client"'))
   assert.ok(dshPatch.includes('transport: "stdio"'))
   assert.ok(dshPatch.includes('serverName: "agent-center-browser"'))

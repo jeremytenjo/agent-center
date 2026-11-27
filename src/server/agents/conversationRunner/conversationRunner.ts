@@ -27,12 +27,10 @@ import {
   type PerTurnEvent,
 } from '../claudeStream/claudeStream'
 import {
-  BROWSER_PANEL_PROMPT_NOTE,
-  codexBrowserMcpArgs,
-  dshBrowserMcpPatchLines,
-  resolveBrowserMcpSpec,
-  writeClaudeBrowserMcpConfig,
-} from '../browserMcpConfig/browserMcpConfig'
+  appendCapabilityPrompts,
+  resolveAgentCapabilities,
+} from '../agentCapabilities/resolveAgentCapabilities/resolveAgentCapabilities'
+import { prepareRuntimeCapabilities } from '../agentCapabilities/runtimeCapabilityAdapters/runtimeCapabilityAdapters'
 import type { ProviderActivity } from '../../../schemas/providerEvent.schema'
 import {
   ensureAgentWorktree,
@@ -257,16 +255,15 @@ export function createConversationRunner(props: {
     conversation: ResolvedConversation['conversation'],
   ): Promise<string> => {
     const { featuresPath } = await resolveFeaturesRoot({ root: props.root })
-    const base = buildAgentPrompt({
+    const basePrompt = buildAgentPrompt({
       profile: conversation.typeId === 'task' ? 'task' : 'general',
       typeName: conversation.typeName,
       typePrompt: conversation.systemPrompt,
       featuresPath,
       ...(conversation.title ? { conversationTitle: conversation.title } : {}),
     })
-    return resolveBrowserMcpSpec({}).spec
-      ? `${base}\n\n${BROWSER_PANEL_PROMPT_NOTE}`
-      : base
+    const { capabilities } = resolveAgentCapabilities({})
+    return appendCapabilityPrompts({ basePrompt, capabilities }).prompt
   }
 
   const writeDshPatch = async (
@@ -285,6 +282,9 @@ export function createConversationRunner(props: {
         'index.js',
       ),
     ).href
+    const { launch: dshCapabilities } = await prepareRuntimeCapabilities({
+      runtime: 'dsh',
+    })
     await writeFile(
       file,
       [
@@ -297,7 +297,7 @@ export function createConversationRunner(props: {
         '- insert:',
         '    - id: agent-center-agent-context',
         `      name: ${JSON.stringify(bridgeUrl)}`,
-        ...dshBrowserMcpPatchLines({}).lines,
+        ...dshCapabilities.dshPatchLines,
         '',
       ].join('\n'),
       { mode: 0o600 },
@@ -427,10 +427,10 @@ export function createConversationRunner(props: {
       runtime === 'claude'
         ? { directory: promptDirectory, file: '' }
         : await writeDshPatch(args.model, args.conversation.effort)
-    const browserMcpConfig =
-      runtime === 'claude'
-        ? await writeClaudeBrowserMcpConfig({ directory: promptDirectory })
-        : { file: null }
+    const { launch: runtimeCapabilities } = await prepareRuntimeCapabilities({
+      runtime,
+      tempDirectory: promptDirectory,
+    })
     const startRevision = await readGitRevision({ root: runtimeRoot })
     const changesBaseline = await readGitChanges({ root: runtimeRoot })
     const child = spawn(
@@ -440,7 +440,9 @@ export function createConversationRunner(props: {
             model: args.model.model,
             effort: args.conversation.effort,
             systemPromptFile: promptFile,
-            ...(browserMcpConfig.file ? { mcpConfigFile: browserMcpConfig.file } : {}),
+            ...(runtimeCapabilities.mcpConfigFile
+              ? { mcpConfigFile: runtimeCapabilities.mcpConfigFile }
+              : {}),
             ...(sessionId ? { sessionId } : {}),
           })
         : [
@@ -580,9 +582,12 @@ export function createConversationRunner(props: {
     runtimeRoot: string
   }): Promise<CodexClient> => {
     const runtimeRoot = args.runtimeRoot
+    const { launch: codexCapabilities } = await prepareRuntimeCapabilities({
+      runtime: 'codex',
+    })
     const child = spawn(
       args.connection.command,
-      ['app-server', ...codexBrowserMcpArgs({}).args, '--listen', 'stdio://'],
+      ['app-server', ...codexCapabilities.cliArgs, '--listen', 'stdio://'],
       {
       cwd: runtimeRoot,
       env: {

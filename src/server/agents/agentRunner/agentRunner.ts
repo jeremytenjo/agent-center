@@ -11,12 +11,10 @@ import {
   type PerTurnEvent,
 } from '../claudeStream/claudeStream'
 import {
-  BROWSER_PANEL_PROMPT_NOTE,
-  codexBrowserMcpArgs,
-  dshBrowserMcpPatchLines,
-  resolveBrowserMcpSpec,
-  writeClaudeBrowserMcpConfig,
-} from '../browserMcpConfig/browserMcpConfig'
+  appendCapabilityPrompts,
+  resolveAgentCapabilities,
+} from '../agentCapabilities/resolveAgentCapabilities/resolveAgentCapabilities'
+import { prepareRuntimeCapabilities } from '../agentCapabilities/runtimeCapabilityAdapters/runtimeCapabilityAdapters'
 import {
   applyProviderEvents,
   normalizeCodexHistory,
@@ -263,7 +261,7 @@ const agentSystemInstructions = (props: {
       (process.env.AGENT_CENTER_HOME ?? '.') +
       `/.agents/skills/feature-agent/SKILL.md and follow it. Run Agent Center with "$AC_CLI" (never edit ${props.featuresPath}/** directly). Start from "$AC_CLI decision dossier <feature>". Propose decisions as drafts; never approve or accept them.`,
     'When you create or save an image, show it inline in your reply using markdown image syntax: ![short description](path-or-url).',
-    resolveBrowserMcpSpec({}).spec ? BROWSER_PANEL_PROMPT_NOTE : '',
+    ...resolveAgentCapabilities({}).capabilities.promptAddenda,
     props.handoff ?? '',
   ]
     .filter(Boolean)
@@ -446,11 +444,15 @@ export function createAgentRunner(props: {
         'index.js',
       ),
     ).href
-    const browserLines = dshBrowserMcpPatchLines({}).lines
-    const browserPatch = browserLines.length ? `${browserLines.join('\n')}\n` : ''
+    const { launch: dshCapabilities } = await prepareRuntimeCapabilities({
+      runtime: 'dsh',
+    })
+    const capabilityPatch = dshCapabilities.dshPatchLines.length
+      ? `${dshCapabilities.dshPatchLines.join('\n')}\n`
+      : ''
     await writeFile(
       file,
-      `- id: agent-default-model\n  name: "@deepseek-ai/dsh-agent-default-model"\n  config:\n    provider: deepseek-official\n    model: ${JSON.stringify(model.model)}\n${effortLine}- insert:\n    - id: agent-center-feature-context\n      name: ${JSON.stringify(bridgeUrl)}\n${browserPatch}`,
+      `- id: agent-default-model\n  name: "@deepseek-ai/dsh-agent-default-model"\n  config:\n    provider: deepseek-official\n    model: ${JSON.stringify(model.model)}\n${effortLine}- insert:\n    - id: agent-center-feature-context\n      name: ${JSON.stringify(bridgeUrl)}\n${capabilityPatch}`,
       { mode: 0o600 },
     )
     return { directory, file }
@@ -565,10 +567,15 @@ export function createAgentRunner(props: {
       root: props.root,
       cwd: runtimeRoot,
     })
-    const browserMcpConfig =
-      runtime === 'claude'
-        ? await writeClaudeBrowserMcpConfig({ directory: patch.directory })
-        : { file: null }
+    const { capabilities: agentCapabilities, launch: runtimeCapabilities } =
+      await prepareRuntimeCapabilities({
+        runtime,
+        tempDirectory: patch.directory,
+      })
+    const capabilityPrompt = appendCapabilityPrompts({
+      basePrompt: '',
+      capabilities: agentCapabilities,
+    }).prompt
     const child = spawn(
       args.connection.command,
       runtime === 'claude'
@@ -578,7 +585,9 @@ export function createAgentRunner(props: {
             systemPromptFile: patch.file,
             readOnly: Boolean(args.agent.worktreePrunedAt),
             addDirs: [featureDirectory, sandboxTempRoot, ...sandboxDirectories],
-            ...(browserMcpConfig.file ? { mcpConfigFile: browserMcpConfig.file } : {}),
+            ...(runtimeCapabilities.mcpConfigFile
+              ? { mcpConfigFile: runtimeCapabilities.mcpConfigFile }
+              : {}),
             ...(sessionId ? { sessionId } : {}),
           })
         : [
@@ -618,6 +627,7 @@ export function createAgentRunner(props: {
           AC_AGENT_GOAL: args.agent.goal ?? '',
           AC_PLAN_VERSION: planVersion,
           AC_BRIEFING: briefingPath,
+          ...(capabilityPrompt ? { AC_CAPABILITY_PROMPT: capabilityPrompt } : {}),
           AC_CLI: join(
             process.env.AGENT_CENTER_HOME ??
               join(props.root, 'integrations', 'agent-center'),
@@ -828,6 +838,9 @@ export function createAgentRunner(props: {
       root: props.root,
       cwd: args.cwd ?? props.root,
     })
+    const { launch: codexCapabilities } = await prepareRuntimeCapabilities({
+      runtime: 'codex',
+    })
     const child = spawn(
       args.connection.command,
       [
@@ -837,7 +850,7 @@ export function createAgentRunner(props: {
         sandboxTempRoot,
         ...sandboxDirectories.flatMap((directory) => ['--add-dir', directory]),
         'app-server',
-        ...codexBrowserMcpArgs({}).args,
+        ...codexCapabilities.cliArgs,
         '--listen',
         'stdio://',
       ],
