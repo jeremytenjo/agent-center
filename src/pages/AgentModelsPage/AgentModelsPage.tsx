@@ -174,6 +174,91 @@ const formForModel = (model: AgentModelSummary): ModelForm => ({
   enabled: model.enabled,
 })
 
+function DefaultModelRow(props: {
+  title: string
+  badges?: React.ReactNode
+  description: string
+  modelId: string
+  models: AgentModelSummary[]
+  onModelChange: (modelId: string) => void
+  modelDisabled?: boolean
+  modelAriaLabel: string
+  effort: string
+  efforts: string[]
+  onEffortChange: (effort: string) => void
+  effortDisabled?: boolean
+  effortAriaLabel: string
+}) {
+  return (
+    <div className='flex flex-col gap-3 rounded-xl border border-border/60 bg-secondary/30 px-4 py-2.5 lg:flex-row lg:items-center lg:gap-4'>
+      <div className='flex shrink-0 items-center gap-2'>
+        <span className='text-sm font-semibold text-foreground'>{props.title}</span>
+        {props.badges}
+      </div>
+      <span
+        className='hidden h-4 w-px shrink-0 bg-border lg:block'
+        aria-hidden='true'
+      />
+      <p
+        className='min-w-0 flex-1 truncate text-xs text-foreground/70'
+        title={props.description}
+      >
+        {props.description}
+      </p>
+      <span
+        className='hidden h-4 w-px shrink-0 bg-border lg:block'
+        aria-hidden='true'
+      />
+      <div className='flex shrink-0 flex-wrap items-center gap-2.5'>
+        <Select
+          value={props.modelId}
+          onValueChange={props.onModelChange}
+          disabled={props.modelDisabled}
+        >
+          <SelectTrigger
+            size='sm'
+            className='w-full bg-background/60 sm:w-56'
+            aria-label={props.modelAriaLabel}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {props.models.map((candidate) => (
+              <SelectItem key={candidate.id} value={candidate.id}>
+                {candidate.label}
+                <span className='ml-auto text-xs text-foreground/65'>
+                  {candidate.providerName}
+                </span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <span className='text-xs text-foreground/70'>Effort</span>
+        <Select
+          value={props.effort}
+          onValueChange={props.onEffortChange}
+          disabled={props.effortDisabled}
+        >
+          <SelectTrigger
+            size='sm'
+            className='w-28 bg-background/60'
+            aria-label={props.effortAriaLabel}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {props.efforts.map((candidate) => (
+              <SelectItem key={candidate} value={candidate}>
+                {effortDisplay(candidate)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    </div>
+  )
+}
+
 function ModelStatus(props: { model: AgentModelSummary }) {
   if (!props.model.enabled) return <Badge tone='neutral'>Hidden</Badge>
   if (!props.model.commandAvailable) return <Badge tone='warn'>CLI not found</Badge>
@@ -1503,82 +1588,31 @@ export function AgentModelsPage(
                           ? model.defaultEffort
                           : efforts[0]
                       return (
-                        <div
+                        <DefaultModelRow
                           key={type.id}
-                          className='flex flex-col gap-3 rounded-xl border border-border/60 bg-secondary/30 px-4 py-2.5 lg:flex-row lg:items-center lg:gap-4'
-                        >
-                          <div className='flex shrink-0 items-center gap-2'>
-                            <span className='text-sm font-semibold text-foreground'>
-                              {capitalizeName(type.name)}
-                            </span>
-                            {type.builtIn ? <Badge tone='neutral'>Built-in</Badge> : null}
-                            {overrideBadge([`typeDefaults:${type.id}`])}
-                          </div>
-                          <span
-                            className='hidden h-4 w-px shrink-0 bg-border lg:block'
-                            aria-hidden='true'
-                          />
-                          <p
-                            className='min-w-0 flex-1 truncate text-xs text-foreground/70'
-                            title={type.description || type.id}
-                          >
-                            {type.description || type.id}
-                          </p>
-                          <span
-                            className='hidden h-4 w-px shrink-0 bg-border lg:block'
-                            aria-hidden='true'
-                          />
-                          <div className='flex shrink-0 flex-wrap items-center gap-2.5'>
-                            <Select
-                              value={modelId}
-                              onValueChange={(next) =>
-                                void setTypeDefault(type.id, { modelId: next })
-                              }
-                              disabled={savingTypeDefault === type.id}
-                            >
-                              <SelectTrigger
-                                size='sm'
-                                className='w-full bg-background/60 sm:w-56'
-                                aria-label={`${capitalizeName(type.name)} default model`}
-                              >
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {enabled.map((candidate) => (
-                                  <SelectItem key={candidate.id} value={candidate.id}>
-                                    {candidate.label}
-                                    <span className='ml-auto text-xs text-foreground/65'>
-                                      {candidate.providerName}
-                                    </span>
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <span className='text-xs text-foreground/70'>Effort</span>
-                            <Select
-                              value={effort}
-                              onValueChange={(next) =>
-                                void setTypeDefault(type.id, { effort: next })
-                              }
-                              disabled={savingTypeDefault === type.id}
-                            >
-                              <SelectTrigger
-                                size='sm'
-                                className='w-28 bg-background/60'
-                                aria-label={`${capitalizeName(type.name)} default effort`}
-                              >
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {efforts.map((candidate) => (
-                                  <SelectItem key={candidate} value={candidate}>
-                                    {effortDisplay(candidate)}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                        </div>
+                          title={capitalizeName(type.name)}
+                          badges={
+                            <>
+                              {type.builtIn ? <Badge tone='neutral'>Built-in</Badge> : null}
+                              {overrideBadge([`typeDefaults:${type.id}`])}
+                            </>
+                          }
+                          description={type.description || type.id}
+                          modelId={modelId}
+                          models={enabled}
+                          onModelChange={(next) =>
+                            void setTypeDefault(type.id, { modelId: next })
+                          }
+                          modelDisabled={savingTypeDefault === type.id}
+                          modelAriaLabel={`${capitalizeName(type.name)} default model`}
+                          effort={effort}
+                          efforts={efforts}
+                          onEffortChange={(next) =>
+                            void setTypeDefault(type.id, { effort: next })
+                          }
+                          effortDisabled={savingTypeDefault === type.id}
+                          effortAriaLabel={`${capitalizeName(type.name)} default effort`}
+                        />
                       )
                     })}
                   </div>
@@ -1586,119 +1620,36 @@ export function AgentModelsPage(
               </Card>
             )
           })()}
-          <Card>
-            <CardContent className='flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between'>
-              <div className='min-w-0'>
-                <h2 className='flex items-center gap-2 text-sm font-medium'>
-                  Create feature model
-                  {overrideBadge(['planningModelId', 'planningEffort'])}
-                </h2>
-                <p className='text-xs text-foreground/70'>
-                  Used by the planning agent when you create a feature. You can still
-                  choose another model in the create dialog.
-                </p>
-              </div>
-              <div className='flex flex-wrap items-center gap-2'>
-                <Select
-                  value={settings.planningModelId}
-                  onValueChange={(value) => void setPlanningModel(value)}
-                  disabled={savingPlanningModel}
-                >
-                  <SelectTrigger
-                    className='w-full sm:w-64'
-                    aria-label='Create feature model'
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {settings.models
-                      .filter((model) => model.enabled)
-                      .map((model) => (
-                        <SelectItem key={model.id} value={model.id}>
-                          {model.label}
-                          <span className='ml-auto text-xs text-muted-foreground'>
-                            {model.providerName}
-                          </span>
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-                <span className='text-xs text-foreground/70'>Effort</span>
-                <Select
-                  value={planningEffort}
-                  onValueChange={(value) => void setPlanningEffort(value)}
-                  disabled={savingPlanningEffort}
-                >
-                  <SelectTrigger className='w-28' aria-label='Create feature effort'>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {planningEfforts.map((effort) => (
-                      <SelectItem key={effort} value={effort}>
-                        {effortDisplay(effort)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className='flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between'>
-              <div className='min-w-0'>
-                <h2 className='flex items-center gap-2 text-sm font-medium'>
-                  Commit message model
-                  {overrideBadge(['commitMessageModelId', 'commitMessageEffort'])}
-                </h2>
-                <p className='text-xs text-foreground/70'>
-                  Model used by Source control to generate commit messages.
-                </p>
-              </div>
-              <div className='flex flex-wrap items-center gap-2'>
-                <Select
-                  value={settings.commitMessageModelId}
-                  onValueChange={(value) => void setCommitMessageModel(value)}
-                  disabled={savingCommitModel}
-                >
-                  <SelectTrigger
-                    className='w-full sm:w-64'
-                    aria-label='Commit message model'
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {settings.models
-                      .filter((model) => model.enabled)
-                      .map((model) => (
-                        <SelectItem key={model.id} value={model.id}>
-                          {model.label}
-                          <span className='ml-auto text-xs text-muted-foreground'>
-                            {model.providerName}
-                          </span>
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-                <span className='text-xs text-foreground/70'>Effort</span>
-                <Select
-                  value={commitEffort}
-                  onValueChange={(value) => void setCommitMessageEffort(value)}
-                  disabled={savingCommitEffort}
-                >
-                  <SelectTrigger className='w-28' aria-label='Commit message effort'>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {commitEfforts.map((effort) => (
-                      <SelectItem key={effort} value={effort}>
-                        {effortDisplay(effort)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </CardContent>
-          </Card>
+          <DefaultModelRow
+            title='Create feature model'
+            badges={overrideBadge(['planningModelId', 'planningEffort'])}
+            description='Used by the planning agent when you create a feature. You can still choose another model in the create dialog.'
+            modelId={settings.planningModelId}
+            models={settings.models.filter((model) => model.enabled)}
+            onModelChange={(value) => void setPlanningModel(value)}
+            modelDisabled={savingPlanningModel}
+            modelAriaLabel='Create feature model'
+            effort={planningEffort}
+            efforts={planningEfforts}
+            onEffortChange={(value) => void setPlanningEffort(value)}
+            effortDisabled={savingPlanningEffort}
+            effortAriaLabel='Create feature effort'
+          />
+          <DefaultModelRow
+            title='Commit message model'
+            badges={overrideBadge(['commitMessageModelId', 'commitMessageEffort'])}
+            description='Model used by Source control to generate commit messages.'
+            modelId={settings.commitMessageModelId}
+            models={settings.models.filter((model) => model.enabled)}
+            onModelChange={(value) => void setCommitMessageModel(value)}
+            modelDisabled={savingCommitModel}
+            modelAriaLabel='Commit message model'
+            effort={commitEffort}
+            efforts={commitEfforts}
+            onEffortChange={(value) => void setCommitMessageEffort(value)}
+            effortDisabled={savingCommitEffort}
+            effortAriaLabel='Commit message effort'
+          />
         </>
       ) : null}
       {view === 'ai-providers' ? (
