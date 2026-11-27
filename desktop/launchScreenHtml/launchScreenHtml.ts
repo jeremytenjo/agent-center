@@ -111,14 +111,14 @@ export function launchScreenHtml(props: { logoDataUrl: string }): { html: string
     border-radius: inherit;
     background: linear-gradient(90deg, rgb(255 255 255 / 55%), #fff);
     box-shadow: 0 0 12px rgb(255 255 255 / 75%);
-    animation: fill 1.8s ease-in-out infinite alternate;
+    animation: fill 14s cubic-bezier(0.08, 0.72, 0.18, 1) forwards;
   }
   .status {
     margin: 16px 0 0;
     font-size: 13px;
     color: #8d8d92;
   }
-  @keyframes fill { from { width: 18%; } to { width: 78%; } }
+  @keyframes fill { from { width: 8%; } to { width: 92%; } }
   @media (prefers-reduced-motion: reduce) {
     .fill { animation: none; width: 46%; }
     .veil, .sheet-tl, .sheet-br, .mist-tl, .mist-br, .pool-tl, .pool-br { animation: none; }
