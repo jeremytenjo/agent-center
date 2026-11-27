@@ -114,6 +114,8 @@ type AppWindow = {
   closing: boolean
   /** The startup splash. The project page waits for it so the two loads cannot cross. */
   launchScreen?: Promise<void>
+  /** Clock for the splash progress bar, so a cover continues instead of restarting. */
+  launchProgressStartedAt?: number
   /** Covers the window while the real page replaces the splash, until it has painted. */
   launchCover?: WebContentsView
   queue: ReturnType<typeof createProjectSwitchQueue>
@@ -209,13 +211,14 @@ async function openInspectedFile(
   }).catch(() => undefined)
 }
 
-function launchScreenAddress(): string {
+function launchScreenAddress(props?: { progressStartedAt?: number }): string {
   const logoFile = existsSync(path.join(home, 'public', 'agent-center-logo.png'))
     ? path.join(home, 'public', 'agent-center-logo.png')
     : path.join(home, 'public', 'logo-dark.png')
   return `data:text/html;charset=utf-8,${encodeURIComponent(
     launchScreenHtml({
       logoDataUrl: `data:image/png;base64,${readFileSync(logoFile).toString('base64')}`,
+      progressStartedAt: props?.progressStartedAt,
     }).html,
   )}`
 }
@@ -239,7 +242,9 @@ async function coverUntilPainted(target: AppWindow): Promise<void> {
     },
   })
   try {
-    await view.webContents.loadURL(launchScreenAddress())
+    await view.webContents.loadURL(
+      launchScreenAddress({ progressStartedAt: target.launchProgressStartedAt }),
+    )
     if (target.window.isDestroyed()) {
       view.webContents.close()
       return
@@ -1218,6 +1223,7 @@ function createAppWindow(props: { directory: string; projectsScreen: boolean }):
     closing: false,
     queue: createProjectSwitchQueue(),
   }
+  target.launchProgressStartedAt = Date.now()
   target.launchScreen = window.loadURL(launchScreenAddress())
   appWindows.add(target)
   focusOrder = [target, ...focusOrder.filter((item) => item !== target)]

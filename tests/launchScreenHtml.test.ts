@@ -14,4 +14,17 @@ test('shows the orb, the name, and an initializing bar', () => {
   assert.match(html, /is-exiting/)
   assert.match(html, /enter-orb 560ms/)
   assert.match(html, /window\.launchExit/)
+  assert.match(html, /animation-delay:\s*var\(--fill-delay, 0s\)/)
+  assert.doesNotMatch(html, /--fill-delay', '-'/)
+})
+
+test('a cover splash seeks the bar forward from the first splash', () => {
+  const html = launchScreenHtml({
+    logoDataUrl: 'data:image/png;base64,aaaa',
+    progressStartedAt: 1_700_000_000_000,
+  }).html
+  assert.match(html, /Date\.now\(\) - 1700000000000 \+ 50/)
+  assert.match(html, /--fill-delay/)
+  assert.match(html, /fill\.style\.width = held/)
+  assert.match(html, /fill\.style\.width = '100%'/)
 })
