@@ -720,7 +720,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
                       Restart dev server
                     </Button>
                   ) : null}
-                  {isWorktree || previewSetupError || !previewCommand ? null : (
+                  {!isWorktree && !previewSetupError && previewCommand ? (
                     <Button
                       size='sm'
                       onClick={() => {
@@ -736,24 +736,26 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
                           command: previewCommand,
                           script: previewScript,
                         })
+                        setAttempt((value) => value + 1)
                       }}
                     >
                       <PlayIcon />
                       Run dev command
                     </Button>
+                  ) : (
+                    <Button
+                      variant='outline'
+                      size='sm'
+                      onClick={() => {
+                        autoStartRequested.current = false
+                        setManualPreviewStarting(false)
+                        setPreviewStartError(null)
+                        setAttempt((value) => value + 1)
+                      }}
+                    >
+                      Retry
+                    </Button>
                   )}
-                  <Button
-                    variant='outline'
-                    size='sm'
-                    onClick={() => {
-                      autoStartRequested.current = false
-                      setManualPreviewStarting(false)
-                      setPreviewStartError(null)
-                      setAttempt((value) => value + 1)
-                    }}
-                  >
-                    Retry
-                  </Button>
                 </>
               }
             />
