@@ -219,6 +219,7 @@ export function FileEdit(props: {
           detail: location,
         }),
       )
+      window.dispatchEvent(new CustomEvent('workspace-show-panel', { detail: 'main' }))
     },
     [],
   )

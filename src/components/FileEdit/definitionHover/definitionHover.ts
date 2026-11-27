@@ -1,4 +1,4 @@
-import { StateEffect, StateField } from '@codemirror/state'
+import { StateEffect, StateField, type EditorState } from '@codemirror/state'
 import {
   Decoration,
   EditorView,
@@ -8,6 +8,27 @@ import {
 } from '@codemirror/view'
 
 type Word = { from: number; to: number }
+
+/**
+ * Resolves the hoverable token range at `position`: either a quoted import/file
+ * path specifier (`'...'` / `"..."`) or an identifier word.
+ */
+function tokenRangeAt(state: EditorState, position: number): Word | null {
+  const line = state.doc.lineAt(position)
+  const offset = position - line.from
+  const stringPattern = /(['"])([^'"\n]+)\1/g
+  let match = stringPattern.exec(line.text)
+  while (match) {
+    const innerStart = match.index + 1
+    const innerEnd = innerStart + match[2]!.length
+    if (offset >= innerStart && offset <= innerEnd) {
+      return { from: line.from + innerStart, to: line.from + innerEnd }
+    }
+    match = stringPattern.exec(line.text)
+  }
+  const word = state.wordAt(position)
+  return word ? { from: word.from, to: word.to } : null
+}
 const setHoveredDefinition = StateEffect.define<Word | null>()
 const definitionDecoration = Decoration.mark({ class: 'cm-definition-link' })
 const definitionField = StateField.define<DecorationSet>({
@@ -96,7 +117,7 @@ export function definitionHover(props: {
           this.clear()
           return
         }
-        const word = this.view.state.wordAt(position)
+        const word = tokenRangeAt(this.view.state, position)
         if (!word) {
           this.clear()
           return
