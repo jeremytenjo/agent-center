@@ -94,16 +94,20 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
     }
   }
   const open = async (path: string): Promise<void> => {
-    if (path === current?.root) {
-      props.onCurrentProject()
+    // In the desktop app every project has its own window; the main process
+    // focuses it when it is already open. Without it, this page belongs to
+    // the open project.
+    if (!window.agentCenterDesktop) {
+      if (path === current?.root) props.onCurrentProject()
       return
     }
     setBusy(true)
     setError(null)
     try {
-      await window.agentCenterDesktop?.openProject(path)
+      await window.agentCenterDesktop.openProject(path)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure))
+    } finally {
       setBusy(false)
     }
   }
@@ -134,7 +138,7 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
             <img
               src='/agent-center-logo.png'
               alt=''
-              className='size-3 shrink-0 object-contain'
+              className='size-[1em] shrink-0 object-contain'
             />
             <span className='font-medium'>Agent Center</span>
           </div>

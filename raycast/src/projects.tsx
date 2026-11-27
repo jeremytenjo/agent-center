@@ -3,6 +3,7 @@ import {
   ActionPanel,
   closeMainWindow,
   Icon,
+  showHUD,
   List,
   showToast,
   Toast,
@@ -41,6 +42,7 @@ export default function Command() {
                       throw new Error('The project folder is unavailable.')
                     openAgentCenter({ project: project.path })
                     await closeMainWindow()
+                    await showHUD(`Opening ${project.name}…`)
                   } catch (error) {
                     await showToast({
                       style: Toast.Style.Failure,

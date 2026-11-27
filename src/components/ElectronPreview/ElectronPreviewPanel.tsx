@@ -11,6 +11,8 @@ import {
 
 import { apiGet, apiPost, apiUrl } from '../../utils/api'
 import { cn } from '../../lib/utils'
+import { visibleOutputLines } from '../../lib/previewTerminalOutput/previewTerminalOutput'
+import { ProcessLogsCard } from '../ProcessLogsCard/ProcessLogsCard'
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert'
 import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
@@ -415,7 +417,13 @@ export function ElectronPreviewView(props: {
             <AlertTitle>The preview stopped</AlertTitle>
             <AlertDescription>{preview.message}</AlertDescription>
           </Alert>
-          <PreviewOutput log={preview.log} />
+          <ProcessLogsCard
+            label='App output'
+            steps={[]}
+            output={
+              visibleOutputLines({ rows: preview.log.split('\n'), limit: 40 }).lines
+            }
+          />
         </div>
       ) : (
         <div className='relative flex min-h-0 flex-1 flex-col'>
@@ -425,26 +433,17 @@ export function ElectronPreviewView(props: {
               <p className='text-sm text-muted-foreground'>
                 {preview.message ?? 'Starting…'}
               </p>
-              <PreviewOutput log={preview.log} className='max-h-48 w-full max-w-2xl' />
+              <ProcessLogsCard
+                label='App output'
+                steps={[]}
+                output={
+                  visibleOutputLines({ rows: preview.log.split('\n'), limit: 12 }).lines
+                }
+              />
             </div>
           ) : null}
         </div>
       )}
     </div>
-  )
-}
-
-function PreviewOutput(props: { log: string; className?: string }) {
-  if (!props.log.trim()) return null
-  return (
-    <pre
-      aria-label='App output'
-      className={cn(
-        'overflow-auto rounded-md border border-border bg-muted/40 p-3 text-left font-mono text-xs whitespace-pre-wrap text-muted-foreground',
-        props.className,
-      )}
-    >
-      {props.log.slice(-4000)}
-    </pre>
   )
 }

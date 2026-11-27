@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react'
 import {
   CheckIcon,
+  LoaderIcon,
   PencilIcon,
   Trash2Icon,
   Undo2Icon,
@@ -36,6 +37,8 @@ export function ConversationRow(props: {
   pinned?: boolean
   unread?: boolean
   settled?: boolean
+  /** A settle or un-settle request is in flight. */
+  settling?: boolean
   openLabel?: string
   onOpen: () => void
   onTogglePin?: () => void
@@ -107,7 +110,13 @@ export function ConversationRow(props: {
             </span>
           ) : null}
         </button>
-        <div className='flex shrink-0 flex-row items-center justify-center gap-0.5 px-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100'>
+        <div
+          className={cn(
+            'flex shrink-0 flex-row items-center justify-center gap-0.5 px-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100',
+            // Disabling the button drops its focus; keep the spinner in view.
+            props.settling && 'sm:opacity-100',
+          )}
+        >
           {props.settled ? null : (
             <>
               {props.onTogglePin ? (
@@ -131,10 +140,14 @@ export function ConversationRow(props: {
                 props.settled ? 'Un-settle conversation' : 'Settle conversation'
               }
               title={props.settled ? 'Un-settle conversation' : 'Settle conversation'}
-              className='rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground'
+              className='rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:pointer-events-none'
+              disabled={props.settling}
+              aria-busy={props.settling}
               onClick={props.onToggleSettled}
             >
-              {props.settled ? (
+              {props.settling ? (
+                <LoaderIcon className='size-3 motion-safe:animate-spin' />
+              ) : props.settled ? (
                 <Undo2Icon className='size-3' />
               ) : (
                 <CheckIcon className='size-3' />

@@ -50,6 +50,7 @@ import {
   type ProjectInitStep,
 } from '../src/lib/projectInitialization/projectInitialization'
 import { createProjectInitTracker, type ProjectInit } from './projectInit/projectInit'
+import { projectArgument } from './projectArgument/projectArgument'
 import { createNotificationHub } from './notifications/notifications'
 import type { HostNotification } from './notifications/notificationProtocol'
 import {
@@ -78,41 +79,100 @@ app.setName('Agent Center')
 app.setPath('userData', userData)
 
 const home = path.resolve(__dirname, '../..')
-let window: BrowserWindow
-let server: ChildProcess | undefined
-let project = ''
 /**
- * The Projects screen is a state, not a path: the Agent Center repository the
- * host comes from can also be open as an ordinary project.
+ * Every project opens in its own window with its own Agent Center server and
+ * preview views. The Projects screen is a window too.
  */
-let projectsScreen = false
-let serverUrl: string | undefined
+type AppWindow = {
+  window: BrowserWindow
+  server?: ChildProcess
+  project: string
+  /**
+   * The Projects screen is a state, not a path: the Agent Center repository the
+   * host comes from can also be open as an ordinary project.
+   */
+  projectsScreen: boolean
+  serverUrl?: string
+  views: Map<string, WebContentsView>
+  /**
+   * Pages opened with `window.open` (OAuth popups) wait here, keyed by the new
+   * tab's panel id, until the renderer adds the tab and adopts the view.
+   */
+  pendingPopups: Map<string, WebContentsView>
+  previewEmulations: Map<string, { width: number; height: number }>
+  projectTransition?: WebContentsView
+  projectTransitionTimer?: ReturnType<typeof setTimeout>
+  editableFocus: boolean
+  /** Set once the window starts closing; its page may no longer add previews. */
+  closing: boolean
+  queue: ReturnType<typeof createProjectSwitchQueue>
+}
+const appWindows = new Set<AppWindow>()
+/** The most recently focused window first, for the tray and notifications. */
+let focusOrder: AppWindow[] = []
 let tray: Tray
 let isQuitting = false
 let sessionFlushStarted = false
-let appEditableFocus = false
-const views = new Map<string, WebContentsView>()
-/**
- * Pages opened with `window.open` (OAuth popups) wait here, keyed by the new
- * tab's panel id, until the renderer adds the tab and adopts the view.
- */
-const pendingPopups = new Map<string, WebContentsView>()
 const POPUP_ADOPT_TIMEOUT_MS = 15_000
-let projectTransition: WebContentsView | undefined
-let projectTransitionTimer: ReturnType<typeof setTimeout> | undefined
+
+function liveWindows(): AppWindow[] {
+  return [...appWindows].filter((item) => !item.window.isDestroyed())
+}
+function windowFor(sender: Electron.WebContents): AppWindow | undefined {
+  return liveWindows().find((item) => item.window.webContents === sender)
+}
+/** The window that sent an IPC message, when it shows its own project page. */
+function appFrame(
+  event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent,
+): AppWindow | undefined {
+  const target = windowFor(event.sender)
+  if (
+    !target?.serverUrl ||
+    target.closing ||
+    !event.senderFrame?.url.startsWith(target.serverUrl + '/')
+  )
+    return undefined
+  return target
+}
+function projectWindow(directory: string): AppWindow | undefined {
+  return liveWindows().find((item) => !item.projectsScreen && item.project === directory)
+}
+function projectsWindow(): AppWindow | undefined {
+  return liveWindows().find((item) => item.projectsScreen)
+}
+function recentWindow(): AppWindow | undefined {
+  return focusOrder.find((item) => !item.window.isDestroyed()) ?? liveWindows()[0]
+}
+function recentProjectWindow(): AppWindow | undefined {
+  return (
+    focusOrder.find((item) => !item.window.isDestroyed() && !item.projectsScreen) ??
+    liveWindows().find((item) => !item.projectsScreen)
+  )
+}
+function focusWindow(target: AppWindow): void {
+  if (target.window.isMinimized()) target.window.restore()
+  target.window.show()
+  target.window.focus()
+}
+function sendToAll(channel: string, ...args: unknown[]): void {
+  for (const item of liveWindows()) item.window.webContents.send(channel, ...args)
+}
 /**
  * Code Inspector asks its dev server to launch the editor with a request shaped
  * like `/?file=<absolute path>&line=<n>&column=<n>`. Intercept that request from
  * preview views so inspected files open in Agent Center even when the preview's
  * dev server was started outside the app.
  */
-async function openInspectedFile(props: {
-  file: string
-  line?: number
-  column?: number
-}): Promise<void> {
-  if (!serverUrl) return
-  await fetch(`${serverUrl}/api/inspector/open`, {
+async function openInspectedFile(
+  target: AppWindow,
+  props: {
+    file: string
+    line?: number
+    column?: number
+  },
+): Promise<void> {
+  if (!target.serverUrl) return
+  await fetch(`${target.serverUrl}/api/inspector/open`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(props),
@@ -120,16 +180,18 @@ async function openInspectedFile(props: {
   }).catch(() => undefined)
 }
 
-function clearProjectTransition() {
-  if (projectTransitionTimer) clearTimeout(projectTransitionTimer)
-  projectTransitionTimer = undefined
-  if (!projectTransition) return
-  window.contentView.removeChildView(projectTransition)
-  projectTransition.webContents.close()
-  projectTransition = undefined
+function clearProjectTransition(target: AppWindow) {
+  if (target.projectTransitionTimer) clearTimeout(target.projectTransitionTimer)
+  target.projectTransitionTimer = undefined
+  const transition = target.projectTransition
+  if (!transition) return
+  target.projectTransition = undefined
+  if (!target.window.isDestroyed()) target.window.contentView.removeChildView(transition)
+  transition.webContents.close()
 }
-async function showProjectTransition(props: { projectName: string }) {
-  clearProjectTransition()
+async function showProjectTransition(target: AppWindow, props: { projectName: string }) {
+  clearProjectTransition(target)
+  const { window } = target
   const view = new WebContentsView({
     webPreferences: {
       sandbox: true,
@@ -148,17 +210,15 @@ async function showProjectTransition(props: { projectName: string }) {
     const bounds = window.getContentBounds()
     view.setBounds({ x: 0, y: 0, width: bounds.width, height: bounds.height })
     window.contentView.addChildView(view)
-    projectTransition = view
-    projectTransitionTimer = setTimeout(clearProjectTransition, 15000)
+    target.projectTransition = view
+    target.projectTransitionTimer = setTimeout(() => clearProjectTransition(target), 15000)
   } catch (error) {
     view.webContents.close()
     throw error
   }
 }
-const previewEmulations = new Map<string, { width: number; height: number }>()
-
-function applyPreviewEmulation(id: string, view: WebContentsView): void {
-  const emulation = previewEmulations.get(id)
+function applyPreviewEmulation(target: AppWindow, id: string, view: WebContentsView): void {
+  const emulation = target.previewEmulations.get(id)
   if (!emulation) {
     view.webContents.disableDeviceEmulation()
     return
@@ -180,10 +240,12 @@ function applyPreviewEmulation(id: string, view: WebContentsView): void {
 }
 
 function showPreviewPageMenu(
+  target: AppWindow,
   id: string,
   view: WebContentsView,
   selection?: string,
 ): void {
+  const { window } = target
   const content = view.webContents
   const notify = (action: string) => {
     if (window && !window.isDestroyed())
@@ -270,11 +332,11 @@ type BrowserHistoryEntry = {
   visitedAt: number
 }
 
-function browserHistoryPath(): string {
+function browserHistoryPath(project: string): string {
   return projectIsolation({ userData, project }).historyFile
 }
 
-function readBrowserFavorites(): BrowserHistoryEntry[] {
+function readBrowserFavorites(project: string): BrowserHistoryEntry[] {
   try {
     const value: unknown = JSON.parse(
       readFileSync(browserFavoritesPath({ userData, project }), 'utf8'),
@@ -357,9 +419,9 @@ function mergeBrowserHistory(
     .slice(0, 150)
 }
 
-function readBrowserHistory(): BrowserHistoryEntry[] {
+function readBrowserHistory(project: string): BrowserHistoryEntry[] {
   try {
-    const value: unknown = JSON.parse(readFileSync(browserHistoryPath(), 'utf8'))
+    const value: unknown = JSON.parse(readFileSync(browserHistoryPath(project), 'utf8'))
     if (!Array.isArray(value)) return []
     return mergeBrowserHistory(
       [],
@@ -372,17 +434,22 @@ function readBrowserHistory(): BrowserHistoryEntry[] {
   }
 }
 
-function writeBrowserHistory(entries: BrowserHistoryEntry[]): void {
+function writeBrowserHistory(project: string, entries: BrowserHistoryEntry[]): void {
   try {
-    mkdirSync(path.dirname(browserHistoryPath()), { recursive: true })
-    writeFileSync(browserHistoryPath(), JSON.stringify(entries.slice(0, 150)), 'utf8')
+    mkdirSync(path.dirname(browserHistoryPath(project)), { recursive: true })
+    writeFileSync(
+      browserHistoryPath(project),
+      JSON.stringify(entries.slice(0, 150)),
+      'utf8',
+    )
   } catch {
     /* History remains available for this session. */
   }
 }
 
-function sendPreviewState(id: string, view: WebContentsView): void {
-  if (views.get(id) !== view || !window || window.isDestroyed()) return
+function sendPreviewState(target: AppWindow, id: string, view: WebContentsView): void {
+  const { window } = target
+  if (target.views.get(id) !== view || window.isDestroyed()) return
   const content = view.webContents
   const history = content.navigationHistory
   const index = history.getActiveIndex()
@@ -401,19 +468,23 @@ const hasSingleInstanceLock = app.requestSingleInstanceLock()
 if (!hasSingleInstanceLock) app.quit()
 else
   app.on('second-instance', (_event, argv) => {
-    if (!window || window.isDestroyed()) return
-    if (window.isMinimized()) window.restore()
-    window.show()
-    window.focus()
     const directory = projectArgument({ argv })
-    if (directory && directory !== project)
-      void openRegisteredProject({ directory }).catch((error) =>
-        dialog.showMessageBox(window, {
-          type: 'error',
-          message: error instanceof Error ? error.message : String(error),
-        }),
-      )
+    if (directory) {
+      void openRegisteredProject({ directory }).catch(reportError)
+      return
+    }
+    const target = recentWindow()
+    if (target) focusWindow(target)
+    else void openProjectsWindow().catch(reportError)
   })
+
+function reportError(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error)
+  const parent = recentWindow()?.window
+  return parent
+    ? dialog.showMessageBox(parent, { type: 'error', message })
+    : dialog.showMessageBox({ type: 'error', message })
+}
 
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -425,18 +496,19 @@ function freePort(): Promise<number> {
     })
   })
 }
-function closeViews() {
-  views.forEach((view) => {
-    window.contentView.removeChildView(view)
+function closeViews(target: AppWindow) {
+  target.views.forEach((view) => {
+    if (!target.window.isDestroyed()) target.window.contentView.removeChildView(view)
     view.webContents.close()
   })
-  views.clear()
+  target.views.clear()
+  target.previewEmulations.clear()
 }
-async function stopServer() {
-  const child = server
-  const url = serverUrl
-  server = undefined
-  serverUrl = undefined
+async function stopServer(target: AppWindow) {
+  const child = target.server
+  const url = target.serverUrl
+  target.server = undefined
+  target.serverUrl = undefined
   if (url) {
     try {
       await fetch(url + '/api/desktop/shutdown', {
@@ -451,10 +523,8 @@ async function stopServer() {
     } catch {}
   }
 }
-const projectSwitch = createProjectSwitchQueue()
-
-/** A notification the user opened for a project that is still loading. */
-let pendingNotification: HostNotification | undefined
+/** Notifications the user opened for projects that are still loading. */
+const pendingNotifications = new Map<string, HostNotification>()
 const notificationHub = createNotificationHub({
   worker: () => {
     const child = utilityProcess.fork(
@@ -475,8 +545,8 @@ const notificationHub = createNotificationHub({
     readProjects(projectFiles())
       .projects.filter((item) => item.available)
       .map((item) => ({ name: item.name, path: item.path })),
-  currentProject: () => (project && !projectsScreen ? project : undefined),
-  shouldAnnounce: () => !window || window.isDestroyed() || !window.isFocused(),
+  currentProject: () => recentProjectWindow()?.project,
+  shouldAnnounce: () => !liveWindows().some((item) => item.window.isFocused()),
   announce: (item) => {
     if (!Notification.isSupported()) return
     const notification = new Notification({
@@ -487,9 +557,7 @@ const notificationHub = createNotificationHub({
     notification.on('click', () => void openHostNotification(item).catch(() => undefined))
     notification.show()
   },
-  onChange: () => {
-    if (window && !window.isDestroyed()) window.webContents.send('notifications:changed')
-  },
+  onChange: () => sendToAll('notifications:changed'),
   onUnreadCount: (count) => {
     // The menu bar shows the unread count beside the Agent Center icon.
     tray?.setTitle(trayCountTitle({ count }), { fontType: 'monospacedDigit' })
@@ -501,15 +569,12 @@ const notificationHub = createNotificationHub({
   },
 })
 
-/** Show a notification's agent, switching to its project first when needed. */
+/** Show a notification's agent in its project's window, opening it when needed. */
 async function openHostNotification(item: HostNotification): Promise<void> {
-  if (window && !window.isDestroyed()) {
-    if (window.isMinimized()) window.restore()
-    window.show()
-    window.focus()
-  }
-  if (item.projectPath === project && !projectsScreen) {
-    window.webContents.send('notifications:open', item)
+  const open = projectWindow(item.projectPath)
+  if (open?.serverUrl) {
+    focusWindow(open)
+    open.window.webContents.send('notifications:open', item)
     return
   }
   if (
@@ -518,12 +583,12 @@ async function openHostNotification(item: HostNotification): Promise<void> {
     )
   )
     throw new Error('Project is not registered.')
-  pendingNotification = item
-  await openProject(item.projectPath, false, true)
+  pendingNotifications.set(item.projectPath, item)
+  await openProjectWindow({ directory: item.projectPath })
 }
 
 /** Sends the steps of adding or creating a project to the Projects page. */
-function createProjectInit(props: {
+function createProjectInit(target: AppWindow, props: {
   flow: ProjectInitProgress['flow']
   projectName: string
   steps: Omit<ProjectInitStep, 'status'>[]
@@ -531,20 +596,51 @@ function createProjectInit(props: {
   return createProjectInitTracker({
     ...props,
     send: (progress) => {
-      if (!window.isDestroyed()) window.webContents.send('project:init-progress', progress)
+      if (!target.window.isDestroyed())
+        target.window.webContents.send('project:init-progress', progress)
     },
   })
 }
 
-function openProject(
-  directory: string,
-  isHome = false,
-  preserveTransition = false,
-  init?: ProjectInit,
-): Promise<void> {
-  return projectSwitch.enqueue(() =>
-    switchProject(directory, isHome, preserveTransition, init),
-  )
+/**
+ * Open a project in its own window: focus the window that already shows it,
+ * or create one. `init` reports the steps to the window that asked (the
+ * Projects page) while the new window shows the loading skeleton.
+ */
+async function openProjectWindow(props: {
+  directory: string
+  init?: ProjectInit
+}): Promise<void> {
+  const open = projectWindow(props.directory)
+  if (open) {
+    focusWindow(open)
+    props.init?.start('open')
+    return
+  }
+  props.init?.start('git')
+  if (!existsSync(path.join(props.directory, '.git')))
+    throw new Error('Choose a Git project directory.')
+  const target = createAppWindow({ directory: props.directory, projectsScreen: false })
+  try {
+    await target.queue.enqueue(() =>
+      loadProject(target, props.directory, false, true, props.init),
+    )
+  } catch (error) {
+    // A window that never loaded its project has nothing to show.
+    if (!target.window.isDestroyed()) target.window.destroy()
+    throw error
+  }
+}
+
+/** Focus the Projects window, or open one. */
+async function openProjectsWindow(): Promise<void> {
+  const open = projectsWindow()
+  if (open) {
+    focusWindow(open)
+    return
+  }
+  const target = createAppWindow({ directory: home, projectsScreen: true })
+  await target.queue.enqueue(() => loadProject(target, home, true))
 }
 
 /**
@@ -574,7 +670,9 @@ async function prepareInspector(props: { url: string; init: ProjectInit }) {
   }
 }
 
-async function switchProject(
+/** Start the window's Agent Center server for `directory` and load its page. */
+async function loadProject(
+  target: AppWindow,
   directory: string,
   isHome = false,
   preserveTransition = false,
@@ -586,15 +684,15 @@ async function switchProject(
   init?.start('server')
   const settingsRoot = prepareProjectSettings({ userData, directory }).root
   if (preserveTransition)
-    await showProjectTransition({
+    await showProjectTransition(target, {
       projectName: path.basename(directory),
     }).catch(() => undefined)
-  closeViews()
-  await stopServer()
-  project = directory
-  projectsScreen = isHome
+  closeViews(target)
+  await stopServer(target)
+  target.project = directory
+  target.projectsScreen = isHome
   const port = await freePort()
-  server = spawn(
+  const server = spawn(
     process.execPath,
     [
       path.join(home, 'node_modules/vite/bin/vite.js'),
@@ -621,29 +719,31 @@ async function switchProject(
       stdio: 'inherit',
     },
   )
+  target.server = server
   const url = `http://127.0.0.1:${port}`
-  serverUrl = url
+  target.serverUrl = url
   for (let count = 0; count < 100; count++) {
-    if (server.exitCode !== null) {
-      if (preserveTransition) clearProjectTransition()
+    if (server.exitCode !== null || target.window.isDestroyed()) {
+      if (preserveTransition) clearProjectTransition(target)
       throw new Error('Agent Center server stopped during startup.')
     }
     try {
       if ((await fetch(`${url}/api/health`)).ok) {
         if (init) await prepareInspector({ url, init })
         init?.start('open')
-        await window.loadURL(url + (isHome ? '/#/projects' : '/#/'))
+        await target.window.loadURL(url + (isHome ? '/#/projects' : '/#/'))
+        target.window.setTitle(isHome ? 'Agent Center' : path.basename(directory))
         if (!isHome) registerProject({ ...projectFiles(), directory })
         return
       }
     } catch {}
     await new Promise((resolve) => setTimeout(resolve, 150))
   }
-  if (preserveTransition) clearProjectTransition()
+  if (preserveTransition) clearProjectTransition(target)
   throw new Error('Agent Center server did not start.')
 }
 /** What the title bar needs to offer host updates on the Agent Center project. */
-async function readHostView() {
+async function readHostView(target: AppWindow) {
   const { repo } = await findAgentCenterRepository({ hostHome: home })
   if (!repo)
     return {
@@ -657,9 +757,9 @@ async function readHostView() {
     repo,
     runningFromSnapshot: status.current?.path === home,
     isHostProject:
-      Boolean(project) &&
-      !projectsScreen &&
-      (await isHostRepository({ root: project, hostHome: home })),
+      Boolean(target.project) &&
+      !target.projectsScreen &&
+      (await isHostRepository({ root: target.project, hostHome: home })),
     current: status.current,
     previous: status.previous,
     latestCommit: status.latestCommit,
@@ -685,7 +785,9 @@ const pidAlive = (pid: number): boolean => {
 async function runningAgentReason(): Promise<string | null> {
   const roots = new Set([
     ...readProjects(projectFiles()).projects.map((item) => item.path),
-    ...(project ? [project] : []),
+    ...liveWindows()
+      .filter((item) => !item.projectsScreen)
+      .map((item) => item.project),
   ])
   for (const root of roots) {
     const directory = path.join(root, '.agent-center', 'agent-runtime')
@@ -723,15 +825,17 @@ function scheduleHostRestart(): void {
   setTimeout(() => {
     isQuitting = true
     sessionFlushStarted = true
-    closeViews()
-    clearProjectTransition()
+    for (const item of liveWindows()) {
+      closeViews(item)
+      clearProjectTransition(item)
+    }
     void Promise.all(
       [session.defaultSession, ...previewSessions].map((current) =>
         flushWebSession({ session: current }),
       ),
     )
       .catch(() => undefined)
-      .then(() => stopServer())
+      .then(() => Promise.all([...appWindows].map((item) => stopServer(item))))
       .finally(() => app.exit(hostRestartExitCode))
   }, 300)
 }
@@ -765,10 +869,6 @@ function projectFiles() {
     legacyFile: path.join(app.getPath('userData'), 'project.json'),
   }
 }
-function projectArgument(props: { argv: string[] }): string | undefined {
-  const index = props.argv.indexOf('--project')
-  return index < 0 ? undefined : props.argv[index + 1]
-}
 async function openRegisteredProject(props: { directory: string }) {
   if (
     !readProjects(projectFiles()).projects.some(
@@ -776,19 +876,19 @@ async function openRegisteredProject(props: { directory: string }) {
     )
   )
     throw new Error('Project is not registered or is unavailable.')
-  await openProject(props.directory)
+  await openProjectWindow({ directory: props.directory })
 }
-async function chooseProject() {
-  const result = await dialog.showOpenDialog(window, {
+async function chooseProject(target: AppWindow) {
+  const result = await dialog.showOpenDialog(target.window, {
     title: 'Open project',
     properties: ['openDirectory'],
   })
   const directory = result.filePaths[0]
   if (result.canceled || !directory) return
-  // On the Projects page the progress list stays in view while the project
-  // initializes; elsewhere the skeleton transition covers the old project.
-  const init = projectsScreen
-    ? createProjectInit({
+  // The Projects page shows the steps while the project opens in its own
+  // window; the new window shows the loading skeleton.
+  const init = target.projectsScreen
+    ? createProjectInit(target, {
         flow: 'add',
         projectName: path.basename(directory),
         steps: [
@@ -801,7 +901,7 @@ async function chooseProject() {
       })
     : undefined
   try {
-    await openProject(directory, false, !init, init)
+    await openProjectWindow({ directory, init })
     init?.finish()
   } catch (error) {
     init?.fail(error)
@@ -809,6 +909,10 @@ async function chooseProject() {
   }
 }
 async function showTrayMenu() {
+  // Servers belong to the project window used last.
+  const current = recentProjectWindow()
+  const serverUrl = current?.serverUrl
+  const server = current?.server
   let previews = []
   if (serverUrl) {
     try {
@@ -818,27 +922,22 @@ async function showTrayMenu() {
       if (response.ok) previews = (await response.json()).previews
     } catch {}
   }
-  const report = (error: unknown) =>
-    dialog.showMessageBox(window, {
-      type: 'error',
-      message: error instanceof Error ? error.message : String(error),
-    })
+  const report = reportError
   const items = buildTrayMenu({
     projects: readProjects(projectFiles()).projects,
     previews,
-    currentProject: project && !projectsScreen ? path.basename(project) : undefined,
+    currentProject: current ? path.basename(current.project) : undefined,
     serverRunning: Boolean(
       server && server.exitCode === null && server.signalCode === null,
     ),
     serverPort: serverUrl ? new URL(serverUrl).port : undefined,
     showWindow: () => {
-      window.show()
-      window.focus()
+      const target = recentWindow()
+      if (target) focusWindow(target)
+      else void openProjectsWindow().catch(report)
     },
     openProject: (directory) => {
-      window.show()
-      window.focus()
-      if (directory !== project) void openProject(directory, false, true).catch(report)
+      void openProjectWindow({ directory }).catch(report)
     },
     controlPreview: (key, action) => {
       if (!serverUrl) return
@@ -866,11 +965,16 @@ function installApplicationMenu(): void {
       label: 'File',
       submenu: [
         {
+          label: 'Show Projects',
+          click: () => void openProjectsWindow().catch(reportError),
+        },
+        {
           label: 'Close Tab',
           accelerator: 'CmdOrCtrl+W',
           click: () => {
-            if (window && !window.isDestroyed())
-              window.webContents.send('app:close-active-tab')
+            const focused = BrowserWindow.getFocusedWindow()
+            const target = liveWindows().find((item) => item.window === focused)
+            target?.window.webContents.send('app:close-active-tab')
           },
         },
         { type: 'separator' },
@@ -898,7 +1002,7 @@ function installApplicationMenu(): void {
 
 const previewSessions = new Set<Electron.Session>()
 
-function projectPreviewSession(): Electron.Session {
+function projectPreviewSession(project: string): Electron.Session {
   const webSession = session.fromPartition(
     projectIsolation({ userData, project }).previewPartition,
   )
@@ -919,10 +1023,12 @@ function projectPreviewSession(): Electron.Session {
         callback({ cancel: false })
         return
       }
-      const previewView = [...views.values()].some(
-        (view) => view.webContents.id === details.webContentsId,
+      const owner = liveWindows().find((item) =>
+        [...item.views.values()].some(
+          (view) => view.webContents.id === details.webContentsId,
+        ),
       )
-      if (!previewView) {
+      if (!owner) {
         callback({ cancel: false })
         return
       }
@@ -932,10 +1038,137 @@ function projectPreviewSession(): Electron.Session {
         return
       }
       callback({ cancel: true })
-      void openInspectedFile(request)
+      void openInspectedFile(owner, request)
     },
   )
   return webSession
+}
+
+/**
+ * A window for one project, or for the Projects screen. Its project server,
+ * preview views, and loading skeleton belong to it and stop when it closes.
+ */
+function createAppWindow(props: { directory: string; projectsScreen: boolean }): AppWindow {
+  const window = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    show: true,
+    title: props.projectsScreen ? 'Agent Center' : path.basename(props.directory),
+    alwaysOnTop: readWindowPreferences({ directory: app.getPath('userData') }).alwaysOnTop,
+    ...(process.platform === 'darwin'
+      ? {
+          titleBarStyle: 'hiddenInset' as const,
+          trafficLightPosition: { x: 14, y: 9 },
+        }
+      : {}),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      backgroundThrottling: false,
+    },
+  })
+  const target: AppWindow = {
+    window,
+    project: props.directory,
+    projectsScreen: props.projectsScreen,
+    views: new Map(),
+    pendingPopups: new Map(),
+    previewEmulations: new Map(),
+    editableFocus: false,
+    closing: false,
+    queue: createProjectSwitchQueue(),
+  }
+  appWindows.add(target)
+  focusOrder = [target, ...focusOrder.filter((item) => item !== target)]
+  window.on('focus', () => {
+    focusOrder = [target, ...focusOrder.filter((item) => item !== target)]
+  })
+  window.on('resize', () => {
+    if (!target.projectTransition) return
+    const bounds = window.getContentBounds()
+    target.projectTransition.setBounds({
+      x: 0,
+      y: 0,
+      width: bounds.width,
+      height: bounds.height,
+    })
+  })
+  window.webContents.on('context-menu', (_event, params) => {
+    const template: Electron.MenuItemConstructorOptions[] = []
+    if (params.isEditable) {
+      template.push(
+        { role: 'undo', enabled: params.editFlags.canUndo },
+        { role: 'redo', enabled: params.editFlags.canRedo },
+        { type: 'separator' },
+        { role: 'cut', enabled: params.editFlags.canCut },
+        { role: 'copy', enabled: params.editFlags.canCopy },
+        { role: 'paste', enabled: params.editFlags.canPaste },
+        { role: 'selectAll', enabled: params.editFlags.canSelectAll },
+      )
+    } else if (params.selectionText.trim()) {
+      template.push(
+        { role: 'copy', enabled: params.editFlags.canCopy },
+        { role: 'selectAll', enabled: params.editFlags.canSelectAll },
+      )
+    }
+    if (template.length) Menu.buildFromTemplate(template).popup({ window })
+  })
+  window.webContents.on('before-input-event', (event, input) => {
+    const action = readAppHistoryShortcut({
+      key: input.key,
+      meta: input.meta,
+      shift: input.shift,
+      alt: input.alt,
+      editableFocus: target.editableFocus,
+    }).action
+    if (!action) return
+    event.preventDefault()
+    const history = window.webContents.navigationHistory
+    const index = history.getActiveIndex()
+    const entry = history.getEntryAtIndex(action === 'back' ? index - 1 : index + 1)
+    if (!entry?.url || !target.serverUrl) return
+    if (!isAppHistoryUrl({ url: entry.url, appUrl: target.serverUrl })) return
+    if (action === 'back') history.goBack()
+    else history.goForward()
+  })
+  // A reload or crash replaces the renderer without running its cleanup, so
+  // the native views it owned would otherwise stay above the new page.
+  window.webContents.on('did-start-navigation', (details) => {
+    if (details.isMainFrame && !details.isSameDocument) closeViews(target)
+  })
+  window.webContents.on('render-process-gone', () => {
+    closeViews(target)
+    clearProjectTransition(target)
+  })
+  window.on('close', (event) => {
+    if (target.closing) return
+    // Stop the window's project server before the window goes away. Closing
+    // the previews tells the page they closed; `closing` keeps it from adding
+    // them back while the server stops.
+    event.preventDefault()
+    target.closing = true
+    closeViews(target)
+    clearProjectTransition(target)
+    void stopServer(target).finally(() => {
+      if (!window.isDestroyed()) window.destroy()
+    })
+  })
+  window.on('closed', () => {
+    // Views outlive their window unless closed; close any left behind.
+    closeViews(target)
+    for (const popup of target.pendingPopups.values())
+      if (!popup.webContents.isDestroyed()) popup.webContents.close()
+    target.pendingPopups.clear()
+    appWindows.delete(target)
+    focusOrder = focusOrder.filter((item) => item !== target)
+    void stopServer(target)
+    // Closing a window defers its close to stop its server, which cancels a
+    // quit in progress; finish the quit once the last window is gone.
+    if (isQuitting && liveWindows().length === 0) app.quit()
+  })
+  return target
 }
 
 if (hasSingleInstanceLock)
@@ -945,59 +1178,12 @@ if (hasSingleInstanceLock)
     if (process.env.AGENT_CENTER_ACCESSIBILITY === '1')
       app.setAccessibilitySupportEnabled(true)
     if (process.platform === 'darwin')
-      app.dock?.setIcon(path.join(home, 'public', 'agent-center-logo.png'))
-    window = new BrowserWindow({
-      width: 1440,
-      height: 900,
-      alwaysOnTop: readWindowPreferences({ directory: app.getPath('userData') })
-        .alwaysOnTop,
-      ...(process.platform === 'darwin'
-        ? {
-            titleBarStyle: 'hiddenInset' as const,
-            trafficLightPosition: { x: 14, y: 9 },
-          }
-        : {}),
-      webPreferences: {
-        preload: path.join(__dirname, 'preload.cjs'),
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: true,
-        backgroundThrottling: false,
-      },
-    })
+      app.dock?.setIcon(path.join(home, 'public', 'agent-center-app-icon.png'))
     installApplicationMenu()
-    window.on('resize', () => {
-      if (!projectTransition) return
-      const bounds = window.getContentBounds()
-      projectTransition.setBounds({
-        x: 0,
-        y: 0,
-        width: bounds.width,
-        height: bounds.height,
-      })
-    })
-    window.webContents.on('context-menu', (_event, params) => {
-      const template: Electron.MenuItemConstructorOptions[] = []
-      if (params.isEditable) {
-        template.push(
-          { role: 'undo', enabled: params.editFlags.canUndo },
-          { role: 'redo', enabled: params.editFlags.canRedo },
-          { type: 'separator' },
-          { role: 'cut', enabled: params.editFlags.canCut },
-          { role: 'copy', enabled: params.editFlags.canCopy },
-          { role: 'paste', enabled: params.editFlags.canPaste },
-          { role: 'selectAll', enabled: params.editFlags.canSelectAll },
-        )
-      } else if (params.selectionText.trim()) {
-        template.push(
-          { role: 'copy', enabled: params.editFlags.canCopy },
-          { role: 'selectAll', enabled: params.editFlags.canSelectAll },
-        )
-      }
-      if (template.length) Menu.buildFromTemplate(template).popup({ window })
-    })
     ipcMain.handle('window:toggle-always-on-top', (event) => {
-      if (event.sender !== window.webContents) throw new Error('Invalid window')
+      const target = windowFor(event.sender)
+      if (!target) throw new Error('Invalid window')
+      const { window, views, pendingPopups, previewEmulations, project } = target
       const pinned = !window.isAlwaysOnTop()
       window.setAlwaysOnTop(pinned)
       const actual = window.isAlwaysOnTop()
@@ -1013,7 +1199,9 @@ if (hasSingleInstanceLock)
       return actual
     })
     ipcMain.handle('window:is-always-on-top', (event) => {
-      if (event.sender !== window.webContents) throw new Error('Invalid window')
+      const target = windowFor(event.sender)
+      if (!target) throw new Error('Invalid window')
+      const { window, views, pendingPopups, previewEmulations, project } = target
       return window.isAlwaysOnTop()
     })
     /**
@@ -1022,7 +1210,9 @@ if (hasSingleInstanceLock)
      * the editor can take the caret the inspector just revealed.
      */
     ipcMain.on('window:focus', (event) => {
-      if (event.sender !== window.webContents) return
+      const target = windowFor(event.sender)
+      if (!target) return
+      const { window, views, pendingPopups, previewEmulations, project } = target
       if (window.isMinimized()) window.restore()
       window.show()
       window.focus()
@@ -1031,7 +1221,9 @@ if (hasSingleInstanceLock)
     ipcMain.on(
       'window:title-menu',
       (event, props?: { pinned?: boolean; agentsOpen?: boolean }) => {
-        if (event.sender !== window.webContents) return
+        const target = windowFor(event.sender)
+        if (!target) return
+        const { window, views, pendingPopups, previewEmulations, project } = target
         const menu = Menu.buildFromTemplate([
           // Only shown where the page has an agents sidebar to toggle.
           ...(typeof props?.agentsOpen === 'boolean'
@@ -1063,25 +1255,8 @@ if (hasSingleInstanceLock)
       },
     )
     ipcMain.on('app:editable-focus', (event, editable) => {
-      if (event.sender === window.webContents) appEditableFocus = editable === true
-    })
-    window.webContents.on('before-input-event', (event, input) => {
-      const action = readAppHistoryShortcut({
-        key: input.key,
-        meta: input.meta,
-        shift: input.shift,
-        alt: input.alt,
-        editableFocus: appEditableFocus,
-      }).action
-      if (!action) return
-      event.preventDefault()
-      const history = window.webContents.navigationHistory
-      const index = history.getActiveIndex()
-      const entry = history.getEntryAtIndex(action === 'back' ? index - 1 : index + 1)
-      if (!entry?.url || !serverUrl) return
-      if (!isAppHistoryUrl({ url: entry.url, appUrl: serverUrl })) return
-      if (action === 'back') history.goBack()
-      else history.goForward()
+      const target = windowFor(event.sender)
+      if (target) target.editableFocus = editable === true
     })
     const trayIcon = nativeImage
       .createFromPath(path.join(home, 'public', 'agent-center-logo.png'))
@@ -1095,6 +1270,7 @@ if (hasSingleInstanceLock)
       void showTrayMenu()
     })
     const layoutPath = (
+      project: string,
       scope: 'preview' | 'workspace' | 'sections' | 'terminal',
       workspaceId?: string,
     ) =>
@@ -1130,35 +1306,41 @@ if (hasSingleInstanceLock)
         ? (value as { workspaceId: string }).workspaceId.slice(0, 128)
         : undefined
     ipcMain.handle('layout:load', (event, scope) => {
+      const target = windowFor(event.sender)
       if (
-        event.sender !== window.webContents ||
-        !project ||
-        !serverUrl ||
-        !event.senderFrame?.url.startsWith(serverUrl + '/')
+        !target ||
+        !target.project ||
+        !target.serverUrl ||
+        !event.senderFrame?.url.startsWith(target.serverUrl + '/')
       )
         throw new Error('Project is switching.')
+      const { window, views, pendingPopups, previewEmulations, project } = target
       try {
         return JSON.parse(
-          readFileSync(layoutPath(layoutScope(scope), layoutWorkspace(scope)), 'utf8'),
+          readFileSync(layoutPath(project, layoutScope(scope), layoutWorkspace(scope)), 'utf8'),
         )
       } catch {
         return null
       }
     })
     ipcMain.handle('layout:save', (event, layout, scope) => {
+      const target = windowFor(event.sender)
       if (
-        event.sender !== window.webContents ||
-        !project ||
-        !serverUrl ||
-        !event.senderFrame?.url.startsWith(serverUrl + '/')
+        !target ||
+        !target.project ||
+        !target.serverUrl ||
+        !event.senderFrame?.url.startsWith(target.serverUrl + '/')
       )
         throw new Error('Project is switching.')
+      const { window, views, pendingPopups, previewEmulations, project } = target
       const data = JSON.stringify(layout)
       if (data.length > 1000000) throw new Error('Layout is too large')
-      writeFileSync(layoutPath(layoutScope(scope), layoutWorkspace(scope)), data)
+      writeFileSync(layoutPath(project, layoutScope(scope), layoutWorkspace(scope)), data)
     })
     ipcMain.handle('notifications:list', (event, props: unknown) => {
-      if (event.sender !== window.webContents) throw new Error('Invalid sender')
+      const target = windowFor(event.sender)
+      if (!target) throw new Error('Invalid sender')
+      const { window, views, pendingPopups, previewEmulations, project } = target
       const options = (props ?? {}) as {
         includeArchived?: unknown
         refresh?: unknown
@@ -1171,8 +1353,9 @@ if (hasSingleInstanceLock)
     ipcMain.handle('notifications:archive', (event, props: unknown) => {
       const options = (props ?? {}) as { archived?: unknown; items?: unknown }
       const items = Array.isArray(options.items) ? options.items : undefined
+      const target = windowFor(event.sender)
       if (
-        event.sender !== window.webContents ||
+        !target ||
         typeof options.archived !== 'boolean' ||
         (options.items !== undefined && !items) ||
         items?.some(
@@ -1181,6 +1364,7 @@ if (hasSingleInstanceLock)
         )
       )
         throw new Error('Invalid notification archive request.')
+      const { window, views, pendingPopups, previewEmulations, project } = target
       return notificationHub.archive({
         archived: options.archived,
         ...(items
@@ -1195,41 +1379,52 @@ if (hasSingleInstanceLock)
     })
     ipcMain.handle('notifications:open', (event, item: unknown) => {
       const candidate = item as Partial<HostNotification> | null
+      const target = windowFor(event.sender)
       if (
-        event.sender !== window.webContents ||
+        !target ||
         !candidate ||
         typeof candidate.projectPath !== 'string' ||
         typeof candidate.id !== 'string' ||
         typeof candidate.featureId !== 'string'
       )
         throw new Error('Invalid notification.')
+      const { window, views, pendingPopups, previewEmulations, project } = target
       return openHostNotification(candidate as HostNotification)
     })
     ipcMain.handle('notifications:take-pending', (event) => {
-      if (event.sender !== window.webContents) throw new Error('Invalid sender')
-      const item = pendingNotification
-      if (!item || item.projectPath !== project || projectsScreen) return null
-      pendingNotification = undefined
+      const target = windowFor(event.sender)
+      if (!target) throw new Error('Invalid sender')
+      const { window, views, pendingPopups, previewEmulations, project } = target
+      if (target.projectsScreen) return null
+      const item = pendingNotifications.get(project)
+      if (!item) return null
+      pendingNotifications.delete(project)
       return item
     })
     void notificationHub.poll().catch(() => undefined)
     setInterval(() => void notificationHub.poll().catch(() => undefined), 30_000)
     ipcMain.handle('project:list', (event) => {
-      if (event.sender !== window.webContents) throw new Error('Invalid sender')
+      const target = windowFor(event.sender)
+      if (!target) throw new Error('Invalid sender')
+      const { window, views, pendingPopups, previewEmulations, project } = target
       return readProjects(projectFiles())
     })
     ipcMain.handle('project:set-pinned', (event, directory: unknown, pinned: unknown) => {
+      const target = windowFor(event.sender)
       if (
-        event.sender !== window.webContents ||
+        !target ||
         typeof directory !== 'string' ||
         typeof pinned !== 'boolean'
       )
         throw new Error('Invalid project pin request.')
+      const { window, views, pendingPopups, previewEmulations, project } = target
       return setProjectPinned({ ...projectFiles(), directory, pinned })
     })
     ipcMain.handle('project:set-logo-pattern', (event, pattern: unknown) => {
-      if (event.sender !== window.webContents || !project || typeof pattern !== 'string')
+      const target = windowFor(event.sender)
+      if (!target || !target.project || typeof pattern !== 'string')
         throw new Error('Invalid project logo pattern.')
+      const { window, views, pendingPopups, previewEmulations, project } = target
       return setProjectLogoPattern({
         ...projectFiles(),
         directory: project,
@@ -1237,8 +1432,10 @@ if (hasSingleInstanceLock)
       })
     })
     ipcMain.handle('project:set-logo-path', async (event, logoPath: unknown) => {
-      if (event.sender !== window.webContents || !project || typeof logoPath !== 'string')
+      const target = windowFor(event.sender)
+      if (!target || !target.project || typeof logoPath !== 'string')
         throw new Error('Invalid project logo path.')
+      const { window, views, pendingPopups, previewEmulations, project } = target
       return setProjectLogoPath({
         ...projectFiles(),
         directory: project,
@@ -1246,24 +1443,34 @@ if (hasSingleInstanceLock)
       })
     })
     ipcMain.handle('project:reveal', async (event) => {
-      if (event.sender !== window.webContents || !project || projectsScreen)
+      const target = windowFor(event.sender)
+      if (!target || !target.project || target.projectsScreen)
         throw new Error('Open a project before showing its folder.')
+      const { window, views, pendingPopups, previewEmulations, project } = target
       const error = await shell.openPath(project)
       if (error) throw new Error(error)
     })
     ipcMain.handle('project:remove', async (event) => {
-      if (event.sender !== window.webContents || !project || projectsScreen)
+      const target = windowFor(event.sender)
+      if (!target || !target.project || target.projectsScreen)
         throw new Error('Open a project before removing it.')
+      const { window, views, pendingPopups, previewEmulations, project } = target
       const result = removeProject({ ...projectFiles(), directory: project })
-      await openProject(home, true)
+      // The removed project's window closes; the Projects window takes over.
+      await openProjectsWindow()
+      window.close()
       return result
     })
     ipcMain.handle('host:status', async (event) => {
-      if (event.sender !== window.webContents) throw new Error('Invalid sender')
-      return readHostView()
+      const target = windowFor(event.sender)
+      if (!target) throw new Error('Invalid sender')
+      const { window, views, pendingPopups, previewEmulations, project } = target
+      return readHostView(target)
     })
     ipcMain.handle('host:update', async (event) => {
-      if (event.sender !== window.webContents) throw new Error('Invalid sender')
+      const target = windowFor(event.sender)
+      if (!target) throw new Error('Invalid sender')
+      const { window, views, pendingPopups, previewEmulations, project } = target
       const { repo } = await findAgentCenterRepository({ hostHome: home })
       if (!repo) throw new Error('Agent Center is not running from a git checkout.')
       const state = await updateHostSnapshot({
@@ -1275,7 +1482,9 @@ if (hasSingleInstanceLock)
       return state
     })
     ipcMain.handle('host:rollback', async (event) => {
-      if (event.sender !== window.webContents) throw new Error('Invalid sender')
+      const target = windowFor(event.sender)
+      if (!target) throw new Error('Invalid sender')
+      const { window, views, pendingPopups, previewEmulations, project } = target
       const state = await rollbackHostSnapshot({
         userData,
         busy: runningAgentReason,
@@ -1284,22 +1493,32 @@ if (hasSingleInstanceLock)
       return state
     })
     ipcMain.handle('project:home', async (event) => {
-      if (event.sender !== window.webContents) throw new Error('Invalid sender')
-      await openProject(home, true)
+      const target = windowFor(event.sender)
+      if (!target) throw new Error('Invalid sender')
+      await openProjectsWindow()
     })
     ipcMain.handle('project:open', async (event, directory) => {
+      const target = windowFor(event.sender)
       if (
-        event.sender !== window.webContents ||
+        !target ||
         !readProjects(projectFiles()).projects.some((item) => item.path === directory)
       )
         throw new Error('Project is not registered.')
-      await openProject(directory, false, true)
+      // A project window asking for its own project just goes to its home.
+      if (!target.projectsScreen && target.project === directory && target.serverUrl) {
+        await target.window.loadURL(target.serverUrl + '/#/')
+        return
+      }
+      await openProjectWindow({ directory })
     })
     ipcMain.on('project:home-ready', (event) => {
-      if (event.sender === window.webContents) clearProjectTransition()
+      const target = windowFor(event.sender)
+      if (target) clearProjectTransition(target)
     })
     ipcMain.handle('project:create', async (event) => {
-      if (event.sender !== window.webContents) throw new Error('Invalid sender')
+      const target = windowFor(event.sender)
+      if (!target) throw new Error('Invalid sender')
+      const { window, views, pendingPopups, previewEmulations, project } = target
       const result = await dialog.showSaveDialog(window, {
         title: 'Create project',
         buttonLabel: 'Create project',
@@ -1308,7 +1527,7 @@ if (hasSingleInstanceLock)
       })
       if (result.canceled || !result.filePath) return null
       const inspector = waitingInspectorSteps().steps
-      const init = createProjectInit({
+      const init = createProjectInit(target, {
         flow: 'create',
         projectName: path.basename(result.filePath),
         steps: [
@@ -1336,77 +1555,79 @@ if (hasSingleInstanceLock)
       }
     })
     ipcMain.handle('project:choose', async (event) => {
-      if (event.sender !== window.webContents) throw new Error('Invalid sender')
-      await chooseProject()
+      const target = windowFor(event.sender)
+      if (!target) throw new Error('Invalid sender')
+      const { window, views, pendingPopups, previewEmulations, project } = target
+      await chooseProject(target)
     })
     ipcMain.handle('browser-history:load', (event) => {
+      const target = appFrame(event)
       if (
-        event.sender !== window.webContents ||
-        !serverUrl ||
-        !event.senderFrame?.url.startsWith(serverUrl + '/')
+        !target
       )
         throw new Error('Project is switching.')
-      return { entries: readBrowserHistory() }
+      const { window, views, pendingPopups, previewEmulations, project } = target
+      return { entries: readBrowserHistory(project) }
     })
     ipcMain.on('preview:page-menu', (event, props) => {
+      const target = appFrame(event)
       if (
-        event.sender !== window.webContents ||
-        !serverUrl ||
-        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        !target ||
         typeof props?.id !== 'string'
       )
         return
+      const { window, views, pendingPopups, previewEmulations, project } = target
       const view = views.get(props.id)
       if (!view) return
-      showPreviewPageMenu(props.id, view)
+      showPreviewPageMenu(target, props.id, view)
     })
     ipcMain.handle('preview:capture', async (event, id) => {
+      const target = appFrame(event)
       if (
-        event.sender !== window.webContents ||
-        !serverUrl ||
-        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        !target ||
         typeof id !== 'string'
       )
         throw new Error('Invalid sender')
+      const { window, views, pendingPopups, previewEmulations, project } = target
       const view = views.get(id)
       if (!view) return ''
       const image = await view.webContents.capturePage()
       return image.isEmpty() ? '' : image.toDataURL()
     })
     ipcMain.handle('browser-history:record', (event, props) => {
+      const target = appFrame(event)
       if (
-        event.sender !== window.webContents ||
-        !serverUrl ||
-        !event.senderFrame?.url.startsWith(serverUrl + '/')
+        !target
       )
         throw new Error('Project is switching.')
+      const { window, views, pendingPopups, previewEmulations, project } = target
       const entry = normalizeBrowserHistoryEntry(
         (props as { entry?: unknown } | undefined)?.entry,
       )
       if (!entry) throw new Error('Invalid history entry')
-      writeBrowserHistory(mergeBrowserHistory(readBrowserHistory(), [entry]))
+      writeBrowserHistory(project, mergeBrowserHistory(readBrowserHistory(project), [entry]))
       return null
     })
     ipcMain.handle('browser-favorites:load', (event) => {
+      const target = appFrame(event)
       if (
-        event.sender !== window.webContents ||
-        !serverUrl ||
-        !event.senderFrame?.url.startsWith(serverUrl + '/')
+        !target
       )
         throw new Error('Project is switching.')
-      return { entries: readBrowserFavorites() }
+      const { window, views, pendingPopups, previewEmulations, project } = target
+      return { entries: readBrowserFavorites(project) }
     })
     ipcMain.handle('browser-favorites:set', (event, props) => {
+      const target = appFrame(event)
       if (
-        event.sender !== window.webContents ||
-        !serverUrl ||
-        !event.senderFrame?.url.startsWith(serverUrl + '/')
+        !target
       )
         throw new Error('Project is switching.')
+      const { window, views, pendingPopups, previewEmulations, project } = target
       const entry = normalizeBrowserHistoryEntry(props?.entry)
       if (!entry || typeof props?.favorite !== 'boolean')
         throw new Error('Invalid favorite')
-      const entries = readBrowserFavorites()
+      const entries = readBrowserFavorites(project)
       const index = entries.findIndex((item) => item.url === entry.url)
       if (props.favorite && index >= 0) entries[index] = entry
       else if (props.favorite) entries.push(entry)
@@ -1418,13 +1639,13 @@ if (hasSingleInstanceLock)
       return { entries }
     })
     ipcMain.handle('preview:create', async (event, props) => {
+      const target = appFrame(event)
       if (
-        event.sender !== window.webContents ||
-        !serverUrl ||
-        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        !target ||
         typeof props.id !== 'string'
       )
         throw new Error('Invalid preview')
+      const { window, views, pendingPopups, previewEmulations, project } = target
       const url = new URL(props.url)
       if (url.href !== 'about:blank' && !['http:', 'https:'].includes(url.protocol))
         throw new Error('Preview must use an HTTP or HTTPS URL')
@@ -1441,14 +1662,14 @@ if (hasSingleInstanceLock)
             ? adopted
             : new WebContentsView({
                 webPreferences: {
-                  session: projectPreviewSession(),
+                  session: projectPreviewSession(project),
                   nodeIntegration: false,
                   contextIsolation: true,
                   sandbox: true,
                 },
               })
         view.webContents.on('context-menu', (_event, params) => {
-          showPreviewPageMenu(props.id, view!, params.selectionText)
+          showPreviewPageMenu(target, props.id, view!, params.selectionText)
         })
         view.webContents.on('before-input-event', (event, input) => {
           if (input.type !== 'keyDown') return
@@ -1581,7 +1802,7 @@ if (hasSingleInstanceLock)
               ...metadata,
             })
         }
-        const sendState = () => sendPreviewState(props.id, preview)
+        const sendState = () => sendPreviewState(target, props.id, preview)
         view.webContents.on('did-start-loading', sendState)
         view.webContents.on('did-stop-loading', sendState)
         view.webContents.on('did-navigate', sendState)
@@ -1618,7 +1839,7 @@ if (hasSingleInstanceLock)
               const panelId = randomUUID()
               const popup = new WebContentsView({
                 webPreferences: {
-                  session: projectPreviewSession(),
+                  session: projectPreviewSession(project),
                   nodeIntegration: false,
                   contextIsolation: true,
                   sandbox: true,
@@ -1657,70 +1878,70 @@ if (hasSingleInstanceLock)
       }
       // An adopted popup is already loading its page and must keep its opener.
       if (!adopted && (!retained || !sameOrigin)) await view.webContents.loadURL(url.href)
-      sendPreviewState(props.id, view)
+      sendPreviewState(target, props.id, view)
       const title = view.webContents.getTitle()
       if (title && !window.isDestroyed())
         window.webContents.send('preview:metadata', { id: props.id, title })
     })
     ipcMain.handle('preview:navigate', async (event, props) => {
+      const target = appFrame(event)
       if (
-        event.sender !== window.webContents ||
-        !serverUrl ||
-        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        !target ||
         typeof props?.id !== 'string' ||
         typeof props.url !== 'string'
       )
         throw new Error('Invalid preview')
+      const { window, views, pendingPopups, previewEmulations, project } = target
       const view = views.get(props.id)
       if (!view) throw new Error('Preview is not available')
       const url = new URL(props.url)
       if (!['http:', 'https:'].includes(url.protocol))
         throw new Error('Preview must use an HTTP or HTTPS URL')
       await view.webContents.loadURL(url.href)
-      sendPreviewState(props.id, view)
+      sendPreviewState(target, props.id, view)
     })
     ipcMain.on('preview:back', (event, props) => {
+      const target = appFrame(event)
       if (
-        event.sender !== window.webContents ||
-        !serverUrl ||
-        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        !target ||
         typeof props?.id !== 'string'
       )
         return
+      const { window, views, pendingPopups, previewEmulations, project } = target
       const content = views.get(props.id)?.webContents
       if (content && content.navigationHistory.getActiveIndex() > 0)
         void content.executeJavaScript('history.back()').catch(() => undefined)
     })
     ipcMain.on('preview:forward', (event, props) => {
+      const target = appFrame(event)
       if (
-        event.sender !== window.webContents ||
-        !serverUrl ||
-        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        !target ||
         typeof props?.id !== 'string'
       )
         return
+      const { window, views, pendingPopups, previewEmulations, project } = target
       const content = views.get(props.id)?.webContents
       if (content?.navigationHistory.canGoForward()) content.navigationHistory.goForward()
     })
     ipcMain.on('preview:toggle-devtools', (event, props) => {
+      const target = appFrame(event)
       if (
-        event.sender !== window.webContents ||
-        !serverUrl ||
-        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        !target ||
         typeof props?.id !== 'string'
       )
         return
+      const { window, views, pendingPopups, previewEmulations, project } = target
       const content = views.get(props.id)?.webContents
       if (content) togglePreviewDevTools(content)
     })
     ipcMain.on('preview:zoom', (event, props) => {
+      const target = appFrame(event)
       if (
-        event.sender !== window.webContents ||
-        !serverUrl ||
-        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        !target ||
         typeof props?.id !== 'string'
       )
         return
+      const { window, views, pendingPopups, previewEmulations, project } = target
       const content = views.get(props.id)?.webContents
       if (!content) return
       const action = props.action
@@ -1730,14 +1951,14 @@ if (hasSingleInstanceLock)
       content.setZoomLevel(Math.max(-5, Math.min(5, level)))
     })
     ipcMain.on('preview:find', (event, props) => {
+      const target = appFrame(event)
       if (
-        event.sender !== window.webContents ||
-        !serverUrl ||
-        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        !target ||
         typeof props?.id !== 'string' ||
         typeof props.text !== 'string'
       )
         return
+      const { window, views, pendingPopups, previewEmulations, project } = target
       const content = views.get(props.id)?.webContents
       if (!content) return
       const text = props.text.slice(0, 1000)
@@ -1751,34 +1972,34 @@ if (hasSingleInstanceLock)
       })
     })
     ipcMain.on('preview:stop-find', (event, props) => {
+      const target = appFrame(event)
       if (
-        event.sender !== window.webContents ||
-        !serverUrl ||
-        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        !target ||
         typeof props?.id !== 'string'
       )
         return
+      const { window, views, pendingPopups, previewEmulations, project } = target
       views.get(props.id)?.webContents.stopFindInPage('clearSelection')
     })
     ipcMain.on('preview:open-external', (event, props) => {
+      const target = appFrame(event)
       if (
-        event.sender !== window.webContents ||
-        !serverUrl ||
-        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        !target ||
         typeof props?.id !== 'string'
       )
         return
-      const target = views.get(props.id)?.webContents.getURL()
-      if (target && /^https?:/i.test(target)) void shell.openExternal(target)
+      const { window, views, pendingPopups, previewEmulations, project } = target
+      const address = views.get(props.id)?.webContents.getURL()
+      if (address && /^https?:/i.test(address)) void shell.openExternal(address)
     })
     ipcMain.handle('preview:clear-storage', async (event, props) => {
+      const target = appFrame(event)
       if (
-        event.sender !== window.webContents ||
-        !serverUrl ||
-        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        !target ||
         typeof props?.id !== 'string'
       )
         throw new Error('Invalid preview')
+      const { window, views, pendingPopups, previewEmulations, project } = target
       const view = views.get(props.id)
       if (!view) throw new Error('Preview is not available')
       try {
@@ -1791,12 +2012,12 @@ if (hasSingleInstanceLock)
       return null
     })
     ipcMain.on('preview:bounds', (event, props) => {
+      const target = appFrame(event)
       if (
-        event.sender !== window.webContents ||
-        !serverUrl ||
-        !event.senderFrame?.url.startsWith(serverUrl + '/')
+        !target
       )
         return
+      const { window, views, pendingPopups, previewEmulations, project } = target
       const view = views.get(props.id)
       if (!view) return
       const b = props.bounds
@@ -1810,18 +2031,21 @@ if (hasSingleInstanceLock)
       view.setVisible(Boolean(props.visible))
       // A hidden preview can keep keyboard focus, so an editor revealed in the
       // app UI would show the caret only after a click. Return focus to the
-      // window content whenever the preview steps aside.
-      if (!props.visible) window.webContents.focus()
-      if (previewEmulations.has(props.id)) applyPreviewEmulation(props.id, view)
+      // window content when the preview steps aside, but only inside the
+      // focused window: focusing web contents also raises its window, and
+      // bounds updates arrive while the person works in another window.
+      if (!props.visible && window.isFocused() && view.webContents.isFocused())
+        window.webContents.focus()
+      if (previewEmulations.has(props.id)) applyPreviewEmulation(target, props.id, view)
     })
     ipcMain.on('preview:emulate', (event, props) => {
+      const target = appFrame(event)
       if (
-        event.sender !== window.webContents ||
-        !serverUrl ||
-        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        !target ||
         typeof props?.id !== 'string'
       )
         return
+      const { window, views, pendingPopups, previewEmulations, project } = target
       const view = views.get(props.id)
       if (!view) return
       if (!props.enabled) {
@@ -1841,25 +2065,25 @@ if (hasSingleInstanceLock)
       )
         return
       previewEmulations.set(props.id, { width, height })
-      applyPreviewEmulation(props.id, view)
+      applyPreviewEmulation(target, props.id, view)
     })
     ipcMain.on('preview:reload', (event, id) => {
+      const target = appFrame(event)
       if (
-        event.sender !== window.webContents ||
-        !serverUrl ||
-        !event.senderFrame?.url.startsWith(serverUrl + '/') ||
+        !target ||
         typeof id !== 'string'
       )
         return
+      const { window, views, pendingPopups, previewEmulations, project } = target
       views.get(id)?.webContents.reload()
     })
     ipcMain.on('preview:remove', (event, id) => {
+      const target = appFrame(event)
       if (
-        event.sender !== window.webContents ||
-        !serverUrl ||
-        !event.senderFrame?.url.startsWith(serverUrl + '/')
+        !target
       )
         return
+      const { window, views, pendingPopups, previewEmulations, project } = target
       previewEmulations.delete(id)
       const view = views.get(id)
       if (view) {
@@ -1868,40 +2092,15 @@ if (hasSingleInstanceLock)
         views.delete(id)
       }
     })
-    // A reload or crash replaces the renderer without running its cleanup, so
-    // the native views it owned would otherwise stay above the new page.
-    window.webContents.on('did-start-navigation', (details) => {
-      if (details.isMainFrame && !details.isSameDocument) closeViews()
-    })
-    window.webContents.on('render-process-gone', () => {
-      closeViews()
-      clearProjectTransition()
-    })
-    let closing = false
-    window.on('close', (event) => {
-      if (!isQuitting) {
-        event.preventDefault()
-        window.hide()
-        return
-      }
-      if (closing) return
-      event.preventDefault()
-      closing = true
-      closeViews()
-      clearProjectTransition()
-      void stopServer().finally(() => window.destroy())
-    })
-    window.on('closed', () => app.quit())
     await listAgentCenterProject()
     try {
       const requestedProject = projectArgument({ argv: process.argv })
       if (requestedProject) await openRegisteredProject({ directory: requestedProject })
-      else await openProject(home, true)
+      else await openProjectsWindow()
     } catch (error) {
-      await dialog.showMessageBox(window, {
-        type: 'error',
-        message: String(error),
-      })
+      // A project that cannot open still leaves the Projects window.
+      await openProjectsWindow().catch(() => undefined)
+      await reportError(error)
     }
   })
 app.on('before-quit', (event) => {
@@ -1917,11 +2116,11 @@ app.on('before-quit', (event) => {
 })
 process.on('SIGTERM', () => app.quit())
 app.on('activate', () => {
-  if (window && !window.isDestroyed()) {
-    window.show()
-    window.focus()
-  }
+  if (!app.isReady()) return
+  const target = recentWindow()
+  if (target) focusWindow(target)
+  else void openProjectsWindow().catch(reportError)
 })
-app.on('window-all-closed', () => {
-  void stopServer()
-})
+// Each window stops its own server when it closes. With every window closed
+// Agent Center keeps running in the menu bar; the tray or Dock opens it again.
+app.on('window-all-closed', () => undefined)

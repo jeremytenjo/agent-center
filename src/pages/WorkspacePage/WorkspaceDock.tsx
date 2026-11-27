@@ -21,7 +21,7 @@ import {
   type IDockviewHeaderActionsProps,
 } from 'dockview-react'
 import 'dockview-react/dist/styles/dockview.css'
-import { FileIcon, GlobeIcon, LoaderIcon, PlayIcon, PlusIcon, XIcon } from 'lucide-react'
+import { FileIcon, GlobeIcon, PlayIcon, PlusIcon, XIcon } from 'lucide-react'
 
 import { NativePreview } from '../../components/PreviewWorkspace/NativePreview'
 import { FileEdit } from '../../components/FileEdit/FileEdit'
@@ -59,9 +59,9 @@ import {
 } from '../../lib/previewTerminalOutput/previewTerminalOutput'
 import { cn } from '../../lib/utils'
 import {
-  PreviewCheckLog,
-  type PreviewCheckStep,
-} from '../../components/PreviewCheckLog/PreviewCheckLog'
+  ProcessLogsCard,
+  type ProcessLogStep,
+} from '../../components/ProcessLogsCard/ProcessLogsCard'
 import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
 import { useDockTabCycle } from '../../hooks/useDockTabCycle/useDockTabCycle'
 import { getPersistablePreviewUrl, readWorkspaceLayout } from './utils/workspaceLayout'
@@ -556,7 +556,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     return () => window.removeEventListener('workspace-refresh-preview', refresh)
   }, [props.api.id, status, workspaceId])
   const previewUrl = props.params.url
-  const checkSteps = (check: { checkingOwner: boolean }): PreviewCheckStep[] => {
+  const checkSteps = (check: { checkingOwner: boolean }): ProcessLogStep[] => {
     const isMain = workspaceId === MAIN_WORKSPACE_ID
     const port = (() => {
       try {
@@ -565,7 +565,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
         return ''
       }
     })()
-    const steps: PreviewCheckStep[] = []
+    const steps: ProcessLogStep[] = []
     if (isMain)
       steps.push(
         previewCommand
@@ -609,21 +609,20 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   if (previewBooting && status !== 'running') {
     return (
       <div className='flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground'>
-        <LoaderIcon className='size-4 animate-spin' aria-hidden='true' />
         <p className='text-balance'>Starting the {workspaceName} development server…</p>
-        {bootLines.length > 0 ? (
-          <pre
-            aria-label='Development server output'
-            aria-live='polite'
-            className='w-full max-w-2xl overflow-hidden rounded-md border bg-muted/30 p-3 text-left font-mono text-xs leading-5 text-muted-foreground'
-          >
-            {bootLines.map((line, index) => (
-              <span key={index} className='block truncate'>
-                {line}
-              </span>
-            ))}
-          </pre>
-        ) : null}
+        <ProcessLogsCard
+          label='Development server output'
+          steps={[
+            {
+              id: 'run',
+              text: previewCommand
+                ? `Running ${previewCommand}`
+                : 'Running the dev command',
+              state: 'running',
+            },
+          ]}
+          output={bootLines}
+        />
       </div>
     )
   }
@@ -635,7 +634,8 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
         {status === 'checking' ? (
           <>
             <p>Checking project preview…</p>
-            <PreviewCheckLog
+            <ProcessLogsCard
+              label='Preview check progress'
               steps={checkSteps({ checkingOwner: false })}
               output={bootLines}
             />
@@ -741,7 +741,11 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     return (
       <div className='flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground'>
         <p>Checking project preview…</p>
-        <PreviewCheckLog steps={checkSteps({ checkingOwner: true })} output={bootLines} />
+        <ProcessLogsCard
+          label='Preview check progress'
+          steps={checkSteps({ checkingOwner: true })}
+          output={bootLines}
+        />
       </div>
     )
   }

@@ -36,6 +36,7 @@ import type {
 import {
   ArrowLeftIcon,
   CheckIcon,
+  LoaderIcon,
   ChevronRightIcon,
   CircleAlertIcon,
   CircleCheckIcon,
@@ -792,9 +793,14 @@ export function AgentSidebar(props: {
   const [conversationNameError, setConversationNameError] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [settleToast, setSettleToast] = useState<{
-    conversationId: string
-    title: string
+    target: SettleTarget
+    /** The header button also closed the item; undo opens it again. */
+    reopen: boolean
   } | null>(null)
+  // Items whose settle or un-settle request is in flight. The ref guards
+  // against a second click before the state update renders.
+  const settlingKeys = useRef(new Set<string>())
+  const [settling, setSettling] = useState<ReadonlySet<string>>(() => new Set())
   useEffect(() => {
     if (!settleToast) return
     const timer = window.setTimeout(() => setSettleToast(null), 8000)
@@ -1250,9 +1256,9 @@ export function AgentSidebar(props: {
   }
   const inboxAction = async (
     feature: ListedFeature,
-    agent: ListedAgent,
+    agent: Pick<ListedAgent, 'id'>,
     action: 'read' | 'unread' | 'pin' | 'unpin' | 'archive' | 'unarchive',
-  ): Promise<void> => {
+  ): Promise<{ ok: boolean }> => {
     setActionError(null)
     try {
       await apiPost({
@@ -1260,8 +1266,10 @@ export function AgentSidebar(props: {
         body: { action },
       })
       await load()
+      return { ok: true }
     } catch (failure) {
       setActionError(failure instanceof Error ? failure.message : String(failure))
+      return { ok: false }
     }
   }
   const conversationInbox = async (
@@ -1291,16 +1299,66 @@ export function AgentSidebar(props: {
     })
     await load()
   }
+  /**
+   * Settle or un-settle a conversation or agent. Every settle button goes
+   * through here: the button shows a spinner while the request runs, and
+   * settling offers an undo toast.
+   */
+  const toggleSettled = async (props: {
+    target: SettleTarget
+    settled: boolean
+    /** Runs after a successful settle, such as closing the open item. */
+    onSettled?: () => void
+  }): Promise<{ ok: boolean }> => {
+    const key = settleKey({ target: props.target })
+    if (settlingKeys.current.has(key)) return { ok: false }
+    settlingKeys.current.add(key)
+    setSettling(new Set(settlingKeys.current))
+    try {
+      const action = props.settled ? 'unarchive' : 'archive'
+      const { ok } =
+        props.target.kind === 'conversation'
+          ? await conversationInbox(props.target.conversationId, action)
+          : await inboxAction(props.target.feature, { id: props.target.agentId }, action)
+      if (!ok) return { ok }
+      if (props.settled) {
+        setSettleToast((toast) =>
+          toast && settleKey({ target: toast.target }) === key ? null : toast,
+        )
+        return { ok }
+      }
+      setSettleToast({ target: props.target, reopen: Boolean(props.onSettled) })
+      props.onSettled?.()
+      return { ok }
+    } finally {
+      settlingKeys.current.delete(key)
+      setSettling(new Set(settlingKeys.current))
+    }
+  }
+  const selectedAgentSettling = Boolean(
+    currentFeature &&
+      selectedAgent &&
+      settling.has(`agent:${currentFeature.id}:${selectedAgent.id}`),
+  )
   const completeSelectedAgent = async (): Promise<void> => {
     if (!currentFeature || !selectedAgent) return
-    await inboxAction(
-      currentFeature,
-      selectedAgent,
-      selectedAgent.archivedAt ? 'unarchive' : 'archive',
-    )
-    setSelectedAgentId(null)
-    setSearch('')
-    writeAgentCenterParams({ agentId: null })
+    const settled = Boolean(selectedAgent.archivedAt)
+    const close = () => {
+      setSelectedAgentId(null)
+      setSearch('')
+      writeAgentCenterParams({ agentId: null })
+    }
+    const { ok } = await toggleSettled({
+      target: {
+        kind: 'agent',
+        feature: currentFeature,
+        agentId: selectedAgent.id,
+        title: selectedAgent.name,
+      },
+      settled,
+      onSettled: close,
+    })
+    if (ok && settled) close()
   }
   const createAgent = async (): Promise<void> => {
     if (!currentFeature || creatingAgent) return
@@ -1462,30 +1520,28 @@ export function AgentSidebar(props: {
   }
   const settleSelectedConversation = async (): Promise<void> => {
     if (!selectedConversationId) return
-    const conversationId = selectedConversationId
-    const settled = Boolean(selectedConversation?.archivedAt)
-    const { ok } = await conversationInbox(
-      conversationId,
-      settled ? 'unarchive' : 'archive',
-    )
-    if (!ok) return
-    if (settled) {
-      setSettleToast((toast) => (toast?.conversationId === conversationId ? null : toast))
-      return
-    }
-    setSettleToast({
-      conversationId,
-      title: selectedConversation?.title ?? 'Untitled conversation',
+    await toggleSettled({
+      target: {
+        kind: 'conversation',
+        conversationId: selectedConversationId,
+        title: selectedConversation?.title ?? 'Untitled conversation',
+      },
+      settled: Boolean(selectedConversation?.archivedAt),
+      onSettled: closeConversation,
     })
-    closeConversation()
   }
-  const undoSettleConversation = async (): Promise<void> => {
+  const undoSettle = async (): Promise<void> => {
     if (!settleToast) return
-    const conversationId = settleToast.conversationId
+    const { target, reopen } = settleToast
     setSettleToast(null)
-    const { ok } = await conversationInbox(conversationId, 'unarchive')
-    if (ok && !selectedConversationId && !selectedFeature && !selectedAgentId)
-      openConversation(conversationId)
+    const { ok } = await toggleSettled({ target, settled: true })
+    if (!ok || !reopen || selectedConversationId || selectedFeature || selectedAgentId)
+      return
+    if (target.kind === 'conversation') openConversation(target.conversationId)
+    else if (currentFeature?.id === target.feature.id) {
+      setSelectedAgentId(target.agentId)
+      writeAgentCenterParams({ featureId: target.feature.id, agentId: target.agentId })
+    }
   }
   const openNotification = useCallback(
     (notification: NotificationItem): void => {
@@ -1619,16 +1675,21 @@ export function AgentSidebar(props: {
         pinned={Boolean(agent.pinnedAt)}
         unread={Boolean(agent.unread)}
         settled={Boolean(agent.archivedAt)}
+        settling={settling.has(`agent:${currentFeature.id}:${agent.id}`)}
         onOpen={() => openAgent(currentFeature, agent)}
         onTogglePin={() =>
           void inboxAction(currentFeature, agent, agent.pinnedAt ? 'unpin' : 'pin')
         }
         onToggleSettled={() =>
-          void inboxAction(
-            currentFeature,
-            agent,
-            agent.archivedAt ? 'unarchive' : 'archive',
-          )
+          void toggleSettled({
+            target: {
+              kind: 'agent',
+              feature: currentFeature,
+              agentId: agent.id,
+              title: agent.name,
+            },
+            settled: Boolean(agent.archivedAt),
+          })
         }
         onDiscardDraft={() => {
           clearAgentDraft(currentFeature.id, agent.id)
@@ -1689,6 +1750,7 @@ export function AgentSidebar(props: {
         pinned={Boolean(conversation.pinnedAt)}
         unread={Boolean(conversation.unread)}
         settled={Boolean(conversation.archivedAt)}
+        settling={settling.has(`conversation:${conversation.id}`)}
         onOpen={() => {
           openConversation(conversation.id)
           if (conversation.unread) void conversationInbox(conversation.id, 'read')
@@ -1697,10 +1759,14 @@ export function AgentSidebar(props: {
           void conversationInbox(conversation.id, conversation.pinnedAt ? 'unpin' : 'pin')
         }
         onToggleSettled={() =>
-          void conversationInbox(
-            conversation.id,
-            conversation.archivedAt ? 'unarchive' : 'archive',
-          )
+          void toggleSettled({
+            target: {
+              kind: 'conversation',
+              conversationId: conversation.id,
+              title: conversation.title ?? 'Untitled conversation',
+            },
+            settled: Boolean(conversation.archivedAt),
+          })
         }
         onDiscardDraft={() => {
           clearAgentDraft('conversation', conversation.id)
@@ -1987,9 +2053,22 @@ export function AgentSidebar(props: {
                         ? 'Un-settle conversation'
                         : 'Settle conversation'
                     }
+                    disabled={Boolean(
+                      selectedConversationId &&
+                        settling.has(`conversation:${selectedConversationId}`),
+                    )}
+                    aria-busy={Boolean(
+                      selectedConversationId &&
+                        settling.has(`conversation:${selectedConversationId}`),
+                    )}
                     onClick={() => void settleSelectedConversation()}
                   >
-                    <CheckIcon />
+                    {selectedConversationId &&
+                    settling.has(`conversation:${selectedConversationId}`) ? (
+                      <LoaderIcon className='motion-safe:animate-spin' />
+                    ) : (
+                      <CheckIcon />
+                    )}
                   </Button>
                 </>
               ) : (
@@ -2059,9 +2138,15 @@ export function AgentSidebar(props: {
                   selectedAgent?.archivedAt ? 'Un-settle agent' : 'Settle agent'
                 }
                 title={selectedAgent?.archivedAt ? 'Un-settle agent' : 'Settle agent'}
+                disabled={selectedAgentSettling}
+                aria-busy={selectedAgentSettling}
                 onClick={() => void completeSelectedAgent()}
               >
-                <CheckIcon />
+                {selectedAgentSettling ? (
+                  <LoaderIcon className='motion-safe:animate-spin' />
+                ) : (
+                  <CheckIcon />
+                )}
               </Button>
             </>
           ) : null}
@@ -2549,13 +2634,20 @@ export function AgentSidebar(props: {
         </DialogContent>
       </Dialog>
       {settleToast ? (
-        <SettleToast
-          title={settleToast.title}
-          onUndo={() => void undoSettleConversation()}
-        />
+        <SettleToast title={settleToast.target.title} onUndo={() => void undoSettle()} />
       ) : null}
     </aside>
   )
+}
+
+type SettleTarget =
+  | { kind: 'conversation'; conversationId: string; title: string }
+  | { kind: 'agent'; feature: ListedFeature; agentId: string; title: string }
+
+function settleKey(props: { target: SettleTarget }): string {
+  return props.target.kind === 'conversation'
+    ? `conversation:${props.target.conversationId}`
+    : `agent:${props.target.feature.id}:${props.target.agentId}`
 }
 
 function SettleToast(props: { title: string; onUndo: () => void }) {

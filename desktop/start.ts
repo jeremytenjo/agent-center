@@ -6,6 +6,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 import { spawn, execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import path from 'node:path'
+import { bundleIconHash, writeBundleIcon } from './bundleIcon/bundleIcon'
 import {
   defaultUserData,
   hostRestartExitCode,
@@ -19,13 +20,16 @@ let executable: string = electron
 if (process.platform === 'darwin') {
   // The Dock reads its label from the app bundle, not Electron's app.setName().
   const sourceBundle = electron.slice(0, electron.indexOf('.app/') + 4)
+  const iconPath = path.join(__dirname, '..', 'public', 'agent-center-app-icon.png')
+  // A new icon gets a new bundle: the bundle in use (and the servers running
+  // from it) is never re-signed underneath them.
   const cache = path.join(
     __dirname,
     '..',
     'node_modules',
     '.cache',
     'agent-center-electron',
-    require('electron/package.json').version,
+    `${require('electron/package.json').version}-${bundleIconHash({ iconPath }).hash}`,
   )
   const bundle = path.join(cache, 'Agent Center.app')
   if (!existsSync(bundle)) {
@@ -43,6 +47,10 @@ if (process.platform === 'darwin') {
         'Set :CFBundleDisplayName Agent Center',
         plist,
       ])
+      writeBundleIcon({
+        iconPath,
+        icnsPath: path.join(bundle, 'Contents', 'Resources', 'electron.icns'),
+      })
       execFileSync('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', bundle], {
         stdio: 'inherit',
       })

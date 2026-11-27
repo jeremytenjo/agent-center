@@ -13,6 +13,8 @@ import { ArrowUpRightIcon, PlusIcon, RefreshCwIcon } from 'lucide-react'
 import { apiGet, apiPost } from '../../utils/api'
 import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
 import { Button } from '../ui/button'
+import { ProcessLogsCard } from '../ProcessLogsCard/ProcessLogsCard'
+import { visibleOutputLines } from '../../lib/previewTerminalOutput/previewTerminalOutput'
 import { Input } from '../ui/input'
 
 export type PreviewTarget = {
@@ -148,9 +150,22 @@ export function PreviewPanel(
                 ? 'Preview is no longer available.'
                 : 'Preview could not start.'}
           {status.error ? (
-            <pre className='max-h-48 max-w-full overflow-auto whitespace-pre-wrap text-xs'>
-              {status.error}
-            </pre>
+            <ProcessLogsCard
+              label='Preview error'
+              steps={[
+                {
+                  id: 'error',
+                  text: status.error.trim().split('\n')[0] ?? status.error,
+                  state: 'failed',
+                },
+              ]}
+              output={
+                visibleOutputLines({
+                  rows: status.error.trim().split('\n').slice(1),
+                  limit: 12,
+                }).lines
+              }
+            />
           ) : null}
           {status.state === 'failed' || status.state === 'stopped' ? (
             <Button size='sm' onClick={() => setVersion((value) => value + 1)}>

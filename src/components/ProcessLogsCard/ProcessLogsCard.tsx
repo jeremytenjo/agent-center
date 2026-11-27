@@ -2,15 +2,15 @@ import { CheckIcon, LoaderIcon, MinusIcon, TriangleAlertIcon, XIcon } from 'luci
 
 import { cn } from '../../lib/utils'
 
-export type PreviewCheckStepState = 'running' | 'done' | 'info' | 'warning' | 'failed'
+export type ProcessLogStepState = 'running' | 'done' | 'info' | 'warning' | 'failed'
 
-export type PreviewCheckStep = {
+export type ProcessLogStep = {
   id: string
   text: string
-  state: PreviewCheckStepState
+  state: ProcessLogStepState
 }
 
-const ICON: Record<PreviewCheckStepState, typeof CheckIcon> = {
+const ICON: Record<ProcessLogStepState, typeof CheckIcon> = {
   running: LoaderIcon,
   done: CheckIcon,
   info: MinusIcon,
@@ -18,7 +18,7 @@ const ICON: Record<PreviewCheckStepState, typeof CheckIcon> = {
   failed: XIcon,
 }
 
-const ICON_TONE: Record<PreviewCheckStepState, string | undefined> = {
+const ICON_TONE: Record<ProcessLogStepState, string | undefined> = {
   running: 'text-foreground motion-safe:animate-spin',
   done: 'text-success',
   info: undefined,
@@ -26,7 +26,7 @@ const ICON_TONE: Record<PreviewCheckStepState, string | undefined> = {
   failed: 'text-destructive',
 }
 
-const TEXT_TONE: Record<PreviewCheckStepState, string | undefined> = {
+const TEXT_TONE: Record<ProcessLogStepState, string | undefined> = {
   running: 'text-foreground',
   done: undefined,
   info: undefined,
@@ -35,14 +35,19 @@ const TEXT_TONE: Record<PreviewCheckStepState, string | undefined> = {
 }
 
 /**
- * A mini terminal under "Checking project preview…": the checks the preview
- * panel is running, then the latest lines the preview terminal printed.
+ * A mini terminal for a running process: the steps it is working through, then
+ * the latest lines it printed.
  */
-export function PreviewCheckLog(props: { steps: PreviewCheckStep[]; output: string[] }) {
+export function ProcessLogsCard(props: {
+  label: string
+  steps: ProcessLogStep[]
+  output: string[]
+}) {
+  if (props.steps.length === 0 && props.output.length === 0) return null
   return (
     <div
       role='log'
-      aria-label='Preview check progress'
+      aria-label={props.label}
       aria-live='polite'
       className='flex w-full max-w-2xl flex-col gap-0.5 overflow-hidden rounded-md border bg-muted/30 p-3 text-left font-mono text-xs leading-5 text-muted-foreground'
     >
@@ -64,9 +69,11 @@ export function PreviewCheckLog(props: { steps: PreviewCheckStep[]; output: stri
         )
       })}
       {props.output.length > 0 ? (
-        <div className='mt-2 flex flex-col border-t pt-2'>
+        <div
+          className={cn('flex flex-col', props.steps.length > 0 && 'mt-2 border-t pt-2')}
+        >
           {props.output.map((line, index) => (
-            <span key={index} className='block truncate'>
+            <span key={index} className='block truncate' title={line}>
               {line}
             </span>
           ))}

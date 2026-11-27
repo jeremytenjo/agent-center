@@ -22,7 +22,7 @@
   "commands": [
     {
       "name": "open-agent-center",
-      "title": "Open Agent Center",
+      "title": "Agent Center",
       "description": "Open the development app.",
       "mode": "no-view"
     },
