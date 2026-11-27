@@ -22,6 +22,7 @@ import {
   createBrowserControlServer,
   type BrowserControlView,
 } from './browserControl/createBrowserControlServer/createBrowserControlServer'
+import { buildDockMenu } from './buildDockMenu/buildDockMenu'
 import { buildTrayMenu, trayCountTitle } from './tray/tray'
 import { readInspectorRequest } from './inspectorRequest/inspectorRequest'
 import { launchScreenHtml } from './launchScreenHtml/launchScreenHtml'
@@ -853,7 +854,10 @@ async function loadProject(
           clearLaunchCover(target)
         }
         target.window.setTitle(isHome ? 'Agent Center' : path.basename(directory))
-        if (!isHome) registerProject({ ...projectFiles(), directory })
+        if (!isHome) {
+          registerProject({ ...projectFiles(), directory })
+          refreshDockMenu()
+        }
         return
       }
     } catch {}
@@ -971,6 +975,7 @@ async function listAgentCenterProject(): Promise<void> {
   if (!repo) return
   try {
     registerProject({ ...projectFiles(), directory: repo })
+    refreshDockMenu()
     writeFileSync(marker, `${repo}\n`)
   } catch {
     /* Listing is a convenience; the user can still add the folder by hand. */
@@ -1073,6 +1078,20 @@ async function showTrayMenu() {
     quit: () => app.quit(),
   })
   tray.popUpContextMenu(Menu.buildFromTemplate(items))
+}
+
+function refreshDockMenu(): void {
+  if (process.platform !== 'darwin' || !app.dock) return
+  const { items } = buildDockMenu({
+    projects: readProjects(projectFiles()).projects,
+    openProject: (directory) => {
+      void openProjectWindow({ directory }).catch(reportError)
+    },
+    showProjects: () => {
+      void openProjectsWindow().catch(reportError)
+    },
+  })
+  app.dock.setMenu(Menu.buildFromTemplate(items))
 }
 
 function installApplicationMenu(): void {
@@ -1294,8 +1313,10 @@ if (hasSingleInstanceLock)
     // VoiceOver-style tooling) can read the React UI.
     if (process.env.AGENT_CENTER_ACCESSIBILITY === '1')
       app.setAccessibilitySupportEnabled(true)
-    if (process.platform === 'darwin')
+    if (process.platform === 'darwin') {
       app.dock?.setIcon(path.join(home, 'public', 'agent-center-app-icon.png'))
+      refreshDockMenu()
+    }
     try {
       browserControlUrl = (await browserControlServer.start()).url
     } catch {
@@ -1540,7 +1561,9 @@ if (hasSingleInstanceLock)
       )
         throw new Error('Invalid project pin request.')
       const { window, views, pendingPopups, previewEmulations, project } = target
-      return setProjectPinned({ ...projectFiles(), directory, pinned })
+      const result = setProjectPinned({ ...projectFiles(), directory, pinned })
+      refreshDockMenu()
+      return result
     })
     ipcMain.handle('project:set-logo-pattern', (event, pattern: unknown) => {
       const target = windowFor(event.sender)
@@ -1578,6 +1601,7 @@ if (hasSingleInstanceLock)
         throw new Error('Open a project before removing it.')
       const { window, views, pendingPopups, previewEmulations, project } = target
       const result = removeProject({ ...projectFiles(), directory: project })
+      refreshDockMenu()
       // The removed project's window closes; the Projects window takes over.
       await openProjectsWindow()
       window.close()
@@ -1664,6 +1688,7 @@ if (hasSingleInstanceLock)
           directory: result.filePath,
           onStep: (id) => init.start(id),
         })
+        refreshDockMenu()
         init.start('register')
         // A new project has no framework yet; its preview sets up inspect
         // element once the project adds Vite, Next.js, or Expo.
