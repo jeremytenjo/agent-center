@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { CheckIcon, LoaderIcon, MinusIcon, TriangleAlertIcon, XIcon } from 'lucide-react'
 
 import { cn } from '../../lib/utils'
@@ -42,8 +43,12 @@ export function ProcessLogsCard(props: {
   label: string
   steps: ProcessLogStep[]
   output: string[]
+  hint?: ReactNode
+  actions?: ReactNode
 }) {
-  if (props.steps.length === 0 && props.output.length === 0) return null
+  const hasBody = props.steps.length > 0 || props.output.length > 0
+  const hasFooter = Boolean(props.hint || props.actions)
+  if (!hasBody && !hasFooter) return null
   return (
     <div
       role='log'
@@ -77,6 +82,23 @@ export function ProcessLogsCard(props: {
               {line}
             </span>
           ))}
+        </div>
+      ) : null}
+      {hasFooter ? (
+        <div
+          className={cn(
+            'flex flex-wrap items-center justify-between gap-2 font-sans',
+            hasBody && 'mt-2 border-t pt-2.5',
+          )}
+        >
+          {props.hint ? (
+            <p className='text-xs text-pretty text-muted-foreground'>{props.hint}</p>
+          ) : null}
+          {props.actions ? (
+            <div className='ml-auto flex flex-wrap items-center gap-2'>
+              {props.actions}
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>

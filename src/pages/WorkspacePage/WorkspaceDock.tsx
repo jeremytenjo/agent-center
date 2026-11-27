@@ -643,119 +643,120 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
         ) : (
           <>
             <p>Project preview is unavailable at {props.params.url}.</p>
-            {props.params.devMessage ||
-            (!isWorktree && (previewSetupError || previewStartError)) ? (
-              <ProcessLogsCard
-                label='Development server error'
-                steps={[
-                  ...(props.params.devMessage
-                    ? [
-                        {
-                          id: 'dev-message',
-                          text: props.params.devMessage,
-                          state: 'failed' as const,
-                        },
-                      ]
-                    : []),
-                  ...(!isWorktree && previewSetupError
-                    ? [
-                        {
-                          id: 'setup-error',
-                          text: previewSetupError,
-                          state: 'failed' as const,
-                        },
-                      ]
-                    : []),
-                  ...(!isWorktree && previewStartError
-                    ? [
-                        {
-                          id: 'start-error',
-                          text: previewCommand
-                            ? `${previewCommand} failed`
-                            : 'Dev server failed to start',
-                          state: 'failed' as const,
-                        },
-                      ]
-                    : []),
-                ]}
-                output={
-                  !isWorktree && previewStartError
-                    ? previewStartError.split('\n').filter((line) => line.length > 0)
-                    : []
-                }
-              />
-            ) : null}
-            <p className='text-pretty'>
-              {isWorktree
-                ? 'The dev server for this worktree is not serving yet.'
-                : previewSetupError
-                  ? 'Update the preview script in Project settings, then retry.'
-                  : 'Run the project’s development server to open the preview.'}
-            </p>
-            <div className='flex flex-wrap items-center justify-center gap-2'>
-              {!isWorktree && previewSetupError ? (
-                <Button
-                  size='sm'
-                  onClick={() => {
-                    window.location.hash = withAgentCenterParams(
-                      '#/agent-center/settings/config',
-                    )
-                    window.dispatchEvent(
-                      new CustomEvent('workspace-show-panel', { detail: 'settings' }),
-                    )
-                  }}
-                >
-                  Open project settings
-                </Button>
-              ) : null}
-              {isWorktree ? (
-                <Button
-                  size='sm'
-                  onClick={() => {
-                    if (workspaceId)
-                      void restartWorkspaceDevServer(workspaceId).catch(() => undefined)
-                    setAttempt((value) => value + 1)
-                  }}
-                >
-                  <PlayIcon />
-                  Restart dev server
-                </Button>
-              ) : null}
-              {isWorktree || previewSetupError || !previewCommand ? null : (
-                <Button
-                  size='sm'
-                  onClick={() => {
-                    // Same path as the automatic start: it replaces the earlier
-                    // preview terminal, so a stopped or stale dev server never
-                    // holds the port or swallows the command.
-                    autoStartRequested.current = true
-                    setPreviewStartError(null)
-                    setManualPreviewStarting(true)
-                    requestPreviewTerminalRun({
-                      workspaceId: MAIN_WORKSPACE_ID,
-                      title: previewCommand,
-                      command: previewCommand,
-                      script: previewScript,
-                    })
-                  }}
-                >
-                  <PlayIcon />
-                  Run dev command
-                </Button>
-              )}
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={() => {
-                  autoStartRequested.current = false
-                  setManualPreviewStarting(false)
-                  setPreviewStartError(null)
-                  setAttempt((value) => value + 1)
-                }}
-              >
-                Retry
-              </Button>
-            </div>
+            <ProcessLogsCard
+              label='Development server status'
+              steps={[
+                ...(props.params.devMessage
+                  ? [
+                      {
+                        id: 'dev-message',
+                        text: props.params.devMessage,
+                        state: 'failed' as const,
+                      },
+                    ]
+                  : []),
+                ...(!isWorktree && previewSetupError
+                  ? [
+                      {
+                        id: 'setup-error',
+                        text: previewSetupError,
+                        state: 'failed' as const,
+                      },
+                    ]
+                  : []),
+                ...(!isWorktree && previewStartError
+                  ? [
+                      {
+                        id: 'start-error',
+                        text: previewCommand
+                          ? `${previewCommand} failed`
+                          : 'Dev server failed to start',
+                        state: 'failed' as const,
+                      },
+                    ]
+                  : []),
+              ]}
+              output={
+                !isWorktree && previewStartError
+                  ? previewStartError.split('\n').filter((line) => line.length > 0)
+                  : []
+              }
+              hint={
+                isWorktree
+                  ? 'The dev server for this worktree is not serving yet.'
+                  : previewSetupError
+                    ? 'Update the preview script in Project settings, then retry.'
+                    : 'Run the project’s development server to open the preview.'
+              }
+              actions={
+                <>
+                  {!isWorktree && previewSetupError ? (
+                    <Button
+                      size='sm'
+                      onClick={() => {
+                        window.location.hash = withAgentCenterParams(
+                          '#/agent-center/settings/config',
+                        )
+                        window.dispatchEvent(
+                          new CustomEvent('workspace-show-panel', { detail: 'settings' }),
+                        )
+                      }}
+                    >
+                      Open project settings
+                    </Button>
+                  ) : null}
+                  {isWorktree ? (
+                    <Button
+                      size='sm'
+                      onClick={() => {
+                        if (workspaceId)
+                          void restartWorkspaceDevServer(workspaceId).catch(
+                            () => undefined,
+                          )
+                        setAttempt((value) => value + 1)
+                      }}
+                    >
+                      <PlayIcon />
+                      Restart dev server
+                    </Button>
+                  ) : null}
+                  {isWorktree || previewSetupError || !previewCommand ? null : (
+                    <Button
+                      size='sm'
+                      onClick={() => {
+                        // Same path as the automatic start: it replaces the earlier
+                        // preview terminal, so a stopped or stale dev server never
+                        // holds the port or swallows the command.
+                        autoStartRequested.current = true
+                        setPreviewStartError(null)
+                        setManualPreviewStarting(true)
+                        requestPreviewTerminalRun({
+                          workspaceId: MAIN_WORKSPACE_ID,
+                          title: previewCommand,
+                          command: previewCommand,
+                          script: previewScript,
+                        })
+                      }}
+                    >
+                      <PlayIcon />
+                      Run dev command
+                    </Button>
+                  )}
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    onClick={() => {
+                      autoStartRequested.current = false
+                      setManualPreviewStarting(false)
+                      setPreviewStartError(null)
+                      setAttempt((value) => value + 1)
+                    }}
+                  >
+                    Retry
+                  </Button>
+                </>
+              }
+            />
           </>
         )}
       </div>
