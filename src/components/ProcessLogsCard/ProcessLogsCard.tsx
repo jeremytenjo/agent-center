@@ -75,10 +75,13 @@ export function ProcessLogsCard(props: {
       })}
       {props.output.length > 0 ? (
         <div
-          className={cn('flex flex-col', props.steps.length > 0 && 'mt-2 border-t pt-2')}
+          className={cn(
+            'flex max-h-64 flex-col overflow-y-auto',
+            props.steps.length > 0 && 'mt-2 border-t pt-2',
+          )}
         >
           {props.output.map((line, index) => (
-            <span key={index} className='block truncate' title={line}>
+            <span key={index} className='block whitespace-pre-wrap break-words'>
               {line}
             </span>
           ))}

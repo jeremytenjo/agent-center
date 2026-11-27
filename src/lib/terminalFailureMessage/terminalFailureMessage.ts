@@ -4,24 +4,30 @@ export function stripTerminalAnsi(text: string): string {
   return text.replace(ANSI_PATTERN, '').replace(/\r/g, '')
 }
 
+const MAX_FAILURE_LINES = 200
+
 export function terminalFailureMessage(props: {
   output?: string
   exitCode?: number
   fallback: string
 }): string {
   const plain = props.output ? stripTerminalAnsi(props.output) : ''
-  const lines = plain
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-  const errorLike = (line: string) =>
-    /npm error/i.test(line) ||
-    /(^|\s)error[:!]/i.test(line) ||
-    /\b(ERR!|ENOENT|failed|cannot|can't)\b/i.test(line) ||
-    line.includes('✖')
-  const errorLines = lines.filter(errorLike)
-  const summary = (errorLines.length > 0 ? errorLines : lines).slice(-8)
-  if (summary.length > 0) return summary.join('\n')
+  const rawLines = plain.split('\n').map((line) => line.trimEnd())
+  const firstNonEmpty = rawLines.findIndex((line) => line.trim().length > 0)
+  if (firstNonEmpty >= 0) {
+    let lastNonEmpty = rawLines.length - 1
+    while (lastNonEmpty > firstNonEmpty && rawLines[lastNonEmpty]!.trim().length === 0)
+      lastNonEmpty -= 1
+    const lines = rawLines.slice(firstNonEmpty, lastNonEmpty + 1)
+    const errorLike = (line: string) =>
+      /npm error/i.test(line) ||
+      /(^|\s)[A-Za-z]*Error(?:\s*\[[^\]]+\])?[:!]/i.test(line) ||
+      /\b(ERR!|ERR_[A-Z0-9_]+|ENOENT|failed|cannot|can't)\b/i.test(line) ||
+      line.includes('✖')
+    const firstErrorIndex = lines.findIndex((line) => errorLike(line.trim()))
+    const selected = firstErrorIndex >= 0 ? lines.slice(firstErrorIndex) : lines
+    return selected.slice(-MAX_FAILURE_LINES).join('\n')
+  }
   if (typeof props.exitCode === 'number' && props.exitCode !== 0) {
     return `Shell exited with code ${props.exitCode}.`
   }

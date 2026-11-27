@@ -29,3 +29,24 @@ test('terminalFailureMessage falls back to exit code', () => {
     'Shell exited with code 1.',
   )
 })
+
+test('terminalFailureMessage preserves full error message and stack trace', () => {
+  const output = [
+    '> app@1.0.0 dev',
+    'Now using node v24.11.0',
+    'TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected a string',
+    '    at frame1 (a.js:1:1)',
+    '    at frame2 (a.js:2:1)',
+    '    at frame3 (a.js:3:1)',
+    '    at frame4 (a.js:4:1)',
+    '    at frame5 (a.js:5:1)',
+    '    at frame6 (a.js:6:1)',
+    '    at frame7 (a.js:7:1)',
+    '    at frame8 (a.js:8:1)',
+    '    at frame9 (a.js:9:1)',
+  ].join('\n')
+  const result = terminalFailureMessage({ output, fallback: 'Terminal session ended.' })
+  assert.ok(result.startsWith('TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected a string'))
+  assert.ok(result.includes('    at frame1 (a.js:1:1)'))
+  assert.ok(result.includes('    at frame9 (a.js:9:1)'))
+})
