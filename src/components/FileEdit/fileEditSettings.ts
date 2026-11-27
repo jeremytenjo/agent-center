@@ -3,6 +3,7 @@ export type FileEditSettings = {
   lineWrap: boolean
   rulerColumn: number | null
   autoSave: boolean
+  renderWhitespace: boolean
 }
 
 const STORAGE_KEY = 'agent-center:file-edit-settings'
@@ -10,8 +11,9 @@ const STORAGE_KEY = 'agent-center:file-edit-settings'
 const defaults: FileEditSettings = {
   tabSize: 2,
   lineWrap: true,
-  rulerColumn: 80,
+  rulerColumn: null,
   autoSave: false,
+  renderWhitespace: false,
 }
 
 export function readFileEditSettings(): FileEditSettings {
@@ -27,6 +29,7 @@ export function readFileEditSettings(): FileEditSettings {
           ? null
           : Math.min(120, Math.max(40, parsed.rulerColumn ?? 80)),
       autoSave: parsed.autoSave ?? defaults.autoSave,
+      renderWhitespace: parsed.renderWhitespace ?? defaults.renderWhitespace,
     }
   } catch {
     return defaults

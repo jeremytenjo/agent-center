@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module'
 import { dirname, join, relative, resolve, sep } from 'node:path'
-import { realpathSync } from 'node:fs'
+import { realpathSync, statSync } from 'node:fs'
 import ts from 'typescript'
 
 import { readProjectFile, resolveProjectFile } from '../../../core/repositories/projectFiles/projectFiles'
@@ -112,6 +112,36 @@ function resolveTsProgram(root: string, target: string, safeSys: ts.System) {
   return { options, names }
 }
 
+function fileMtimeVersion(fileName: string): string {
+  try {
+    return String(statSync(fileName).mtimeMs)
+  } catch {
+    return '0'
+  }
+}
+
+type CachedLanguageService = {
+  service: ts.LanguageService
+  configPath?: string
+  configMtime: string
+  names: Set<string>
+  overlay: { path: string; text: string; version: number } | null
+  overlayVersion: number
+  timer: ReturnType<typeof setTimeout>
+}
+
+const serviceCache = new Map<string, CachedLanguageService>()
+const MAX_CACHED_SERVICES = 4
+const SERVICE_IDLE_MS = 60_000
+
+function evictService(key: string): void {
+  const entry = serviceCache.get(key)
+  if (!entry) return
+  clearTimeout(entry.timer)
+  serviceCache.delete(key)
+  entry.service.dispose()
+}
+
 function withLanguageService<T>(props: {
   root: string
   target: string
@@ -119,27 +149,76 @@ function withLanguageService<T>(props: {
   run: (service: ts.LanguageService) => T
 }): T {
   const safeSys = createSafeSys(props.root)
-  const { options, names } = resolveTsProgram(props.root, props.target, safeSys)
   const targetPath = resolve(props.target)
-  const host: ts.LanguageServiceHost = {
-    ...safeSys,
-    useCaseSensitiveFileNames: () => true,
-    getCompilationSettings: () => options,
-    getScriptFileNames: () => names,
-    getScriptVersion: () => '1',
-    getCurrentDirectory: () => props.root,
-    getDefaultLibFileName: (opts: ts.CompilerOptions) => ts.getDefaultLibFilePath(opts),
-    getScriptSnapshot: (fileName: string) => {
-      const content =
-        resolve(fileName) === targetPath ? props.text : safeSys.readFile(fileName)
-      return content === undefined ? undefined : ts.ScriptSnapshot.fromString(content)
-    },
+  const configDir = dirname(props.target)
+  let configPath: string | undefined
+  let dir = configDir
+  while (inside(props.root, dir)) {
+    const candidate = join(dir, 'tsconfig.json')
+    if (safeSys.fileExists(candidate)) {
+      configPath = candidate
+      break
+    }
+    if (dir === props.root) break
+    dir = dirname(dir)
   }
-  const service = ts.createLanguageService(host)
+  const cacheKey = `${props.root}::${configPath ?? ''}`
+  const configMtime = configPath ? fileMtimeVersion(configPath) : '0'
+  let cached = serviceCache.get(cacheKey)
+  if (cached && cached.configMtime !== configMtime) {
+    evictService(cacheKey)
+    cached = undefined
+  }
+  if (!cached) {
+    if (serviceCache.size >= MAX_CACHED_SERVICES) {
+      const oldestKey = serviceCache.keys().next().value
+      if (oldestKey) evictService(oldestKey)
+    }
+    const { options, names } = resolveTsProgram(props.root, props.target, safeSys)
+    const nameSet = new Set(names)
+    const entry: CachedLanguageService = {
+      service: null as unknown as ts.LanguageService,
+      configPath,
+      configMtime,
+      names: nameSet,
+      overlay: null,
+      overlayVersion: 0,
+      timer: setTimeout(() => evictService(cacheKey), SERVICE_IDLE_MS).unref(),
+    }
+    const host: ts.LanguageServiceHost = {
+      ...safeSys,
+      useCaseSensitiveFileNames: () => true,
+      getCompilationSettings: () => options,
+      getScriptFileNames: () => [...entry.names],
+      getScriptVersion: (fileName: string) => {
+        if (entry.overlay && resolve(fileName) === entry.overlay.path)
+          return `overlay-${entry.overlay.version}`
+        return fileMtimeVersion(fileName)
+      },
+      getCurrentDirectory: () => props.root,
+      getDefaultLibFileName: (opts: ts.CompilerOptions) => ts.getDefaultLibFilePath(opts),
+      getScriptSnapshot: (fileName: string) => {
+        const content =
+          entry.overlay && resolve(fileName) === entry.overlay.path
+            ? entry.overlay.text
+            : safeSys.readFile(fileName)
+        return content === undefined ? undefined : ts.ScriptSnapshot.fromString(content)
+      },
+    }
+    entry.service = ts.createLanguageService(host)
+    serviceCache.set(cacheKey, entry)
+    cached = entry
+  } else {
+    clearTimeout(cached.timer)
+    cached.timer = setTimeout(() => evictService(cacheKey), SERVICE_IDLE_MS).unref()
+  }
+  cached.names.add(props.target)
+  cached.overlayVersion += 1
+  cached.overlay = { path: targetPath, text: props.text, version: cached.overlayVersion }
   try {
-    return props.run(service)
+    return props.run(cached.service)
   } finally {
-    service.dispose()
+    cached.overlay = null
   }
 }
 

@@ -14,12 +14,13 @@ export const fileEditTheme = [
       '&.cm-focused': { outline: 'none' },
       '.cm-scroller': { overflow: 'auto', fontFamily: 'var(--font-mono)' },
       '.cm-content': { caretColor: 'var(--foreground)' },
+      '.cm-content[style*="crosshair"]': { cursor: 'text !important' },
       '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--foreground)' },
       '.cm-definition-link': {
         color: 'var(--chart-1)',
         textDecoration: 'underline',
         textUnderlineOffset: '3px',
-        cursor: 'pointer',
+        cursor: 'pointer !important',
       },
       '.cm-gutters': {
         color: 'var(--muted-foreground)',
@@ -93,6 +94,86 @@ export const fileEditTheme = [
       '.cm-tooltip-autocomplete > ul > li[aria-selected]': {
         color: 'var(--accent-foreground)',
         backgroundColor: 'var(--accent)',
+      },
+      '.cm-panels': {
+        backgroundColor: 'var(--muted)',
+        color: 'var(--foreground)',
+        borderColor: 'var(--border)',
+      },
+      '.cm-panels.cm-panels-top': {
+        borderBottom: '1px solid var(--border)',
+      },
+      '.cm-panels.cm-panels-bottom': {
+        borderTop: '1px solid var(--border)',
+      },
+      '.cm-search': {
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: '6px',
+        padding: '6px 10px',
+        fontSize: '12px',
+        fontFamily: 'var(--font-sans)',
+      },
+      '.cm-search input.cm-textfield': {
+        backgroundColor: 'var(--background)',
+        color: 'var(--foreground)',
+        border: '1px solid var(--border)',
+        borderRadius: '6px',
+        padding: '3px 8px',
+        fontSize: '12px',
+        outline: 'none',
+      },
+      '.cm-search input.cm-textfield:focus': {
+        borderColor: 'var(--ring)',
+      },
+      '.cm-search button.cm-button': {
+        backgroundImage: 'none',
+        backgroundColor: 'var(--secondary)',
+        color: 'var(--secondary-foreground)',
+        border: '1px solid var(--border)',
+        borderRadius: '6px',
+        padding: '3px 8px',
+        fontSize: '12px',
+        cursor: 'pointer',
+      },
+      '.cm-search button.cm-button:hover': {
+        backgroundColor: 'var(--accent)',
+        color: 'var(--accent-foreground)',
+      },
+      '.cm-search label': {
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '4px',
+        fontSize: '12px',
+        color: 'var(--muted-foreground)',
+      },
+      '.cm-search button[name=close]': {
+        color: 'var(--muted-foreground)',
+        cursor: 'pointer',
+      },
+      '.cm-panel.cm-panel-lint ul': {
+        maxHeight: '180px',
+        overflowY: 'auto',
+      },
+      '.cm-panel.cm-panel-lint li': {
+        padding: '4px 10px',
+        fontSize: '12px',
+      },
+      '.cm-panel.cm-panel-lint [aria-selected]': {
+        backgroundColor: 'var(--accent)',
+        color: 'var(--accent-foreground)',
+      },
+      '.cm-highlightSpace': {
+        backgroundImage:
+          'radial-gradient(circle at 50% 55%, color-mix(in oklab, var(--muted-foreground) 45%, transparent) 1px, transparent 1.2px)',
+      },
+      '.cm-highlightTab': {
+        backgroundImage:
+          'linear-gradient(to right, transparent 2px, color-mix(in oklab, var(--muted-foreground) 35%, transparent) 2px, color-mix(in oklab, var(--muted-foreground) 35%, transparent) calc(100% - 2px), transparent calc(100% - 2px))',
+        backgroundSize: '100% 1px',
+        backgroundPosition: '0 55%',
+        backgroundRepeat: 'no-repeat',
       },
     },
     { dark: true },

@@ -30,21 +30,26 @@ const markdownCodeLanguages = new Map<string, Language>([
 ])
 
 export function fileEditLanguage(props: { path: string }) {
-  if (/\.[cm]?[jt]sx?$/i.test(props.path))
+  if (/\.[cm]?[jt]sx?$/i.test(props.path)) {
+    const typescript = /\.[cm]?tsx?$/i.test(props.path)
+    const jsx = /\.[jt]sx$/i.test(props.path)
     return {
-      extensions: [
-        javascript({
-          typescript: /\.[cm]?tsx?$/i.test(props.path),
-          jsx: /\.[jt]sx$/i.test(props.path),
-        }),
-      ],
+      label: typescript ? (jsx ? 'TypeScript JSX' : 'TypeScript') : jsx ? 'JavaScript JSX' : 'JavaScript',
+      extensions: [javascript({ typescript, jsx })],
     }
-  if (/\.json$/i.test(props.path)) return { extensions: [json()] }
-  if (/\.toml$/i.test(props.path)) return { extensions: [StreamLanguage.define(toml)] }
-  if (/\.html?$/i.test(props.path)) return { extensions: [html()] }
-  if (/\.css$/i.test(props.path)) return { extensions: [css()] }
+  }
+  if (/\.json[c5]?$/i.test(props.path)) return { label: 'JSON', extensions: [json()] }
+  if (/\.ya?ml$/i.test(props.path)) return { label: 'YAML', extensions: [yaml()] }
+  if (/\.toml$/i.test(props.path))
+    return { label: 'TOML', extensions: [StreamLanguage.define(toml)] }
+  if (/\.(?:sh|bash|zsh|env)$/i.test(props.path) || /(?:^|\/)\.env(?:\.[^/]+)?$/i.test(props.path))
+    return { label: 'Shell', extensions: [StreamLanguage.define(shell)] }
+  if (/\.html?$/i.test(props.path)) return { label: 'HTML', extensions: [html()] }
+  if (/\.(?:css|scss|less)$/i.test(props.path))
+    return { label: 'CSS', extensions: [css()] }
   if (/\.mdx?$/i.test(props.path))
     return {
+      label: /\.mdx$/i.test(props.path) ? 'MDX' : 'Markdown',
       extensions: [
         yamlFrontmatter({
           content: markdown({
@@ -55,6 +60,6 @@ export function fileEditLanguage(props: { path: string }) {
         }),
       ],
     }
-  if (/\.py$/i.test(props.path)) return { extensions: [python()] }
-  return { extensions: [] }
+  if (/\.py$/i.test(props.path)) return { label: 'Python', extensions: [python()] }
+  return { label: 'Plain text', extensions: [] }
 }

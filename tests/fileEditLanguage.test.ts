@@ -5,23 +5,32 @@ import { ensureSyntaxTree } from '@codemirror/language'
 import { classHighlighter, highlightTree, tagHighlighter, tags } from '@lezer/highlight'
 import { fileEditLanguage } from '../src/components/FileEdit/fileEditLanguage'
 
-test('requested file types receive language parsing', () => {
+test('requested file types receive language parsing and labels', () => {
   const fixtures = [
-    { path: 'test.ts', text: 'const value: number = 1' },
-    { path: 'test.js', text: 'const value = 1' },
-    { path: 'test.cjs', text: 'module.exports = 1' },
-    { path: 'test.mjs', text: 'export const value = 1' },
-    { path: 'test.json', text: '{"value": 1}' },
-    { path: 'test.toml', text: '[section]\nvalue = 1\n' },
-    { path: 'test.md', text: '# Title\n' },
-    { path: 'test.mdx', text: '# Title\n\n<Component />\n' },
+    { path: 'test.ts', text: 'const value: number = 1', label: 'TypeScript' },
+    { path: 'test.tsx', text: 'export const App = () => <div />', label: 'TypeScript JSX' },
+    { path: 'test.js', text: 'const value = 1', label: 'JavaScript' },
+    { path: 'test.cjs', text: 'module.exports = 1', label: 'JavaScript' },
+    { path: 'test.mjs', text: 'export const value = 1', label: 'JavaScript' },
+    { path: 'test.json', text: '{"value": 1}', label: 'JSON' },
+    { path: 'tsconfig.jsonc', text: '{"value": 1}', label: 'JSON' },
+    { path: 'config.yml', text: 'name: test\n', label: 'YAML' },
+    { path: 'config.yaml', text: 'name: test\n', label: 'YAML' },
+    { path: 'deploy.sh', text: 'echo "ok"\n', label: 'Shell' },
+    { path: '.env.local', text: 'PORT=3000\n', label: 'Shell' },
+    { path: 'styles.scss', text: '.a { color: red; }\n', label: 'CSS' },
+    { path: 'test.toml', text: '[section]\nvalue = 1\n', label: 'TOML' },
+    { path: 'test.md', text: '# Title\n', label: 'Markdown' },
+    { path: 'test.mdx', text: '# Title\n\n<Component />\n', label: 'MDX' },
   ]
   fixtures.forEach((fixture) => {
-    const extensions = fileEditLanguage({ path: fixture.path }).extensions
+    const { extensions, label } = fileEditLanguage({ path: fixture.path })
+    assert.equal(label, fixture.label, fixture.path)
     assert.ok(extensions.length, fixture.path)
     const state = EditorState.create({ doc: fixture.text, extensions })
     assert.ok(ensureSyntaxTree(state, fixture.text.length, 1000), fixture.path)
   })
+  assert.equal(fileEditLanguage({ path: 'README.txt' }).label, 'Plain text')
 })
 
 test('Markdown highlights front matter, headings, inline code and fenced languages', () => {

@@ -1,6 +1,4 @@
 import { spawn } from 'node:child_process'
-import { createRequire } from 'node:module'
-import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import {
   readProjectFile,
@@ -13,12 +11,16 @@ import {
   resolveFormatterExecutable,
   type ProjectFormatterChoice,
 } from './detectProjectFormatter/detectProjectFormatter'
+import {
+  detectProjectLinter,
+  resolveLinterExecutable,
+  type LinterExecutable,
+  type ProjectLinterChoice,
+} from './detectProjectLinter/detectProjectLinter'
 import { findProjectCompletions, findProjectDefinition } from './legacyTypeScriptSpawn'
 import { run } from './fileEditingRun'
 import { diagnoseTypeScriptFile } from './projectTypeScriptService/projectTypeScriptService'
 
-const require = createRequire(import.meta.url)
-const linter = join(dirname(require.resolve('oxlint/package.json')), 'bin/oxlint')
 type Diagnostic = {
   from: number
   to: number
@@ -157,13 +159,31 @@ export async function formatProjectFileText(props: {
   return text
 }
 
-function lintDocument(props: {
+function lineStarts(text: string): number[] {
+  const lines = text.split('\n')
+  const starts: number[] = []
+  let offset = 0
+  lines.forEach((line) => {
+    starts.push(offset)
+    offset += line.length + 1
+  })
+  return starts
+}
+
+function lintWithOxlint(props: {
   root: string
   target: string
   text: string
+  executable: LinterExecutable
 }): Promise<Diagnostic[]> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [linter, '--lsp'], {
+    const command =
+      props.executable.kind === 'node' ? process.execPath : props.executable.executable
+    const args =
+      props.executable.kind === 'node'
+        ? [props.executable.executable, '--lsp']
+        : ['--lsp']
+    const child = spawn(command, args, {
       cwd: props.root,
       stdio: 'pipe',
     })
@@ -290,6 +310,162 @@ function lintDocument(props: {
   })
 }
 
+async function lintWithEslint(props: {
+  root: string
+  target: string
+  text: string
+  executable: LinterExecutable
+  configPath?: string
+}): Promise<Diagnostic[]> {
+  const cliArgs = [
+    '--stdin',
+    '--stdin-filename',
+    props.target,
+    '--format',
+    'json',
+    ...(props.configPath ? ['--config', props.configPath] : []),
+  ]
+  const result = await run({
+    command:
+      props.executable.kind === 'node' ? process.execPath : props.executable.executable,
+    args:
+      props.executable.kind === 'node'
+        ? [props.executable.executable, ...cliArgs]
+        : cliArgs,
+    cwd: props.root,
+    input: props.text,
+  })
+  if (result.code !== 0 && result.code !== 1)
+    throw new Error(result.stderr.trim() || 'ESLint failed to lint this file.')
+  const raw = result.stdout.trim()
+  if (!raw) return []
+  const parsed = JSON.parse(raw) as {
+    messages?: {
+      line?: number
+      column?: number
+      endLine?: number
+      endColumn?: number
+      severity?: number
+      message: string
+      ruleId?: string | null
+    }[]
+  }[]
+  const starts = lineStarts(props.text)
+  const messages = parsed[0]?.messages ?? []
+  return messages.slice(0, 200).map((item) => {
+    const startLine = Math.max(0, (item.line ?? 1) - 1)
+    const startCol = Math.max(0, (item.column ?? 1) - 1)
+    const from = (starts[startLine] ?? 0) + startCol
+    const endLine =
+      item.endLine !== undefined ? Math.max(0, item.endLine - 1) : startLine
+    const endCol =
+      item.endColumn !== undefined ? Math.max(0, item.endColumn - 1) : startCol + 1
+    const to = Math.max(from, (starts[endLine] ?? 0) + endCol)
+    return {
+      from,
+      to,
+      severity: item.severity === 2 ? ('error' as const) : ('warning' as const),
+      message: item.message,
+      source: item.ruleId ? `eslint: ${item.ruleId}` : 'eslint',
+    }
+  })
+}
+
+async function lintWithBiome(props: {
+  root: string
+  path: string
+  text: string
+  executable: LinterExecutable
+  configPath?: string
+}): Promise<Diagnostic[]> {
+  const cliArgs = [
+    'lint',
+    '--stdin-file-path',
+    props.path,
+    '--reporter',
+    'json',
+    ...(props.configPath ? ['--config-path', props.configPath] : []),
+  ]
+  const result = await run({
+    command:
+      props.executable.kind === 'node' ? process.execPath : props.executable.executable,
+    args:
+      props.executable.kind === 'node'
+        ? [props.executable.executable, ...cliArgs]
+        : cliArgs,
+    cwd: props.root,
+    input: props.text,
+  })
+  if (result.code !== 0 && result.code !== 1)
+    throw new Error(result.stderr.trim() || 'Biome failed to lint this file.')
+  const raw = result.stdout.trim()
+  if (!raw) return []
+  const parsed = JSON.parse(raw) as {
+    diagnostics?: {
+      category?: string
+      severity?: string
+      description?: string
+      message?: { content?: string }[]
+      location?: { span?: [number, number] | null }
+    }[]
+  }
+  return (parsed.diagnostics ?? []).slice(0, 200).map((item) => {
+    const span = item.location?.span
+    const from = span ? Math.max(0, span[0]) : 0
+    const to = span ? Math.max(from, span[1]) : from
+    const message =
+      item.description ||
+      (item.message ?? []).map((part) => part.content ?? '').join('') ||
+      'Lint issue'
+    return {
+      from,
+      to,
+      severity: item.severity === 'error' ? ('error' as const) : ('warning' as const),
+      message,
+      source: item.category ? `biome: ${item.category}` : 'biome',
+    }
+  })
+}
+
+async function lintProjectDocument(props: {
+  root: string
+  path: string
+  target: string
+  text: string
+  linter: ProjectLinterChoice
+}): Promise<Diagnostic[]> {
+  const executable = resolveLinterExecutable({
+    root: props.root,
+    name: props.linter.name,
+  })
+  if (!executable)
+    throw new Error(
+      `Linting is configured with ${props.linter.name}, but its CLI is not installed in this project.`,
+    )
+  if (props.linter.name === 'eslint')
+    return lintWithEslint({
+      root: props.root,
+      target: props.target,
+      text: props.text,
+      executable,
+      configPath: props.linter.configPath,
+    })
+  if (props.linter.name === 'biome')
+    return lintWithBiome({
+      root: props.root,
+      path: props.path,
+      text: props.text,
+      executable,
+      configPath: props.linter.configPath,
+    })
+  return lintWithOxlint({
+    root: props.root,
+    target: props.target,
+    text: props.text,
+    executable,
+  })
+}
+
 export async function diagnoseProjectFile(props: {
   root: string
   path: string
@@ -298,30 +474,43 @@ export async function diagnoseProjectFile(props: {
   const { target } = await resolveProjectFile({ root: props.root, path: props.path })
   await readProjectFile({ root: props.root, path: props.path })
   const diagnostics: Diagnostic[] = []
-  const tasks: Promise<void>[] = []
+  const tasks: { name: string; promise: Promise<void> }[] = []
   if (/\.[cm]?[jt]sx?$/i.test(props.path)) {
-    tasks.push(
-      diagnoseTypeScriptFile({
+    tasks.push({
+      name: 'TypeScript',
+      promise: diagnoseTypeScriptFile({
         root: props.root,
         path: props.path,
         text: props.text,
       }).then((result) => {
         diagnostics.push(...result)
       }),
-    )
-    tasks.push(
-      lintDocument({ root: props.root, target, text: props.text }).then((result) => {
+    })
+    const { linter } = detectProjectLinter({ root: props.root })
+    tasks.push({
+      name: linter.name,
+      promise: lintProjectDocument({
+        root: props.root,
+        path: props.path,
+        target,
+        text: props.text,
+        linter,
+      }).then((result) => {
         diagnostics.push(...result)
       }),
-    )
+    })
   }
-  const results = await Promise.allSettled(tasks)
+  const results = await Promise.allSettled(tasks.map((task) => task.promise))
+  const unavailableSources = tasks
+    .filter((_, index) => results[index]?.status === 'rejected')
+    .map((task) => task.name)
   return {
     diagnostics: diagnostics.map((diagnostic) => ({
       ...diagnostic,
       from: props.text.slice(0, diagnostic.from).replace(/\r\n/g, '\n').length,
       to: props.text.slice(0, diagnostic.to).replace(/\r\n/g, '\n').length,
     })),
-    unavailable: results.some((result) => result.status === 'rejected'),
+    unavailable: unavailableSources.length > 0,
+    unavailableSources,
   }
 }

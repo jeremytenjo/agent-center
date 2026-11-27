@@ -34,26 +34,29 @@ export function definitionHover(props: {
     class {
       view: EditorView
       pointer: { x: number; y: number } | null = null
-      option = false
+      modifier = false
       timer: ReturnType<typeof setTimeout> | undefined
       revision = 0
       current = ''
       inFlight = false
       cache = new Map<string, boolean>()
       onKeyDown = (event: KeyboardEvent) => {
-        if (event.key === 'Alt' && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
-          this.option = true
+        if (
+          (event.key === 'Alt' || event.key === 'Meta' || event.key === 'Control') &&
+          !event.shiftKey
+        ) {
+          this.modifier = true
           this.check()
-        } else if (event.ctrlKey || event.metaKey || event.shiftKey) this.clear()
+        } else if (event.shiftKey) this.clear()
       }
       onKeyUp = (event: KeyboardEvent) => {
-        if (event.key === 'Alt') {
-          this.option = false
+        if (event.key === 'Alt' || event.key === 'Meta' || event.key === 'Control') {
+          this.modifier = false
           this.clear()
         }
       }
       onBlur = () => {
-        this.option = false
+        this.modifier = false
         this.pointer = null
         this.clear()
       }
@@ -78,7 +81,7 @@ export function definitionHover(props: {
           this.view.dispatch({ effects: setHoveredDefinition.of(null) })
       }
       check() {
-        if (!this.option || !this.pointer) return
+        if (!this.modifier || !this.pointer) return
         const element = document.elementFromPoint(this.pointer.x, this.pointer.y)
         if (
           !element ||
@@ -113,7 +116,7 @@ export function definitionHover(props: {
           return
         }
         const lookup = () => {
-          if (revision !== this.revision || !this.option) return
+          if (revision !== this.revision || !this.modifier) return
           if (this.inFlight) {
             this.timer = setTimeout(lookup, 150)
             return
@@ -125,7 +128,7 @@ export function definitionHover(props: {
               if (
                 revision !== this.revision ||
                 this.view.state.sliceDoc() !== text ||
-                !this.option
+                !this.modifier
               )
                 return
               this.cache.set(key, found)
@@ -139,7 +142,7 @@ export function definitionHover(props: {
               this.inFlight = false
             })
         }
-        this.timer = setTimeout(lookup, 250)
+        this.timer = setTimeout(lookup, 120)
       }
       destroy() {
         this.revision++
@@ -153,14 +156,14 @@ export function definitionHover(props: {
       eventHandlers: {
         mousemove(event) {
           this.pointer = { x: event.clientX, y: event.clientY }
-          const option =
-            event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
-          if (!option) {
-            if (this.option || this.current) this.clear()
-            this.option = false
+          const modifier =
+            (event.altKey || event.metaKey || event.ctrlKey) && !event.shiftKey
+          if (!modifier) {
+            if (this.modifier || this.current) this.clear()
+            this.modifier = false
             return false
           }
-          this.option = true
+          this.modifier = true
           this.check()
           return false
         },

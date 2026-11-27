@@ -5,7 +5,15 @@ import { ChevronDownIcon, ChevronUpIcon, Undo2Icon, XIcon } from 'lucide-react'
 import { EditorView, keymap } from '@codemirror/view'
 import { Compartment, EditorSelection, EditorState } from '@codemirror/state'
 import { basicSetup } from 'codemirror'
-import { forceLinting, lintGutter, lintKeymap, linter } from '@codemirror/lint'
+import {
+  closeLintPanel,
+  forceLinting,
+  lintGutter,
+  lintKeymap,
+  linter,
+  openLintPanel,
+} from '@codemirror/lint'
+import { gotoLine } from '@codemirror/search'
 import {
   PROJECT_FILE_CHANGES_KEY,
   projectFileSwrKey,
@@ -15,6 +23,7 @@ import {
 import { apiGet, apiPost } from '../../utils/api'
 import { getActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 import { Button } from '../ui/button'
+import { Skeleton } from '../ui/skeleton'
 import { FileBreadcrumbs } from './FileBreadcrumbs'
 import { fileEditLanguage } from './fileEditLanguage'
 import { fileEditTheme } from './fileEditTheme'
@@ -25,11 +34,11 @@ import {
   fileEditCommandKeymap,
   fileEditDefinitionClick,
   fileEditHover,
-  fileEditRuler,
   fileEditSearchExtensions,
   fileEditSettingsExtensions,
+  fileEditSignatureHelp,
 } from './fileEditExtensions/fileEditExtensions'
-import { FileEditToolbar } from './FileEditToolbar'
+import { FileEditStatusBar, type CursorStatus } from './FileEditStatusBar'
 import { readFileEditSettings, type FileEditSettings } from './fileEditSettings'
 import {
   computeInlineChangeHunks,
@@ -39,6 +48,12 @@ import {
   setInlineChanges,
   type InlineChangeHunk,
 } from './inlineChanges/inlineChanges'
+
+type CodeAction = {
+  title: string
+  edits: { from: number; to: number; insert: string }[]
+}
+
 /**
  * Revealing an already-open file also activates its tab in the same beat, so
  * the editor can still be hidden (dockview overlays hide with visibility, not
@@ -79,6 +94,56 @@ function revealLocation(props: {
   focusEditor(props.view)
 }
 
+function replaceDocumentPreservingSelection(props: {
+  editor: EditorView
+  text: string
+}): void {
+  const scrollTop = props.editor.scrollDOM.scrollTop
+  const scrollLeft = props.editor.scrollDOM.scrollLeft
+  const lines = props.text.split(/\r?\n/)
+  const starts: number[] = []
+  let offset = 0
+  lines.forEach((line) => {
+    starts.push(offset)
+    offset += line.length + 1
+  })
+  const mapPosition = (value: number): number => {
+    const line = props.editor.state.doc.lineAt(value)
+    const index = Math.min(line.number - 1, lines.length - 1)
+    return starts[index]! + Math.min(value - line.from, lines[index]!.length)
+  }
+  const selection = EditorSelection.create(
+    props.editor.state.selection.ranges.map((range) =>
+      EditorSelection.range(mapPosition(range.anchor), mapPosition(range.head)),
+    ),
+    props.editor.state.selection.mainIndex,
+  )
+  props.editor.dispatch({
+    changes: { from: 0, to: props.editor.state.doc.length, insert: props.text },
+    selection,
+  })
+  requestAnimationFrame(() => {
+    if (!props.editor.dom.isConnected) return
+    props.editor.scrollDOM.scrollTop = scrollTop
+    props.editor.scrollDOM.scrollLeft = scrollLeft
+  })
+}
+
+function readCursorStatus(state: EditorState): CursorStatus {
+  const main = state.selection.main
+  const line = state.doc.lineAt(main.head)
+  const selectedChars = state.selection.ranges.reduce(
+    (sum, range) => sum + Math.abs(range.to - range.from),
+    0,
+  )
+  return {
+    line: line.number,
+    column: main.head - line.from + 1,
+    selectedChars,
+    cursorCount: state.selection.ranges.length,
+  }
+}
+
 export function FileEdit(props: {
   path: string
   line?: number
@@ -95,10 +160,32 @@ export function FileEdit(props: {
   const dirtyCallback = useRef(props.onDirtyChange)
   dirtyCallback.current = props.onDirtyChange
   const saveRef = useRef<() => void>(() => {})
-  const definitionRequest = useRef(0)
+  const initialLocation = useRef({ line: props.line, column: props.column })
+  initialLocation.current = { line: props.line, column: props.column }
   const [dirty, setDirty] = useState(false)
   const dirtyRef = useRef(false)
   dirtyRef.current = dirty
+  const [saving, setSaving] = useState(false)
+  const [editorReady, setEditorReady] = useState(false)
+  const [docRevision, setDocRevision] = useState(0)
+  const [diskChanged, setDiskChanged] = useState(false)
+  const [lineEnding, setLineEnding] = useState<'LF' | 'CRLF'>('LF')
+  const [cursor, setCursor] = useState<CursorStatus>({
+    line: 1,
+    column: 1,
+    selectedChars: 0,
+    cursorCount: 1,
+  })
+  const [diagnosticCounts, setDiagnosticCounts] = useState({ errors: 0, warnings: 0 })
+  const [problemsOpen, setProblemsOpen] = useState(false)
+  const [codeActionMenu, setCodeActionMenu] = useState<{
+    actions: CodeAction[]
+    top: number
+    left: number
+    snapshotText: string
+  } | null>(null)
+  const codeActionRef = useRef<HTMLDivElement>(null)
+
   const fileKey = projectFileSwrKey(props.path)
   const {
     data: fileData,
@@ -114,22 +201,27 @@ export function FileEdit(props: {
     PROJECT_FILE_CHANGES_KEY,
     subscribeProjectFileChanges,
   )
-  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [diagnosticError, setDiagnosticError] = useState('')
   const [definitionStatus, setDefinitionStatus] = useState('')
   const settingsCompartment = useRef(new Compartment())
-  const [editorSettings, setEditorSettings] = useState<FileEditSettings>(() =>
+  const [editorSettings] = useState<FileEditSettings>(() =>
     readFileEditSettings(),
   )
+  const settingsRef = useRef(editorSettings)
+  settingsRef.current = editorSettings
   const tsEnabled = /\.[cm]?[jt]sx?$/i.test(props.path)
-  const openDefinition = useCallback((location: { path: string; line: number; column?: number }) => {
-    window.dispatchEvent(
-      new CustomEvent('workspace-open-file', {
-        detail: location,
-      }),
-    )
-  }, [])
+  const languageInfo = fileEditLanguage({ path: props.path })
+  const openDefinition = useCallback(
+    (location: { path: string; line: number; column?: number }) => {
+      window.dispatchEvent(
+        new CustomEvent('workspace-open-file', {
+          detail: location,
+        }),
+      )
+    },
+    [],
+  )
   const [changePopup, setChangePopup] = useState<{
     hunk: InlineChangeHunk
     index: number
@@ -140,51 +232,66 @@ export function FileEdit(props: {
   const openChangePopup = useRef<
     (props: { hunk: InlineChangeHunk; clientX: number; clientY: number }) => void
   >(() => {})
-  openChangePopup.current = (props) => {
+  openChangePopup.current = (popupProps) => {
     const rect = host.current?.parentElement?.getBoundingClientRect()
     if (!rect) return
-    const index = hunks.current.findIndex((hunk) => hunk.id === props.hunk.id)
+    const index = hunks.current.findIndex((hunk) => hunk.id === popupProps.hunk.id)
     setChangePopup({
-      hunk: props.hunk,
+      hunk: popupProps.hunk,
       index: index < 0 ? 0 : index,
-      top: Math.max(8, Math.min(props.clientY - rect.top, rect.height - 160)),
+      top: Math.max(8, Math.min(popupProps.clientY - rect.top, rect.height - 160)),
     })
   }
   const savingRef = useRef(false)
   const saveQueued = useRef(false)
   const changeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const applyFileFromServer = (result: { text: string; version: string }): void => {
-    const editor = view.current
-    if (!editor || dirtyRef.current) return
-    if (result.version === version.current && result.text === editor.state.sliceDoc())
-      return
-    saved.current = result.text
-    version.current = result.version
-    editor.dispatch({
-      changes: { from: 0, to: editor.state.doc.length, insert: result.text },
-    })
-    hunks.current = []
-    editor.dispatch({
-      effects: setInlineChanges.of({ added: [], modified: [], deleted: [] }),
-    })
-    setChangePopup(null)
-    setDirty(false)
-    dirtyCallback.current(false)
-  }
+
+  const applyFileFromServer = useCallback(
+    (result: { text: string; version: string }, force = false): void => {
+      const editor = view.current
+      if (!editor) return
+      if (!force && dirtyRef.current) {
+        if (result.version !== version.current) setDiskChanged(true)
+        return
+      }
+      if (result.version === version.current && result.text === editor.state.sliceDoc())
+        return
+      saved.current = result.text
+      version.current = result.version
+      setLineEnding(result.text.includes('\r\n') ? 'CRLF' : 'LF')
+      replaceDocumentPreservingSelection({ editor, text: result.text })
+      hunks.current = []
+      editor.dispatch({
+        effects: setInlineChanges.of({ added: [], modified: [], deleted: [] }),
+      })
+      setChangePopup(null)
+      setDiskChanged(false)
+      setDirty(false)
+      dirtyCallback.current(false)
+      setDocRevision((rev) => rev + 1)
+    },
+    [],
+  )
 
   useEffect(() => {
-    if (!changedPath || dirtyRef.current) return
+    if (!changedPath) return
     if (!sameProjectRelativePath(changedPath, props.path)) return
+    if (dirtyRef.current) {
+      setDiskChanged(true)
+      return
+    }
     void mutateFile()
   }, [changedPath, mutateFile, props.path])
 
   useEffect(() => {
     if (fileLoadError)
-      setError(fileLoadError instanceof Error ? fileLoadError.message : String(fileLoadError))
+      setError(
+        fileLoadError instanceof Error ? fileLoadError.message : String(fileLoadError),
+      )
     else if (!fileLoading) setError('')
   }, [fileLoadError, fileLoading])
 
-  const scheduleInlineChanges = () => {
+  const scheduleInlineChanges = useCallback(() => {
     if (changeTimer.current) clearTimeout(changeTimer.current)
     changeTimer.current = setTimeout(() => {
       changeTimer.current = undefined
@@ -198,224 +305,208 @@ export function FileEdit(props: {
         ),
       })
     }, 180)
-  }
+  }, [])
+
+  // Tear down the editor only when switching files (not on line/column or SWR updates).
   useEffect(() => {
-    if (!fileData || !host.current) {
-      setLoading(fileLoading)
-      return
-    }
-    if (view.current) {
-      applyFileFromServer(fileData)
-      setLoading(false)
-      return
-    }
-    let cancelled = false
-    setLoading(false)
-    hunks.current = []
-    setChangePopup(null)
-    const result = fileData
-    saved.current = result.text
-    version.current = result.version
-    dirtyCallback.current(false)
-    setError('')
-    const editor = new EditorView({
-      parent: host.current,
-      state: EditorState.create({
-        doc: result.text,
-            extensions: [
-              EditorState.lineSeparator.of(result.text.includes('\r\n') ? '\r\n' : '\n'),
-              basicSetup,
-              fileEditTheme,
-              inlineChanges,
-              ...definitionHover({
-                resolve: async (lookup) => {
-                  if (!/\.[cm]?[jt]sx?$/i.test(props.path)) return false
-                  const workspaceId = getActiveWorkspaceId()
-                  const result = await apiPost<{
-                    definition: { path: string; line: number; column: number } | null
-                  }>({
-                    path: '/api/project/file-definition',
-                    body: {
-                      path: props.path,
-                      text: lookup.text,
-                      position: lookup.position,
-                    },
-                  })
-                  return (
-                    !cancelled &&
-                    getActiveWorkspaceId() === workspaceId &&
-                    Boolean(result.definition)
-                  )
-                },
-              }).extensions,
-              EditorView.domEventHandlers({
-                mousedown(event, editor) {
-                  if (event.button !== 0) return false
-                  if (
-                    event.altKey &&
-                    !event.ctrlKey &&
-                    !event.metaKey &&
-                    !event.shiftKey
-                  ) {
-                    const target = event.target
-                    if (!(target instanceof HTMLElement) || !target.closest('.cm-line'))
-                      return false
-                    const position = editor.posAtCoords({
-                      x: event.clientX,
-                      y: event.clientY,
-                    })
-                    if (position === null) return false
-                    event.preventDefault()
-                    const text = editor.state.sliceDoc()
-                    const workspaceId = getActiveWorkspaceId()
-                    const requestId = ++definitionRequest.current
-                    setDefinitionStatus('Looking up definition…')
-                    void apiPost<{
-                      definition: { path: string; line: number; column: number } | null
-                    }>({
-                      path: '/api/project/file-definition',
-                      body: { path: props.path, text, position },
-                    })
-                      .then((result) => {
-                        if (
-                          cancelled ||
-                          definitionRequest.current !== requestId ||
-                          editor.state.sliceDoc() !== text ||
-                          getActiveWorkspaceId() !== workspaceId
-                        )
-                          return
-                        if (!result.definition) {
-                          setDefinitionStatus('')
-                          return
-                        }
-                        setDefinitionStatus('')
-                        window.dispatchEvent(
-                          new CustomEvent('workspace-open-file', {
-                            detail: result.definition,
-                          }),
-                        )
-                      })
-                      .catch(() => {
-                        if (
-                          !cancelled &&
-                          definitionRequest.current === requestId &&
-                          getActiveWorkspaceId() === workspaceId
-                        )
-                          setDefinitionStatus('Definition lookup is unavailable.')
-                      })
-                    return true
-                  }
-                  const target = event.target
-                  if (!(target instanceof HTMLElement)) return false
-                  const lineElement = target.closest('.cm-line')
-                  if (!(lineElement instanceof HTMLElement)) return false
-                  const rect = lineElement.getBoundingClientRect()
-                  if (event.clientX - rect.left > 6) return false
-                  const pos = editor.posAtDOM(lineElement, 0)
-                  const line = editor.state.doc.lineAt(pos).number
-                  const hunk = hunkAtLine({ hunks: hunks.current, line })
-                  if (!hunk) return false
-                  event.preventDefault()
-                  openChangePopup.current({
-                    hunk,
-                    clientX: event.clientX,
-                    clientY: event.clientY,
-                  })
-                  return true
-                },
-              }),
-              ...fileEditLanguage({ path: props.path }).extensions,
-              fileEditCompletions({
-                path: props.path,
-                enabled: tsEnabled,
-              }),
-              fileEditSearchExtensions(),
-              fileEditHover({ path: props.path, enabled: tsEnabled }),
-              fileEditCommandKeymap({
-                path: props.path,
-                enabled: tsEnabled,
-                onNavigate: openDefinition,
-              }),
-              fileEditDefinitionClick({
-                path: props.path,
-                enabled: tsEnabled,
-                onNavigate: openDefinition,
-              }),
-              settingsCompartment.current.of([
-                ...fileEditSettingsExtensions(editorSettings),
-                fileEditRuler(editorSettings),
-              ]),
-              lintGutter(),
-              inlineDiagnostics,
-              keymap.of(lintKeymap),
-              linter(
-                async (editor) => {
-                  const text = editor.state.sliceDoc()
-                  try {
-                    const result = await apiPost<{
-                      diagnostics: {
-                        from: number
-                        to: number
-                        severity: 'error' | 'warning'
-                        message: string
-                        source: string
-                      }[]
-                      unavailable: boolean
-                    }>({
-                      path: '/api/project/file-diagnostics',
-                      body: { path: props.path, text },
-                    })
-                    if (!cancelled && editor.state.sliceDoc() === text)
-                      setDiagnosticError(
-                        result.unavailable ? 'Some diagnostics are unavailable.' : '',
-                      )
-                    return result.diagnostics.map((item) => ({
-                      ...item,
-                      from: Math.min(item.from, editor.state.doc.length),
-                      to: Math.min(item.to, editor.state.doc.length),
-                    }))
-                  } catch {
-                    if (!cancelled && editor.state.sliceDoc() === text)
-                      setDiagnosticError('Diagnostics are unavailable.')
-                    return []
-                  }
-                },
-                { delay: 300 },
-              ),
-              keymap.of([
-                {
-                  key: 'Mod-s',
-                  run: () => {
-                    saveRef.current()
-                    return true
-                  },
-                },
-              ]),
-              EditorView.updateListener.of((update) => {
-                if (!update.docChanged) return
-                setDefinitionStatus('')
-                setChangePopup(null)
-                const changed = update.state.sliceDoc() !== saved.current
-                setDirty(changed)
-                dirtyCallback.current(changed)
-                scheduleInlineChanges()
-              }),
-        ],
-      }),
-    })
-    view.current = editor
-    revealLocation({ view: editor, line: props.line, column: props.column })
     return () => {
-      cancelled = true
       if (changeTimer.current) {
         clearTimeout(changeTimer.current)
         changeTimer.current = undefined
       }
       view.current?.destroy()
       view.current = null
+      setEditorReady(false)
+      setDiskChanged(false)
+      setCodeActionMenu(null)
+      setDiagnosticCounts({ errors: 0, warnings: 0 })
       dirtyCallback.current(false)
     }
-  }, [fileData, fileLoading, openDefinition, props.column, props.line, props.path, tsEnabled])
+  }, [props.path])
+
+  // Mount the EditorView once initial fileData arrives; subsequent fileData updates sync in place.
+  useEffect(() => {
+    if (!fileData || !host.current) return
+    if (view.current) {
+      applyFileFromServer(fileData)
+      return
+    }
+    let cancelled = false
+    hunks.current = []
+    setChangePopup(null)
+    setDiskChanged(false)
+    const result = fileData
+    saved.current = result.text
+    version.current = result.version
+    setLineEnding(result.text.includes('\r\n') ? 'CRLF' : 'LF')
+    dirtyCallback.current(false)
+    setError('')
+    const currentSettings = settingsRef.current
+    const editor = new EditorView({
+      parent: host.current,
+      state: EditorState.create({
+        doc: result.text,
+        extensions: [
+          EditorState.lineSeparator.of(result.text.includes('\r\n') ? '\r\n' : '\n'),
+          basicSetup,
+          fileEditTheme,
+          inlineChanges,
+          ...definitionHover({
+            resolve: async (lookup) => {
+              if (!/\.[cm]?[jt]sx?$/i.test(props.path)) return false
+              const workspaceId = getActiveWorkspaceId()
+              const lookupResult = await apiPost<{
+                definition: { path: string; line: number; column: number } | null
+              }>({
+                path: '/api/project/file-definition',
+                body: {
+                  path: props.path,
+                  text: lookup.text,
+                  position: lookup.position,
+                },
+              })
+              return (
+                !cancelled &&
+                getActiveWorkspaceId() === workspaceId &&
+                Boolean(lookupResult.definition)
+              )
+            },
+          }).extensions,
+          EditorView.domEventHandlers({
+            mousedown(event, editorInstance) {
+              if (event.button !== 0 || event.altKey || event.metaKey || event.ctrlKey)
+                return false
+              const target = event.target
+              if (!(target instanceof HTMLElement)) return false
+              const lineElement = target.closest('.cm-line')
+              if (!(lineElement instanceof HTMLElement)) return false
+              const rect = lineElement.getBoundingClientRect()
+              if (event.clientX - rect.left > 6) return false
+              const pos = editorInstance.posAtDOM(lineElement, 0)
+              const line = editorInstance.state.doc.lineAt(pos).number
+              const hunk = hunkAtLine({ hunks: hunks.current, line })
+              if (!hunk) return false
+              event.preventDefault()
+              openChangePopup.current({
+                hunk,
+                clientX: event.clientX,
+                clientY: event.clientY,
+              })
+              return true
+            },
+          }),
+          ...fileEditLanguage({ path: props.path }).extensions,
+          fileEditCompletions({
+            path: props.path,
+            enabled: tsEnabled,
+          }),
+          fileEditSearchExtensions(),
+          fileEditHover({ path: props.path, enabled: tsEnabled }),
+          fileEditSignatureHelp({ path: props.path, enabled: tsEnabled }),
+          fileEditCommandKeymap({
+            path: props.path,
+            enabled: tsEnabled,
+            onNavigate: openDefinition,
+            onStatus: setDefinitionStatus,
+          }),
+          fileEditDefinitionClick({
+            path: props.path,
+            enabled: tsEnabled,
+            onNavigate: openDefinition,
+            onStatus: setDefinitionStatus,
+          }),
+          settingsCompartment.current.of([
+            ...fileEditSettingsExtensions(currentSettings),
+          ]),
+          lintGutter(),
+          inlineDiagnostics,
+          keymap.of(lintKeymap),
+          linter(
+            async (editorInstance) => {
+              const text = editorInstance.state.sliceDoc()
+              try {
+                const diagResult = await apiPost<{
+                  diagnostics: {
+                    from: number
+                    to: number
+                    severity: 'error' | 'warning'
+                    message: string
+                    source: string
+                  }[]
+                  unavailable: boolean
+                  unavailableSources?: string[]
+                }>({
+                  path: '/api/project/file-diagnostics',
+                  body: { path: props.path, text },
+                })
+                if (!cancelled && editorInstance.state.sliceDoc() === text) {
+                  if (diagResult.unavailable) {
+                    const sources = diagResult.unavailableSources?.join(', ')
+                    setDiagnosticError(
+                      sources
+                        ? `Diagnostics unavailable (${sources}).`
+                        : 'Some diagnostics are unavailable.',
+                    )
+                  } else {
+                    setDiagnosticError('')
+                  }
+                  const errors = diagResult.diagnostics.filter(
+                    (item) => item.severity === 'error',
+                  ).length
+                  const warnings = diagResult.diagnostics.length - errors
+                  setDiagnosticCounts({ errors, warnings })
+                }
+                return diagResult.diagnostics.map((item) => ({
+                  ...item,
+                  from: Math.min(item.from, editorInstance.state.doc.length),
+                  to: Math.min(item.to, editorInstance.state.doc.length),
+                }))
+              } catch {
+                if (!cancelled && editorInstance.state.sliceDoc() === text)
+                  setDiagnosticError('Diagnostics are unavailable.')
+                return []
+              }
+            },
+            { delay: 300 },
+          ),
+          keymap.of([
+            {
+              key: 'Mod-s',
+              run: () => {
+                saveRef.current()
+                return true
+              },
+            },
+          ]),
+          EditorView.updateListener.of((update) => {
+            if (update.selectionSet || update.docChanged)
+              setCursor(readCursorStatus(update.state))
+            if (!update.docChanged) return
+            setDefinitionStatus('')
+            setChangePopup(null)
+            setCodeActionMenu(null)
+            const changed = update.state.sliceDoc() !== saved.current
+            setDirty(changed)
+            dirtyCallback.current(changed)
+            setDocRevision((rev) => rev + 1)
+            scheduleInlineChanges()
+          }),
+        ],
+      }),
+    })
+    view.current = editor
+    setCursor(readCursorStatus(editor.state))
+    setEditorReady(true)
+    setDocRevision((rev) => rev + 1)
+    revealLocation({
+      view: editor,
+      line: initialLocation.current.line,
+      column: initialLocation.current.column,
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [applyFileFromServer, fileData, openDefinition, props.path, scheduleInlineChanges, tsEnabled])
 
   useEffect(() => {
     const editor = view.current
@@ -423,7 +514,6 @@ export function FileEdit(props: {
     editor.dispatch({
       effects: settingsCompartment.current.reconfigure([
         ...fileEditSettingsExtensions(editorSettings),
-        fileEditRuler(editorSettings),
       ]),
     })
   }, [editorSettings])
@@ -437,10 +527,9 @@ export function FileEdit(props: {
         path: '/api/project/file-format',
         body: { path: props.path, text },
       })
-      if (view.current !== editor) return
-      editor.dispatch({
-        changes: { from: 0, to: editor.state.doc.length, insert: result.text },
-      })
+      if (view.current !== editor || editor.state.sliceDoc() !== text) return
+      if (result.text !== text)
+        replaceDocumentPreservingSelection({ editor, text: result.text })
       setError('')
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure))
@@ -456,37 +545,89 @@ export function FileEdit(props: {
         path: '/api/project/file-organize-imports',
         body: { path: props.path, text },
       })
-      if (!result || view.current !== editor) return
-      editor.dispatch({
-        changes: { from: 0, to: editor.state.doc.length, insert: result.text },
-      })
+      if (!result || view.current !== editor || editor.state.sliceDoc() !== text) return
+      if (result.text !== text)
+        replaceDocumentPreservingSelection({ editor, text: result.text })
       forceLinting(editor)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure))
     }
   }, [props.path, tsEnabled])
 
+  const openQuickFix = useCallback(async (): Promise<void> => {
+    const editor = view.current
+    if (!editor || !tsEnabled) return
+    const position = editor.state.selection.main.head
+    const text = editor.state.sliceDoc()
+    try {
+      const actions = await apiPost<CodeAction[]>({
+        path: '/api/project/file-code-actions',
+        body: { path: props.path, text, position },
+      })
+      if (view.current !== editor || editor.state.sliceDoc() !== text) return
+      if (!actions.length) {
+        setDefinitionStatus('No quick fixes available at cursor.')
+        return
+      }
+      const rect = host.current?.parentElement?.getBoundingClientRect()
+      const coords = editor.coordsAtPos(position)
+      const top =
+        rect && coords
+          ? Math.max(8, Math.min(coords.bottom - rect.top + 4, rect.height - 160))
+          : 48
+      const left =
+        rect && coords
+          ? Math.max(8, Math.min(coords.left - rect.left, rect.width - 300))
+          : 16
+      setCodeActionMenu({ actions, top, left, snapshotText: text })
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure))
+    }
+  }, [props.path, tsEnabled])
+
+  const applyCodeAction = (action: CodeAction): void => {
+    const editor = view.current
+    if (!editor || !codeActionMenu) return
+    if (editor.state.sliceDoc() !== codeActionMenu.snapshotText) {
+      setCodeActionMenu(null)
+      return
+    }
+    const changes = [...action.edits]
+      .sort((a, b) => b.from - a.from)
+      .map((edit) => ({ from: edit.from, to: edit.to, insert: edit.insert }))
+    editor.dispatch({ changes })
+    forceLinting(editor)
+    setCodeActionMenu(null)
+    editor.focus()
+  }
+
   useEffect(() => {
     const root = host.current
     if (!root) return
     const onFormat = (): void => void formatDocument()
     const onOrganize = (): void => void organizeImports()
+    const onCodeActions = (): void => void openQuickFix()
     root.addEventListener('file-edit-format', onFormat)
     root.addEventListener('file-edit-organize-imports', onOrganize)
+    root.addEventListener('file-edit-code-actions', onCodeActions)
     return () => {
       root.removeEventListener('file-edit-format', onFormat)
       root.removeEventListener('file-edit-organize-imports', onOrganize)
+      root.removeEventListener('file-edit-code-actions', onCodeActions)
     }
-  }, [formatDocument, organizeImports])
+  }, [formatDocument, openQuickFix, organizeImports])
 
+  // Debounce auto-save: resets on every edit so it only saves 2s after typing pauses.
   useEffect(() => {
-    if (!dirty || !editorSettings.autoSave) return
+    if (!dirty || !editorSettings.autoSave || diskChanged) return
     const timer = setTimeout(() => saveRef.current(), 2000)
     return () => clearTimeout(timer)
-  }, [dirty, editorSettings.autoSave])
+  }, [dirty, diskChanged, docRevision, editorSettings.autoSave])
+
   useEffect(() => {
     revealLocation({ view: view.current, line: props.line, column: props.column })
   }, [props.column, props.line, props.path])
+
   useEffect(() => {
     const onReveal = (event: Event) => {
       const detail = (event as CustomEvent<unknown>).detail
@@ -524,12 +665,29 @@ export function FileEdit(props: {
     }
   }, [changePopup])
 
+  useEffect(() => {
+    if (!codeActionMenu) return
+    const onPointerDown = (event: PointerEvent): void => {
+      if (codeActionRef.current?.contains(event.target as Node)) return
+      setCodeActionMenu(null)
+    }
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') setCodeActionMenu(null)
+    }
+    document.addEventListener('pointerdown', onPointerDown, true)
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      window.removeEventListener('keydown', onKeyDown, true)
+    }
+  }, [codeActionMenu])
+
   const showChange = (index: number): void => {
     const editor = view.current
     const list = hunks.current
     if (!editor || list.length === 0) return
     const next = (index + list.length) % list.length
-    const hunk = list[next]
+    const hunk = list[next]!
     const line = editor.state.doc.line(Math.min(hunk.startLine, editor.state.doc.lines))
     editor.dispatch({
       effects: EditorView.scrollIntoView(line.from, { y: 'nearest' }),
@@ -567,7 +725,18 @@ export function FileEdit(props: {
     editor.focus()
   }
 
-  const save = async (): Promise<void> => {
+  const reloadFromDisk = async (): Promise<void> => {
+    try {
+      const fresh = await apiGet<{ text: string; version: string }>({ path: fileKey })
+      applyFileFromServer(fresh, true)
+      void mutateFile(fresh, { revalidate: false })
+      setError('')
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure))
+    }
+  }
+
+  const save = async (options?: { forceOverwrite?: boolean }): Promise<void> => {
     if (!view.current) return
     if (savingRef.current) {
       saveQueued.current = true
@@ -575,11 +744,17 @@ export function FileEdit(props: {
     }
     const editor = view.current
     savingRef.current = true
-    const text = view.current.state.sliceDoc()
+    setSaving(true)
+    const text = editor.state.sliceDoc()
     try {
+      let saveVersion = version.current
+      if (options?.forceOverwrite) {
+        const latest = await apiGet<{ text: string; version: string }>({ path: fileKey })
+        saveVersion = latest.version
+      }
       const result = await apiPost<{ version: string; text: string }>({
         path: '/api/project/file',
-        body: { path: props.path, text, version: version.current },
+        body: { path: props.path, text, version: saveVersion },
       })
       if (view.current !== editor) return
       saved.current = result.text
@@ -589,28 +764,7 @@ export function FileEdit(props: {
         view.current.state.sliceDoc() === text &&
         text !== result.text
       ) {
-        const lines = result.text.split(/\r?\n/)
-        const starts: number[] = []
-        let offset = 0
-        lines.forEach((line) => {
-          starts.push(offset)
-          offset += line.length + 1
-        })
-        const position = (value: number): number => {
-          const line = editor.state.doc.lineAt(value)
-          const index = Math.min(line.number - 1, lines.length - 1)
-          return starts[index]! + Math.min(value - line.from, lines[index]!.length)
-        }
-        const selection = EditorSelection.create(
-          editor.state.selection.ranges.map((range) =>
-            EditorSelection.range(position(range.anchor), position(range.head)),
-          ),
-          editor.state.selection.mainIndex,
-        )
-        view.current.dispatch({
-          changes: { from: 0, to: view.current.state.doc.length, insert: result.text },
-          selection,
-        })
+        replaceDocumentPreservingSelection({ editor: view.current, text: result.text })
       }
       const changed = view.current?.state.sliceDoc() !== result.text
       if (changeTimer.current) {
@@ -622,22 +776,33 @@ export function FileEdit(props: {
       })
       hunks.current = []
       setChangePopup(null)
+      setDiskChanged(false)
       setDirty(changed)
       dirtyCallback.current(changed)
       if (view.current) forceLinting(view.current)
       setError('')
-      void mutateFile({ text: result.text, version: result.version }, { revalidate: false })
+      void mutateFile(
+        { text: result.text, version: result.version },
+        { revalidate: false },
+      )
       props.onSaved?.()
     } catch (failure) {
       if (view.current === editor) {
         const message = failure instanceof Error ? failure.message : String(failure)
-        // Syntax errors belong on the offending line; the formatter banner repeats
-        // the same diagnostics at the top.
-        if (message.startsWith('Formatting failed:')) setError('')
-        else setError(message)
+        if (/changed on disk/i.test(message)) {
+          setDiskChanged(true)
+          setError('')
+        } else if (message.startsWith('Formatting failed:')) {
+          // Syntax errors belong on the offending line; the formatter banner repeats
+          // the same diagnostics at the top.
+          setError('')
+        } else {
+          setError(message)
+        }
       }
     } finally {
       savingRef.current = false
+      setSaving(false)
       if (saveQueued.current && view.current === editor) {
         saveQueued.current = false
         saveRef.current()
@@ -647,6 +812,7 @@ export function FileEdit(props: {
   saveRef.current = () => {
     void save()
   }
+
   useEffect(() => {
     const ref = props.saveRef
     if (!ref) return
@@ -655,6 +821,7 @@ export function FileEdit(props: {
       ref.current = null
     }
   }, [props.saveRef])
+
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
       if (dirty) event.preventDefault()
@@ -662,39 +829,147 @@ export function FileEdit(props: {
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
+
+  const toggleProblems = (): void => {
+    const editor = view.current
+    if (!editor) return
+    if (problemsOpen) {
+      closeLintPanel(editor)
+      setProblemsOpen(false)
+    } else {
+      openLintPanel(editor)
+      setProblemsOpen(true)
+    }
+  }
+
+  const showLoadingSkeleton = fileLoading && !editorReady
+
   return (
     <div className='relative flex h-full min-h-0 flex-col bg-background'>
       <div className='flex h-8 shrink-0 items-center gap-2 border-b border-border px-3'>
         <FileBreadcrumbs path={props.path} />
       </div>
-      <FileEditToolbar
-        path={props.path}
-        viewRef={view}
-        tsEnabled={tsEnabled}
-        onSettingsChange={setEditorSettings}
-        onRevealLine={(line) => revealLocation({ view: view.current, line })}
-        onFormat={() => void formatDocument()}
-        onOrganizeImports={() => void organizeImports()}
-      />
-      {loading ? (
-        <p className='p-3 text-sm text-muted-foreground'>Loading file…</p>
+      {diskChanged ? (
+        <div
+          role='alert'
+          className='flex flex-wrap items-center justify-between gap-2 border-b border-warning/30 bg-warning/10 px-3 py-1.5 text-xs text-warning'
+        >
+          <span>This file changed on disk while you have unsaved edits.</span>
+          <div className='flex items-center gap-1.5'>
+            <Button
+              type='button'
+              size='xs'
+              variant='secondary'
+              onClick={() => void reloadFromDisk()}
+            >
+              Reload from disk
+            </Button>
+            <Button
+              type='button'
+              size='xs'
+              variant='destructive'
+              disabled={saving}
+              onClick={() => void save({ forceOverwrite: true })}
+            >
+              Overwrite disk
+            </Button>
+          </div>
+        </div>
       ) : null}
       {error ? (
-        <p role='alert' className='px-3 py-2 text-sm text-destructive'>
-          {error}
-        </p>
+        <div
+          role='alert'
+          className='flex items-center justify-between gap-2 border-b border-destructive/30 bg-destructive/10 px-3 py-1.5 text-xs text-destructive'
+        >
+          <span>{error}</span>
+          <Button
+            type='button'
+            size='icon-xs'
+            variant='ghost'
+            aria-label='Dismiss error'
+            onClick={() => setError('')}
+          >
+            <XIcon className='size-3.5' />
+          </Button>
+        </div>
       ) : null}
       {diagnosticError ? (
-        <p role='status' className='px-3 py-2 text-xs text-muted-foreground'>
-          {diagnosticError}
-        </p>
+        <div
+          role='status'
+          className='flex items-center justify-between gap-2 border-b border-border/60 bg-muted/30 px-3 py-1 text-xs text-muted-foreground'
+        >
+          <span>{diagnosticError}</span>
+          <Button
+            type='button'
+            size='icon-xs'
+            variant='ghost'
+            aria-label='Dismiss diagnostics notice'
+            onClick={() => setDiagnosticError('')}
+          >
+            <XIcon className='size-3' />
+          </Button>
+        </div>
       ) : null}
       {definitionStatus ? (
-        <p role='status' className='px-3 py-2 text-xs text-muted-foreground'>
+        <p role='status' className='px-3 py-1 text-xs text-muted-foreground'>
           {definitionStatus}
         </p>
       ) : null}
-      <div ref={host} className='min-h-0 flex-1 overflow-hidden text-sm' />
+      {showLoadingSkeleton ? (
+        <div className='flex flex-1 flex-col gap-2.5 p-4' aria-busy='true'>
+          <Skeleton className='h-4 w-48' />
+          <Skeleton className='h-4 w-80 max-w-full' />
+          <Skeleton className='h-4 w-64 max-w-full' />
+          <Skeleton className='h-4 w-96 max-w-full' />
+          <Skeleton className='h-4 w-56 max-w-full' />
+          <Skeleton className='h-4 w-72 max-w-full' />
+        </div>
+      ) : null}
+      <div
+        ref={host}
+        className={
+          showLoadingSkeleton
+            ? 'hidden'
+            : 'min-h-0 flex-1 overflow-hidden text-sm'
+        }
+      />
+      <FileEditStatusBar
+        cursor={cursor}
+        errors={diagnosticCounts.errors}
+        warnings={diagnosticCounts.warnings}
+        tabSize={editorSettings.tabSize}
+        lineEnding={lineEnding}
+        languageLabel={languageInfo.label}
+        dirty={dirty}
+        saving={saving}
+        onToggleProblems={toggleProblems}
+        onGoToLine={() => {
+          if (view.current) gotoLine(view.current)
+        }}
+      />
+      {codeActionMenu ? (
+        <div
+          ref={codeActionRef}
+          role='menu'
+          className='absolute z-50 w-72 overflow-hidden rounded-lg border border-border bg-popover p-1 shadow-xl'
+          style={{ top: codeActionMenu.top, left: codeActionMenu.left }}
+        >
+          <div className='px-2 py-1 text-[11px] font-medium text-muted-foreground'>
+            Quick fixes
+          </div>
+          {codeActionMenu.actions.map((action, index) => (
+            <button
+              key={`${index}-${action.title}`}
+              type='button'
+              role='menuitem'
+              className='flex w-full items-center rounded-sm px-2 py-1.5 text-left text-xs text-popover-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:outline-none'
+              onClick={() => applyCodeAction(action)}
+            >
+              <span className='truncate'>{action.title}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
       {changePopup ? (
         <div
           ref={popupRef}
