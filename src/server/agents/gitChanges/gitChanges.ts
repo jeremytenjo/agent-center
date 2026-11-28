@@ -1,6 +1,8 @@
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { realpath } from 'node:fs/promises'
 import { devNull } from 'node:os'
+import { basename, dirname, isAbsolute, relative } from 'node:path'
 import { promisify } from 'node:util'
 
 import type { ProviderActivity } from '../../../schemas/providerEvent.schema'
@@ -129,6 +131,116 @@ export async function readGitChanges(props: {
   }
 }
 
+const fileEditTools = new Set(['Edit', 'MultiEdit', 'Write', 'NotebookEdit'])
+
+/** Absolute paths the agent's file-edit tools touched outside the conversation root. */
+export function outsideEditedPaths(props: {
+  root: string
+  activities: ProviderActivity[]
+}): string[] {
+  const paths = new Set<string>()
+  for (const activity of props.activities) {
+    if (activity.kind !== 'activity' || activity.type !== 'mcpToolCall') continue
+    if (!activity.tool || !fileEditTools.has(activity.tool)) continue
+    if (activity.status === 'failed') continue
+    const args = activity.arguments as Record<string, unknown> | undefined
+    const path = args?.file_path ?? args?.notebook_path
+    if (typeof path !== 'string' || !isAbsolute(path)) continue
+    const inside = relative(props.root, path)
+    if (inside && !inside.startsWith('..') && !isAbsolute(inside)) continue
+    paths.add(path)
+  }
+  return [...paths].slice(0, 25)
+}
+
+/**
+ * Diff files edited in other repositories. They have no per-turn baseline, so
+ * each diff is against that repository's HEAD. Paths are labelled with the
+ * repository name because they do not belong to the conversation root.
+ */
+async function readOutsideChanges(paths: string[]): Promise<GitChange[]> {
+  const changes: GitChange[] = []
+  for (const path of paths) {
+    let repo: string
+    try {
+      const { stdout } = await run('git', [
+        '-C',
+        dirname(path),
+        'rev-parse',
+        '--show-toplevel',
+      ])
+      repo = stdout.trim()
+    } catch {
+      continue
+    }
+    if (!repo) continue
+    // git reports the resolved top level (for example /private/var on macOS).
+    const resolved = await realpath(path).catch(() => path)
+    const label = `${basename(repo)}/${relative(repo, resolved)}`
+    const relabel = (change: GitChange): GitChange => ({
+      ...change,
+      path: label,
+    })
+    try {
+      const { stdout } = await run(
+        'git',
+        [
+          '-C',
+          repo,
+          'diff',
+          '--no-color',
+          '--no-ext-diff',
+          '--unified=3',
+          'HEAD',
+          '--',
+          path,
+        ],
+        { maxBuffer: 4 * 1024 * 1024 },
+      )
+      const tracked = parseChanges(stdout)
+      if (tracked.length > 0) {
+        changes.push(...tracked.map(relabel))
+        continue
+      }
+      const { stdout: untracked } = await run('git', [
+        '-C',
+        repo,
+        'ls-files',
+        '--others',
+        '--exclude-standard',
+        '--',
+        path,
+      ])
+      if (!untracked.trim()) continue
+      let diff = ''
+      try {
+        diff = (
+          await run(
+            'git',
+            [
+              '-C',
+              repo,
+              'diff',
+              '--no-index',
+              '--no-color',
+              '--no-ext-diff',
+              devNull,
+              path,
+            ],
+            { maxBuffer: 4 * 1024 * 1024 },
+          )
+        ).stdout
+      } catch (error) {
+        diff = (error as { stdout?: string }).stdout ?? ''
+      }
+      if (diff) changes.push({ path: label, kind: 'A', diff })
+    } catch {
+      continue
+    }
+  }
+  return changes
+}
+
 /** Append the authoritative per-turn working-tree summary for the response card. */
 export async function appendWorkingTreeChanges(props: {
   root: string
@@ -145,6 +257,13 @@ export async function appendWorkingTreeChanges(props: {
       ...(props.revision ? { revision: props.revision } : {}),
     })
   ).filter((change) => baseline.get(change.path) !== change.diff)
+  // Edits the agent made in another repository (for example Agent Center itself
+  // from a project's assistant) never appear in the root's git diff.
+  changes.push(
+    ...(await readOutsideChanges(
+      outsideEditedPaths({ root: props.root, activities: props.activities }),
+    )),
+  )
   if (changes.length === 0) return
   // A provider may report partial file-change items (and may not report any at
   // all). Replace them with the git summary so every model uses the same card.

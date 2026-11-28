@@ -47,9 +47,13 @@ test('leaves Agent Center state files out of the response card', async () => {
     git(root, ['add', 'example.ts'])
     git(root, ['commit', '-m', 'initial'])
     await writeFile(join(root, 'example.ts'), 'const value = 2\n')
-    await mkdir(join(root, '.agent-center', 'conversations'), { recursive: true })
+    await mkdir(join(root, '.agent-center', 'conversations'), {
+      recursive: true,
+    })
     await writeFile(join(root, '.agent-center', 'conversations', 'a.json'), '{}\n')
-    await mkdir(join(root, 'features', 'f-1', '.agent-center'), { recursive: true })
+    await mkdir(join(root, 'features', 'f-1', '.agent-center'), {
+      recursive: true,
+    })
     await writeFile(join(root, 'features', 'f-1', '.agent-center', 'state.json'), '{}\n')
 
     const changes = await readGitChanges({ root })
@@ -207,5 +211,59 @@ test('keeps provider file-change items when git has no summary', async () => {
     )
   } finally {
     await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('the response card includes files the agent edited in another repository', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'agent-center-git-changes-'))
+  const project = join(base, 'project')
+  const other = join(base, 'other-repo')
+  try {
+    for (const root of [project, other]) {
+      await mkdir(root, { recursive: true })
+      git(root, ['init'])
+      git(root, ['config', 'user.email', 'agent@example.com'])
+      git(root, ['config', 'user.name', 'Agent'])
+      await writeFile(join(root, 'example.ts'), 'const value = 1\n')
+      git(root, ['add', 'example.ts'])
+      git(root, ['commit', '-m', 'initial'])
+    }
+    await writeFile(join(other, 'example.ts'), 'const value = 2\n')
+    await writeFile(join(other, 'added.ts'), 'export {}\n')
+    const edit = (
+      id: string,
+      file_path: string,
+      status = 'completed',
+    ): ProviderActivity => ({
+      kind: 'activity',
+      id,
+      type: 'mcpToolCall',
+      tool: id.startsWith('w') ? 'Write' : 'Edit',
+      arguments: { file_path },
+      status,
+    })
+    const activities: ProviderActivity[] = [
+      edit('e1', join(other, 'example.ts')),
+      edit('w1', join(other, 'added.ts')),
+      edit('e2', join(project, 'example.ts')),
+      edit('e3', join(other, 'missing.ts'), 'failed'),
+    ]
+
+    await appendWorkingTreeChanges({ root: project, activities })
+
+    const card = activities.find(
+      (activity) => activity.kind === 'activity' && activity.type === 'fileChange',
+    )
+    assert.ok(card?.kind === 'activity')
+    assert.deepEqual(
+      card.changes?.map((change) => [change.path, change.kind]),
+      [
+        ['other-repo/example.ts', 'M'],
+        ['other-repo/added.ts', 'A'],
+      ],
+    )
+    assert.match(card.changes?.[0]?.diff ?? '', /\+const value = 2/)
+  } finally {
+    await rm(base, { recursive: true, force: true })
   }
 })
