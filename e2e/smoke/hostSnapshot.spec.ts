@@ -15,9 +15,25 @@ import {
   type TestProject,
 } from '../fixtures/createTestProject/createTestProject'
 import { waitForProjectPage } from '../fixtures/waitForProjectPage/waitForProjectPage'
+import { workingTreeCommit } from '../fixtures/workingTreeCommit/workingTreeCommit'
 
 const repositoryRoot = resolve(import.meta.dirname, '..', '..')
 const require = createRequire(import.meta.url)
+
+/**
+ * The commit the snapshot is built from. By default it is the working folder,
+ * uncommitted changes included, for quick local iteration. `SMOKE_REF=HEAD`
+ * (or any ref) checks only what is committed, which is what a release ships
+ * and also catches files that were never committed.
+ */
+const smokeRef = process.env.SMOKE_REF ?? 'working'
+const snapshotCommit = (): string =>
+  smokeRef === 'working'
+    ? workingTreeCommit({ repo: repositoryRoot }).commit
+    : execFileSync('git', ['rev-parse', '--verify', `${smokeRef}^{commit}`], {
+        cwd: repositoryRoot,
+        encoding: 'utf8',
+      }).trim()
 
 /** Resolves with the browser DevTools endpoint the app prints when it starts. */
 function waitForDevTools(props: {
@@ -48,12 +64,12 @@ function waitForDevTools(props: {
 }
 
 /**
- * What `npm run desktop` ships: a host snapshot of the latest commit (a
- * detached worktree with its own node_modules and desktop bundle) started from
- * the re-signed Agent Center app bundle. The test builds a real snapshot of
- * HEAD, launches it exactly as `desktop/start.ts` does, and connects over the
- * Chrome DevTools Protocol, so nothing test-only is added to the launch.
- * Uncommitted changes are not in the snapshot; this checks what ships.
+ * What `npm run desktop` runs: a host snapshot of a commit (a detached
+ * worktree with its own node_modules and desktop bundle) started from the
+ * re-signed Agent Center app bundle. The test builds a real snapshot of
+ * `snapshotCommit()`, launches it exactly as `desktop/start.ts` does, and
+ * connects over the Chrome DevTools Protocol, so nothing test-only is added to
+ * the launch.
  */
 test.describe('the shipped desktop app', () => {
   let project: TestProject
@@ -62,15 +78,15 @@ test.describe('the shipped desktop app', () => {
   let browser: Browser | undefined
   let page: Page
   const pageErrors: string[] = []
+  const commit = snapshotCommit()
 
   test.beforeAll(async () => {
     test.setTimeout(600_000)
     project = (await createTestProject()).project
-    // `ref: HEAD` pins this checkout's current commit, whichever branch it is on.
     const state = await updateHostSnapshot({
       repo: repositoryRoot,
       userData: project.userData,
-      ref: 'HEAD',
+      ref: commit,
     })
     snapshot = state.current
     if (!snapshot) throw new Error('No host snapshot was created.')
@@ -132,7 +148,7 @@ test.describe('the shipped desktop app', () => {
       page.getByRole('navigation', { name: 'Breadcrumb' }).getByText(projectName),
     ).toBeVisible()
     // The preload script from the snapshot's bundle exposed the desktop API,
-    // and the app knows it runs from the snapshot of this commit.
+    // and the app knows it runs from the snapshot of the tested commit.
     const host = (await page.evaluate(() =>
       window.agentCenterDesktop?.hostStatus?.(),
     )) as {
@@ -140,12 +156,7 @@ test.describe('the shipped desktop app', () => {
       current?: { commit: string } | null
     }
     expect(host.runningFromSnapshot).toBe(true)
-    expect(host.current?.commit).toBe(
-      execFileSync('git', ['rev-parse', 'HEAD'], {
-        cwd: repositoryRoot,
-        encoding: 'utf8',
-      }).trim(),
-    )
+    expect(host.current?.commit).toBe(commit)
     const health = await page.evaluate(async () => (await fetch('/api/health')).ok)
     expect(health).toBe(true)
   })
