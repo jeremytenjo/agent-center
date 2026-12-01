@@ -5,8 +5,14 @@ export function resolvePreviewScript(props: {
   port: string
   scripts: string[]
 }):
-  | { script: string; command: string; error: null }
-  | { script: null; command: null; error: string } {
+  | { script: string; command: string; error: null; fix: null }
+  | {
+      script: null
+      command: null
+      error: string
+      /** `npm-script` when choosing a package.json script would fix the error. */
+      fix: 'npm-script' | null
+    } {
   const quote = (value: string) =>
     /^[A-Za-z0-9_./:@+-]+$/.test(value) ? value : `'${value.replace(/'/g, "'\\''")}'`
   if (props.customCommand) {
@@ -15,6 +21,7 @@ export function resolvePreviewScript(props: {
         script: null,
         command: null,
         error: 'Set preview.command and preview.args together in Project settings.',
+        fix: null,
       }
     }
     return {
@@ -26,6 +33,7 @@ export function resolvePreviewScript(props: {
         .map(quote)
         .join(' '),
       error: null,
+      fix: null,
     }
   }
   const configured = props.configured?.trim() ?? ''
@@ -34,6 +42,7 @@ export function resolvePreviewScript(props: {
       script: null,
       command: null,
       error: 'Set the preview npm script in Project settings before starting the dev server.',
+      fix: 'npm-script',
     }
   }
   if (!props.scripts.includes(configured)) {
@@ -41,9 +50,15 @@ export function resolvePreviewScript(props: {
       script: null,
       command: null,
       error: `The preview script “${configured}” is not in package.json. Update it in Project settings.`,
+      fix: 'npm-script',
     }
   }
-  return { script: configured, command: `npm run ${quote(configured)}`, error: null }
+  return {
+    script: configured,
+    command: `npm run ${quote(configured)}`,
+    error: null,
+    fix: null,
+  }
 }
 
 export type PreviewStatus = 'checking' | 'running' | 'unavailable'

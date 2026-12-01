@@ -4,6 +4,7 @@ import {
   resolvePreviewScript,
   shouldStartPreview,
 } from '../src/pages/WorkspacePage/utils/previewScript'
+import { suggestPreviewScript } from '../src/components/PreviewScriptPicker/utils/suggestPreviewScript/suggestPreviewScript'
 import {
   requestPreviewTerminalRun,
   takePreviewTerminalRun,
@@ -19,7 +20,7 @@ test('uses only the configured preview script or command', () => {
       port: '3000',
       scripts: ['dev', 'web'],
     }),
-    { script: 'web', command: 'npm run web', error: null },
+    { script: 'web', command: 'npm run web', error: null, fix: null },
   )
   assert.deepEqual(
     resolvePreviewScript({
@@ -32,7 +33,9 @@ test('uses only the configured preview script or command', () => {
     {
       script: null,
       command: null,
-      error: 'Set the preview npm script in Project settings before starting the dev server.',
+      error:
+        'Set the preview npm script in Project settings before starting the dev server.',
+      fix: 'npm-script',
     },
   )
   assert.deepEqual(
@@ -43,7 +46,7 @@ test('uses only the configured preview script or command', () => {
       port: '3003',
       scripts: ['dev', 'dev:nextjs'],
     }),
-    { script: 'dev', command: 'npm run dev', error: null },
+    { script: 'dev', command: 'npm run dev', error: null, fix: null },
   )
   assert.deepEqual(
     resolvePreviewScript({
@@ -56,7 +59,9 @@ test('uses only the configured preview script or command', () => {
     {
       script: null,
       command: null,
-      error: 'The preview script “missing” is not in package.json. Update it in Project settings.',
+      error:
+        'The preview script “missing” is not in package.json. Update it in Project settings.',
+      fix: 'npm-script',
     },
   )
   assert.deepEqual(
@@ -67,7 +72,7 @@ test('uses only the configured preview script or command', () => {
       port: '3000',
       scripts: [],
     }),
-    { script: '__preview__', command: 'vite --port 3000', error: null },
+    { script: '__preview__', command: 'vite --port 3000', error: null, fix: null },
   )
 })
 
@@ -95,4 +100,22 @@ test('does not start a dev server over one that already serves the preview', () 
   assert.equal(shouldStartPreview({ status: 'running', devRunning: false }), false)
   assert.equal(shouldStartPreview({ status: 'unavailable', devRunning: true }), false)
   assert.equal(shouldStartPreview({ status: 'unavailable', devRunning: false }), true)
+})
+
+test('suggests the configured, then a conventional, then the first preview script', () => {
+  assert.deepEqual(
+    suggestPreviewScript({ scripts: ['build', 'web', 'dev'], current: 'web' }),
+    { script: 'web' },
+  )
+  assert.deepEqual(
+    suggestPreviewScript({ scripts: ['build', 'start', 'dev'], current: 'gone' }),
+    { script: 'dev' },
+  )
+  assert.deepEqual(suggestPreviewScript({ scripts: ['build', 'start'], current: null }), {
+    script: 'start',
+  })
+  assert.deepEqual(suggestPreviewScript({ scripts: ['build', 'lint'], current: null }), {
+    script: 'build',
+  })
+  assert.deepEqual(suggestPreviewScript({ scripts: [], current: null }), { script: null })
 })

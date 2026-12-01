@@ -31,6 +31,10 @@ import {
 } from 'lucide-react'
 
 import { NativePreview } from '../../components/PreviewWorkspace/NativePreview'
+import {
+  PreviewScriptPicker,
+  type PreviewScriptOption,
+} from '../../components/PreviewScriptPicker/PreviewScriptPicker'
 import { FileEdit } from '../../components/FileEdit/FileEdit'
 import { FileBreadcrumbs } from '../../components/FileEdit/FileBreadcrumbs'
 import { Button } from '../../components/ui/button'
@@ -301,6 +305,11 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   const [previewScript, setPreviewScript] = useState('')
   const [previewCommand, setPreviewCommand] = useState('')
   const [previewSetupError, setPreviewSetupError] = useState<string | null>(null)
+  // Set when picking a package.json script fixes the setup error in place.
+  const [previewScriptFix, setPreviewScriptFix] = useState<{
+    scripts: PreviewScriptOption[]
+    current: string | null
+  } | null>(null)
   const autoStartRequested = useRef(false)
   const devRunning =
     workspaceHasNpmScriptRun(workspaceKey) ||
@@ -310,8 +319,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   const devStarting = props.params.starting === true
   const [manualPreviewStarting, setManualPreviewStarting] = useState(false)
   const [previewStartError, setPreviewStartError] = useState<string | null>(null)
-  const previewBooting =
-    (devStarting || manualPreviewStarting) && !previewStartError
+  const previewBooting = (devStarting || manualPreviewStarting) && !previewStartError
   const previewOutput = useSyncExternalStore(
     subscribePreviewTerminalOutput,
     getPreviewTerminalOutputSnapshot,
@@ -345,12 +353,13 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
         }
         diagnostics: { message?: string }[]
       }>({ path: '/api/project/config?workspace=main' }),
-      apiGet<{ scripts: { name: string }[] }>({
+      apiGet<{ scripts: PreviewScriptOption[] }>({
         path: '/api/project/npm-scripts?workspace=main',
       }),
     ])
       .then(([config, scripts]) => {
         if (cancelled) return
+        setPreviewScriptFix(null)
         if (config.diagnostics.length > 0) {
           setPreviewSetupError(
             config.diagnostics[0]?.message ??
@@ -361,8 +370,9 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
           return
         }
         const preview = config.config?.preview
+        const configured = preview?.npmScript ?? preview?.script ?? null
         const resolved = resolvePreviewScript({
-          configured: preview?.npmScript ?? preview?.script ?? null,
+          configured,
           customCommand: preview?.command ?? null,
           args: preview?.args ?? null,
           port: new URL(props.params.url).port,
@@ -370,6 +380,8 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
         })
         if (resolved.error) {
           setPreviewSetupError(resolved.error)
+          if (resolved.fix === 'npm-script' && scripts.scripts.length > 0)
+            setPreviewScriptFix({ scripts: scripts.scripts, current: configured })
           setPreviewScript('')
           setPreviewCommand('')
           return
@@ -382,6 +394,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
       })
       .catch(() => {
         if (!cancelled) {
+          setPreviewScriptFix(null)
           setPreviewSetupError('Could not load project configuration.')
           setPreviewScript('')
           setPreviewCommand('')
@@ -616,8 +629,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   const restartPreview = (): void => {
     const isWorktree = Boolean(workspaceId && workspaceId !== MAIN_WORKSPACE_ID)
     if (isWorktree) {
-      if (workspaceId)
-        void restartWorkspaceDevServer(workspaceId).catch(() => undefined)
+      if (workspaceId) void restartWorkspaceDevServer(workspaceId).catch(() => undefined)
       setAttempt((value) => value + 1)
       return
     }
@@ -725,15 +737,31 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
               hint={
                 isWorktree
                   ? 'The dev server for this worktree is not serving yet.'
-                  : previewSetupError
-                    ? 'Update the preview script in Project settings, then retry.'
-                    : 'Run the project’s development server to open the preview.'
+                  : previewSetupError && previewScriptFix
+                    ? 'Choose the package.json script that starts the dev server.'
+                    : previewSetupError
+                      ? 'Update the preview script in Project settings, then retry.'
+                      : 'Run the project’s development server to open the preview.'
               }
               actions={
                 <>
+                  {!isWorktree && previewSetupError && previewScriptFix ? (
+                    <PreviewScriptPicker
+                      scripts={previewScriptFix.scripts}
+                      current={previewScriptFix.current}
+                      onSaved={() => {
+                        // Reload the config; the auto-start effect then runs the script.
+                        autoStartRequested.current = false
+                        setManualPreviewStarting(false)
+                        setPreviewStartError(null)
+                        setAttempt((value) => value + 1)
+                      }}
+                    />
+                  ) : null}
                   {!isWorktree && previewSetupError ? (
                     <Button
                       size='sm'
+                      variant={previewScriptFix ? 'outline' : 'default'}
                       onClick={() => {
                         window.location.hash = withAgentCenterParams(
                           '#/agent-center/settings/config',
@@ -783,7 +811,7 @@ function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
                       <PlayIcon />
                       Run dev command
                     </Button>
-                  ) : (
+                  ) : previewSetupError && previewScriptFix ? null : (
                     <Button
                       variant='outline'
                       size='sm'
