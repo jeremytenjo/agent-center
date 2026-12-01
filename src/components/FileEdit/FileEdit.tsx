@@ -197,7 +197,7 @@ export function FileEdit(props: {
     (path: string) => apiGet<{ text: string; version: string }>({ path }),
     { revalidateOnFocus: false, revalidateOnReconnect: false },
   )
-  const { data: changedPath } = useSWRSubscription(
+  const { data: changedFiles } = useSWRSubscription(
     PROJECT_FILE_CHANGES_KEY,
     subscribeProjectFileChanges,
   )
@@ -205,9 +205,7 @@ export function FileEdit(props: {
   const [diagnosticError, setDiagnosticError] = useState('')
   const [definitionStatus, setDefinitionStatus] = useState('')
   const settingsCompartment = useRef(new Compartment())
-  const [editorSettings] = useState<FileEditSettings>(() =>
-    readFileEditSettings(),
-  )
+  const [editorSettings] = useState<FileEditSettings>(() => readFileEditSettings())
   const settingsRef = useRef(editorSettings)
   settingsRef.current = editorSettings
   const tsEnabled = /\.[cm]?[jt]sx?$/i.test(props.path)
@@ -275,14 +273,15 @@ export function FileEdit(props: {
   )
 
   useEffect(() => {
-    if (!changedPath) return
-    if (!sameProjectRelativePath(changedPath, props.path)) return
+    if (!changedFiles) return
+    if (!changedFiles.paths.some((path) => sameProjectRelativePath(path, props.path)))
+      return
     if (dirtyRef.current) {
       setDiskChanged(true)
       return
     }
     void mutateFile()
-  }, [changedPath, mutateFile, props.path])
+  }, [changedFiles, mutateFile, props.path])
 
   useEffect(() => {
     if (fileLoadError)
@@ -507,7 +506,14 @@ export function FileEdit(props: {
     return () => {
       cancelled = true
     }
-  }, [applyFileFromServer, fileData, openDefinition, props.path, scheduleInlineChanges, tsEnabled])
+  }, [
+    applyFileFromServer,
+    fileData,
+    openDefinition,
+    props.path,
+    scheduleInlineChanges,
+    tsEnabled,
+  ])
 
   useEffect(() => {
     const editor = view.current
@@ -929,9 +935,7 @@ export function FileEdit(props: {
       <div
         ref={host}
         className={
-          showLoadingSkeleton
-            ? 'hidden'
-            : 'min-h-0 flex-1 overflow-hidden text-sm'
+          showLoadingSkeleton ? 'hidden' : 'min-h-0 flex-1 overflow-hidden text-sm'
         }
       />
       <FileEditStatusBar

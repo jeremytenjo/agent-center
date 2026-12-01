@@ -5,6 +5,8 @@ export type ApiEvent = {
   path?: string
   /** Every path that changed in the batch the server merged. */
   paths?: string[]
+  /** project-files-changed: a file or folder was created, removed, or renamed. */
+  structural?: boolean
   line?: number
   column?: number
   at?: string

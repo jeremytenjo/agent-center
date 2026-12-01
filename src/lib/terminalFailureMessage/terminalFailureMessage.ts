@@ -1,4 +1,9 @@
-const ANSI_PATTERN = /\u001b\[[0-9;?]*[ -/]*[@-~]/g
+// CSI (colors, cursor moves), OSC (titles, links) up to BEL or ST, charset
+// designations such as ESC ( B, and two-character escapes such as ESC = and ESC >.
+// Matching escape and bell characters is the point of this pattern.
+const ANSI_PATTERN =
+  // eslint-disable-next-line no-control-regex
+  /\u001b\[[0-9;?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b[()*+][0-9A-Za-z]|\u001b[=>78MDEHc]/g
 
 export function stripTerminalAnsi(text: string): string {
   return text.replace(ANSI_PATTERN, '').replace(/\r/g, '')
@@ -34,8 +39,13 @@ export function terminalFailureMessage(props: {
   return props.fallback
 }
 
+/**
+ * The raw tail of a session's output, escape sequences included, so the client
+ * can replay it through a terminal (see renderTerminalText) instead of reading
+ * redraws as text.
+ */
 export function summarizeTerminalOutputForFailure(history: string): string {
-  return stripTerminalAnsi(history).slice(-12_000)
+  return history.slice(-12_000)
 }
 
 /** The line a terminal tab shows after the Debug page terminated its process. */

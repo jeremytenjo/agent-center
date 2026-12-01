@@ -34,10 +34,15 @@ export async function launchApp(
   props: {
     /** false starts on the Projects screen with the test project not yet listed. */
     openProject?: boolean
+    /** Extra project files, as for `createTestProject`. */
+    files?: Record<string, string>
   } = {},
 ): Promise<{ launched: LaunchedApp }> {
   const openProject = props.openProject !== false
-  const { project } = await createTestProject({ register: openProject })
+  const { project } = await createTestProject({
+    register: openProject,
+    ...(props.files ? { files: props.files } : {}),
+  })
   const record = join(project.userData, 'fake-claude.jsonl')
   const app = await electron.launch({
     args: ['.', ...(openProject ? [`--project=${project.root}`] : [])],

@@ -137,6 +137,7 @@ import {
   switchSourceControlBranch,
 } from '../core/sourceControl/sourceControl'
 import { generateSourceControlMessage } from '../core/sourceControl/generateCommitMessage'
+import { createProjectFileWatcher } from './projectFileWatcher/projectFileWatcher'
 import { loadFeatureDetail } from '../core/features/loadFeatureDetail/loadFeatureDetail'
 import { listFeatures } from '../core/features/listFeatures/listFeatures'
 import { mutateFeatureState } from '../core/repositories/stateRepository/stateRepository'
@@ -798,6 +799,7 @@ export function agentCenterApiPlugin(props: {
     type: string
     path?: string
     paths?: string[]
+    structural?: boolean
     line?: number
     column?: number
     at: string
@@ -840,9 +842,29 @@ export function agentCenterApiPlugin(props: {
     )
   }
 
+  // Files changed outside Agent Center reach the open editors, the Files tree,
+  // and Source control. A separate event type, so feature pages do not refetch
+  // on every file an agent writes.
+  let projectFiles: { close: () => void } | null = null
+  const watchProjectFiles = (): void => {
+    projectFiles?.close()
+    projectFiles = createProjectFileWatcher({
+      root: props.root,
+      onChange: (change) =>
+        broadcast({
+          type: 'project-files-changed',
+          paths: change.paths,
+          structural: change.structural,
+          at: new Date().toISOString(),
+        }),
+    })
+  }
+
   const closeWatcher = (): void => {
     watcher?.close()
     watcher = null
+    projectFiles?.close()
+    projectFiles = null
     if (debounce) clearTimeout(debounce)
     debounce = null
     pendingPaths.clear()
@@ -5564,6 +5586,7 @@ export function agentCenterApiPlugin(props: {
           scheduleBroadcast(path)
       }
       server.watcher.on('all', (_event, path) => onChange(path))
+      watchProjectFiles()
       server.httpServer?.on('close', () => {
         closeWatcher()
         previews.close()
@@ -5575,6 +5598,7 @@ export function agentCenterApiPlugin(props: {
     },
     async configurePreviewServer(server) {
       attach(server.middlewares)
+      watchProjectFiles()
       const resolved = await resolveFeaturesRoot({ root: props.root }).catch(() => null)
       if (resolved)
         watcher = watch(

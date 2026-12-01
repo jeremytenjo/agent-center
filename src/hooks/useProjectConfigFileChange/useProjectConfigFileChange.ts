@@ -12,7 +12,7 @@ export function useProjectConfigFileChange(
   configFile: string | null | undefined,
   onChanged: () => void,
 ): void {
-  const { data: changedPath } = useSWRSubscription(
+  const { data: changedFiles } = useSWRSubscription(
     PROJECT_FILE_CHANGES_KEY,
     subscribeProjectFileChanges,
   )
@@ -20,7 +20,7 @@ export function useProjectConfigFileChange(
   onChangedRef.current = onChanged
   const file = configFile ?? 'agent-center.config.ts'
   useEffect(() => {
-    if (!changedPath || !sameProjectRelativePath(changedPath, file)) return
+    if (!changedFiles?.paths.some((path) => sameProjectRelativePath(path, file))) return
     onChangedRef.current()
-  }, [changedPath, file])
+  }, [changedFiles, file])
 }

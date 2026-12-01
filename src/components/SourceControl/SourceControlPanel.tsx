@@ -230,7 +230,7 @@ export function SourceControlPanel(props: {
   const [discardOpen, setDiscardOpen] = useState(false)
   const fileChangesKey = props.open ? PROJECT_FILE_CHANGES_KEY : null
   const sourceControlKey = props.open ? SOURCE_CONTROL_CHANGES_KEY : null
-  const { data: changedFilePath } = useSWRSubscription(
+  const { data: changedFiles } = useSWRSubscription(
     fileChangesKey,
     subscribeProjectFileChanges,
   )
@@ -299,10 +299,10 @@ export function SourceControlPanel(props: {
   }, [loadStatus, props.open])
 
   useEffect(() => {
-    if (!props.open || !changedFilePath) return
+    if (!props.open || !changedFiles) return
     void loadStatus()
-    void refreshDiffForPath(changedFilePath)
-  }, [changedFilePath, loadStatus, props.open, refreshDiffForPath])
+    changedFiles.paths.forEach((path) => void refreshDiffForPath(path))
+  }, [changedFiles, loadStatus, props.open, refreshDiffForPath])
 
   useEffect(() => {
     if (!props.open || sourceControlRevision === undefined) return

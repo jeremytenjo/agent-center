@@ -16,6 +16,8 @@ import {
   terminalFailureMessage,
   terminalTerminatedMessage,
 } from '../../lib/terminalFailureMessage/terminalFailureMessage'
+import { renderTerminalText } from '../../lib/renderTerminalText/renderTerminalText'
+import { estimateTerminalSize } from './utils/estimateTerminalSize/estimateTerminalSize'
 import { useWorkspaces } from '../../lib/workspaceServers'
 import { findTerminalFileLinks } from './terminalFileLinks/terminalFileLinks'
 
@@ -174,6 +176,16 @@ export function WorkspaceTerminal(props: {
     })
     terminal.open(element.current)
     if (element.current.clientWidth > 0 && element.current.clientHeight > 0) fit.fit()
+    else {
+      // Started in the background (a hidden tab): open the shell at the size it
+      // will be shown at, not xterm's 80x24 default.
+      const { size } = estimateTerminalSize({
+        element: element.current,
+        fontFamily: terminal.options.fontFamily ?? 'monospace',
+        fontSize: terminal.options.fontSize ?? 13,
+      })
+      if (size) terminal.resize(size.cols, size.rows)
+    }
     const resumeOnly = Boolean(props.script && !props.command && attempt === 0)
     // A command is an explicit run, so it also clears a termination recorded by
     // the Debug page for the panel it reuses (the preview terminal).
@@ -369,24 +381,35 @@ export function WorkspaceTerminal(props: {
           onProcessChange.current?.(null)
           clearTerminalActivity({ workspaceId, panelId: props.sessionKey })
           stopNpmScriptRun(props.sessionKey, workspaceId)
-          const text =
-            message.terminated === true
-              ? terminalTerminatedMessage({})
-              : terminalFailureMessage({
-                  output:
-                    typeof message.output === 'string' && message.output
-                      ? message.output
-                      : outputBuffer,
-                  exitCode:
-                    typeof message.exitCode === 'number' ? message.exitCode : undefined,
-                  fallback: 'Terminal session ended.',
-                })
+          const output =
+            typeof message.output === 'string' && message.output
+              ? message.output
+              : outputBuffer
+          const exitCode =
+            typeof message.exitCode === 'number' ? message.exitCode : undefined
           if (message.terminated === true) setTerminated(true)
-          setError(text)
-          reportPreviewStartFailure({
-            previewStart: props.previewStart,
-            workspaceId,
-            message: text,
+          // Replay the output through a terminal so redraws read as they looked.
+          const shown =
+            message.terminated === true
+              ? Promise.resolve(terminalTerminatedMessage({}))
+              : renderTerminalText({ output, cols: terminal.cols })
+                  .then((rendered) => rendered.text)
+                  .catch(() => output)
+                  .then((plain) =>
+                    terminalFailureMessage({
+                      output: plain,
+                      exitCode,
+                      fallback: 'Terminal session ended.',
+                    }),
+                  )
+          void shown.then((text) => {
+            if (disposed) return
+            setError(text)
+            reportPreviewStartFailure({
+              previewStart: props.previewStart,
+              workspaceId,
+              message: text,
+            })
           })
         }
       } catch {
@@ -468,7 +491,9 @@ export function WorkspaceTerminal(props: {
           className='flex flex-wrap items-center gap-2 text-sm text-muted-foreground'
         >
           {terminated ? <Badge tone='bad'>Terminated</Badge> : null}
-          <span className='text-pretty'>{error}</span>
+          <span className='max-h-60 min-w-0 basis-full overflow-auto font-mono text-xs whitespace-pre-wrap text-pretty'>
+            {error}
+          </span>
           <Button
             variant='outline'
             size='sm'

@@ -1,5 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import useSWR from 'swr'
+import useSWRSubscription from 'swr/subscription'
+import {
+  PROJECT_FILE_CHANGES_KEY,
+  subscribeProjectFileChanges,
+} from '../../lib/workspaceProjectFile/workspaceProjectFile'
 import { ChevronRightIcon } from 'lucide-react'
 import { Button } from '../ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible'
@@ -25,6 +30,14 @@ function Directory(props: { path: string }) {
     ),
     (path: string) => apiGet<{ entries: Entry[] }>({ path }),
   )
+  // A file created, removed, or renamed outside Agent Center changes a listing.
+  const { data: changedFiles } = useSWRSubscription(
+    PROJECT_FILE_CHANGES_KEY,
+    subscribeProjectFileChanges,
+  )
+  useEffect(() => {
+    if (changedFiles?.structural) void mutate()
+  }, [changedFiles, mutate])
   if (error)
     return (
       <div className='px-3 py-2 text-xs text-destructive'>

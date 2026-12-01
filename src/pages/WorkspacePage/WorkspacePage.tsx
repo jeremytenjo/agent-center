@@ -31,7 +31,10 @@ import {
   DialogDescription,
   DialogTitle,
 } from '../../components/ui/dialog'
-import { dispatchWorkspaceProjectFileChanged } from '../../lib/workspaceProjectFile/workspaceProjectFile'
+import {
+  dispatchWorkspaceProjectFileChanged,
+  dispatchWorkspaceProjectFilesChanged,
+} from '../../lib/workspaceProjectFile/workspaceProjectFile'
 import { apiGet } from '../../utils/api'
 import { cn } from '../../lib/utils'
 import {
@@ -207,6 +210,14 @@ export function WorkspacePage(props: {
       listener: (event) => {
         if (event.type === 'project-file-changed' && typeof event.path === 'string') {
           dispatchWorkspaceProjectFileChanged(event.path)
+          return
+        }
+        // Files changed outside Agent Center (agents, terminals, other editors).
+        if (event.type === 'project-files-changed' && Array.isArray(event.paths)) {
+          dispatchWorkspaceProjectFilesChanged({
+            paths: event.paths.filter((path): path is string => typeof path === 'string'),
+            structural: event.structural === true,
+          })
           return
         }
         if (event.type !== 'open-file' || typeof event.path !== 'string') return

@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process'
 import { realpathSync } from 'node:fs'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 import { registerProject } from '../../../desktop/projects/projects'
 import { ensureFeatureWorktree } from '../../../src/core/features/featureWorktrees/featureWorktrees'
@@ -21,11 +21,16 @@ export type TestProject = {
 
 /**
  * A temporary Git project with one approved feature and its feature workspace,
- * plus an empty app user data folder that lists it (unless `register` is false). The app never touches the
- * developer's projects, settings, or a running Agent Center.
+ * plus an empty app user data folder that lists it (unless `register` is false).
+ * The app never touches the developer's projects, settings, or a running
+ * Agent Center.
  */
 export async function createTestProject(
-  props: { register?: boolean } = {},
+  props: {
+    register?: boolean
+    /** Extra files, by path from the project root, committed with the rest. Replaces a default file of the same path. */
+    files?: Record<string, string>
+  } = {},
 ): Promise<{ project: TestProject }> {
   const repository = await createTempRepository({ id: 'checkout' })
   await writeFile(
@@ -38,8 +43,15 @@ export async function createTestProject(
     join(repository.root, 'package.json'),
     `${JSON.stringify({ name: 'e2e-project', private: true, scripts: { dev: 'node -e ""' } }, null, 2)}\n`,
   )
-  // Feature and agent worktrees live under the project's own .agent-center folder.
-  await writeFile(join(repository.root, '.gitignore'), '/.agent-center/\n')
+  // Feature and agent worktrees live under the project's own .agent-center folder,
+  // and Agent Center installs its authoring types into node_modules.
+  await writeFile(join(repository.root, '.gitignore'), '/.agent-center/\nnode_modules/\n')
+  await Promise.all(
+    Object.entries(props.files ?? {}).map(async ([path, content]) => {
+      await mkdir(dirname(join(repository.root, path)), { recursive: true })
+      await writeFile(join(repository.root, path), content)
+    }),
+  )
   execFileSync('git', ['init', '--quiet', '--initial-branch=main'], {
     cwd: repository.root,
   })
@@ -78,7 +90,9 @@ export async function createTestProject(
     ...Object.fromEntries(
       Object.entries(process.env).filter(
         (entry): entry is [string, string] =>
-          typeof entry[1] === 'string' && entry[0] !== 'ELECTRON_RUN_AS_NODE',
+          typeof entry[1] === 'string' &&
+          // The test runner's own loader flags would reach every shell and agent.
+          !['ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS'].includes(entry[0]),
       ),
     ),
     AGENT_CENTER_USER_DATA: userData,

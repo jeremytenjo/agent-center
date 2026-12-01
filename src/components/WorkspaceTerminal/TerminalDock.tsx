@@ -22,6 +22,8 @@ import {
   takePreviewTerminalRun,
 } from '../../lib/previewTerminalRun'
 import { resetPreviewTerminalOutput } from '../../lib/previewTerminalOutput/previewTerminalOutput'
+import { getTerminalActivitySnapshot } from '../../lib/terminalActivity'
+import { idleShellPanel } from './utils/idleShellPanel/idleShellPanel'
 import {
   getNpmScriptRun,
   startNpmScriptRun,
@@ -198,11 +200,39 @@ export function TerminalDock() {
         }
       }
       const panelId = props.preview ? PREVIEW_PANEL_ID : crypto.randomUUID()
+      // The dev command takes the place of an idle shell (usually Terminal 1)
+      // instead of opening a second tab next to it.
+      const replaced = props.preview
+        ? idleShellPanel({
+            panels: dock.current.panels.map((item) => ({
+              id: item.id,
+              params: item.params as Record<string, unknown> | undefined,
+            })),
+            activities: getTerminalActivitySnapshot().filter(
+              (activity) => activity.workspaceId === workspaceId,
+            ),
+          }).panelId
+        : null
       const panel = dock.current.addPanel({
         id: panelId,
         component: 'terminal',
         title: props.title,
         renderer: 'always',
+        ...(replaced
+          ? {
+              position: {
+                referencePanel: replaced,
+                direction: 'within' as const,
+                // Where the idle shell's tab was.
+                index: Math.max(
+                  0,
+                  dock.current.panels
+                    .find((item) => item.id === replaced)
+                    ?.group.panels.findIndex((item) => item.id === replaced) ?? 0,
+                ),
+              },
+            }
+          : {}),
         params: {
           command: props.command,
           defaultTitle: props.title,
@@ -211,6 +241,15 @@ export function TerminalDock() {
           ...(props.script ? { script: props.script } : {}),
         },
       })
+      if (replaced) {
+        const idle = dock.current.panels.find((item) => item.id === replaced)
+        if (idle) {
+          window.dispatchEvent(
+            new CustomEvent('workspace-terminal-close', { detail: idle.id }),
+          )
+          idle.api.close()
+        }
+      }
       if (props.script)
         startNpmScriptRun({
           script: props.script,
