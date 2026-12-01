@@ -1361,10 +1361,9 @@ if (hasSingleInstanceLock)
     // VoiceOver-style tooling) can read the React UI.
     if (process.env.AGENT_CENTER_ACCESSIBILITY === '1')
       app.setAccessibilitySupportEnabled(true)
-    if (process.platform === 'darwin') {
-      app.dock?.setIcon(path.join(home, 'public', 'agent-center-app-icon.png'))
-      refreshDockMenu()
-    }
+    // The Dock icon comes from the app bundle (see desktop/start.ts). Setting it
+    // here from a PNG would replace the system-shaped icon with a legacy one.
+    if (process.platform === 'darwin') refreshDockMenu()
     try {
       browserControlUrl = (await browserControlServer.start()).url
     } catch {

@@ -21,6 +21,8 @@ if (process.platform === 'darwin') {
   // The Dock reads its label from the app bundle, not Electron's app.setName().
   const sourceBundle = electron.slice(0, electron.indexOf('.app/') + 4)
   const iconPath = path.join(__dirname, '..', 'public', 'agent-center-app-icon.png')
+  // Icon Composer source; compiled into the bundle so macOS 26+ uses the system icon shape.
+  const iconComposerPath = path.join(__dirname, '..', 'public', 'agent-center-app-icon.icon')
   // macOS uses the bundle ID for notification attribution and icon lookup.
   const bundleId = 'com.github.jeremytenjo.agent-center'
   // Changes to the identity or icon get a new bundle so running processes
@@ -31,7 +33,7 @@ if (process.platform === 'darwin') {
     'node_modules',
     '.cache',
     'agent-center-electron',
-    `${require('electron/package.json').version}-${bundleId}-${bundleIconHash({ iconPath }).hash}`,
+    `${require('electron/package.json').version}-${bundleId}-${bundleIconHash({ iconPath, iconComposerPath }).hash}`,
   )
   const bundle = path.join(cache, 'Agent Center.app')
   if (!existsSync(bundle)) {
@@ -66,6 +68,8 @@ if (process.platform === 'darwin') {
         })
       writeBundleIcon({
         iconPath,
+        iconComposerPath,
+        plistPath: plist,
         icnsPath: path.join(bundle, 'Contents', 'Resources', 'electron.icns'),
       })
       execFileSync('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', bundle], {
