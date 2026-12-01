@@ -29,6 +29,7 @@ export function FeatureHistoryPage(props: {
   const resource = useApiResource<HistoryResponse>({
     path: `/api/features/${encodeURIComponent(props.featureId)}/history`,
     refreshKey: props.refreshKey,
+    events: { types: ['features-changed'], featureId: props.featureId },
   })
 
   if (resource.loading && !resource.data)

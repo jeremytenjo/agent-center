@@ -669,7 +669,7 @@ test('resolveAgentCapabilities and runtime adapters wire Browser MCP when bridge
     'feature:checkout:agent:7',
   )
   assert.equal(capabilities.promptAddenda.length, 1)
-  assert.match(capabilities.promptAddenda[0] ?? '', /browser_open_tab/)
+  assert.match(capabilities.promptAddenda[0] ?? '', /browser_tabs/)
 
   const tempDir = await mkdtemp(join(tmpdir(), 'ac-browser-mcp-test-'))
   t.after(async () => {

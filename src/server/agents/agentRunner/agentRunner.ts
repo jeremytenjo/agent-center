@@ -30,7 +30,7 @@ import {
 import type { ProviderActivity } from '../../../schemas/providerEvent.schema'
 import { decodeAttachments } from '../attachments/attachments'
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { realpathSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -65,6 +65,11 @@ import {
   type AgentModelConnection,
 } from '../../../core/agents/agentModelSettings/agentModelSettings'
 import { buildFeatureBriefing } from '../../../core/agents/featureBriefing/buildFeatureBriefing'
+import { buildBriefingNote } from '../../../core/agents/featureBriefing/buildBriefingNote/buildBriefingNote'
+import {
+  createClaudeProcessPool,
+  type ClaudeTurnHandlers,
+} from '../claudeProcessPool/createClaudeProcessPool'
 import { loadFeatureBundle } from '../../../core/features/loadFeatureBundle/loadFeatureBundle'
 import { resolveFeaturesRoot } from '../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { agentNameFromMessage } from '../../../lib/agentName'
@@ -290,6 +295,10 @@ export function createAgentRunner(props: {
   const recovering = new Map<string, Promise<Client>>()
   const agentThreads = new Map<string, Promise<AgentRun>>()
   const dshJobs = new Map<string, DshJob>()
+  // One warm Claude Code process per feature agent, reused across turns.
+  const { pool: claudePool } = createClaudeProcessPool()
+  // The briefing each agent's session last received, so a turn sends it again only when it changed.
+  const sentBriefings = new Map<string, string>()
   const connectionForModel = (model: AgentModelConfig): AgentModelConnection =>
     createAgentModelConnection({
       model,
@@ -515,7 +524,6 @@ export function createAgentRunner(props: {
       root: props.root,
       featureId: args.featureId,
     })
-    const task = [handoff, text].filter(Boolean).join('\n\n')
     const displayText = [args.message, prepared.text].filter(Boolean).join('\n')
     if (!args.retry) {
       await appendMessages({
@@ -536,40 +544,20 @@ export function createAgentRunner(props: {
       root: props.root,
     })
     const briefing = buildFeatureBriefing({ feature, state, planVersion })
-    const patch =
-      runtime === 'claude'
-        ? await (async () => {
-            // Claude reads the same feature context Codex receives as developer
-            // instructions, followed by the generated briefing.
-            const directory = await mkdtemp(join(tmpdir(), 'ac-claude-prompt-'))
-            const file = join(directory, 'system.md')
-            await writeFile(
-              file,
-              [
-                agentSystemInstructions({
-                  featureId: args.featureId,
-                  agentName: args.agent.name,
-                  agentGoal: args.agent.goal,
-                  feature,
-                  featuresPath,
-                }),
-                briefing,
-              ].join('\n\n'),
-              { mode: 0o600 },
-            )
-            return { directory, file }
-          })()
-        : await writeDshModelPatch(
-            args.model,
-            args.agent.reasoningEffort,
-            featureBrowserAgentId(args.featureId, agentRunId(args.agent.id)),
-          )
-    const questionDirectory = await mkdtemp(join(tmpdir(), 'ac-dsh-questions-'))
-    const briefingDirectory = await mkdtemp(join(tmpdir(), 'ac-dsh-briefing-'))
-    const briefingPath = join(briefingDirectory, 'briefing.md')
-    await writeFile(briefingPath, briefing, {
-      mode: 0o600,
+    // The briefing rides at the front of the message, never in the system
+    // prompt: it changes often, and a changed system prompt defeats the prompt
+    // cache (and Claude Code keeps the first one when it resumes a session).
+    const { note: briefingNote } = buildBriefingNote({
+      briefing,
+      ...(sessionId && sentBriefings.has(jobKey)
+        ? { lastSent: sentBriefings.get(jobKey) }
+        : {}),
     })
+    const task = [handoff, briefingNote, text].filter(Boolean).join('\n\n')
+    const browserAgentId = featureBrowserAgentId(
+      args.featureId,
+      agentRunId(args.agent.id),
+    )
     const startRevision = await readGitRevision({ root: runtimeRoot })
     const changesBaseline = await readGitChanges({ root: runtimeRoot })
     const featureDirectory = join(featuresRoot, args.featureId)
@@ -578,99 +566,229 @@ export function createAgentRunner(props: {
       root: props.root,
       cwd: runtimeRoot,
     })
-    const { capabilities: agentCapabilities, launch: runtimeCapabilities } =
-      await prepareRuntimeCapabilities({
-        runtime,
-        tempDirectory: patch.directory,
-        browserAgentId: featureBrowserAgentId(args.featureId, agentRunId(args.agent.id)),
-      })
+    const { capabilities } = resolveAgentCapabilities({ browserAgentId })
     const capabilityPrompt = appendCapabilityPrompts({
       basePrompt: '',
-      capabilities: agentCapabilities,
+      capabilities,
     }).prompt
-    const child = spawn(
-      args.connection.command,
-      runtime === 'claude'
-        ? claudeTurnArgs({
-            model: args.model.model,
-            effort: args.agent.reasoningEffort ?? args.model.defaultEffort ?? 'medium',
-            systemPromptFile: patch.file,
-            readOnly: Boolean(args.agent.worktreePrunedAt),
-            addDirs: [featureDirectory, sandboxTempRoot, ...sandboxDirectories],
-            ...(runtimeCapabilities.mcpConfigFile
-              ? { mcpConfigFile: runtimeCapabilities.mcpConfigFile }
-              : {}),
-            ...(sessionId ? { sessionId } : {}),
-          })
-        : [
-            '--profile',
-            'headless',
-            '--patch',
-            patch.file,
-            '--json',
-            '--permission-mode',
-            args.agent.worktreePrunedAt ? 'read-only' : 'workspace-write',
-            '--approval-policy',
-            'never',
-            '--add-dir',
-            featureDirectory,
-            '--add-dir',
-            sandboxTempRoot,
-            ...sandboxDirectories.flatMap((directory) => ['--add-dir', directory]),
-            ...(sessionId ? ['--session-id', sessionId] : []),
-            '-',
-          ],
-      {
-        cwd: runtimeRoot,
-        env: {
-          ...args.connection.env,
-          DSH_HOME: resolveDshHome({ root: props.root }),
-          AC_QUESTION_DIR: questionDirectory,
-          AC_ROOT: props.root,
-          AC_FEATURE_ID: args.featureId,
-          AC_FEATURES_PATH: featuresPath,
-          AC_FEATURE_PATH: featurePath,
-          AC_FEATURE_DIR: featureDirectory,
-          AC_AGENT_ID: args.agent.id,
-          AC_AGENT_SESSION: sessionId ?? args.agent.id,
-          AC_FEATURE_TITLE: feature.title,
-          AC_FEATURE_GOAL: featureGoalText(feature),
-          AC_AGENT_NAME: args.agent.name,
-          AC_AGENT_GOAL: args.agent.goal ?? '',
-          AC_PLAN_VERSION: planVersion,
-          AC_BRIEFING: briefingPath,
-          ...(capabilityPrompt ? { AC_CAPABILITY_PROMPT: capabilityPrompt } : {}),
-          AC_CLI: join(
-            process.env.AGENT_CENTER_HOME ??
-              join(props.root, 'integrations', 'agent-center'),
-            'scripts',
-            'ac',
-          ),
-        },
-        stdio: 'pipe',
+    // What every turn of this agent runs with. A warm Claude process keeps it,
+    // so it holds nothing that changes per turn.
+    const stableEnv: NodeJS.ProcessEnv = {
+      ...args.connection.env,
+      DSH_HOME: resolveDshHome({ root: props.root }),
+      AC_ROOT: props.root,
+      AC_FEATURE_ID: args.featureId,
+      AC_FEATURES_PATH: featuresPath,
+      AC_FEATURE_PATH: featurePath,
+      AC_FEATURE_DIR: featureDirectory,
+      AC_AGENT_ID: args.agent.id,
+      AC_FEATURE_TITLE: feature.title,
+      AC_FEATURE_GOAL: featureGoalText(feature),
+      AC_AGENT_NAME: args.agent.name,
+      AC_AGENT_GOAL: args.agent.goal ?? '',
+      ...(capabilityPrompt ? { AC_CAPABILITY_PROMPT: capabilityPrompt } : {}),
+      AC_CLI: join(
+        process.env.AGENT_CENTER_HOME ?? join(props.root, 'integrations', 'agent-center'),
+        'scripts',
+        'ac',
+      ),
+    }
+    const turnDirectories: string[] = []
+    let stderr = ''
+    let finished = false
+    let sessionWrite = Promise.resolve()
+    const claudeState = { text: '' }
+    const handlers: ClaudeTurnHandlers = {
+      line: (parsed) => {
+        if (runtime === 'claude')
+          translateClaudeLine({ line: parsed, state: claudeState }).forEach(handleEvent)
+        else handleEvent(parsed as DshEvent)
       },
-    )
+      stderr: (chunk) => {
+        stderr = (stderr + chunk).slice(-4000)
+      },
+      error: (error) => {
+        void finish({ error: error.message })
+      },
+      exit: (code) => {
+        if (!finished)
+          void finish({
+            error: job.stopped
+              ? 'Stopped by user.'
+              : stderr.trim() || `${runtimeLabel} exited with code ${String(code)}.`,
+          })
+      },
+    }
+    const started: {
+      child: ChildProcessWithoutNullStreams
+      end: () => void
+      patchDirectory?: string
+      questionDirectory?: string
+    } =
+      runtime === 'claude'
+        ? await (async () => {
+            const systemPrompt = agentSystemInstructions({
+              featureId: args.featureId,
+              agentName: args.agent.name,
+              agentGoal: args.agent.goal,
+              feature,
+              featuresPath,
+            })
+            const claudeOptions = {
+              model: args.model.model,
+              effort: args.agent.reasoningEffort ?? args.model.defaultEffort ?? 'medium',
+              readOnly: Boolean(args.agent.worktreePrunedAt),
+              addDirs: [featureDirectory, sandboxTempRoot, ...sandboxDirectories],
+            }
+            const turn = await claudePool.turn({
+              key: jobKey,
+              signature: createHash('sha256')
+                .update(
+                  JSON.stringify({
+                    command: args.connection.command,
+                    claudeOptions,
+                    runtimeRoot,
+                    systemPrompt,
+                    mcpServers: capabilities.mcpServers,
+                    stableEnv,
+                  }),
+                )
+                .digest('hex'),
+              ...(sessionId ? { sessionId } : {}),
+              launch: async ({ directory }) => {
+                const systemPromptFile = join(directory, 'system.md')
+                await writeFile(systemPromptFile, systemPrompt, { mode: 0o600 })
+                const { launch } = await prepareRuntimeCapabilities({
+                  runtime: 'claude',
+                  capabilities,
+                  tempDirectory: directory,
+                })
+                return {
+                  command: args.connection.command,
+                  args: claudeTurnArgs({
+                    ...claudeOptions,
+                    systemPromptFile,
+                    streamInput: true,
+                    ...(launch.mcpConfigFile
+                      ? { mcpConfigFile: launch.mcpConfigFile }
+                      : {}),
+                    ...(sessionId ? { sessionId } : {}),
+                  }),
+                  cwd: runtimeRoot,
+                  env: {
+                    ...stableEnv,
+                    AC_QUESTION_DIR: join(directory, 'questions'),
+                    AC_AGENT_SESSION: sessionId ?? args.agent.id,
+                    // The version when the process started; the briefing holds the current one.
+                    AC_PLAN_VERSION: planVersion,
+                    AC_BRIEFING: join(directory, 'briefing.md'),
+                  },
+                }
+              },
+              beforeSend: async ({ directory }) => {
+                // Each turn starts with no pending questions, as a fresh directory would.
+                await rm(join(directory, 'questions'), { recursive: true, force: true })
+                await mkdir(join(directory, 'questions'), { recursive: true })
+                await writeFile(join(directory, 'briefing.md'), briefing, { mode: 0o600 })
+              },
+              message: task,
+              handlers,
+            })
+            return {
+              child: turn.child,
+              end: turn.end,
+              questionDirectory: join(turn.directory, 'questions'),
+            }
+          })()
+        : await (async () => {
+            const patch = await writeDshModelPatch(
+              args.model,
+              args.agent.reasoningEffort,
+              browserAgentId,
+            )
+            const questionDirectory = await mkdtemp(join(tmpdir(), 'ac-dsh-questions-'))
+            const briefingDirectory = await mkdtemp(join(tmpdir(), 'ac-dsh-briefing-'))
+            const briefingPath = join(briefingDirectory, 'briefing.md')
+            await writeFile(briefingPath, briefing, { mode: 0o600 })
+            turnDirectories.push(patch.directory, questionDirectory, briefingDirectory)
+            const child = spawn(
+              args.connection.command,
+              [
+                '--profile',
+                'headless',
+                '--patch',
+                patch.file,
+                '--json',
+                '--permission-mode',
+                args.agent.worktreePrunedAt ? 'read-only' : 'workspace-write',
+                '--approval-policy',
+                'never',
+                '--add-dir',
+                featureDirectory,
+                '--add-dir',
+                sandboxTempRoot,
+                ...sandboxDirectories.flatMap((directory) => ['--add-dir', directory]),
+                ...(sessionId ? ['--session-id', sessionId] : []),
+                '-',
+              ],
+              {
+                cwd: runtimeRoot,
+                env: {
+                  ...stableEnv,
+                  AC_QUESTION_DIR: questionDirectory,
+                  AC_AGENT_SESSION: sessionId ?? args.agent.id,
+                  AC_PLAN_VERSION: planVersion,
+                  AC_BRIEFING: briefingPath,
+                },
+                stdio: 'pipe',
+              },
+            )
+            createInterface({ input: child.stdout }).on('line', (line) => {
+              let parsed: Record<string, any>
+              try {
+                parsed = JSON.parse(line) as Record<string, any>
+              } catch {
+                return
+              }
+              handlers.line(parsed)
+            })
+            child.stderr.on('data', (chunk: Buffer) => handlers.stderr(String(chunk)))
+            child.on('error', handlers.error)
+            child.on('close', handlers.exit)
+            child.stdin.write(`${task}\n`)
+            child.stdin.end()
+            return {
+              child,
+              end: () => undefined,
+              patchDirectory: patch.directory,
+              questionDirectory,
+            }
+          })()
+    sentBriefings.set(jobKey, briefing)
     const job: DshJob = {
-      child,
+      child: started.child,
       busy: true,
       progress: runtime === 'claude' ? 'Starting Claude…' : 'Starting DeepSeek…',
       thinking: '',
       providerActivities: [],
       sequence: 0,
-      patchDirectory: patch.directory,
-      questionDirectory,
+      ...(started.patchDirectory ? { patchDirectory: started.patchDirectory } : {}),
+      ...(started.questionDirectory
+        ? { questionDirectory: started.questionDirectory }
+        : {}),
     }
     dshJobs.set(jobKey, job)
-    let stderr = ''
-    let finished = false
-    let sessionWrite = Promise.resolve()
     const finish = async (result: { text?: string; error?: string }): Promise<void> => {
       if (finished) return
       finished = true
       job.progress = ''
-      await rm(patch.directory, { recursive: true, force: true }).catch(() => undefined)
-      await rm(questionDirectory, { recursive: true, force: true }).catch(() => undefined)
-      await rm(briefingDirectory, { recursive: true, force: true }).catch(() => undefined)
+      // The warm process is free for the next turn; per-turn files go.
+      started.end()
+      await Promise.all(
+        turnDirectories.map((directory) =>
+          rm(directory, { recursive: true, force: true }).catch(() => undefined),
+        ),
+      )
       await sessionWrite
       if (result.error && runtime === 'claude' && isClaudeSignInFailure(result.error))
         result = { error: claudeSignInRequiredMessage }
@@ -751,7 +869,6 @@ export function createAgentRunner(props: {
           }).catch(() => undefined)
       }
     }
-    const claudeState = { text: '' }
     const handleEvent = (event: DshEvent | PerTurnEvent): void => {
       const normalized = translateProviderEvent({
         provider: runtime,
@@ -804,33 +921,6 @@ export function createAgentRunner(props: {
         })
       }
     }
-    createInterface({ input: child.stdout }).on('line', (line) => {
-      let parsed: Record<string, any>
-      try {
-        parsed = JSON.parse(line) as Record<string, any>
-      } catch {
-        return
-      }
-      if (runtime === 'claude')
-        translateClaudeLine({ line: parsed, state: claudeState }).forEach(handleEvent)
-      else handleEvent(parsed as DshEvent)
-    })
-    child.stderr.on('data', (chunk: Buffer) => {
-      stderr = (stderr + String(chunk)).slice(-4000)
-    })
-    child.on('error', (error) => {
-      void finish({ error: error.message })
-    })
-    child.on('close', (code) => {
-      if (!finished)
-        void finish({
-          error: job.stopped
-            ? 'Stopped by user.'
-            : stderr.trim() || `${runtimeLabel} exited with code ${String(code)}.`,
-        })
-    })
-    child.stdin.write(`${task}\n`)
-    child.stdin.end()
     return { delivered: true }
   }
   const startClient = async (args: {
@@ -2173,6 +2263,8 @@ export function createAgentRunner(props: {
         clients.delete(chatKey)
         await stopClient(chatClient)
       }
+      claudePool.stop({ key: jobKey })
+      sentBriefings.delete(jobKey)
       if (job) {
         dshJobs.delete(jobKey)
         job.child.kill()
@@ -2212,6 +2304,8 @@ export function createAgentRunner(props: {
         clients.delete(chatKey)
         await stopClient(client)
       }
+      claudePool.stop({ key: jobKey })
+      sentBriefings.delete(jobKey)
       if (job) {
         dshJobs.delete(jobKey)
         job.child.kill()
@@ -2229,6 +2323,7 @@ export function createAgentRunner(props: {
     close: () => {
       clients.forEach((client) => client.child.kill())
       clients.clear()
+      claudePool.close()
       dshJobs.forEach((job) => {
         job.child.kill()
         if (job.patchDirectory)

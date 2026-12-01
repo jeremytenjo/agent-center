@@ -26,7 +26,8 @@ import {
 import { createConversationRunner } from '../src/server/agents/conversationRunner/conversationRunner'
 
 // A stand-in Claude Code CLI: `auth status --json` reads FAKE_CLAUDE_SIGNED_IN,
-// and a `-p` turn records its arguments and stdin, then streams a reply.
+// and a `-p` process records its arguments and each message it receives, then
+// streams a reply to each.
 const fakeClaude = `#!/usr/bin/env node
 const fs = require('node:fs')
 const args = process.argv.slice(2)
@@ -34,24 +35,33 @@ if (args[0] === 'auth' && args[1] === 'status') {
   console.log(JSON.stringify({ loggedIn: process.env.FAKE_CLAUDE_SIGNED_IN === '1', email: 'dev@example.com' }))
   process.exit(0)
 }
-let input = ''
-process.stdin.on('data', (chunk) => { input += chunk })
-process.stdin.on('end', () => {
+const session = 'session-1'
+const emit = (value) => console.log(JSON.stringify(value))
+const reply = (input) => {
   const record = process.env.FAKE_CLAUDE_RECORD
   if (record) {
     const runs = fs.existsSync(record) ? JSON.parse(fs.readFileSync(record, 'utf8')) : []
     const promptFile = args[args.indexOf('--append-system-prompt-file') + 1]
-    runs.push({ args, input, cwd: process.cwd(), prompt: fs.readFileSync(promptFile, 'utf8'), configDir: process.env.CLAUDE_CONFIG_DIR ?? null })
+    runs.push({ args, input, pid: process.pid, cwd: process.cwd(), prompt: fs.readFileSync(promptFile, 'utf8'), configDir: process.env.CLAUDE_CONFIG_DIR ?? null })
     fs.writeFileSync(record, JSON.stringify(runs))
   }
-  const session = 'session-1'
-  const emit = (value) => console.log(JSON.stringify(value))
   emit({ type: 'system', subtype: 'init', session_id: session })
   emit({ type: 'assistant', session_id: session, message: { content: [{ type: 'tool_use', id: 'tool-1', name: 'Bash', input: { command: 'pwd' } }] } })
   emit({ type: 'user', session_id: session, message: { content: [{ type: 'tool_result', tool_use_id: 'tool-1', content: '/repo' }] } })
   emit({ type: 'assistant', session_id: session, message: { content: [{ type: 'text', text: 'Claude reply.' }] } })
   emit({ type: 'result', subtype: 'success', is_error: false, result: 'Claude reply.', session_id: session })
-})
+}
+if (args.includes('--input-format')) {
+  // A long-lived process: one stream-json user message per turn, replying to each.
+  require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+    if (!line.trim()) return
+    reply(JSON.parse(line).message.content)
+  })
+} else {
+  let input = ''
+  process.stdin.on('data', (chunk) => { input += chunk })
+  process.stdin.on('end', () => reply(input))
+}
 `
 
 const createFixture = async (): Promise<{
@@ -251,7 +261,7 @@ test('connects Claude to a settings file written before Claude existed', async (
   }
 })
 
-test('runs a Claude conversation turn and resumes its session on the next message', async () => {
+test('keeps one Claude process across turns and resumes the session after a restart', async () => {
   const fixture = await createFixture()
   const runner = createConversationRunner({ root: fixture.root })
   try {
@@ -282,13 +292,28 @@ test('runs a Claude conversation turn and resumes its session on the next messag
     const runs = JSON.parse(await readFile(fixture.record, 'utf8'))
     assert.equal(runs.length, 2)
     const [first, second] = runs
-    assert.equal(first.input.trim(), 'Check the repo.')
+    assert.equal(first.input, 'Check the repo.')
+    assert.equal(second.input, 'Continue.')
+    // The second turn went to the same warm process, not a new `--resume` spawn.
+    assert.equal(second.pid, first.pid)
+    assert.ok(first.args.includes('--input-format'))
     assert.deepEqual(
       first.args.slice(first.args.indexOf('--model'), first.args.indexOf('--model') + 4),
       ['--model', 'claude-sonnet-5-5', '--effort', 'high'],
     )
     assert.equal(first.args.includes('--resume'), false)
-    assert.deepEqual(second.args.slice(-2), ['--resume', 'session-1'])
+    // A new runner has no warm process, so it starts one that resumes the session.
+    runner.close()
+    const restarted = createConversationRunner({ root: fixture.root })
+    try {
+      await restarted.send({ conversationId: conversation.id, message: 'Again.' })
+      await waitFor({ check: () => agentReplies(3), label: 'the reply after a restart' })
+    } finally {
+      restarted.close()
+    }
+    const third = JSON.parse(await readFile(fixture.record, 'utf8'))[2]
+    assert.notEqual(third.pid, first.pid)
+    assert.deepEqual(third.args.slice(-2), ['--resume', 'session-1'])
     assert.ok(first.prompt.length > 0)
     assert.match(first.configDir ?? '', /claude-accounts/)
 
@@ -401,7 +426,15 @@ test('the newest installed Claude Code CLI runs agents', async () => {
     assert.equal(resolveClaudeCommand({ home }), local)
 
     const desktopBuild = (version: string): string =>
-      join(home, 'Library', 'Application Support', 'Claude', 'claude-code', version, 'build')
+      join(
+        home,
+        'Library',
+        'Application Support',
+        'Claude',
+        'claude-code',
+        version,
+        'build',
+      )
     const bundled = (version: string): string =>
       join(desktopBuild(version), 'claude.app', 'Contents', 'MacOS', 'claude')
     for (const version of ['2.1.100', '2.1.331']) {
@@ -417,7 +450,10 @@ test('the newest installed Claude Code CLI runs agents', async () => {
     })
     await writeFile(bundled('2.1.400'), '')
     assert.equal(resolveClaudeCommand({ home }), bundled('2.1.331'))
-    assert.equal(resolveClaudeCommand({ home, override: '/custom/claude' }), '/custom/claude')
+    assert.equal(
+      resolveClaudeCommand({ home, override: '/custom/claude' }),
+      '/custom/claude',
+    )
   } finally {
     if (previous === undefined) delete process.env.AC_CLAUDE_COMMAND
     else process.env.AC_CLAUDE_COMMAND = previous

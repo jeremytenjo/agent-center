@@ -1,6 +1,14 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import useSWR from 'swr'
 
+import {
+  matchesApiEvent,
+  type ApiEventFilter,
+} from '../lib/apiEvents/matchesApiEvent/matchesApiEvent'
+import {
+  API_EVENTS_RECONNECTED,
+  subscribeApiEvents,
+} from '../lib/apiEvents/subscribeApiEvents/subscribeApiEvents'
 import { apiGet } from '../utils/api'
 
 type ApiResourceState<T> = {
@@ -11,9 +19,24 @@ type ApiResourceState<T> = {
   refresh: () => void
 }
 
+const DEFAULT_EVENTS: ApiEventFilter = {
+  types: ['features-changed', 'project-file-changed'],
+}
+
+/** Changes that arrive within this window cause one refetch. */
+const MERGE_MS = 250
+
+/**
+ * Fetches a resource and keeps it fresh from `/api/events`. It refetches only
+ * for the events its filter names, merges refetches that arrive close
+ * together, and polls only while nothing pushes changes: when the shared
+ * event stream is down, or when no event type concerns the resource.
+ */
 export function useApiResource<T>(props: {
   path: string
   refreshKey?: number
+  events?: ApiEventFilter
+  pollMs?: number
 }): ApiResourceState<T> {
   const { data, error, isLoading, mutate } = useSWR<T>(
     [props.path, props.refreshKey],
@@ -23,22 +46,42 @@ export function useApiResource<T>(props: {
   const refresh = useCallback(() => {
     void mutate()
   }, [mutate])
+  const filter = props.events ?? DEFAULT_EVENTS
+  const filterKey = JSON.stringify(filter)
+  const filterRef = useRef(filter)
+  filterRef.current = filter
+  const pollMs = props.pollMs ?? 60_000
 
   useEffect(() => {
-    const source = new EventSource('/api/events')
-    const onChange = (): void => {
-      void mutate()
+    let timer: number | undefined
+    const scheduleRefetch = (): void => {
+      if (timer !== undefined) return
+      timer = window.setTimeout(() => {
+        timer = undefined
+        void mutate()
+      }, MERGE_MS)
     }
-    source.addEventListener('message', onChange)
+    const subscription = subscribeApiEvents({
+      listener: (event) => {
+        if (
+          event.type === API_EVENTS_RECONNECTED ||
+          matchesApiEvent({ event, filter: filterRef.current }).matches
+        )
+          scheduleRefetch()
+      },
+    })
+    const pushes = filterRef.current.types.length > 0
     const interval = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return
+      if (pushes && subscription.connected()) return
       void mutate()
-    }, 20_000)
+    }, pollMs)
     return () => {
-      source.removeEventListener('message', onChange)
-      source.close()
+      subscription.unsubscribe()
       window.clearInterval(interval)
+      if (timer !== undefined) window.clearTimeout(timer)
     }
-  }, [mutate])
+  }, [mutate, filterKey, pollMs])
 
   return {
     data: data ?? null,

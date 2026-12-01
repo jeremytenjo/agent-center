@@ -221,6 +221,10 @@ export function FeatureDetailPage(props: {
   const resource = useApiResource<FeatureResponse>({
     path: `/api/features/${encodeURIComponent(props.featureId)}`,
     refreshKey: props.refreshKey,
+    events: {
+      types: ['features-changed', 'project-file-changed'],
+      featureId: props.featureId,
+    },
   })
   const { data: agentsView, mutate: mutateAgents } = useSWR<FeatureAgentsResponse>(
     `/api/features/${encodeURIComponent(props.featureId)}/chat-agents`,

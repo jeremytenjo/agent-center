@@ -1,0 +1,79 @@
+{
+  "version": "2.1.332 (Claude Code)",
+  "turns": 5,
+  "latencyMs": 0,
+  "results": [
+    {
+      "scenario": "cli: process per turn",
+      "turnsMs": [
+        242,
+        272,
+        229,
+        230,
+        228
+      ],
+      "processesStarted": 5,
+      "prefix": {
+        "requests": 5,
+        "systemChanged": 0,
+        "toolsChanged": 0,
+        "historyRewritten": 0,
+        "cacheable": 4
+      }
+    },
+    {
+      "scenario": "cli: one process",
+      "turnsMs": [
+        210,
+        43,
+        23,
+        22,
+        11
+      ],
+      "processesStarted": 1,
+      "prefix": {
+        "requests": 5,
+        "systemChanged": 0,
+        "toolsChanged": 0,
+        "historyRewritten": 0,
+        "cacheable": 4
+      }
+    },
+    {
+      "scenario": "agent center: conversation",
+      "turnsMs": [
+        309,
+        298,
+        334,
+        293,
+        291
+      ],
+      "processesStarted": 5,
+      "prefix": {
+        "requests": 5,
+        "systemChanged": 0,
+        "toolsChanged": 0,
+        "historyRewritten": 0,
+        "cacheable": 4
+      }
+    },
+    {
+      "scenario": "agent center: feature agent",
+      "turnsMs": [
+        337,
+        318,
+        334,
+        344,
+        325
+      ],
+      "processesStarted": 5,
+      "prefix": {
+        "requests": 5,
+        "systemChanged": 0,
+        "toolsChanged": 0,
+        "historyRewritten": 0,
+        "cacheable": 4
+      }
+    }
+  ]
+}

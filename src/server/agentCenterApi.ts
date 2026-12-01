@@ -797,6 +797,7 @@ export function agentCenterApiPlugin(props: {
   const broadcast = (event: {
     type: string
     path?: string
+    paths?: string[]
     line?: number
     column?: number
     at: string
@@ -811,12 +812,32 @@ export function agentCenterApiPlugin(props: {
     }
   }
 
+  // Every path that changed since the last broadcast. Changes are merged into
+  // one event, and its paths let a page refetch only for its own feature.
+  const pendingPaths = new Set<string>()
+  let pendingSince = 0
   const scheduleBroadcast = (path: string): void => {
     if (path.includes('.agent-center/state.lock') || path.endsWith('.tmp')) return
+    if (pendingPaths.size === 0) pendingSince = Date.now()
+    pendingPaths.add(path)
     if (debounce) clearTimeout(debounce)
-    debounce = setTimeout(() => {
-      broadcast({ type: 'features-changed', path, at: new Date().toISOString() })
-    }, 120)
+    // Wait for writes to settle, but never longer than a second, so a stream
+    // of writes from a busy agent still reaches the UI.
+    const waited = Date.now() - pendingSince
+    debounce = setTimeout(
+      () => {
+        debounce = null
+        const paths = [...pendingPaths]
+        pendingPaths.clear()
+        broadcast({
+          type: 'features-changed',
+          path,
+          paths,
+          at: new Date().toISOString(),
+        })
+      },
+      Math.max(0, Math.min(120, 1000 - waited)),
+    )
   }
 
   const closeWatcher = (): void => {
@@ -824,6 +845,7 @@ export function agentCenterApiPlugin(props: {
     watcher = null
     if (debounce) clearTimeout(debounce)
     debounce = null
+    pendingPaths.clear()
   }
 
   const attach = (middlewares: Connect.Server): void => {
@@ -1143,7 +1165,8 @@ export function agentCenterApiPlugin(props: {
               scope: globalScope ? 'global' : 'project',
               globalAvailable: Boolean(global),
               ...readProviderSource({ root: modelRoot }),
-              ownSettingsSaved: !globalScope && hasOwnProviderSettings({ root: modelRoot }).saved,
+              ownSettingsSaved:
+                !globalScope && hasOwnProviderSettings({ root: modelRoot }).saved,
               overriddenDefaults: globalScope
                 ? []
                 : (await listProjectDefaultOverrides({ root: modelRoot })).overrides,
@@ -3892,17 +3915,24 @@ export function agentCenterApiPlugin(props: {
           return
         }
         if (url.pathname === '/api/project/file-symbols' && request.method === 'POST') {
-          const input = z.object({ path: z.string().min(1), text: z.string() }).strict().parse(
-            await readBody({ request, maxBytes: 6 * 1024 * 1024 + 4096 }),
-          )
+          const input = z
+            .object({ path: z.string().min(1), text: z.string() })
+            .strict()
+            .parse(await readBody({ request, maxBytes: 6 * 1024 * 1024 + 4096 }))
           sendJson({
             response,
             status: 200,
-            body: await findProjectDocumentSymbols({ root: await projectRoot(), ...input }),
+            body: await findProjectDocumentSymbols({
+              root: await projectRoot(),
+              ...input,
+            }),
           })
           return
         }
-        if (url.pathname === '/api/project/file-code-actions' && request.method === 'POST') {
+        if (
+          url.pathname === '/api/project/file-code-actions' &&
+          request.method === 'POST'
+        ) {
           const input = z
             .object({
               path: z.string().min(1),
@@ -3918,10 +3948,14 @@ export function agentCenterApiPlugin(props: {
           })
           return
         }
-        if (url.pathname === '/api/project/file-organize-imports' && request.method === 'POST') {
-          const input = z.object({ path: z.string().min(1), text: z.string() }).strict().parse(
-            await readBody({ request, maxBytes: 6 * 1024 * 1024 + 4096 }),
-          )
+        if (
+          url.pathname === '/api/project/file-organize-imports' &&
+          request.method === 'POST'
+        ) {
+          const input = z
+            .object({ path: z.string().min(1), text: z.string() })
+            .strict()
+            .parse(await readBody({ request, maxBytes: 6 * 1024 * 1024 + 4096 }))
           sendJson({
             response,
             status: 200,
@@ -3930,9 +3964,10 @@ export function agentCenterApiPlugin(props: {
           return
         }
         if (url.pathname === '/api/project/file-format' && request.method === 'POST') {
-          const input = z.object({ path: z.string().min(1), text: z.string() }).strict().parse(
-            await readBody({ request, maxBytes: 6 * 1024 * 1024 + 4096 }),
-          )
+          const input = z
+            .object({ path: z.string().min(1), text: z.string() })
+            .strict()
+            .parse(await readBody({ request, maxBytes: 6 * 1024 * 1024 + 4096 }))
           sendJson({
             response,
             status: 200,
@@ -4005,7 +4040,10 @@ export function agentCenterApiPlugin(props: {
           })
           return
         }
-        if (url.pathname === '/api/project/inspector/setup' && request.method === 'POST') {
+        if (
+          url.pathname === '/api/project/inspector/setup' &&
+          request.method === 'POST'
+        ) {
           const { steps } = await setupProjectInspector({
             root: props.root,
             agentCenterUrl: `http://${request.headers.host ?? '127.0.0.1'}`,
@@ -4211,8 +4249,10 @@ export function agentCenterApiPlugin(props: {
           const target = { workspaceId: workspace.id, checkout: workspace.path }
           let preview
           if (input.action === 'start') preview = await electronPreviews.start(target)
-          else if (input.action === 'restart') preview = await electronPreviews.restart(target)
-          else if (input.action === 'stop') preview = await electronPreviews.stop(workspace.id)
+          else if (input.action === 'restart')
+            preview = await electronPreviews.restart(target)
+          else if (input.action === 'stop')
+            preview = await electronPreviews.stop(workspace.id)
           else if (input.action === 'show') {
             await electronPreviews.show(workspace.id)
             preview = electronPreviews.get(workspace.id)
@@ -4237,7 +4277,12 @@ export function agentCenterApiPlugin(props: {
                 z
                   .object({
                     type: z.literal('mouse'),
-                    action: z.enum(['mousePressed', 'mouseReleased', 'mouseMoved', 'mouseWheel']),
+                    action: z.enum([
+                      'mousePressed',
+                      'mouseReleased',
+                      'mouseMoved',
+                      'mouseWheel',
+                    ]),
                     x: z.number().finite(),
                     y: z.number().finite(),
                     button: z.enum(['none', 'left', 'middle', 'right']).optional(),
@@ -4258,7 +4303,9 @@ export function agentCenterApiPlugin(props: {
                     modifiers,
                   })
                   .strict(),
-                z.object({ type: z.literal('text'), text: z.string().max(10_000) }).strict(),
+                z
+                  .object({ type: z.literal('text'), text: z.string().max(10_000) })
+                  .strict(),
               ]),
             })
             .strict()

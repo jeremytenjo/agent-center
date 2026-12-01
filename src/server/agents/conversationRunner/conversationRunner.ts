@@ -39,7 +39,7 @@ import {
   featureAgentWorktreeBranch,
 } from '../../../core/agents/agentWorktrees/agentWorktrees'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -56,6 +56,10 @@ import {
   type AgentConversationInboxAction,
 } from '../../../core/agents/agentConversations/agentConversations'
 import { buildAgentPrompt } from '../../../core/agents/agentPrompt/buildAgentPrompt'
+import {
+  createClaudeProcessPool,
+  type ClaudeTurnHandlers,
+} from '../claudeProcessPool/createClaudeProcessPool'
 import { resolveFeaturesRoot } from '../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { deriveConversationTitle } from '../../../lib/conversationTitle/conversationTitle'
 import { decodeAttachments } from '../attachments/attachments'
@@ -110,9 +114,12 @@ type DshJob = {
   runtimeRoot: string
   baseline: GitChange[]
   startRevision: string | null
-  patchDirectory: string
-  promptDirectory: string
+  /** Where the runtime asks questions this turn. */
   questionDirectory: string
+  /** Per-turn files removed when the turn ends. */
+  turnDirectories: string[]
+  /** Frees a warm Claude process for the next turn. */
+  end: () => void
   featureSnapshot: FeatureTreeSnapshot
   featuresPath: string
   activities: ProviderActivity[]
@@ -194,6 +201,8 @@ export function createConversationRunner(props: {
   dshCommand?: string
 }) {
   const dshJobs = new Map<string, DshJob>()
+  // One warm Claude Code process per conversation, reused across turns.
+  const { pool: claudePool } = createClaudeProcessPool()
   const codexClients = new Map<string, CodexClient>()
 
   // A turn's session, final message, and completion state arrive as separate
@@ -236,7 +245,10 @@ export function createConversationRunner(props: {
       throw new Error(`This model supports ${efforts.join(', ')} effort.`)
     }
     // Record the fallback so the conversation shows the model it runs on.
-    if (choice.modelId !== conversation.modelId || choice.effort !== conversation.effort) {
+    if (
+      choice.modelId !== conversation.modelId ||
+      choice.effort !== conversation.effort
+    ) {
       const updated = await enqueueSettle(() =>
         updateAgentConversation({ root: props.root, id: conversationId, input: choice }),
       )
@@ -261,7 +273,6 @@ export function createConversationRunner(props: {
       typeName: conversation.typeName,
       typePrompt: conversation.systemPrompt,
       featuresPath,
-      ...(conversation.title ? { conversationTitle: conversation.title } : {}),
     })
     const { capabilities } = resolveAgentCapabilities({})
     return appendCapabilityPrompts({ basePrompt, capabilities }).prompt
@@ -338,14 +349,11 @@ export function createConversationRunner(props: {
             baseline: job.baseline,
             ...(job.startRevision ? { revision: job.startRevision } : {}),
           }).catch(() => undefined)
-        await rm(job.patchDirectory, { recursive: true, force: true }).catch(
-          () => undefined,
-        )
-        await rm(job.promptDirectory, { recursive: true, force: true }).catch(
-          () => undefined,
-        )
-        await rm(job.questionDirectory, { recursive: true, force: true }).catch(
-          () => undefined,
+        job.end()
+        await Promise.all(
+          job.turnDirectories.map((directory) =>
+            rm(directory, { recursive: true, force: true }).catch(() => undefined),
+          ),
         )
         if (job.stopped) {
           await updateAgentConversationRuntime({
@@ -416,90 +424,197 @@ export function createConversationRunner(props: {
         : props.root
     const featureSnapshot = await snapshotFeatureTree({ root: props.root })
     const { featuresPath } = await resolveFeaturesRoot({ root: props.root })
-    const promptDirectory = await mkdtemp(join(tmpdir(), 'ac-conversation-prompt-'))
-    const questionDirectory = await mkdtemp(join(tmpdir(), 'ac-conversation-questions-'))
-    const promptFile = join(promptDirectory, 'prompt.md')
-    await writeFile(promptFile, await promptFor(args.conversation), { mode: 0o600 })
+    const prompt = await promptFor(args.conversation)
     const runtime = args.model.runtime === 'claude' ? 'claude' : 'dsh'
     const runtimeLabel = runtime === 'claude' ? 'Claude Code' : 'The DeepSeek harness'
     const sessionId = resumableSessionId({
       runtime,
       stored: args.conversation.dshSessionId,
     })
-    const patch =
-      runtime === 'claude'
-        ? { directory: promptDirectory, file: '' }
-        : await writeDshPatch(
-            args.model,
-            args.conversation.effort,
-            `conversation:${args.conversation.id}`,
-          )
-    const { launch: runtimeCapabilities } = await prepareRuntimeCapabilities({
-      runtime,
-      tempDirectory: promptDirectory,
-      browserAgentId: `conversation:${args.conversation.id}`,
-    })
+    const browserAgentId = `conversation:${args.conversation.id}`
     const startRevision = await readGitRevision({ root: runtimeRoot })
     const changesBaseline = await readGitChanges({ root: runtimeRoot })
-    const child = spawn(
-      args.connection.command,
-      runtime === 'claude'
-        ? claudeTurnArgs({
-            model: args.model.model,
-            effort: args.conversation.effort,
-            systemPromptFile: promptFile,
-            ...(runtimeCapabilities.mcpConfigFile
-              ? { mcpConfigFile: runtimeCapabilities.mcpConfigFile }
-              : {}),
-            ...(sessionId ? { sessionId } : {}),
-          })
-        : [
-            '--profile',
-            'headless',
-            '--patch',
-            patch.file,
-            '--json',
-            '--permission-mode',
-            'workspace-write',
-            '--approval-policy',
-            'never',
-            ...(sessionId ? ['--session-id', sessionId] : []),
-            '-',
-          ],
-      {
-        cwd: runtimeRoot,
-        env: {
-          ...args.connection.env,
-          DSH_HOME: resolveDshHome({ root: props.root }),
-          AC_ROOT: props.root,
-          AC_CONVERSATION_ID: args.conversation.id,
-          AC_QUESTION_DIR: questionDirectory,
-          AC_AGENT_TYPE_NAME: args.conversation.typeName,
-          AC_AGENT_PROMPT_FILE: promptFile,
-        },
-        stdio: 'pipe',
+    // What every turn runs with. A warm Claude process keeps it, so nothing here changes per turn.
+    const stableEnv: NodeJS.ProcessEnv = {
+      ...args.connection.env,
+      DSH_HOME: resolveDshHome({ root: props.root }),
+      AC_ROOT: props.root,
+      AC_CONVERSATION_ID: args.conversation.id,
+      AC_AGENT_TYPE_NAME: args.conversation.typeName,
+    }
+    let stderr = ''
+    const claudeState = { text: '' }
+    const handlers: ClaudeTurnHandlers = {
+      line: (parsed) => {
+        if (runtime === 'claude')
+          translateClaudeLine({ line: parsed, state: claudeState }).forEach(handleEvent)
+        else handleEvent(parsed as DshEvent)
       },
-    )
+      stderr: (chunk) => {
+        stderr = (stderr + chunk).slice(-4000)
+      },
+      error: (error) => {
+        void finishDsh(job, {
+          conversationId: args.conversation.id,
+          error: error.message,
+        })
+      },
+      exit: (code) => {
+        if (job.finished) return
+        const error = job.stopped
+          ? undefined
+          : stderr.trim() || `${runtimeLabel} exited with code ${String(code)}.`
+        void finishDsh(job, {
+          conversationId: args.conversation.id,
+          ...(error ? { error } : {}),
+        })
+      },
+    }
+    const started: {
+      child: ChildProcessWithoutNullStreams
+      end: () => void
+      questionDirectory: string
+      turnDirectories: string[]
+    } =
+      runtime === 'claude'
+        ? await (async () => {
+            const turn = await claudePool.turn({
+              key: args.conversation.id,
+              signature: createHash('sha256')
+                .update(
+                  JSON.stringify({
+                    command: args.connection.command,
+                    model: args.model.model,
+                    effort: args.conversation.effort,
+                    runtimeRoot,
+                    prompt,
+                    browserAgentId,
+                    stableEnv,
+                  }),
+                )
+                .digest('hex'),
+              ...(sessionId ? { sessionId } : {}),
+              launch: async ({ directory }) => {
+                const promptFile = join(directory, 'prompt.md')
+                await writeFile(promptFile, prompt, { mode: 0o600 })
+                const { launch } = await prepareRuntimeCapabilities({
+                  runtime: 'claude',
+                  tempDirectory: directory,
+                  browserAgentId,
+                })
+                return {
+                  command: args.connection.command,
+                  args: claudeTurnArgs({
+                    model: args.model.model,
+                    effort: args.conversation.effort,
+                    systemPromptFile: promptFile,
+                    streamInput: true,
+                    ...(launch.mcpConfigFile
+                      ? { mcpConfigFile: launch.mcpConfigFile }
+                      : {}),
+                    ...(sessionId ? { sessionId } : {}),
+                  }),
+                  cwd: runtimeRoot,
+                  env: {
+                    ...stableEnv,
+                    AC_QUESTION_DIR: join(directory, 'questions'),
+                    AC_AGENT_PROMPT_FILE: promptFile,
+                  },
+                }
+              },
+              beforeSend: async ({ directory }) => {
+                // Each turn starts with no pending questions, as a fresh directory would.
+                await rm(join(directory, 'questions'), { recursive: true, force: true })
+                await mkdir(join(directory, 'questions'), { recursive: true })
+              },
+              message: args.message,
+              handlers,
+            })
+            return {
+              child: turn.child,
+              end: turn.end,
+              questionDirectory: join(turn.directory, 'questions'),
+              turnDirectories: [],
+            }
+          })()
+        : await (async () => {
+            const promptDirectory = await mkdtemp(
+              join(tmpdir(), 'ac-conversation-prompt-'),
+            )
+            const questionDirectory = await mkdtemp(
+              join(tmpdir(), 'ac-conversation-questions-'),
+            )
+            const promptFile = join(promptDirectory, 'prompt.md')
+            await writeFile(promptFile, prompt, { mode: 0o600 })
+            const patch = await writeDshPatch(
+              args.model,
+              args.conversation.effort,
+              browserAgentId,
+            )
+            const child = spawn(
+              args.connection.command,
+              [
+                '--profile',
+                'headless',
+                '--patch',
+                patch.file,
+                '--json',
+                '--permission-mode',
+                'workspace-write',
+                '--approval-policy',
+                'never',
+                ...(sessionId ? ['--session-id', sessionId] : []),
+                '-',
+              ],
+              {
+                cwd: runtimeRoot,
+                env: {
+                  ...stableEnv,
+                  AC_QUESTION_DIR: questionDirectory,
+                  AC_AGENT_PROMPT_FILE: promptFile,
+                },
+                stdio: 'pipe',
+              },
+            )
+            createInterface({ input: child.stdout }).on('line', (line) => {
+              let parsed: Record<string, any>
+              try {
+                parsed = JSON.parse(line) as Record<string, any>
+              } catch {
+                return
+              }
+              handlers.line(parsed)
+            })
+            child.stderr.on('data', (chunk: Buffer) => handlers.stderr(String(chunk)))
+            child.on('error', handlers.error)
+            child.on('close', handlers.exit)
+            child.stdin.write(`${args.message}\n`)
+            child.stdin.end()
+            return {
+              child,
+              end: () => undefined,
+              questionDirectory,
+              turnDirectories: [patch.directory, promptDirectory, questionDirectory],
+            }
+          })()
     const job: DshJob = {
       runtime,
       setupConversation: isSetupConversation(args.conversation),
-      child,
+      child: started.child,
       busy: true,
       progress: 'Starting agent…',
       runtimeRoot,
       baseline: changesBaseline,
       startRevision,
-      patchDirectory: patch.directory,
-      promptDirectory,
-      questionDirectory,
+      questionDirectory: started.questionDirectory,
+      turnDirectories: started.turnDirectories,
+      end: started.end,
       featureSnapshot,
       featuresPath,
       activities: [],
       sequence: 0,
     }
     dshJobs.set(args.conversation.id, job)
-    let stderr = ''
-    const claudeState = { text: '' }
     const handleEvent = (event: DshEvent | PerTurnEvent): void => {
       const normalized = translateProviderEvent({
         provider: runtime,
@@ -551,35 +666,6 @@ export function createConversationRunner(props: {
         })
       }
     }
-    createInterface({ input: child.stdout }).on('line', (line) => {
-      let parsed: Record<string, any>
-      try {
-        parsed = JSON.parse(line) as Record<string, any>
-      } catch {
-        return
-      }
-      if (runtime === 'claude')
-        translateClaudeLine({ line: parsed, state: claudeState }).forEach(handleEvent)
-      else handleEvent(parsed as DshEvent)
-    })
-    child.stderr.on('data', (chunk: Buffer) => {
-      stderr = (stderr + String(chunk)).slice(-4000)
-    })
-    child.on('error', (error) => {
-      void finishDsh(job, { conversationId: args.conversation.id, error: error.message })
-    })
-    child.on('close', (code) => {
-      if (job.finished) return
-      const error = job.stopped
-        ? undefined
-        : stderr.trim() || `${runtimeLabel} exited with code ${String(code)}.`
-      void finishDsh(job, {
-        conversationId: args.conversation.id,
-        ...(error ? { error } : {}),
-      })
-    })
-    child.stdin.write(`${args.message}\n`)
-    child.stdin.end()
     return { delivered: true }
   }
 
@@ -598,15 +684,16 @@ export function createConversationRunner(props: {
       args.connection.command,
       ['app-server', ...codexCapabilities.cliArgs, '--listen', 'stdio://'],
       {
-      cwd: runtimeRoot,
-      env: {
-        ...args.connection.env,
-        AC_ROOT: props.root,
-        AC_CONVERSATION_ID: args.conversationId,
-        AC_AGENT_TYPE_NAME: args.typeName,
+        cwd: runtimeRoot,
+        env: {
+          ...args.connection.env,
+          AC_ROOT: props.root,
+          AC_CONVERSATION_ID: args.conversationId,
+          AC_AGENT_TYPE_NAME: args.typeName,
+        },
+        stdio: 'pipe',
       },
-      stdio: 'pipe',
-    })
+    )
     let sequence = 0
     let exited = false
     const pending = new Map<
@@ -941,6 +1028,7 @@ export function createConversationRunner(props: {
       ) {
         throw new Error('This conversation is still responding. Stop it before deleting.')
       }
+      claudePool.stop({ key: args.conversationId })
       const removed = await enqueueSettle(() =>
         deleteAgentConversation({ root: props.root, id: args.conversationId }),
       )
@@ -1254,17 +1342,12 @@ export function createConversationRunner(props: {
       ),
 
     close: (): void => {
+      claudePool.close()
       dshJobs.forEach((job) => {
         job.child.kill()
-        void rm(job.patchDirectory, { recursive: true, force: true }).catch(
-          () => undefined,
-        )
-        void rm(job.promptDirectory, { recursive: true, force: true }).catch(
-          () => undefined,
-        )
-        void rm(job.questionDirectory, { recursive: true, force: true }).catch(
-          () => undefined,
-        )
+        job.turnDirectories.forEach((directory) => {
+          void rm(directory, { recursive: true, force: true }).catch(() => undefined)
+        })
       })
       dshJobs.clear()
       codexClients.forEach((client) => client.child.kill())

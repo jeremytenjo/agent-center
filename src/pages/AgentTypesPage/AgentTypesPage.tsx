@@ -42,9 +42,15 @@ export function AgentTypesPage() {
   const { navigate } = useHashRoute()
   const typesResource = useApiResource<{ types: AgentType[] }>({
     path: '/api/agent-types?includeArchived=1',
+    // Agent types are local state no file event reports; the page refreshes after its own edits.
+    events: { types: [] },
+    pollMs: 20_000,
   })
   const modelsResource = useApiResource<AgentModelSettingsView>({
     path: '/api/agent-models',
+    // A provider can be connected from another panel.
+    events: { types: [] },
+    pollMs: 20_000,
   })
   const [editorOpen, setEditorOpen] = useState(false)
   const [editing, setEditing] = useState<AgentType | null>(null)

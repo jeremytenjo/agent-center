@@ -14,7 +14,7 @@ export type AgentCapabilities = {
 }
 
 export const BROWSER_PANEL_PROMPT_NOTE =
-  'You have access to the "agent-center-browser" MCP server, which controls the embedded Browser panel in Agent Center. When you need to view, test, or interact with a web page or the running dev server, use it instead of opening an external browser. Open your own tab with browser_open_tab rather than taking over a tab the user is working in; other agents cannot see your tabs. Read a page with browser_snapshot (an accessibility outline with element refs such as e42) and act with browser_click, browser_type, browser_fill_form, browser_select_option, browser_hover, and browser_press_key using those refs; use browser_find on long pages. Check browser_console_messages and browser_network_requests when a page misbehaves, browser_screenshot for visuals, and browser_handle_dialog when a dialog blocks the page. If a call returns "skipped", the user changed that tab: take a new snapshot before acting again.'
+  'The "agent-center-browser" MCP server controls the Browser panel in Agent Center; use it, not an external browser, to view or test pages and the dev server. Open your own tab with browser_tabs (action "open") instead of taking over the user\'s; other agents cannot see it. Read pages with browser_snapshot (element refs such as e42, browser_find on long pages) and act with those refs. Use browser_logs when a page misbehaves and browser_screenshot for visuals. A "skipped" result means the user changed that tab: snapshot again before acting.'
 
 function resolveBrowserPanelServer(props: {
   env: NodeJS.ProcessEnv

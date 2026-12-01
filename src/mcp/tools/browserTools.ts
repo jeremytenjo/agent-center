@@ -95,28 +95,22 @@ function screenshotResult(props: { data: BrowserBridgeResponse }): {
   }
 }
 
-const tabId = z
-  .string()
-  .optional()
-  .describe('Optional tabId from browser_list_tabs. Defaults to your current tab.')
-const ref = z
-  .string()
-  .optional()
-  .describe('Element ref from browser_snapshot or browser_find, e.g. e42.')
-const selector = z
-  .string()
-  .optional()
-  .describe('CSS selector, only when no ref fits. Prefer refs.')
-const point = {
-  x: z
-    .number()
-    .describe('Viewport X in CSS pixels, as browser_screenshot shows the page.'),
-  y: z.number().describe('Viewport Y in CSS pixels.'),
-}
+// Shared fields. Every tool declaration is sent with every model request, so
+// descriptions stay short and repeated fields say as little as they can.
+const tabId = z.string().optional().describe('Default: your current tab.')
+const ref = z.string().optional().describe('Element ref from browser_snapshot, e.g. e42.')
+const selector = z.string().optional().describe('CSS selector, only when no ref fits.')
+const button = z.enum(['left', 'middle', 'right']).optional()
+const clickCount = z.number().int().min(1).max(3).optional().describe('2 = double click.')
+
+type BridgeCall = { action: string; params: Record<string, unknown> }
 
 type BrowserToolDefinition = {
   name: string
-  action: string
+  /** The control-server action, when the tool maps to exactly one. */
+  action?: string
+  /** For a tool family: picks the control-server action from the arguments. */
+  route?: (args: Record<string, unknown>) => BridgeCall
   title: string
   description: string
   inputSchema: ZodRawShape
@@ -124,74 +118,72 @@ type BrowserToolDefinition = {
   format?: (props: { data: BrowserBridgeResponse }) => { content: ToolContent[] }
 }
 
+/** Moves a family's `action` argument out of the params it forwards. */
+function routeBy(props: { actions: Record<string, string>; fallback: string }) {
+  return (args: Record<string, unknown>): BridgeCall => {
+    const { action, ...params } = args
+    const chosen = props.actions[String(action ?? props.fallback)]
+    if (!chosen) throw new Error(`Unknown action "${String(action)}".`)
+    return { action: chosen, params }
+  }
+}
+
 /**
- * The browser tools an agent gets. This list is the allowlist: the control
- * server accepts nothing else, and nothing here runs code outside the page.
+ * The browser tools an agent gets. Related calls are grouped into one tool with
+ * an `action` argument (tabs, history, pointer, logs) so the declarations the
+ * model reads every turn stay small. Each tool still maps to the control
+ * server's own actions, which remain the allowlist: the server accepts nothing
+ * else, and nothing here runs code outside the page.
  */
 export const BROWSER_TOOLS: BrowserToolDefinition[] = [
   {
-    name: 'browser_list_tabs',
-    action: 'list_tabs',
-    title: 'List Browser panel tabs',
+    name: 'browser_tabs',
+    route: routeBy({
+      actions: { list: 'list_tabs', open: 'open_tab', close: 'close_tab' },
+      fallback: 'list',
+    }),
+    title: 'Browser panel tabs',
     description:
-      'List the Browser panel tabs you can use: tabs you opened (access "own") and tabs the user opened (access "shared"). Tabs other agents opened are not listed. "current" marks the tab your calls use when you pass no tabId.',
-    inputSchema: {},
-    readOnly: true,
-  },
-  {
-    name: 'browser_open_tab',
-    action: 'open_tab',
-    title: 'Open a Browser panel tab',
-    description:
-      'Open a new Browser panel tab of your own at an http:// or https:// URL. It becomes your current tab and other agents cannot use it. Prefer this over taking over a tab the user is working in.',
-    inputSchema: { url: z.string().describe('http:// or https:// URL to open.') },
-  },
-  {
-    name: 'browser_close_tab',
-    action: 'close_tab',
-    title: 'Close a Browser panel tab',
-    description:
-      'Close a tab you opened with browser_open_tab. Tabs the user opened stay open.',
-    inputSchema: { tabId },
-  },
-  {
-    name: 'browser_navigate',
-    action: 'navigate',
-    title: 'Navigate Browser panel',
-    description:
-      'Load an http:// or https:// URL in your current (or the given) Browser panel tab.',
+      'list: tabs you can use, yours ("own") and the user\'s ("shared"); "current" is the default for calls without tabId. open: a new tab of your own at url, which becomes current; prefer this to taking over a user tab. close: a tab you opened.',
     inputSchema: {
-      url: z.string().describe('Target http:// or https:// URL to load.'),
+      action: z.enum(['list', 'open', 'close']).optional().describe('Default list.'),
+      url: z.string().optional().describe('http(s) URL, for open.'),
       tabId,
     },
   },
   {
-    name: 'browser_go_back',
-    action: 'back',
-    title: 'Go back in Browser panel',
-    description: 'Go back one page in the tab history.',
-    inputSchema: { tabId },
-  },
-  {
-    name: 'browser_go_forward',
-    action: 'forward',
-    title: 'Go forward in Browser panel',
-    description: 'Go forward one page in the tab history.',
-    inputSchema: { tabId },
-  },
-  {
-    name: 'browser_reload',
-    action: 'reload',
-    title: 'Reload Browser panel',
-    description: 'Reload the tab.',
-    inputSchema: { tabId },
+    name: 'browser_navigate',
+    route: (args) => {
+      const { action, ...params } = args
+      const history: Record<string, string> = {
+        back: 'back',
+        forward: 'forward',
+        reload: 'reload',
+      }
+      if (action && action !== 'url') {
+        const chosen = history[String(action)]
+        if (!chosen) throw new Error(`Unknown action "${String(action)}".`)
+        return { action: chosen, params }
+      }
+      return { action: 'navigate', params }
+    },
+    title: 'Navigate Browser panel',
+    description: 'Load an http(s) url in the tab, or go back, forward, or reload.',
+    inputSchema: {
+      url: z.string().optional(),
+      action: z
+        .enum(['url', 'back', 'forward', 'reload'])
+        .optional()
+        .describe('Default url.'),
+      tabId,
+    },
   },
   {
     name: 'browser_snapshot',
     action: 'snapshot',
-    title: 'Accessibility snapshot of a Browser panel tab',
+    title: 'Accessibility snapshot',
     description:
-      'Read the page as an accessibility outline: roles, names, values, and states, with a ref (e.g. [ref=e42]) on every element you can act on. Pass those refs to browser_click, browser_type, browser_fill_form, browser_select_option, and browser_hover. Long pages are cut; use browser_find for the rest. Take a new snapshot after the page changes; old refs can go stale.',
+      'Read the page as an accessibility outline with a ref (e.g. [ref=e42]) on every element you can act on. Long pages are cut; use browser_find for the rest. Snapshot again after the page changes; old refs can go stale.',
     inputSchema: {
       tabId,
       maxChars: z
@@ -200,7 +192,7 @@ export const BROWSER_TOOLS: BrowserToolDefinition[] = [
         .min(2_000)
         .max(60_000)
         .optional()
-        .describe('Maximum characters of outline to return (default 24000).'),
+        .describe('Default 24000.'),
     },
     readOnly: true,
     format: snapshotResult,
@@ -208,20 +200,12 @@ export const BROWSER_TOOLS: BrowserToolDefinition[] = [
   {
     name: 'browser_find',
     action: 'find',
-    title: 'Find elements in a Browser panel tab',
+    title: 'Find elements',
     description:
-      'Search the whole accessibility outline (including what browser_snapshot cut) for text, a role, or a name. Returns the matching lines with their refs.',
+      'Search the whole outline, including what browser_snapshot cut, for text, a role, or a name (case-insensitive). Returns matching lines with refs.',
     inputSchema: {
-      query: z
-        .string()
-        .describe('Text to look for, case-insensitive, e.g. "Sign in" or "textbox".'),
-      limit: z
-        .number()
-        .int()
-        .min(1)
-        .max(100)
-        .optional()
-        .describe('Maximum matches (default 30).'),
+      query: z.string(),
+      limit: z.number().int().min(1).max(100).optional().describe('Default 30.'),
       tabId,
     },
     readOnly: true,
@@ -229,9 +213,9 @@ export const BROWSER_TOOLS: BrowserToolDefinition[] = [
   {
     name: 'browser_screenshot',
     action: 'screenshot',
-    title: 'Screenshot Browser panel',
+    title: 'Screenshot',
     description:
-      'Capture a PNG of the tab as it is rendered, with its URL, title, and viewport size. Works for tabs that are not in front. Use it to check layout and visuals; use browser_snapshot to find elements.',
+      'PNG of the tab as rendered, also when it is not in front. For layout and visuals; use browser_snapshot to find elements.',
     inputSchema: { tabId },
     readOnly: true,
     format: screenshotResult,
@@ -239,67 +223,51 @@ export const BROWSER_TOOLS: BrowserToolDefinition[] = [
   {
     name: 'browser_click',
     action: 'click',
-    title: 'Click in Browser panel',
+    title: 'Click',
     description:
-      'Click an element by ref (scrolled into view first). Without a ref, pass x and y to click a position, for canvases and maps.',
+      'Click an element by ref, or a viewport position x, y in CSS pixels (canvas, map).',
     inputSchema: {
       ref,
       selector,
-      x: z
-        .number()
-        .optional()
-        .describe('Viewport X in CSS pixels, when there is no ref.'),
-      y: z
-        .number()
-        .optional()
-        .describe('Viewport Y in CSS pixels, when there is no ref.'),
-      button: z.enum(['left', 'middle', 'right']).optional(),
-      clickCount: z
-        .number()
-        .int()
-        .min(1)
-        .max(3)
-        .optional()
-        .describe('2 for a double click.'),
+      x: z.number().optional(),
+      y: z.number().optional(),
+      button,
+      clickCount,
       tabId,
     },
   },
   {
     name: 'browser_hover',
     action: 'hover',
-    title: 'Hover in Browser panel',
+    title: 'Hover',
     description: 'Move the pointer over an element, e.g. to open a menu or tooltip.',
     inputSchema: { ref, selector, tabId },
   },
   {
     name: 'browser_type',
     action: 'type',
-    title: 'Type into Browser panel',
-    description:
-      'Type text into an element by ref, or into the focused element when no ref is given. clear replaces the current content.',
+    title: 'Type',
+    description: 'Type into an element by ref, or into the focused element.',
     inputSchema: {
-      text: z.string().describe('Text to type.'),
+      text: z.string(),
       ref,
       selector,
-      clear: z
-        .boolean()
-        .optional()
-        .describe('Replace the current content instead of appending.'),
-      submit: z.boolean().optional().describe('Press Enter after typing.'),
+      clear: z.boolean().optional().describe('Replace the content.'),
+      submit: z.boolean().optional().describe('Press Enter after.'),
       tabId,
     },
   },
   {
     name: 'browser_fill_form',
     action: 'fill_form',
-    title: 'Fill a form in Browser panel',
+    title: 'Fill a form',
     description:
-      'Fill several fields in one call. Text fields are replaced, checkboxes and radios are set to the boolean value, and native selects pick the option by value or label.',
+      'Fill several fields in one call: text is replaced, checkboxes and radios take a boolean, native selects take a value or label.',
     inputSchema: {
       fields: z
         .array(
           z.object({
-            ref: z.string().describe('Element ref from browser_snapshot.'),
+            ref: z.string(),
             type: z
               .enum(['textbox', 'checkbox', 'radio', 'combobox'])
               .optional()
@@ -315,83 +283,51 @@ export const BROWSER_TOOLS: BrowserToolDefinition[] = [
   {
     name: 'browser_select_option',
     action: 'select_option',
-    title: 'Select an option in Browser panel',
+    title: 'Select an option',
     description:
-      'Select options of a native <select> by value or visible label. For custom dropdowns, click them and then click the option.',
-    inputSchema: {
-      ref,
-      selector,
-      values: z.array(z.string()).min(1).describe('Values or labels to select.'),
-      tabId,
-    },
+      'Pick options of a native <select> by value or label. For custom dropdowns, click instead.',
+    inputSchema: { ref, selector, values: z.array(z.string()).min(1), tabId },
   },
   {
     name: 'browser_press_key',
     action: 'press_key',
-    title: 'Press key in Browser panel',
+    title: 'Press a key',
     description:
-      'Press a key or combination in the focused element, e.g. Enter, Escape, Tab, ArrowDown, Backspace, a, Shift+Tab, Meta+a.',
+      'Press a key or combination in the focused element, e.g. Enter, Shift+Tab, Meta+a.',
     inputSchema: {
-      key: z
-        .string()
-        .describe('Key name, character, or combination such as Control+Enter.'),
+      key: z.string(),
       modifiers: z.array(z.enum(['shift', 'control', 'alt', 'meta'])).optional(),
       tabId,
     },
   },
   {
-    name: 'browser_scroll',
-    action: 'mouse_wheel',
-    title: 'Scroll Browser panel',
+    name: 'browser_mouse',
+    route: routeBy({
+      actions: { scroll: 'mouse_wheel', move: 'mouse_move_xy', drag: 'mouse_drag_xy' },
+      fallback: 'scroll',
+    }),
+    title: 'Pointer',
     description:
-      'Turn the mouse wheel at a position (default: the middle of the tab). Positive deltaY scrolls down, negative scrolls up.',
+      'Viewport positions in CSS pixels, for what has no ref. scroll: wheel at x, y (default the middle) by deltaX/deltaY (default 400 down). move: pointer to x, y. drag: left button from startX, startY to endX, endY.',
     inputSchema: {
-      deltaX: z.number().optional().describe('Horizontal delta (default 0).'),
-      deltaY: z.number().optional().describe('Vertical delta (default 400, down).'),
+      action: z.enum(['scroll', 'move', 'drag']).optional().describe('Default scroll.'),
       x: z.number().optional(),
       y: z.number().optional(),
-      tabId,
-    },
-  },
-  {
-    name: 'browser_mouse_move_xy',
-    action: 'mouse_move_xy',
-    title: 'Move the pointer in Browser panel',
-    description:
-      'Move the pointer to a position, for what has no element ref (canvas, map, drawing).',
-    inputSchema: { ...point, tabId },
-  },
-  {
-    name: 'browser_mouse_click_xy',
-    action: 'mouse_click_xy',
-    title: 'Click a position in Browser panel',
-    description: 'Click a position, for what has no element ref (canvas, map, drawing).',
-    inputSchema: {
-      ...point,
-      button: z.enum(['left', 'middle', 'right']).optional(),
-      clickCount: z.number().int().min(1).max(3).optional(),
-      tabId,
-    },
-  },
-  {
-    name: 'browser_mouse_drag_xy',
-    action: 'mouse_drag_xy',
-    title: 'Drag in Browser panel',
-    description: 'Press the left button at one position, move to another, and release.',
-    inputSchema: {
-      startX: z.number(),
-      startY: z.number(),
-      endX: z.number(),
-      endY: z.number(),
+      deltaX: z.number().optional(),
+      deltaY: z.number().optional(),
+      startX: z.number().optional(),
+      startY: z.number().optional(),
+      endX: z.number().optional(),
+      endY: z.number().optional(),
       tabId,
     },
   },
   {
     name: 'browser_wait',
     action: 'wait_for',
-    title: 'Wait in Browser panel',
+    title: 'Wait',
     description:
-      'Wait until text appears (text), text disappears (textGone), an element exists (ref or selector), or, with none of those, for ms milliseconds.',
+      'Wait until text appears, textGone disappears, or ref/selector exists; with none of those, wait ms.',
     inputSchema: {
       text: z.string().optional(),
       textGone: z.string().optional(),
@@ -410,38 +346,30 @@ export const BROWSER_TOOLS: BrowserToolDefinition[] = [
     readOnly: true,
   },
   {
-    name: 'browser_console_messages',
-    action: 'console_messages',
-    title: 'Console messages of a Browser panel tab',
+    name: 'browser_logs',
+    route: routeBy({
+      actions: { console: 'console_messages', network: 'network_requests' },
+      fallback: 'console',
+    }),
+    title: 'Console and network logs',
     description:
-      'Console output and uncaught errors of the tab since you first used it. Use it to see why a page does not work.',
+      'Why a page misbehaves. console: output and uncaught errors since you first used the tab. network: requests since the page loaded, with status and failure reason.',
     inputSchema: {
-      onlyErrors: z.boolean().optional(),
+      action: z.enum(['console', 'network']).optional().describe('Default console.'),
+      onlyErrors: z.boolean().optional().describe('console: errors only.'),
+      clear: z.boolean().optional().describe('console: forget returned entries.'),
+      filter: z.string().optional().describe('network: URLs containing this.'),
+      onlyFailed: z
+        .boolean()
+        .optional()
+        .describe('network: failures and HTTP errors only.'),
       limit: z
         .number()
         .int()
         .min(1)
         .max(300)
         .optional()
-        .describe('Newest entries to return (default 100).'),
-      clear: z.boolean().optional().describe('Forget the returned entries afterwards.'),
-      tabId,
-    },
-    readOnly: true,
-  },
-  {
-    name: 'browser_network_requests',
-    action: 'network_requests',
-    title: 'Network requests of a Browser panel tab',
-    description:
-      'Requests the current page made since it loaded: method, URL, status, type, and failure reason.',
-    inputSchema: {
-      filter: z.string().optional().describe('Only URLs containing this text.'),
-      onlyFailed: z
-        .boolean()
-        .optional()
-        .describe('Only failed requests and HTTP errors.'),
-      limit: z.number().int().min(1).max(300).optional(),
+        .describe('Newest entries (default 100).'),
       tabId,
     },
     readOnly: true,
@@ -449,25 +377,22 @@ export const BROWSER_TOOLS: BrowserToolDefinition[] = [
   {
     name: 'browser_handle_dialog',
     action: 'handle_dialog',
-    title: 'Answer a dialog in Browser panel',
+    title: 'Answer a dialog',
     description:
-      'Accept or dismiss the alert, confirm, prompt, or beforeunload dialog blocking the tab. Results of other calls mention an open dialog.',
+      'Accept or dismiss the dialog blocking the tab (alert, confirm, prompt, beforeunload).',
     inputSchema: {
-      accept: z.boolean().describe('true to accept, false to dismiss.'),
-      promptText: z.string().optional().describe('Text to enter into a prompt dialog.'),
+      accept: z.boolean(),
+      promptText: z.string().optional(),
       tabId,
     },
   },
   {
     name: 'browser_eval',
     action: 'eval',
-    title: 'Evaluate JavaScript in Browser panel',
+    title: 'Evaluate JavaScript',
     description:
-      'Evaluate a JavaScript expression in the page and return its JSON-serializable result. Prefer snapshot refs for interaction.',
-    inputSchema: {
-      expression: z.string().describe('JavaScript expression to evaluate in the page.'),
-      tabId,
-    },
+      'Evaluate a page expression and return its JSON result. Prefer refs for interaction.',
+    inputSchema: { expression: z.string(), tabId },
   },
 ]
 
@@ -488,15 +413,18 @@ export function registerBrowserTools(props: {
       },
       async (args: Record<string, unknown>): Promise<ToolResult> => {
         try {
-          const params = Object.fromEntries(
+          const defined = Object.fromEntries(
             Object.entries(args ?? {}).filter(([, value]) => value !== undefined),
           )
+          const call: BridgeCall = tool.route
+            ? tool.route(defined)
+            : { action: tool.action ?? '', params: defined }
           const data = await callBrowserBridge({
             url: props.bridgeUrl,
             token: props.bridgeToken,
             ...(props.agentId ? { agentId: props.agentId } : {}),
-            action: tool.action,
-            params,
+            action: call.action,
+            params: call.params,
           })
           return (tool.format ?? textResult)({ data })
         } catch (error) {

@@ -48,6 +48,7 @@ import { FeatureDetailPage } from '../FeatureDetailPage/FeatureDetailPage'
 import { FeatureHistoryPage } from '../FeatureHistoryPage/FeatureHistoryPage'
 import type { FeatureDetailView } from '../../core/presentation/buildFeatureViews/buildFeatureViews'
 import { StatusBadge } from '../../components/ui/Ui'
+import { subscribeApiEvents } from '../../lib/apiEvents/subscribeApiEvents/subscribeApiEvents'
 import {
   AgentSettingsPage,
   type AgentSettingsTab,
@@ -202,27 +203,20 @@ export function WorkspacePage(props: {
     }
   }, [])
   useEffect(() => {
-    const source = new EventSource('/api/events')
-    source.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data) as {
-          type?: unknown
-          path?: unknown
-          line?: unknown
-          column?: unknown
-        }
-        if (data.type === 'project-file-changed' && typeof data.path === 'string') {
-          dispatchWorkspaceProjectFileChanged(data.path)
+    const subscription = subscribeApiEvents({
+      listener: (event) => {
+        if (event.type === 'project-file-changed' && typeof event.path === 'string') {
+          dispatchWorkspaceProjectFileChanged(event.path)
           return
         }
-        if (data.type !== 'open-file' || typeof data.path !== 'string') return
+        if (event.type !== 'open-file' || typeof event.path !== 'string') return
         window.dispatchEvent(new CustomEvent('workspace-show-panel', { detail: 'main' }))
         window.dispatchEvent(
           new CustomEvent('workspace-open-file', {
             detail: {
-              path: data.path,
-              ...(typeof data.line === 'number' ? { line: data.line } : {}),
-              ...(typeof data.column === 'number' ? { column: data.column } : {}),
+              path: event.path,
+              ...(typeof event.line === 'number' ? { line: event.line } : {}),
+              ...(typeof event.column === 'number' ? { column: event.column } : {}),
             },
           }),
         )
@@ -230,11 +224,9 @@ export function WorkspacePage(props: {
         // focus there or in another window. Take it back so the editor keeps
         // the caret the reveal just placed.
         window.agentCenterDesktop?.focusWindow?.()
-      } catch {
-        /* Ignore malformed events. */
-      }
-    }
-    return () => source.close()
+      },
+    })
+    return () => subscription.unsubscribe()
   }, [])
 
   useEffect(() => {
@@ -431,8 +423,13 @@ export function WorkspacePage(props: {
                   ),
                   label: 'Electron Preview',
                   scrollable: false,
-                  content: <ElectronPreviewPanel key={workspaceId} workspaceId={workspaceId} />,
-                  defaultPosition: { referencePanel: 'main', direction: 'within' as const },
+                  content: (
+                    <ElectronPreviewPanel key={workspaceId} workspaceId={workspaceId} />
+                  ),
+                  defaultPosition: {
+                    referencePanel: 'main',
+                    direction: 'within' as const,
+                  },
                   inactive: true,
                 },
               ]

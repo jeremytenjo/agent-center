@@ -59,9 +59,12 @@ export function claudeTurnArgs(props: {
   readOnly?: boolean
   addDirs?: string[]
   mcpConfigFile?: string
+  /** Read turns as stream-json lines from stdin, so one process serves many turns. */
+  streamInput?: boolean
 }): string[] {
   return [
     '-p',
+    ...(props.streamInput ? ['--input-format', 'stream-json'] : []),
     '--output-format',
     'stream-json',
     '--verbose',

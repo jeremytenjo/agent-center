@@ -180,7 +180,7 @@ function resolveTab(props: {
       props.scope.access({ agentId: props.agentId, tabId: props.tabId }) === 'other-agent'
     )
       throw new Error(
-        `Browser tab "${props.tabId}" belongs to another agent. Open your own tab with browser_open_tab.`,
+        `Browser tab "${props.tabId}" belongs to another agent. Open your own tab with browser_tabs (action "open").`,
       )
     return { tabId: props.tabId, view: requested }
   }
@@ -192,7 +192,7 @@ function resolveTab(props: {
   const view = tabId ? props.target.views.get(tabId) : undefined
   if (!tabId || !view)
     throw new Error(
-      'No Browser panel tab is available to you. Open one with browser_open_tab, or ask the user to open the Browser panel in the workspace.',
+      'No Browser panel tab is available to you. Open one with browser_tabs (action "open"), or ask the user to open the Browser panel in the workspace.',
     )
   return { tabId, view }
 }
@@ -742,7 +742,7 @@ export async function executeBrowserAction(props: {
     action === 'close_tab' &&
     props.scope.access({ agentId: props.agentId, tabId: resolved.tabId }) !== 'own'
   )
-    throw new Error('You can close only tabs you opened with browser_open_tab.')
+    throw new Error('You can close only tabs you opened with browser_tabs.')
   const webContents = resolved.view.webContents
   const tab = props.debuggerFor({ webContents })
   const acting = !LOOK_ACTIONS.has(action)
