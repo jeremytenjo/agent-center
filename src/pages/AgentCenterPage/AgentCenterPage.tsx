@@ -10,6 +10,7 @@ import {
   groupConversationItems,
   type ConversationGroup,
 } from '../../components/ConversationThread/ConversationThread'
+import { AgentQuestionCard } from '../../components/AgentInteractionCards/AgentInteractionCards'
 import { ConversationRow } from '../../components/ConversationRow/ConversationRow'
 import {
   useOptimisticMessages,
@@ -2722,6 +2723,7 @@ export function AgentCenterPage(props: {
   >(null)
   const [approvalError, setApprovalError] = useState<string | null>(null)
   const [questionBusy, setQuestionBusy] = useState(false)
+  const typedAnswerRef = useRef<((text: string) => void) | null>(null)
   const [questionError, setQuestionError] = useState<string | null>(null)
   const [delivery, setDelivery] = useState('')
   useEffect(() => {
@@ -3658,13 +3660,22 @@ export function AgentCenterPage(props: {
       onSendAll: () => void steerQueuedMessages(),
       onSteer: () => void steerQueuedMessages(),
     },
-    onSend: () => void send(),
+    onSend: () => {
+      // While a question is open, what is typed answers it.
+      if (conversation?.question && typedAnswerRef.current && message.trim()) {
+        typedAnswerRef.current(message.trim())
+        updateMessage('')
+        return
+      }
+      void send()
+    },
     sendDisabled:
-      !queueReady ||
-      !attachmentsReady ||
-      !canCompose ||
-      sending ||
-      (!message.trim() && attachments.length === 0 && mentionedFiles.length === 0),
+      !(conversation?.question && message.trim() && canCompose) &&
+      (!queueReady ||
+        !attachmentsReady ||
+        !canCompose ||
+        sending ||
+        (!message.trim() && attachments.length === 0 && mentionedFiles.length === 0)),
     composerDisabled: !canCompose || !attachmentsReady,
     sending,
     stopAvailable: isFeatureConversation && (Boolean(conversation?.busy) || sending),
@@ -3674,9 +3685,24 @@ export function AgentCenterPage(props: {
     textareaRef: composerRef,
     fileInputRef: fileInput,
     ariaLabel: 'Message agent',
-    placeholder: 'Ask anything. @ files, $ skills, / commands',
+    placeholder: conversation?.question
+      ? 'Type your own answer…'
+      : 'Ask anything. @ files, $ skills, / commands',
     maxLength: 12000,
   }
+  const questionCard = conversation?.question ? (
+    <div className='-m-[3px] max-h-[45vh] min-h-0 shrink-0 overflow-y-auto p-[3px]'>
+      <AgentQuestionCard
+        key={conversation.question.id}
+        question={conversation.question}
+        busy={questionBusy}
+        error={questionError}
+        onAnswer={(answer) => void answerQuestion(answer)}
+        typedAnswerRef={typedAnswerRef}
+        autoFocus
+      />
+    </div>
+  ) : null
   const threadActions = {
     featureId: imageFeatureId,
     agentId: imageAgentId,
@@ -3729,16 +3755,7 @@ export function AgentCenterPage(props: {
         active: Boolean(conversation?.busy) && !workingInActivity,
         startedAt: workingStartedAt,
       }}
-      question={
-        conversation?.question
-          ? {
-              value: conversation.question,
-              busy: questionBusy,
-              error: questionError,
-              onAnswer: (answer) => void answerQuestion(answer),
-            }
-          : null
-      }
+      question={conversation?.question ?? null}
       approval={
         conversation?.approval
           ? {
@@ -3839,6 +3856,7 @@ export function AgentCenterPage(props: {
                     </Button>
                   </div>
                 ) : null}
+                {questionCard}
                 <AgentComposer variant='compact' {...composerProps} />
               </div>
             </>
@@ -4108,6 +4126,7 @@ export function AgentCenterPage(props: {
                     </Button>
                   </div>
                 ) : null}
+                {questionCard}
                 <AgentComposer variant='full' {...composerProps} />
               </div>
             )}

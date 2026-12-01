@@ -137,9 +137,49 @@ const browserControlServer = createBrowserControlServer({
     return {
       views: match.views as unknown as Map<string, BrowserControlView>,
       isDestroyed: () => match.window.isDestroyed(),
+      openTab: (args) => openAgentBrowserTab(match, args.url),
     }
   },
 })
+
+/**
+ * Opens a Browser panel tab for an agent. The view waits with the OAuth
+ * popups until the workspace dock adds a tab for it and adopts it
+ * (`preview:create`), so the tab behaves exactly like one the user opened.
+ */
+async function openAgentBrowserTab(
+  target: AppWindow,
+  url: string,
+): Promise<{ tabId: string }> {
+  if (target.closing || target.window.isDestroyed()) throw new Error('The window is closing.')
+  const panelId = randomUUID()
+  const view = new WebContentsView({
+    webPreferences: {
+      session: projectPreviewSession(target.project),
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+    },
+  })
+  target.pendingPopups.set(panelId, view)
+  void view.webContents.loadURL(url).catch(() => undefined)
+  target.window.webContents.send('preview:agent-tab', { panelId, url })
+  const deadline = Date.now() + POPUP_ADOPT_TIMEOUT_MS
+  const adopted = async (): Promise<string | undefined> => {
+    const entry = [...target.views.entries()].find(([, candidate]) => candidate === view)
+    if (entry) return entry[0]
+    if (Date.now() >= deadline || view.webContents.isDestroyed()) return undefined
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    return adopted()
+  }
+  const tabId = await adopted()
+  if (tabId) return { tabId }
+  if (target.pendingPopups.get(panelId) === view) target.pendingPopups.delete(panelId)
+  if (!view.webContents.isDestroyed()) view.webContents.close()
+  throw new Error(
+    'The Browser panel did not open the tab. Ask the user to show the workspace in Agent Center, then try again.',
+  )
+}
 
 function liveWindows(): AppWindow[] {
   return [...appWindows].filter((item) => !item.window.isDestroyed())

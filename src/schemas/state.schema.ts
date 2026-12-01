@@ -7,6 +7,7 @@ import {
   regressionCaseSchema,
 } from './evaluation.schema'
 import { featureIdSchema, rubricIdSchema } from './ids'
+import { questionAnswerRecordSchema } from './agentType.schema'
 
 export const taskStatusSchema = z.enum([
   'todo',
@@ -148,6 +149,8 @@ export const featureAgentMessageSchema = z
     id: z.string(),
     role: z.enum(['user', 'agent', 'error']),
     text: z.string(),
+    /** Set on the human's answer to the agent's questions. */
+    answers: z.array(questionAnswerRecordSchema).max(10).optional(),
     createdAt: z.string(),
   })
   .strict()

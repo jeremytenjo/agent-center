@@ -4,6 +4,7 @@ import { createBrowserPanelServer } from './createBrowserServer/createBrowserSer
 
 const bridgeUrl = process.env.AGENT_CENTER_BROWSER_CONTROL_URL?.trim()
 const bridgeToken = process.env.AGENT_CENTER_BROWSER_CONTROL_TOKEN?.trim()
+const agentId = process.env.AGENT_CENTER_BROWSER_AGENT_ID?.trim()
 
 if (!bridgeUrl || !bridgeToken) {
   process.stderr.write(
@@ -16,6 +17,7 @@ async function main(): Promise<void> {
   const { server } = createBrowserPanelServer({
     bridgeUrl: bridgeUrl!,
     bridgeToken: bridgeToken!,
+    ...(agentId ? { agentId } : {}),
   })
   const transport = new StdioServerTransport()
   await server.connect(transport)

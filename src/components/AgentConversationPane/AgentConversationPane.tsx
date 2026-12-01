@@ -22,6 +22,7 @@ import {
   groupConversationItems,
 } from '../ConversationThread/ConversationThread'
 import { AgentComposer, type ComposerQueuedMessage } from '../AgentComposer/AgentComposer'
+import { AgentQuestionCard } from '../AgentInteractionCards/AgentInteractionCards'
 import { useConversationQueue } from '../../hooks/useConversationQueue/useConversationQueue'
 import {
   useOptimisticMessages,
@@ -167,6 +168,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   const pendingTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [stopping, setStopping] = useState(false)
   const [questionBusy, setQuestionBusy] = useState(false)
+  const typedAnswerRef = useRef<((text: string) => void) | null>(null)
   const [questionError, setQuestionError] = useState<string | null>(null)
   const [approvalBusy, setApprovalBusy] = useState<
     'accept' | 'acceptForSession' | 'decline' | null
@@ -220,6 +222,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
                   : 'errorMessage',
             text: message.text,
             ...(message.ctas?.length ? { ctas: message.ctas } : {}),
+            ...(message.answers?.length ? { answers: message.answers } : {}),
             createdAt: message.createdAt,
           })),
         ...(inspection.data?.activities ?? []),
@@ -349,6 +352,13 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   }, [canSend, props.onSendAvailabilityChange])
 
   const submitMessage = (): void => {
+    // While a question is open, what is typed answers it.
+    if (inspection.data?.question && typedAnswerRef.current && draft.trim()) {
+      typedAnswerRef.current(draft.trim())
+      setDraft('')
+      clearAgentDraft('conversation', props.conversationId)
+      return
+    }
     if (!busy && !sending) {
       queuePaused.current = false
       void send()
@@ -713,16 +723,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
           startedAt: workingSince ?? pendingSince,
           progress,
         }}
-        question={
-          inspection.data?.question
-            ? {
-                value: inspection.data.question,
-                busy: questionBusy,
-                error: questionError,
-                onAnswer: (answer) => void answerQuestion(answer),
-              }
-            : null
-        }
+        question={inspection.data?.question ?? null}
         approval={
           inspection.data?.approval
             ? {
@@ -737,6 +738,19 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
       />
 
       <SourceControlPanel open={sourceControlOpen} onOpenChange={setSourceControlOpen} />
+      {inspection.data?.question ? (
+        <div className='-m-[3px] max-h-[45%] min-h-0 shrink-0 overflow-y-auto p-[3px]'>
+          <AgentQuestionCard
+            key={inspection.data.question.id}
+            question={inspection.data.question}
+            busy={questionBusy}
+            error={questionError}
+            onAnswer={(answer) => void answerQuestion(answer)}
+            typedAnswerRef={typedAnswerRef}
+            autoFocus
+          />
+        </div>
+      ) : null}
       <div className='shrink-0'>
         <AgentComposer
           variant='compact'
@@ -819,10 +833,11 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
           fileInputRef={fileInputRef}
           onSend={submitMessage}
           sendDisabled={
-            !queueReady ||
+            !(inspection.data?.question && draft.trim()) &&
+            (!queueReady ||
             !attachmentsReady ||
             (!draft.trim() && attachments.length === 0) ||
-            Boolean(inspection.data?.ownershipUncertain)
+              Boolean(inspection.data?.ownershipUncertain))
           }
           composerDisabled={sending || !attachmentsReady}
           sending={sending}
@@ -832,7 +847,11 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
           autoFocus={props.autoFocus !== false}
           textareaRef={composerRef}
           ariaLabel='Message this agent'
-          placeholder='Ask this agent anything…'
+          placeholder={
+            inspection.data?.question
+              ? 'Type your own answer…'
+              : 'Ask this agent anything…'
+          }
           maxLength={12000}
         />
       </div>

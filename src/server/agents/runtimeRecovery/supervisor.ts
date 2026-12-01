@@ -1065,6 +1065,7 @@ async function runSupervisor(props: {
                           ? 'agentMessage'
                           : 'errorMessage',
                     text: item.text,
+                    ...(item.answers?.length ? { answers: item.answers } : {}),
                   }))
                   return {
                     run: {

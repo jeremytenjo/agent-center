@@ -7,6 +7,7 @@ import {
   ConversationThread,
   groupConversationItems,
 } from '../src/components/ConversationThread/ConversationThread'
+import { AgentQuestionCard } from '../src/components/AgentInteractionCards/AgentInteractionCards'
 import { ConversationMessage } from '../src/components/ConversationMessage/ConversationMessage'
 import { ConversationFileChanges } from '../src/components/ConversationFileChanges/ConversationFileChanges'
 import {
@@ -189,26 +190,70 @@ test('activity, working state, and interaction cards share one thread view', () 
   assert.match(html, /Working…/)
   assert.match(html, /Reading files/)
 
+  const pending = {
+    id: 'q1',
+    questions: [
+      {
+        id: 'q1',
+        question: 'Which plan?',
+        header: 'Plan',
+        options: [{ label: 'Plan A', description: 'The small one' }, { label: 'Plan B' }],
+      },
+      { id: 'q2', question: 'Which tools?', multiSelect: true, options: [{ label: 'Lint' }] },
+    ],
+  }
   const question = renderToStaticMarkup(
     createElement(ConversationThread, {
       compact: false,
       groups: [],
       actions,
-      question: {
-        value: {
-          id: 'q1',
-          questions: [
-            { id: 'q1', question: 'Which plan?', options: [{ label: 'Plan A' }] },
-          ],
-        },
-        busy: false,
-        error: null,
-        onAnswer: () => undefined,
-      },
+      question: pending,
     }),
   )
-  assert.match(question, /Which plan\?/)
-  assert.match(question, /Submit answer/)
+  // The thread names each pending question; the card sits above the composer.
+  assert.match(question, /Q1 · Which plan\?/)
+  assert.match(question, /Q2 · Which tools\?/)
+  assert.doesNotMatch(question, /Send/)
+
+  const card = renderToStaticMarkup(
+    createElement(AgentQuestionCard, {
+      question: pending,
+      busy: false,
+      error: null,
+      onAnswer: () => undefined,
+    }),
+  )
+  assert.match(card, /Q1 · Which plan\?/)
+  assert.match(card, /Plan · Agent asks/)
+  assert.match(card, /1 \/ 2/)
+  assert.match(card, /role="radio"/)
+  assert.match(card, /aria-keyshortcuts="2"/)
+  assert.match(card, /The small one/)
+  assert.match(card, /type your own answer in the message box below/)
+  assert.match(card, />Next</)
+  assert.doesNotMatch(card, /textarea/)
+
+  const answered = renderToStaticMarkup(
+    createElement(ConversationThread, {
+      compact: false,
+      groups: groupConversationItems([
+        {
+          id: 'a1',
+          type: 'userMessage',
+          text: 'Q1 · Which plan?\nAnswer: Plan A',
+          answers: [
+            { question: 'Which plan?', answer: 'Plan A' },
+            { question: 'Which tools?', answer: '' },
+          ],
+        },
+      ]),
+      actions,
+    }),
+  )
+  assert.match(answered, /Answered · Q1 · .*Which plan\?/)
+  assert.match(answered, />Plan A</)
+  assert.match(answered, /No answer · Q2 · .*Which tools\?/)
+  assert.doesNotMatch(answered, /Answer: Plan A/)
 })
 
 test('a file change card summarizes the files and collapses the list', () => {

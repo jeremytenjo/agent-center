@@ -15,6 +15,7 @@ import {
   updateAgentConversationInbox,
   updateAgentConversationRuntime,
 } from '../src/core/agents/agentConversations/agentConversations'
+import { recordQuestionAnswers } from '../src/core/agents/questionAnswers/questionAnswers'
 import {
   createAgentType,
   listAgentTypes,
@@ -788,6 +789,56 @@ test('groups conversations by type and keeps archived type groups visible', asyn
 
     // Snapshots survive the type edit/archive.
     assert.equal(groups[0].conversations[0].typeName, 'Release notes')
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
+test('an answer to agent questions is kept in the thread without restarting the turn', async () => {
+  const fixture = await createTempRoot()
+  try {
+    const { type } = await createAgentType({ root: fixture.root, input: typeInput() })
+    const conversation = await createAgentConversation({
+      root: fixture.root,
+      input: { typeId: type.id },
+    })
+    const working = await appendAgentConversationMessages({
+      root: fixture.root,
+      id: conversation.id,
+      messages: [{ role: 'user', text: 'Plan it' }],
+    })
+    const record = recordQuestionAnswers({
+      question: {
+        questions: [
+          { id: 'q1', question: 'Which plan?' },
+          { id: 'q2', question: 'Which  tools?\nPick any.' },
+          { id: 'q3', question: 'Anything else?' },
+        ],
+      },
+      answer: {
+        answers: [
+          { id: 'q1', selected: ['Plan A'] },
+          { id: 'q2', selected: ['Lint'], custom: 'Typecheck' },
+          { id: 'q3', selected: [] },
+        ],
+      },
+    })
+    assert.deepEqual(record.answers, [
+      { question: 'Which plan?', answer: 'Plan A' },
+      { question: 'Which tools? Pick any.', answer: 'Lint, Typecheck' },
+      { question: 'Anything else?', answer: '' },
+    ])
+    assert.match(record.text, /Q1 · Which plan\?\nAnswer: Plan A/)
+    assert.match(record.text, /Q3 · Anything else\?\nNo answer/)
+
+    const answered = await appendAgentConversationMessages({
+      root: fixture.root,
+      id: conversation.id,
+      messages: [{ role: 'user', text: record.text, answers: record.answers }],
+    })
+    assert.equal(answered.workingSince, working.workingSince)
+    const reloaded = await getAgentConversation({ root: fixture.root, id: conversation.id })
+    assert.deepEqual(reloaded.messages[1]?.answers, record.answers)
   } finally {
     await fixture.cleanup()
   }

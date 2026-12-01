@@ -1,3 +1,4 @@
+import { recordQuestionAnswers } from '../../../core/agents/questionAnswers/questionAnswers'
 import {
   applyProviderEvents,
   providerActivityItems,
@@ -269,6 +270,7 @@ export function createConversationRunner(props: {
   const writeDshPatch = async (
     model: AgentModelConfig,
     effort: string,
+    browserAgentId: string,
   ): Promise<{ directory: string; file: string }> => {
     const directory = await mkdtemp(join(tmpdir(), 'ac-conversation-dsh-'))
     const file = join(directory, 'model.yml')
@@ -284,6 +286,7 @@ export function createConversationRunner(props: {
     ).href
     const { launch: dshCapabilities } = await prepareRuntimeCapabilities({
       runtime: 'dsh',
+      browserAgentId,
     })
     await writeFile(
       file,
@@ -426,10 +429,15 @@ export function createConversationRunner(props: {
     const patch =
       runtime === 'claude'
         ? { directory: promptDirectory, file: '' }
-        : await writeDshPatch(args.model, args.conversation.effort)
+        : await writeDshPatch(
+            args.model,
+            args.conversation.effort,
+            `conversation:${args.conversation.id}`,
+          )
     const { launch: runtimeCapabilities } = await prepareRuntimeCapabilities({
       runtime,
       tempDirectory: promptDirectory,
+      browserAgentId: `conversation:${args.conversation.id}`,
     })
     const startRevision = await readGitRevision({ root: runtimeRoot })
     const changesBaseline = await readGitChanges({ root: runtimeRoot })
@@ -584,6 +592,7 @@ export function createConversationRunner(props: {
     const runtimeRoot = args.runtimeRoot
     const { launch: codexCapabilities } = await prepareRuntimeCapabilities({
       runtime: 'codex',
+      browserAgentId: `conversation:${args.conversationId}`,
     })
     const child = spawn(
       args.connection.command,
@@ -1191,6 +1200,15 @@ export function createConversationRunner(props: {
         JSON.stringify(args.answer),
         'utf8',
       )
+      // The runtime has its answer; the thread keeps what was asked and answered.
+      const record = recordQuestionAnswers({ question, answer: args.answer })
+      await enqueueSettle(() =>
+        appendAgentConversationMessages({
+          root: props.root,
+          id: args.conversationId,
+          messages: [{ role: 'user', text: record.text, answers: record.answers }],
+        }),
+      ).catch(() => undefined)
       return { ok: true }
     },
 

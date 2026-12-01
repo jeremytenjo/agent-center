@@ -718,7 +718,11 @@ export async function appendFeatureAgentMessages(props: {
   root: string
   featureId: string
   agentId: string
-  messages: { role: FeatureAgentMessage['role']; text: string }[]
+  messages: {
+    role: FeatureAgentMessage['role']
+    text: string
+    answers?: FeatureAgentMessage['answers']
+  }[]
 }): Promise<FeatureAgentsView> {
   if (props.messages.length === 0)
     return listFeatureAgents({ root: props.root, featureId: props.featureId })
@@ -736,6 +740,7 @@ export async function appendFeatureAgentMessages(props: {
             id: randomUUID(),
             role: message.role,
             text: message.text.slice(0, 40_000),
+            ...(message.answers?.length ? { answers: message.answers } : {}),
             createdAt: new Date().toISOString(),
           }))
           return {

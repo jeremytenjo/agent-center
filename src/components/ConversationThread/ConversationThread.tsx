@@ -11,7 +11,8 @@ import {
 
 import {
   AgentApprovalCard,
-  AgentQuestionCard,
+  AnsweredQuestionLines,
+  AskedQuestionLines,
 } from '../AgentInteractionCards/AgentInteractionCards'
 import { ConversationFileChanges } from '../ConversationFileChanges/ConversationFileChanges'
 import {
@@ -343,12 +344,8 @@ export function ConversationThread(props: {
   }
   activityWorking?: { active: boolean; startedAt?: string | null }
   working?: { active: boolean; startedAt?: string | null; progress?: string }
-  question?: {
-    value: ConversationQuestion
-    busy: boolean
-    error: string | null
-    onAnswer: (answer: unknown) => void
-  } | null
+  /** A pending question: the thread shows one line per question; its card sits above the composer. */
+  question?: ConversationQuestion | null
   approval?: {
     value: ConversationApproval
     busy: 'accept' | 'acceptForSession' | 'decline' | null
@@ -413,6 +410,8 @@ export function ConversationThread(props: {
                 }
                 progress={workingAboveActivity ? workingProgress : undefined}
               />
+            ) : entry.item.answers?.length ? (
+              <AnsweredQuestionLines key={entry.item.id} answers={entry.item.answers} />
             ) : entry.item.type === 'agentUpdate' ? (
               <ConversationUpdate
                 key={entry.item.id}
@@ -448,12 +447,7 @@ export function ConversationThread(props: {
         ) : null,
       )}
       {props.question ? (
-        <AgentQuestionCard
-          question={props.question.value}
-          busy={props.question.busy}
-          error={props.question.error}
-          onAnswer={props.question.onAnswer}
-        />
+        <AskedQuestionLines question={props.question} />
       ) : props.approval ? (
         <AgentApprovalCard
           approval={props.approval.value}

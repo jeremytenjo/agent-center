@@ -324,6 +324,7 @@ export async function appendAgentConversationMessages(props: {
     text: string
     attachments?: { id: string; name: string }[]
     ctas?: AgentConversationMessage['ctas']
+    answers?: AgentConversationMessage['answers']
   }[]
 }): Promise<AgentConversation> {
   if (props.messages.length === 0) {
@@ -337,6 +338,7 @@ export async function appendAgentConversationMessages(props: {
     text: message.text.slice(0, 40_000),
     ...(message.attachments?.length ? { attachments: message.attachments } : {}),
     ...(message.ctas?.length ? { ctas: message.ctas } : {}),
+    ...(message.answers?.length ? { answers: message.answers } : {}),
     createdAt: now,
   }))
   const last = added[added.length - 1]
@@ -345,7 +347,8 @@ export async function appendAgentConversationMessages(props: {
     messages: [...existing.messages, ...added].slice(-messageLimit),
     updatedAt: now,
     lastActivityAt: now,
-    ...(last.role === 'user'
+    // An answer to the agent's questions lands mid-turn: the turn keeps its start.
+    ...(last.role === 'user' && !last.answers
       ? { workingSince: now, lastError: undefined, unread: undefined }
       : {}),
     ...(last.role === 'agent'

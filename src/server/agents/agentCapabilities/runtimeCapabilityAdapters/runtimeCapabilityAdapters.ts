@@ -154,6 +154,7 @@ export async function prepareRuntimeCapabilities(props: {
   env?: NodeJS.ProcessEnv
   home?: string
   execPath?: string
+  browserAgentId?: string
 }): Promise<{
   capabilities: AgentCapabilities
   launch: RuntimeCapabilityLaunch
@@ -164,6 +165,7 @@ export async function prepareRuntimeCapabilities(props: {
       ...(props.env ? { env: props.env } : {}),
       ...(props.home ? { home: props.home } : {}),
       ...(props.execPath ? { execPath: props.execPath } : {}),
+      ...(props.browserAgentId ? { browserAgentId: props.browserAgentId } : {}),
     }).capabilities
   const adapter = runtimeCapabilityAdapters[props.runtime]
   const { launch } = await adapter.prepare({

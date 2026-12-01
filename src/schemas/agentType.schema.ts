@@ -140,6 +140,16 @@ export const agentConversationCtaSchema = z
   })
   .strict()
 
+/** One answered agent question kept in a conversation; an empty answer was skipped. */
+export const questionAnswerRecordSchema = z
+  .object({
+    question: z.string().max(2_000),
+    answer: z.string().max(4_000),
+  })
+  .strict()
+
+export type QuestionAnswerRecord = z.infer<typeof questionAnswerRecordSchema>
+
 /**
  * Stored conversations are written by whichever build is running. Older
  * processes must be able to read and re-save newer optional fields instead of
@@ -151,6 +161,8 @@ export const agentConversationMessageSchema = z
     role: agentConversationMessageRoleSchema,
     text: z.string().max(40_000),
     ctas: z.array(agentConversationCtaSchema).max(4).optional(),
+    /** Set on the human's answer to the agent's questions. */
+    answers: z.array(questionAnswerRecordSchema).max(10).optional(),
     attachments: z
       .array(
         z.object({ id: z.string().uuid(), name: z.string().min(1).max(255) }).strict(),

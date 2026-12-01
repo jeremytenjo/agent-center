@@ -128,6 +128,10 @@ declare global {
       onPreviewPopupTab?: (
         callback: (request: { openerId: string; panelId: string; url: string }) => void,
       ) => () => void
+      /** An agent opened a Browser panel tab; the active workspace adds it as tab `panelId`. */
+      onPreviewAgentTab?: (
+        callback: (request: { panelId: string; url: string }) => void,
+      ) => () => void
       /** The page closed itself (`window.close()`); close its tab. */
       onPreviewClosed?: (callback: (request: { id: string }) => void) => () => void
       onPreviewCloseTabRequest: (

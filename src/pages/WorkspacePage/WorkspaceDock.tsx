@@ -1296,6 +1296,18 @@ export function WorkspaceDock(props: {
         groupId: opener?.api.group.id,
       })
     })
+    // An agent's own tab opens in the workspace the user is looking at, so
+    // they can watch it work; main adopts the view it already loaded.
+    const unsubscribeAgentTab = bridge?.onPreviewAgentTab?.((request) => {
+      if (!active.current) return
+      let title = 'Agent tab'
+      try {
+        title = new URL(request.url).hostname || title
+      } catch {
+        /* Keep the default title. */
+      }
+      addWebsiteTab({ id: request.panelId, url: request.url, title })
+    })
     const unsubscribeClosed = bridge?.onPreviewClosed?.((request) => {
       if (!request.id.startsWith(prefix)) return
       const panel = dock.current?.getPanel(request.id.slice(prefix.length))
@@ -1305,6 +1317,7 @@ export function WorkspaceDock(props: {
     })
     return () => {
       unsubscribePopup?.()
+      unsubscribeAgentTab?.()
       unsubscribeClosed?.()
     }
   }, [])

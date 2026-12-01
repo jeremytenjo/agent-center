@@ -1,3 +1,4 @@
+import { recordQuestionAnswers } from '../../../core/agents/questionAnswers/questionAnswers'
 import {
   claudeSignInRequiredMessage,
   codexSignInRequiredMessage,
@@ -142,6 +143,9 @@ type ResolvedAgent = {
 const execFileAsync = promisify(execFile)
 const sandboxTempRoot = realpathSync(tmpdir())
 const agentRunId = (agentId: string): string => `agent:${agentId}`
+/** The identity Browser panel tabs are scoped to for one feature agent. */
+const featureBrowserAgentId = (featureId: string, runId: string): string =>
+  `feature:${featureId}:${runId}`
 const emptyThreadError = (message: string): boolean =>
   message.includes('list_turns is not supported yet')
 
@@ -228,6 +232,7 @@ const withAgentMessages = (history: any, messages?: FeatureAgentMessage[]): any 
           ? 'agentMessage'
           : 'errorMessage',
     text: message.text,
+    ...(message.answers?.length ? { answers: message.answers } : {}),
   }))
   const turns = Array.isArray(history?.turns) ? history.turns : []
   return { ...(history ?? {}), turns: [{ items }, ...turns] }
@@ -420,7 +425,8 @@ export function createAgentRunner(props: {
   }
   const writeDshModelPatch = async (
     model: AgentModelConfig,
-    effort?: string,
+    effort: string | undefined,
+    browserAgentId: string,
   ): Promise<{ directory: string; file: string }> => {
     const supported = model.efforts?.length ? model.efforts : ['low', 'medium', 'high']
     const safeEffort =
@@ -446,6 +452,7 @@ export function createAgentRunner(props: {
     ).href
     const { launch: dshCapabilities } = await prepareRuntimeCapabilities({
       runtime: 'dsh',
+      browserAgentId,
     })
     const capabilityPatch = dshCapabilities.dshPatchLines.length
       ? `${dshCapabilities.dshPatchLines.join('\n')}\n`
@@ -552,7 +559,11 @@ export function createAgentRunner(props: {
             )
             return { directory, file }
           })()
-        : await writeDshModelPatch(args.model, args.agent.reasoningEffort)
+        : await writeDshModelPatch(
+            args.model,
+            args.agent.reasoningEffort,
+            featureBrowserAgentId(args.featureId, agentRunId(args.agent.id)),
+          )
     const questionDirectory = await mkdtemp(join(tmpdir(), 'ac-dsh-questions-'))
     const briefingDirectory = await mkdtemp(join(tmpdir(), 'ac-dsh-briefing-'))
     const briefingPath = join(briefingDirectory, 'briefing.md')
@@ -571,6 +582,7 @@ export function createAgentRunner(props: {
       await prepareRuntimeCapabilities({
         runtime,
         tempDirectory: patch.directory,
+        browserAgentId: featureBrowserAgentId(args.featureId, agentRunId(args.agent.id)),
       })
     const capabilityPrompt = appendCapabilityPrompts({
       basePrompt: '',
@@ -840,6 +852,7 @@ export function createAgentRunner(props: {
     })
     const { launch: codexCapabilities } = await prepareRuntimeCapabilities({
       runtime: 'codex',
+      browserAgentId: featureBrowserAgentId(args.featureId, args.runId),
     })
     const child = spawn(
       args.connection.command,
@@ -1767,6 +1780,7 @@ export function createAgentRunner(props: {
                   ? 'agentMessage'
                   : 'errorMessage',
             text: message.text,
+            ...(message.answers?.length ? { answers: message.answers } : {}),
           })),
           ...(job
             ? providerActivityItems({ activities: job.providerActivities }).items.filter(
@@ -1891,11 +1905,22 @@ export function createAgentRunner(props: {
       const job = dshJobs.get(dshKey(args.featureId, resolved.agent.id))
       if (!job?.questionDirectory)
         throw new Error('This agent is not waiting for an answer.')
+      const question = await readDshQuestion(job.questionDirectory)
       await writeFile(
         join(job.questionDirectory, `answer-${args.questionId}.json`),
         JSON.stringify(args.answer),
         'utf8',
       )
+      // The runtime has its answer; the thread keeps what was asked and answered.
+      if (question?.id === args.questionId) {
+        const record = recordQuestionAnswers({ question, answer: args.answer })
+        await appendFeatureAgentMessages({
+          root: props.root,
+          featureId: args.featureId,
+          agentId: resolved.agent.id,
+          messages: [{ role: 'user', text: record.text, answers: record.answers }],
+        }).catch(() => undefined)
+      }
       return { ok: true }
     },
     sendFeature: async (args: {
