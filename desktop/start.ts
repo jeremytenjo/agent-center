@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 const require = createRequire(import.meta.url)
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 import { spawn, execFileSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { bundleIconHash, writeBundleIcon } from './bundleIcon/bundleIcon'
 import {
@@ -21,15 +21,17 @@ if (process.platform === 'darwin') {
   // The Dock reads its label from the app bundle, not Electron's app.setName().
   const sourceBundle = electron.slice(0, electron.indexOf('.app/') + 4)
   const iconPath = path.join(__dirname, '..', 'public', 'agent-center-app-icon.png')
-  // A new icon gets a new bundle: the bundle in use (and the servers running
-  // from it) is never re-signed underneath them.
+  // macOS uses the bundle ID for notification attribution and icon lookup.
+  const bundleId = 'com.github.jeremytenjo.agent-center'
+  // Changes to the identity or icon get a new bundle so running processes
+  // keep the original signed bundle.
   const cache = path.join(
     __dirname,
     '..',
     'node_modules',
     '.cache',
     'agent-center-electron',
-    `${require('electron/package.json').version}-${bundleIconHash({ iconPath }).hash}`,
+    `${require('electron/package.json').version}-${bundleId}-${bundleIconHash({ iconPath }).hash}`,
   )
   const bundle = path.join(cache, 'Agent Center.app')
   if (!existsSync(bundle)) {
@@ -47,6 +49,21 @@ if (process.platform === 'darwin') {
         'Set :CFBundleDisplayName Agent Center',
         plist,
       ])
+      execFileSync('/usr/libexec/PlistBuddy', [
+        '-c',
+        `Set :CFBundleIdentifier ${bundleId}`,
+        plist,
+      ])
+      const frameworks = path.join(bundle, 'Contents', 'Frameworks')
+      readdirSync(frameworks)
+        .filter((entry) => entry.endsWith('.app'))
+        .forEach((entry) => {
+          execFileSync('/usr/libexec/PlistBuddy', [
+            '-c',
+            `Set :CFBundleIdentifier ${bundleId}.helper`,
+            path.join(frameworks, entry, 'Contents', 'Info.plist'),
+          ])
+        })
       writeBundleIcon({
         iconPath,
         icnsPath: path.join(bundle, 'Contents', 'Resources', 'electron.icns'),

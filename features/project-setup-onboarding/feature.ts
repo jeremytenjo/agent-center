@@ -56,7 +56,7 @@ export default defineFeature({
       id: 'REQ-02',
       title: 'Automatic handoff',
       description:
-        'When the provider is ready, confirm it in the setup thread and surface the next project setup action or the existing feature planning entry point when ready.',
+        'When the provider is ready, confirm it in the setup thread and surface the next project setup action or a general-purpose Task chat when the project is ready.',
       userNeedIds: ['UN-01'],
     },
   ],
@@ -75,7 +75,7 @@ export default defineFeature({
     {
       id: 'AC-02',
       description:
-        'After successful connection, the setup conversation can use the connected model and exposes the next existing project setup action or Plan your first feature without a manual message. Reload uses current project readiness.',
+        'After successful connection, the setup conversation can use the connected model and exposes the next existing project setup action or Start chatting, which opens a new Task conversation without sending a message. Reload uses current project readiness.',
       requirementIds: ['REQ-02'],
       verification: {
         type: 'automated',
@@ -183,8 +183,8 @@ export default defineFeature({
         { path: 'tests/setupProgress.test.ts', operation: 'modify' },
         { path: 'tests/agentConversationRunner.test.ts', operation: 'modify' },
         {
-          path: 'src/components/NewFeatureDialog/NewFeatureDialog.tsx',
-          operation: 'reuse',
+          path: 'src/components/AgentTypePicker/AgentTypePicker.tsx',
+          operation: 'modify',
         },
       ],
     },
