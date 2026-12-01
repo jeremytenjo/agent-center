@@ -135,7 +135,7 @@ export function WorkspacePage(props: {
   const { data: selectedFeature } = useSWR<{ feature: FeatureDetailView }>(
     featurePath ? [featurePath, props.refreshKey] : null,
     ([path]: [string, number]) => apiGet({ path }),
-    { refreshInterval: 20_000 },
+    // Same key as the feature page's resource, which live events keep fresh.
   )
   useEffect(() => {
     if (!props.featureRoute || !workspaces) return

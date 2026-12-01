@@ -766,7 +766,12 @@ export function AgentSidebar(props: {
       setSelectedConversationId(null)
       return
     }
+    const firstApply = appliedWorkspace.current === null
     appliedWorkspace.current = workspaceKey
+    // The workspace the page opened in has no feature to select: keep what the
+    // user opened (or the URL restored) while the feature list was loading.
+    // Switching workspaces still starts from that workspace's own state.
+    if (firstApply && !feature) return
     setSelectedFeature(feature ?? null)
     setSelectedAgentId(null)
     setSelectedConversationId(null)
@@ -1338,8 +1343,8 @@ export function AgentSidebar(props: {
   }
   const selectedAgentSettling = Boolean(
     currentFeature &&
-      selectedAgent &&
-      settling.has(`agent:${currentFeature.id}:${selectedAgent.id}`),
+    selectedAgent &&
+    settling.has(`agent:${currentFeature.id}:${selectedAgent.id}`),
   )
   const completeSelectedAgent = async (): Promise<void> => {
     if (!currentFeature || !selectedAgent) return
@@ -2056,11 +2061,11 @@ export function AgentSidebar(props: {
                     }
                     disabled={Boolean(
                       selectedConversationId &&
-                        settling.has(`conversation:${selectedConversationId}`),
+                      settling.has(`conversation:${selectedConversationId}`),
                     )}
                     aria-busy={Boolean(
                       selectedConversationId &&
-                        settling.has(`conversation:${selectedConversationId}`),
+                      settling.has(`conversation:${selectedConversationId}`),
                     )}
                     onClick={() => void settleSelectedConversation()}
                   >

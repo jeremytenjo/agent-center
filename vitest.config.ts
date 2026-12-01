@@ -1,0 +1,32 @@
+import { fileURLToPath } from 'node:url'
+
+import tailwindcss from '@tailwindcss/vite'
+import react from '@vitejs/plugin-react'
+import { playwright } from '@vitest/browser-playwright'
+import { defineConfig } from 'vitest/config'
+
+/**
+ * Component tests that run in a real browser (Chromium through Playwright),
+ * for behavior static markup cannot show: clicks, focus, keyboard, styles,
+ * and hooks talking to browser APIs. Unit tests stay on `node:test`
+ * (`npm run test`); this config is only for `tests/browser`. It does not load
+ * `vite.config.ts`, which starts the Agent Center API server.
+ */
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+  // The app's `@agent-center/*` imports, as tsconfig.json maps them.
+  resolve: {
+    alias: { '@agent-center': fileURLToPath(new URL('./src', import.meta.url)) },
+  },
+  test: {
+    include: ['tests/browser/**/*.browser.test.tsx'],
+    setupFiles: ['./tests/browser/setup.ts'],
+    browser: {
+      enabled: true,
+      provider: playwright(),
+      headless: true,
+      instances: [{ browser: 'chromium' }],
+      viewport: { width: 1280, height: 800 },
+    },
+  },
+})

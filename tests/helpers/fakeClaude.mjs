@@ -1,0 +1,129 @@
+#!/usr/bin/env node
+// A stand-in Claude Code CLI for the end-to-end tests. It speaks the CLI's
+// stream-json protocol and stays alive across turns, like the real one does
+// with `--input-format stream-json`. A message that is JSON of the form
+// {"calls":[{"tool":"browser_tabs","args":{...}}]} runs those tools through
+// the Agent Center browser MCP server named in --mcp-config, and the reply
+// holds their results as JSON. Any other message gets "Fake Claude received:
+// <message>", after a delay when it is "wait:<ms>". Every turn is appended to
+// FAKE_CLAUDE_RECORD.
+import { appendFileSync, readFileSync } from 'node:fs'
+import { createInterface } from 'node:readline'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+const args = process.argv.slice(2)
+if (args[0] === 'auth' && args[1] === 'status') {
+  console.log(
+    JSON.stringify({ loggedIn: true, email: 'e2e@example.com', subscriptionType: 'max' }),
+  )
+  process.exit(0)
+}
+
+const flag = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
+const session = flag('--resume') ?? `e2e-session-${process.pid}`
+const emit = (value) => console.log(JSON.stringify({ session_id: session, ...value }))
+const sdk = (path) =>
+  import(
+    pathToFileURL(join(process.env.FAKE_CLAUDE_SDK_DIR ?? '', 'dist', 'esm', path)).href
+  )
+
+let browser
+/** One MCP client per process, so tools keep their state across turns. */
+const connectBrowser = async () => {
+  if (browser) return browser
+  const config = JSON.parse(readFileSync(flag('--mcp-config') ?? '', 'utf8'))
+  const server = config.mcpServers['agent-center-browser']
+  if (!server) throw new Error('No agent-center-browser server in --mcp-config.')
+  const { Client } = await sdk('client/index.js')
+  const { StdioClientTransport } = await sdk('client/stdio.js')
+  const client = new Client({ name: 'fake-claude', version: '0.0.0' })
+  await client.connect(
+    new StdioClientTransport({
+      command: server.command,
+      args: server.args,
+      env: { ...process.env, ...server.env },
+    }),
+  )
+  browser = client
+  return client
+}
+
+const runCalls = async (calls) => {
+  const client = await connectBrowser()
+  const results = []
+  for (const call of calls) {
+    const result = await client.callTool({ name: call.tool, arguments: call.args ?? {} })
+    results.push({
+      tool: call.tool,
+      isError: Boolean(result.isError),
+      text: result.content
+        .filter((item) => item.type === 'text')
+        .map((item) => item.text)
+        .join('\n'),
+    })
+  }
+  return results
+}
+
+const turn = async (input) => {
+  let script
+  try {
+    script = JSON.parse(input)
+  } catch {
+    script = undefined
+  }
+  // "wait:<ms>" keeps the turn busy, so a test can stop it mid-turn.
+  const wait = /^wait:(\d+)$/.exec(input.trim())
+  if (wait) await new Promise((resolve) => setTimeout(resolve, Number(wait[1])))
+  const reply = Array.isArray(script?.calls)
+    ? JSON.stringify({ pid: process.pid, results: await runCalls(script.calls) })
+    : `Fake Claude received: ${input.trim()}`
+  if (process.env.FAKE_CLAUDE_RECORD)
+    appendFileSync(
+      process.env.FAKE_CLAUDE_RECORD,
+      `${JSON.stringify({ pid: process.pid, args, input })}\n`,
+    )
+  // `--output-format json` (one-shot calls such as commit messages) prints one
+  // result object instead of the stream.
+  if (flag('--output-format') !== 'json') {
+    emit({ type: 'system', subtype: 'init' })
+    emit({ type: 'assistant', message: { content: [{ type: 'text', text: reply }] } })
+  }
+  emit({ type: 'result', subtype: 'success', is_error: false, result: reply })
+}
+
+let queue = Promise.resolve()
+const enqueue = (input) => {
+  queue = queue.then(() =>
+    turn(input).catch((error) => {
+      emit({
+        type: 'result',
+        subtype: 'error',
+        is_error: true,
+        result: String(error?.message ?? error),
+      })
+    }),
+  )
+}
+
+if (args.includes('--input-format')) {
+  createInterface({ input: process.stdin }).on('line', (line) => {
+    if (!line.trim()) return
+    const content = JSON.parse(line).message.content
+    enqueue(
+      typeof content === 'string'
+        ? content
+        : content.map((block) => block.text ?? '').join(''),
+    )
+  })
+} else {
+  let input = ''
+  process.stdin.on('data', (chunk) => {
+    input += chunk
+  })
+  process.stdin.on('end', () => {
+    enqueue(input.trim())
+    void queue.then(() => process.exit(0))
+  })
+}

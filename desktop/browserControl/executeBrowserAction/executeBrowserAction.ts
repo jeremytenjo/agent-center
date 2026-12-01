@@ -717,6 +717,10 @@ export async function executeBrowserAction(props: {
     const { tabId } = await props.target.openTab({ url })
     props.scope.claim({ agentId: props.agentId, tabId })
     const view = props.target.views.get(tabId)
+    // The tab is adopted while its page may still be loading. Wait as navigate
+    // does, so the agent's next snapshot reads the page and not a blank one.
+    if (view?.webContents.isLoading?.())
+      await waitForLoad({ webContents: view.webContents, timeoutMs: 10_000 })
     if (view) {
       const tab = props.debuggerFor({ webContents: view.webContents })
       props.scope.see({ agentId: props.agentId, tabId, activity: tab.userActivity() })

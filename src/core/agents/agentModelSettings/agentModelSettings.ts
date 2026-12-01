@@ -19,6 +19,7 @@ import {
   defaultAgentModelSettings,
   knownModelEfforts,
 } from '../../../lib/agentModels'
+import { agentTypeStartModel } from '../../../lib/agentTypeStartModel/agentTypeStartModel'
 import { resolveCodexAccount, listCodexAccounts } from '../codexAccounts/codexAccounts'
 import {
   claudeEnv,
@@ -521,7 +522,10 @@ export async function readAgentModelSettings(props: {
       file: provider.file,
     }
   }
-  return { settings: markConnectedProviders({ settings: result.settings }), file: result.file }
+  return {
+    settings: markConnectedProviders({ settings: result.settings }),
+    file: result.file,
+  }
 }
 
 function hasConfiguredProvider(props: { settings: AgentModelSettings }): boolean {
@@ -534,7 +538,9 @@ function hasConfiguredProvider(props: { settings: AgentModelSettings }): boolean
  * whose provider was never connected must not run on its built-in defaults.
  * Outside the desktop app, unconnected built-in models stay usable.
  */
-function markConnectedProviders(props: { settings: AgentModelSettings }): AgentModelSettings {
+function markConnectedProviders(props: {
+  settings: AgentModelSettings
+}): AgentModelSettings {
   if (!globalProviderRoot().root) return props.settings
   const connected = props.settings.configuredProviders ?? []
   return {
@@ -701,7 +707,9 @@ export async function listProjectDefaultOverrides(props: {
   return {
     overrides: [
       ...defaultKeys.filter((key) => key in overrides),
-      ...Object.keys(overrides.typeDefaults ?? {}).map((typeId) => `typeDefaults:${typeId}`),
+      ...Object.keys(overrides.typeDefaults ?? {}).map(
+        (typeId) => `typeDefaults:${typeId}`,
+      ),
     ],
   }
 }
@@ -1262,17 +1270,15 @@ function typeModelDefault(props: {
   typeModelId: string
   typeEffort: string
 }): { modelId: string; effort: string } {
-  const settings = props.settings
-  const view = settingsView({ settings })
-  const override = view.typeDefaults[props.typeId]
-  const base = props.builtIn
-    ? { modelId: view.defaultModelId, effort: view.defaultEffort }
-    : { modelId: props.typeModelId, effort: props.typeEffort }
-  return connectedModelChoice({
-    settings,
-    modelId: override?.modelId ?? base.modelId,
-    effort: override?.effort ?? base.effort,
-  })
+  return agentTypeStartModel({
+    settings: settingsView({ settings: props.settings }),
+    type: {
+      id: props.typeId,
+      builtIn: props.builtIn,
+      defaultModelId: props.typeModelId,
+      defaultEffort: props.typeEffort,
+    },
+  }).start
 }
 
 /**
@@ -1414,7 +1420,9 @@ export async function applyDefaultModelEverywhere(props: {
       commitMessageEffort: effort,
       typeDefaults: {
         ...settings.typeDefaults,
-        ...Object.fromEntries(props.typeIds.map((typeId) => [typeId, { modelId, effort }])),
+        ...Object.fromEntries(
+          props.typeIds.map((typeId) => [typeId, { modelId, effort }]),
+        ),
       },
     },
   })

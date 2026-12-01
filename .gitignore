@@ -7,3 +7,8 @@ dist-embed/
 release
 
 desktop/.build/
+
+# Playwright end-to-end output
+test-results/
+playwright-report/
+.vitest/

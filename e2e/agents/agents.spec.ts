@@ -1,0 +1,74 @@
+import { expect, test } from '@playwright/test'
+
+import { launchApp, type LaunchedApp } from '../fixtures/launchApp/launchApp'
+
+test.describe('starting and running an agent from the app', () => {
+  let launched: LaunchedApp
+
+  test.beforeAll(async () => {
+    launched = (await launchApp()).launched
+    // Connecting a provider is its own flow; these tests start once Claude is connected.
+    await launched.api({
+      path: '/api/agent-models/connect-claude',
+      body: { account: 'project' },
+    })
+    await launched.window.reload()
+  })
+
+  test.afterAll(async () => {
+    await launched?.close()
+  })
+
+  test('a new Task agent answers a message sent from the composer', async () => {
+    const window = launched.window
+    const rail = window.getByRole('complementary', { name: 'Agent conversations' })
+    await rail.getByRole('button', { name: 'New Agent' }).first().click()
+    const picker = window.getByRole('dialog', { name: 'New agent' })
+    await picker.getByRole('button', { name: /^Task\b.*Start$/ }).click()
+    await expect(picker).toBeHidden()
+
+    const composer = rail.getByRole('textbox', { name: 'Message this agent' })
+    await composer.fill('Summarize the repository')
+    await composer.press('Enter')
+    await expect(
+      rail.getByText('Fake Claude received: Summarize the repository'),
+    ).toBeVisible()
+    await expect(composer).toHaveValue('')
+
+    const conversations = await launched.api<{ conversations: { typeId: string }[] }>({
+      path: '/api/agent-conversations',
+    })
+    expect(conversations.conversations.some((item) => item.typeId === 'task')).toBe(true)
+  })
+
+  test('Stop ends a running turn and the next message resumes the conversation', async () => {
+    const window = launched.window
+    const rail = window.getByRole('complementary', { name: 'Agent conversations' })
+    const composer = rail.getByRole('textbox', { name: 'Message this agent' })
+    const turnsBefore = (await launched.claudeTurns()).length
+
+    await composer.fill('wait:60000')
+    await composer.press('Enter')
+    const stop = rail.getByRole('button', { name: 'Stop agent' })
+    await expect(stop).toBeVisible()
+    await stop.click()
+    await expect(stop).toBeHidden()
+    await expect(rail.getByRole('button', { name: 'Send message' })).toBeVisible()
+
+    await composer.fill('Are you still there?')
+    await composer.press('Enter')
+    await expect(
+      rail.getByText('Fake Claude received: Are you still there?'),
+    ).toBeVisible()
+    const turns = await launched.claudeTurns()
+    // The stopped turn never finished; the next one ran in a new process that
+    // resumed the same Claude session.
+    expect(turns).toHaveLength(turnsBefore + 1)
+    const [first, last] = [turns[0]!, turns.at(-1)!]
+    expect(last.pid).not.toBe(first.pid)
+    // The fake CLI names a new session after its process.
+    expect(
+      last.args.slice(last.args.indexOf('--resume'), last.args.indexOf('--resume') + 2),
+    ).toEqual(['--resume', `e2e-session-${first.pid}`])
+  })
+})

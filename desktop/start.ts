@@ -3,10 +3,10 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 const require = createRequire(import.meta.url)
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-import { spawn, execFileSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
+import { spawn } from 'node:child_process'
 import path from 'node:path'
-import { bundleIconHash, writeBundleIcon } from './bundleIcon/bundleIcon'
+import { prepareAppBundle } from './appBundle/prepareAppBundle'
+import { desktopBuildOptions } from './desktopBuildOptions/desktopBuildOptions'
 import {
   defaultUserData,
   hostRestartExitCode,
@@ -16,72 +16,7 @@ const electron = require('electron')
 const env = { ...process.env }
 delete env.ELECTRON_RUN_AS_NODE
 
-let executable: string = electron
-if (process.platform === 'darwin') {
-  // The Dock reads its label from the app bundle, not Electron's app.setName().
-  const sourceBundle = electron.slice(0, electron.indexOf('.app/') + 4)
-  const iconPath = path.join(__dirname, '..', 'public', 'agent-center-app-icon.png')
-  // Icon Composer source; compiled into the bundle so macOS 26+ uses the system icon shape.
-  const iconComposerPath = path.join(__dirname, '..', 'public', 'agent-center-app-icon.icon')
-  // macOS uses the bundle ID for notification attribution and icon lookup.
-  const bundleId = 'com.github.jeremytenjo.agent-center'
-  // Changes to the identity or icon get a new bundle so running processes
-  // keep the original signed bundle.
-  const cache = path.join(
-    __dirname,
-    '..',
-    'node_modules',
-    '.cache',
-    'agent-center-electron',
-    `${require('electron/package.json').version}-${bundleId}-${bundleIconHash({ iconPath, iconComposerPath }).hash}`,
-  )
-  const bundle = path.join(cache, 'Agent Center.app')
-  if (!existsSync(bundle)) {
-    mkdirSync(cache, { recursive: true })
-    try {
-      cpSync(sourceBundle, bundle, { recursive: true, verbatimSymlinks: true })
-      const plist = path.join(bundle, 'Contents', 'Info.plist')
-      execFileSync('/usr/libexec/PlistBuddy', [
-        '-c',
-        'Set :CFBundleName Agent Center',
-        plist,
-      ])
-      execFileSync('/usr/libexec/PlistBuddy', [
-        '-c',
-        'Set :CFBundleDisplayName Agent Center',
-        plist,
-      ])
-      execFileSync('/usr/libexec/PlistBuddy', [
-        '-c',
-        `Set :CFBundleIdentifier ${bundleId}`,
-        plist,
-      ])
-      const frameworks = path.join(bundle, 'Contents', 'Frameworks')
-      readdirSync(frameworks)
-        .filter((entry) => entry.endsWith('.app'))
-        .forEach((entry) => {
-          execFileSync('/usr/libexec/PlistBuddy', [
-            '-c',
-            `Set :CFBundleIdentifier ${bundleId}.helper`,
-            path.join(frameworks, entry, 'Contents', 'Info.plist'),
-          ])
-        })
-      writeBundleIcon({
-        iconPath,
-        iconComposerPath,
-        plistPath: plist,
-        icnsPath: path.join(bundle, 'Contents', 'Resources', 'electron.icns'),
-      })
-      execFileSync('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', bundle], {
-        stdio: 'inherit',
-      })
-    } catch (error) {
-      rmSync(bundle, { recursive: true, force: true })
-      throw error
-    }
-  }
-  executable = path.join(bundle, 'Contents', 'MacOS', 'Electron')
-}
+const { executable } = prepareAppBundle({ home: path.join(__dirname, '..'), electron })
 const fromSource = process.argv.includes('--source')
 const electronArgs = process.argv.slice(2).filter((arg) => arg !== '--source')
 
@@ -126,18 +61,7 @@ let stopping = false
 let restartQueue = Promise.resolve()
 
 const watcher = await context({
-  entryPoints: {
-    main: 'desktop/main.ts',
-    preload: 'desktop/preload.ts',
-    notificationWorker: 'desktop/notifications/notificationWorker.ts',
-    browserMcp: 'src/mcp/browserServer.ts',
-  },
-  outdir: 'desktop/.build',
-  outExtension: { '.js': '.cjs' },
-  bundle: true,
-  platform: 'node',
-  format: 'cjs',
-  external: ['electron', 'esbuild'],
+  ...desktopBuildOptions().options,
   plugins: [
     {
       name: 'restart-electron',

@@ -731,3 +731,36 @@ test('resolveAgentCapabilities and runtime adapters wire Browser MCP when bridge
       .includes('AGENT_CENTER_BROWSER_AGENT_ID: "conversation:abc"'),
   )
 })
+
+test('open_tab answers once the new tab has loaded its page', async (t) => {
+  const token = 'test-browser-token'
+  const views = new Map<string, BrowserControlView>()
+  const agentTab = createMockView({ url: 'http://127.0.0.1:3000/', title: 'Agent tab' })
+  let loading = true
+  agentTab.view.webContents.isLoading = () => loading
+  const window: BrowserControlWindow = {
+    views,
+    isDestroyed: () => false,
+    openTab: async () => {
+      views.set('agent-tab', agentTab.view)
+      return { tabId: 'agent-tab' }
+    },
+  }
+  const { bridge, call } = await startBridge({ token, window })
+  t.after(() => bridge.close())
+
+  let answered = false
+  const opened = call({
+    action: 'open_tab',
+    agent: 'conversation:a',
+    params: { url: 'http://127.0.0.1:3000/' },
+  }).then((response) => {
+    answered = true
+    return response
+  })
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  assert.equal(answered, false)
+  loading = false
+  agentTab.emitContents('did-finish-load')
+  assert.equal((await opened).body.tabId, 'agent-tab')
+})

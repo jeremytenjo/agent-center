@@ -1,0 +1,91 @@
+import { readFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
+
+import {
+  _electron as electron,
+  type ElectronApplication,
+  type Page,
+} from '@playwright/test'
+
+import { createTestProject } from '../createTestProject/createTestProject'
+import { waitForProjectPage } from '../waitForProjectPage/waitForProjectPage'
+
+const repositoryRoot = resolve(import.meta.dirname, '..', '..', '..')
+
+export type LaunchedApp = {
+  app: ElectronApplication
+  /** The project window, or the Projects window when no project was opened. */
+  window: Page
+  /** The project's Agent Center server, e.g. http://127.0.0.1:5321. */
+  serverUrl: string
+  project: { root: string; featureId: string }
+  /** Every turn the fake Claude CLI answered, oldest first. */
+  claudeTurns: () => Promise<{ pid: number; args: string[]; input: string }[]>
+  /** Calls the project's Agent Center API and returns the parsed JSON body. */
+  api: <T>(props: { path: string; method?: string; body?: unknown }) => Promise<T>
+  close: () => Promise<void>
+}
+
+/**
+ * Launches the desktop app from source on a new test project (see
+ * `createTestProject`), with the fake Claude CLI instead of the real one.
+ */
+export async function launchApp(
+  props: {
+    /** false starts on the Projects screen with the test project not yet listed. */
+    openProject?: boolean
+  } = {},
+): Promise<{ launched: LaunchedApp }> {
+  const openProject = props.openProject !== false
+  const { project } = await createTestProject({ register: openProject })
+  const record = join(project.userData, 'fake-claude.jsonl')
+  const app = await electron.launch({
+    args: ['.', ...(openProject ? [`--project=${project.root}`] : [])],
+    cwd: repositoryRoot,
+    env: {
+      ...project.env,
+      AC_CLAUDE_COMMAND: join(repositoryRoot, 'tests', 'helpers', 'fakeClaude.mjs'),
+      FAKE_CLAUDE_RECORD: record,
+      FAKE_CLAUDE_SDK_DIR: join(
+        repositoryRoot,
+        'node_modules',
+        '@modelcontextprotocol',
+        'sdk',
+      ),
+    },
+  })
+  const { page: window } = await waitForProjectPage({
+    pages: () => app.windows(),
+    screen: openProject ? 'project' : 'projects',
+  })
+  return {
+    launched: {
+      app,
+      window,
+      serverUrl: new URL(window.url()).origin,
+      project: { root: project.root, featureId: project.featureId },
+      claudeTurns: async () =>
+        (await readFile(record, 'utf8').catch(() => ''))
+          .split('\n')
+          .filter(Boolean)
+          .map(
+            (line) => JSON.parse(line) as { pid: number; args: string[]; input: string },
+          ),
+      api: async <T>(props: { path: string; method?: string; body?: unknown }) => {
+        const response = await fetch(`${new URL(window.url()).origin}${props.path}`, {
+          method: props.method ?? (props.body === undefined ? 'GET' : 'POST'),
+          headers: { 'content-type': 'application/json' },
+          ...(props.body === undefined ? {} : { body: JSON.stringify(props.body) }),
+        })
+        const text = await response.text()
+        if (!response.ok)
+          throw new Error(`${props.path} returned HTTP ${response.status}: ${text}`)
+        return JSON.parse(text) as T
+      },
+      close: async () => {
+        await app.close().catch(() => undefined)
+        await project.cleanup()
+      },
+    },
+  }
+}

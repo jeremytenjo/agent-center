@@ -16,5 +16,5 @@
     },
     "types": ["node"]
   },
-  "include": ["src", "tests", "scripts", "vite.config.ts", "desktop"]
+  "include": ["src", "tests", "scripts", "vite.config.ts", "desktop", "e2e", "playwright.config.ts"]
 }

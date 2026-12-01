@@ -15,6 +15,8 @@ export type BrowserControlImage = {
 export type BrowserControlWebContents = TabDebuggerWebContents & {
   getURL: () => string
   getTitle: () => string
+  /** Whether a page load is still in progress. */
+  isLoading?: () => boolean
   loadURL: (url: string) => Promise<void>
   reload: () => void
   close: () => void

@@ -83,6 +83,7 @@ import {
   useProviderUsage,
 } from '../../hooks/useProviderUsage/useProviderUsage'
 import { groupAgentModels } from '../../lib/agentModels'
+import { agentTypeStartModel } from '../../lib/agentTypeStartModel/agentTypeStartModel'
 import { capitalizeName } from '../../lib/formatName'
 import { apiDelete, apiGet, apiPost } from '../../utils/api'
 import { useProviderScope } from '../../components/ProviderScope/ProviderScope'
@@ -1355,11 +1356,8 @@ export function AgentModelsPage(
     scopedTypes
       .filter((type) => !type.archivedAt)
       .every((type) => {
-        const current = settings.typeDefaults[type.id]
-        return (
-          (current?.modelId ?? type.defaultModelId) === settings.defaultModelId &&
-          (current?.effort ?? type.defaultEffort) === globalEffort
-        )
+        const { start } = agentTypeStartModel({ settings, type })
+        return start.modelId === settings.defaultModelId && start.effort === globalEffort
       })
   const commitModel = settings.models.find(
     (model) => model.id === settings.commitMessageModelId,
@@ -1529,7 +1527,6 @@ export function AgentModelsPage(
             const types = scopedTypes.filter((type) => !type.archivedAt)
             if (types.length === 0) return null
             const enabled = settings.models.filter((model) => model.enabled)
-            const enabledIds = new Set(enabled.map((model) => model.id))
             return (
               <Card>
                 <CardContent className='flex flex-col gap-4 p-4'>
@@ -1542,23 +1539,18 @@ export function AgentModelsPage(
                   </div>
                   <div className='flex flex-col gap-2.5'>
                     {types.map((type) => {
-                      const value = settings.typeDefaults[type.id]
-                      const requestedModel = value?.modelId ?? type.defaultModelId
-                      const modelId = enabledIds.has(requestedModel)
-                        ? requestedModel
-                        : settings.defaultModelId
+                      // What a new conversation of this type starts with, by the
+                      // same rule the server applies.
+                      const { modelId, effort } = agentTypeStartModel({
+                        settings,
+                        type,
+                      }).start
                       const model = settings.models.find(
                         (candidate) => candidate.id === modelId,
                       )
                       const efforts = model?.efforts?.length
                         ? model.efforts
                         : ['low', 'medium', 'high']
-                      const requestedEffort = value?.effort ?? type.defaultEffort
-                      const effort = efforts.includes(requestedEffort)
-                        ? requestedEffort
-                        : model?.defaultEffort && efforts.includes(model.defaultEffort)
-                          ? model.defaultEffort
-                          : efforts[0]
                       return (
                         <DefaultModelRow
                           key={type.id}
