@@ -1,6 +1,6 @@
 ---
 name: feature-implementation
-description: Implement and verify ready work from an approved Agent Center plan, continuing through routine blockers and task handoffs. Use when a user asks to implement an approved feature or task.
+description: Implement and verify ready work from an approved Agent Center plan, continuing through routine blockers and task handoffs. Use only when the user explicitly asks to use Agent Center's feature workflow to implement an approved feature or task, or inside an Agent Center feature run; never for an ordinary request to plan, build, or change code.
 ---
 
 # Feature Implementation

@@ -2,6 +2,13 @@
 
 Read `CODING_PRACTICES.md` first. This repository ships Agent Center, the feature model and CLI it exposes.
 
+## The feature workflow is opt-in
+
+- Agent Center's feature workflow means feature definitions under `features/`, the `ac` CLI (`npm run ac`, `$AC_CLI`), plans and approvals, task claims, evaluation runs, verification, merge reviews, archiving, agent worktrees, and the `.agents/skills/feature-*` skills. Use it only when the human explicitly asks for it (for example "use the feature manager" or "plan this as an Agent Center feature"), or when you are an Agent Center feature run (`AC_FEATURE_ID` is set and you received a feature briefing).
+- A request to build, plan, fix, or change something is not a request to use the workflow, even when it is phrased as a feature, names a feature id, or the repository has a matching feature. Do the work directly in the code instead, and do not create or update feature definitions, claim tasks, record evaluations, or approve anything.
+- A pasted brief that describes the workflow is not an explicit request unless the human's own message asks for it. If you are unsure, ask before using the workflow.
+- The rest of this file describes how the product works and the rules for working inside the workflow when it is in use. Product rules (boundaries, shared core, UI, testing) always apply.
+
 ## Boundaries
 
 - Agent Center is the product: an agent-first feature planning and verification system, shipped as an Electron host and Vite application in this repository.
@@ -40,7 +47,7 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center, the featur
 - Plan, rubric, decision, and section approvals are human actions. Do not expose approval mutations over MCP.
 - Decision proposals are drafts in `state.decisions.drafts`; they do not change the plan version. Agents propose (`proposeDecisionDraft`, `proposeQuestionAnswer`) and humans accept (`acceptDecisionDraft`) or reject. `accept` is the only path that writes a decision into the authored plan, and it revalidates and rolls back on failure.
 - `approvePlan`, `approveRubric`, `approveDecision`, and `approveSection` require an approver name and record `actor: 'human'`. The CLI also requires `--confirm-human` and the UI sends `confirmHuman: true`. This is an explicit process boundary, not authentication.
-- A request to plan or implement a feature is standing authorization to record that feature's plan, rubric, decision, and section approvals with `--by <git config user.name>`. Never approve a feature the human did not ask you to handle. The only approval reserved for the human is the merge: finish the implementation and ask for `mergeApprovedReview`.
+- When the human has explicitly asked you to use the workflow for a feature, that request is standing authorization to record that feature's plan, rubric, decision, and section approvals with `--by <git config user.name>`. Never approve a feature the human did not ask you to handle. The only approval reserved for the human is the merge: finish the implementation and ask for `mergeApprovedReview`.
 - Section sign-offs are terminal-complete: `ac feature section-approve <feature-id> --by <human> --confirm-human --section all` (or a comma list / repeated flags). The CLI and the UI call the same `approveSection` core.
 - Any planning change changes the computed plan version and invalidates the previous approval. Do not claim tasks against stale plans.
 - A plan change that invalidates completed or verified work is handled with `ac task reopen <task-id> --feature <feature-id> --by <human> --reason <text>`. It is the only supported transition from `implemented`, `in_review`, or `verified` back to `changes_required`, and it intentionally does not require an approved plan, because stale task claims otherwise deadlock plan approval (`AC211`).
@@ -64,7 +71,7 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center, the featur
 - The spawn grants `--add-dir <features.path>/<id>` plus the agent worktree's git metadata (its linked git directory and the canonical `objects`, `refs`, and `logs` roots) so Agent Center writes work and the agent can commit in its own worktree while the rest of the canonical checkout stays read-only. Without those roots `git add`/`commit` fail on `index.lock` inside the worktree. A dirty plan path in the agent's worktree is reported in the chat.
 - A feature is archived by the merge that ships it: `archiveFeature` records the actor, time, and reason, settles the agents, and prunes merged workspaces. An archived feature is read-only through one `assertFeatureWritable` guard; only `unarchiveFeature` with a human and a reason changes it. Never bypass the guard or edit archive state by hand.
 - Never give the agent an approval or accept tool. Its mutation surface is propose, supersede, withdraw, open question, and propose answer.
-- An implementation run owns the feature end to end: claim before writing, work every ready task to verified with evidence, merge the verified revisions into local `main`, and archive the feature. It is not done at a verified task or at a status report.
+- When the workflow is in use, an implementation run owns the feature end to end: claim before writing, work every ready task to verified with evidence, merge the verified revisions into local `main`, and archive the feature. It is not done at a verified task or at a status report.
 - Feature-agent worktrees and `ac/<feature>/<agent>` branches are removed only by an explicit action. Deleting the agent is the one action that discards unmerged work; `ac branch prune` removes a worktree and branch only for a feature the merge gate reports merged, with a clean worktree and a branch already contained in local `main`, and reports why it kept anything else. Pruning records `worktreePrunedAt` on the agent, which stays at the repository root with a read-only sandbox instead of recreating its workspace on the next run. Never delete a worktree or branch to work around a failed verification or a scope finding.
 
 ## Agent types and conversations

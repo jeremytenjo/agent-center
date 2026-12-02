@@ -1,6 +1,6 @@
 ---
 name: feature-plan-review
-description: Drive a draft Agent Center feature plan through review until it is approved and ready. Use when the user wants to review a draft feature plan, validation errors, open questions, proposed decisions, stale approvals, blocking assumptions, task blockers, or stale section approvals, or asks to get a plan approved.
+description: Drive a draft Agent Center feature plan through review until it is approved and ready. Use only when the user explicitly asks to use Agent Center's feature workflow to review or approve a feature plan, or inside an Agent Center feature run; never for an ordinary request to plan, build, or change code.
 ---
 
 # Feature Plan Review

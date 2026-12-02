@@ -1,6 +1,6 @@
 ---
 name: feature-agent
-description: Operate as the persistent Agent Center agent for one Agent Center feature. Use when a feature conversation asks you to inspect, explain, decide, plan, implement, or review work for its own feature.
+description: Operate as the persistent Agent Center agent for one Agent Center feature. Use only inside an Agent Center feature run (AC_FEATURE_ID is set and a feature briefing was given), or when the user explicitly asks to act as that feature's agent; never for an ordinary request to plan, build, or change code.
 ---
 
 # Feature Agent

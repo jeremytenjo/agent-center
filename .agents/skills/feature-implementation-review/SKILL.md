@@ -1,6 +1,6 @@
 ---
 name: feature-implementation-review
-description: Review implemented Agent Center tasks against approved requirements, rubrics, and evaluation definitions; capture evidence; record findings and evaluation runs; and verify or return work for changes. Use when a user asks to review, verify, or evaluate implemented feature work.
+description: Review implemented Agent Center tasks against approved requirements, rubrics, and evaluation definitions; capture evidence; record findings and evaluation runs; and verify or return work for changes. Use only when the user explicitly asks to use Agent Center's feature workflow to review or verify feature tasks, or inside an Agent Center feature run; never for an ordinary request to plan, build, or change code.
 ---
 
 # Feature Implementation Review

@@ -1,6 +1,6 @@
 ---
 name: feature-implementation-planning
-description: Discover a product problem, define an Agent Center feature, plan its architecture, flows, tasks, rubrics, and evaluations, validate it, and present it for human approval. Use when a user asks to plan a new feature or materially change an existing one.
+description: Discover a product problem, define an Agent Center feature, plan its architecture, flows, tasks, rubrics, and evaluations, validate it, and present it for human approval. Use only when the user explicitly asks to use Agent Center's feature workflow to plan or materially change a feature, or inside an Agent Center feature run; never for an ordinary request to plan, build, or change code.
 ---
 
 # Feature Implementation Planning

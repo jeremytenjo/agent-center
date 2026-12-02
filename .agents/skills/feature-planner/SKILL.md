@@ -1,6 +1,6 @@
 ---
 name: feature-planner
-description: Turn a rough feature description into a sharper, testable product brief before committing to an Agent Center plan. Use when a user describes a feature they want and wants help refining, scoping, pressure-testing, or improving it.
+description: Turn a rough feature description into a sharper, testable product brief before committing to an Agent Center plan. Use only when the user explicitly asks to use Agent Center's feature workflow to shape a feature brief, or inside an Agent Center feature run; never for an ordinary request to plan, build, or change code.
 ---
 
 # Feature Planner

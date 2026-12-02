@@ -1,6 +1,6 @@
 ---
 name: feature-updater
-description: Update an existing Agent Center feature from a natural-language change request. Use when a user asks to add, remove, rename, split, or change an existing feature's requirements, flows, screens, tasks, file scope, rubrics, evaluations, or decisions.
+description: Update an existing Agent Center feature definition from a natural-language change request. Use only when the user explicitly asks to use Agent Center's feature workflow to change a feature's plan, or inside an Agent Center feature run; never for an ordinary request to plan, build, or change code.
 ---
 
 # Feature Updater
