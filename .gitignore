@@ -7,6 +7,7 @@ dist-embed/
 release
 
 desktop/.build/
+desktop/.build-test/
 
 # Playwright end-to-end output
 test-results/
