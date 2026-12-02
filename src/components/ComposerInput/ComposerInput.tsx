@@ -82,6 +82,27 @@ const triggerFor = (value: string, caret: number): ComposerTrigger | null => {
   }
 }
 
+/** True while focus sits in an open overlay or another editable field. */
+const focusIsHeldElsewhere = (props: { input: HTMLTextAreaElement | null }): boolean => {
+  if (typeof document === 'undefined') return false
+  const active = document.activeElement
+  if (!(active instanceof HTMLElement) || active === document.body) return false
+  if (active === props.input) return false
+  if (
+    active.closest(
+      '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper]',
+    )
+  )
+    return true
+  return (
+    active.isContentEditable ||
+    active instanceof HTMLTextAreaElement ||
+    active instanceof HTMLSelectElement ||
+    (active instanceof HTMLInputElement &&
+      !['button', 'checkbox', 'radio', 'submit', 'reset'].includes(active.type))
+  )
+}
+
 const fileName = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
 const fileDirectory = (path: string): string =>
   path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''
@@ -129,7 +150,11 @@ export function ComposerInput(props: {
     resize()
   }, [props.value])
   useEffect(() => {
-    if (props.autoFocus && !props.disabled) inputRef.current?.focus()
+    if (!props.autoFocus || props.disabled) return
+    // The composer re-enables as chat state loads; taking focus then would close
+    // an open popover or menu and pull the caret out of another field.
+    if (focusIsHeldElsewhere({ input: inputRef.current })) return
+    inputRef.current?.focus()
   }, [props.autoFocus, props.disabled])
   useEffect(() => {
     const element = inputRef.current
