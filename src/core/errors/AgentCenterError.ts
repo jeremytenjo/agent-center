@@ -19,6 +19,7 @@ export const ERROR_CODES = {
   featureScope: 'E_FEATURE_SCOPE',
   unsupportedDefinition: 'E_UNSUPPORTED_DEFINITION',
   missingEvidence: 'E_MISSING_EVIDENCE',
+  database: 'E_DATABASE',
   internal: 'E_INTERNAL',
 } as const
 
@@ -45,6 +46,7 @@ const EXIT_CODES: Record<ErrorCode, number> = {
   E_FEATURE_SCOPE: 7,
   E_UNSUPPORTED_DEFINITION: 4,
   E_MISSING_EVIDENCE: 4,
+  E_DATABASE: 8,
   E_INTERNAL: 1,
 }
 

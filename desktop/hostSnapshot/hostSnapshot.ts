@@ -2,9 +2,10 @@ import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { access, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
+
+import { resolveUserDataDirectory } from '../../src/core/storage/resolveUserDataDirectory/resolveUserDataDirectory'
 
 const execFileAsync = promisify(execFile)
 
@@ -34,17 +35,12 @@ type Hooks = {
 
 /** Electron's default user data folder for this app, as `app.getPath('userData')` reports it. */
 export function defaultUserData(): string {
-  if (process.env.AGENT_CENTER_USER_DATA) return process.env.AGENT_CENTER_USER_DATA
-  const name = 'agent-center'
-  if (process.platform === 'darwin')
-    return path.join(homedir(), 'Library', 'Application Support', name)
-  if (process.platform === 'win32')
-    return path.join(process.env.APPDATA ?? path.join(homedir(), 'AppData', 'Roaming'), name)
-  return path.join(process.env.XDG_CONFIG_HOME ?? path.join(homedir(), '.config'), name)
+  return resolveUserDataDirectory({}).userDataDirectory
 }
 
 const hostDirectory = (userData: string): string => path.join(userData, 'host')
-const stateFile = (userData: string): string => path.join(hostDirectory(userData), 'host.json')
+const stateFile = (userData: string): string =>
+  path.join(hostDirectory(userData), 'host.json')
 const exists = (file: string): Promise<boolean> =>
   access(file).then(
     () => true,
@@ -61,14 +57,19 @@ async function git(props: { repo: string; args: string[] }): Promise<string> {
 
 export async function readHostState(props: { userData: string }): Promise<HostState> {
   try {
-    const value = JSON.parse(await readFile(stateFile(props.userData), 'utf8')) as HostState
+    const value = JSON.parse(
+      await readFile(stateFile(props.userData), 'utf8'),
+    ) as HostState
     return { current: value.current ?? null, previous: value.previous ?? null }
   } catch {
     return { current: null, previous: null }
   }
 }
 
-async function writeHostState(props: { userData: string; state: HostState }): Promise<void> {
+async function writeHostState(props: {
+  userData: string
+  state: HostState
+}): Promise<void> {
   await mkdir(hostDirectory(props.userData), { recursive: true })
   const file = stateFile(props.userData)
   const temp = `${file}.${randomUUID()}.tmp`
@@ -92,9 +93,10 @@ export async function hostStatus(props: {
 }): Promise<HostStatus> {
   const ref = props.ref ?? 'main'
   const state = await readHostState(props)
-  const latestCommit = await git({ repo: props.repo, args: ['rev-parse', '--verify', `${ref}^{commit}`] }).catch(
-    () => null,
-  )
+  const latestCommit = await git({
+    repo: props.repo,
+    args: ['rev-parse', '--verify', `${ref}^{commit}`],
+  }).catch(() => null)
   let behind = 0
   if (latestCommit && state.current && latestCommit !== state.current.commit)
     behind = Number(
@@ -114,7 +116,9 @@ export async function hostStatus(props: {
 
 async function sameLock(a: string, b: string): Promise<boolean> {
   const [left, right] = await Promise.all(
-    [a, b].map((dir) => readFile(path.join(dir, 'package-lock.json'), 'utf8').catch(() => null)),
+    [a, b].map((dir) =>
+      readFile(path.join(dir, 'package-lock.json'), 'utf8').catch(() => null),
+    ),
   )
   return left !== null && left === right
 }
@@ -133,8 +137,17 @@ export async function installDependencies(props: {
     if (!(await sameLock(candidate, props.target))) continue
     const args =
       process.platform === 'darwin'
-        ? ['-cR', path.join(candidate, 'node_modules'), path.join(props.target, 'node_modules')]
-        : ['-a', '--reflink=auto', path.join(candidate, 'node_modules'), path.join(props.target, 'node_modules')]
+        ? [
+            '-cR',
+            path.join(candidate, 'node_modules'),
+            path.join(props.target, 'node_modules'),
+          ]
+        : [
+            '-a',
+            '--reflink=auto',
+            path.join(candidate, 'node_modules'),
+            path.join(props.target, 'node_modules'),
+          ]
     try {
       await execFileAsync('cp', args, { maxBuffer: 10 * 1024 * 1024 })
       return { reusedFrom: candidate }
@@ -177,10 +190,14 @@ export async function buildDesktop(props: { path: string }): Promise<void> {
   })
 }
 
-async function removeSnapshot(props: { repo: string; snapshot: HostSnapshot }): Promise<void> {
-  await git({ repo: props.repo, args: ['worktree', 'remove', '--force', props.snapshot.path] }).catch(
-    () => undefined,
-  )
+async function removeSnapshot(props: {
+  repo: string
+  snapshot: HostSnapshot
+}): Promise<void> {
+  await git({
+    repo: props.repo,
+    args: ['worktree', 'remove', '--force', props.snapshot.path],
+  }).catch(() => undefined)
   await rm(props.snapshot.path, { recursive: true, force: true })
   await git({ repo: props.repo, args: ['worktree', 'prune'] }).catch(() => undefined)
 }
@@ -201,7 +218,8 @@ export async function updateHostSnapshot(
   const reason = await props.busy?.()
   if (reason) throw new Error(reason)
   const status = await hostStatus(props)
-  if (!status.latestCommit) throw new Error(`There is no local ${status.ref} branch to run Agent Center from.`)
+  if (!status.latestCommit)
+    throw new Error(`There is no local ${status.ref} branch to run Agent Center from.`)
   if (!status.updateAvailable && status.current && (await exists(status.current.path)))
     return { current: status.current, previous: status.previous }
   const commit = status.latestCommit
@@ -220,7 +238,10 @@ export async function updateHostSnapshot(
     })
     await (props.prepare ?? buildDesktop)({ path: target })
   } catch (error) {
-    await removeSnapshot({ repo: props.repo, snapshot: { commit, path: target, createdAt: '' } })
+    await removeSnapshot({
+      repo: props.repo,
+      snapshot: { commit, path: target, createdAt: '' },
+    })
     throw error
   }
   const next: HostState = {

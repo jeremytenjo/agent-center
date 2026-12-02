@@ -3,6 +3,12 @@ dist/
 dist-embed/
 .env*
 .agent-center/
+
+# Local SQLite databases and their sidecars never belong in a repository
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
 .DS_Store
 release
 

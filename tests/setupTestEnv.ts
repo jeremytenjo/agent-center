@@ -6,6 +6,12 @@ import { join } from 'node:path'
 const directory = mkdtempSync(join(tmpdir(), 'agent-center-test-runtime-'))
 process.env.AGENT_CENTER_CODEX_ACCOUNTS = join(directory, 'codex-accounts')
 process.env.AGENT_CENTER_CLAUDE_ACCOUNTS = join(directory, 'claude-accounts')
+// Tests never open the installation's SQLite database.
+process.env.AGENT_CENTER_DATABASE_PATH = join(
+  directory,
+  'database',
+  'agent-center.sqlite',
+)
 process.on('exit', () => rmSync(directory, { recursive: true, force: true }))
 
 // Tests must not depend on this machine's Codex sign-in. A fake app-server keeps
