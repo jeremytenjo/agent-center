@@ -7,8 +7,7 @@ anything a repository already stores. Feature definitions, `state.json`,
 approvals, verification evidence, conversations, posts and changelogs remain the
 authoritative copies in their repositories, and the database must never become
 a second, independently edited copy of them. Indexes derived from repository
-files must be rebuildable from those files. The plan and decisions are in
-`features/local-database/feature.ts`.
+files must be rebuildable from those files.
 
 ## Location
 
@@ -106,7 +105,8 @@ Each feature owns its tables. To add some, append a schema to
   deleted or recreated.
 - FTS5 is available in the bundled SQLite (`npm run db:status` reports it), so
   a search feature can create `fts5` virtual tables in its own migrations.
-- Drizzle is not used yet (decision D-02). A feature that adopts
+- Drizzle is not used yet: the stable `drizzle-orm` release has no
+  `node:sqlite` driver, and there are no tables to type. A feature that adopts
   `drizzle-orm/node-sqlite` once it is stable can wrap the same connection and
   register Drizzle Kit's generated SQL as migrations here.
 

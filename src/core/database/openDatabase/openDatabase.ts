@@ -10,8 +10,7 @@ import {
 import { assertOutsideRepository } from '../resolveDatabasePath/resolveDatabasePath'
 
 /**
- * Connection settings, applied to every connection (see D-04 and
- * docs/local-database.md):
+ * Connection settings, applied to every connection (see docs/local-database.md):
  * - WAL lets readers in other processes continue while one process writes.
  * - `synchronous = NORMAL` is corruption-safe in WAL mode; a power loss can drop
  *   only the most recent commits, which avoids an fsync per transaction.
