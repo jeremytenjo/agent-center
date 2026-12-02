@@ -42,7 +42,7 @@ const waitFor = async (check: () => Promise<boolean>): Promise<void> => {
   throw new Error('Timed out waiting for the Codex turn.')
 }
 
-test('a Codex conversation reports its turn changes for the shared card', async () => {
+test('a Codex conversation stores its turn changes on the final message', async () => {
   const fixture = await createTempRepository()
   const root = await mkdtemp(join(tmpdir(), 'agent-center-codex-changes-'))
   const executable = join(root, 'fake-codex-changes')
@@ -85,15 +85,15 @@ test('a Codex conversation reports its turn changes for the shared card', async 
       )
     })
     const state = await runtime.inspect({ conversationId: conversation.id })
-    const changes = state.activities.filter(
-      (item) => item.kind === 'activity' && item.type === 'fileChange',
-    )
-    assert.equal(changes.length, 1)
-    assert.ok(
-      changes[0]?.kind === 'activity' &&
-        changes[0].changes?.some(
-          (change: { path?: string }) => change.path === 'turn-change.txt',
-        ),
+    // The final message keeps the turn's changes, so the card survives later
+    // turns and reloads, and the live activity list no longer repeats it.
+    const reply = state.conversation.messages.find((item) => item.role === 'agent')
+    assert.ok(reply?.changes?.some((change) => change.path === 'turn-change.txt'))
+    assert.equal(
+      state.activities.filter(
+        (item) => item.kind === 'activity' && item.type === 'fileChange',
+      ).length,
+      0,
     )
   } finally {
     runtime.close()

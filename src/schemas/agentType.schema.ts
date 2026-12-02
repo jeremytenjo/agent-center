@@ -155,6 +155,9 @@ export type QuestionAnswerRecord = z.infer<typeof questionAnswerRecordSchema>
  * processes must be able to read and re-save newer optional fields instead of
  * rejecting the whole conversation, so persisted state is not strict.
  */
+/** A stored diff is cut at this length so a large edit cannot bloat the conversation file. */
+export const conversationChangeDiffLimit = 20_000
+
 export const agentConversationMessageSchema = z
   .object({
     id: z.string().min(1).max(80),
@@ -168,6 +171,17 @@ export const agentConversationMessageSchema = z
         z.object({ id: z.string().uuid(), name: z.string().min(1).max(255) }).strict(),
       )
       .max(5)
+      .optional(),
+    /** The files the turn that ended with this message changed, for its changes card. */
+    changes: z
+      .array(
+        z.object({
+          path: z.string().min(1).max(1_000),
+          kind: z.string().max(20).optional(),
+          diff: z.string().max(conversationChangeDiffLimit).optional(),
+        }),
+      )
+      .max(50)
       .optional(),
     createdAt: z.string(),
   })

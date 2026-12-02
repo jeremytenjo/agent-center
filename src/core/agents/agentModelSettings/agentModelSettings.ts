@@ -71,9 +71,9 @@ async function withClaudeAccount(props: {
   })
   const configured = (props.settings.configuredProviders ?? []).includes('Claude')
   // Only probe the CLI once Claude is connected; until then it reads signed out.
-  const signedIn = configured
-    ? (await readClaudeAuthStatus({ configDir })).signedIn
-    : false
+  const status = configured ? await readClaudeAuthStatus({ configDir }) : null
+  // An unanswered probe leaves sign-in unknown, so no sign-in error is shown.
+  const signedIn = status ? (status.unknown ? undefined : status.signedIn) : false
   return props.models.map((model) =>
     model.runtime === 'claude'
       ? ({

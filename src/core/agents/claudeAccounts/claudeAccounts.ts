@@ -14,6 +14,12 @@ export type ClaudeAuthStatus = {
   signedIn: boolean
   email: string | null
   detail: string
+  /**
+   * Set when the CLI gave no answer (timed out, crashed, or printed no status).
+   * `signedIn` is then false only because nothing is known; callers must not
+   * tell the person to sign in on that basis.
+   */
+  unknown?: boolean
 }
 
 /** The Claude Code CLI used for status, sign-in, and agent runs. */
@@ -120,10 +126,12 @@ export function claudeEnv(props: {
 
 const statusCache = new Map<string, { at: number; status: ClaudeAuthStatus }>()
 const STATUS_TTL_MS = 5_000
+const pendingStatus = new Map<string, Promise<ClaudeAuthStatus>>()
 
 /** Forget cached sign-in status, for example after a sign-in or sign-out. */
 export function clearClaudeAuthStatusCache(): void {
   statusCache.clear()
+  pendingStatus.clear()
 }
 
 /** Reads `claude auth status --json`; a missing CLI reads as signed out. */
@@ -137,34 +145,72 @@ export async function readClaudeAuthStatus(props: {
   const cached = statusCache.get(key)
   if (!props.fresh && cached && Date.now() - cached.at < STATUS_TTL_MS)
     return cached.status
-  let status: ClaudeAuthStatus
+  // Many requests ask at once when a page loads; share one CLI probe.
+  const pending = pendingStatus.get(key)
+  if (pending) return pending
+  const probe = probeClaudeAuthStatus({ command, configDir: props.configDir })
+    .then((status) => {
+      // A probe that gave no answer keeps the last real answer, so a slow or
+      // busy CLI does not flip a signed-in project to signed out and back.
+      const previous = statusCache.get(key)?.status
+      const settled = status.unknown && previous && !previous.unknown ? previous : status
+      statusCache.set(key, { at: Date.now(), status: settled })
+      return settled
+    })
+    .finally(() => pendingStatus.delete(key))
+  pendingStatus.set(key, probe)
+  return probe
+}
+
+async function probeClaudeAuthStatus(props: {
+  command: string
+  configDir: string | null
+}): Promise<ClaudeAuthStatus> {
+  const parse = (stdout: string | undefined): ClaudeAuthStatus | null => {
+    try {
+      const parsed = JSON.parse(stdout ?? '') as {
+        loggedIn?: boolean
+        email?: string
+        account?: { email?: string }
+      }
+      if (typeof parsed.loggedIn !== 'boolean') return null
+      return {
+        signedIn: parsed.loggedIn,
+        email: parsed.email ?? parsed.account?.email ?? null,
+        detail: (stdout ?? '').trim(),
+      }
+    } catch {
+      return null
+    }
+  }
   try {
-    const result = await execFileAsync(command, ['auth', 'status', '--json'], {
+    const result = await execFileAsync(props.command, ['auth', 'status', '--json'], {
       env: claudeEnv({ configDir: props.configDir }),
       timeout: 5000,
     })
-    const parsed = JSON.parse(result.stdout) as {
-      loggedIn?: boolean
-      email?: string
-      account?: { email?: string }
-    }
-    status = {
-      signedIn: parsed.loggedIn === true,
-      email: parsed.email ?? parsed.account?.email ?? null,
-      detail: result.stdout.trim(),
-    }
+    return (
+      parse(result.stdout) ?? {
+        signedIn: false,
+        email: null,
+        detail: result.stdout.trim() || 'Claude Code status unavailable.',
+        unknown: true,
+      }
+    )
   } catch (error) {
-    const failure = error as Error & { stdout?: string; stderr?: string }
-    status = {
+    const failure = error as NodeJS.ErrnoException & { stdout?: string; stderr?: string }
+    // A signed-out CLI can exit non-zero and still print its status.
+    const answered = parse(failure.stdout)
+    if (answered) return answered
+    return {
       signedIn: false,
       email: null,
       detail:
         `${failure.stdout ?? ''}\n${failure.stderr ?? failure.message}`.trim() ||
         'Claude Code status unavailable.',
+      // A missing CLI is a real answer: it cannot run, so it reads as signed out.
+      ...(failure.code === 'ENOENT' ? {} : { unknown: true }),
     }
   }
-  statusCache.set(key, { at: Date.now(), status })
-  return status
 }
 
 /**

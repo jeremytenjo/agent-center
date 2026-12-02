@@ -280,3 +280,24 @@ export async function appendWorkingTreeChanges(props: {
     changes,
   })
 }
+
+/** The file changes the turn's summary card shows, read from its activities. */
+export function turnFileChanges(activities: ProviderActivity[]): GitChange[] {
+  return activities.flatMap((activity) =>
+    activity.kind === 'activity' && activity.type === 'fileChange'
+      ? (activity.changes ?? []).filter((change) => Boolean(change.path))
+      : [],
+  )
+}
+
+/**
+ * Drop the turn's file-change activities once its final message stores them,
+ * so the live view does not show the same card twice.
+ */
+export function dropFileChangeActivities(activities: ProviderActivity[]): void {
+  for (let index = activities.length - 1; index >= 0; index -= 1) {
+    const activity = activities[index]
+    if (activity?.kind === 'activity' && activity.type === 'fileChange')
+      activities.splice(index, 1)
+  }
+}

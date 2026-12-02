@@ -6,7 +6,9 @@ import {
 } from '../providerEvents/providerEvents'
 import {
   appendWorkingTreeChanges,
+  dropFileChangeActivities,
   readGitChanges,
+  turnFileChanges,
   readGitRevision,
   type GitChange,
 } from '../gitChanges/gitChanges'
@@ -363,6 +365,8 @@ export function createConversationRunner(props: {
           }).catch(() => undefined)
           return
         }
+        // The final message keeps the turn's changes so its card survives later turns.
+        const changes = turnFileChanges(job.activities)
         if (props2.error) {
           const signInRequired =
             job.runtime === 'claude' && isClaudeSignInFailure(props2.error)
@@ -379,9 +383,12 @@ export function createConversationRunner(props: {
                 : {
                     role: 'error',
                     text: signInRequired ? claudeSignInRequiredMessage : props2.error,
+                    changes,
                   },
             ],
-          }).catch(() => undefined)
+          })
+            .then(() => dropFileChangeActivities(job.activities))
+            .catch(() => undefined)
           return
         }
         const text = props2.text?.trim()
@@ -389,8 +396,10 @@ export function createConversationRunner(props: {
           await appendAgentConversationMessages({
             root: props.root,
             id: props2.conversationId,
-            messages: [{ role: 'agent', text }],
-          }).catch(() => undefined)
+            messages: [{ role: 'agent', text, changes }],
+          })
+            .then(() => dropFileChangeActivities(job.activities))
+            .catch(() => undefined)
           return
         }
         await updateAgentConversationRuntime({
@@ -859,14 +868,18 @@ export function createConversationRunner(props: {
                 ...(client.startRevision ? { revision: client.startRevision } : {}),
               }).catch(() => undefined)
             }
+            // The final message keeps the turn's changes so its card survives later turns.
+            const changes = turnFileChanges(client.activities)
             if (status === 'completed') {
               const text = client.progress.trim()
               if (text) {
                 await appendAgentConversationMessages({
                   root: props.root,
                   id: args.conversationId,
-                  messages: [{ role: 'agent', text }],
-                }).catch(() => undefined)
+                  messages: [{ role: 'agent', text, changes }],
+                })
+                  .then(() => dropFileChangeActivities(client.activities))
+                  .catch(() => undefined)
               } else {
                 await updateAgentConversationRuntime({
                   root: props.root,
@@ -879,8 +892,10 @@ export function createConversationRunner(props: {
             await appendAgentConversationMessages({
               root: props.root,
               id: args.conversationId,
-              messages: [{ role: 'error', text: failure }],
-            }).catch(() => undefined)
+              messages: [{ role: 'error', text: failure, changes }],
+            })
+              .then(() => dropFileChangeActivities(client.activities))
+              .catch(() => undefined)
           } finally {
             client.busy = false
           }

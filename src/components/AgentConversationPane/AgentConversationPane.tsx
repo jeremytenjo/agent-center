@@ -212,19 +212,32 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
       groupConversationItems([
         ...(conversation?.messages ?? [])
           .filter((message) => !isLegacyProviderSetupMessage(message.text))
-          .map((message): ConversationItem => ({
-            id: message.id,
-            type:
-              message.role === 'user'
-                ? 'userMessage'
-                : message.role === 'agent'
-                  ? 'agentMessage'
-                  : 'errorMessage',
-            text: message.text,
-            ...(message.ctas?.length ? { ctas: message.ctas } : {}),
-            ...(message.answers?.length ? { answers: message.answers } : {}),
-            createdAt: message.createdAt,
-          })),
+          .flatMap((message): ConversationItem[] => [
+            {
+              id: message.id,
+              type:
+                message.role === 'user'
+                  ? 'userMessage'
+                  : message.role === 'agent'
+                    ? 'agentMessage'
+                    : 'errorMessage',
+              text: message.text,
+              ...(message.ctas?.length ? { ctas: message.ctas } : {}),
+              ...(message.answers?.length ? { answers: message.answers } : {}),
+              createdAt: message.createdAt,
+            },
+            // The turn's changes card sits right after the response that ended it.
+            ...(message.changes?.length
+              ? [
+                  {
+                    id: `${message.id}-changes`,
+                    type: 'fileChange',
+                    status: 'completed',
+                    changes: message.changes,
+                  } as ConversationItem,
+                ]
+              : []),
+          ]),
         ...(inspection.data?.activities ?? []),
       ]),
     [conversation?.messages, inspection.data?.activities],

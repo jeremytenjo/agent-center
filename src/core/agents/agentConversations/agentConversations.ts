@@ -6,6 +6,7 @@ import {
   agentConversationInputSchema,
   agentConversationSchema,
   agentConversationUpdateInputSchema,
+  conversationChangeDiffLimit,
   type AgentConversation,
   type AgentConversationInput,
   type AgentConversationMessage,
@@ -325,6 +326,7 @@ export async function appendAgentConversationMessages(props: {
     attachments?: { id: string; name: string }[]
     ctas?: AgentConversationMessage['ctas']
     answers?: AgentConversationMessage['answers']
+    changes?: { path: string; kind?: string; diff?: string }[]
   }[]
 }): Promise<AgentConversation> {
   if (props.messages.length === 0) {
@@ -339,6 +341,17 @@ export async function appendAgentConversationMessages(props: {
     ...(message.attachments?.length ? { attachments: message.attachments } : {}),
     ...(message.ctas?.length ? { ctas: message.ctas } : {}),
     ...(message.answers?.length ? { answers: message.answers } : {}),
+    ...(message.changes?.length
+      ? {
+          changes: message.changes.slice(0, 50).map((change) => ({
+            path: change.path,
+            ...(change.kind ? { kind: change.kind } : {}),
+            ...(change.diff
+              ? { diff: change.diff.slice(0, conversationChangeDiffLimit) }
+              : {}),
+          })),
+        }
+      : {}),
     createdAt: now,
   }))
   const last = added[added.length - 1]

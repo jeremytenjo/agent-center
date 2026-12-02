@@ -21,6 +21,7 @@ import type { ConversationItem } from '../../hooks/useConversation'
 import type { OptimisticChatMessage } from '../../hooks/useOptimisticMessages/useOptimisticMessages'
 import { cn } from '../../lib/utils'
 import { apiUrl } from '../../utils/api'
+import { openWorkspaceBrowser } from '../../lib/workspaceBrowser/workspaceBrowser'
 import {
   featureChatAttachmentToken,
   featureChatAttachmentUrl,
@@ -147,7 +148,26 @@ export function MessageText(props: { text: string; featureId: string; agentId: s
           ),
           pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
           a: ({ href, children }) => (
-            <a href={href} target='_blank' rel='noopener noreferrer'>
+            <a
+              href={href}
+              target='_blank'
+              rel='noopener noreferrer'
+              onClick={(event) => {
+                // Web links open in the workspace Browser panel; modified
+                // clicks and other schemes keep the default behaviour.
+                if (
+                  !href ||
+                  !/^https?:/i.test(href) ||
+                  event.button !== 0 ||
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey
+                )
+                  return
+                if (openWorkspaceBrowser({ url: href }).handled) event.preventDefault()
+              }}
+            >
               {children}
             </a>
           ),

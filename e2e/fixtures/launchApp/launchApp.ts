@@ -36,6 +36,8 @@ export async function launchApp(
     openProject?: boolean
     /** Extra project files, as for `createTestProject`. */
     files?: Record<string, string>
+    /** Extra environment for the app, for example the fake Claude CLI's scripts. */
+    env?: Record<string, string>
   } = {},
 ): Promise<{ launched: LaunchedApp }> {
   const openProject = props.openProject !== false
@@ -51,12 +53,14 @@ export async function launchApp(
       ...project.env,
       AC_CLAUDE_COMMAND: join(repositoryRoot, 'tests', 'helpers', 'fakeClaude.mjs'),
       FAKE_CLAUDE_RECORD: record,
+      FAKE_CLAUDE_AUTH_LOG: join(project.userData, 'fake-claude-auth.log'),
       FAKE_CLAUDE_SDK_DIR: join(
         repositoryRoot,
         'node_modules',
         '@modelcontextprotocol',
         'sdk',
       ),
+      ...props.env,
     },
   })
   const { page: window } = await waitForProjectPage({

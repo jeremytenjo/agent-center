@@ -73,7 +73,7 @@ type Journal = {
   events: { type: string; at: string }[]
 }
 type Request = {
-  method: Method | 'ping' | 'restart' | 'stamp'
+  method: Method | 'ping' | 'restart' | 'stamp' | 'bridge'
   args?: Record<string, unknown>
 }
 const delay = (ms: number): Promise<void> =>
@@ -87,7 +87,21 @@ const digest = (value: string): string =>
  * code or without the current settings roots.
  */
 const sourceRoot = join(dirname(fileURLToPath(import.meta.url)), '../../..')
-async function runtimeStamp(props: {
+/**
+ * Endpoints each running app or dev server sets for itself. Two servers for the
+ * same repository (the desktop app and an Agent Center preview of it) always
+ * differ here, so these never mark a supervisor outdated; otherwise each server
+ * would restart the other's supervisor and drop its in-flight requests.
+ * A supervisor whose browser bridge has gone away is replaced separately.
+ */
+const instanceEnvKeys = new Set([
+  'AGENT_CENTER_URL',
+  'AGENT_CENTER_BROWSER_CONTROL_URL',
+  'AGENT_CENTER_BROWSER_CONTROL_TOKEN',
+  'AGENT_CENTER_INSPECTOR_URL',
+  'AGENT_CENTER_INSPECTOR_PRELOAD',
+])
+export async function runtimeStamp(props: {
   command?: string
   dshCommand?: string
 }): Promise<string> {
@@ -102,7 +116,11 @@ async function runtimeStamp(props: {
       }),
   )
   const env = Object.entries(process.env)
-    .filter(([key]) => key.startsWith('AGENT_CENTER_') || key.startsWith('AC_'))
+    .filter(
+      ([key]) =>
+        (key.startsWith('AGENT_CENTER_') || key.startsWith('AC_')) &&
+        !instanceEnvKeys.has(key),
+    )
     .sort(([a], [b]) => a.localeCompare(b))
   return digest(
     JSON.stringify({
@@ -244,7 +262,7 @@ const transition = (journal: Journal, status: Journal['status']): Journal => {
 
 function request(props: {
   root: string
-  method: Method | 'ping' | 'restart' | 'stamp'
+  method: Method | 'ping' | 'restart' | 'stamp' | 'bridge'
   args?: unknown
   timeout?: number
 }): Promise<any> {
@@ -358,7 +376,7 @@ async function recycleIfOutdated(props: {
   const running = await request({ root: props.root, method: 'stamp', timeout: 2000 }).catch(
     () => null,
   )
-  if (running === expected) return false
+  if (running === expected && !(await bridgeGone({ root: props.root }))) return false
   try {
     await request({ root: props.root, method: 'restart', timeout: 15_000 })
   } catch {
@@ -370,6 +388,46 @@ async function recycleIfOutdated(props: {
   }
   return false
 }
+/** Whether a URL's port accepts connections, without sending a request. */
+function reachable(url: string): Promise<boolean> {
+  let target: URL
+  try {
+    target = new URL(url)
+  } catch {
+    return Promise.resolve(false)
+  }
+  return new Promise((resolve) => {
+    const socket = createConnection({
+      host: target.hostname,
+      port: Number(target.port) || (target.protocol === 'https:' ? 443 : 80),
+    })
+    const done = (value: boolean) => {
+      socket.destroy()
+      resolve(value)
+    }
+    socket.setTimeout(750, () => done(false))
+    socket.once('connect', () => done(true))
+    socket.once('error', () => done(false))
+  })
+}
+
+/**
+ * True when the running supervisor still points its agents at a browser bridge
+ * that no longer answers (the app that started it has quit) while this server
+ * has a live one, so the supervisor should be replaced. A supervisor whose
+ * bridge belongs to another running app is left alone.
+ */
+async function bridgeGone(props: { root: string }): Promise<boolean> {
+  const ours = process.env.AGENT_CENTER_BROWSER_CONTROL_URL?.trim()
+  if (!ours) return false
+  const running = await request({ root: props.root, method: 'bridge', timeout: 2000 }).catch(
+    () => null,
+  )
+  if (typeof running !== 'string' || running === ours) return false
+  if (running && (await reachable(running))) return false
+  return true
+}
+
 async function ensure(props: {
   root: string
   command?: string
@@ -467,6 +525,31 @@ async function ensure(props: {
   )
 }
 
+/**
+ * A supervisor that is being replaced stops accepting connections before the
+ * next one listens. A request that could not connect never reached it, so it is
+ * safe to start the current supervisor and send it again.
+ */
+async function callSupervisor(props: {
+  root: string
+  command?: string
+  dshCommand?: string
+  method: Method
+  args: unknown
+}): Promise<any> {
+  const { method, args, ...supervisor } = props
+  for (let attempt = 0; ; attempt++) {
+    await ensure(supervisor)
+    try {
+      return await request({ root: props.root, method, args })
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (attempt >= 2 || (code !== 'ECONNREFUSED' && code !== 'ENOENT')) throw error
+      await delay(100)
+    }
+  }
+}
+
 export function createRuntimeSupervisor(props: {
   root: string
   command?: string
@@ -477,10 +560,7 @@ export function createRuntimeSupervisor(props: {
       if (property === 'close') return target.close
       if (typeof property !== 'string' || !methods.includes(property as Method))
         return undefined
-      return async (args: unknown) => {
-        await ensure(props)
-        return request({ root: props.root, method: property as Method, args })
-      }
+      return (args: unknown) => callSupervisor({ ...props, method: property as Method, args })
     },
   })
 }
@@ -541,10 +621,8 @@ export function createConversationRuntimeSupervisor(props: {
   | 'respondToApproval'
   | 'close'
 > {
-  const call = async (method: Method, args: unknown) => {
-    await ensure(props)
-    return request({ root: props.root, method, args })
-  }
+  const call = (method: Method, args: unknown) =>
+    callSupervisor({ ...props, method, args })
   return {
     inspect: (args) => call('conversationInspect', args),
     rename: (args) => call('conversationRename', args),
@@ -705,6 +783,9 @@ async function runSupervisor(props: {
     })
   }, 1500)
   tick.unref()
+  // Requests still being answered; shutdown waits for them so a restart never
+  // cuts off a caller mid-response.
+  let inFlight = 0
   const server = createServer((socket) => {
     socket.setEncoding('utf8')
     let buffer = ''
@@ -718,6 +799,7 @@ async function runSupervisor(props: {
       if (newline < 0) return
       const line = buffer.slice(0, newline)
       buffer = ''
+      inFlight += 1
       void (async () => {
         try {
           const message = JSON.parse(line) as Request
@@ -727,6 +809,12 @@ async function runSupervisor(props: {
           }
           if (message.method === 'stamp') {
             socket.end(`${JSON.stringify({ value: await stamp })}\n`)
+            return
+          }
+          if (message.method === 'bridge') {
+            socket.end(
+              `${JSON.stringify({ value: process.env.AGENT_CENTER_BROWSER_CONTROL_URL?.trim() ?? '' })}\n`,
+            )
             return
           }
           if (message.method === 'restart') {
@@ -1145,6 +1233,8 @@ async function runSupervisor(props: {
                 message: error instanceof Error ? error.message : 'Agent runtime failed.',
               }
           socket.end(`${JSON.stringify({ error: failure })}\n`)
+        } finally {
+          inFlight -= 1
         }
       })()
     })
@@ -1165,16 +1255,28 @@ async function runSupervisor(props: {
     void access(props.root).catch(() => shutdown())
   }, 5000)
   cleanup.unref()
+  let shuttingDown = false
   const shutdown = (): void => {
+    if (shuttingDown) return
+    shuttingDown = true
     clearInterval(tick)
     clearInterval(cleanup)
-    runner.close()
-    conversations.close()
+    // Stop taking connections and give up the socket and owner record first,
+    // so the next request starts a current supervisor instead of waiting here.
     server.close()
     void Promise.all([
       rm(socketFor(props.root), { force: true }),
       rm(ownerFor(props.root), { force: true }),
-    ]).finally(() => process.exit())
+    ])
+      .then(async () => {
+        const deadline = Date.now() + 10_000
+        while (inFlight > 0 && Date.now() < deadline) await delay(25)
+      })
+      .finally(() => {
+        runner.close()
+        conversations.close()
+        process.exit()
+      })
   }
   process.on('SIGTERM', shutdown)
   process.on('SIGINT', shutdown)

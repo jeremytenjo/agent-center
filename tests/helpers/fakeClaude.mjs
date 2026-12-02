@@ -5,15 +5,30 @@
 // {"calls":[{"tool":"browser_tabs","args":{...}}]} runs those tools through
 // the Agent Center browser MCP server named in --mcp-config, and the reply
 // holds their results as JSON. Any other message gets "Fake Claude received:
-// <message>", after a delay when it is "wait:<ms>". Every turn is appended to
-// FAKE_CLAUDE_RECORD.
-import { appendFileSync, readFileSync } from 'node:fs'
+// <message>", after a delay when it is "wait:<ms>". "edit:<path>" writes that
+// file in the working directory, the way an agent edits a project file, and
+// "link:<url>" answers with a Markdown link to the URL. Every turn is appended
+// to FAKE_CLAUDE_RECORD.
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const args = process.argv.slice(2)
 if (args[0] === 'auth' && args[1] === 'status') {
+  // FAKE_CLAUDE_AUTH_SCRIPT is a comma list of "in" and "fail" answers that
+  // repeats, so a test can make every other status probe go unanswered.
+  const script = (process.env.FAKE_CLAUDE_AUTH_SCRIPT || 'in').split(',')
+  let step = 'in'
+  if (process.env.FAKE_CLAUDE_AUTH_LOG) {
+    appendFileSync(process.env.FAKE_CLAUDE_AUTH_LOG, 'x')
+    const calls = readFileSync(process.env.FAKE_CLAUDE_AUTH_LOG, 'utf8').length
+    step = script[(calls - 1) % script.length]
+  }
+  if (step === 'fail') {
+    console.error('Claude Code status unavailable.')
+    process.exit(1)
+  }
   console.log(
     JSON.stringify({ loggedIn: true, email: 'e2e@example.com', subscriptionType: 'max' }),
   )
@@ -76,9 +91,19 @@ const turn = async (input) => {
   // "wait:<ms>" keeps the turn busy, so a test can stop it mid-turn.
   const wait = /^wait:(\d+)$/.exec(input.trim())
   if (wait) await new Promise((resolve) => setTimeout(resolve, Number(wait[1])))
+  const edit = /^edit:(.+)$/.exec(input.trim())
+  if (edit) {
+    mkdirSync(dirname(join(process.cwd(), edit[1])), { recursive: true })
+    writeFileSync(join(process.cwd(), edit[1]), `edited by fake claude\n`)
+  }
+  const link = /^link:(\S+)$/.exec(input.trim())
   const reply = Array.isArray(script?.calls)
     ? JSON.stringify({ pid: process.pid, results: await runCalls(script.calls) })
-    : `Fake Claude received: ${input.trim()}`
+    : edit
+      ? `Edited ${edit[1]}.`
+      : link
+        ? `Open [the test site](${link[1]}) to check it.`
+        : `Fake Claude received: ${input.trim()}`
   if (process.env.FAKE_CLAUDE_RECORD)
     appendFileSync(
       process.env.FAKE_CLAUDE_RECORD,

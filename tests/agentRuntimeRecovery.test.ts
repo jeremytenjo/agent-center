@@ -20,6 +20,8 @@ import { createAgentType } from '../src/core/agents/agentTypes/agentTypes'
 import {
   createConversationRuntimeSupervisor,
   createRuntimeSupervisor,
+  restartRuntimeSupervisor,
+  runtimeStamp,
 } from '../src/server/agents/runtimeRecovery/supervisor'
 import { createTempRepository } from './helpers/fixtures'
 
@@ -736,6 +738,220 @@ test('a busy outdated supervisor keeps running its agents', async () => {
   } finally {
     await fake.close()
     await rm(fake.directory, { recursive: true, force: true })
+    await fixture.cleanup()
+  }
+})
+
+/** A supervisor stand-in that answers with the given stamp and browser bridge. */
+async function fakeSupervisor(props: {
+  root: string
+  stamp: string
+  bridge: string
+}): Promise<{ methods: string[]; close: () => Promise<void>; directory: string }> {
+  const hash = createHash('sha256').update(props.root).digest('hex').slice(0, 24)
+  const directory = join(tmpdir(), `ac-runtime-${process.getuid?.() ?? 'user'}-${hash}`)
+  await mkdir(directory, { mode: 0o700 })
+  const methods: string[] = []
+  const server = createServer((socket) => {
+    socket.once('data', (data) => {
+      const message = JSON.parse(data.toString()) as { method: string }
+      methods.push(message.method)
+      const value =
+        message.method === 'ping'
+          ? props.root
+          : message.method === 'stamp'
+            ? props.stamp
+            : message.method === 'bridge'
+              ? props.bridge
+              : message.method === 'restart'
+                ? { restarted: true }
+                : { answered: true }
+      socket.end(`${JSON.stringify({ value })}\n`, () => {
+        if (message.method === 'restart') server.close()
+      })
+    })
+  })
+  await new Promise<void>((resolve) => server.listen(join(directory, 'socket'), resolve))
+  return {
+    methods,
+    directory,
+    close: () =>
+      new Promise<void>((resolve) =>
+        server.listening ? server.close(() => resolve()) : resolve(),
+      ),
+  }
+}
+
+/** A TCP listener standing in for a running app's browser bridge. */
+async function liveBridge(): Promise<{ url: string; close: () => Promise<void> }> {
+  const server = createServer((socket) => socket.end())
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address() as { port: number }
+  return {
+    url: `http://127.0.0.1:${port}`,
+    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+  }
+}
+
+const instanceEnv = [
+  'AGENT_CENTER_URL',
+  'AGENT_CENTER_BROWSER_CONTROL_URL',
+  'AGENT_CENTER_BROWSER_CONTROL_TOKEN',
+  'AGENT_CENTER_INSPECTOR_URL',
+] as const
+async function withInstanceEnv<T>(
+  values: Partial<Record<(typeof instanceEnv)[number], string>>,
+  action: () => Promise<T>,
+): Promise<T> {
+  const prior = Object.fromEntries(instanceEnv.map((key) => [key, process.env[key]]))
+  for (const key of instanceEnv) {
+    if (values[key] === undefined) delete process.env[key]
+    else process.env[key] = values[key]
+  }
+  try {
+    return await action()
+  } finally {
+    for (const key of instanceEnv) {
+      if (prior[key] === undefined) delete process.env[key]
+      else process.env[key] = prior[key]
+    }
+  }
+}
+
+test('two servers for one repository share its supervisor instead of restarting it', async () => {
+  // The desktop app and an Agent Center preview of the same repository set
+  // their own URLs and browser bridges. Neither may treat the other's
+  // supervisor as outdated, or each restart drops the other's requests.
+  const fixture = await createTempRepository()
+  const appBridge = await liveBridge()
+  const previewBridge = await liveBridge()
+  const appStamp = await withInstanceEnv(
+    {
+      AGENT_CENTER_URL: 'http://127.0.0.1:50018',
+      AGENT_CENTER_BROWSER_CONTROL_URL: appBridge.url,
+      AGENT_CENTER_BROWSER_CONTROL_TOKEN: 'app-token',
+    },
+    () => runtimeStamp({}),
+  )
+  const fake = await fakeSupervisor({
+    root: fixture.root,
+    stamp: appStamp,
+    bridge: appBridge.url,
+  })
+  try {
+    await withInstanceEnv(
+      {
+        AGENT_CENTER_URL: 'http://127.0.0.1:5173',
+        AGENT_CENTER_BROWSER_CONTROL_URL: previewBridge.url,
+        AGENT_CENTER_BROWSER_CONTROL_TOKEN: 'preview-token',
+        AGENT_CENTER_INSPECTOR_URL: 'http://127.0.0.1:5173',
+      },
+      async () => {
+        assert.equal(await runtimeStamp({}), appStamp)
+        const value = await createConversationRuntimeSupervisor({
+          root: fixture.root,
+        }).inspect({ conversationId: 'shared' })
+        assert.deepEqual(value, { answered: true })
+      },
+    )
+    assert.ok(!fake.methods.includes('restart'), fake.methods.join(','))
+    assert.equal(fake.methods.at(-1), 'conversationInspect')
+  } finally {
+    await fake.close()
+    await rm(fake.directory, { recursive: true, force: true })
+    await appBridge.close()
+    await previewBridge.close()
+    await fixture.cleanup()
+  }
+})
+
+test('a supervisor whose browser bridge has gone away is replaced', async () => {
+  // After the app restarts, the supervisor it left behind still points agents
+  // at the old app's bridge. The new app replaces it once it is idle.
+  const fixture = await createTempRepository()
+  const gone = await liveBridge()
+  const goneUrl = gone.url
+  await gone.close()
+  const current = await liveBridge()
+  const fake = await fakeSupervisor({
+    root: fixture.root,
+    stamp: await runtimeStamp({}),
+    bridge: goneUrl,
+  })
+  try {
+    await withInstanceEnv({ AGENT_CENTER_BROWSER_CONTROL_URL: current.url }, () =>
+      createConversationRuntimeSupervisor({ root: fixture.root })
+        .inspect({ conversationId: 'missing' })
+        .catch(() => undefined),
+    )
+    assert.deepEqual(fake.methods.slice(0, 4), ['ping', 'stamp', 'bridge', 'restart'])
+    assert.ok(!fake.methods.includes('conversationInspect'))
+  } finally {
+    await stopSupervisor({ root: fixture.root })
+    await fake.close()
+    await rm(fake.directory, { recursive: true, force: true })
+    await current.close()
+    await fixture.cleanup()
+  }
+})
+
+test('restarting the supervisor answers every request already in flight', async () => {
+  const fixture = await createTempRepository()
+  const runtime = createConversationRuntimeSupervisor({ root: fixture.root })
+  try {
+    const { type } = await createAgentType({
+      root: fixture.root,
+      input: {
+        name: 'Restart',
+        description: 'Restart test',
+        systemPrompt: 'Help.',
+        defaultModelId: 'gpt-6.1-terra',
+        defaultEffort: 'high',
+      },
+    })
+    const conversation = await createAgentConversation({
+      root: fixture.root,
+      input: { typeId: type.id, title: 'Restart', modelId: 'gpt-6.1-terra' },
+    })
+    await runtime.inspect({ conversationId: conversation.id })
+    // Requests keep arriving while the supervisor is replaced, as they do from
+    // a page that polls. None may fail with a dropped connection.
+    let polling = true
+    const failures: string[] = []
+    let answered = 0
+    const poll = async () => {
+      while (polling) {
+        await runtime
+          .inspect({ conversationId: conversation.id })
+          .then(() => {
+            answered += 1
+          })
+          .catch((error: Error) => failures.push(error.message))
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      }
+    }
+    const pollers = Array.from({ length: 3 }, poll)
+    let restarted = false
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      // A conversation request holds its lock, so the supervisor refuses to
+      // restart mid-request; retry until the restart lands between requests.
+      for (let attempt = 0; attempt < 200 && !restarted; attempt++) {
+        restarted = await restartRuntimeSupervisor({ root: fixture.root }).then(
+          () => true,
+          () => false,
+        )
+      }
+      await new Promise((resolve) => setTimeout(resolve, 300))
+    } finally {
+      polling = false
+      await Promise.all(pollers)
+    }
+    assert.ok(restarted, 'the supervisor never restarted')
+    assert.ok(answered > 0)
+    assert.deepEqual(failures, [])
+  } finally {
+    await stopSupervisor({ root: fixture.root })
     await fixture.cleanup()
   }
 })
