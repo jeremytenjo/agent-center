@@ -1,7 +1,7 @@
 <div align="center">
   <img src="./public/agent-center-logo.png" alt="Agent Center logo" width="80" height="80" />
   <h1>Agent Center</h1>
-  <p>Agent-first feature planning and verification for your Git projects.</p>
+  <p>Beyond the harness. Plan, approve, and verify what your coding agents build.</p>
   <p>
     <a href="#install">Install</a> ·
     <a href="./docs/usage.md">Usage</a> ·
@@ -9,8 +9,6 @@
     <a href="./docs/agent-center-reference.md">Reference</a>
   </p>
 </div>
-
-<img src="./docs/screenshots/settings-appearance-summary.png" alt="A feature's Summary tab in Agent Center" width="100%" />
 
 Agent Center is a local desktop app for running coding agents against your Git projects. You plan a feature, approve the plan, and agents implement and verify it in their own worktrees. Feature definitions and runtime state stay in your project, not in Agent Center.
 
