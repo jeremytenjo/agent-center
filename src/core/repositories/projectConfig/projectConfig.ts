@@ -82,6 +82,21 @@ const configError = (props: { message: string }): ProjectConfigDiagnostic => ({
 })
 
 /**
+ * A nested linked git worktree (for example `.claude/worktrees/<name>` or an
+ * agent worktree) is another checkout of the same project, not part of it. Its
+ * `.git` is a file pointing into `<git-dir>/worktrees/<name>`.
+ */
+async function isLinkedWorktree(props: {
+  directory: string
+  entries: { name: string; isFile: () => boolean }[]
+}): Promise<boolean> {
+  const dotGit = props.entries.find((entry) => entry.name === '.git')
+  if (!dotGit?.isFile()) return false
+  const content = await readFile(join(props.directory, '.git'), 'utf8').catch(() => '')
+  return /^gitdir:.*[\\/]worktrees[\\/][^\\/]+\s*$/m.test(content)
+}
+
+/**
  * Find every agent-center.config.ts inside the project. The file can live at
  * any depth, including a vendored integration directory. Heavy and generated
  * directories are skipped, symlinks are never followed, and a bounded search
@@ -112,6 +127,8 @@ export async function findProjectConfigFiles(props: {
     } catch {
       continue
     }
+    if (current.depth > 0 && (await isLinkedWorktree({ directory: current.directory, entries })))
+      continue
     entries.sort((left, right) => left.name.localeCompare(right.name))
     for (const entry of entries) {
       if (entry.isSymbolicLink()) continue

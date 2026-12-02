@@ -185,6 +185,44 @@ test('does not search generated folders or follow symlinked directories', async 
   }
 })
 
+test('skips nested linked git worktrees but keeps nested submodules', async () => {
+  const root = await createRoot()
+  try {
+    await writeFile(
+      join(root, 'agent-center.config.ts'),
+      `export default { features: { path: 'features' } }\n`,
+    )
+    const worktree = join(root, '.claude', 'worktrees', 'clever-shannon')
+    await mkdir(worktree, { recursive: true })
+    await writeFile(
+      join(worktree, '.git'),
+      `gitdir: ${join(root, '.git', 'worktrees', 'clever-shannon')}\n`,
+    )
+    await writeFile(
+      join(worktree, 'agent-center.config.ts'),
+      `export default { features: { path: 'features' } }\n`,
+    )
+    const result = await readProjectConfig({ root, refresh: true })
+    assert.equal(result.source, 'config')
+    assert.deepEqual(result.diagnostics, [])
+
+    const submodule = join(root, 'vendor', 'agent-center')
+    await mkdir(submodule, { recursive: true })
+    await writeFile(join(submodule, '.git'), `gitdir: ../../.git/modules/agent-center\n`)
+    await writeFile(
+      join(submodule, 'agent-center.config.ts'),
+      `export default { features: { path: 'features' } }\n`,
+    )
+    const found = await findProjectConfigFiles({ root })
+    assert.deepEqual(
+      found.files.map((file) => file.relativePath),
+      ['agent-center.config.ts', 'vendor/agent-center/agent-center.config.ts'],
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 test('rejects multiple config files and applies none', async () => {
   const root = await createRoot()
   try {

@@ -1728,7 +1728,7 @@ export function AgentSidebar(props: {
         detail={(() => {
           const running = connectedModel(conversation.modelId, conversation.effort)
           return running
-            ? `${capitalizeName(conversation.typeName)} · ${running.modelId} · ${running.effort} effort`
+            ? capitalizeName(conversation.typeName)
             : `${capitalizeName(conversation.typeName)} · ${noAiProviderLabel}`
         })()}
         meta={
@@ -1964,7 +1964,7 @@ export function AgentSidebar(props: {
               </span>
               <span className='max-w-full truncate text-xs font-normal text-muted-foreground'>
                 {selectedConversation
-                  ? `${capitalizeName(selectedConversation.typeName)} · ${modelLabel(selectedConversation.modelId)}`
+                  ? capitalizeName(selectedConversation.typeName)
                   : 'Agent conversation'}
               </span>
             </span>
