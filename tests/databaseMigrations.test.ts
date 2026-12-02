@@ -1,0 +1,354 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+
+import {
+  closeAllDatabases,
+  closeDatabase,
+  getDatabase,
+} from '../src/core/database/databaseConnection/databaseConnection'
+import { DatabaseError } from '../src/core/database/databaseError/databaseError'
+import {
+  type DatabaseSchema,
+  databaseSchemas,
+  validateDatabaseSchemas,
+} from '../src/core/database/databaseSchemas/databaseSchemas'
+import {
+  migrateDatabase,
+  migrationLedgerTable,
+  readMigrationStatus,
+} from '../src/core/database/migrateDatabase/migrateDatabase'
+import { openDatabase } from '../src/core/database/openDatabase/openDatabase'
+
+const root = path.resolve(import.meta.dirname, '..')
+
+function temporaryDatabase(): string {
+  const directory = mkdtempSync(path.join(tmpdir(), 'agent-center-migrations-'))
+  test.after(() => rmSync(directory, { recursive: true, force: true }))
+  return path.join(directory, 'agent-center.sqlite')
+}
+
+const isReason = (reason: string) => (error: unknown) =>
+  error instanceof DatabaseError && error.reason === reason
+
+const notes: DatabaseSchema = {
+  owner: 'sample-notes',
+  description: 'Test schema',
+  migrations: [
+    {
+      version: 1,
+      name: 'create notes',
+      sql: 'CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL)',
+    },
+    { version: 2, name: 'add tags', sql: 'ALTER TABLE notes ADD COLUMN tag TEXT' },
+  ],
+}
+
+const count = (props: {
+  database: ReturnType<typeof getDatabase>['database']
+  sql: string
+}) => (props.database.prepare(props.sql).get() as { n: number }).n
+
+test('the infrastructure registers no domain schemas', () => {
+  assert.deepEqual(databaseSchemas, [])
+})
+
+test('first use creates the database and applies registered migrations once', () => {
+  const databasePath = temporaryDatabase()
+  const database = getDatabase({ databasePath, schemas: [notes] }).database
+  assert.ok(existsSync(databasePath))
+  database.prepare('INSERT INTO notes (body, tag) VALUES (?, ?)').run('hello', 'x')
+  assert.equal(
+    count({ database, sql: `SELECT count(*) AS n FROM ${migrationLedgerTable}` }),
+    2,
+  )
+  // Repeated initialization reuses the connection and changes nothing.
+  assert.equal(getDatabase({ databasePath, schemas: [notes] }).database, database)
+  assert.deepEqual(migrateDatabase({ database, schemas: [notes] }).migration.applied, [])
+  assert.deepEqual(readMigrationStatus({ database, schemas: [notes] }).migrations, [
+    {
+      owner: 'sample-notes',
+      appliedVersion: 2,
+      latestVersion: 2,
+      pending: 0,
+      state: 'current',
+    },
+  ])
+  closeDatabase({ databasePath })
+})
+
+test('upgrades an existing database and preserves its data', () => {
+  const databasePath = temporaryDatabase()
+  const database = openDatabase({ databasePath }).database
+  migrateDatabase({
+    database,
+    schemas: [{ ...notes, migrations: notes.migrations.slice(0, 1) }],
+  })
+  database.prepare('INSERT INTO notes (body) VALUES (?)').run('before upgrade')
+  assert.equal(
+    readMigrationStatus({ database, schemas: [notes] }).migrations[0]?.state,
+    'pending',
+  )
+  const applied = migrateDatabase({ database, schemas: [notes] }).migration.applied
+  assert.deepEqual(
+    applied.map((migration) => migration.version),
+    [2],
+  )
+  assert.deepEqual(
+    { ...(database.prepare('SELECT body, tag FROM notes').get() as object) },
+    { body: 'before upgrade', tag: null },
+  )
+  database.close()
+})
+
+test('a failing migration rolls back, keeps data, and blocks later migrations', () => {
+  const databasePath = temporaryDatabase()
+  const database = openDatabase({ databasePath }).database
+  migrateDatabase({
+    database,
+    schemas: [{ ...notes, migrations: notes.migrations.slice(0, 1) }],
+  })
+  database.prepare('INSERT INTO notes (body) VALUES (?)').run('precious')
+  const broken: DatabaseSchema = {
+    ...notes,
+    migrations: [
+      notes.migrations[0]!,
+      {
+        version: 2,
+        name: 'half applied',
+        sql: 'CREATE TABLE extra (id INTEGER); DELETE FROM notes; INSERT INTO missing_table VALUES (1)',
+      },
+      { version: 3, name: 'never reached', sql: 'CREATE TABLE later (id INTEGER)' },
+    ],
+  }
+  assert.throws(
+    () => migrateDatabase({ database, schemas: [broken] }),
+    (error) =>
+      isReason('migration_failed')(error) &&
+      (error as DatabaseError).details?.owner === 'sample-notes' &&
+      (error as DatabaseError).details?.version === 2 &&
+      /rolled back/.test((error as DatabaseError).message),
+  )
+  assert.equal(database.isTransaction, false)
+  assert.equal(count({ database, sql: 'SELECT count(*) AS n FROM notes' }), 1)
+  const tables = database
+    .prepare(
+      "SELECT name FROM sqlite_schema WHERE type = 'table' AND name IN ('extra', 'later')",
+    )
+    .all()
+  assert.deepEqual(tables, [])
+  assert.equal(
+    count({ database, sql: `SELECT count(*) AS n FROM ${migrationLedgerTable}` }),
+    1,
+  )
+  // Fixing the migration lets it apply on the next start.
+  migrateDatabase({ database, schemas: [notes] })
+  assert.equal(count({ database, sql: 'SELECT count(*) AS n FROM notes' }), 1)
+  database.close()
+})
+
+test('getDatabase does not keep a connection whose migration failed', () => {
+  const databasePath = temporaryDatabase()
+  const broken: DatabaseSchema = {
+    owner: 'broken',
+    description: 'Fails',
+    migrations: [{ version: 1, name: 'bad', sql: 'CREATE TABLE (' }],
+  }
+  assert.throws(
+    () => getDatabase({ databasePath, schemas: [broken] }),
+    isReason('migration_failed'),
+  )
+  assert.ok(existsSync(databasePath), 'the database file is kept')
+  const database = getDatabase({ databasePath, schemas: [] }).database
+  assert.equal(database.isOpen, true)
+  closeDatabase({ databasePath })
+})
+
+test('an edited applied migration is reported without changing the database', () => {
+  const databasePath = temporaryDatabase()
+  const database = openDatabase({ databasePath }).database
+  migrateDatabase({ database, schemas: [notes] })
+  const edited: DatabaseSchema = {
+    ...notes,
+    migrations: [
+      { ...notes.migrations[0]!, sql: 'CREATE TABLE notes (id INTEGER PRIMARY KEY)' },
+      notes.migrations[1]!,
+      { version: 3, name: 'next', sql: 'CREATE TABLE next_table (id INTEGER)' },
+    ],
+  }
+  assert.throws(
+    () => migrateDatabase({ database, schemas: [edited] }),
+    isReason('migration_checksum_mismatch'),
+  )
+  assert.equal(
+    database.prepare("SELECT name FROM sqlite_schema WHERE name = 'next_table'").get(),
+    undefined,
+  )
+  database.close()
+})
+
+test('a database migrated by newer code is refused, not downgraded', () => {
+  const databasePath = temporaryDatabase()
+  const database = openDatabase({ databasePath }).database
+  migrateDatabase({ database, schemas: [notes] })
+  assert.throws(
+    () =>
+      migrateDatabase({
+        database,
+        schemas: [{ ...notes, migrations: notes.migrations.slice(0, 1) }],
+      }),
+    (error) =>
+      isReason('newer_than_code')(error) &&
+      (error as DatabaseError).details?.appliedVersion === 2,
+  )
+  // Owners this code does not know are reported, not removed.
+  assert.deepEqual(readMigrationStatus({ database, schemas: [] }).migrations, [
+    {
+      owner: 'sample-notes',
+      appliedVersion: 2,
+      latestVersion: 0,
+      pending: 0,
+      state: 'unregistered',
+    },
+  ])
+  database.close()
+})
+
+test('invalid registrations are rejected before anything runs', () => {
+  const cases: DatabaseSchema[][] = [
+    [{ owner: 'Bad Owner', description: '', migrations: [] }],
+    [notes, notes],
+    [{ ...notes, migrations: [{ ...notes.migrations[1]! }] }],
+    [
+      {
+        ...notes,
+        migrations: [
+          { version: 1, name: 'tx', sql: 'BEGIN; CREATE TABLE t (x); COMMIT' },
+        ],
+      },
+    ],
+    [{ ...notes, migrations: [{ version: 1, name: ' ', sql: 'SELECT 1' }] }],
+  ]
+  cases.forEach((schemas) =>
+    assert.throws(
+      () => validateDatabaseSchemas({ schemas }),
+      isReason('migration_invalid'),
+    ),
+  )
+})
+
+test('migrations run in a stable owner order', () => {
+  const databasePath = temporaryDatabase()
+  const database = openDatabase({ databasePath }).database
+  const schema = (owner: string): DatabaseSchema => ({
+    owner,
+    description: owner,
+    migrations: [
+      { version: 1, name: 'create', sql: `CREATE TABLE "${owner}" (id INTEGER)` },
+    ],
+  })
+  const applied = migrateDatabase({
+    database,
+    schemas: [schema('zeta'), schema('alpha')],
+  }).migration.applied
+  assert.deepEqual(
+    applied.map((migration) => migration.owner),
+    ['alpha', 'zeta'],
+  )
+  database.close()
+})
+
+function runChild(props: { script: string; env: NodeJS.ProcessEnv }): Promise<{
+  code: number | null
+  output: string
+}> {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, ['--import', 'tsx', props.script], {
+      cwd: root,
+      env: { ...process.env, ...props.env },
+    })
+    let output = ''
+    child.stdout.on('data', (chunk) => (output += chunk))
+    child.stderr.on('data', (chunk) => (output += chunk))
+    child.on('close', (code) => resolve({ code, output }))
+  })
+}
+
+test('concurrent processes apply each migration exactly once', async () => {
+  const databasePath = temporaryDatabase()
+  const script = path.join(path.dirname(databasePath), 'migrate.ts')
+  writeFileSync(
+    script,
+    `import { getDatabase } from ${JSON.stringify(path.join(root, 'src/core/database/databaseConnection/databaseConnection.ts'))}
+const slow = Array.from({ length: 2000 }, (_, index) => \`INSERT INTO items VALUES (\${index});\`).join('\\n')
+const schema = {
+  owner: 'race',
+  description: 'race',
+  migrations: [
+    { version: 1, name: 'create', sql: 'CREATE TABLE items (id INTEGER PRIMARY KEY);' + slow },
+    { version: 2, name: 'second', sql: 'CREATE TABLE second (id INTEGER)' },
+  ],
+}
+getDatabase({ databasePath: process.env.RACE_DATABASE, schemas: [schema] })
+console.log('migrated')
+`,
+  )
+  const env = { RACE_DATABASE: databasePath }
+  const results = await Promise.all([
+    runChild({ script, env }),
+    runChild({ script, env }),
+    runChild({ script, env }),
+  ])
+  results.forEach((result) => assert.equal(result.code, 0, result.output))
+  const database = openDatabase({ databasePath }).database
+  assert.deepEqual(
+    database
+      .prepare(
+        `SELECT version FROM ${migrationLedgerTable} WHERE owner = 'race' ORDER BY version`,
+      )
+      .all()
+      .map((row) => (row as { version: number }).version),
+    [1, 2],
+  )
+  assert.equal(count({ database, sql: 'SELECT count(*) AS n FROM items' }), 2000)
+  database.close()
+})
+
+test('closing releases the connection and the next use reopens it', () => {
+  const databasePath = temporaryDatabase()
+  const first = getDatabase({ databasePath, schemas: [] }).database
+  assert.deepEqual(closeDatabase({ databasePath }), { closed: true })
+  assert.equal(first.isOpen, false)
+  assert.deepEqual(closeDatabase({ databasePath }), { closed: false })
+  const second = getDatabase({ databasePath, schemas: [] }).database
+  assert.notEqual(second, first)
+  assert.equal(second.isOpen, true)
+  assert.equal(closeAllDatabases().closed, 1)
+  assert.equal(second.isOpen, false)
+})
+
+test('a process that exits normally closes the database and checkpoints its WAL', async () => {
+  const databasePath = temporaryDatabase()
+  const script = path.join(path.dirname(databasePath), 'exit.ts')
+  writeFileSync(
+    script,
+    `import { getDatabase } from ${JSON.stringify(path.join(root, 'src/core/database/databaseConnection/databaseConnection.ts'))}
+const database = getDatabase({ databasePath: process.env.EXIT_DATABASE, schemas: [] }).database
+database.exec('CREATE TABLE kept (id INTEGER); INSERT INTO kept VALUES (1)')
+process.exit(0)
+`,
+  )
+  const result = await runChild({ script, env: { EXIT_DATABASE: databasePath } })
+  assert.equal(result.code, 0, result.output)
+  assert.equal(
+    existsSync(`${databasePath}-wal`),
+    false,
+    'the WAL was checkpointed on close',
+  )
+  const database = openDatabase({ databasePath }).database
+  assert.equal(count({ database, sql: 'SELECT count(*) AS n FROM kept' }), 1)
+  database.close()
+})

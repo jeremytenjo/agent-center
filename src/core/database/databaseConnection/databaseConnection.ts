@@ -1,0 +1,78 @@
+import type { DatabaseSync } from 'node:sqlite'
+
+import { DATABASE_ERROR_REASONS, toDatabaseError } from '../databaseError/databaseError'
+import type { DatabaseSchema } from '../databaseSchemas/databaseSchemas'
+import { migrateDatabase } from '../migrateDatabase/migrateDatabase'
+import { openDatabase } from '../openDatabase/openDatabase'
+import { resolveDatabasePath } from '../resolveDatabasePath/resolveDatabasePath'
+
+/** One open connection per database file in this process. */
+const connections = new Map<string, DatabaseSync>()
+let exitHookInstalled = false
+
+/**
+ * The shared entry point for the server, the CLI and scripts. The first call in
+ * a process opens the database, applies settings and runs pending migrations;
+ * later calls return the same connection. Opening is lazy, so processes that
+ * never use the database never create it. The active repository root
+ * (`AC_ROOT`) is passed on so the database can never be placed inside it.
+ */
+export function getDatabase(props: {
+  databasePath?: string
+  repositoryRoot?: string
+  schemas?: DatabaseSchema[]
+}): { database: DatabaseSync } {
+  const databasePath = props.databasePath ?? resolveDatabasePath({}).databasePath
+  const existing = connections.get(databasePath)
+  if (existing?.isOpen) return { database: existing }
+  const database = openDatabase({
+    databasePath,
+    repositoryRoot: props.repositoryRoot ?? process.env.AC_ROOT,
+  }).database
+  try {
+    migrateDatabase({ database, schemas: props.schemas })
+  } catch (error) {
+    database.close()
+    throw error
+  }
+  connections.set(databasePath, database)
+  if (!exitHookInstalled) {
+    exitHookInstalled = true
+    // A normal exit closes connections so SQLite checkpoints and removes its WAL
+    // file. A crash leaves the WAL in place; SQLite recovers it on next open.
+    process.once('exit', () => closeAllDatabases())
+  }
+  return { database }
+}
+
+/** Closes this process's connection to one database. The next `getDatabase` reopens it. */
+export function closeDatabase(props: { databasePath?: string }): { closed: boolean } {
+  const databasePath = props.databasePath ?? resolveDatabasePath({}).databasePath
+  const database = connections.get(databasePath)
+  connections.delete(databasePath)
+  if (!database?.isOpen) return { closed: false }
+  try {
+    database.exec('PRAGMA optimize')
+  } catch {
+    // Optimization is best-effort; closing is what matters.
+  }
+  try {
+    database.close()
+  } catch (error) {
+    throw toDatabaseError({
+      error,
+      reason: DATABASE_ERROR_REASONS.closed,
+      message: 'Could not close the database cleanly.',
+    }).databaseError
+  }
+  return { closed: true }
+}
+
+/** Closes every connection this process opened. Used on shutdown. */
+export function closeAllDatabases(): { closed: number } {
+  return {
+    closed: [...connections.keys()].filter(
+      (databasePath) => closeDatabase({ databasePath }).closed,
+    ).length,
+  }
+}
