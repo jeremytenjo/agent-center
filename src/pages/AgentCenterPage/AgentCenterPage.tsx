@@ -643,7 +643,7 @@ export function AgentSidebar(props: {
   }
 }) {
   const settingsLink = agentCenterSettingsLink()
-  const { connectedModel, modelLabel } = useConnectedModelLabel()
+  const { connectedModel } = useConnectedModelLabel()
   const {
     data: agentsData,
     error: agentsRequestError,
