@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { randomUUID } from 'node:crypto'
 import { spawn, spawnSync } from 'node:child_process'
-import { chmod, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer } from 'vite'
@@ -89,7 +89,10 @@ test('preview terminals receive configured environment', async () => {
       join(root, 'agent-center.config.ts'),
       "export default { preview: { envFile: '.env.local', env: { AC_PREVIEW_TEST: 'configured' } } }",
     )
-    const { env } = await readPreviewEnvironment({ root, fallbackPreviewUrl: 'http://127.0.0.1:4000' })
+    const { env } = await readPreviewEnvironment({
+      root,
+      fallbackPreviewUrl: 'http://127.0.0.1:4000',
+    })
     assert.equal(env.AC_PREVIEW_TEST, 'configured')
     assert.equal(env.AC_PREVIEW_ONLY, 'present')
     assert.equal(env.PORT, '4000')
@@ -720,30 +723,42 @@ test(
     const id = `test-${randomUUID()}`
     const name = terminalScreenName({ root, id }).name
     const output = join(root, 'survived.txt')
-    const source = `const {spawnSync}=require('node:child_process');const result=spawnSync('/usr/bin/screen',['-dmS',process.argv[1],'/bin/sh','-c','sleep 2; printf survived > "$1"','sh',process.argv[2]],{cwd:process.argv[3]});if(result.status!==0)process.exit(1);console.log('READY');setInterval(()=>{},1000)`
-    const child = spawn(process.execPath, ['-e', source, name, output, root], {
-      detached: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
+    const ready = join(root, 'ready')
+    const release = join(root, 'release')
+    const source = `const {spawnSync}=require('node:child_process');const result=spawnSync('/usr/bin/screen',['-dmS',process.argv[1],'/bin/sh','-c','touch "$2"; until test -f "$3"; do sleep 0.05; done; printf survived > "$1"','sh',...process.argv.slice(2,5)],{cwd:process.argv[5]});if(result.status!==0)process.exit(1);setInterval(()=>{},1000)`
+    const child = spawn(
+      process.execPath,
+      ['-e', source, name, output, ready, release, root],
+      {
+        detached: true,
+        stdio: 'ignore',
+      },
+    )
+    const childExit = new Promise<{
+      code: number | null
+      signal: NodeJS.Signals | null
+    }>((resolve, reject) => {
+      child.once('error', reject)
+      child.once('exit', (code, signal) => resolve({ code, signal }))
     })
     try {
-      await new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(
-          () => reject(new Error('Screen launch timed out')),
-          10000,
-        )
-        child.on('error', reject)
-        child.stdout!.on('data', (data) => {
-          if (data.toString().includes('READY')) {
-            clearTimeout(timer)
-            resolve()
+      await Promise.race([
+        (async () => {
+          for (let attempt = 0; attempt < 100; attempt += 1) {
+            if (await stat(ready).catch(() => undefined)) return
+            await new Promise((resolve) => setTimeout(resolve, 100))
           }
-        })
-        child.on('exit', (code) => {
-          if (code !== null && code !== 0)
-            reject(new Error(`Screen launch exited ${code}`))
-        })
-      })
+          throw new Error('The shell inside Screen did not signal readiness.')
+        })(),
+        childExit.then(({ code, signal }) => {
+          throw new Error(
+            `Screen launcher exited before shell readiness: ${code ?? signal}`,
+          )
+        }),
+      ])
       process.kill(-child.pid!, 'SIGTERM')
+      assert.equal((await childExit).signal, 'SIGTERM')
+      await writeFile(release, '')
       let result = ''
       let attempt = 0
       while (attempt < 40 && !result) {

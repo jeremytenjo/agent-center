@@ -1,6 +1,8 @@
-import type {
-  ProviderActivity,
-  ProviderEvent,
+import {
+  agentPlanItemSchema,
+  type AgentPlanItem,
+  type ProviderActivity,
+  type ProviderEvent,
 } from '../../../schemas/providerEvent.schema'
 
 type Input = Record<string, any>
@@ -17,6 +19,18 @@ export function translateProviderEvent(props: {
       return { events: [{ kind: 'message', text: input.text, mode: 'replace' }] }
     if (input.type === 'thinking' && typeof input.text === 'string')
       return { events: [{ kind: 'reasoning', text: input.text }] }
+    if (input.type === 'plan' && Array.isArray(input.items))
+      return {
+        events: [
+          {
+            kind: 'plan',
+            items: input.items.flatMap((item: unknown) => {
+              const parsed = agentPlanItemSchema.safeParse(item)
+              return parsed.success ? [parsed.data] : []
+            }),
+          },
+        ],
+      }
     if (input.type === 'tool_call' && input.callId != null)
       return {
         events: [
@@ -108,6 +122,26 @@ export function translateProviderEvent(props: {
       ],
     }
   }
+  if (method === 'turn/plan/updated' && Array.isArray(params.plan))
+    return {
+      events: [
+        {
+          kind: 'plan',
+          items: params.plan.flatMap((step: Input): AgentPlanItem[] => {
+            const text = typeof step?.step === 'string' ? step.step.trim() : ''
+            const status =
+              step?.status === 'inProgress' || step?.status === 'in_progress'
+                ? 'in_progress'
+                : step?.status === 'completed'
+                  ? 'completed'
+                  : step?.status === 'pending'
+                    ? 'pending'
+                    : undefined
+            return text && status ? [{ text, status }] : []
+          }),
+        },
+      ],
+    }
   if (method === 'turn/started') return { events: [{ kind: 'turn', status: 'running' }] }
   if (method === 'turn/completed') {
     const status = params.turn?.status
@@ -175,6 +209,14 @@ export function applyProviderEvents(props: {
 }): { activities: ProviderActivity[] } {
   const activities = [...props.activities]
   props.events.forEach((event) => {
+    // One plan per turn: each update replaces the last instead of stacking cards.
+    if (event.kind === 'plan') {
+      const index = activities.findIndex((item) => item.kind === 'plan')
+      const plan = { ...event, id: 'plan' }
+      if (index < 0) activities.push(plan)
+      else activities[index] = plan
+      return
+    }
     if (event.kind === 'reasoning') {
       const nextId =
         activities.reduce(
@@ -216,7 +258,12 @@ export function applyProviderEvents(props: {
         ),
       } as ProviderActivity
   })
-  return { activities: activities.slice(-200) }
+  // The plan is pinned in the UI, so long turns never trim it away.
+  const plan = activities.find((item) => item.kind === 'plan')
+  const rest = activities.filter((item) => item !== plan)
+  return {
+    activities: plan ? [...rest.slice(-199), plan] : rest.slice(-200),
+  }
 }
 
 export function providerActivityItems(props: { activities: ProviderActivity[] }): {
@@ -226,6 +273,8 @@ export function providerActivityItems(props: { activities: ProviderActivity[] })
     items: props.activities.map((activity) =>
       activity.kind === 'update'
         ? { id: activity.id, type: 'agentUpdate', text: activity.text }
+        : activity.kind === 'plan'
+        ? { id: activity.id, type: 'agentPlan', plan: activity.items }
         : activity.kind === 'reasoning'
         ? {
             id: activity.id,

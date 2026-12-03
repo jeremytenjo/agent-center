@@ -14,9 +14,19 @@ const permission = z.object({
   ownerWitness: z.string().optional(),
   featureId: z.string().optional(),
 })
+export const externalScopeSchema = z.enum(['individual', 'registered', 'trusted'])
+export const externalPolicySchema = z.object({
+  scope: externalScopeSchema,
+  trustedDirectories: z
+    .array(z.object({ root: z.string(), witness: z.string() }))
+    .max(32),
+  inheritWorktrees: z.boolean(),
+})
 const integration = z.object({
   enabled: z.boolean(),
   projects: z.record(z.string(), permission),
+  policy: externalPolicySchema.optional(),
+  exclusions: z.array(z.object({ root: z.string(), witness: z.string() })).optional(),
   sessions: z
     .record(z.string(), z.object({ cwd: z.string(), client: z.string().optional() }))
     .optional(),
@@ -26,6 +36,7 @@ const settingsSchema = z.object({
   integrations: z.record(z.string(), integration),
 })
 export type ExternalSettings = z.infer<typeof settingsSchema>
+export type ExternalPreferences = ExternalSettings['integrations'][string]
 export type ExternalPermission = z.infer<typeof permission>
 
 export function externalConfigFile() {
@@ -143,7 +154,13 @@ function hookEntries(props: {
   adapter: ExternalActivityAdapter
   command?: string
   inspect?: boolean
-}): { data?: Record<string, unknown>; count: number } {
+  expectedCommand?: string
+}): {
+  data?: Record<string, unknown>
+  count: number
+  matched?: number
+  covered?: number
+} {
   if (!props.adapter.hook) return { count: 0 }
   const config = props.adapter.hook
   const { value: top } = object({ value: props.data })
@@ -154,8 +171,11 @@ function hookEntries(props: {
   if (existing !== undefined && hooks !== existing)
     throw new Error('Provider hooks must contain a JSON object.')
   let count = 0
+  let matched = 0
+  let covered = 0
   const next = { ...hooks }
   config.events.forEach((event) => {
+    const before = count
     const groups = hooks[event]
     if (groups !== undefined && !Array.isArray(groups))
       throw new Error(`Provider hook event ${event} must contain an array.`)
@@ -163,6 +183,7 @@ function hookEntries(props: {
       if (config.namespace) {
         if (!isManaged({ handler: group, id: props.adapter.id })) return [group]
         count += 1
+        if (object({ value: group }).value.command === props.expectedCommand) matched += 1
         return []
       }
       const { value } = object({ value: group })
@@ -171,12 +192,18 @@ function hookEntries(props: {
         (handler) => !isManaged({ handler, id: props.adapter.id }),
       )
       count += value.hooks.length - handlers.length
+      matched += value.hooks.filter(
+        (handler) =>
+          isManaged({ handler, id: props.adapter.id }) &&
+          object({ value: handler }).value.command === props.expectedCommand,
+      ).length
       if (handlers.length === value.hooks.length) return [group]
       return handlers.length ||
         Object.keys(value).some((key) => key !== 'hooks' && key !== 'matcher')
         ? [{ ...value, hooks: handlers }]
         : []
     })
+    if (count === before + 1) covered += 1
     if (props.command) {
       const handler = {
         type: 'command',
@@ -189,19 +216,30 @@ function hookEntries(props: {
     if (retained.length) next[event] = retained
     else delete next[event]
   })
-  if (props.inspect || (count === 0 && !props.command)) return { count }
+  if (props.inspect || (count === 0 && !props.command)) return { count, matched, covered }
   const data = { ...top }
   if (Object.keys(next).length) data[config.namespace ?? 'hooks'] = next
   else delete data[config.namespace ?? 'hooks']
   return { data, count }
 }
 
-export async function inspectExternalHook(props: { adapter: ExternalActivityAdapter }) {
+export async function inspectExternalHook(props: {
+  adapter: ExternalActivityAdapter
+  command?: string
+}) {
   if (!props.adapter.hook) return { installed: false, expected: 0, count: 0 }
   const { data } = await readPrivateJson({ file: props.adapter.hook.file })
-  const { count } = hookEntries({ data, adapter: props.adapter, inspect: true })
+  const { count, matched, covered } = hookEntries({
+    data,
+    adapter: props.adapter,
+    inspect: true,
+    expectedCommand: props.command && `${props.command} ${marker}${props.adapter.id}`,
+  })
   const expected = props.adapter.hook.events.length
-  return { installed: count === expected, expected, count }
+  const installed = covered === expected
+  const stale =
+    count > 0 && (!installed || Boolean(props.command && matched !== expected))
+  return { installed, expected, count, stale }
 }
 
 export async function configureExternalHook(props: {

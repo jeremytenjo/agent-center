@@ -29,6 +29,39 @@ export type TranscriptSource = {
   match: (props: { relativePath: string }) => boolean
   compression?: 'zstd'
 }
+// A source discovers session metadata before the collector authorizes and
+// requests any content. A cursor is opaque outside that source.
+export type NativeHistoryPage = {
+  cursor: string
+  identity?: NativeIdentity
+  records: { record: NativeRecord; ordinal: number; identity?: NativeIdentity }[]
+  read: number
+  malformed?: number
+  observedStart?: boolean
+  incomplete?: boolean
+  reason?: string
+  done: boolean
+}
+export type NativeHistorySession = {
+  key: string
+  identity: NativeIdentity & { id: string; cwd: string; startedAt: string }
+  read: (props: { cursor?: string }) => Promise<{ page?: NativeHistoryPage }>
+}
+export type NativeHistorySource = {
+  id: string
+  version: number
+  kind: 'structured' | 'sqlite' | 'lifecycle'
+  path?: string
+  open: (props: { checkoutRoot: string }) => Promise<{
+    history?: {
+      sessions: Iterable<NativeHistorySession>
+      close: () => void
+      capped?: boolean
+    }
+    issue?: string
+  }>
+}
+
 export type HookDelivery = {
   sessionId: string
   cwd: string
@@ -55,6 +88,7 @@ export type ExternalActivityAdapter = {
   limitations?: string[]
   detect: () => { clients: Detection[] }
   transcripts?: TranscriptSource[]
+  history?: NativeHistorySource[]
   parse?: (props: { record: unknown }) => ParsedNativeRecord
   hook?: HookDefinition
   // Some formats have no workspace metadata. Associate via a validated hook

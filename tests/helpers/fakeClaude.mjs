@@ -7,8 +7,9 @@
 // holds their results as JSON. Any other message gets "Fake Claude received:
 // <message>", after a delay when it is "wait:<ms>". "edit:<path>" writes that
 // file in the working directory, the way an agent edits a project file, and
-// "link:<url>" answers with a Markdown link to the URL. Every turn is appended
-// to FAKE_CLAUDE_RECORD.
+// "link:<url>" answers with a Markdown link to the URL. "plan:<ms>" at the end
+// of the message works through a three-step TodoWrite checklist, one step every <ms>. Every turn is
+// appended to FAKE_CLAUDE_RECORD.
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { dirname, join } from 'node:path'
@@ -81,6 +82,37 @@ const runCalls = async (calls) => {
   return results
 }
 
+const PLAN_STEPS = [
+  ['Inspect the code', 'Inspecting the code'],
+  ['Edit the runner', 'Editing the runner'],
+  ['Run the tests', 'Running the tests'],
+]
+
+/** Emits TodoWrite updates the way Claude Code does: the whole list each time. */
+const runPlan = async (stepMs) => {
+  for (let current = 0; current <= PLAN_STEPS.length; current++) {
+    const id = `todo-${process.pid}-${Date.now()}-${current}`
+    const todos = PLAN_STEPS.map(([content, activeForm], index) => ({
+      content,
+      activeForm,
+      status: index < current ? 'completed' : index === current ? 'in_progress' : 'pending',
+    }))
+    emit({
+      type: 'assistant',
+      message: {
+        content: [{ type: 'tool_use', id, name: 'TodoWrite', input: { todos } }],
+      },
+    })
+    emit({
+      type: 'user',
+      message: {
+        content: [{ type: 'tool_result', tool_use_id: id, content: 'Todos updated' }],
+      },
+    })
+    if (current < PLAN_STEPS.length) await new Promise((resolve) => setTimeout(resolve, stepMs))
+  }
+}
+
 const turn = async (input) => {
   let script
   try {
@@ -97,13 +129,21 @@ const turn = async (input) => {
     writeFileSync(join(process.cwd(), edit[1]), `edited by fake claude\n`)
   }
   const link = /^link:(\S+)$/.exec(input.trim())
+  // Feature chats send the briefing first, so the script word ends the input.
+  const plan = /(?:^|\s)plan:(\d+)$/.exec(input.trim())
+  if (plan) {
+    emit({ type: 'system', subtype: 'init' })
+    await runPlan(Number(plan[1]))
+  }
   const reply = Array.isArray(script?.calls)
     ? JSON.stringify({ pid: process.pid, results: await runCalls(script.calls) })
     : edit
       ? `Edited ${edit[1]}.`
       : link
         ? `Open [the test site](${link[1]}) to check it.`
-        : `Fake Claude received: ${input.trim()}`
+        : plan
+          ? 'Plan finished.'
+          : `Fake Claude received: ${input.trim()}`
   if (process.env.FAKE_CLAUDE_RECORD)
     appendFileSync(
       process.env.FAKE_CLAUDE_RECORD,
@@ -112,7 +152,7 @@ const turn = async (input) => {
   // `--output-format json` (one-shot calls such as commit messages) prints one
   // result object instead of the stream.
   if (flag('--output-format') !== 'json') {
-    emit({ type: 'system', subtype: 'init' })
+    if (!plan) emit({ type: 'system', subtype: 'init' })
     emit({ type: 'assistant', message: { content: [{ type: 'text', text: reply }] } })
   }
   emit({ type: 'result', subtype: 'success', is_error: false, result: reply })

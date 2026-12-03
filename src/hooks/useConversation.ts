@@ -1,6 +1,7 @@
 import useSWR, { type KeyedMutator } from 'swr'
 
 import type { AgentRun } from '../schemas/state.schema'
+import type { AgentPlanItem } from '../schemas/providerEvent.schema'
 import type {
   AgentConversationCta,
   QuestionAnswerRecord,
@@ -34,6 +35,8 @@ export type ConversationItem = {
   phase?: string
   summary?: unknown
   content?: { type: string; text?: string; url?: string; path?: string }[]
+  /** Set on `agentPlan` items: the agent's latest checklist for the turn. */
+  plan?: AgentPlanItem[]
 }
 
 export type ConversationApproval = {

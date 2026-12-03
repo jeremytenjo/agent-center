@@ -52,7 +52,9 @@ export const codexAdapter: ExternalActivityAdapter = {
       const client =
         /vscode|vs.code/.test(origin) || payload.source === 'vscode'
           ? 'vscode'
-          : payload.source === 'cli' || origin === 'codex_cli_rs'
+          : payload.source === 'cli' ||
+              payload.source === 'exec' ||
+              ['codex_cli_rs', 'codex_exec'].includes(origin)
             ? 'cli'
             : undefined
       return {

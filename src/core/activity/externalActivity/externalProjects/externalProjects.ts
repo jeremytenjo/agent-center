@@ -5,9 +5,12 @@ import { promisify } from 'node:util'
 import { inspectActivityLocation } from '../../projectActivity/projectActivity'
 
 const git = promisify(execFile)
-const gitEnv = Object.fromEntries(
-  Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
-)
+const gitEnv = {
+  ...Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
+  ),
+  LC_ALL: 'C',
+}
 
 export function withinDirectory(props: { directory: string; path: string }): {
   relativePath?: string
@@ -20,7 +23,14 @@ export function withinDirectory(props: { directory: string; path: string }): {
     : { relativePath: part.replaceAll('\\', '/') }
 }
 
-export async function findExternalCheckout(props: { cwd: string; explicit?: boolean }) {
+export async function findExternalCheckout(props: {
+  cwd: string
+  explicit?: boolean
+}): Promise<{
+  location?: Awaited<ReturnType<typeof inspectActivityLocation>>['location']
+  common?: string
+  notRepository?: boolean
+}> {
   if (!isAbsolute(props.cwd) || props.cwd.includes('\0') || props.cwd.length > 4096)
     return {}
   const path = await realpath(props.cwd).catch(() => undefined)
@@ -40,9 +50,17 @@ export async function findExternalCheckout(props: { cwd: string; explicit?: bool
       timeout: 700,
       maxBuffer: 16_384,
     },
-  ).catch(() => undefined)
-  if (!result && !props.explicit) return {}
-  const [reported, common] = result?.stdout.trimEnd().split('\n') ?? [path]
+  ).then(
+    (result) => ({ stdout: result.stdout, notRepository: false }),
+    (error: { code?: number | string; stderr?: string }) => ({
+      stdout: undefined,
+      notRepository:
+        error.code === 128 && /^fatal: not a git repository\b/.test(error.stderr ?? ''),
+    }),
+  )
+  if (!result.stdout && (!props.explicit || !result.notRepository))
+    return { notRepository: result.notRepository }
+  const [reported, common] = result.stdout?.trimEnd().split('\n') ?? [path]
   const root = await realpath(resolve(reported)).catch(() => undefined)
   if (!root || (props.explicit && root !== path)) return {}
   const { location } = await inspectActivityLocation({ root })
@@ -60,4 +78,23 @@ export async function externalWorktreeBranch(props: { root: string }) {
     maxBuffer: 4096,
   }).catch(() => undefined)
   return { branch: result?.stdout.trim() }
+}
+
+export async function externalWorktreeList(props: { root: string }) {
+  const result = await git(
+    'git',
+    ['-C', props.root, 'worktree', 'list', '--porcelain', '-z'],
+    {
+      env: gitEnv,
+      timeout: 700,
+      maxBuffer: 131_072,
+    },
+  ).catch(() => undefined)
+  return {
+    roots:
+      result?.stdout
+        .split('\0')
+        .filter((entry) => entry.startsWith('worktree '))
+        .map((entry) => entry.slice('worktree '.length)) ?? [],
+  }
 }

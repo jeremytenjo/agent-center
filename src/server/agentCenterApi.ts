@@ -4974,6 +4974,30 @@ export function agentCenterApiPlugin(props: {
           return
         }
 
+        // The feature chat's pinned checklist: task ids, titles, and effective status only.
+        const featureTasksMatch = url.pathname.match(
+          /^\/api\/features\/([a-z0-9-]+)\/tasks$/,
+        )
+        if (featureTasksMatch && request.method === 'GET') {
+          const { detail } = await loadFeatureDetail({
+            root: props.root,
+            featureId: featureTasksMatch[1],
+            includeRepository: false,
+          })
+          sendJson({
+            response,
+            status: 200,
+            body: {
+              tasks: detail.tasks.map((task) => ({
+                id: task.task.id,
+                title: task.task.title,
+                status: task.effectiveStatus,
+              })),
+            },
+          })
+          return
+        }
+
         const planDiffMatch = url.pathname.match(
           /^\/api\/features\/([a-z0-9-]+)\/plan-diff$/,
         )

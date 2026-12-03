@@ -1,43 +1,55 @@
-import { join } from 'node:path'
+import { access, realpath } from 'node:fs/promises'
+import { isAbsolute, join } from 'node:path'
 import { featureIdSchema } from '../../../../schemas/ids'
-import { featureAgentWorktreePath } from '../../../agents/agentWorktrees/agentWorktrees'
-import {
-  featureWorktreeBranch,
-  featureWorktreePath,
-} from '../../../features/featureWorktrees/featureWorktrees'
 import { loadFeatureBundle } from '../../../features/loadFeatureBundle/loadFeatureBundle'
 import { resolveUserDataDirectory } from '../../../storage/resolveUserDataDirectory/resolveUserDataDirectory'
 import { assertOutsideRepository } from '../../../database/resolveDatabasePath/resolveDatabasePath'
 import { readActivityIntakeDiagnostics } from '../../activitySpool/activitySpool'
 import {
   activityKey,
+  activityDirectoryWitness,
   resolveActivityProject,
 } from '../../projectActivity/projectActivity'
 import { externalCapabilities } from '../adapterRegistry/adapterRegistry'
 import type { ExternalActivityAdapter } from '../adapterContract'
 import {
   configureExternalHook,
+  externalPolicySchema,
   inspectExternalHook,
   readExternalSettings,
   updateExternalSettings,
 } from '../externalConfig/externalConfig'
+import { findExternalCheckout } from '../externalProjects/externalProjects'
 import {
-  externalWorktreeBranch,
-  findExternalCheckout,
-} from '../externalProjects/externalProjects'
+  listExternalPolicyProjects,
+  resolveExternalPermission,
+} from '../externalAuthorization/externalAuthorization'
 import { collectExternalActivity } from '../collectExternalActivity/collectExternalActivity'
 
 export async function describeExternalIntegration(props: {
   adapter: ExternalActivityAdapter
   root?: string
+  hookCommand?: string
+  hookFile?: string
 }) {
   const { settings } = await readExternalSettings()
   const selection = settings.integrations[props.adapter.id]
-  const hook = await inspectExternalHook({ adapter: props.adapter }).catch(() => ({
+  const hook = await inspectExternalHook({
+    adapter: props.adapter,
+    command: props.hookCommand,
+  }).catch(() => ({
     installed: false,
     error:
       'Could not read provider hook configuration. Check the provider’s global JSON file.',
   }))
+  const artifactMissing =
+    'count' in hook && Boolean(hook.count) && props.hookFile
+      ? await access(props.hookFile).then(
+          () => false,
+          () => true,
+        )
+      : false
+  const stale = ('stale' in hook && hook.stale) || artifactMissing
   return {
     integration: {
       id: props.adapter.id,
@@ -48,11 +60,25 @@ export async function describeExternalIntegration(props: {
       limitations: props.adapter.limitations ?? [],
       detection: props.adapter.detect().clients,
       enabled: selection?.enabled ?? false,
+      policy: selection?.policy ?? {
+        scope: 'individual',
+        trustedDirectories: [],
+        inheritWorktrees: false,
+      },
+      exclusions: selection?.exclusions ?? [],
       authorizedProjects: Object.values(selection?.projects ?? {}).map(
         ({ root, owner, featureId }) => ({ root, owner, featureId }),
       ),
       ...externalCapabilities({ adapter: props.adapter }),
-      hook: { ...hook, file: props.adapter.hook?.file },
+      hook: {
+        ...hook,
+        stale,
+        artifactMissing,
+        file: props.adapter.hook?.file,
+        repair: stale
+          ? `ac activity external repair ${props.adapter.id} --confirm-hooks`
+          : undefined,
+      },
       diagnostics: props.root
         ? readActivityIntakeDiagnostics({ root: props.root })
         : undefined,
@@ -62,13 +88,24 @@ export async function describeExternalIntegration(props: {
 
 export async function manageExternalIntegration(props: {
   adapter: ExternalActivityAdapter
-  action: 'enable' | 'disable' | 'authorize' | 'revoke' | 'bind' | 'install' | 'remove'
+  action:
+    | 'enable'
+    | 'disable'
+    | 'authorize'
+    | 'revoke'
+    | 'bind'
+    | 'install'
+    | 'remove'
+    | 'policy'
   root?: string
   cwd?: string
   owner?: string
   featureId?: string
   nativeSession?: string
   client?: string
+  scope?: string
+  trustedDirectories?: string[]
+  inheritWorktrees?: boolean
   hookAuthorized?: boolean
   hookCommand?: string
 }) {
@@ -89,6 +126,37 @@ export async function manageExternalIntegration(props: {
       root: boundary?.root,
       authorized: props.hookAuthorized === true,
       command: props.action === 'install' ? props.hookCommand : undefined,
+    })
+  }
+  if (props.action === 'policy') {
+    const trustedDirectories = await Promise.all(
+      (props.trustedDirectories ?? []).map(async (directory) => {
+        if (!isAbsolute(directory)) throw new Error('Pass an absolute trusted directory.')
+        const root = await realpath(directory)
+        const { fingerprint } = await activityDirectoryWitness({ path: root })
+        if (!fingerprint) throw new Error(`Trusted directory is not a directory: ${root}`)
+        return { root, witness: fingerprint }
+      }),
+    )
+    const policy = externalPolicySchema.parse({
+      scope: props.scope,
+      trustedDirectories,
+      inheritWorktrees: props.inheritWorktrees === true,
+    })
+    if ((policy.scope === 'trusted') !== Boolean(trustedDirectories.length))
+      throw new Error(
+        'Trusted scope requires --directory. Other scopes take no directories.',
+      )
+    return updateExternalSettings({
+      root: boundary?.root,
+      update: ({ settings }) => {
+        const selection = settings.integrations[props.adapter.id] ?? {
+          enabled: false,
+          projects: {},
+        }
+        selection.policy = policy
+        settings.integrations[props.adapter.id] = selection
+      },
     })
   }
   if (props.action === 'enable' || props.action === 'disable') {
@@ -126,30 +194,11 @@ export async function manageExternalIntegration(props: {
   let selectedFeature = props.featureId
   if (props.action === 'authorize') {
     if (owner && !selectedFeature) {
-      const { branch } = await externalWorktreeBranch({ root: location.root })
-      const candidate = /^ac\/([^/]+)\/([^/]+)$/.exec(branch ?? '')
-      const feature = featureIdSchema.safeParse(candidate?.[1])
-      if (candidate && feature.success) {
-        const bundle = await loadFeatureBundle({ root, featureId: feature.data }).catch(
-          () => undefined,
-        )
-        const featureCheckout =
-          bundle &&
-          branch === featureWorktreeBranch({ featureId: feature.data }) &&
-          location.root === featureWorktreePath({ root, featureId: feature.data })
-        const agentCheckout = bundle?.state.featureAgents?.some(
-          (agent) =>
-            !agent.worktreePrunedAt &&
-            agent.worktreeBranch === branch &&
-            location.root ===
-              featureAgentWorktreePath({
-                root,
-                featureId: feature.data,
-                agentId: agent.id,
-              }),
-        )
-        if (featureCheckout || agentCheckout) selectedFeature = feature.data
-      }
+      const { verifyExternalWorktree } =
+        await import('../verifyExternalWorktree/verifyExternalWorktree')
+      selectedFeature = (
+        await verifyExternalWorktree({ root: owner.root, worktree: location.root })
+      ).featureId
     }
     if (selectedFeature) {
       const featureId = featureIdSchema.parse(selectedFeature)
@@ -158,6 +207,18 @@ export async function manageExternalIntegration(props: {
     await resolveActivityProject({ root })
   }
   const nativeSession = props.nativeSession
+  const { settings } =
+    props.action === 'bind' ? await readExternalSettings() : { settings: undefined }
+  const bindingPreferences = settings?.integrations[props.adapter.id]
+  const bindPermission =
+    bindingPreferences &&
+    (
+      await resolveExternalPermission({
+        preferences: bindingPreferences,
+        location,
+        common,
+      })
+    ).permission
   return updateExternalSettings({
     root: location.root,
     update: ({ settings }) => {
@@ -166,6 +227,10 @@ export async function manageExternalIntegration(props: {
         projects: {},
       }
       if (props.action === 'authorize') {
+        if (selection.exclusions)
+          selection.exclusions = selection.exclusions.filter(
+            (entry) => entry.root !== location.root && entry.witness !== witness,
+          )
         selection.projects[witness] = {
           root: location.root,
           owner: owner?.root,
@@ -174,6 +239,12 @@ export async function manageExternalIntegration(props: {
         }
       } else if (props.action === 'revoke') {
         delete selection.projects[witness]
+        selection.exclusions = [
+          ...(selection.exclusions ?? []).filter(
+            (entry) => entry.root !== location.root && entry.witness !== witness,
+          ),
+          { root: location.root, witness },
+        ]
         if (selection.sessions) {
           selection.sessions = Object.fromEntries(
             Object.entries(selection.sessions).filter(
@@ -191,7 +262,10 @@ export async function manageExternalIntegration(props: {
             'This command requires an integration with explicit session binding and a valid native session ID.',
           )
         }
-        if (!selection.projects[witness])
+        if (
+          !bindPermission ||
+          JSON.stringify(selection) !== JSON.stringify(bindingPreferences)
+        )
           throw new Error(
             'Authorize collection for this checkout before binding a session.',
           )
@@ -217,20 +291,30 @@ export async function pollExternalIntegrations(props: {
 }) {
   const { settings } = await readExternalSettings()
   const reports = []
+  const discovery: NonNullable<
+    Parameters<typeof collectExternalActivity>[0]['discovery']
+  > = new Map()
+  const capped: string[] = []
   for (const adapter of props.adapters.values()) {
     const prefs = settings.integrations[adapter.id]
-    if (!prefs?.enabled || !adapter.transcripts?.length) continue
-    for (const { root } of Object.values(prefs.projects)) {
+    if (!prefs?.enabled || !(adapter.transcripts?.length || adapter.history?.length))
+      continue
+    const candidates = await listExternalPolicyProjects({ preferences: prefs })
+    if (candidates.capped) capped.push(adapter.id)
+    for (const root of candidates.roots) {
       try {
-        reports.push({
-          integration: adapter.id,
-          root,
-          result: await collectExternalActivity({ adapter, settings, cwd: root }),
+        const result = await collectExternalActivity({
+          adapter,
+          settings,
+          cwd: root,
+          discovery,
         })
+        if (result.state === 'enabled')
+          reports.push({ integration: adapter.id, root, result })
       } catch {
         reports.push({ integration: adapter.id, root, result: { state: 'unavailable' } })
       }
     }
   }
-  return { reports }
+  return { reports, capped }
 }

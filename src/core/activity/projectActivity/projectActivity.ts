@@ -24,7 +24,9 @@ export function activityKey(props: { parts: readonly (string | number)[] }): str
 const execGit = promisify(execFile)
 const locations = new Map<string, { location: ProjectLocation; checkedAt: number }>()
 
-async function witness(props: { path: string }): Promise<{ fingerprint?: string }> {
+export async function activityDirectoryWitness(props: {
+  path: string
+}): Promise<{ fingerprint?: string }> {
   const info = await stat(props.path, { bigint: true }).catch(() => undefined)
   if (!info?.isDirectory() || !info.ino || !info.birthtimeNs) return {}
   return {
@@ -38,7 +40,7 @@ export async function inspectActivityLocation(props: {
   root: string
 }): Promise<{ location: ProjectLocation }> {
   const { root } = await resolveRepositoryRoot({ root: props.root })
-  const { fingerprint: checkoutWitness } = await witness({ path: root })
+  const { fingerprint: checkoutWitness } = await activityDirectoryWitness({ path: root })
   const cached = locations.get(root)
   if (
     checkoutWitness &&
@@ -55,7 +57,7 @@ export async function inspectActivityLocation(props: {
   const gitPath = gitPointer.startsWith('gitdir: ')
     ? resolve(root, gitPointer.slice(8).trim())
     : git
-  const { fingerprint: gitWitness } = await witness({ path: gitPath })
+  const { fingerprint: gitWitness } = await activityDirectoryWitness({ path: gitPath })
   const remote =
     gitWitness &&
     (await execGit(

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 
+import { connectClaude } from '../fixtures/connectClaude/connectClaude'
 import { launchApp, type LaunchedApp } from '../fixtures/launchApp/launchApp'
 
 test.describe('starting and running an agent from the app', () => {
@@ -8,10 +9,7 @@ test.describe('starting and running an agent from the app', () => {
   test.beforeAll(async () => {
     launched = (await launchApp()).launched
     // Connecting a provider is its own flow; these tests start once Claude is connected.
-    await launched.api({
-      path: '/api/agent-models/connect-claude',
-      body: { account: 'project' },
-    })
+    await connectClaude({ launched })
     await launched.window.reload()
   })
 

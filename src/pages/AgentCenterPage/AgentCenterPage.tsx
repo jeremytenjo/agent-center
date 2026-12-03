@@ -117,6 +117,7 @@ import {
 } from '../../lib/openNotificationEvent'
 import { useConversation, type ConversationItem } from '../../hooks/useConversation'
 import { useReviewerIdentity } from '../../hooks/useReviewerIdentity'
+import { useFeatureTaskPlan } from '../../hooks/useFeatureTaskPlan/useFeatureTaskPlan'
 import { resolveAgentModel } from '../../lib/agentModels'
 import { sortFeaturesByStatus } from '../../lib/featureSort'
 import { matchesSearchQuery } from '../../lib/searchText'
@@ -2848,6 +2849,9 @@ export function AgentCenterPage(props: {
     }
   }, [props.selectedFeature, props.selectionVersion])
   const agentsFeatureId = selected?.id === 'feature' ? selected.featureId : null
+  const { plan: featureTaskPlan } = useFeatureTaskPlan({
+    featureId: selected?.featureId ?? null,
+  })
   const agentsPath = agentsFeatureId
     ? `/api/features/${encodeURIComponent(agentsFeatureId)}/chat-agents`
     : null
@@ -3598,7 +3602,9 @@ export function AgentCenterPage(props: {
   )
 
   const lastGroup = conversationGroups[conversationGroups.length - 1]
+  // A pinned task list keeps the working line below it, not above the activity group.
   const workingInActivity = Boolean(
+    !featureTaskPlan &&
     conversation?.busy &&
     !conversation.question &&
     !conversation.approval &&
@@ -3760,6 +3766,7 @@ export function AgentCenterPage(props: {
         active: Boolean(conversation?.busy) && !workingInActivity,
         startedAt: workingStartedAt,
       }}
+      plan={featureTaskPlan}
       question={conversation?.question ?? null}
       approval={
         conversation?.approval

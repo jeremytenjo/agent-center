@@ -1,10 +1,4 @@
-import { realpath } from 'node:fs/promises'
-import { isAbsolute, resolve } from 'node:path'
-import {
-  commitActivityCapture,
-  stageActivity,
-  type ActivityBatch,
-} from '../../activitySpool/activitySpool'
+import { type ActivityBatch } from '../../activitySpool/activitySpool'
 import { readActivityCheckpoint } from '../../activityStorage/activityStorage'
 import {
   activityKey,
@@ -22,44 +16,17 @@ import type {
   ExternalPermission,
   ExternalSettings,
 } from '../externalConfig/externalConfig'
-import {
-  findExternalCheckout,
-  withinDirectory,
-} from '../externalProjects/externalProjects'
+import type { findExternalCheckout } from '../externalProjects/externalProjects'
 import {
   openTranscript,
   transcriptCursorSchema,
   transcriptReader,
 } from '../utils/readTranscript'
+import { captureExternalBatch, permitExternalCwd } from '../utils/externalCapture'
 import { normalizeExternalRecords } from '../utils/normalizeExternalRecords'
 
 type Checkout = NonNullable<Awaited<ReturnType<typeof findExternalCheckout>>['location']>
 type Preferences = ExternalSettings['integrations'][string]
-
-async function captureBatch(props: {
-  destination: ProjectLocation
-  batch: ActivityBatch
-  project?: ActivityProject
-}) {
-  try {
-    if (
-      commitActivityCapture({ location: props.destination, batch: props.batch }).captured
-    )
-      return { pending: false }
-  } catch {
-    // The existing independent spool protects capture when the primary is busy or unavailable.
-  }
-  const staged = stageActivity({
-    location: props.destination,
-    batch: props.batch,
-    projectId: props.project?.projectId,
-  })
-  if (!staged.staged && !staged.ignored)
-    throw new Error(
-      'Activity intake is unavailable or full. Check ac activity status and retry reconciliation.',
-    )
-  return { pending: Boolean(staged.staged) }
-}
 
 type TranscriptResult = {
   status: 'processed' | 'unchanged' | 'unresolved' | 'missing'
@@ -97,42 +64,14 @@ export async function collectExternalTranscript(props: {
   const open = await openTranscript({ source: props.source, path: props.path })
   if (!open.handle) return { ...untouched, status: 'missing' }
   let priorCheckoutRoot: string | undefined
-  const permitCwd = async (request: { cwd: string }) => {
-    if (!isAbsolute(request.cwd) || request.cwd.length > 4096) return { permitted: false }
-    const current = await realpath(request.cwd).catch(() => undefined)
-    const rebased =
-      !current &&
-      priorCheckoutRoot &&
-      withinDirectory({ directory: priorCheckoutRoot, path: request.cwd }).relativePath
-    const canonical =
-      current ??
-      (rebased === undefined || rebased === false
-        ? undefined
-        : await realpath(resolve(props.checkout.root, rebased || '.')).catch(
-            () => undefined,
-          ))
-    if (
-      !canonical ||
-      withinDirectory({ directory: props.checkout.root, path: canonical })
-        .relativePath === undefined
-    ) {
-      return { permitted: false }
-    }
-    let lookup = props.checkoutCache.get(canonical)
-    if (!lookup) {
-      lookup = findExternalCheckout({
-        cwd: canonical,
-        explicit: canonical === props.checkout.root,
-      })
-      if (props.checkoutCache.size < 256) props.checkoutCache.set(canonical, lookup)
-    }
-    const { location } = await lookup
-    return {
-      permitted: location
-        ? location.checkoutWitness === props.checkout.checkoutWitness
-        : !props.gitCheckout,
-    }
-  }
+  const permitCwd = (request: { cwd: string }) =>
+    permitExternalCwd({
+      cwd: request.cwd,
+      checkout: props.checkout,
+      gitCheckout: props.gitCheckout,
+      checkoutCache: props.checkoutCache,
+      priorCheckoutRoot,
+    })
   try {
     const nativePathId = props.adapter.sourceSessionId?.({ path: props.path }).id
     const bound = nativePathId
@@ -191,7 +130,7 @@ export async function collectExternalTranscript(props: {
       // A rejected checkpoint stores a file fingerprint and the authorized
       // checkout root. It contains no information extracted from the transcript.
       if (props.project && !props.delivery && !previous?.path) {
-        await captureBatch({
+        captureExternalBatch({
           destination: props.destination,
           project: props.project,
           batch: {
@@ -396,7 +335,7 @@ export async function collectExternalTranscript(props: {
             : undefined,
         checkpoint: { sourceKey, processor, cursor, previousCursor: stored ?? null },
       }
-      const result = await captureBatch({
+      const result = captureExternalBatch({
         destination: props.destination,
         batch,
         project: props.project,

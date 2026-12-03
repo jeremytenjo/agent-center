@@ -7,6 +7,7 @@ import {
   providerActivityItems,
   translateProviderEvent,
 } from '../src/server/agents/providerEvents/providerEvents'
+import { translateClaudeLine } from '../src/server/agents/claudeStream/claudeStream'
 
 test('DeepSeek tool updates preserve call details and produce shared activity', () => {
   const started = translateProviderEvent({
@@ -186,4 +187,82 @@ test('complete agent narration becomes ordered update items between tool activit
     events: [{ kind: 'message', mode: 'delta', text: 'partial' }],
   }).activities
   assert.deepEqual(codexDelta, [])
+})
+
+test('Claude TodoWrite becomes one replaceable plan and stays out of tool activity', () => {
+  const state: { text: string; planCallIds?: Set<string> } = { text: '' }
+  const write = (id: string, todos: unknown[]) =>
+    translateClaudeLine({
+      line: {
+        type: 'assistant',
+        message: { content: [{ type: 'tool_use', id, name: 'TodoWrite', input: { todos } }] },
+      },
+      state,
+    })
+  const first = write('t1', [
+    { content: 'Remove packages', activeForm: 'Removing packages', status: 'in_progress' },
+    { content: 'Run tests', activeForm: 'Running tests', status: 'pending' },
+  ])
+  const result = translateClaudeLine({
+    line: {
+      type: 'user',
+      message: { content: [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }] },
+    },
+    state,
+  })
+  assert.deepEqual(result, [])
+  const second = write('t2', [
+    { content: 'Remove packages', activeForm: 'Removing packages', status: 'completed' },
+    { content: 'Run tests', activeForm: 'Running tests', status: 'in_progress' },
+  ])
+  const events = [...first, ...second].flatMap(
+    (input) => translateProviderEvent({ provider: 'claude', input }).events,
+  )
+  events.forEach((event) => assert.equal(providerEventSchema.safeParse(event).success, true))
+  const items = providerActivityItems({
+    activities: applyProviderEvents({ activities: [], events }).activities,
+  }).items
+  assert.equal(items.length, 1)
+  assert.equal(items[0].type, 'agentPlan')
+  assert.deepEqual(items[0].plan, [
+    { text: 'Remove packages', status: 'completed', activeText: 'Removing packages' },
+    { text: 'Run tests', status: 'in_progress', activeText: 'Running tests' },
+  ])
+})
+
+test('Codex plan updates translate to the shared plan shape and survive trimming', () => {
+  const [plan] = translateProviderEvent({
+    provider: 'codex',
+    input: {
+      method: 'turn/plan/updated',
+      params: {
+        plan: [
+          { step: 'Read the code', status: 'completed' },
+          { step: 'Edit the runner', status: 'inProgress' },
+          { step: 'Run tests', status: 'pending' },
+          { step: '', status: 'pending' },
+        ],
+      },
+    },
+  }).events
+  assert.deepEqual(plan, {
+    kind: 'plan',
+    items: [
+      { text: 'Read the code', status: 'completed' },
+      { text: 'Edit the runner', status: 'in_progress' },
+      { text: 'Run tests', status: 'pending' },
+    ],
+  })
+  const tools = Array.from({ length: 250 }, (_, index) => ({
+    kind: 'activity' as const,
+    id: `c${index}`,
+    type: 'commandExecution' as const,
+    status: 'completed',
+  }))
+  const activities = applyProviderEvents({
+    activities: [],
+    events: [plan, ...tools],
+  }).activities
+  assert.equal(activities.length, 200)
+  assert.equal(activities.filter((item) => item.kind === 'plan').length, 1)
 })

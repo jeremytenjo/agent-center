@@ -9,14 +9,17 @@ import {
   renameSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { performance } from 'node:perf_hooks'
+import { DatabaseSync } from 'node:sqlite'
 import { after, test } from 'node:test'
 import { promisify } from 'node:util'
 import { zstdCompressSync } from 'node:zlib'
+import { permanentlyDeleteActivityContext } from '../src/core/activity/activityQueue/activityQueue'
 import { listConversationContext } from '../src/core/activity/conversationContext/conversationContext'
 import {
   ingestActivity,
@@ -31,6 +34,7 @@ import {
 import { antigravityAdapter } from '../src/core/activity/externalActivity/adapters/antigravity/antigravity'
 import { claudeAdapter } from '../src/core/activity/externalActivity/adapters/claude/claude'
 import { codexAdapter } from '../src/core/activity/externalActivity/adapters/codex/codex'
+import { deepseekSqliteHistory } from '../src/core/activity/externalActivity/adapters/deepseek/utils/deepseekSqliteHistory'
 import { deepseekAdapter } from '../src/core/activity/externalActivity/adapters/deepseek/deepseek'
 import type { ExternalActivityAdapter } from '../src/core/activity/externalActivity/adapterContract'
 import { collectExternalActivity } from '../src/core/activity/externalActivity/collectExternalActivity/collectExternalActivity'
@@ -38,12 +42,11 @@ import {
   configureExternalHook,
   readExternalSettings,
 } from '../src/core/activity/externalActivity/externalConfig/externalConfig'
-import { manageExternalIntegration } from '../src/core/activity/externalActivity/manageExternalActivity/manageExternalActivity'
-import { closeAllDatabases } from '../src/core/database/databaseConnection/databaseConnection'
 import {
-  timestamp,
-  object,
-} from '../src/core/activity/externalActivity/utils/nativeValues'
+  manageExternalIntegration,
+  pollExternalIntegrations,
+} from '../src/core/activity/externalActivity/manageExternalActivity/manageExternalActivity'
+import { closeAllDatabases } from '../src/core/database/databaseConnection/databaseConnection'
 
 import { createTempRepository } from './helpers/fixtures'
 import {
@@ -138,7 +141,8 @@ function codexRows(props: { id: string; root: string; client: 'cli' | 'vscode' }
           id: props.id,
           cwd: props.root,
           model_provider: 'openai',
-          source: props.client,
+          source: props.client === 'cli' ? 'exec' : props.client,
+          originator: props.client === 'cli' ? 'codex_exec' : undefined,
         },
       },
       {
@@ -173,7 +177,7 @@ function claudeRows(props: { id: string; root: string; client: 'cli' | 'vscode' 
         type: 'user',
         sessionId: props.id,
         uuid: 'u',
-        entrypoint: props.client,
+        entrypoint: props.client === 'cli' ? 'sdk-cli' : props.client,
         message: { role: 'user', content: 'API_TOKEN=fixtureSecret Review this file' },
       },
       {
@@ -182,7 +186,7 @@ function claudeRows(props: { id: string; root: string; client: 'cli' | 'vscode' 
         type: 'assistant',
         sessionId: props.id,
         uuid: 'a',
-        entrypoint: props.client,
+        entrypoint: props.client === 'cli' ? 'sdk-cli' : props.client,
         message: {
           role: 'assistant',
           model: 'claude-fixture',
@@ -208,7 +212,7 @@ function claudeRows(props: { id: string; root: string; client: 'cli' | 'vscode' 
   }
 }
 
-function fixtureAdapter() {
+function fixtureAdapter(props: { root: string; sourceFile: string }) {
   const adapter: ExternalActivityAdapter = {
     version: 1,
     id: 'future-fixture',
@@ -216,40 +220,69 @@ function fixtureAdapter() {
     defaultProvider: 'other-provider',
     clients: [{ id: 'test', live: false, historical: true }],
     detect: () => ({ clients: [{ id: 'test', installed: true }] }),
-    transcripts: [
+    history: [
       {
-        directory: join(directory, 'future'),
-        depth: 1,
-        match: ({ relativePath }) => relativePath.endsWith('.jsonl'),
+        id: 'structured-history',
+        version: 1,
+        kind: 'structured',
+        path: props.sourceFile,
+        open: async () => ({
+          history: {
+            sessions: [
+              {
+                key: 'future-native',
+                identity: {
+                  id: 'future-native',
+                  cwd: props.root,
+                  startedAt: stamp,
+                  client: 'test',
+                },
+                read: async ({ cursor }) => {
+                  if (cursor === 'fixture-complete') return {}
+                  const { text } = JSON.parse(readFileSync(props.sourceFile, 'utf8'))
+                  return {
+                    page: {
+                      cursor: 'fixture-complete',
+                      records: [
+                        {
+                          ordinal: 0,
+                          record: {
+                            type: 'conversation_started',
+                            at: stamp,
+                            id: 'start',
+                          },
+                        },
+                        {
+                          ordinal: 1,
+                          record: {
+                            type: 'user_message',
+                            at: stamp,
+                            id: 'message',
+                            text,
+                          },
+                        },
+                      ],
+                      read: 2,
+                      observedStart: true,
+                      done: true,
+                    },
+                  }
+                },
+              },
+            ],
+            close: () => {},
+          },
+        }),
       },
     ],
-    parse: ({ record }) => {
-      const { value } = object({ value: record })
-      const { at } = timestamp({ value: value.time })
-      if (!at) return {}
-      if (
-        value.kind === 'open' &&
-        typeof value.id === 'string' &&
-        typeof value.cwd === 'string'
-      ) {
-        return {
-          identity: { id: value.id, cwd: value.cwd, startedAt: at, client: 'test' },
-          records: [{ type: 'conversation_started', at, id: 'start' }],
-        }
-      }
-      return {
-        records:
-          typeof value.text === 'string'
-            ? [{ type: 'user_message', at, text: value.text, id: String(value.sequence) }]
-            : [],
-      }
-    },
   }
   return { adapter }
 }
 
 test('compatibility contract registers adapters with different capabilities and a future harness', async () => {
-  const { adapter } = fixtureAdapter()
+  const { root } = makeWorkspace({ name: 'future-project' })
+  const sourceFile = join(directory, 'structured-history.json')
+  const { adapter } = fixtureAdapter({ root, sourceFile })
   const { adapters } = createExternalAdapterRegistry({
     adapters: [...registryAdapters, adapter],
   })
@@ -260,7 +293,7 @@ test('compatibility contract registers adapters with different capabilities and 
     assert.ok(
       adapter.detect().clients.every((client) => typeof client.installed === 'boolean'),
     )
-    assert.deepEqual(adapter.parse?.({ record: null }), {})
+    if (adapter.parse) assert.deepEqual(adapter.parse({ record: null }), {})
     const { capabilities } = externalCapabilities({ adapter })
     assert.equal(capabilities.lifecycleHooks, Boolean(adapter.hook))
     assert.equal(capabilities.artifacts, false)
@@ -270,15 +303,8 @@ test('compatibility contract registers adapters with different capabilities and 
     () => createExternalAdapterRegistry({ adapters: [adapter, adapter] }),
     /duplicate/,
   )
-  const { root } = makeWorkspace({ name: 'future-project' })
   await authorize({ adapter, root })
-  writeLines({
-    path: join(directory, 'future', 'one.jsonl'),
-    records: [
-      { kind: 'open', time: stamp, id: 'future-native', cwd: root },
-      { time: stamp, sequence: 1, text: 'Request for an unknown agent' },
-    ],
-  })
+  writeFileSync(sourceFile, JSON.stringify({ text: 'Request for an unknown agent' }))
   const { settings } = await readExternalSettings()
   assert.equal(
     (
@@ -296,6 +322,10 @@ test('compatibility contract registers adapters with different capabilities and 
   assert.equal(session.session?.harness, 'future-harness')
   assert.equal(session.session?.nativeSessionId, 'future-native')
   assert.equal(session.session?.provider, 'other-provider')
+  assert.equal(
+    (await collectExternalActivity({ adapter, settings, cwd: root })).unchanged,
+    1,
+  )
 })
 
 test('local Codex and Claude CLI and VS Code fixtures keep client identity independent', async () => {
@@ -535,6 +565,136 @@ test('DeepSeek v4 compressed log reads appended frames, preserves ordering, and 
   )
 })
 
+test('DeepSeek schema 3 reads active WAL incrementally and deduplicates previously imported JSONL', async () => {
+  const { root } = makeWorkspace({ name: 'sqlite-workspace', git: true })
+  const { adapter: local, base } = localAdapter({
+    adapter: deepseekAdapter,
+    name: 'sqlite',
+  })
+  const { source } = deepseekSqliteHistory({ root: base, parse: deepseekAdapter.parse! })
+  const adapter = { ...local, history: [source] }
+  mkdirSync(dirname(source.path!), { recursive: true })
+  const writer = new DatabaseSync(source.path!)
+  const nativeId = 'native-deepseek'
+  const createdAt = Date.parse(stamp)
+  const header = { version: 4, id: nativeId, cwd: root, isSeeded: false, createdAt }
+  const first = {
+    id: 'user-native',
+    content: [{ type: 'text', text: 'Initial request' }],
+  }
+  const second = {
+    message: {
+      id: 'assistant-native',
+      content: [{ type: 'text', text: 'Appended answer' }],
+    },
+  }
+  const scan = async (transcript?: string) =>
+    collectExternalActivity({
+      adapter,
+      cwd: root,
+      ...(await readExternalSettings()),
+      transcript,
+    })
+  try {
+    writer.exec(`
+      PRAGMA journal_mode=WAL;
+      PRAGMA application_id=1146310723;
+      PRAGMA user_version=3;
+      CREATE TABLE segments (segment_id INTEGER PRIMARY KEY, segment_uuid TEXT, parent_id INTEGER, base_seq INTEGER);
+      CREATE TABLE sessions (
+        session_key INTEGER PRIMARY KEY, session_id TEXT, header TEXT, head_segment_id INTEGER, inherited_count INTEGER,
+        cwd TEXT GENERATED ALWAYS AS (json_extract(header, '$.cwd')), parent_session TEXT GENERATED ALWAYS AS (json_extract(header, '$.parentSession')),
+        origin TEXT GENERATED ALWAYS AS (json_extract(header, '$.origin'))
+      );
+      CREATE TABLE cold_segments (segment_id INTEGER PRIMARY KEY);
+      CREATE TABLE events (segment_id INTEGER, seq INTEGER, type TEXT, time INTEGER, codec INTEGER, data ANY, PRIMARY KEY(segment_id, seq)) STRICT;
+      INSERT INTO segments VALUES (1, 'original-segment', NULL, 0);
+    `)
+    writer
+      .prepare(
+        'INSERT INTO sessions (session_key, session_id, header, head_segment_id, inherited_count) VALUES (1, ?, ?, 1, 0)',
+      )
+      .run(nativeId, JSON.stringify(header))
+    const insert = writer.prepare('INSERT INTO events VALUES (1, ?, ?, ?, ?, ?)')
+    insert.run(0, 'user/message', createdAt, 0, JSON.stringify(first))
+    const log = join(base, '0', 'project', 'session-migration', 'session.v4.jsonl')
+    writeLines({
+      path: log,
+      records: [
+        { ...header, type: 'session' },
+        { type: 'user/message', seq: 0, time: createdAt, data: first },
+      ],
+    })
+    await authorize({ adapter, root })
+    assert.equal((await scan(log)).messages, 1)
+    writer.exec('BEGIN IMMEDIATE')
+    insert.run(
+      1,
+      'assistant/message',
+      createdAt + 1,
+      1,
+      zstdCompressSync(Buffer.from(JSON.stringify(second))),
+    )
+    const wal = await scan(source.path)
+    assert.equal(wal.failed, 0)
+    assert.equal(wal.records, 1)
+    writer.exec('COMMIT')
+    insert.run(
+      2,
+      'user/message',
+      createdAt + 2,
+      0,
+      JSON.stringify({
+        source: { kind: 'runtime-context' },
+        content: 'Injected session context',
+      }),
+    )
+    const appended = await scan(source.path)
+    assert.equal(appended.failed, 0)
+    assert.equal(appended.records, 2)
+    assert.equal(appended.messages, 1)
+    const { project } = await resolveActivityProject({ root })
+    const { events } = listActivityEvents({ project })
+    const context = listConversationContext({
+      project,
+      conversationId: events[0].conversationId!,
+    })
+    assert.deepEqual(
+      context.messages.map((message) => message.messageId),
+      ['user-native', 'assistant-native'],
+    )
+    assert.equal((await scan(source.path)).records, 0)
+    await permanentlyDeleteActivityContext({
+      root,
+      conversationId: events[0].conversationId!,
+    })
+    insert.run(
+      3,
+      'user/message',
+      createdAt + 3,
+      0,
+      JSON.stringify({
+        id: 'after-delete',
+        content: 'A stale native replay',
+      }),
+    )
+    assert.equal((await scan(source.path)).failed, 0)
+    assert.equal(
+      listConversationContext({ project, conversationId: events[0].conversationId! })
+        .completeness.deleted,
+      true,
+    )
+    assert.equal(listActivityEvents({ project }).events.length, 0)
+    writer.exec('PRAGMA user_version=4')
+    assert.deepEqual((await scan(source.path)).issues, {
+      'unsupported-deepseek-sqlite-schema-v4': 1,
+    })
+    assert.equal(writer.prepare('PRAGMA user_version').get()?.user_version, 4)
+  } finally {
+    writer.close()
+  }
+})
+
 test('read boundaries survive malformed records, truncation, replacement, and repository moves', async () => {
   const { root } = makeWorkspace({ name: 'rotation-project', git: true })
   const { base, adapter } = localAdapter({ adapter: codexAdapter, name: 'rotation' })
@@ -625,6 +785,90 @@ test('explicit linked checkout ownership excludes independent clones, even with 
   )
 })
 
+test('registered and trusted policies discover new checkouts, respect boundaries and persist revocations', async () => {
+  const group = join(directory, 'trusted-policy')
+  const { root } = makeWorkspace({ name: 'trusted-policy/first', git: true })
+  const { root: unrelated } = makeWorkspace({ name: 'outside-policy', git: true })
+  const { root: nested } = makeWorkspace({
+    name: 'trusted-policy/first/nested',
+    git: true,
+  })
+  const { root: sibling } = makeWorkspace({ name: 'trusted-policy-sibling', git: true })
+  symlinkSync(unrelated, join(group, 'outside-link'))
+  symlinkSync(group, join(directory, 'trusted-target'))
+  const { adapter, base } = localAdapter({ adapter: codexAdapter, name: 'policy' })
+  const adapters = new Map([[adapter.id, adapter]])
+  const registeredFile = join(state, 'projects.json')
+  const scan = async (cwd: string) =>
+    collectExternalActivity({
+      adapter,
+      cwd,
+      ...(await readExternalSettings()),
+    })
+  const select = (scope: string, trustedDirectories?: string[]) =>
+    manageExternalIntegration({
+      action: 'policy',
+      adapter,
+      scope,
+      trustedDirectories,
+    })
+  await manageExternalIntegration({ action: 'enable', adapter })
+  const projects = (roots: string[]) =>
+    writeFileSync(
+      registeredFile,
+      JSON.stringify({
+        projects: roots.map((path) => ({ name: path, path })),
+      }),
+    )
+  const transcript = (name: string, path: string) =>
+    writeLines({
+      path: join(base, '0', `rollout-${name}.jsonl`),
+      ...codexRows({ id: name, root: path, client: 'cli' }),
+    })
+  try {
+    transcript('registered', root)
+    await select('registered')
+    projects([root])
+    assert.equal((await scan(root)).messages, 2)
+    assert.equal((await scan(nested)).state, 'unauthorized-workspace')
+    projects([])
+    assert.equal((await scan(root)).state, 'unauthorized-workspace')
+    await select('trusted', [join(directory, 'trusted-target')])
+    assert.equal(
+      (await scan(join(group, 'outside-link'))).state,
+      'unauthorized-workspace',
+    )
+    assert.equal((await scan(sibling)).state, 'unauthorized-workspace')
+    const { root: added } = makeWorkspace({ name: 'trusted-policy/new', git: true })
+    transcript('new', added)
+    assert.equal(
+      (await pollExternalIntegrations({ adapters })).reports.find(
+        (report) => report.root === added,
+      )?.result.state,
+      'enabled',
+    )
+    await manageExternalIntegration({ action: 'revoke', adapter, root: added })
+    assert.equal((await scan(added)).state, 'unauthorized-workspace')
+    assert.ok(
+      !(await pollExternalIntegrations({ adapters })).reports.some(
+        (report) => report.root === added,
+      ),
+    )
+    await manageExternalIntegration({ action: 'authorize', adapter, root: added })
+    assert.equal((await scan(added)).state, 'enabled')
+    await manageExternalIntegration({ action: 'revoke', adapter, root: added })
+    renameSync(group, group + '-moved')
+    const { root: replacement } = makeWorkspace({
+      name: 'trusted-policy/replacement',
+      git: true,
+    })
+    assert.equal((await scan(replacement)).state, 'unauthorized-workspace')
+  } finally {
+    rmSync(registeredFile, { force: true })
+    await select('individual')
+  }
+})
+
 test('native sessions follow verified feature worktrees and missing sources retain their covered messages', async () => {
   const fixture = await createTempRepository({ approved: false })
   try {
@@ -657,7 +901,13 @@ test('native sessions follow verified feature worktrees and missing sources reta
       adapter: codexAdapter,
       name: 'feature-worktree',
     })
-    await authorize({ adapter, root: linked, owner: root })
+    await authorize({ adapter, root })
+    await manageExternalIntegration({
+      action: 'policy',
+      adapter,
+      scope: 'individual',
+      inheritWorktrees: true,
+    })
     const path = join(base, '0', 'rollout-feature.jsonl')
     writeLines({
       path,
@@ -688,6 +938,50 @@ test('native sessions follow verified feature worktrees and missing sources reta
     })
     assert.equal(context.completeness.sourceStatus, 'missing')
     assert.equal(context.messages.length, 2)
+    const codexHome = join(base, 'provider-home')
+    const livePath = join(codexHome, 'sessions', '2026', 'rollout-feature-live.jsonl')
+    writeLines({
+      path: livePath,
+      ...codexRows({ id: 'feature-live', root: linked, client: 'cli' }),
+    })
+    await run(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        'src/cli/ac.ts',
+        'activity',
+        'external',
+        'install',
+        'codex',
+        '--confirm-hooks',
+      ],
+      { env: { ...process.env, CODEX_HOME: codexHome } },
+    )
+    const { command } = JSON.parse(readFileSync(join(codexHome, 'hooks.json'), 'utf8'))
+      .hooks.Stop[0].hooks[0]
+    const diagnostics = execFileSync('/bin/sh', ['-c', `{\n${command}\n} 2>&1`], {
+      input: JSON.stringify({
+        hook_event_name: 'Stop',
+        session_id: 'feature-live',
+        cwd: linked,
+        transcript_path: livePath,
+      }),
+      encoding: 'utf8',
+    })
+    assert.equal(diagnostics, '')
+    assert.ok(
+      listActivityEvents({ project, featureId: fixture.featureId }).events.some(
+        (event) => event.nativeSessionId === 'feature-live' && event.origin === 'live',
+      ),
+    )
+    await manageExternalIntegration({ adapter, action: 'revoke', root: linked })
+    const revoked = await readExternalSettings()
+    assert.equal(
+      (await collectExternalActivity({ adapter, ...revoked, cwd: linked })).state,
+      'unauthorized-workspace',
+    )
+    await manageExternalIntegration({ action: 'policy', adapter, scope: 'individual' })
   } finally {
     await fixture.cleanup()
   }
@@ -756,6 +1050,19 @@ test('closed-app CLI capture preserves user hooks, stages failures, replays idem
     transcript_path: live,
     hook_event_name: 'Stop',
   })
+  const artifact = join(state, 'external-hook', 'external-hook.mjs')
+  renameSync(artifact, artifact + '.moved')
+  const stale = await cli([...external, 'status', 'codex'])
+  assert.equal(stale.data.integration.hook.stale, true)
+  assert.equal(stale.data.integration.hook.artifactMissing, true)
+  await assert.rejects(cli([...external, 'repair', 'codex']))
+  await cli([...external, 'repair', 'codex', '--confirm-hooks'])
+  const repaired = await cli([...external, 'status', 'codex'])
+  assert.equal(repaired.data.integration.hook.stale, false)
+  assert.deepEqual(
+    JSON.parse(readFileSync(hookFile, 'utf8')).hooks.Stop[0],
+    original.hooks.Stop[0],
+  )
   const primaryUnavailable = join(directory, 'broken-primary')
   mkdirSync(primaryUnavailable)
   assert.equal(

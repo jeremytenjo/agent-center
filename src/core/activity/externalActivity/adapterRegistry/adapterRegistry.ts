@@ -14,6 +14,14 @@ export function createExternalAdapterRegistry(props: {
       !/^[a-z][a-z0-9-]{0,63}$/.test(adapter.id) ||
       adapters.has(adapter.id) ||
       Boolean(adapter.parse) !== Boolean(adapter.transcripts?.length) ||
+      new Set(adapter.history?.map((source) => source.id)).size !==
+        (adapter.history?.length ?? 0) ||
+      adapter.history?.some(
+        (source) =>
+          !/^[a-z][a-z0-9-]{0,63}$/.test(source.id) ||
+          !Number.isSafeInteger(source.version) ||
+          source.version < 1,
+      ) ||
       (adapter.hook && !adapter.parse) ||
       (adapter.requiresBinding && !adapter.parse)
     ) {
@@ -30,16 +38,22 @@ export const externalAdapterRegistry = createExternalAdapterRegistry({
 
 export function externalCapabilities(props: { adapter: ExternalActivityAdapter }) {
   const transcripts = props.adapter.transcripts ?? []
-  const available = Boolean(transcripts.length)
+  const available = Boolean(transcripts.length || props.adapter.history?.length)
   return {
     capabilities: {
       installationDetection: true,
       lifecycleHooks: Boolean(props.adapter.hook),
       managedHooks: Boolean(props.adapter.hook) && process.platform !== 'win32',
       liveCapture: Boolean(props.adapter.hook),
+      sourceKinds: [
+        ...new Set(
+          transcripts.map((item) => (item.compression ? 'compressed-jsonl' : 'jsonl')),
+        ),
+        ...new Set(props.adapter.history?.map((source) => source.kind)),
+      ],
       sessionDiscovery: available,
       historicalImport: available,
-      incrementalReading: transcripts.some((item) => !item.compression),
+      incrementalReading: available,
       conversationRetrieval: available,
       workspaceIdentification: available && !props.adapter.requiresBinding,
       explicitSessionBinding: Boolean(props.adapter.requiresBinding),

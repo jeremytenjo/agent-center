@@ -5,6 +5,7 @@ import {
   setNotificationsArchived,
   upsertNotifications,
 } from '../../src/core/agents/notifications/notifications'
+import { connectClaude } from '../fixtures/connectClaude/connectClaude'
 import { launchApp, type LaunchedApp } from '../fixtures/launchApp/launchApp'
 
 /**
@@ -33,10 +34,7 @@ test.describe('notifications inbox', () => {
   test.beforeAll(async () => {
     launched = (await launchApp()).launched
     // Connecting a provider is its own flow; these tests start once Claude is connected.
-    await launched.api({
-      path: '/api/agent-models/connect-claude',
-      body: { account: 'project' },
-    })
+    await connectClaude({ launched })
     await launched.window.reload()
     await expect(bell(launched.window)).toBeVisible()
   })

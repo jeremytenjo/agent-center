@@ -178,6 +178,11 @@ export type ConversationInspection = {
   activities: ReturnType<typeof providerActivityItems>['items']
 }
 
+/** After a turn, its file changes and its plan (collapsed in the UI) stay on screen. */
+const keepsAfterTurn = (activity: ProviderActivity): boolean =>
+  activity.kind === 'plan' ||
+  (activity.kind === 'activity' && activity.type === 'fileChange')
+
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
@@ -1182,17 +1187,11 @@ export function createConversationRunner(props: {
           activities: job
             ? job.busy
               ? job.activities
-              : job.activities.filter(
-                  (activity) =>
-                    activity.kind === 'activity' && activity.type === 'fileChange',
-                )
+              : job.activities.filter(keepsAfterTurn)
             : client
               ? client.busy
                 ? client.activities
-                : client.activities.filter(
-                    (activity) =>
-                      activity.kind === 'activity' && activity.type === 'fileChange',
-                  )
+                : client.activities.filter(keepsAfterTurn)
               : [],
         }).items,
       }

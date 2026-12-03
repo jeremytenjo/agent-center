@@ -1,4 +1,5 @@
 import type { AgentModelConfig } from '../../../schemas/agentModel.schema'
+import type { AgentPlanItem } from '../../../schemas/providerEvent.schema'
 
 export { isClaudeSignInFailure } from '../../../core/agents/claudeAccounts/claudeAccounts'
 
@@ -6,7 +7,7 @@ export { isClaudeSignInFailure } from '../../../core/agents/claudeAccounts/claud
  * Claude Code runs one headless process per turn, like the DeepSeek harness.
  * This adapter turns its `--output-format stream-json` lines into the per-turn
  * events the runners already handle (session, text, thinking, tool_call,
- * tool_result, final), so Claude reuses the same job lifecycle, stop handling,
+ * tool_result, plan, final), so Claude reuses the same job lifecycle, stop handling,
  * working-tree diffing, and scope checks.
  */
 export type PerTurnEvent = {
@@ -21,6 +22,7 @@ export type PerTurnEvent = {
   status?: string
   result?: string
   error?: string
+  items?: AgentPlanItem[]
 }
 
 /** Stored session ids carry the runtime so a model switch never resumes another CLI's session. */
@@ -107,13 +109,32 @@ const resultText = (content: unknown): string => {
   return ''
 }
 
+const PLAN_STATUSES: AgentPlanItem['status'][] = ['pending', 'in_progress', 'completed']
+
+/** Claude's `TodoWrite` input is the agent's checklist; anything malformed is dropped. */
+const todoPlanItems = (input: unknown): AgentPlanItem[] | null => {
+  const todos = (input as { todos?: unknown } | null)?.todos
+  if (!Array.isArray(todos)) return null
+  return todos.flatMap((todo) => {
+    const status = PLAN_STATUSES.find((value) => value === todo?.status)
+    const text = typeof todo?.content === 'string' ? todo.content.trim() : ''
+    if (!status || !text) return []
+    const activeText =
+      typeof todo.activeForm === 'string' && todo.activeForm.trim()
+        ? todo.activeForm.trim()
+        : undefined
+    return [{ text, status, ...(activeText ? { activeText } : {}) }]
+  })
+}
+
 /**
  * Translate one stream-json line. `text` accumulates the assistant's visible
  * reply across messages so progress shows the latest output.
  */
 export function translateClaudeLine(props: {
   line: Record<string, any>
-  state: { text: string }
+  /** `planCallIds` keeps `TodoWrite` results out of the tool activity list. */
+  state: { text: string; planCallIds?: Set<string> }
 }): PerTurnEvent[] {
   const line = props.line
   const events: PerTurnEvent[] = []
@@ -127,11 +148,18 @@ export function translateClaudeLine(props: {
       ? line.message.content
       : []
     for (const block of blocks) {
+      const planItems =
+        block.type === 'tool_use' && block.name === 'TodoWrite'
+          ? todoPlanItems(block.input)
+          : null
       if (block.type === 'text' && block.text?.trim()) {
         props.state.text = block.text
         events.push({ type: 'text', text: block.text })
       } else if (block.type === 'thinking' && block.thinking?.trim()) {
         events.push({ type: 'thinking', text: block.thinking })
+      } else if (block.id && planItems) {
+        ;(props.state.planCallIds ??= new Set()).add(block.id)
+        events.push({ type: 'plan', items: planItems })
       } else if (block.type === 'tool_use' && block.id) {
         events.push({
           type: 'tool_call',
@@ -149,6 +177,7 @@ export function translateClaudeLine(props: {
       : []
     for (const block of blocks) {
       if (block.type !== 'tool_result' || !block.tool_use_id) continue
+      if (props.state.planCallIds?.has(block.tool_use_id)) continue
       const text = resultText(block.content)
       events.push({
         type: 'tool_result',

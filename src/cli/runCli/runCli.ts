@@ -115,11 +115,13 @@ Development activity:
   ac activity context <conversation-id> --root <checkout> [--feature <feature-id>] [--json]
   ac activity delete-context <conversation-id> --root <checkout> [--feature <feature-id>] --confirm-human
   ac activity external list | detect | poll | command [--json]
-  ac activity external schedule <install|remove|status> [--confirm-schedule]
+  ac activity external schedule <install|repair|remove|status> [--confirm-schedule]
   ac activity external <status|enable|disable> <integration> [--json]
+  ac activity external policy <integration> <individual|registered|trusted>
+    [--directory <absolute-directory>] [--inherit-worktrees]
   ac activity external <authorize|revoke> <integration> --root <checkout>
     [--owner <linked-checkout>] [--feature <feature-id>]
-  ac activity external <install|remove> <integration> --confirm-hooks
+  ac activity external <install|repair|remove> <integration> --confirm-hooks
   ac activity external <import|reconcile> <integration> --root <checkout>
     [--since <ISO date>] [--until <ISO date>] [--transcript <native-path>] [--json]
   ac activity external bind <integration> <native-session> --root <checkout>

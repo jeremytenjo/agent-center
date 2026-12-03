@@ -9,6 +9,7 @@ const BOOLEAN_FLAGS = new Set([
   'version',
   'confirm-human',
   'confirm-hooks',
+  'inherit-worktrees',
   'confirm-schedule',
   'skip-rubrics',
   'force',

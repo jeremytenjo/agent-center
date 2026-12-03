@@ -19,6 +19,7 @@ import { SourceControlPanel } from '../SourceControl/SourceControlPanel'
 import type { ComposerCommand } from '../ComposerInput/ComposerInput'
 import {
   ConversationThread,
+  agentPlanFromItems,
   groupConversationItems,
 } from '../ConversationThread/ConversationThread'
 import { AgentComposer, type ComposerQueuedMessage } from '../AgentComposer/AgentComposer'
@@ -207,6 +208,10 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
         attachments: (message.attachments ?? []).map((file) => file.name),
       })),
   })
+  const plan = useMemo(
+    () => agentPlanFromItems({ items: inspection.data?.activities ?? [] }).plan,
+    [inspection.data?.activities],
+  )
   const groups = useMemo(
     () =>
       groupConversationItems([
@@ -736,6 +741,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
           startedAt: workingSince ?? pendingSince,
           progress,
         }}
+        plan={plan}
         question={inspection.data?.question ?? null}
         approval={
           inspection.data?.approval

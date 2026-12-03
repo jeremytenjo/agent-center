@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net'
 
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
+import { connectClaude } from '../fixtures/connectClaude/connectClaude'
 import { launchApp, type LaunchedApp } from '../fixtures/launchApp/launchApp'
 
 const signInError = /Claude is not signed in for this project/
@@ -86,10 +87,7 @@ test.describe('an agent response in the conversation rail', () => {
         env: { FAKE_CLAUDE_AUTH_SCRIPT: 'in,fail' },
       })
     ).launched
-    await launched.api({
-      path: '/api/agent-models/connect-claude',
-      body: { account: 'project' },
-    })
+    await connectClaude({ launched })
     await launched.window.reload()
   })
 

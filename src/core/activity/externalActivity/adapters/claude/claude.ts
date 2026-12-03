@@ -58,7 +58,7 @@ export const claudeAdapter: ExternalActivityAdapter = {
       startedAt: at,
       client: /vscode|claude-vscode/.test(entrypoint)
         ? 'vscode'
-        : entrypoint === 'cli'
+        : ['cli', 'sdk-cli'].includes(entrypoint)
           ? 'cli'
           : undefined,
       model: field({ value: message.model ?? row.requestedModel }).value,

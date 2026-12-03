@@ -1,5 +1,5 @@
 import { realpath, stat } from 'node:fs/promises'
-import { isAbsolute, join } from 'node:path'
+import { dirname, isAbsolute, join } from 'node:path'
 import {
   drainActivitySpool,
   readActivityIntakeDiagnostics,
@@ -20,6 +20,7 @@ import {
 } from '../../../database/resolveDatabasePath/resolveDatabasePath'
 import { resolveUserDataDirectory } from '../../../storage/resolveUserDataDirectory/resolveUserDataDirectory'
 import type { ExternalActivityAdapter, HookDelivery } from '../adapterContract'
+import { collectNativeHistory } from '../collectNativeHistory/collectNativeHistory'
 import { collectExternalTranscript } from '../collectExternalTranscript/collectExternalTranscript'
 import type {
   ExternalPermission,
@@ -29,11 +30,16 @@ import {
   findExternalCheckout,
   withinDirectory,
 } from '../externalProjects/externalProjects'
+import {
+  externalProjectExcluded,
+  resolveExternalPermission,
+} from '../externalAuthorization/externalAuthorization'
 import { listTranscriptPaths, transcriptCursorSchema } from '../utils/readTranscript'
 
 async function authorizedDestination(props: {
   checkout: ProjectLocation
   permission: ExternalPermission
+  preferences: ExternalSettings['integrations'][string]
   common?: string
 }) {
   if (!props.permission.owner) return { destination: props.checkout }
@@ -44,6 +50,10 @@ async function authorizedDestination(props: {
   return {
     destination:
       owner.location &&
+      !externalProjectExcluded({
+        preferences: props.preferences,
+        location: owner.location,
+      }).excluded &&
       owner.location.checkoutWitness === props.permission.ownerWitness &&
       props.common &&
       props.common === owner.common
@@ -60,6 +70,11 @@ export async function collectExternalActivity(props: {
   transcript?: string
   range?: { since?: string; until?: string }
   deadline?: number
+  includeDiagnostics?: boolean
+  discovery?: Map<
+    NonNullable<ExternalActivityAdapter['transcripts']>[number],
+    ReturnType<typeof listTranscriptPaths>
+  >
 }) {
   const totals = {
     processed: 0,
@@ -76,13 +91,16 @@ export async function collectExternalActivity(props: {
     issues: {} as Record<string, number>,
   }
   const preferences = props.settings.integrations[props.adapter.id]
-  if (!preferences?.enabled || !props.adapter.transcripts?.length)
+  if (
+    !preferences?.enabled ||
+    !(props.adapter.transcripts?.length || props.adapter.history?.length)
+  )
     return { ...totals, state: 'disabled-or-unsupported' }
-  let { location, common } = await findExternalCheckout({
+  let { location, common, notRepository } = await findExternalCheckout({
     cwd: props.cwd,
     explicit: !props.delivery,
   })
-  if (!location && props.delivery) {
+  if (!location && notRepository && props.delivery) {
     const canonical = isAbsolute(props.cwd)
       ? await realpath(props.cwd).catch(() => undefined)
       : undefined
@@ -99,12 +117,14 @@ export async function collectExternalActivity(props: {
         explicit: true,
       }))
   }
-  const permission =
-    location?.checkoutWitness && preferences.projects[location.checkoutWitness]
+  const { permission } = location
+    ? await resolveExternalPermission({ preferences, location, common })
+    : {}
   if (!location || !permission) return { ...totals, state: 'unauthorized-workspace' }
   const { destination } = await authorizedDestination({
     checkout: location,
     permission,
+    preferences,
     common,
   })
   if (!destination) return { ...totals, state: 'unresolved-owner' }
@@ -119,7 +139,12 @@ export async function collectExternalActivity(props: {
     join(userDataDirectory, 'activity-ingestion.sqlite')
   const storagePaths = [databasePath, spoolPath]
   storagePaths.forEach((target) => {
-    if (target) assertOutsideRepository({ target, repositoryRoot: location.root })
+    if (!target) return
+    assertOutsideRepository({ target, repositoryRoot: location.root })
+    props.adapter.history?.forEach((source) => {
+      if (source.kind === 'sqlite' && source.path)
+        assertOutsideRepository({ target, repositoryRoot: dirname(source.path) })
+    })
   })
   if (props.delivery?.workspaces) {
     for (const cwd of props.delivery.workspaces) {
@@ -159,11 +184,20 @@ export async function collectExternalActivity(props: {
       : undefined
   const selectedTranscript = props.delivery?.path ?? props.transcript
   const visitedPaths = new Set<string>()
-  const checkoutCache = new Map([[props.cwd, Promise.resolve({ location, common })]])
-  for (const source of props.adapter.transcripts) {
+  const checkoutLookup = Promise.resolve({ location, common })
+  const checkoutCache = new Map([
+    [props.cwd, checkoutLookup],
+    [location.root, checkoutLookup],
+  ])
+  for (const source of props.adapter.transcripts ?? []) {
     const { paths, capped } = selectedTranscript
       ? { paths: [selectedTranscript], capped: false }
-      : await listTranscriptPaths({ source })
+      : await (props.discovery?.get(source) ??
+          (() => {
+            const discovered = listTranscriptPaths({ source })
+            props.discovery?.set(source, discovered)
+            return discovered
+          })())
     totals.capped ||= capped
     for (const path of paths) {
       if (props.deadline && Date.now() > props.deadline) {
@@ -230,10 +264,51 @@ export async function collectExternalActivity(props: {
         totals.missing += 1
     }
   }
+  if (project && !props.delivery) {
+    for (const source of props.adapter.history ?? []) {
+      if (selectedTranscript && selectedTranscript !== source.path) continue
+      if (source.path && selectedTranscript) visitedPaths.add(source.path)
+      try {
+        const { report, failed } = await collectNativeHistory({
+          source,
+          adapter: props.adapter,
+          checkout: location,
+          gitCheckout: Boolean(common),
+          checkoutCache,
+          destination,
+          project,
+          permission,
+          range: props.range,
+          internalSessionIds,
+        })
+        totals.failed += failed
+        totals.pending ||= report.pending
+        totals.capped ||= report.capped
+        for (const field of [
+          'processed',
+          'unchanged',
+          'unresolved',
+          'incomplete',
+          'malformed',
+          'records',
+          'messages',
+        ] as const)
+          totals[field] += report[field]
+        Object.entries(report.issues).forEach(([issue, count]) => {
+          totals.issues[issue] = (totals.issues[issue] ?? 0) + count
+        })
+      } catch {
+        totals.failed += 1
+        const issue = 'check-native-history-storage-and-retry'
+        totals.issues[issue] = (totals.issues[issue] ?? 0) + 1
+      }
+    }
+  }
   if (selectedTranscript && !visitedPaths.size) {
     totals.unresolved += 1
     totals.issues['use-a-recognized-native-transcript-path'] = 1
   }
+  if (props.includeDiagnostics === false) return { ...totals, state: 'enabled' }
   let diagnostics
   try {
     diagnostics = readActivityIntakeDiagnostics({ root: destination.root })

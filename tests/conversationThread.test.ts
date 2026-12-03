@@ -5,6 +5,7 @@ import test from 'node:test'
 
 import {
   ConversationThread,
+  agentPlanFromItems,
   groupConversationItems,
 } from '../src/components/ConversationThread/ConversationThread'
 import { AgentQuestionCard } from '../src/components/AgentInteractionCards/AgentInteractionCards'
@@ -351,4 +352,40 @@ test('agent messages render persisted CTA actions', () => {
     }),
   )
   assert.match(withoutHandler, /disabled=""/)
+})
+
+test('the agent plan is pinned once at the end, with its active step in the working line', () => {
+  const items: ConversationItem[] = [
+    { id: 'u1', type: 'userMessage', text: 'Remove 3D previews' },
+    { id: 'a1', type: 'commandExecution', command: 'rg three' },
+    {
+      id: 'plan',
+      type: 'agentPlan',
+      plan: [
+        { text: 'Remove packages', status: 'completed' },
+        { text: 'Clean up editor', status: 'in_progress', activeText: 'Cleaning up editor' },
+        { text: 'Run tests', status: 'pending' },
+      ],
+    },
+    { id: 'a2', type: 'commandExecution', command: 'rm -r three' },
+  ]
+  const groups = groupConversationItems(items)
+  assert.equal(groups.length, 2)
+  assert.equal('activity' in groups[1] && groups[1].activity.length, 2)
+  const { plan } = agentPlanFromItems({ items })
+  assert.equal(plan?.activeText, 'Cleaning up editor')
+  const html = renderToStaticMarkup(
+    createElement(ConversationThread, {
+      compact: true,
+      groups,
+      actions,
+      plan,
+      working: { active: true, progress: 'narration' },
+    }),
+  )
+  assert.match(html, /1\/3 done/)
+  assert.match(html, /Clean up editor/)
+  assert.match(html, /Cleaning up editor/)
+  assert.doesNotMatch(html, /narration/)
+  assert.ok(html.indexOf('1/3 done') < html.indexOf('role="status"'))
 })

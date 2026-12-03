@@ -6,16 +6,10 @@ import {
   readProjectConfig,
   updateProjectConfig,
 } from '../../src/core/repositories/projectConfig/projectConfig'
-type Project = {
-  name: string
-  path: string
-  /** Legacy: logos now live only in agent-center.config.ts; ignored on read. */
-  logoPattern?: string
-  /** Legacy: logos now live only in agent-center.config.ts; ignored on read. */
-  logoPath?: string
-  pinned?: boolean
-}
-type Files = { file: string; legacyFile: string }
+import {
+  readProjects,
+  type Files,
+} from '../../src/core/repositories/readProjects/readProjects'
 type ProjectInput = Files & { directory: string }
 
 const defaultLogoPattern = '**/**/favicon.*'
@@ -106,7 +100,8 @@ function findLogoCandidates(props: { directory: string; pattern: string }): {
 function readFavicon(props: { directory: string; logoPath?: string }) {
   const candidates = props.logoPath
     ? [props.logoPath]
-    : findLogoCandidates({ directory: props.directory, pattern: defaultLogoPattern }).paths
+    : findLogoCandidates({ directory: props.directory, pattern: defaultLogoPattern })
+        .paths
   const types: Record<string, string> = {
     '.png': 'image/png',
     '.ico': 'image/x-icon',
@@ -140,43 +135,15 @@ function readFavicon(props: { directory: string; logoPath?: string }) {
   return favicon ? { favicon } : {}
 }
 
-function readProjects(props: Files) {
-  let projects: Project[] = []
-  let saved = false
-  try {
-    const value = JSON.parse(fs.readFileSync(props.file, 'utf8'))
-    if (Array.isArray(value.projects)) {
-      saved = true
-      projects = value.projects.filter(
-        (item: Project) => typeof item.path === 'string' && typeof item.name === 'string',
-      )
-    }
-  } catch {}
-  // The legacy single-project file only seeds a missing list, so removing the last project sticks.
-  if (!saved && props.legacyFile) {
-    try {
-      const legacy = JSON.parse(fs.readFileSync(props.legacyFile, 'utf8'))
-      if (typeof legacy.directory === 'string')
-        projects = [{ path: legacy.directory, name: path.basename(legacy.directory) }]
-    } catch {}
-  }
-  return {
-    projects: projects
-      .map(({ logoPath: _legacyLogoPath, logoPattern: _legacyLogoPattern, ...item }) => ({
-        ...item,
-        available: fs.existsSync(path.join(item.path, '.git')),
-      }))
-      .sort((a, b) => Number(b.pinned === true) - Number(a.pinned === true)),
-  }
-}
-
 /** The project list with each project's logo, read from its config file. */
 async function listProjects(props: Files) {
   const { projects } = readProjects(props)
   return {
     projects: await Promise.all(
       projects.map(async (item) => {
-        const logoPath = item.available ? await readConfiguredLogoPath(item.path) : undefined
+        const logoPath = item.available
+          ? await readConfiguredLogoPath(item.path)
+          : undefined
         return {
           ...item,
           ...(logoPath ? { logoPath } : {}),

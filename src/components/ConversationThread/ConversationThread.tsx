@@ -10,6 +10,10 @@ import {
 } from 'lucide-react'
 
 import {
+  AgentPlanCard,
+  type AgentPlanCardItem,
+} from '../AgentPlanCard/AgentPlanCard'
+import {
   AgentApprovalCard,
   AnsweredQuestionLines,
   AskedQuestionLines,
@@ -42,6 +46,33 @@ export const activityItemTypes = [
   'reasoning',
 ]
 
+/** The checklist pinned to the end of a thread, with the step the working line names. */
+export type ConversationPlan = {
+  title: string
+  items: AgentPlanCardItem[]
+  activeText?: string
+}
+
+/** The agent's latest `agentPlan` item, shaped for the pinned checklist. */
+export const agentPlanFromItems = (props: {
+  items: ConversationItem[]
+}): { plan: ConversationPlan | null } => {
+  const latest = [...props.items].reverse().find((item) => item.type === 'agentPlan')
+  if (!latest?.plan?.length) return { plan: null }
+  const active = latest.plan.find((item) => item.status === 'in_progress')
+  return {
+    plan: {
+      title: 'Plan',
+      items: latest.plan.map((item, index) => ({
+        id: `${index}`,
+        text: item.text,
+        status: item.status,
+      })),
+      activeText: active ? (active.activeText ?? active.text) : undefined,
+    },
+  }
+}
+
 /**
  * Group tool activity between assistant messages into one collapsible block.
  * File changes get their own group so a turn's edits read as one summary card.
@@ -52,6 +83,8 @@ export const groupConversationItems = (
   const groups: ConversationGroup[] = []
   let activity: ConversationItem[] = []
   for (const item of items) {
+    // The plan is pinned to the end of the thread, not placed in the flow.
+    if (item.type === 'agentPlan') continue
     if (item.type === 'fileChange') {
       if (activity.length > 0) {
         groups.push({ activity })
@@ -344,6 +377,8 @@ export function ConversationThread(props: {
   }
   activityWorking?: { active: boolean; startedAt?: string | null }
   working?: { active: boolean; startedAt?: string | null; progress?: string }
+  /** A checklist pinned above the working line: the agent's plan, or a feature's tasks. */
+  plan?: ConversationPlan | null
   /** A pending question: the thread shows one line per question; its card sits above the composer. */
   question?: ConversationQuestion | null
   approval?: {
@@ -369,10 +404,14 @@ export function ConversationThread(props: {
   const showsUpdates = props.groups.some(
     (entry) => 'item' in entry && entry.item.type === 'agentUpdate',
   )
-  const workingProgress = showsUpdates ? undefined : props.working?.progress
-  // A live working row sits above the trailing activity group, not below it.
+  // The plan's active step is the clearest progress label when there is one.
+  const workingProgress =
+    props.plan?.activeText ?? (showsUpdates ? undefined : props.working?.progress)
+  // A live working row sits above the trailing activity group, not below it,
+  // unless a plan is pinned there: then the row stays below the plan.
   const workingAboveActivity =
     Boolean(props.working?.active) &&
+    !props.plan &&
     !props.question &&
     !props.approval &&
     optimistic.length === 0 &&
@@ -446,6 +485,13 @@ export function ConversationThread(props: {
           />
         ) : null,
       )}
+      {props.plan ? (
+        <AgentPlanCard
+          title={props.plan.title}
+          items={props.plan.items}
+          working={Boolean(props.working?.active || props.activityWorking?.active)}
+        />
+      ) : null}
       {props.question ? (
         <AskedQuestionLines question={props.question} />
       ) : props.approval ? (

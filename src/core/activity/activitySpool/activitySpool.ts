@@ -518,7 +518,7 @@ export function drainActivitySpool(props: {
   pending: boolean
   reason?: string
 } {
-  return drainLocation({ location: props.location })
+  return drainLocation({ location: props.location, limit: props.limit })
 }
 
 // An explicit reassociation can recover intake from a disappeared checkout

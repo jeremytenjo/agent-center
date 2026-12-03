@@ -33,14 +33,15 @@ const MERGE_MS = 250
  * event stream is down, or when no event type concerns the resource.
  */
 export function useApiResource<T>(props: {
-  path: string
+  /** `null` fetches nothing, for a resource that depends on a selection. */
+  path: string | null
   refreshKey?: number
   events?: ApiEventFilter
   pollMs?: number
 }): ApiResourceState<T> {
   const { data, error, isLoading, mutate } = useSWR<T>(
-    [props.path, props.refreshKey],
-    ([path]) => apiGet<T>({ path }),
+    props.path === null ? null : [props.path, props.refreshKey],
+    ([path]: [string, number | undefined]) => apiGet<T>({ path }),
     { revalidateOnFocus: false, keepPreviousData: true },
   )
   const refresh = useCallback(() => {

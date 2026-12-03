@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net'
 
 import { expect, test } from '@playwright/test'
 
+import { connectClaude, E2E_AGENT_MODEL } from '../fixtures/connectClaude/connectClaude'
 import { launchApp, type LaunchedApp } from '../fixtures/launchApp/launchApp'
 
 type ToolResult = { tool: string; isError: boolean; text: string }
@@ -75,13 +76,10 @@ test.describe('an agent conversation driving the Browser panel', () => {
   })
 
   test('opens its own tab, acts by snapshot ref, and keeps one Claude process', async () => {
-    await launched.api({
-      path: '/api/agent-models/connect-claude',
-      body: { account: 'project' },
-    })
+    await connectClaude({ launched })
     const { conversation } = await launched.api<{ conversation: { id: string } }>({
       path: '/api/agent-conversations',
-      body: { typeId: 'task', modelId: 'claude-sonnet-5-5', effort: 'low' },
+      body: { typeId: 'task', ...E2E_AGENT_MODEL },
     })
 
     // Turn 1: open a tab of the agent's own and read the page.
