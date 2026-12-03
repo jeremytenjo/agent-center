@@ -89,3 +89,41 @@ export type ActivityEvent = ActivityEventInput & {
   projectId: string
   origin: 'live' | 'historical'
 }
+
+export const preservedActivityMessageSchema = z
+  .object({
+    featureId: id.optional(),
+    conversationId: id,
+    source: id,
+    sourceId: id,
+    messageId: id,
+    occurredAt: timestamp,
+    // Position inside a same-timestamp source batch, when the source provides ordering.
+    ordinal: z.number().int().nonnegative().optional(),
+    role: z.enum(['user', 'agent']),
+    text: z.string().min(1).max(40_000),
+    sessionId: id.optional(),
+  })
+  .strict()
+
+export const activityCoverageSchema = z
+  .object({
+    featureId: id.optional(),
+    conversationId: id,
+    sourceKey: z.string().min(1).max(4096).optional(),
+    sourceStatus: z.enum(['unknown', 'available', 'truncated', 'missing']),
+    reason: z
+      .enum([
+        'source-limit',
+        'source-missing',
+        'source-unreadable',
+        'legacy-window',
+        'runtime-only',
+      ])
+      .optional(),
+    observedStart: z.boolean().optional(),
+  })
+  .strict()
+
+export type PreservedActivityMessage = z.infer<typeof preservedActivityMessageSchema>
+export type ActivityCoverage = z.infer<typeof activityCoverageSchema>

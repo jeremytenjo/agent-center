@@ -61,7 +61,7 @@ test('the default registry applies the development activity migration', () => {
       database,
       sql: "SELECT count(*) AS n FROM sqlite_schema WHERE type = 'table' AND name GLOB 'activity_*'",
     }),
-    4,
+    10,
   )
   closeDatabase({ databasePath })
 })

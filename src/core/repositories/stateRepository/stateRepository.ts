@@ -7,12 +7,13 @@ import {
 } from '../../activity/activityProjection/activityProjection'
 import { randomUUID } from 'node:crypto'
 import { mkdir, open, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { dirname, relative, sep } from 'node:path'
 
 import {
   featureStateSchema,
   type FeatureState,
   type FeatureStateInput,
+  type FeatureAgentMessage,
 } from '../../../schemas/state.schema'
 import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 
@@ -136,6 +137,7 @@ async function acquireLock(props: { lockFile: string }): Promise<() => Promise<v
 export async function mutateFeatureState<TResult>(props: {
   activityRoot?: string
   activitySession?: DevelopmentSession
+  activityMessages?: { agentId: string; messages: FeatureAgentMessage[] }
   featureId: string
   stateFile: string
   expectedRevision?: number
@@ -172,20 +174,54 @@ export async function mutateFeatureState<TResult>(props: {
       revision: current.state.revision + 1,
       updatedAt: nowIso(),
     })
+    const sourceKey = props.activityRoot
+      ? relative(props.activityRoot, props.stateFile).split(sep).join('/')
+      : undefined
+    if (props.activityRoot && sourceKey) {
+      const before = projectFeatureActivity({
+        state: current.state,
+        previous: next,
+        sourceKey,
+      })
+      const remaining = new Set(
+        next.featureAgents?.map((agent) => agent.id) ?? ['agent-1'],
+      )
+      const messages = before.messages?.filter((message) =>
+        remaining.has(message.conversationId),
+      )
+      if (messages?.length)
+        await queueActivity({
+          root: props.activityRoot,
+          projectBatch: () => ({
+            origin: 'historical',
+            messages,
+            events: before.events.filter(
+              (event) =>
+                (event.type === 'agent_response' || event.type === 'user_message') &&
+                Boolean(event.conversationId && remaining.has(event.conversationId)),
+            ),
+          }),
+        }).captured
+    }
     await writeStateFile({ stateFile: props.stateFile, state: next })
     if (props.activityRoot)
-      queueActivity({
+      await queueActivity({
         root: props.activityRoot,
         projectBatch: () => {
           const projection = validateProjectedActivity(
-            projectFeatureActivity({ state: next, previous: current.state }),
+            projectFeatureActivity({
+              state: next,
+              previous: current.state,
+              extraMessages: props.activityMessages,
+              sourceKey,
+            }),
           )
           return associateActivitySession({
             ...projection,
             session: props.activitySession,
           })
         },
-      })
+      }).captured
     return { state: next, result: mutated.result }
   } finally {
     await release()

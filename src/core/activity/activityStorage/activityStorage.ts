@@ -3,6 +3,10 @@ import type { SQLInputValue } from 'node:sqlite'
 import {
   activityEventSchema,
   developmentSessionSchema,
+  activityCoverageSchema,
+  preservedActivityMessageSchema,
+  type PreservedActivityMessage,
+  type ActivityCoverage,
   type ActivityEvent,
   type ActivityEventInput,
   type ActivityEventType,
@@ -10,6 +14,11 @@ import {
 } from '../../../schemas/activity.schema'
 import { getDatabase } from '../../database/databaseConnection/databaseConnection'
 import { runTransaction } from '../../database/runTransaction/runTransaction'
+import {
+  activityScopeKey,
+  readConversationCompleteness,
+  writeActivityContext,
+} from '../conversationContext/conversationContext'
 import { activityKey, type ActivityProject } from '../projectActivity/projectActivity'
 
 export type ActivityCheckpoint = { processor: string; sourceKey: string; cursor: string }
@@ -20,14 +29,26 @@ export function ingestActivity(props: {
   events: readonly ActivityEventInput[]
   sessions?: readonly DevelopmentSession[]
   checkpoint?: ActivityCheckpoint
+  messages?: readonly PreservedActivityMessage[]
+  coverage?: readonly ActivityCoverage[]
 }): { inserted: number } {
-  if (!props.events.length && !props.sessions?.length && !props.checkpoint)
+  if (
+    !props.events.length &&
+    !props.sessions?.length &&
+    !props.checkpoint &&
+    !props.messages?.length &&
+    !props.coverage?.length
+  )
     return { inserted: 0 }
   const events = props.events.map((event) => activityEventSchema.parse(event))
   const sessions = props.sessions?.map((session) =>
     developmentSessionSchema.parse(session),
   )
   const { database } = getDatabase({ repositoryRoot: props.project.repositoryRoot })
+  const messages = props.messages?.map((message) =>
+    preservedActivityMessageSchema.parse(message),
+  )
+  const coverage = props.coverage?.map((item) => activityCoverageSchema.parse(item))
   return runTransaction({
     database,
     run: () => {
@@ -36,6 +57,27 @@ export function ingestActivity(props: {
       INSERT INTO activity_projects (id, repository_root) VALUES (?, ?) ON CONFLICT(id) DO NOTHING
     `)
         .run(props.project.projectId, props.project.repositoryRoot)
+      const deleted = new Set(
+        database
+          .prepare(
+            'SELECT feature_scope, conversation_id FROM activity_conversation_deletions WHERE project_id = ?',
+          )
+          .all(props.project.projectId)
+          .map((row) =>
+            activityScopeKey({
+              featureId: String(row.feature_scope),
+              conversationId: String(row.conversation_id),
+            }),
+          ),
+      )
+      const exists = (item: { featureId?: string; conversationId?: string }) =>
+        !item.conversationId ||
+        !deleted.has(
+          activityScopeKey({
+            featureId: item.featureId,
+            conversationId: item.conversationId,
+          }),
+        )
       if (sessions?.length) {
         const insert = database.prepare(`
         INSERT INTO activity_sessions (project_id, id, started_at, identity_json)
@@ -63,26 +105,40 @@ export function ingestActivity(props: {
       WHERE activity_events.origin = 'historical' AND excluded.origin = 'live'
     `)
       let inserted = 0
-      events.forEach((event) => {
-        const occurredAt = new Date(event.occurredAt).toISOString()
-        const id = activityKey({
-          parts: [props.project.projectId, event.source, event.sourceId],
-        })
-        inserted += Number(
-          insert.run(
-            props.project.projectId,
-            id,
-            event.sessionId ?? null,
-            event.featureId ?? null,
-            event.agentId ?? null,
-            event.type,
-            occurredAt,
-            event.source,
-            event.sourceId,
-            props.origin,
-            JSON.stringify(event),
-          ).changes,
+      events
+        .filter(
+          (event) =>
+            exists(event) ||
+            event.type === 'approval_requested' ||
+            event.type === 'approval_resolved',
         )
+        .forEach((event) => {
+          const occurredAt = new Date(event.occurredAt).toISOString()
+          const id = activityKey({
+            parts: [props.project.projectId, event.source, event.sourceId],
+          })
+          inserted += Number(
+            insert.run(
+              props.project.projectId,
+              id,
+              event.sessionId ?? null,
+              event.featureId ?? null,
+              event.agentId ?? null,
+              event.type,
+              occurredAt,
+              event.source,
+              event.sourceId,
+              props.origin,
+              JSON.stringify(event),
+            ).changes,
+          )
+        })
+      writeActivityContext({
+        database,
+        projectId: props.project.projectId,
+        origin: props.origin,
+        messages: messages?.filter(exists),
+        coverage: coverage?.filter(exists),
       })
       if (props.checkpoint) {
         database
@@ -119,6 +175,7 @@ export function readActivityCheckpoint(props: {
 export function listActivityEvents(props: {
   project: ActivityProject
   featureId?: string
+  conversationId?: string
   sessionId?: string
   agentId?: string
   type?: ActivityEventType
@@ -126,11 +183,18 @@ export function listActivityEvents(props: {
   until?: string
   after?: { occurredAt: string; id: string }
   limit?: number
-}): { events: ActivityEvent[] } {
+}): {
+  events: ActivityEvent[]
+  completeness?: ReturnType<typeof readConversationCompleteness>['completeness']
+} {
   const values: SQLInputValue[] = [props.project.projectId]
   const terms = ['project_id = ?']
   const filters: [string, string | undefined][] = [
-    ['feature_id = ?', props.featureId],
+    [
+      props.conversationId ? "COALESCE(feature_id, '') = ?" : 'feature_id = ?',
+      props.conversationId ? (props.featureId ?? '') : props.featureId,
+    ],
+    ["json_extract(event_json, '$.conversationId') = ?", props.conversationId],
     ['session_id = ?', props.sessionId],
     ['agent_id = ?', props.agentId],
     ['event_type = ?', props.type],
@@ -157,6 +221,13 @@ export function listActivityEvents(props: {
   `)
     .all(...values, limit)
   return {
+    ...(props.conversationId
+      ? readConversationCompleteness({
+          project: props.project,
+          featureId: props.featureId,
+          conversationId: props.conversationId,
+        })
+      : {}),
     events: rows.map((row) => ({
       ...(JSON.parse(String(row.event_json)) as ActivityEventInput),
       id: String(row.id),
@@ -169,18 +240,29 @@ export function listActivityEvents(props: {
 export function readDevelopmentSession(props: {
   project: ActivityProject
   sessionId: string
-}): { session: DevelopmentSession | undefined } {
+}): {
+  session: DevelopmentSession | undefined
+  completeness?: ReturnType<typeof readConversationCompleteness>['completeness']
+} {
   const { database } = getDatabase({ repositoryRoot: props.project.repositoryRoot })
   const row = database
     .prepare(`
     SELECT identity_json, started_at FROM activity_sessions WHERE project_id = ? AND id = ?
   `)
     .get(props.project.projectId, props.sessionId)
+  const session = row && {
+    ...(JSON.parse(String(row.identity_json)) as DevelopmentSession),
+    startedAt: String(row.started_at),
+  }
   return {
-    session: row && {
-      ...JSON.parse(String(row.identity_json)),
-      startedAt: row.started_at,
-    },
+    session,
+    ...(session?.conversationId
+      ? readConversationCompleteness({
+          project: props.project,
+          conversationId: session.conversationId,
+          featureId: session.featureId,
+        })
+      : {}),
   }
 }
 
@@ -195,6 +277,10 @@ export function pruneRedundantActivity(props: {
     DELETE FROM activity_events WHERE project_id = ? AND id IN (
       SELECT id FROM activity_events WHERE project_id = ? AND source = 'agent-center-runtime'
         AND event_type IN ('tool_activity', 'file_changes') AND occurred_at < ?
+        AND (event_type = 'tool_activity' OR json_extract(event_json, '$.reference.id') IS NULL)
+        AND NOT EXISTS (SELECT 1 FROM activity_messages AS message
+          WHERE message.project_id = activity_events.project_id
+            AND message.source = activity_events.source AND message.source_id = activity_events.source_id)
         ORDER BY occurred_at, id LIMIT ?
     )
   `)

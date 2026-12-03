@@ -16,6 +16,7 @@ import {
 } from '../commands/qualityCommands'
 import { runStatusCommand } from '../commands/statusCommands'
 import { runBranchCommand } from '../commands/branchCommands'
+import { runActivityCommand } from '../commands/activityCommands'
 import { runDatabaseCommand } from '../commands/databaseCommands'
 import { runContextCommand, runTaskCommand } from '../commands/taskCommands'
 import type { CommandResult } from '../commands/types'
@@ -103,6 +104,13 @@ Database:
   ac database migrate [--json]    Apply pending migrations
   ac database backup [--output <file>] [--json]
 
+Development activity:
+  ac activity status [--json]
+  ac activity projects [--json]
+  ac activity reassociate <project-id> --root <path> [--json]
+  ac activity reconcile [--json]
+  ac activity prune [--days <days>] [--json]
+
 Global:
   --root <path>   Repository root (defaults to AC_ROOT or the nearest repository root)
   --json          Stable JSON output
@@ -129,6 +137,7 @@ function resolveCommand(props: {
   | 'architecture'
   | 'branch'
   | 'database'
+  | 'activity'
   | 'help' {
   const command = props.args.positionals[0]
   if (!command) return 'help'
@@ -145,6 +154,7 @@ function resolveCommand(props: {
     command === 'question' ||
     command === 'architecture' ||
     command === 'branch' ||
+    command === 'activity' ||
     command === 'database'
   ) {
     return command
@@ -217,6 +227,8 @@ export async function runCli(props: {
     let result: CommandResult
     if (command === 'status') {
       result = await runStatusCommand({ root: repository.root, args })
+    } else if (command === 'activity') {
+      result = await runActivityCommand({ root: repository.root, args })
     } else if (command === 'feature') {
       result = await runFeatureCommand({ root: repository.root, args })
     } else if (command === 'discovery') {

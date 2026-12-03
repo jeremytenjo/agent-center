@@ -651,6 +651,7 @@ async function runSupervisor(props: {
   const stamp = runtimeStamp(props).catch(() => '')
   const runner = createAgentRunner(props)
   const conversations = createConversationRunner(props)
+  void flushActivityQueue({ root: props.root }).flushed
   const genericActive = new Map<string, { journal: Journal; baseline: number }>()
   const active = new Map<
     string,

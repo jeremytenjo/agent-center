@@ -164,32 +164,86 @@ creates a new empty one on next use. Repository data is unaffected.
 
 ## Development activity
 
-The development activity engine uses the canonical project root as its local
-repository association. Two paths resolving to the same root share an identity.
-Separate checkouts and moved roots have distinct identities.
+### Project identity
 
-The engine stores four tables. `activity_projects` maps project IDs to repository
-roots. `activity_sessions` ties runtime attempts and feature task runs to agent,
-conversation, provider, model, harness, and client identities when observed.
-`activity_events` stores versioned events and references. `activity_checkpoints`
-records which source files a reconciliation pass has processed.
+Activity has a permanent project ID. The migration keeps every existing ID
+and adds its known checkout as a location, so event IDs, sessions, and
+checkpoints retain their original associations. New projects receive a UUID.
+A rename or same-filesystem move is recognized through local checkout evidence.
+Each independent checkout and linked worktree starts with its own identity.
+Git checkout metadata can support relocation, and the project list uses a
+hashed remote hint to identify candidates for manual review.
 
-Server-side callers use `resolveActivityProject`, `ingestActivity`,
-`listActivityEvents`, and `readDevelopmentSession` under `src/core/activity`.
-Event identity is derived from the project, source, and source record ID.
-Replay keeps the original event ID, and a live observation can enrich an event
-first seen by reconciliation. Event queries are paginated by time and ID.
+Run `npm run ac -- activity projects --root <new-path>` to find the original
+ID, then run `npm run ac -- activity reassociate <project-id> --root <new-path>`.
+Use explicit reassociation for copies across filesystems, moves made before the
+migration observes the old location, or ambiguous matches. Reassociation changes
+where future activity goes. Any previously registered destination project keeps
+its separate history.
 
-Project servers reconcile retained conversations, feature state, and feature
-definition creation dates at startup and once per minute. Each successful import
-commits its checkpoint with its events. Reconciliation can also be called
-directly through `reconcileActivity`. Removed or truncated source records and
-provider-only activity that was never written to SQLite can leave gaps. Back
-up this database to preserve runtime-only activity.
+### Conversation history and deletion
 
-The activity collector stores record IDs, lifecycle values, and counts. Message
-text, tool arguments and output, diffs, and authentication material stay in
-their original systems. The live queue logs capture failures locally and retries
-in memory.
-`pruneRedundantActivity` can remove older runtime tool and file-change detail
-in bounded batches while preserving lifecycle events and durable record references.
+SQLite stores one private, normalized record per meaningful user message or
+agent response. It keeps message and session IDs, source, timestamps, and
+source order where available. Feature state and conversation files retain their
+existing limits. The engine stages older messages before Agent Center evicts
+them and imports retained messages incrementally. Tool inputs and outputs,
+attachment files, diffs, and runtime configuration stay in their original
+systems. Capture also redacts common credential forms in message text.
+
+Permanent deletion through the existing conversation and feature-agent delete
+actions clears preserved text, removes pending copies, and records a tombstone
+to prevent stale replay. It retains session identities and explicit approvals.
+Archiving and disappearance of a source file retain preserved history.
+Successful deletion requires the primary database and intake to record the
+purge. Original provider transcripts, feature verification evidence, and
+existing backup files remain subject to their own retention policies. Local
+database backups may contain private message text.
+
+Use `listConversationContext`, scoped `listActivityEvents`, or
+`readDevelopmentSession` for completeness. Status describes the observed
+capture window, partial or historical coverage, or pending reconciliation.
+Source availability, truncation, and the observed timestamp boundaries are
+reported separately. A complete observed window describes what the collector
+observed while active. It cannot establish earlier provider history.
+
+### Intake, reconciliation, and retention
+
+The companion `activity-ingestion.sqlite` file lives in the same user profile
+by default. `AGENT_CENTER_ACTIVITY_SPOOL` can set a private absolute path
+also outside the project. The intake commits batches with SQLite FULL
+synchronization before returning a capture receipt. It retains uncommitted
+batches during primary database failures, with capacity for 8,192 batches and
+128 MiB of pending payload. It reserves extra space for deletion records.
+If staging is unavailable, capture attempts a direct durable commit to the
+primary database. Committed batches are removed, and malformed or permanently invalid records
+leave diagnostic counts and reasons. Replay preserves the original normalized
+event and message IDs.
+
+Use `npm run ac -- activity status --root <path>` to see backlog age, size,
+and rejection counts. Use `activity reconcile` to retry intake and scan
+retained sources. Reconciliation runs at startup, on targeted file changes,
+and with a five-minute fallback. A project lease prevents overlapping scans.
+Unchanged source stamps bypass parsing and historical inserts. SQLite stores
+each successful import and its checkpoint in one transaction.
+
+Capture can have gaps if the process exits before a batch reaches intake,
+both storage locations fail, the intake fills, or a source disappears before
+observation. Native streamed text becomes a preserved message when a response
+is finalized. Automatic intake replay follows the observed local checkout.
+Keep the original profile and intake file when recovering pending activity.
+
+`activity prune --days <days>` removes up to 1,000 expired transient runtime
+records per invocation. It defaults to 30 days and preserves messages,
+sessions, approvals, and file-change evidence with durable references.
+
+### Local benchmark
+
+A synthetic run on the development machine imported 40 retained conversation
+files across four projects, with 200 messages per file and 519 characters of
+text per message. The first import took 0.93 seconds. Five unchanged scans
+took 3.1 to 3.7 milliseconds each across all four projects and parsed zero
+transcript files. A targeted scan of one changed source took 1.6 milliseconds.
+Staging and committing one additional reply took 4.3 milliseconds and increased
+the preserved count to 8,001 messages. After closing both databases, the
+primary file was 24.7 MiB and the drained intake file was 56 KiB.

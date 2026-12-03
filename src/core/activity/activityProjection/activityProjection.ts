@@ -2,6 +2,8 @@ import {
   activityEventSchema,
   developmentSessionSchema,
   type ActivityEventInput,
+  type ActivityCoverage,
+  type PreservedActivityMessage,
   type ActivityIdentity,
   type DevelopmentSession,
 } from '../../../schemas/activity.schema'
@@ -10,14 +12,24 @@ import {
   type AgentConversation,
 } from '../../../schemas/agentType.schema'
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
-import type { FeatureState } from '../../../schemas/state.schema'
+import type { FeatureAgentMessage, FeatureState } from '../../../schemas/state.schema'
+import { normalizeActivityMessage } from '../conversationContext/conversationContext'
 import { activityKey } from '../projectActivity/projectActivity'
 
-type Projection = { events: ActivityEventInput[]; sessions?: DevelopmentSession[] }
+type Projection = {
+  events: ActivityEventInput[]
+  sessions?: DevelopmentSession[]
+  messages?: PreservedActivityMessage[]
+  coverage?: ActivityCoverage[]
+}
 
 export function projectConversationActivity(props: {
   conversation: AgentConversation
   previous?: AgentConversation
+  sourceKey?: string
+  observedStart?: boolean
+  sourceTruncated?: boolean
+  preservedSourceIds?: ReadonlySet<string>
 }): Projection {
   const identity = {
     conversationId: props.conversation.id,
@@ -28,6 +40,7 @@ export function projectConversationActivity(props: {
   }
   const previousIds = new Set(props.previous?.messages.map((message) => message.id))
   const events: ActivityEventInput[] = []
+  const messages: PreservedActivityMessage[] = []
   if (!props.previous)
     events.push({
       ...identity,
@@ -38,9 +51,12 @@ export function projectConversationActivity(props: {
       occurredAt: props.conversation.createdAt,
       reference: { kind: 'conversation', id: props.conversation.id },
     })
-  props.conversation.messages.forEach((message) => {
+  props.conversation.messages.forEach((message, ordinal) => {
     if (previousIds.has(message.id)) return
-    const sourceId = activityKey({ parts: [props.conversation.id, message.id] })
+    const sourceId = conversationMessageKey({
+      conversationId: props.conversation.id,
+      messageId: message.id,
+    })
     const common = {
       ...identity,
       version: 1 as const,
@@ -48,12 +64,27 @@ export function projectConversationActivity(props: {
       occurredAt: message.createdAt,
       reference: { kind: 'conversation_message' as const, id: message.id },
     }
-    if (message.role === 'agent' || message.role === 'user')
+    if (
+      (message.role === 'agent' || message.role === 'user') &&
+      !props.preservedSourceIds?.has(sourceId)
+    ) {
       events.push({
         ...common,
         sourceId,
         type: message.role === 'agent' ? 'agent_response' : 'user_message',
       })
+      const normalized = normalizeActivityMessage({
+        conversationId: props.conversation.id,
+        source: common.source,
+        sourceId,
+        messageId: message.id,
+        role: message.role,
+        occurredAt: message.createdAt,
+        ordinal,
+        text: message.text,
+      })
+      if (normalized.message) messages.push(normalized.message)
+    }
     if (message.changes?.length)
       events.push({
         ...common,
@@ -62,7 +93,30 @@ export function projectConversationActivity(props: {
         metadata: { count: message.changes.length },
       })
   })
-  return { events }
+  const truncated =
+    props.sourceTruncated ??
+    (!props.previous && props.conversation.messages.length >= 200)
+  return {
+    events,
+    messages,
+    coverage: [
+      {
+        conversationId: props.conversation.id,
+        sourceKey:
+          props.sourceKey ?? `.agent-center/conversations/${props.conversation.id}.json`,
+        sourceStatus: truncated ? 'truncated' : 'available',
+        reason: truncated ? 'source-limit' : undefined,
+        observedStart: props.observedStart,
+      },
+    ],
+  }
+}
+
+export function conversationMessageKey(props: {
+  conversationId: string
+  messageId: string
+}): string {
+  return activityKey({ parts: [props.conversationId, props.messageId] })
 }
 
 function featureMessageKey(props: {
@@ -98,10 +152,14 @@ export function projectFeatureCreation(props: {
 export function projectFeatureActivity(props: {
   state: FeatureState
   previous?: FeatureState
+  sourceKey?: string
+  extraMessages?: { agentId: string; messages: FeatureAgentMessage[] }
 }): Projection {
   const featureId = props.state.featureId
   const events: ActivityEventInput[] = []
   const sessions: DevelopmentSession[] = []
+  const preserved: PreservedActivityMessage[] = []
+  const coverage: ActivityCoverage[] = []
   const base = {
     version: 1 as const,
     featureId,
@@ -111,9 +169,11 @@ export function projectFeatureActivity(props: {
   const previousAgents = new Map(
     props.previous?.featureAgents?.map((agent) => [agent.id, agent]),
   )
-  const agents = props.state.featureAgents?.length
-    ? props.state.featureAgents
-    : [{ id: 'agent-1', messages: props.state.featureAgentMessages }]
+  const agents =
+    props.state.featureAgents ??
+    (props.state.featureAgentMessages?.length
+      ? [{ id: 'agent-1', messages: props.state.featureAgentMessages }]
+      : [])
   agents.forEach((agent) => {
     const identity = {
       agentId: agent.id,
@@ -140,11 +200,35 @@ export function projectFeatureActivity(props: {
       ].map((message) => message.id),
     )
     const seen = new Set<string>()
-    const messages = [
+    const stored = [
       ...(agent.messages ?? []),
       ...('searchMessages' in agent ? (agent.searchMessages ?? []) : []),
     ]
-    messages.forEach((message) => {
+    const extra =
+      props.extraMessages?.agentId === agent.id ? props.extraMessages.messages : []
+    const addedIds = new Set(extra.map((message) => message.id))
+    const messages = extra.length
+      ? [...stored.filter((message) => !addedIds.has(message.id)), ...extra]
+      : stored
+    const currentIds = new Set(messages.map((message) => message.id))
+    const truncated =
+      [...previousMessages].some((id) => !currentIds.has(id)) ||
+      (agent.messages?.length ?? 0) >= 200 ||
+      ('searchMessages' in agent && (agent.searchMessages?.length ?? 0) >= 200)
+    if (
+      (props.sourceKey && !props.previous) ||
+      [...previousMessages].some((id) => !currentIds.has(id)) ||
+      messages.some((message) => !previousMessages.has(message.id)) ||
+      ('startedAt' in agent && agent.startedAt && before?.startedAt !== agent.startedAt)
+    )
+      coverage.push({
+        featureId,
+        conversationId: agent.id,
+        sourceKey: props.sourceKey,
+        sourceStatus: truncated ? 'truncated' : 'available',
+        reason: truncated ? 'source-limit' : undefined,
+      })
+    messages.forEach((message, ordinal) => {
       if (
         previousMessages.has(message.id) ||
         seen.has(message.id) ||
@@ -153,14 +237,27 @@ export function projectFeatureActivity(props: {
         return
       seen.add(message.id)
       if (message.providerItem) return
+      const sourceId = featureMessageKey({
+        featureId,
+        agentId: agent.id,
+        messageId: message.id,
+      })
+      const normalized = normalizeActivityMessage({
+        featureId,
+        conversationId: agent.id,
+        source: base.source,
+        sourceId,
+        messageId: message.id,
+        occurredAt: message.createdAt,
+        ordinal,
+        role: message.role,
+        text: message.text,
+      })
+      if (normalized.message) preserved.push(normalized.message)
       events.push({
         ...base,
         ...identity,
-        sourceId: featureMessageKey({
-          featureId,
-          agentId: agent.id,
-          messageId: message.id,
-        }),
+        sourceId,
         type: message.role === 'agent' ? 'agent_response' : 'user_message',
         occurredAt: message.createdAt,
         reference: { kind: 'feature_message', id: message.id },
@@ -250,7 +347,7 @@ export function projectFeatureActivity(props: {
       (event) => !previousApprovals.has(event.sourceId),
     ),
   )
-  return { events, sessions }
+  return { events, sessions, messages: preserved, coverage }
 }
 
 function approvalEvents(props: { state: FeatureState }): ActivityEventInput[] {
@@ -346,6 +443,8 @@ export function validateProjectedActivity(props: Projection): Projection {
         activityEventSchema.safeParse(event).success,
     ),
     sessions: props.sessions?.filter((session) => !invalidSessions.has(session.id)),
+    messages: props.messages,
+    coverage: props.coverage,
   }
 }
 
@@ -358,9 +457,20 @@ export function associateActivitySession(
     !props.events.length ||
     !developmentSessionSchema.safeParse(session).success
   )
-    return { events: props.events, sessions: props.sessions }
+    return {
+      events: props.events,
+      sessions: props.sessions,
+      messages: props.messages,
+      coverage: props.coverage,
+    }
   return {
     sessions: [...(props.sessions ?? []), session],
+    messages: props.messages?.map((message) =>
+      message.conversationId === session.conversationId
+        ? { ...message, sessionId: session.id }
+        : message,
+    ),
+    coverage: props.coverage,
     events: props.events.map((event) =>
       event.agentId !== session.agentId
         ? event

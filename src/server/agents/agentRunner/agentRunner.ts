@@ -1696,7 +1696,8 @@ export function createAgentRunner(props: {
           expectedTurnId: client.turnId,
           input,
         })
-        if (args.recordUser) client.activity?.recordUserMessage({ id: randomUUID() })
+        if (args.recordUser)
+          client.activity?.recordUserMessage({ id: randomUUID(), text: args.message })
         return { delivered: true }
       }
       const activity = createRuntimeActivity({
@@ -1728,7 +1729,7 @@ export function createAgentRunner(props: {
       client.busy = true
       client.progress = ''
       client.stopped = false
-      if (args.recordUser) activity.recordUserMessage({ id: 'user' })
+      if (args.recordUser) activity.recordUserMessage({ id: 'user', text: args.message })
       try {
         await args.storeUser?.(activity.session())
         const started = await client.call('turn/start', {

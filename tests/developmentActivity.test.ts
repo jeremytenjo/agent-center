@@ -154,6 +154,10 @@ test('reconciliation imports retained records incrementally and preserves durabl
     assert.ok(result.imported > 1)
     const history = listActivityEvents({ project, agentId: id }).events
     assert.equal(history.length, 2)
+    const historical = listActivityEvents({ project, conversationId: id }).completeness
+    assert.equal(historical?.status, 'historically_reconstructed')
+    assert.equal(historical?.reason, 'capture-start-unknown')
+    assert.equal(historical?.firstObservedAt, at)
     assert.ok(
       history.every((event) => event.origin === 'historical' && event.occurredAt === at),
     )

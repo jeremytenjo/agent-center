@@ -1,3 +1,4 @@
+import { permanentlyDeleteActivityContext } from '../../activity/activityQueue/activityQueue'
 import type { DevelopmentSession } from '../../../schemas/activity.schema'
 import { randomUUID } from 'node:crypto'
 
@@ -46,6 +47,7 @@ export type FeatureAgentsView = {
 type FeatureAgentsState = {
   agents: FeatureAgent[]
   activeAgentId: string
+  placeholder?: boolean
 }
 
 const messageLimit = 200
@@ -78,12 +80,15 @@ export function readFeatureAgents(props: {
     props.state.featureAgentMessages?.length,
   )
   const legacy: FeatureAgent = {
-    id: 'agent-1',
+    id:
+      props.state.featureAgents?.length === 0 && props.state.activeFeatureAgentId
+        ? props.state.activeFeatureAgentId
+        : 'agent-1',
     name: legacyName || 'Agent 1',
     reasoningEffort: 'medium',
     ...(legacyGoal ? { goal: legacyGoal } : {}),
     // No saved model: follow the connected default when the agent runs.
-    modelId: props.state.featureAgentModel ?? followDefaultModelId,
+    modelId: props.state.featureAgentModel || followDefaultModelId,
     createdAt: props.state.updatedAt,
     ...(legacyStarted ? { startedAt: props.state.updatedAt } : {}),
     ...(props.state.featureAgentThreadId
@@ -96,7 +101,7 @@ export function readFeatureAgents(props: {
       ? { messages: props.state.featureAgentMessages }
       : {}),
   }
-  return { agents: [legacy], activeAgentId: legacy.id }
+  return { agents: [legacy], activeAgentId: legacy.id, placeholder: true }
 }
 
 const activeAgent = (props: {
@@ -115,7 +120,8 @@ const syncLegacy = (props: {
   return {
     ...props.state,
     featureAgents: props.agents,
-    activeFeatureAgentId: active?.id ?? '',
+    activeFeatureAgentId:
+      active?.id ?? nextAgentId({ agents: props.state.featureAgents ?? [] }),
     featureAgentThreadId: active?.threadId,
     featureAgentModel: active?.modelId ?? '',
     featureAgentDshSessionId: active?.dshSessionId,
@@ -167,6 +173,7 @@ const toView = (props: FeatureAgentsState): FeatureAgentsView => ({
 
 const mutateAgents = async (props: {
   activitySession?: DevelopmentSession
+  activityMessages?: { agentId: string; messages: FeatureAgentMessage[] }
   root: string
   featureId: string
   mutate: (current: FeatureAgentsState) => FeatureAgentsState
@@ -175,6 +182,7 @@ const mutateAgents = async (props: {
   const result = await mutateFeatureState({
     activityRoot: props.root,
     activitySession: props.activitySession,
+    activityMessages: props.activityMessages,
     featureId: props.featureId,
     stateFile: bundle.stateFile,
     mutate: async (state) => {
@@ -239,7 +247,7 @@ export async function createFeatureAgent(props: {
         props.requireNoExistingAgent &&
         current.agents.some(
           (agent) =>
-            agent.id !== 'agent-1' ||
+            (!current.placeholder && agent.id !== 'agent-1') ||
             Boolean(
               agent.startedAt ||
               agent.threadId ||
@@ -378,6 +386,12 @@ export async function deleteFeatureAgent(props: {
   const existing = readFeatureAgents({ state: bundle.state }).agents.find(
     (agent) => agent.id === props.agentId,
   )
+  if (existing)
+    await permanentlyDeleteActivityContext({
+      root: props.root,
+      featureId: props.featureId,
+      conversationId: props.agentId,
+    })
   if (existing?.worktreeBranch) {
     const { removeAgentWorktree } = await import('../agentWorktrees/agentWorktrees')
     await removeAgentWorktree({
@@ -733,7 +747,15 @@ export async function appendFeatureAgentMessages(props: {
 }): Promise<FeatureAgentsView> {
   if (props.messages.length === 0)
     return listFeatureAgents({ root: props.root, featureId: props.featureId })
+  const added = props.messages.map((message) => ({
+    id: randomUUID(),
+    role: message.role,
+    text: message.text.slice(0, 40_000),
+    ...(message.answers?.length ? { answers: message.answers } : {}),
+    createdAt: new Date().toISOString(),
+  }))
   return mutateAgents({
+    activityMessages: { agentId: props.agentId, messages: added },
     activitySession: props.activitySession,
     root: props.root,
     featureId: props.featureId,
@@ -744,13 +766,6 @@ export async function appendFeatureAgentMessages(props: {
         ...current,
         agents: current.agents.map((agent) => {
           if (agent.id !== props.agentId) return agent
-          const added = props.messages.map((message) => ({
-            id: randomUUID(),
-            role: message.role,
-            text: message.text.slice(0, 40_000),
-            ...(message.answers?.length ? { answers: message.answers } : {}),
-            createdAt: new Date().toISOString(),
-          }))
           return {
             ...agent,
             messages: [...(agent.messages ?? []), ...added].slice(-messageLimit),

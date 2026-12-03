@@ -5602,10 +5602,20 @@ export function agentCenterApiPlugin(props: {
         featuresDirectory: resolved?.featuresRoot ?? null,
         sourceDirectory: schemasPackageDirectory,
       }).catch(() => null)
+      const conversationDirectory = resolve(props.root, '.agent-center/conversations')
+      server.watcher.add(conversationDirectory)
       if (featuresRoot) server.watcher.add(featuresRoot)
       if (configPath) server.watcher.add(configPath)
       const onChange = (path: string): void => {
         const normalized = resolve(path)
+        if (
+          (normalized.startsWith(`${conversationDirectory}${sep}`) &&
+            normalized.endsWith('.json')) ||
+          (featuresRoot &&
+            normalized.startsWith(`${featuresRoot}${sep}`) &&
+            (normalized.endsWith(`${sep}state.json`) || normalized.endsWith('.ts')))
+        )
+          activityReconciliation.changed(normalized)
         if (configPath && normalized === configPath) {
           clearProjectConfigCache({ root: props.root })
           scheduleBroadcast(path)
@@ -5639,7 +5649,10 @@ export function agentCenterApiPlugin(props: {
           resolved.featuresRoot,
           { recursive: true },
           (_event, filename) => {
-            if (filename) scheduleBroadcast(filename)
+            if (filename) {
+              scheduleBroadcast(filename)
+              activityReconciliation.changed(resolve(resolved.featuresRoot, filename))
+            }
           },
         )
       server.httpServer?.on('close', () => {

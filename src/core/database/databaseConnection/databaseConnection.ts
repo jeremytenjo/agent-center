@@ -24,6 +24,7 @@ export function getDatabase(props: {
   databasePath?: string
   repositoryRoot?: string
   schemas?: DatabaseSchema[]
+  busyTimeoutMs?: number
 }): { database: DatabaseSync } {
   const databasePath = props.databasePath ?? resolveDatabasePath({}).databasePath
   const existing = connections.get(databasePath)
@@ -36,6 +37,7 @@ export function getDatabase(props: {
   }
   const database = openDatabase({
     databasePath,
+    busyTimeoutMs: props.busyTimeoutMs,
     repositoryRoot: props.repositoryRoot ?? process.env.AC_ROOT,
   }).database
   try {

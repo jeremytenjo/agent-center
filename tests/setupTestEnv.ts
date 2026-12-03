@@ -6,6 +6,7 @@ import { join } from 'node:path'
 const directory = mkdtempSync(join(tmpdir(), 'agent-center-test-runtime-'))
 process.env.AGENT_CENTER_CODEX_ACCOUNTS = join(directory, 'codex-accounts')
 process.env.AGENT_CENTER_CLAUDE_ACCOUNTS = join(directory, 'claude-accounts')
+process.env.AGENT_CENTER_ACTIVITY_SPOOL = join(directory, 'activity-spool.sqlite')
 // Tests never open the installation's SQLite database.
 process.env.AGENT_CENTER_DATABASE_PATH = join(
   directory,

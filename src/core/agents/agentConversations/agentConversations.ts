@@ -1,5 +1,8 @@
 import type { DevelopmentSession } from '../../../schemas/activity.schema'
-import { queueActivity } from '../../activity/activityQueue/activityQueue'
+import {
+  permanentlyDeleteActivityContext,
+  queueActivity,
+} from '../../activity/activityQueue/activityQueue'
 import {
   associateActivitySession,
   projectConversationActivity,
@@ -299,11 +302,13 @@ export async function createAgentConversation(props: {
     updatedAt: now,
   })
   await writeConversationFile({ root: props.root, conversation })
-  queueActivity({
+  await queueActivity({
     root: props.root,
     projectBatch: () =>
-      validateProjectedActivity(projectConversationActivity({ conversation })),
-  })
+      validateProjectedActivity(
+        projectConversationActivity({ conversation, observedStart: true }),
+      ),
+  }).captured
   return conversation
 }
 
@@ -368,9 +373,11 @@ export async function appendAgentConversationMessages(props: {
     createdAt: now,
   }))
   const last = added[added.length - 1]
+  const combined = [...existing.messages, ...added]
+  const evicted = existing.messages.slice(0, Math.max(0, combined.length - messageLimit))
   const conversation = agentConversationSchema.parse({
     ...existing,
-    messages: [...existing.messages, ...added].slice(-messageLimit),
+    messages: combined.slice(-messageLimit),
     updatedAt: now,
     lastActivityAt: now,
     // An answer to the agent's questions lands mid-turn: the turn keeps its start.
@@ -384,16 +391,32 @@ export async function appendAgentConversationMessages(props: {
       ? { workingSince: undefined, lastError: last.text.slice(0, 4_000), unread: true }
       : {}),
   })
+  if (evicted.length)
+    await queueActivity({
+      root: props.root,
+      projectBatch: () => {
+        const projection = projectConversationActivity({
+          conversation: { ...existing, messages: evicted },
+          previous: { ...existing, messages: [] },
+          sourceTruncated: true,
+        })
+        return { ...validateProjectedActivity(projection), origin: 'historical' }
+      },
+    }).captured
   await writeConversationFile({ root: props.root, conversation })
-  queueActivity({
+  await queueActivity({
     root: props.root,
     projectBatch: () => {
       const projection = validateProjectedActivity(
-        projectConversationActivity({ conversation, previous: existing }),
+        projectConversationActivity({
+          conversation: { ...conversation, messages: combined },
+          previous: existing,
+          sourceTruncated: combined.length > messageLimit,
+        }),
       )
       return associateActivitySession({ ...projection, session: props.activitySession })
     },
-  })
+  }).captured
   return conversation
 }
 
@@ -459,6 +482,7 @@ export async function deleteAgentConversation(props: {
   if (existing.workingSince) {
     throw new Error('This conversation is still responding. Stop it before deleting.')
   }
+  await permanentlyDeleteActivityContext({ root: props.root, conversationId: props.id })
   await rm(conversationFile({ root: props.root, id: props.id }), { force: true })
   await rm(join(props.root, '.agent-center', 'conversation-attachments', props.id), {
     recursive: true,

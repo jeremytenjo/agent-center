@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
+import { normalizeActivityMessage } from '../../../core/activity/conversationContext/conversationContext'
 import { queueActivity } from '../../../core/activity/activityQueue/activityQueue'
 import { activityKey } from '../../../core/activity/projectActivity/projectActivity'
 import {
@@ -7,6 +8,7 @@ import {
   type ActivityEventInput,
   type ActivityIdentity,
   type DevelopmentSession,
+  type PreservedActivityMessage,
 } from '../../../schemas/activity.schema'
 import type { AgentModelConfig } from '../../../schemas/agentModel.schema'
 import type { ProviderEvent } from '../../../schemas/providerEvent.schema'
@@ -15,6 +17,8 @@ type TerminalStatus = 'completed' | 'interrupted' | 'failed'
 type RuntimeEvent = Pick<ActivityEventInput, 'type' | 'metadata' | 'reference'> & {
   key: string
   sourceId?: string
+  text?: string
+  messageId?: string
 }
 
 export function createRuntimeActivity(props: {
@@ -31,8 +35,11 @@ export function createRuntimeActivity(props: {
   let finished = false
   let resumed = false
   let hasProviderResponse = false
-  let hasResponseDelta = false
+  let responseText = ''
+  let ordinal = 0
+  let timer: ReturnType<typeof setTimeout> | undefined
   const pending = new Map<string, ActivityEventInput>()
+  const messages = new Map<string, PreservedActivityMessage>()
   const session = (): DevelopmentSession => ({
     ...props.identity,
     id,
@@ -44,12 +51,31 @@ export function createRuntimeActivity(props: {
     nativeSessionId,
   })
   const flush = (): void => {
+    clearTimeout(timer)
+    timer = undefined
     if (!pending.size) return
     const events = [...pending.values()].map((event) => ({ ...event, nativeSessionId }))
+    const preserved = [...messages.values()]
     pending.clear()
+    messages.clear()
     queueActivity({
       root: props.root,
-      projectBatch: () => ({ events, sessions: [session()] }),
+      projectBatch: () => ({
+        events,
+        messages: preserved,
+        sessions: [session()],
+        coverage:
+          preserved.length && props.identity.conversationId
+            ? [
+                {
+                  featureId: props.identity.featureId,
+                  conversationId: props.identity.conversationId,
+                  sourceStatus: 'unknown',
+                  reason: 'runtime-only',
+                },
+              ]
+            : undefined,
+      }),
     })
   }
   const record = (event: RuntimeEvent): void => {
@@ -66,9 +92,30 @@ export function createRuntimeActivity(props: {
       metadata: event.metadata,
       reference: event.reference,
     })
-    if (normalized.success && !pending.has(normalized.data.sourceId))
+    if (normalized.success && !pending.has(normalized.data.sourceId)) {
       pending.set(normalized.data.sourceId, normalized.data)
-    if (pending.size >= 128) flush()
+      if (
+        event.text &&
+        props.identity.conversationId &&
+        (event.type === 'user_message' || event.type === 'agent_response')
+      ) {
+        const { message } = normalizeActivityMessage({
+          featureId: props.identity.featureId,
+          conversationId: props.identity.conversationId,
+          source: normalized.data.source,
+          sourceId: normalized.data.sourceId,
+          messageId: event.messageId ?? normalized.data.sourceId,
+          occurredAt: normalized.data.occurredAt,
+          sessionId,
+          ordinal: ordinal++,
+          role: event.type === 'user_message' ? 'user' : 'agent',
+          text: event.text,
+        })
+        if (message) messages.set(message.sourceId, message)
+      }
+      if (pending.size >= 128) flush()
+      else timer ??= setTimeout(flush, 250).unref()
+    }
   }
   return {
     session,
@@ -77,8 +124,8 @@ export function createRuntimeActivity(props: {
         root: props.root,
         projectBatch: () => ({ events: [], sessions: [session()] }),
       }),
-    recordUserMessage: (args: { id: string }) => {
-      record({ key: args.id, type: 'user_message' })
+    recordUserMessage: (args: { id: string; text: string }) => {
+      record({ key: args.id, type: 'user_message', text: args.text })
       flush()
     },
     setNativeSession: (args: { id: string; resumed: boolean }) => {
@@ -98,15 +145,17 @@ export function createRuntimeActivity(props: {
     observe: (args: {
       normalized: ProviderEvent[]
       providerTurnId?: string
-      providerItem?: { id?: unknown; type?: unknown }
+      providerItem?: { id?: unknown; type?: unknown; text?: unknown }
       nativeFeatureTranscript?: boolean
       aggregateFileChanges?: boolean
     }) => {
       if (finished) return
       if (args.providerTurnId) turnId = args.providerTurnId
       args.normalized.forEach((item) => {
-        if (args.nativeFeatureTranscript && item.kind === 'message' && item.text.trim())
-          hasResponseDelta = true
+        if (args.nativeFeatureTranscript && item.kind === 'message')
+          responseText = (
+            item.mode === 'replace' ? item.text : responseText + item.text
+          ).slice(0, 40_000)
         if (item.kind === 'approval') {
           record({
             key: `request:${item.id}`,
@@ -159,6 +208,8 @@ export function createRuntimeActivity(props: {
         record({
           key: `response:${item.id}`,
           type: 'agent_response',
+          text: typeof item.text === 'string' ? item.text : responseText,
+          messageId: item.id,
           sourceId: activityKey({
             parts: [
               'agent-response',
@@ -194,10 +245,11 @@ export function createRuntimeActivity(props: {
           type: 'file_changes',
           metadata: { count: args.changes },
         })
-      if (args.status === 'completed' && hasResponseDelta && !hasProviderResponse) {
+      if (args.status === 'completed' && responseText.trim() && !hasProviderResponse) {
         record({
           key: 'reply',
           type: 'agent_response',
+          text: responseText,
           reference: turnId ? { kind: 'provider_turn', id: turnId } : undefined,
         })
       }
