@@ -1,3 +1,5 @@
+import { contentRequest } from '../core/content/contentRequest/contentRequest'
+import { mediaLimit } from '../core/content/contentRepository/utils/contentMarkdown'
 import { scheduleActivityReconciliation } from '../core/activity/reconcileActivity/reconcileActivity'
 import { setupProjectInspector } from './inspector/projectInspectorSetup/projectInspectorSetup'
 import { createAgentPreviews } from './agents/agentPreviews/agentPreviews'
@@ -545,7 +547,7 @@ function sendError(props: { response: ServerResponse; error: unknown }): void {
           ? 409
           : props.error.code === ERROR_CODES.invalidArguments
             ? 400
-            : props.error.code === ERROR_CODES.repositoryBoundary
+            : (props.error.code === ERROR_CODES.repositoryBoundary || props.error.code === ERROR_CODES.featureScope)
               ? 403
               : props.error.code === ERROR_CODES.staleVersion ||
                   props.error.code === ERROR_CODES.conflict
@@ -853,17 +855,21 @@ export function agentCenterApiPlugin(props: {
   // and Source control. A separate event type, so feature pages do not refetch
   // on every file an agent writes.
   let projectFiles: { close: () => void } | null = null
-  const watchProjectFiles = (): void => {
+  const watchProjectFiles = (activityChanged: (path: string) => void): void => {
     projectFiles?.close()
     projectFiles = createProjectFileWatcher({
       root: props.root,
-      onChange: (change) =>
+      onChange: (change) => {
+        change.paths.filter((path) => !path.startsWith('.agent-center/') &&
+          /(?:^|\/)content(?:\/|$)|(?:^|\/)agent-center\.config\.ts$/.test(path))
+          .forEach((path) => activityChanged(resolve(props.root, path)))
         broadcast({
           type: 'project-files-changed',
           paths: change.paths,
           structural: change.structural,
           at: new Date().toISOString(),
-        }),
+        })
+      },
     })
   }
 
@@ -4375,6 +4381,55 @@ export function agentCenterApiPlugin(props: {
           return
         }
 
+        if (url.pathname === '/api/content' || url.pathname === '/api/content/media') {
+          const host = request.headers.host ?? ''
+          const origin = request.headers.origin
+          if (!/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(host) ||
+              (origin && origin !== `http://${host}` && origin !== `https://${host}`) ||
+              request.headers['sec-fetch-site'] === 'cross-site') {
+            throw new AgentCenterError({
+              code: ERROR_CODES.repositoryBoundary,
+              message: 'The content API requires a same-origin loopback request.',
+            })
+          }
+          if (request.method !== 'POST') {
+            sendJson({ response, status: 405, body: { error: { message: 'Use POST for content operations.' } } })
+            return
+          }
+          let input: unknown
+          let attachment: Buffer | undefined
+          if (url.pathname === '/api/content/media') {
+            if (request.headers['content-type'] !== 'application/octet-stream')
+              throw new AgentCenterError({ code: ERROR_CODES.invalidArguments, message: 'Upload media as application/octet-stream.' })
+            const chunks: Buffer[] = []
+            let size = 0
+            for await (const chunk of request) {
+              const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+              size += bytes.length
+              if (size > mediaLimit)
+                throw new AgentCenterError({ code: ERROR_CODES.invalidArguments, message: 'Media exceeds the 100 MiB limit.' })
+              chunks.push(bytes)
+            }
+            attachment = Buffer.concat(chunks)
+            input = {
+              operation: 'mutate',
+              projectId: url.searchParams.get('projectId') ?? undefined,
+              mutation: {
+                action: 'attach',
+                id: url.searchParams.get('id'),
+                expected: url.searchParams.get('expected'),
+                name: url.searchParams.get('name'),
+              },
+            }
+          } else {
+            if (request.headers['content-type']?.split(';')[0] !== 'application/json')
+              throw new AgentCenterError({ code: ERROR_CODES.invalidArguments, message: 'Use application/json for content requests.' })
+            input = await readBody({ request, maxBytes: 6 * 1024 * 1024 })
+          }
+          sendJson({ response, status: 200, body: await contentRequest({ root: props.root, request: input, attachment }) })
+          return
+        }
+
         if (url.pathname === '/api/database/health' && request.method === 'GET') {
           // Health metadata only: no rows and no SQL reach the renderer.
           const databasePath = resolveDatabasePath({}).databasePath
@@ -5652,7 +5707,7 @@ export function agentCenterApiPlugin(props: {
           scheduleBroadcast(path)
       }
       server.watcher.on('all', (_event, path) => onChange(path))
-      watchProjectFiles()
+      watchProjectFiles(activityReconciliation.changed)
       server.httpServer?.on('close', () => {
         activityReconciliation.stop()
         closeWatcher()
@@ -5666,9 +5721,9 @@ export function agentCenterApiPlugin(props: {
     async configurePreviewServer(server) {
       attach(server.middlewares)
       const activityReconciliation = scheduleActivityReconciliation({ root: props.root })
-      watchProjectFiles()
+      watchProjectFiles(activityReconciliation.changed)
       const resolved = await resolveFeaturesRoot({ root: props.root }).catch(() => null)
-      if (resolved)
+      if (resolved && (await stat(resolved.featuresRoot).catch(() => null))?.isDirectory())
         watcher = watch(
           resolved.featuresRoot,
           { recursive: true },

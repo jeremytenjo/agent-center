@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
 
+import { isEditorialContentPath } from '../../content/isEditorialContentPath/isEditorialContentPath'
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
 
 export type TaskScopeResult = {
@@ -16,7 +17,7 @@ function runGit(props: { root: string; args: string[] }): {
   const result = spawnSync('git', ['-C', props.root, ...props.args], { encoding: 'utf8' })
   return {
     ok: !result.error && result.status === 0,
-    stdout: result.stdout.trim(),
+    stdout: props.args.includes('-z') ? result.stdout : result.stdout.trim(),
   }
 }
 
@@ -35,6 +36,7 @@ export function inspectTaskScope(props: {
    * count against a task's writable files.
    */
   featureId?: string
+  featuresPath?: string
 }): TaskScopeResult {
   const insideWorkTree = runGit({
     root: props.root,
@@ -52,39 +54,45 @@ export function inspectTaskScope(props: {
   if (baseRevision) {
     const diff = runGit({
       root: props.root,
-      args: ['diff', '--name-only', baseRevision, '--'],
+      args: ['diff', '--name-only', '--no-renames', '-z', baseRevision, '--'],
     })
     if (diff.ok) {
       diff.stdout
-        .split('\n')
-        .map((value) => normalizePath(value.trim()))
+        .split('\0')
+        .map(normalizePath)
         .filter(Boolean)
         .forEach((file) => changed.add(file))
     }
   }
   const untracked = runGit({
     root: props.root,
-    args: ['ls-files', '--others', '--exclude-standard'],
+    args: ['ls-files', '--others', '--exclude-standard', '-z'],
   })
   if (untracked.ok) {
     untracked.stdout
-      .split('\n')
-      .map((value) => normalizePath(value.trim()))
+      .split('\0')
+      .map(normalizePath)
       .filter(Boolean)
       .forEach((file) => changed.add(file))
   }
 
   const evidencePrefix = props.featureId ? `review/${props.featureId}/` : undefined
-  const changedFiles = [...changed]
-    .filter((file) => !file.includes('.agent-center/'))
-    .filter((file) => !evidencePrefix || !file.startsWith(evidencePrefix))
-    .filter((file) => !baseline.has(file))
-    .sort()
   const writable = new Set(
     props.files
       .filter((file) => file.operation !== 'reuse')
       .map((file) => normalizePath(file.path)),
   )
+  const changedFiles = [...changed]
+    .filter(
+      (file) =>
+        writable.has(file) ||
+        !isEditorialContentPath({ path: file, featuresPath: props.featuresPath })
+          .editorial,
+    )
+    .filter((file) => !file.includes('.agent-center/'))
+    .filter((file) => !evidencePrefix || !file.startsWith(evidencePrefix))
+    .filter((file) => !baseline.has(file))
+    .sort()
   const outOfScopeFiles = changedFiles.filter((file) => !writable.has(file))
 
   return {

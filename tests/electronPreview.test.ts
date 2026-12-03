@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict'
-import { lstat, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import {
+  lstat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -87,7 +95,10 @@ async function electronProject(props: {
       scripts: { 'electron:dev': props.script ?? 'node fake-electron.cjs' },
     }),
   )
-  await writeFile(join(root, 'package-lock.json'), props.lock ?? '{"lockfileVersion":3}\n')
+  await writeFile(
+    join(root, 'package-lock.json'),
+    props.lock ?? '{"lockfileVersion":3}\n',
+  )
   await writeFile(join(root, 'fake-electron.cjs'), fakeElectron)
   if (props.nodeModules !== false) await mkdir(join(root, 'node_modules'))
   return root
@@ -102,7 +113,8 @@ function waitFor(props: {
     const poll = () => {
       const found = props.events.find(props.check)
       if (found) resolve(found)
-      else if (Date.now() > deadline) reject(new Error('Timed out waiting for the preview.'))
+      else if (Date.now() > deadline)
+        reject(new Error('Timed out waiting for the preview.'))
       else setTimeout(poll, 50)
     }
     poll()
@@ -118,10 +130,14 @@ test('detects Electron apps and how to start them', async () => {
   }
   try {
     assert.deepEqual(
-      await detectElectronApp({ root: await write('web', { dependencies: { react: '1' } }) }),
+      await detectElectronApp({
+        root: await write('web', { dependencies: { react: '1' } }),
+      }),
       { electron: false },
     )
-    assert.deepEqual(await detectElectronApp({ root: join(base, 'missing') }), { electron: false })
+    assert.deepEqual(await detectElectronApp({ root: join(base, 'missing') }), {
+      electron: false,
+    })
     const scripted = await detectElectronApp({
       root: await write('scripted', {
         name: 'scripted',
@@ -135,17 +151,29 @@ test('detects Electron apps and how to start them', async () => {
       command: 'electron-forge start',
     })
     const binary = await detectElectronApp({
-      root: await write('binary', { devDependencies: { electron: '1' }, main: 'main.js' }),
+      root: await write('binary', {
+        devDependencies: { electron: '1' },
+        main: 'main.js',
+      }),
     })
-    assert.deepEqual(binary.electron && binary.launch, { kind: 'electron-binary', main: 'main.js' })
+    assert.deepEqual(binary.electron && binary.launch, {
+      kind: 'electron-binary',
+      main: 'main.js',
+    })
     const unknown = await detectElectronApp({
       root: await write('unknown', { devDependencies: { electron: '1' } }),
     })
     assert.equal(unknown.electron && unknown.launch, null)
-    assert.match(String(unknown.electron && unknown.message), /npm script that starts Electron/)
+    assert.match(
+      String(unknown.electron && unknown.message),
+      /npm script that starts Electron/,
+    )
     // Agent Center itself starts through its desktop launcher.
     const self = await detectElectronApp({ root: join(import.meta.dirname, '..') })
-    assert.equal(self.electron && self.launch?.kind === 'npm-script' && self.launch.script, 'desktop')
+    assert.equal(
+      self.electron && self.launch?.kind === 'npm-script' && self.launch.script,
+      'desktop',
+    )
   } finally {
     await rm(base, { recursive: true, force: true })
   }
@@ -205,7 +233,10 @@ test('starts, mirrors, forwards input to, and stops an Electron preview', async 
     )
     const view = previews.get('main')
     // The DevTools window is never mirrored.
-    assert.deepEqual(view.targets.map((target) => target.id), ['page-1'])
+    assert.deepEqual(
+      view.targets.map((target) => target.id),
+      ['page-1'],
+    )
     assert.equal(view.targetId, 'page-1')
 
     await previews.input('main', {
@@ -221,7 +252,10 @@ test('starts, mirrors, forwards input to, and stops an Electron preview', async 
     const calls = await readFile(join(root, 'calls.log'), 'utf8')
     assert.match(calls, /Page\.startScreencast/)
     assert.match(calls, /Page\.screencastFrameAck \{"sessionId":7\}/)
-    assert.match(calls, /Input\.dispatchMouseEvent \{"type":"mousePressed","x":10,"y":20,"button":"left","clickCount":1/)
+    assert.match(
+      calls,
+      /Input\.dispatchMouseEvent \{"type":"mousePressed","x":10,"y":20,"button":"left","clickCount":1/,
+    )
     assert.match(calls, /Input\.insertText \{"text":"hello"\}/)
     assert.match(calls, /Page\.bringToFront/)
 
@@ -233,7 +267,10 @@ test('starts, mirrors, forwards input to, and stops an Electron preview', async 
     const userData = launch.args.find((value) => value.startsWith('--user-data-dir='))
     assert.ok(userData?.startsWith(`--user-data-dir=${join(base, 'data')}`))
     assert.equal(launch.env.AC_ROOT, undefined)
-    assert.equal(launch.env.AGENT_CENTER_USER_DATA, userData?.slice('--user-data-dir='.length))
+    assert.equal(
+      launch.env.AGENT_CENTER_USER_DATA,
+      userData?.slice('--user-data-dir='.length),
+    )
 
     const stopped = await previews.stop('main')
     assert.equal(stopped.status, 'stopped')
@@ -268,7 +305,10 @@ test('reports an app that exits and refuses projects without Electron', async ()
       events,
       check: (event) => event.type === 'status' && event.preview.status === 'error',
     })
-    assert.match(failed.type === 'status' ? String(failed.preview.message) : '', /exited with code 3/)
+    assert.match(
+      failed.type === 'status' ? String(failed.preview.message) : '',
+      /exited with code 3/,
+    )
     assert.match(previews.get('main').log, /boom/)
 
     const web = join(base, 'web')
@@ -326,7 +366,7 @@ test('starting again stops an app that never opened a window', async () => {
   const previews = createElectronPreviews({
     root,
     dataRoot: join(base, 'data'),
-    startTimeoutMs: 300,
+    startTimeoutMs: 2_000,
   })
   const events: ElectronPreviewEvent[] = []
   previews.subscribe('main', (event) => events.push(event))

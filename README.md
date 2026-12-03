@@ -47,6 +47,7 @@ npm run migrate:agent-center -- --root <project-path>
 - [Project configuration](./docs/configuration.md): `agent-center.config.ts` and the `@agent-center/schemas/define` contract
 - [External agent integrations](./docs/external-agent-integrations.md) covers local activity capture, historical imports, and provider compatibility.
 - [Git activity and correlation](./docs/git-activity.md) covers workspace authorization, evidence, and Git queries.
+- [Development knowledge](./docs/usage.md#development-knowledge) covers context, extraction, retrieval, and repository snapshots.
 - [Feature-model reference](./docs/agent-center-reference.md): features, tasks, rubrics, evaluations, and decisions
 
 ## Development

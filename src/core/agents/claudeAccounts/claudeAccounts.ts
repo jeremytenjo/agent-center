@@ -12,6 +12,7 @@ export type ClaudeAccount = 'machine' | 'project'
 
 export type ClaudeAuthStatus = {
   signedIn: boolean
+  subscriptionAuthenticated?: boolean
   email: string | null
   detail: string
   /**
@@ -30,8 +31,8 @@ export function resolveClaudeCommand(
   if (process.env.AC_CLAUDE_COMMAND) return process.env.AC_CLAUDE_COMMAND
   // New models need a recent Claude Code, and the standalone install can lag
   // behind the one the Claude desktop app keeps updated. Use the newest.
-  const newest = installedClaudeCommands({ home: props.home ?? homedir() }).sort(
-    (a, b) => compareVersions(b.version, a.version),
+  const newest = installedClaudeCommands({ home: props.home ?? homedir() }).sort((a, b) =>
+    compareVersions(b.version, a.version),
   )[0]
   return newest?.command ?? 'claude'
 }
@@ -76,8 +77,16 @@ function installedClaudeCommands(props: { home: string }): InstalledClaude[] {
     }
     found.push({ command: local, version })
   }
-  const desktop = join(props.home, 'Library', 'Application Support', 'Claude', 'claude-code')
-  for (const version of listDirectory(desktop).filter((name) => versionPattern.test(name))) {
+  const desktop = join(
+    props.home,
+    'Library',
+    'Application Support',
+    'Claude',
+    'claude-code',
+  )
+  for (const version of listDirectory(desktop).filter((name) =>
+    versionPattern.test(name),
+  )) {
     for (const build of listDirectory(join(desktop, version))) {
       const directory = join(desktop, version, build)
       const command = join(directory, 'claude.app', 'Contents', 'MacOS', 'claude')
@@ -139,8 +148,15 @@ export async function readClaudeAuthStatus(props: {
   configDir: string | null
   command?: string
   fresh?: boolean
+  base?: NodeJS.ProcessEnv
 }): Promise<ClaudeAuthStatus> {
   const command = resolveClaudeCommand({ override: props.command })
+  if (props.base)
+    return probeClaudeAuthStatus({
+      command,
+      configDir: props.configDir,
+      base: props.base,
+    })
   const key = `${command}|${props.configDir ?? ''}`
   const cached = statusCache.get(key)
   if (!props.fresh && cached && Date.now() - cached.at < STATUS_TTL_MS)
@@ -165,17 +181,27 @@ export async function readClaudeAuthStatus(props: {
 async function probeClaudeAuthStatus(props: {
   command: string
   configDir: string | null
+  base?: NodeJS.ProcessEnv
 }): Promise<ClaudeAuthStatus> {
   const parse = (stdout: string | undefined): ClaudeAuthStatus | null => {
     try {
       const parsed = JSON.parse(stdout ?? '') as {
         loggedIn?: boolean
+        authMethod?: string
+        apiProvider?: string
+        subscriptionType?: string
         email?: string
         account?: { email?: string }
       }
       if (typeof parsed.loggedIn !== 'boolean') return null
       return {
         signedIn: parsed.loggedIn,
+        subscriptionAuthenticated:
+          parsed.loggedIn &&
+          parsed.authMethod === 'claude.ai' &&
+          parsed.apiProvider === 'firstParty' &&
+          Boolean(parsed.subscriptionType) &&
+          parsed.subscriptionType !== 'free',
         email: parsed.email ?? parsed.account?.email ?? null,
         detail: (stdout ?? '').trim(),
       }
@@ -185,7 +211,7 @@ async function probeClaudeAuthStatus(props: {
   }
   try {
     const result = await execFileAsync(props.command, ['auth', 'status', '--json'], {
-      env: claudeEnv({ configDir: props.configDir }),
+      env: claudeEnv({ configDir: props.configDir, base: props.base }),
       timeout: 5000,
     })
     return (

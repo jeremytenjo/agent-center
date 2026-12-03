@@ -16,9 +16,7 @@ export function activityScopeKey(props: ConversationScope): string {
   return JSON.stringify([props.featureId ?? '', props.conversationId])
 }
 
-export function normalizeActivityMessage(
-  props: Omit<PreservedActivityMessage, 'text'> & { text: string },
-): { message?: PreservedActivityMessage } {
+export function redactActivityText(props: { text: string }): { text: string } {
   // Keep only conversational text. Match common credential forms in pasted text
   // as well as the attachment paths the feature runner appends for the runtime.
   const text = props.text
@@ -39,6 +37,13 @@ export function normalizeActivityMessage(
     )
     .replace(/([a-z][a-z0-9+.-]*:\/\/)[^/\s:@]+:[^/\s@]+@/gi, '$1[Redacted credentials]@')
     .slice(0, 40_000)
+  return { text }
+}
+
+export function normalizeActivityMessage(
+  props: Omit<PreservedActivityMessage, 'text'> & { text: string },
+): { message?: PreservedActivityMessage } {
+  const { text } = redactActivityText({ text: props.text })
   const parsed = preservedActivityMessageSchema.safeParse({
     featureId: props.featureId,
     conversationId: props.conversationId,
@@ -125,6 +130,7 @@ export function writeActivityContext(props: {
 export function purgeActivityContext(
   props: { database: DatabaseSync; projectId: string } & ConversationScope,
 ): void {
+  props.database.exec('PRAGMA secure_delete = ON')
   const scope = [props.projectId, props.featureId ?? '', props.conversationId] as const
   props.database
     .prepare('INSERT OR IGNORE INTO activity_conversation_deletions VALUES (?, ?, ?)')

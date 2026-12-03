@@ -123,13 +123,14 @@ test.describe('the shipped desktop app', () => {
       await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 10_000))])
       if (child.exitCode === null) child.kill('SIGKILL')
     }
-    if (snapshot) {
-      execFileSync('git', ['worktree', 'remove', '--force', snapshot.path], {
-        cwd: repositoryRoot,
-      })
-      execFileSync('git', ['worktree', 'prune'], { cwd: repositoryRoot })
+    try {
+      if (snapshot)
+        execFileSync('git', ['worktree', 'remove', '--force', snapshot.path], {
+          cwd: repositoryRoot,
+        })
+    } finally {
+      await project?.cleanup()
     }
-    await project?.cleanup()
   })
 
   test('the snapshot carries everything the app and its agents start from', () => {

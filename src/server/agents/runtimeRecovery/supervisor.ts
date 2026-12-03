@@ -336,7 +336,12 @@ function request(props: {
     socket.on('end', () => {
       clearTimeout(timer)
       if (!buffer.includes('\n'))
-        reject(new Error('Agent runtime disconnected; its outcome may be unknown.'))
+        reject(
+          Object.assign(
+            new Error('Agent runtime disconnected; its outcome may be unknown.'),
+            { code: 'AC_RUNTIME_NO_REPLY' },
+          ),
+        )
     })
   })
 }
@@ -549,7 +554,19 @@ async function callSupervisor(props: {
       return await request({ root: props.root, method, args })
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code
-      if (attempt >= 2 || (code !== 'ECONNREFUSED' && code !== 'ENOENT')) throw error
+      const beforeDispatch =
+        isAgentCenterError(error) && error.details?.runtimeRestarting === true
+      const readInterrupted =
+        (method === 'conversationInspect' || method === 'inspect') &&
+        (code === 'EPIPE' || code === 'ECONNRESET' || code === 'AC_RUNTIME_NO_REPLY')
+      if (
+        attempt >= 2 ||
+        (!beforeDispatch &&
+          !readInterrupted &&
+          code !== 'ECONNREFUSED' &&
+          code !== 'ENOENT')
+      )
+        throw error
       await delay(100)
     }
   }
@@ -790,10 +807,11 @@ async function runSupervisor(props: {
     })
   }, 1500)
   tick.unref()
-  // Requests still being answered; shutdown waits for them so a restart never
-  // cuts off a caller mid-response.
-  let inFlight = 0
+  let retiring = false
+  const connections = new Set<import('node:net').Socket>()
   const server = createServer((socket) => {
+    connections.add(socket)
+    socket.once('close', () => connections.delete(socket))
     socket.setEncoding('utf8')
     let buffer = ''
     socket.on('data', (chunk: string) => {
@@ -806,7 +824,6 @@ async function runSupervisor(props: {
       if (newline < 0) return
       const line = buffer.slice(0, newline)
       buffer = ''
-      inFlight += 1
       void (async () => {
         try {
           const message = JSON.parse(line) as Request
@@ -824,6 +841,14 @@ async function runSupervisor(props: {
             )
             return
           }
+          // Decline new work before dispatch once restart has been accepted.
+          // The client may safely retry this response even for mutations.
+          if (retiring)
+            throw new AgentCenterError({
+              code: ERROR_CODES.conflict,
+              message: 'The agent runtime is being replaced.',
+              details: { runtimeRestarting: true },
+            })
           if (message.method === 'restart') {
             if (
               active.size > 0 ||
@@ -836,9 +861,8 @@ async function runSupervisor(props: {
                 message:
                   'An agent is still running. Wait for it to finish before restarting the runtime.',
               })
-            socket.end(`${JSON.stringify({ value: { restarted: true } })}\n`, () => {
-              setTimeout(shutdown, 20)
-            })
+            retiring = true
+            socket.end(`${JSON.stringify({ value: { restarted: true } })}\n`, shutdown)
             return
           }
           if (!methods.includes(message.method))
@@ -1240,8 +1264,6 @@ async function runSupervisor(props: {
                 message: error instanceof Error ? error.message : 'Agent runtime failed.',
               }
           socket.end(`${JSON.stringify({ error: failure })}\n`)
-        } finally {
-          inFlight -= 1
         }
       })()
     })
@@ -1266,25 +1288,27 @@ async function runSupervisor(props: {
   const shutdown = (): void => {
     if (shuttingDown) return
     shuttingDown = true
+    retiring = true
     clearInterval(tick)
     clearInterval(cleanup)
     // Stop taking connections and give up the socket and owner record first,
     // so the next request starts a current supervisor instead of waiting here.
-    server.close()
-    void Promise.all([
-      rm(socketFor(props.root), { force: true }),
-      rm(ownerFor(props.root), { force: true }),
-    ])
-      .then(async () => {
-        const deadline = Date.now() + 10_000
-        while (inFlight > 0 && Date.now() < deadline) await delay(25)
-      })
-      .finally(async () => {
-        runner.close()
-        conversations.close()
-        await flushActivityQueue({ root: props.root }).flushed
-        process.exit()
-      })
+    // The listener can still decline requests while the owner is released.
+    // Node unlinks its Unix socket on close. An explicit unlink could remove
+    // a replacement supervisor's listening socket.
+    void rm(ownerFor(props.root), { force: true }).finally(async () => {
+      const deadline = setTimeout(
+        () => connections.forEach((connection) => connection.destroy()),
+        10_000,
+      )
+      deadline.unref()
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+      clearTimeout(deadline)
+      runner.close()
+      conversations.close()
+      await flushActivityQueue({ root: props.root }).flushed
+      process.exit()
+    })
   }
   process.on('SIGTERM', shutdown)
   process.on('SIGINT', shutdown)

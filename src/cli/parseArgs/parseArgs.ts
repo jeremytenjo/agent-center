@@ -5,9 +5,13 @@ export type ParsedArgs = {
 
 const BOOLEAN_FLAGS = new Set([
   'json',
+  'all',
   'help',
   'version',
   'confirm-human',
+  'authorize-model-use',
+  'completed-only',
+  'standalone',
   'confirm-hooks',
   'inherit-worktrees',
   'implementation-only',

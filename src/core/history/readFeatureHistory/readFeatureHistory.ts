@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { relative } from 'node:path'
+import { relative, sep } from 'node:path'
 import { promisify } from 'node:util'
 
 import { resolveFeatureDirectory } from '../../repositories/featureRepository/resolveFeatureDirectory/resolveFeatureDirectory'
@@ -31,7 +31,13 @@ export async function readFeatureHistory(props: {
     featuresRoot,
     featureId: props.featureId,
   })
-  const featurePath = relative(props.root, paths.featureDirectory)
+  const featurePath = relative(props.root, paths.featureDirectory).split(sep).join('/')
+  const pathspecs = [
+    ':(literal)' + featurePath,
+    ...['context', 'posts', 'changelog'].map(
+      (directory) => ':(exclude,literal)' + featurePath + '/content/' + directory,
+    ),
+  ]
 
   const [log, status] = await Promise.all([
     run(
@@ -43,11 +49,11 @@ export async function readFeatureHistory(props: {
         '--name-only',
         '--format=%x1e%H%x1f%an%x1f%aI%x1f%s%x1f%b%x1f',
         '--',
-        featurePath,
+        ...pathspecs,
       ],
       { maxBuffer: 10 * 1024 * 1024 },
     ),
-    run('git', ['-C', props.root, 'status', '--short', '--', featurePath], {
+    run('git', ['-C', props.root, 'status', '--short', '--', ...pathspecs], {
       maxBuffer: 1024 * 1024,
     }),
   ]).catch(() => [{ stdout: '' }, { stdout: '' }])

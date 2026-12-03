@@ -104,9 +104,13 @@ test('streams, delivers and resumes the same thread after restart', async () => 
     assert.equal(first.history.turns.length, 2)
     assert.match(first.progress, /working/)
     runner.close()
-    await new Promise((resolve) => setTimeout(resolve, 100))
     second = createAgentRunner({ root: fixture.root, command: executable })
-    const resumed = await second.inspect({ featureId: fixture.featureId, runId: run.id })
+    const deadline = Date.now() + 5_000
+    let resumed = await second.inspect({ featureId: fixture.featureId, runId: run.id })
+    while (resumed.run.status === 'running' && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 25))
+      resumed = await second.inspect({ featureId: fixture.featureId, runId: run.id })
+    }
     assert.equal(resumed.run.status, 'interrupted')
     assert.equal(resumed.run.threadId, run.threadId)
     assert.equal(resumed.history.turns.length, 2)

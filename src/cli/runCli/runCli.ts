@@ -18,6 +18,8 @@ import {
 import { runStatusCommand } from '../commands/statusCommands'
 import { runBranchCommand } from '../commands/branchCommands'
 import { runExternalActivityCommand } from '../commands/externalActivityCommands'
+import { runContentCommand } from '../commands/contentCommand/contentCommand'
+import { runKnowledgeCommand } from '../commands/knowledgeCommand/knowledgeCommand'
 import { runActivityCommand } from '../commands/activityCommands'
 import { runGitActivityCommand } from '../commands/gitActivityCommand/gitActivityCommand'
 import { runDatabaseCommand } from '../commands/databaseCommands'
@@ -135,6 +137,39 @@ Development activity:
     [--since <ISO date>] [--until <ISO date>] [--transcript <native-path>] [--json]
   ac activity external bind <integration> <native-session> --root <checkout>
 
+Content:
+  ac content list [--all | --project <id>] [--feature <id>] [--category posts|changelog]
+    [--type <type>] [--status <status>] [--tag <tag>] [--context <id>]
+    [--since <ISO time>] [--until <ISO time>] [--search <phrase>] [--limit <n>] [--offset <n>]
+  ac content show | evidence <id> [--project <id>]
+  ac content create --title <title> --type <type> [--category posts|changelog] [--feature <id>]
+    [--fields <JSON object>] [--body <text> | --body-file <file>] [--slug <slug>]
+  ac content update <id> --expected <token> [--fields <JSON object>] [--body <text> | --body-file <file>]
+  ac content rename <id> --expected <token> --slug <slug>
+  ac content reassociate <id> --expected <token> --feature <id> | --standalone
+  ac content archive | restore <id> --expected <token> [--status <status>]
+  ac content attach <id> --expected <token> --name <filename> --file <local-file>
+  ac content rename-media <id> --expected <token> --name <filename> --to <filename>
+  ac content remove <id> --expected <token> --confirm-human
+  ac content remove-media <id> --expected <token> --name <filename> --confirm-human
+  ac content rebuild [--project <id>]
+
+Development knowledge:
+  ac knowledge create [--feature <id>] [--title <text>]
+  ac knowledge list | show <context-id>
+  ac knowledge associate <context-id> --feature <id> | --standalone
+  ac knowledge link-conversation <context-id> <conversation-id> [--feature <source-feature>]
+  ac knowledge link-revision <context-id> <revision> [--repository-id <id>]
+  ac knowledge refresh <context-id>
+  ac knowledge extract <context-id> --authorize-model-use [--model <configured-id>] [--completed-only] [--input-budget <bytes>]
+  ac knowledge consolidate <context-id> --authorize-model-use [--model <configured-id>] [--input-budget <bytes>]
+  ac knowledge search [<phrase>] [--context <id>] [--feature <id>] [--type <type>]
+    [--conversation <id>] [--revision <oid>] [--source <ref>] [--provenance <kind>]
+    [--confidence <level>] [--completeness <status>] [--since <iso>] [--until <iso>] [--limit <n>]
+  ac knowledge preview <context-id> [--record <id> ...]
+  ac knowledge persist <context-id> --digest <reviewed-digest> [--record <id> ...]
+  ac knowledge snapshot | index-snapshot <context-id> [--feature <owner-id>]
+
 Global:
   --root <path>   Repository root (defaults to AC_ROOT or the nearest repository root)
   --json          Stable JSON output
@@ -162,6 +197,8 @@ function resolveCommand(props: {
   | 'branch'
   | 'database'
   | 'activity'
+  | 'knowledge'
+  | 'content'
   | 'help' {
   const command = props.args.positionals[0]
   if (!command) return 'help'
@@ -179,6 +216,8 @@ function resolveCommand(props: {
     command === 'architecture' ||
     command === 'branch' ||
     command === 'activity' ||
+    command === 'knowledge' ||
+    command === 'content' ||
     command === 'database'
   ) {
     return command
@@ -263,11 +302,19 @@ export async function runCli(props: {
       }
     }
 
+    const explicitRoot = getStringFlag({ args, name: 'root' })
+    const projectGit =
+      (command === 'knowledge' || command === 'content') && !explicitRoot && !process.env.AC_ROOT
+        ? spawnSync('git', ['-C', props.cwd, 'rev-parse', '--show-toplevel'], {
+            encoding: 'utf8',
+          })
+        : undefined
+    const commandRoot =
+      explicitRoot ??
+      (projectGit?.status === 0 ? projectGit.stdout.trim() : undefined)
     const repository = await resolveRepositoryRoot({
       cwd: props.cwd,
-      ...(getStringFlag({ args, name: 'root' })
-        ? { root: getStringFlag({ args, name: 'root' }) }
-        : {}),
+      ...(commandRoot ? { root: commandRoot } : {}),
     })
 
     let result: CommandResult
@@ -275,6 +322,10 @@ export async function runCli(props: {
       result = await runStatusCommand({ root: repository.root, args })
     } else if (command === 'activity') {
       result = await runActivityCommand({ root: repository.root, args })
+    } else if (command === 'content') {
+      result = await runContentCommand({ root: repository.root, cwd: props.cwd, args })
+    } else if (command === 'knowledge') {
+      result = await runKnowledgeCommand({ root: repository.root, args })
     } else if (command === 'feature') {
       result = await runFeatureCommand({ root: repository.root, args })
     } else if (command === 'discovery') {

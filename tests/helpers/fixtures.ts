@@ -234,7 +234,7 @@ export async function createTempRepository(
     stateFile,
     planVersion: version.planVersion,
     cleanup: async () => {
-      await rm(root, { recursive: true, force: true })
+      await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
     },
   }
 }

@@ -1,3 +1,4 @@
+import { reconcileContent } from '../../content/contentIndex/contentIndex'
 import { randomUUID } from 'node:crypto'
 import { readdir, realpath, stat } from 'node:fs/promises'
 import { isAbsolute, join, relative, sep } from 'node:path'
@@ -354,6 +355,17 @@ export function scheduleActivityReconciliation(props: { root: string }): {
     full = false
     paths.clear()
     try {
+      if (!changed || changed.some((file) => {
+        const path = relative(props.root, file).split(sep).join('/')
+        return /(?:^|\/)content(?:\/|$)|(?:^|\/)agent-center\.config\.ts$/.test(path)
+      })) {
+        try {
+          const { project } = await resolveActivityProject({ root: props.root })
+          await reconcileContent({ project })
+        } catch {
+          reportActivityFailure()
+        }
+      }
       const { failures, deferred } = await reconcileActivity({
         root: props.root,
         paths: changed,

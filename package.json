@@ -15,7 +15,7 @@
     "typecheck": "tsc --noEmit",
     "baseline": "tsx scripts/baseline/runBaseline.ts",
     "contracts:generate": "tsx scripts/contracts/generateContracts.ts",
-    "test": "node --import tsx --import ./tests/setupTestEnv.ts --test tests/*.test.ts",
+    "test": "node scripts/runVerification/runVerification.mjs",
     "test:watch": "node --import tsx --import ./tests/setupTestEnv.ts --test --watch tests/*.test.ts",
     "test:e2e": "playwright test --project app",
     "test:smoke": "playwright test --project smoke",
@@ -74,6 +74,7 @@
     "diff": "8.0.4",
     "dockview-react": "8.9.1",
     "lucide-react": "1.61.0",
+    "mdast-util-from-markdown": "2.1.0",
     "motion": "14.6.0",
     "node-pty": "1.1.0",
     "radix-ui": "1.8.1",
@@ -86,6 +87,7 @@
     "swr": "2.5.1",
     "typescript": "6.0.2",
     "ws": "8.23.0",
+    "yaml": "2.9.1",
     "zod": "4.6.7"
   },
   "devDependencies": {

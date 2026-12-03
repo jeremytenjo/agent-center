@@ -1,3 +1,4 @@
+import { isEditorialContentPath } from '../../../content/isEditorialContentPath/isEditorialContentPath'
 import { createHash } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { constants } from 'node:fs'
@@ -324,6 +325,7 @@ export function classifyGitPaths(props: {
   if (!props.paths.length) return { classification: 'empty' }
   const types = new Set(
     props.paths.map((path) => {
+      if (isEditorialContentPath({ path, featuresPath: props.featuresPath }).editorial) return 'content'
       const featurePrefix = props.featuresPath ? props.featuresPath + '/' : ''
       const scoped =
         featurePrefix && path.startsWith(featurePrefix)

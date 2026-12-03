@@ -13,7 +13,9 @@ process.env.AGENT_CENTER_DATABASE_PATH = join(
   'database',
   'agent-center.sqlite',
 )
-process.on('exit', () => rmSync(directory, { recursive: true, force: true }))
+process.on('exit', () =>
+  rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }),
+)
 
 // Tests must not depend on this machine's Codex sign-in. A fake app-server keeps
 // incidental Codex clients signed in and responsive unless a test supplies its own.

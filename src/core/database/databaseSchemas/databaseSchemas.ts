@@ -1,3 +1,6 @@
+import { contentDatabaseSchema } from '../../content/contentDatabaseSchema/contentDatabaseSchema'
+
+import { knowledgeDatabaseSchema } from '../../knowledge/knowledgeDatabaseSchema/knowledgeDatabaseSchema'
 import { activityDatabaseSchema } from '../../activity/activityDatabaseSchema/activityDatabaseSchema'
 import { DATABASE_ERROR_REASONS, DatabaseError } from '../databaseError/databaseError'
 
@@ -29,10 +32,15 @@ export type DatabaseSchema = {
  * files stay authoritative: tables either hold non-rebuildable operational
  * records or derived indexes that can be rebuilt from the repository.
  */
-export const databaseSchemas: DatabaseSchema[] = [activityDatabaseSchema]
+export const databaseSchemas: DatabaseSchema[] = [
+  activityDatabaseSchema,
+  knowledgeDatabaseSchema,
+  contentDatabaseSchema,
+]
 
 const ownerPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 const transactionStatement = /^\s*(BEGIN|COMMIT|END|ROLLBACK)\b/im
+const triggerBody = /(^\s*CREATE TRIGGER\b[^;]*?)\bBEGIN\b[\s\S]*?^\s*END;/gim
 
 function invalid(props: {
   message: string
@@ -79,7 +87,7 @@ export function validateDatabaseSchemas(props: { schemas: DatabaseSchema[] }): {
           owner: schema.owner,
           version: migration.version,
         })
-      if (transactionStatement.test(migration.sql))
+      if (transactionStatement.test(migration.sql.replace(triggerBody, '$1')))
         throw invalid({
           message: `Migration ${schema.owner} v${migration.version} must not control transactions; the runner wraps each migration in one.`,
           owner: schema.owner,
