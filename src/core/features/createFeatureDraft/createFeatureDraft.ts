@@ -1,3 +1,8 @@
+import { queueActivity } from '../../activity/activityQueue/activityQueue'
+import {
+  projectFeatureCreation,
+  validateProjectedActivity,
+} from '../../activity/activityProjection/activityProjection'
 import { access, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -163,6 +168,10 @@ export async function createFeatureDraft(props: {
     }),
     'utf8',
   )
+  queueActivity({
+    root: props.root,
+    projectBatch: () => validateProjectedActivity(projectFeatureCreation({ feature })),
+  })
   // Preserve the draft if workspace creation fails and report how to recover it.
   try {
     await ensureFeatureWorktree({ root: props.root, featureId })

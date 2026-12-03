@@ -52,8 +52,18 @@ const count = (props: {
   sql: string
 }) => (props.database.prepare(props.sql).get() as { n: number }).n
 
-test('the infrastructure registers no domain schemas', () => {
-  assert.deepEqual(databaseSchemas, [])
+test('the default registry applies the development activity migration', () => {
+  const databasePath = temporaryDatabase()
+  const { database } = getDatabase({ databasePath })
+  assert.ok(databaseSchemas.some((schema) => schema.owner === 'development-activity'))
+  assert.equal(
+    count({
+      database,
+      sql: "SELECT count(*) AS n FROM sqlite_schema WHERE type = 'table' AND name GLOB 'activity_*'",
+    }),
+    4,
+  )
+  closeDatabase({ databasePath })
 })
 
 test('first use creates the database and applies registered migrations once', () => {

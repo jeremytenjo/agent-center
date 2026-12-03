@@ -71,6 +71,7 @@ export async function archiveFeature(props: {
   )
   const at = props.now ?? new Date().toISOString()
   const mutated = await mutateFeatureState({
+    activityRoot: props.root,
     featureId: props.featureId,
     stateFile: bundle.stateFile,
     mutate: (state) => ({

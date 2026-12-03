@@ -1,3 +1,9 @@
+import { flushActivityQueue } from '../src/core/activity/activityQueue/activityQueue'
+import { resolveActivityProject } from '../src/core/activity/projectActivity/projectActivity'
+import {
+  listActivityEvents,
+  readDevelopmentSession,
+} from '../src/core/activity/activityStorage/activityStorage'
 import assert from 'node:assert/strict'
 import { chmod, cp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -560,6 +566,49 @@ test('concurrent implementation starts reserve only one agent', async () => {
     }
     if (original === undefined) delete process.env.AC_CODEX_COMMAND
     else process.env.AC_CODEX_COMMAND = original
+    await fixture.cleanup()
+  }
+})
+
+test('captures a feature task run and native Codex response against the same development session', async () => {
+  const fixture = await createTempRepository()
+  const executable = join(fixture.root, 'fake-codex')
+  await writeFile(
+    executable,
+    fake.replace(
+      "console.log(JSON.stringify({method:'item/agentMessage/delta',params:{delta:'working'}}));",
+      `console.log(JSON.stringify({method:'item/completed',params:{item:{id:'native-reply',type:'agentMessage',text:'private feature response'}}}));
+    console.log(JSON.stringify({method:'turn/completed',params:{turn:{id:'turn-1',status:'completed'}}}));`,
+    ),
+    { mode: 0o755 },
+  )
+  const runner = createAgentRunner({ root: fixture.root, command: executable })
+  try {
+    const { run } = await runner.launch({ featureId: fixture.featureId, taskId: 'T-01' })
+    const { project } = await resolveActivityProject({ root: fixture.root })
+    const deadline = Date.now() + 5000
+    while (Date.now() < deadline) {
+      const { events } = listActivityEvents({ project, featureId: fixture.featureId })
+      if (events.some((event) => event.type === 'session_completed')) break
+      await new Promise((resolve) => setTimeout(resolve, 25))
+    }
+    await flushActivityQueue({ root: fixture.root }).flushed
+    const { events } = listActivityEvents({ project, featureId: fixture.featureId })
+    const reply = events.find((event) => event.type === 'agent_response')!
+    const completed = events.filter((event) => event.type === 'session_completed')
+    assert.equal(completed.length, 1)
+    assert.equal(reply.reference?.id, 'native-reply')
+    assert.equal(reply.agentId, run.agentId)
+    assert.equal(reply.taskId, 'T-01')
+    assert.equal(reply.planVersion, fixture.planVersion)
+    assert.equal(reply.sessionId, completed[0]?.sessionId)
+    const { session } = readDevelopmentSession({ project, sessionId: reply.sessionId! })
+    assert.equal(session?.runId, run.id)
+    assert.equal(session?.harness, 'codex')
+    assert.equal(session?.nativeSessionId, run.threadId)
+    assert.doesNotMatch(JSON.stringify(events), /private feature response/)
+  } finally {
+    runner.close()
     await fixture.cleanup()
   }
 })

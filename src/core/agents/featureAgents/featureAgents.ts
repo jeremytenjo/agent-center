@@ -1,3 +1,4 @@
+import type { DevelopmentSession } from '../../../schemas/activity.schema'
 import { randomUUID } from 'node:crypto'
 
 import { ERROR_CODES, AgentCenterError } from '../../errors/AgentCenterError'
@@ -165,12 +166,15 @@ const toView = (props: FeatureAgentsState): FeatureAgentsView => ({
 })
 
 const mutateAgents = async (props: {
+  activitySession?: DevelopmentSession
   root: string
   featureId: string
   mutate: (current: FeatureAgentsState) => FeatureAgentsState
 }): Promise<FeatureAgentsView> => {
   const bundle = await loadFeatureBundle({ root: props.root, featureId: props.featureId })
   const result = await mutateFeatureState({
+    activityRoot: props.root,
+    activitySession: props.activitySession,
     featureId: props.featureId,
     stateFile: bundle.stateFile,
     mutate: async (state) => {
@@ -498,6 +502,7 @@ export async function handoffFeatureAgentModel(props: {
 }
 
 export async function noteFeatureAgentActivity(props: {
+  activitySession?: DevelopmentSession
   root: string
   featureId: string
   agentId: string
@@ -507,6 +512,7 @@ export async function noteFeatureAgentActivity(props: {
 }): Promise<FeatureAgentsView> {
   const now = new Date().toISOString()
   return mutateAgents({
+    activitySession: props.activitySession,
     root: props.root,
     featureId: props.featureId,
     mutate: (current) => {
@@ -715,6 +721,7 @@ export async function setFeatureAgentDshSession(props: {
 }
 
 export async function appendFeatureAgentMessages(props: {
+  activitySession?: DevelopmentSession
   root: string
   featureId: string
   agentId: string
@@ -727,6 +734,7 @@ export async function appendFeatureAgentMessages(props: {
   if (props.messages.length === 0)
     return listFeatureAgents({ root: props.root, featureId: props.featureId })
   return mutateAgents({
+    activitySession: props.activitySession,
     root: props.root,
     featureId: props.featureId,
     mutate: (current) => {

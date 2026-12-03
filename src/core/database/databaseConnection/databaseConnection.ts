@@ -4,7 +4,10 @@ import { DATABASE_ERROR_REASONS, toDatabaseError } from '../databaseError/databa
 import type { DatabaseSchema } from '../databaseSchemas/databaseSchemas'
 import { migrateDatabase } from '../migrateDatabase/migrateDatabase'
 import { openDatabase } from '../openDatabase/openDatabase'
-import { resolveDatabasePath } from '../resolveDatabasePath/resolveDatabasePath'
+import {
+  assertOutsideRepository,
+  resolveDatabasePath,
+} from '../resolveDatabasePath/resolveDatabasePath'
 
 /** One open connection per database file in this process. */
 const connections = new Map<string, DatabaseSync>()
@@ -24,7 +27,13 @@ export function getDatabase(props: {
 }): { database: DatabaseSync } {
   const databasePath = props.databasePath ?? resolveDatabasePath({}).databasePath
   const existing = connections.get(databasePath)
-  if (existing?.isOpen) return { database: existing }
+  if (existing?.isOpen) {
+    assertOutsideRepository({
+      target: databasePath,
+      repositoryRoot: props.repositoryRoot ?? process.env.AC_ROOT,
+    })
+    return { database: existing }
+  }
   const database = openDatabase({
     databasePath,
     repositoryRoot: props.repositoryRoot ?? process.env.AC_ROOT,

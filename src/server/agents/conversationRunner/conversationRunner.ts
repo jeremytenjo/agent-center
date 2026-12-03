@@ -1,3 +1,7 @@
+import {
+  createRuntimeActivity,
+  type RuntimeActivity,
+} from '../runtimeActivity/runtimeActivity'
 import { recordQuestionAnswers } from '../../../core/agents/questionAnswers/questionAnswers'
 import {
   applyProviderEvents,
@@ -108,6 +112,7 @@ type DshJob = {
   /** Claude Code shares this per-turn lifecycle with the DeepSeek harness. */
   runtime: 'dsh' | 'claude'
   setupConversation: boolean
+  activity: RuntimeActivity
   child: ChildProcessWithoutNullStreams
   busy: boolean
   progress: string
@@ -141,6 +146,7 @@ type PendingApproval = {
 type PendingQuestion = { id: string; questions: unknown[]; createdAt?: string }
 
 type CodexClient = {
+  activity?: RuntimeActivity
   child: ChildProcessWithoutNullStreams
   busy: boolean
   progress: string
@@ -323,7 +329,12 @@ export function createConversationRunner(props: {
 
   const finishDsh = (
     job: DshJob,
-    props2: { conversationId: string; text?: string; error?: string },
+    props2: {
+      conversationId: string
+      text?: string
+      error?: string
+      terminal?: 'completed' | 'interrupted' | 'failed'
+    },
   ): void => {
     if (job.finished) return
     job.finished = true
@@ -357,6 +368,22 @@ export function createConversationRunner(props: {
             rm(directory, { recursive: true, force: true }).catch(() => undefined),
           ),
         )
+        const terminal = job.stopped
+          ? 'interrupted'
+          : props2.terminal === 'interrupted'
+            ? 'interrupted'
+            : props2.error
+              ? 'failed'
+              : 'completed'
+        const changes = turnFileChanges(job.activities)
+        job.activity.finish({
+          status: terminal,
+          observedTurn: props2.terminal === 'completed',
+          changes:
+            !job.stopped && !props2.error && !props2.text?.trim()
+              ? changes.length
+              : undefined,
+        })
         if (job.stopped) {
           await updateAgentConversationRuntime({
             root: props.root,
@@ -366,13 +393,13 @@ export function createConversationRunner(props: {
           return
         }
         // The final message keeps the turn's changes so its card survives later turns.
-        const changes = turnFileChanges(job.activities)
         if (props2.error) {
           const signInRequired =
             job.runtime === 'claude' && isClaudeSignInFailure(props2.error)
           await appendAgentConversationMessages({
             root: props.root,
             id: props2.conversationId,
+            activitySession: job.activity.session(),
             messages: [
               signInRequired && job.setupConversation
                 ? {
@@ -396,6 +423,7 @@ export function createConversationRunner(props: {
           await appendAgentConversationMessages({
             root: props.root,
             id: props2.conversationId,
+            activitySession: job.activity.session(),
             messages: [{ role: 'agent', text, changes }],
           })
             .then(() => dropFileChangeActivities(job.activities))
@@ -416,6 +444,7 @@ export function createConversationRunner(props: {
   }
 
   const sendDsh = async (args: {
+    activity: RuntimeActivity
     conversation: ResolvedConversation['conversation']
     model: AgentModelConfig
     message: string
@@ -608,6 +637,7 @@ export function createConversationRunner(props: {
           })()
     const job: DshJob = {
       runtime,
+      activity: args.activity,
       setupConversation: isSetupConversation(args.conversation),
       child: started.child,
       busy: true,
@@ -632,6 +662,7 @@ export function createConversationRunner(props: {
             ? { ...event, callId: `anonymous-${++job.sequence}` }
             : event,
       }).events
+      args.activity.observe({ normalized, aggregateFileChanges: true })
       job.activities = applyProviderEvents({
         activities: job.activities,
         events: normalized,
@@ -643,6 +674,10 @@ export function createConversationRunner(props: {
           job.progress = item.text.slice(-4000)
       })
       if (event.type === 'session' && typeof event.sessionId === 'string') {
+        args.activity.setNativeSession({
+          id: event.sessionId,
+          resumed: event.sessionId === sessionId,
+        })
         void enqueueSettle(() =>
           updateAgentConversationRuntime({
             root: props.root,
@@ -662,6 +697,12 @@ export function createConversationRunner(props: {
         return
       }
       if (event.type === 'final') {
+        if (
+          sessionId &&
+          event.reason?.kind === 'completed' &&
+          !args.activity.session().nativeSessionId
+        )
+          args.activity.setNativeSession({ id: sessionId, resumed: true })
         const error =
           event.reason?.kind === 'error'
             ? (event.reason.error?.message ?? `${runtimeLabel} failed.`)
@@ -671,6 +712,9 @@ export function createConversationRunner(props: {
         void finishDsh(job, {
           conversationId: args.conversation.id,
           text: event.text ?? '',
+          terminal: normalized.flatMap((item) =>
+            item.kind === 'turn' && item.status !== 'running' ? [item.status] : [],
+          )[0],
           ...(error ? { error } : {}),
         })
       }
@@ -753,6 +797,7 @@ export function createConversationRunner(props: {
       if (codexClients.get(args.conversationId) === client)
         codexClients.delete(args.conversationId)
       if (!client.busy) return
+      client.activity?.finish({ status: client.stopped ? 'interrupted' : 'failed' })
       void enqueueSettle(() =>
         appendAgentConversationMessages({
           root: props.root,
@@ -785,6 +830,14 @@ export function createConversationRunner(props: {
         provider: 'codex',
         input: message,
       }).events
+      client.activity?.observe({
+        normalized,
+        aggregateFileChanges: true,
+        providerTurnId:
+          typeof message.params?.turn?.id === 'string'
+            ? message.params.turn.id
+            : undefined,
+      })
       client.activities = applyProviderEvents({
         activities: client.activities,
         events: normalized,
@@ -848,11 +901,13 @@ export function createConversationRunner(props: {
         })
         client.approvals = []
         const stopped = Boolean(client.stopped)
+        const activity = client.activity
         client.stopped = false
         // Keep busy true until the turn's writes settle, then go idle.
         void enqueueSettle(async () => {
           try {
             if (stopped) {
+              activity?.finish({ status: 'interrupted' })
               await updateAgentConversationRuntime({
                 root: props.root,
                 id: args.conversationId,
@@ -870,12 +925,22 @@ export function createConversationRunner(props: {
             }
             // The final message keeps the turn's changes so its card survives later turns.
             const changes = turnFileChanges(client.activities)
+            activity?.finish({
+              status:
+                status === 'completed' || status === 'interrupted' ? status : 'failed',
+              observedTurn: status === 'completed',
+              changes:
+                status === 'completed' && !client.progress.trim()
+                  ? changes.length
+                  : undefined,
+            })
             if (status === 'completed') {
               const text = client.progress.trim()
               if (text) {
                 await appendAgentConversationMessages({
                   root: props.root,
                   id: args.conversationId,
+                  activitySession: activity?.session(),
                   messages: [{ role: 'agent', text, changes }],
                 })
                   .then(() => dropFileChangeActivities(client.activities))
@@ -892,6 +957,7 @@ export function createConversationRunner(props: {
             await appendAgentConversationMessages({
               root: props.root,
               id: args.conversationId,
+              activitySession: activity?.session(),
               messages: [{ role: 'error', text: failure, changes }],
             })
               .then(() => dropFileChangeActivities(client.activities))
@@ -921,6 +987,7 @@ export function createConversationRunner(props: {
   }
 
   const sendCodex = async (args: {
+    activity: RuntimeActivity
     conversation: ResolvedConversation['conversation']
     model: AgentModelConfig
     message: string
@@ -972,6 +1039,11 @@ export function createConversationRunner(props: {
         )
         client.threadId = threadId
       }
+      client.activity = args.activity
+      args.activity.setNativeSession({
+        id: client.threadId!,
+        resumed: Boolean(args.conversation.threadId),
+      })
       client.runtimeRoot = runtimeRoot
       client.baseline = await readGitChanges({ root: runtimeRoot })
       client.startRevision = await readGitRevision({ root: runtimeRoot })
@@ -1175,6 +1247,17 @@ export function createConversationRunner(props: {
           'This conversation is still responding. Try again when it finishes.',
         )
       }
+      const activity = createRuntimeActivity({
+        root: props.root,
+        model: resolved.model,
+        identity: {
+          agentId: resolved.conversation.id,
+          conversationId: resolved.conversation.id,
+          agentTypeId: resolved.conversation.typeId,
+          workspaceId:
+            resolved.conversation.workspaceId ?? resolved.conversation.workspaceBranch,
+        },
+      })
       const attachments: { id: string; name: string; path: string }[] = []
       const { files: decoded } = decodeAttachments({
         attachments: args.attachments ?? [],
@@ -1203,6 +1286,7 @@ export function createConversationRunner(props: {
           await appendAgentConversationMessages({
             root: props.root,
             id: args.conversationId,
+            activitySession: activity.session(),
             messages: [
               {
                 role: 'user',
@@ -1237,6 +1321,7 @@ export function createConversationRunner(props: {
         })
         if (resolved.model.runtime === 'dsh' || resolved.model.runtime === 'claude') {
           return await sendDsh({
+            activity,
             conversation: resolved.conversation,
             model: resolved.model,
             message: agentMessage,
@@ -1244,12 +1329,14 @@ export function createConversationRunner(props: {
           })
         }
         return await sendCodex({
+          activity,
           conversation: resolved.conversation,
           model: resolved.model,
           message: agentMessage,
           connection,
         })
       } catch (error) {
+        activity.finish({ status: 'failed' })
         if (setupConversation && error instanceof CodexSignInRequiredError)
           return replyWithProviderSteps()
         await enqueueSettle(() =>
@@ -1282,6 +1369,7 @@ export function createConversationRunner(props: {
           : { decision: args.decision }
       client.child.stdin.write(`${JSON.stringify({ id: approval.requestId, result })}\n`)
       client.approvals = client.approvals.filter((item) => item.id !== args.approvalId)
+      client.activity?.resolveApproval({ id: approval.id, decision: args.decision })
       return { ok: true }
     },
     answerQuestion: async (args: {
@@ -1309,6 +1397,7 @@ export function createConversationRunner(props: {
         appendAgentConversationMessages({
           root: props.root,
           id: args.conversationId,
+          activitySession: dshJobs.get(args.conversationId)?.activity.session(),
           messages: [{ role: 'user', text: record.text, answers: record.answers }],
         }),
       ).catch(() => undefined)
@@ -1359,13 +1448,17 @@ export function createConversationRunner(props: {
     close: (): void => {
       claudePool.close()
       dshJobs.forEach((job) => {
+        if (job.busy) job.activity.finish({ status: 'interrupted' })
         job.child.kill()
         job.turnDirectories.forEach((directory) => {
           void rm(directory, { recursive: true, force: true }).catch(() => undefined)
         })
       })
       dshJobs.clear()
-      codexClients.forEach((client) => client.child.kill())
+      codexClients.forEach((client) => {
+        if (client.busy) client.activity?.finish({ status: 'interrupted' })
+        client.child.kill()
+      })
       codexClients.clear()
     },
   }

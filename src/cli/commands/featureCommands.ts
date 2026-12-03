@@ -282,6 +282,7 @@ export async function runFeatureCommand(props: CommandContext): Promise<CommandR
     const acknowledged = getStringFlags({ args: props.args, name: 'acknowledge' })
     const note = getStringFlag({ args: props.args, name: 'note' })
     const mutated = await mutateFeatureState({
+      activityRoot: props.root,
       featureId,
       stateFile: bundle.stateFile,
       mutate: (state) => {
@@ -332,6 +333,7 @@ export async function runFeatureCommand(props: CommandContext): Promise<CommandR
     const note = getStringFlag({ args: props.args, name: 'note' })
     const bundle = await loadFeatureBundle({ root: props.root, featureId })
     const mutated = await mutateFeatureState({
+      activityRoot: props.root,
       featureId,
       stateFile: bundle.stateFile,
       mutate: (state) => {

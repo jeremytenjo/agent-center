@@ -1,3 +1,10 @@
+import {
+  createRuntimeActivity,
+  type RuntimeActivity,
+} from '../runtimeActivity/runtimeActivity'
+import { activityKey } from '../../../core/activity/projectActivity/projectActivity'
+import type { DevelopmentSession } from '../../../schemas/activity.schema'
+import { AGENT_CENTER_AGENT_TYPE_ID } from '../../../schemas/agentType.schema'
 import { recordQuestionAnswers } from '../../../core/agents/questionAnswers/questionAnswers'
 import {
   claudeSignInRequiredMessage,
@@ -26,6 +33,7 @@ import {
   appendWorkingTreeChanges,
   readGitChanges,
   readGitRevision,
+  turnFileChanges,
 } from '../gitChanges/gitChanges'
 import type { ProviderActivity } from '../../../schemas/providerEvent.schema'
 import { decodeAttachments } from '../attachments/attachments'
@@ -101,6 +109,7 @@ type PendingApproval = {
   permissions?: Record<string, unknown>
 }
 type Client = {
+  activity?: RuntimeActivity
   child: ChildProcessWithoutNullStreams
   call: (method: string, params: unknown) => Promise<any>
   notify: (method: string, params?: unknown) => void
@@ -113,6 +122,7 @@ type Client = {
 }
 type PendingQuestion = { id: string; questions: unknown[]; createdAt?: string }
 type DshJob = {
+  activity: RuntimeActivity
   child: ChildProcessWithoutNullStreams
   busy: boolean
   progress: string
@@ -209,6 +219,7 @@ const transcriptFromItems = (items: ThreadItem[]): FeatureAgentMessage[] =>
     )
     .map((item) => ({
       id: item.id ?? randomUUID(),
+      providerItem: true,
       role:
         item.type === 'userMessage'
           ? 'user'
@@ -371,6 +382,7 @@ export function createAgentRunner(props: {
   const appendMessages = async (args: {
     featureId: string
     agentId: string
+    activitySession?: DevelopmentSession
     messages: { role: TranscriptRole; text: string }[]
   }): Promise<void> => {
     await appendFeatureAgentMessages({
@@ -378,6 +390,7 @@ export function createAgentRunner(props: {
       featureId: args.featureId,
       agentId: args.agentId,
       messages: args.messages,
+      activitySession: args.activitySession,
     })
   }
   const saveDshSession = async (args: {
@@ -524,11 +537,24 @@ export function createAgentRunner(props: {
       root: props.root,
       featureId: args.featureId,
     })
+    const activity = createRuntimeActivity({
+      root: props.root,
+      model: args.model,
+      identity: {
+        featureId: args.featureId,
+        agentId: args.agent.id,
+        conversationId: args.agent.id,
+        agentTypeId: AGENT_CENTER_AGENT_TYPE_ID,
+        workspaceId: args.agent.worktreeBranch,
+        planVersion,
+      },
+    })
     const displayText = [args.message, prepared.text].filter(Boolean).join('\n')
     if (!args.retry) {
       await appendMessages({
         featureId: args.featureId,
         agentId: args.agent.id,
+        activitySession: activity.session(),
         messages: [{ role: 'user', text: displayText }],
       })
       await noteFeatureAgentActivity({
@@ -624,9 +650,9 @@ export function createAgentRunner(props: {
       end: () => void
       patchDirectory?: string
       questionDirectory?: string
-    } =
+    } = await (
       runtime === 'claude'
-        ? await (async () => {
+        ? (async () => {
             const systemPrompt = agentSystemInstructions({
               featureId: args.featureId,
               agentName: args.agent.name,
@@ -700,7 +726,7 @@ export function createAgentRunner(props: {
               questionDirectory: join(turn.directory, 'questions'),
             }
           })()
-        : await (async () => {
+        : (async () => {
             const patch = await writeDshModelPatch(
               args.model,
               args.agent.reasoningEffort,
@@ -764,8 +790,14 @@ export function createAgentRunner(props: {
               questionDirectory,
             }
           })()
+    ).catch((error: unknown) => {
+      activity.finish({ status: 'failed' })
+      throw error
+    })
+    activity.start()
     sentBriefings.set(jobKey, briefing)
     const job: DshJob = {
+      activity,
       child: started.child,
       busy: true,
       progress: runtime === 'claude' ? 'Starting Claude…' : 'Starting DeepSeek…',
@@ -778,7 +810,11 @@ export function createAgentRunner(props: {
         : {}),
     }
     dshJobs.set(jobKey, job)
-    const finish = async (result: { text?: string; error?: string }): Promise<void> => {
+    const finish = async (result: {
+      text?: string
+      error?: string
+      terminal?: 'completed' | 'failed' | 'interrupted'
+    }): Promise<void> => {
       if (finished) return
       finished = true
       job.progress = ''
@@ -799,6 +835,7 @@ export function createAgentRunner(props: {
         sessionId &&
         result.error?.includes('flush on a closed handle')
       ) {
+        activity.finish({ status: 'failed' })
         try {
           await setFeatureAgentDshSession({
             root: props.root,
@@ -828,6 +865,13 @@ export function createAgentRunner(props: {
           baseline: changesBaseline,
           ...(startRevision ? { revision: startRevision } : {}),
         }).catch(() => undefined)
+      activity.finish({
+        status: job.stopped
+          ? 'interrupted'
+          : (result.terminal ?? (result.error ? 'failed' : 'completed')),
+        observedTurn: result.terminal === 'completed',
+        changes: job.stopped ? undefined : turnFileChanges(job.providerActivities).length,
+      })
       job.busy = false
       const directPlanEdits =
         job.stopped || runtimeRoot === props.root
@@ -865,6 +909,7 @@ export function createAgentRunner(props: {
           await appendMessages({
             featureId: args.featureId,
             agentId: args.agent.id,
+            activitySession: activity.session(),
             messages: [{ role: 'agent', text: result.text }],
           }).catch(() => undefined)
       }
@@ -877,11 +922,16 @@ export function createAgentRunner(props: {
             ? { ...event, callId: `anonymous-${++job.sequence}` }
             : event,
       }).events
+      activity.observe({ normalized, aggregateFileChanges: true })
       job.providerActivities = applyProviderEvents({
         activities: job.providerActivities,
         events: normalized,
       }).activities
       if (event.type === 'session' && typeof event.sessionId === 'string') {
+        activity.setNativeSession({
+          id: event.sessionId,
+          resumed: event.sessionId === sessionId,
+        })
         sessionWrite = sessionWrite
           .then(() =>
             saveDshSession({
@@ -905,6 +955,12 @@ export function createAgentRunner(props: {
       } else if (event.type === 'tool_call' && !job.thinking) {
         job.progress = `Using ${event.tool ?? 'a tool'}…`
       } else if (event.type === 'final') {
+        if (
+          sessionId &&
+          event.reason?.kind === 'completed' &&
+          !activity.session().nativeSessionId
+        )
+          activity.setNativeSession({ id: sessionId, resumed: true })
         const error =
           event.reason?.kind === 'error'
             ? (event.reason.error?.message ?? `${runtimeLabel} failed.`)
@@ -913,6 +969,9 @@ export function createAgentRunner(props: {
               : undefined
         void finish({
           text: event.text ?? '',
+          terminal: normalized.flatMap((item) =>
+            item.kind === 'turn' && item.status !== 'running' ? [item.status] : [],
+          )[0],
           error:
             error ??
             (event.text?.trim()
@@ -1025,6 +1084,7 @@ export function createAgentRunner(props: {
       if (clients.get(key(args.featureId, args.runId)) === client)
         clients.delete(key(args.featureId, args.runId))
       if (!registered) return
+      client.activity?.finish({ status: 'interrupted' })
       void loadFeatureBundle({ root: props.root, featureId: args.featureId })
         .then(({ state }) => {
           const run = (state.agentRuns ?? []).find(
@@ -1062,6 +1122,20 @@ export function createAgentRunner(props: {
       } catch {
         return
       }
+      const normalized = translateProviderEvent({
+        provider: 'codex',
+        input: message,
+      }).events
+      client.activity?.observe({
+        normalized,
+        nativeFeatureTranscript: true,
+        providerTurnId:
+          typeof message.params?.turn?.id === 'string'
+            ? message.params.turn.id
+            : undefined,
+        providerItem:
+          message.method === 'item/completed' ? message.params?.item : undefined,
+      })
       if (message.id !== undefined && !message.method && typeof message.id === 'number') {
         const entry = pending.get(message.id)
         if (entry) {
@@ -1075,10 +1149,7 @@ export function createAgentRunner(props: {
         const method = message.method
         if (method.endsWith('/requestApproval')) {
           const params = message.params ?? {}
-          const normalizedApproval = translateProviderEvent({
-            provider: 'codex',
-            input: message,
-          }).events.find((item) => item.kind === 'approval')
+          const normalizedApproval = normalized.find((item) => item.kind === 'approval')
           if (normalizedApproval?.kind !== 'approval') return
           client.approvals.push({
             id: normalizedApproval.id,
@@ -1102,10 +1173,7 @@ export function createAgentRunner(props: {
           `${JSON.stringify({ id: message.id, error: { code: -32601, message: 'This client cannot approve this request.' } })}\n`,
         )
       } else if (message.method === 'item/agentMessage/delta') {
-        const event = translateProviderEvent({
-          provider: 'codex',
-          input: message,
-        }).events.find((item) => item.kind === 'message')
+        const event = normalized.find((item) => item.kind === 'message')
         client.progress = (
           client.progress + (event?.kind === 'message' ? event.text : '')
         ).slice(-30000)
@@ -1117,6 +1185,15 @@ export function createAgentRunner(props: {
           | { status?: string; error?: { message?: string } }
           | undefined
         const status = turn?.status
+        client.activity?.finish({
+          status:
+            status === 'completed' || status === 'interrupted'
+              ? status
+              : client.stopped
+                ? 'interrupted'
+                : 'failed',
+          observedTurn: status === 'completed',
+        })
         // Codex reports the reason a turn failed; keep it instead of a generic status.
         const failure = describeCodexTurnFailure({
           message:
@@ -1587,7 +1664,12 @@ export function createAgentRunner(props: {
     message: string
     attachments?: PendingAttachment[]
     connection: AgentModelConnection
-    runtimeModelId?: string
+    model: AgentModelConfig
+    workspaceId?: string
+    planVersion?: string
+    newThread?: boolean
+    recordUser?: boolean
+    storeUser?: (session?: DevelopmentSession) => Promise<void>
     effort?: string
     runtimeRoot?: string
   }) => {
@@ -1606,6 +1688,7 @@ export function createAgentRunner(props: {
     const input = [{ type: 'text', text, text_elements: [] }]
     try {
       if (client.busy) {
+        await args.storeUser?.(client.activity?.session())
         if (!client.turnId)
           throw new Error('The current turn is starting; try again shortly.')
         await client.call('turn/steer', {
@@ -1613,21 +1696,51 @@ export function createAgentRunner(props: {
           expectedTurnId: client.turnId,
           input,
         })
+        if (args.recordUser) client.activity?.recordUserMessage({ id: randomUUID() })
         return { delivered: true }
       }
+      const activity = createRuntimeActivity({
+        root: props.root,
+        model: args.model,
+        nativeSessionId: args.run.threadId,
+        runSession:
+          args.run.taskId && ['starting', 'running'].includes(args.run.status)
+            ? {
+                id: activityKey({ parts: [args.featureId, args.run.id, 'run'] }),
+                startedAt: args.run.startedAt,
+              }
+            : undefined,
+        identity: {
+          featureId: args.featureId,
+          agentId: args.run.agentId,
+          conversationId: args.run.agentId,
+          agentTypeId: AGENT_CENTER_AGENT_TYPE_ID,
+          taskId: args.run.taskId || undefined,
+          runId: args.run.taskId ? args.run.id : undefined,
+          planVersion: args.run.planVersion || args.planVersion,
+          workspaceId: args.workspaceId,
+        },
+      })
+      client.activity = activity
+      activity.start()
+      if (args.run.threadId && !args.newThread)
+        activity.setNativeSession({ id: args.run.threadId, resumed: true })
       client.busy = true
       client.progress = ''
       client.stopped = false
+      if (args.recordUser) activity.recordUserMessage({ id: 'user' })
       try {
+        await args.storeUser?.(activity.session())
         const started = await client.call('turn/start', {
           threadId: args.run.threadId,
           input,
-          ...(args.runtimeModelId ? { model: args.runtimeModelId } : {}),
+          model: args.model.model,
           ...(args.effort ? { effort: args.effort } : {}),
         })
         if (client.busy) client.turnId = started?.turn?.id
         return { delivered: true }
       } catch (error) {
+        activity.finish({ status: 'failed' })
         client.busy = false
         throw error
       }
@@ -1719,6 +1832,25 @@ export function createAgentRunner(props: {
           runId: run.id,
           patch: { threadId, status: 'running' },
         })
+        client.activity = createRuntimeActivity({
+          root: props.root,
+          model: resolved.model,
+          runSession: {
+            id: activityKey({ parts: [args.featureId, run.id, 'run'] }),
+            startedAt: run.startedAt,
+          },
+          identity: {
+            featureId: args.featureId,
+            taskId: run.taskId,
+            planVersion: run.planVersion,
+            runId: run.id,
+            agentId: resolved.agent.id,
+            conversationId: resolved.agent.id,
+            agentTypeId: AGENT_CENTER_AGENT_TYPE_ID,
+            workspaceId: resolved.agent.worktreeBranch,
+          },
+        })
+        client.activity.setNativeSession({ id: threadId, resumed: Boolean(run.threadId) })
         client.busy = true
         const started = await client.call('turn/start', {
           threadId,
@@ -1843,7 +1975,9 @@ export function createAgentRunner(props: {
         message: args.message,
         attachments: args.attachments,
         connection,
-        runtimeModelId: resolved.model.model,
+        model: resolved.model,
+        workspaceId: resolved.agent.worktreeBranch,
+        recordUser: true,
         effort: resolved.agent.reasoningEffort,
       })
     },
@@ -1980,6 +2114,7 @@ export function createAgentRunner(props: {
       client.approvals = client.approvals.filter(
         (candidate) => candidate.id !== approval.id,
       )
+      client.activity?.resolveApproval({ id: approval.id, decision: args.decision })
       return { ok: true }
     },
     answerQuestion: async (args: {
@@ -2008,6 +2143,7 @@ export function createAgentRunner(props: {
           root: props.root,
           featureId: args.featureId,
           agentId: resolved.agent.id,
+          activitySession: job.activity.session(),
           messages: [{ role: 'user', text: record.text, answers: record.answers }],
         }).catch(() => undefined)
       }
@@ -2057,6 +2193,25 @@ export function createAgentRunner(props: {
       const runtime = await agentRuntimeRoot({ featureId: args.featureId, agent })
       agent = runtime.agent
       const runtimeRoot = runtime.root
+      let userRecorded = false
+      const storeUser = async (activitySession?: DevelopmentSession): Promise<void> => {
+        if (userRecorded) return
+        userRecorded = true
+        await noteFeatureAgentActivity({
+          root: props.root,
+          featureId: args.featureId,
+          agentId: agent.id,
+          activitySession,
+          role: 'user',
+          text: [
+            args.message,
+            ...(args.attachments ?? []).map(
+              (attachment) => `Attached: ${attachment.name}`,
+            ),
+          ].join('\n'),
+          searchText: true,
+        }).catch(() => undefined)
+      }
       try {
         if (
           agent.name.trim() === 'New agent' &&
@@ -2092,19 +2247,6 @@ export function createAgentRunner(props: {
           }).catch(() => undefined)
           return result
         }
-        await noteFeatureAgentActivity({
-          root: props.root,
-          featureId: args.featureId,
-          agentId: agent.id,
-          role: 'user',
-          text: [
-            args.message,
-            ...(args.attachments ?? []).map(
-              (attachment) => `Attached: ${attachment.name}`,
-            ),
-          ].join('\n'),
-          searchText: true,
-        }).catch(() => undefined)
         const result = await (async () => {
           const active = await activeRunForAgent({ featureId: args.featureId, agent })
           if (active)
@@ -2114,7 +2256,10 @@ export function createAgentRunner(props: {
               message: args.message,
               attachments: args.attachments,
               connection,
-              runtimeModelId: requested.model,
+              model: requested,
+              storeUser,
+              workspaceId: agent.worktreeBranch,
+              planVersion: archived.planVersion,
               effort: agent.reasoningEffort,
               runtimeRoot,
             })
@@ -2131,7 +2276,11 @@ export function createAgentRunner(props: {
             message: args.message,
             attachments: args.attachments,
             connection,
-            runtimeModelId: requested.model,
+            model: requested,
+            workspaceId: agent.worktreeBranch,
+            planVersion: archived.planVersion,
+            newThread: !agent.threadId,
+            storeUser,
             effort: agent.reasoningEffort,
             runtimeRoot,
           })
@@ -2143,6 +2292,7 @@ export function createAgentRunner(props: {
         }).catch(() => undefined)
         return result
       } catch (error) {
+        if (requested.runtime === 'codex') await storeUser()
         await noteFeatureAgentActivity({
           root: props.root,
           featureId: args.featureId,
@@ -2321,10 +2471,14 @@ export function createAgentRunner(props: {
       return result
     },
     close: () => {
-      clients.forEach((client) => client.child.kill())
+      clients.forEach((client) => {
+        if (client.busy) client.activity?.finish({ status: 'interrupted' })
+        client.child.kill()
+      })
       clients.clear()
       claudePool.close()
       dshJobs.forEach((job) => {
+        if (job.busy) job.activity.finish({ status: 'interrupted' })
         job.child.kill()
         if (job.patchDirectory)
           void rm(job.patchDirectory, { recursive: true, force: true }).catch(

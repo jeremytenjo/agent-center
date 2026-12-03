@@ -1,3 +1,4 @@
+import { activityDatabaseSchema } from '../../activity/activityDatabaseSchema/activityDatabaseSchema'
 import { DATABASE_ERROR_REASONS, DatabaseError } from '../databaseError/databaseError'
 
 /**
@@ -24,11 +25,11 @@ export type DatabaseSchema = {
 
 /**
  * Every schema the application uses. A feature that stores operational data
- * adds its schema here; the infrastructure itself registers none. Repository
+ * registers its schema here. Repository
  * files stay authoritative: tables either hold non-rebuildable operational
  * records or derived indexes that can be rebuilt from the repository.
  */
-export const databaseSchemas: DatabaseSchema[] = []
+export const databaseSchemas: DatabaseSchema[] = [activityDatabaseSchema]
 
 const ownerPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 const transactionStatement = /^\s*(BEGIN|COMMIT|END|ROLLBACK)\b/im

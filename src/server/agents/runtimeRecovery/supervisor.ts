@@ -1,3 +1,4 @@
+import { flushActivityQueue } from '../../../core/activity/activityQueue/activityQueue'
 import { spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import {
@@ -373,9 +374,11 @@ async function recycleIfOutdated(props: {
   stampCheckedAt.set(props.root, Date.now())
   const expected = await runtimeStamp(props).catch(() => null)
   if (!expected) return false
-  const running = await request({ root: props.root, method: 'stamp', timeout: 2000 }).catch(
-    () => null,
-  )
+  const running = await request({
+    root: props.root,
+    method: 'stamp',
+    timeout: 2000,
+  }).catch(() => null)
   if (running === expected && !(await bridgeGone({ root: props.root }))) return false
   try {
     await request({ root: props.root, method: 'restart', timeout: 15_000 })
@@ -420,9 +423,11 @@ function reachable(url: string): Promise<boolean> {
 async function bridgeGone(props: { root: string }): Promise<boolean> {
   const ours = process.env.AGENT_CENTER_BROWSER_CONTROL_URL?.trim()
   if (!ours) return false
-  const running = await request({ root: props.root, method: 'bridge', timeout: 2000 }).catch(
-    () => null,
-  )
+  const running = await request({
+    root: props.root,
+    method: 'bridge',
+    timeout: 2000,
+  }).catch(() => null)
   if (typeof running !== 'string' || running === ours) return false
   if (running && (await reachable(running))) return false
   return true
@@ -560,7 +565,8 @@ export function createRuntimeSupervisor(props: {
       if (property === 'close') return target.close
       if (typeof property !== 'string' || !methods.includes(property as Method))
         return undefined
-      return (args: unknown) => callSupervisor({ ...props, method: property as Method, args })
+      return (args: unknown) =>
+        callSupervisor({ ...props, method: property as Method, args })
     },
   })
 }
@@ -1272,9 +1278,10 @@ async function runSupervisor(props: {
         const deadline = Date.now() + 10_000
         while (inFlight > 0 && Date.now() < deadline) await delay(25)
       })
-      .finally(() => {
+      .finally(async () => {
         runner.close()
         conversations.close()
+        await flushActivityQueue({ root: props.root }).flushed
         process.exit()
       })
   }

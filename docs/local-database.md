@@ -1,8 +1,8 @@
 # Local database
 
 Agent Center keeps one SQLite database per installation and user data profile.
-It holds local operational data: future agent sessions, development activity,
-processing checkpoints, jobs and search indexes. It is not a source of truth for
+It holds local operational data, including development sessions, activity events,
+and processing checkpoints. It is not a source of truth for
 anything a repository already stores. Feature definitions, `state.json`,
 approvals, verification evidence, conversations, posts and changelogs remain the
 authoritative copies in their repositories, and the database must never become
@@ -160,3 +160,36 @@ opening reports `corrupt`, `open_failed` or `unsupported_filesystem`, or
 
 If there is no backup, step 3 is starting with no database: Agent Center
 creates a new empty one on next use. Repository data is unaffected.
+
+
+## Development activity
+
+The development activity engine uses the canonical project root as its local
+repository association. Two paths resolving to the same root share an identity.
+Separate checkouts and moved roots have distinct identities.
+
+The engine stores four tables. `activity_projects` maps project IDs to repository
+roots. `activity_sessions` ties runtime attempts and feature task runs to agent,
+conversation, provider, model, harness, and client identities when observed.
+`activity_events` stores versioned events and references. `activity_checkpoints`
+records which source files a reconciliation pass has processed.
+
+Server-side callers use `resolveActivityProject`, `ingestActivity`,
+`listActivityEvents`, and `readDevelopmentSession` under `src/core/activity`.
+Event identity is derived from the project, source, and source record ID.
+Replay keeps the original event ID, and a live observation can enrich an event
+first seen by reconciliation. Event queries are paginated by time and ID.
+
+Project servers reconcile retained conversations, feature state, and feature
+definition creation dates at startup and once per minute. Each successful import
+commits its checkpoint with its events. Reconciliation can also be called
+directly through `reconcileActivity`. Removed or truncated source records and
+provider-only activity that was never written to SQLite can leave gaps. Back
+up this database to preserve runtime-only activity.
+
+The activity collector stores record IDs, lifecycle values, and counts. Message
+text, tool arguments and output, diffs, and authentication material stay in
+their original systems. The live queue logs capture failures locally and retries
+in memory.
+`pruneRedundantActivity` can remove older runtime tool and file-change detail
+in bounded batches while preserving lifecycle events and durable record references.

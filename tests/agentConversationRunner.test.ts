@@ -12,6 +12,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
+import { flushActivityQueue } from '../src/core/activity/activityQueue/activityQueue'
+import { resolveActivityProject } from '../src/core/activity/projectActivity/projectActivity'
+import { reconcileActivity } from '../src/core/activity/reconcileActivity/reconcileActivity'
+import {
+  listActivityEvents,
+  readDevelopmentSession,
+} from '../src/core/activity/activityStorage/activityStorage'
+
 import {
   createAgentConversation,
   getAgentConversation,
@@ -770,6 +778,16 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
         ).conversation.messages.some((message) => message.text === 'Decision: decline'),
       label: 'the approval result',
     })
+    await flushActivityQueue({ root: fixture.root }).flushed
+    const { project } = await resolveActivityProject({ root: fixture.root })
+    const { events } = listActivityEvents({ project, agentId: conversation.id })
+    const request = events.find((event) => event.type === 'approval_requested')
+    const resolution = events.find((event) => event.type === 'approval_resolved')
+    assert.deepEqual(request?.metadata, { kind: 'command' })
+    assert.deepEqual(resolution?.metadata, { status: 'decline' })
+    assert.equal(request?.reference?.id, resolution?.reference?.id)
+    assert.equal(request?.sessionId, resolution?.sessionId)
+    assert.doesNotMatch(JSON.stringify([request, resolution]), /pwd|Run pwd/)
   } finally {
     runner.close()
     await fixture.cleanup()
@@ -1224,6 +1242,121 @@ test('a signed-out setup conversation replies with provider setup steps instead 
         /Open General settings/.test(error.message) && !/codex login/.test(error.message),
     )
   } finally {
+    runner.close()
+    await fixture.cleanup()
+  }
+})
+
+test('captures simultaneous custom conversations and coalesces streamed Codex replies', async () => {
+  const fixture = await createTempRoot()
+  const command = await writeExecutable({
+    root: fixture.root,
+    name: 'streaming-codex',
+    source: fakeCodex.replace(
+      "console.log(JSON.stringify({ method: 'item/agentMessage/delta', params: { delta: 'Fake ' } }))",
+      "for (let index = 0; index < 300; index++) console.log(JSON.stringify({ method: 'item/agentMessage/delta', params: { delta: 'token ' } }))",
+    ),
+  })
+  const runner = createConversationRunner({ root: fixture.root, command })
+  try {
+    const first = await createConversationFixture({
+      root: fixture.root,
+      modelId: 'gpt-6.1-terra',
+    })
+    const second = await createAgentConversation({
+      root: fixture.root,
+      input: { typeId: first.type.id },
+    })
+    const ids = [first.conversation.id, second.id]
+    await Promise.all(
+      ids.map((conversationId) =>
+        runner.send({ conversationId, message: 'Test concurrent activity' }),
+      ),
+    )
+    await waitFor({
+      label: 'both streamed replies',
+      check: async () =>
+        (
+          await Promise.all(
+            ids.map(async (id) =>
+              (await getAgentConversation({ root: fixture.root, id })).messages.some(
+                (message) => message.role === 'agent',
+              ),
+            ),
+          )
+        ).every(Boolean),
+    })
+    await flushActivityQueue({ root: fixture.root }).flushed
+    const { project } = await resolveActivityProject({ root: fixture.root })
+    const sessions = ids.map((agentId) => {
+      const { events } = listActivityEvents({ project, agentId })
+      assert.deepEqual(events.map((event) => event.type).sort(), [
+        'agent_response',
+        'conversation_started',
+        'session_completed',
+        'turn_completed',
+        'user_message',
+      ])
+      assert.ok(
+        events.every(
+          (event) => event.featureId === undefined && event.agentTypeId === first.type.id,
+        ),
+      )
+      const response = events.find((event) => event.type === 'agent_response')!
+      const user = events.find((event) => event.type === 'user_message')!
+      assert.equal(user.sessionId, response.sessionId)
+      assert.equal(response.harness, 'codex')
+      assert.ok(response.provider && response.model)
+      const { session } = readDevelopmentSession({
+        project,
+        sessionId: response.sessionId!,
+      })
+      assert.equal(session?.nativeSessionId, 'thread-fake')
+      assert.equal(session?.client, 'agent-center')
+      return response.sessionId
+    })
+    assert.notEqual(sessions[0], sessions[1])
+  } finally {
+    runner.close()
+    await fixture.cleanup()
+  }
+})
+
+test('a database failure leaves the conversation usable and capture can retry', async () => {
+  const fixture = await createTempRoot()
+  const command = await writeExecutable({
+    root: fixture.root,
+    name: 'fake-codex',
+    source: fakeCodex,
+  })
+  const runner = createConversationRunner({ root: fixture.root, command })
+  const databasePath = process.env.AGENT_CENTER_DATABASE_PATH!
+  try {
+    process.env.AGENT_CENTER_DATABASE_PATH = join(fixture.root, 'unavailable.sqlite')
+    const { conversation } = await createConversationFixture({
+      root: fixture.root,
+      modelId: 'gpt-6.1-terra',
+    })
+    await runner.send({
+      conversationId: conversation.id,
+      message: 'Continue while storage is unavailable.',
+    })
+    await waitFor({
+      label: 'reply with activity writes failing',
+      check: async () =>
+        (
+          await getAgentConversation({ root: fixture.root, id: conversation.id })
+        ).messages.some((message) => message.role === 'agent'),
+    })
+    await flushActivityQueue({ root: fixture.root }).flushed
+    process.env.AGENT_CENTER_DATABASE_PATH = databasePath
+    assert.equal((await reconcileActivity({ root: fixture.root })).failures, 0)
+    const { project } = await resolveActivityProject({ root: fixture.root })
+    const { events } = listActivityEvents({ project, agentId: conversation.id })
+    assert.ok(events.some((event) => event.type === 'agent_response'))
+    assert.ok(events.some((event) => event.type === 'session_completed'))
+  } finally {
+    process.env.AGENT_CENTER_DATABASE_PATH = databasePath
     runner.close()
     await fixture.cleanup()
   }

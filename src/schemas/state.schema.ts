@@ -148,6 +148,8 @@ export const featureAgentMessageSchema = z
   .object({
     id: z.string(),
     role: z.enum(['user', 'agent', 'error']),
+    /** Copied from provider history during handoff. Its timestamp is the copy time. */
+    providerItem: z.literal(true).optional(),
     text: z.string(),
     /** Set on the human's answer to the agent's questions. */
     answers: z.array(questionAnswerRecordSchema).max(10).optional(),

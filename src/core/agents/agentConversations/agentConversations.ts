@@ -1,3 +1,10 @@
+import type { DevelopmentSession } from '../../../schemas/activity.schema'
+import { queueActivity } from '../../activity/activityQueue/activityQueue'
+import {
+  associateActivitySession,
+  projectConversationActivity,
+  validateProjectedActivity,
+} from '../../activity/activityProjection/activityProjection'
 import { randomUUID } from 'node:crypto'
 import { chmod, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -292,6 +299,11 @@ export async function createAgentConversation(props: {
     updatedAt: now,
   })
   await writeConversationFile({ root: props.root, conversation })
+  queueActivity({
+    root: props.root,
+    projectBatch: () =>
+      validateProjectedActivity(projectConversationActivity({ conversation })),
+  })
   return conversation
 }
 
@@ -320,6 +332,7 @@ export async function updateAgentConversation(props: {
 export async function appendAgentConversationMessages(props: {
   root: string
   id: string
+  activitySession?: DevelopmentSession
   messages: {
     role: AgentConversationMessageRole
     text: string
@@ -372,6 +385,15 @@ export async function appendAgentConversationMessages(props: {
       : {}),
   })
   await writeConversationFile({ root: props.root, conversation })
+  queueActivity({
+    root: props.root,
+    projectBatch: () => {
+      const projection = validateProjectedActivity(
+        projectConversationActivity({ conversation, previous: existing }),
+      )
+      return associateActivitySession({ ...projection, session: props.activitySession })
+    },
+  })
   return conversation
 }
 

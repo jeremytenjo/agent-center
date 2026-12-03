@@ -1,3 +1,10 @@
+import type { DevelopmentSession } from '../../../schemas/activity.schema'
+import { queueActivity } from '../../activity/activityQueue/activityQueue'
+import {
+  associateActivitySession,
+  projectFeatureActivity,
+  validateProjectedActivity,
+} from '../../activity/activityProjection/activityProjection'
 import { randomUUID } from 'node:crypto'
 import { mkdir, open, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
@@ -127,6 +134,8 @@ async function acquireLock(props: { lockFile: string }): Promise<() => Promise<v
 }
 
 export async function mutateFeatureState<TResult>(props: {
+  activityRoot?: string
+  activitySession?: DevelopmentSession
   featureId: string
   stateFile: string
   expectedRevision?: number
@@ -164,6 +173,19 @@ export async function mutateFeatureState<TResult>(props: {
       updatedAt: nowIso(),
     })
     await writeStateFile({ stateFile: props.stateFile, state: next })
+    if (props.activityRoot)
+      queueActivity({
+        root: props.activityRoot,
+        projectBatch: () => {
+          const projection = validateProjectedActivity(
+            projectFeatureActivity({ state: next, previous: current.state }),
+          )
+          return associateActivitySession({
+            ...projection,
+            session: props.activitySession,
+          })
+        },
+      })
     return { state: next, result: mutated.result }
   } finally {
     await release()

@@ -155,7 +155,11 @@ export async function claimTask(props: {
     })
   }
   const baseline = worktreeRoot
-    ? inspectTaskScope({ root: worktreeRoot, files: task.files, featureId: props.feature.id })
+    ? inspectTaskScope({
+        root: worktreeRoot,
+        files: task.files,
+        featureId: props.feature.id,
+      })
     : undefined
   const session = props.session?.trim() || `session-${randomUUID()}`
   const agent = props.agent.trim()
@@ -168,6 +172,7 @@ export async function claimTask(props: {
   const at = nowIso(props.now)
 
   const mutated = await mutateFeatureState({
+    activityRoot: props.root,
     featureId: props.feature.id,
     stateFile: props.stateFile,
     expectedRevision: props.expectedRevision,
@@ -284,6 +289,7 @@ export async function completeTask(props: {
   const at = nowIso(props.now)
   let lastScope: ReturnType<typeof inspectTaskScope> | undefined
   const mutated = await mutateFeatureState({
+    activityRoot: props.root,
     featureId: props.feature.id,
     stateFile: props.stateFile,
     expectedRevision: props.expectedRevision,
@@ -371,6 +377,7 @@ export async function completeTask(props: {
 }
 
 export async function releaseTask(props: {
+  root?: string
   feature: FeatureDefinition
   stateFile: string
   taskId: string
@@ -384,6 +391,7 @@ export async function releaseTask(props: {
   const task = requireTask({ feature: props.feature, taskId: props.taskId })
   const at = nowIso(props.now)
   const mutated = await mutateFeatureState({
+    activityRoot: props.root,
     featureId: props.feature.id,
     stateFile: props.stateFile,
     expectedRevision: props.expectedRevision,
@@ -432,6 +440,7 @@ export async function releaseTask(props: {
 }
 
 export async function blockTask(props: {
+  root?: string
   feature: FeatureDefinition
   stateFile: string
   taskId: string
@@ -450,6 +459,7 @@ export async function blockTask(props: {
   }
   const at = nowIso(props.now)
   const mutated = await mutateFeatureState({
+    activityRoot: props.root,
     featureId: props.feature.id,
     stateFile: props.stateFile,
     expectedRevision: props.expectedRevision,
@@ -489,6 +499,7 @@ export async function blockTask(props: {
 }
 
 export async function unblockTask(props: {
+  root?: string
   feature: FeatureDefinition
   stateFile: string
   taskId: string
@@ -500,6 +511,7 @@ export async function unblockTask(props: {
   const task = requireTask({ feature: props.feature, taskId: props.taskId })
   const at = nowIso(props.now)
   const mutated = await mutateFeatureState({
+    activityRoot: props.root,
     featureId: props.feature.id,
     stateFile: props.stateFile,
     expectedRevision: props.expectedRevision,
@@ -541,6 +553,7 @@ export async function unblockTask(props: {
 }
 
 export async function startReview(props: {
+  root?: string
   feature: FeatureDefinition
   stateFile: string
   taskId: string
@@ -552,6 +565,7 @@ export async function startReview(props: {
   const task = requireTask({ feature: props.feature, taskId: props.taskId })
   const at = nowIso(props.now)
   const mutated = await mutateFeatureState({
+    activityRoot: props.root,
     featureId: props.feature.id,
     stateFile: props.stateFile,
     expectedRevision: props.expectedRevision,
@@ -593,6 +607,7 @@ export async function startReview(props: {
 }
 
 export async function reworkTask(props: {
+  root?: string
   feature: FeatureDefinition
   stateFile: string
   taskId: string
@@ -610,6 +625,7 @@ export async function reworkTask(props: {
   }
   const at = nowIso(props.now)
   const mutated = await mutateFeatureState({
+    activityRoot: props.root,
     featureId: props.feature.id,
     stateFile: props.stateFile,
     expectedRevision: props.expectedRevision,
@@ -651,6 +667,7 @@ export async function reworkTask(props: {
 }
 
 export async function reopenTask(props: {
+  root?: string
   feature: FeatureDefinition
   stateFile: string
   taskId: string
@@ -668,6 +685,7 @@ export async function reopenTask(props: {
   }
   const at = nowIso(props.now)
   const mutated = await mutateFeatureState({
+    activityRoot: props.root,
     featureId: props.feature.id,
     stateFile: props.stateFile,
     expectedRevision: props.expectedRevision,
@@ -734,6 +752,7 @@ export async function verifyTask(props: {
   const at = nowIso(props.now)
   let lastScope: ReturnType<typeof inspectTaskScope> | undefined
   const mutated = await mutateFeatureState({
+    activityRoot: props.root,
     featureId: props.feature.id,
     stateFile: props.stateFile,
     expectedRevision: props.expectedRevision,
@@ -966,6 +985,7 @@ export async function verifyTask(props: {
 }
 
 export async function recoverStaleClaims(props: {
+  root?: string
   feature: FeatureDefinition
   stateFile: string
   olderThanMinutes: number
@@ -975,6 +995,7 @@ export async function recoverStaleClaims(props: {
 }): Promise<{ state: FeatureState; recoveredTaskIds: string[] }> {
   const now = props.now ? new Date(props.now) : new Date()
   const mutated = await mutateFeatureState({
+    activityRoot: props.root,
     featureId: props.feature.id,
     stateFile: props.stateFile,
     expectedRevision: props.expectedRevision,

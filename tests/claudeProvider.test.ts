@@ -1,3 +1,6 @@
+import { flushActivityQueue } from '../src/core/activity/activityQueue/activityQueue'
+import { resolveActivityProject } from '../src/core/activity/projectActivity/projectActivity'
+import { listActivityEvents } from '../src/core/activity/activityStorage/activityStorage'
 import assert from 'node:assert/strict'
 import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -319,6 +322,18 @@ test('keeps one Claude process across turns and resumes the session after a rest
 
     const saved = await getAgentConversation({ root: fixture.root, id: conversation.id })
     assert.equal(saved.dshSessionId, 'claude:session-1')
+    await flushActivityQueue({ root: fixture.root }).flushed
+    const { project } = await resolveActivityProject({ root: fixture.root })
+    const { events } = listActivityEvents({ project, agentId: conversation.id })
+    const replies = events.filter((event) => event.type === 'agent_response')
+    assert.equal(replies.length, 3)
+    assert.ok(
+      replies.every(
+        (event) => event.harness === 'claude' && event.nativeSessionId === 'session-1',
+      ),
+    )
+    assert.equal(new Set(replies.map((event) => event.sessionId)).size, 3)
+
     assert.equal(
       saved.messages.filter((message) => message.role === 'agent').at(-1)?.text,
       'Claude reply.',

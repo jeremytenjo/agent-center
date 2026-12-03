@@ -171,6 +171,7 @@ export async function runDecisionCommand(props: CommandContext): Promise<Command
     const withSupersede = from ? { ...input, supersedes: from } : input
     const author = resolveAuthor({ args: props.args })
     const mutated = await mutateFeatureState({
+      activityRoot: props.root,
       featureId,
       stateFile: bundle.stateFile,
       mutate: (state) => {
@@ -212,6 +213,7 @@ export async function runDecisionCommand(props: CommandContext): Promise<Command
     })
     const author = resolveAuthor({ args: props.args })
     const mutated = await mutateFeatureState({
+      activityRoot: props.root,
       featureId,
       stateFile: bundle.stateFile,
       mutate: (state) => ({
@@ -237,6 +239,7 @@ export async function runDecisionCommand(props: CommandContext): Promise<Command
     })
     const note = getStringFlag({ args: props.args, name: 'note' })
     const mutated = await mutateFeatureState({
+      activityRoot: props.root,
       featureId,
       stateFile: bundle.stateFile,
       mutate: (state) => {
@@ -311,6 +314,7 @@ export async function runDecisionCommand(props: CommandContext): Promise<Command
     })
     const note = getStringFlag({ args: props.args, name: 'note' })
     const mutated = await mutateFeatureState({
+      activityRoot: props.root,
       featureId,
       stateFile: bundle.stateFile,
       mutate: (state) => {
@@ -420,6 +424,7 @@ export async function runQuestionCommand(props: CommandContext): Promise<Command
     }
     const author = resolveAuthor({ args: props.args })
     const mutated = await mutateFeatureState({
+      activityRoot: props.root,
       featureId,
       stateFile: bundle.stateFile,
       mutate: (state) => {

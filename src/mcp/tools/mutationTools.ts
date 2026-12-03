@@ -158,6 +158,7 @@ export function registerMutationTools(props: {
             ...(args.featureId ? { featureId: args.featureId } : {}),
           })
           const result = await releaseTask({
+            root: props.root,
             feature: resolved.bundle.feature,
             stateFile: resolved.bundle.stateFile,
             taskId: args.taskId,
@@ -202,6 +203,7 @@ export function registerMutationTools(props: {
             ...(args.featureId ? { featureId: args.featureId } : {}),
           })
           const result = await blockTask({
+            root: props.root,
             feature: resolved.bundle.feature,
             stateFile: resolved.bundle.stateFile,
             taskId: args.taskId,
@@ -245,6 +247,7 @@ export function registerMutationTools(props: {
             ...(args.featureId ? { featureId: args.featureId } : {}),
           })
           const result = await unblockTask({
+            root: props.root,
             feature: resolved.bundle.feature,
             stateFile: resolved.bundle.stateFile,
             taskId: args.taskId,
@@ -286,6 +289,7 @@ export function registerMutationTools(props: {
             ...(args.featureId ? { featureId: args.featureId } : {}),
           })
           const result = await startReview({
+            root: props.root,
             feature: resolved.bundle.feature,
             stateFile: resolved.bundle.stateFile,
             taskId: args.taskId,
@@ -327,6 +331,7 @@ export function registerMutationTools(props: {
             ...(args.featureId ? { featureId: args.featureId } : {}),
           })
           const result = await reworkTask({
+            root: props.root,
             feature: resolved.bundle.feature,
             stateFile: resolved.bundle.stateFile,
             taskId: args.taskId,

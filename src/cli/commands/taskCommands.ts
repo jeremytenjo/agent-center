@@ -276,6 +276,7 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
       })
     }
     const result = await recoverStaleClaims({
+      root: props.root,
       feature: bundle.feature,
       stateFile: bundle.stateFile,
       olderThanMinutes,
@@ -395,6 +396,7 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
       hint: 'Provide the claim session.',
     })
     const result = await releaseTask({
+      root: props.root,
       feature: bundle.feature,
       stateFile: bundle.stateFile,
       taskId,
@@ -431,6 +433,7 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
       hint: 'Explain why the task is blocked.',
     })
     const result = await blockTask({
+      root: props.root,
       feature: bundle.feature,
       stateFile: bundle.stateFile,
       taskId,
@@ -462,6 +465,7 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
       hint: 'Name the agent unblocking the task.',
     })
     const result = await unblockTask({
+      root: props.root,
       feature: bundle.feature,
       stateFile: bundle.stateFile,
       taskId,
@@ -491,6 +495,7 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
       hint: 'Name the reviewer.',
     })
     const result = await startReview({
+      root: props.root,
       feature: bundle.feature,
       stateFile: bundle.stateFile,
       taskId,
@@ -526,6 +531,7 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
       hint: 'Explain what must change.',
     })
     const result = await reworkTask({
+      root: props.root,
       feature: bundle.feature,
       stateFile: bundle.stateFile,
       taskId,
@@ -559,6 +565,7 @@ export async function runTaskCommand(props: CommandContext): Promise<CommandResu
       hint: 'Explain why the completed work is invalidated, for example a plan change.',
     })
     const result = await reopenTask({
+      root: props.root,
       feature: bundle.feature,
       stateFile: bundle.stateFile,
       taskId,

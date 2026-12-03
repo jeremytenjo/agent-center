@@ -1,3 +1,4 @@
+import { scheduleActivityReconciliation } from '../core/activity/reconcileActivity/reconcileActivity'
 import { setupProjectInspector } from './inspector/projectInspectorSetup/projectInspectorSetup'
 import { createAgentPreviews } from './agents/agentPreviews/agentPreviews'
 import { getBrowserSuggestions } from './browserSuggestions/browserSuggestions'
@@ -5090,6 +5091,7 @@ export function agentCenterApiPlugin(props: {
             (finding) => finding.source === 'repository',
           )
           const mutated = await mutateFeatureState({
+            activityRoot: props.root,
             featureId: bundle.feature.id,
             stateFile: bundle.stateFile,
             mutate: (state) => {
@@ -5215,6 +5217,7 @@ export function agentCenterApiPlugin(props: {
               ? String(parsed.data.note)
               : undefined
           const mutated = await mutateFeatureState({
+            activityRoot: props.root,
             featureId: bundle.feature.id,
             stateFile: bundle.stateFile,
             mutate: (
@@ -5272,6 +5275,7 @@ export function agentCenterApiPlugin(props: {
             featureId: rubricRevokeMatch[1],
           })
           const mutated = await mutateFeatureState({
+            activityRoot: props.root,
             featureId: bundle.feature.id,
             stateFile: bundle.stateFile,
             mutate: (state) => {
@@ -5307,6 +5311,7 @@ export function agentCenterApiPlugin(props: {
             featureId: rubricApprovalMatch[1],
           })
           const mutated = await mutateFeatureState({
+            activityRoot: props.root,
             featureId: bundle.feature.id,
             stateFile: bundle.stateFile,
             mutate: (state) => {
@@ -5378,6 +5383,7 @@ export function agentCenterApiPlugin(props: {
             featureId: decisionDraftCreateMatch[1],
           })
           const mutated = await mutateFeatureState({
+            activityRoot: props.root,
             featureId: bundle.feature.id,
             stateFile: bundle.stateFile,
             mutate: (state) => {
@@ -5450,6 +5456,7 @@ export function agentCenterApiPlugin(props: {
           }
           const bundle = await loadFeatureBundle({ root: props.root, featureId })
           const mutated = await mutateFeatureState({
+            activityRoot: props.root,
             featureId,
             stateFile: bundle.stateFile,
             mutate: (state) => {
@@ -5528,6 +5535,7 @@ export function agentCenterApiPlugin(props: {
             featureId: decisionApprovalMatch[1],
           })
           const mutated = await mutateFeatureState({
+            activityRoot: props.root,
             featureId: bundle.feature.id,
             stateFile: bundle.stateFile,
             mutate: (state) => {
@@ -5578,6 +5586,7 @@ export function agentCenterApiPlugin(props: {
       setAgentCenterUrl()
       server.httpServer?.once('listening', setAgentCenterUrl)
       attach(server.middlewares)
+      const activityReconciliation = scheduleActivityReconciliation({ root: props.root })
       const resolved = await resolveFeaturesRoot({ root: props.root }).catch(() => null)
       const featuresRoot = resolved?.featuresRoot
       const config = await readProjectConfig({ root: props.root }).catch(() => null)
@@ -5611,6 +5620,7 @@ export function agentCenterApiPlugin(props: {
       server.watcher.on('all', (_event, path) => onChange(path))
       watchProjectFiles()
       server.httpServer?.on('close', () => {
+        activityReconciliation.stop()
         closeWatcher()
         previews.close()
         devServers.close()
@@ -5621,6 +5631,7 @@ export function agentCenterApiPlugin(props: {
     },
     async configurePreviewServer(server) {
       attach(server.middlewares)
+      const activityReconciliation = scheduleActivityReconciliation({ root: props.root })
       watchProjectFiles()
       const resolved = await resolveFeaturesRoot({ root: props.root }).catch(() => null)
       if (resolved)
@@ -5632,6 +5643,7 @@ export function agentCenterApiPlugin(props: {
           },
         )
       server.httpServer?.on('close', () => {
+        activityReconciliation.stop()
         closeWatcher()
         previews.close()
         devServers.close()

@@ -337,6 +337,7 @@ export async function acceptDecisionDraft(props: {
   // Hold the per-feature state lock across the source edit so two accepts cannot
   // interleave and lose a decision.
   const accepted = await mutateFeatureState({
+    activityRoot: props.root,
     featureId: props.featureId,
     stateFile: bundle.stateFile,
     mutate: async (state) => {
@@ -417,6 +418,7 @@ export async function acceptDecisionDraft(props: {
       featureId: props.featureId,
     })
     await mutateFeatureState({
+      activityRoot: props.root,
       featureId: props.featureId,
       stateFile: reloaded.stateFile,
       mutate: (state) => {

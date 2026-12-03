@@ -142,6 +142,7 @@ export async function runRubricCommand(props: CommandContext): Promise<CommandRe
     })
     const note = getStringFlag({ args: props.args, name: 'note' })
     const mutated = await mutateFeatureState({
+      activityRoot: props.root,
       featureId,
       stateFile: bundle.stateFile,
       mutate: (state) => {

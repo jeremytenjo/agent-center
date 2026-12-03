@@ -34,6 +34,7 @@ export async function reserveRun(props: {
     ownerPid: process.pid,
   }
   await mutateFeatureState({
+    activityRoot: props.root,
     featureId: props.featureId,
     stateFile: bundle.stateFile,
     expectedRevision: bundle.state.revision,
@@ -137,6 +138,7 @@ export async function updateRun(props: {
 }): Promise<{ run: AgentRun }> {
   const bundle = await loadFeatureBundle({ root: props.root, featureId: props.featureId })
   const result = await mutateFeatureState({
+    activityRoot: props.root,
     featureId: props.featureId,
     stateFile: bundle.stateFile,
     mutate: (state) => {

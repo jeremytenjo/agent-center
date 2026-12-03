@@ -1,3 +1,6 @@
+import { flushActivityQueue } from '../src/core/activity/activityQueue/activityQueue'
+import { resolveActivityProject } from '../src/core/activity/projectActivity/projectActivity'
+import { listActivityEvents } from '../src/core/activity/activityStorage/activityStorage'
 import assert from 'node:assert/strict'
 import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -285,7 +288,10 @@ test('removes a provider and reassigns defaults to a remaining provider', async 
     assert.equal('OpenAI' in after.providerDefaults, false)
     assert.ok(after.models.some((model) => model.id === after.defaultModelId))
     // Without the desktop global accounts, the last provider leaves none configured.
-    const empty = await deleteAgentProvider({ root: fixture.root, providerName: 'DeepSeek' })
+    const empty = await deleteAgentProvider({
+      root: fixture.root,
+      providerName: 'DeepSeek',
+    })
     assert.deepEqual(empty.configuredProviders, [])
     assert.deepEqual(empty.models, [])
   } finally {
@@ -715,6 +721,26 @@ test('routes DeepSeek messages through the harness and persists the conversation
     const args = JSON.parse(await readFile(argsFile, 'utf8')) as string[]
     assert.ok(args.includes('--session-id'))
     assert.ok(args.includes('session-test'))
+    await flushActivityQueue({ root: fixture.root }).flushed
+    const { project } = await resolveActivityProject({ root: fixture.root })
+    const { events } = listActivityEvents({ project, featureId: fixture.featureId })
+    const replies = events.filter((event) => event.type === 'agent_response')
+    const users = events.filter((event) => event.type === 'user_message')
+    assert.equal(replies.length, 2)
+    assert.equal(users.length, 2)
+    assert.equal(
+      events.filter((event) => event.type === 'conversation_resumed').length,
+      1,
+    )
+    assert.ok(
+      replies.every(
+        (event) => event.harness === 'dsh' && event.nativeSessionId === 'session-test',
+      ),
+    )
+    assert.deepEqual(
+      new Set(replies.map((event) => event.sessionId)),
+      new Set(users.map((event) => event.sessionId)),
+    )
   } finally {
     runner.close()
     if (previousKey === undefined) delete process.env.DEEPSEEK_API_KEY
