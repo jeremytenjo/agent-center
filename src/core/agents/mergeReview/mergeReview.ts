@@ -1,3 +1,5 @@
+import { queueActivity } from '../../activity/activityQueue/activityQueue'
+import { projectGitMergeEvidence } from '../../activity/gitActivity/gitEvidence/gitEvidence'
 import { createHash, randomUUID } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
@@ -78,6 +80,13 @@ export const mergeReviewSchema = z
     mergedRevision: z
       .string()
       .regex(/^[0-9a-f]{40,64}$/)
+      .optional(),
+    mergeOperation: z
+      .object({
+        previousTargetRevision: z.string().regex(/^[0-9a-f]{40,64}$/),
+        strategy: z.literal('fast-forward'),
+      })
+      .strict()
       .optional(),
     blockedReason: z.string().max(2000).optional(),
   })
@@ -240,6 +249,16 @@ async function writeReviewStore(props: {
     { mode: 0o600 },
   )
   await rename(temporary, target)
+}
+
+async function captureReviewGitEvidence(props: { root: string; review: MergeReview }) {
+  await queueActivity({
+    root: props.root,
+    projectBatch: () => ({
+      events: [],
+      gitEvidence: projectGitMergeEvidence({ reviews: [props.review] }).evidence,
+    }),
+  }).captured
 }
 
 export async function listMergeReviews(props: {
@@ -703,6 +722,7 @@ const markedMergedUnlocked = async (props: {
   root: string
   review: MergeReview
   revision: string
+  operation?: MergeReview['mergeOperation']
 }): Promise<MergeReviewActionResult> => {
   const store = await readMergeReviewStore({ root: props.root })
   const current =
@@ -713,6 +733,7 @@ const markedMergedUnlocked = async (props: {
     status: 'merged',
     mergedAt: now,
     mergedRevision: props.revision,
+    mergeOperation: props.operation,
     blockedReason: undefined,
     updatedAt: now,
   }
@@ -721,6 +742,7 @@ const markedMergedUnlocked = async (props: {
     root: props.root,
     store: { schemaVersion: storeSchemaVersion, reviews },
   })
+  await captureReviewGitEvidence({ root: props.root, review: next })
   await archiveReviewNotifications({ root: props.root, reviews: [next] })
   await appendFeatureAgentMessages({
     root: props.root,
@@ -846,6 +868,7 @@ export async function approveMergeReview(props: {
         root: props.root,
         store: { schemaVersion: storeSchemaVersion, reviews },
       })
+      await captureReviewGitEvidence({ root: props.root, review: approved })
       await appendFeatureAgentMessages({
         root: props.root,
         featureId: review.featureId,
@@ -1081,7 +1104,12 @@ export async function mergeApprovedReview(props: {
         by: approvedBy,
         reason: `Approved merge of ${review.revisionKey} into ${targetBranch}.`,
       })
-      return markedMergedUnlocked({ root: props.root, review, revision: tip })
+      return markedMergedUnlocked({
+        root: props.root,
+        review,
+        revision: tip,
+        operation: { previousTargetRevision: main.stdout, strategy: 'fast-forward' },
+      })
     },
   })
 }

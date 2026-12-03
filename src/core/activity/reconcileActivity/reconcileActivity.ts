@@ -2,6 +2,11 @@ import { randomUUID } from 'node:crypto'
 import { readdir, realpath, stat } from 'node:fs/promises'
 import { isAbsolute, join, relative, sep } from 'node:path'
 
+import {
+  projectGitFeatureEvidence,
+  projectGitMergeEvidence,
+  type GitFeatureEvidence,
+} from '../gitActivity/gitEvidence/gitEvidence'
 import { getDatabase } from '../../database/databaseConnection/databaseConnection'
 import { featureIdSchema } from '../../../schemas/ids'
 import { getAgentConversation } from '../../agents/agentConversations/agentConversations'
@@ -49,7 +54,7 @@ export async function reconcileActivity(props: {
 }> {
   await flushActivityQueue({ root: props.root }).flushed
   const { project } = await resolveActivityProject({ root: props.root })
-  const processor = 'agent-center-records-v2'
+  const processor = 'agent-center-records-v3'
   const { database } = getDatabase({ repositoryRoot: project.repositoryRoot })
   const owner = randomUUID()
   const acquired = database
@@ -98,9 +103,12 @@ export async function reconcileActivity(props: {
   let scanComplete = true
   const importSource = async (args: {
     path: string
-    projectEvents: (
-      sourceKey: string,
-    ) => Promise<ReturnType<typeof validateProjectedActivity> | undefined>
+    projectEvents: (sourceKey: string) => Promise<
+      | (ReturnType<typeof validateProjectedActivity> & {
+          gitEvidence?: GitFeatureEvidence[]
+        })
+      | undefined
+    >
   }): Promise<void> => {
     const sourceKey = relative(project.repositoryRoot, args.path).split(sep).join('/')
     if (relativePaths && !relativePaths.some((path) => path === sourceKey)) return
@@ -134,6 +142,7 @@ export async function reconcileActivity(props: {
         sessions: batch.sessions,
         messages: batch.messages,
         coverage: batch.coverage,
+        gitEvidence: batch.gitEvidence,
         checkpoint:
           cursor === current.cursor ? { processor, sourceKey, cursor } : undefined,
       }).inserted
@@ -218,6 +227,21 @@ export async function reconcileActivity(props: {
         })
       }
     }
+    if (!boundFeature)
+      await importSource({
+        path: join(project.repositoryRoot, '.agent-center', 'merge-reviews.json'),
+        projectEvents: async () => {
+          const { readMergeReviewStore } =
+            await import('../../agents/mergeReview/mergeReview')
+          const { reviews } = await readMergeReviewStore({ root: project.repositoryRoot })
+          return {
+            events: [],
+            sessions: [],
+            gitEvidence: projectGitMergeEvidence({ reviews, featureId: boundFeature })
+              .evidence,
+          }
+        },
+      })
     const features = await resolveFeaturesRoot({ root: project.repositoryRoot }).catch(
       () => {
         scanComplete = false
@@ -253,7 +277,12 @@ export async function reconcileActivity(props: {
           projectEvents: async (sourceKey) => {
             const { state, exists } = await readFeatureState(feature)
             return exists
-              ? validateProjectedActivity(projectFeatureActivity({ state, sourceKey }))
+              ? {
+                  ...validateProjectedActivity(
+                    projectFeatureActivity({ state, sourceKey }),
+                  ),
+                  gitEvidence: projectGitFeatureEvidence({ state, sourceKey }).evidence,
+                }
               : undefined
           },
         })

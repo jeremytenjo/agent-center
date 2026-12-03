@@ -147,6 +147,15 @@ export function purgeActivityContext(
       AND event_type NOT IN ('approval_requested', 'approval_resolved')
   `)
     .run(scope[0], scope[1], external, scope[2])
+  props.database
+    .prepare(`
+    DELETE FROM activity_git_links WHERE project_id = ? AND session_id IN (
+      SELECT id FROM activity_sessions WHERE project_id = ?
+      AND (COALESCE(json_extract(identity_json, '$.featureId'), '') = ? OR ?)
+      AND json_extract(identity_json, '$.conversationId') = ?
+    )
+  `)
+    .run(scope[0], scope[0], scope[1], external, scope[2])
   // Session identities and explicit approvals remain part of development history.
 }
 

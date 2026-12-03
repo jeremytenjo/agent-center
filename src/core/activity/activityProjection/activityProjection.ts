@@ -35,9 +35,12 @@ export function projectConversationActivity(props: {
     conversationId: props.conversation.id,
     agentId: props.conversation.id,
     agentTypeId: props.conversation.typeId,
-    workspaceId: props.conversation.workspaceId ?? props.conversation.workspaceBranch,
+    workspaceId: props.conversation.workspaceBranch ?? props.conversation.workspaceId,
     client: 'agent-center',
   }
+  const sessionId = activityKey({
+    parts: [props.conversation.id, 'retained-conversation'],
+  })
   const previousIds = new Set(props.previous?.messages.map((message) => message.id))
   const events: ActivityEventInput[] = []
   const messages: PreservedActivityMessage[] = []
@@ -59,6 +62,7 @@ export function projectConversationActivity(props: {
     })
     const common = {
       ...identity,
+      sessionId,
       version: 1 as const,
       source: 'standalone-conversation',
       occurredAt: message.createdAt,
@@ -92,12 +96,30 @@ export function projectConversationActivity(props: {
         type: 'file_changes',
         metadata: { count: message.changes.length },
       })
+    message.changes?.forEach((change) => {
+      if (
+        change.path.length > 512 ||
+        change.path.startsWith('/') ||
+        change.path.split('/').includes('..')
+      )
+        return
+      events.push({
+        ...common,
+        sourceId: activityKey({ parts: [sourceId, 'file', change.path] }),
+        type: 'file_changes',
+        reference: {
+          kind: 'workspace_file_fingerprint',
+          id: activityKey({ parts: [change.path] }),
+        },
+      })
+    })
   })
   const truncated =
     props.sourceTruncated ??
     (!props.previous && props.conversation.messages.length >= 200)
   return {
     events,
+    sessions: [{ ...identity, id: sessionId, startedAt: props.conversation.createdAt }],
     messages,
     coverage: [
       {
@@ -279,6 +301,8 @@ export function projectFeatureActivity(props: {
       conversationId: run.agentId,
       agentTypeId: AGENT_CENTER_AGENT_TYPE_ID,
       nativeSessionId: run.threadId,
+      workspaceId: props.state.featureAgents?.find((agent) => agent.id === run.agentId)
+        ?.worktreeBranch,
       client: 'agent-center',
     }
     const sessionId = activityKey({ parts: [featureId, run.id, 'run'] })

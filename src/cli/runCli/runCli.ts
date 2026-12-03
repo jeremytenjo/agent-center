@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process'
+import { resolve } from 'node:path'
 
 import { loadFeatureDetail } from '../../core/features/loadFeatureDetail/loadFeatureDetail'
 import {
@@ -18,6 +19,7 @@ import { runStatusCommand } from '../commands/statusCommands'
 import { runBranchCommand } from '../commands/branchCommands'
 import { runExternalActivityCommand } from '../commands/externalActivityCommands'
 import { runActivityCommand } from '../commands/activityCommands'
+import { runGitActivityCommand } from '../commands/gitActivityCommand/gitActivityCommand'
 import { runDatabaseCommand } from '../commands/databaseCommands'
 import { runContextCommand, runTaskCommand } from '../commands/taskCommands'
 import type { CommandResult } from '../commands/types'
@@ -114,6 +116,13 @@ Development activity:
   ac activity events --root <checkout> [--feature <feature-id>] [--json]
   ac activity context <conversation-id> --root <checkout> [--feature <feature-id>] [--json]
   ac activity delete-context <conversation-id> --root <checkout> [--feature <feature-id>] --confirm-human
+  ac activity git reconcile | events | suggestions [--root <checkout>] [--json]
+  ac activity git events [--feature <id>] [--conversation <id>] [--revision <oid>]
+    [--session <id>] [--repository-id <id>] [--ref <full-ref>] [--since <iso>] [--until <iso>]
+    [--implementation-only] [--include-context] [--limit <count>]
+  ac activity git range <from-oid> <to-oid> | reachability --revision <oid>
+  ac activity git confirm | reject --revision <oid> --session <id>
+    [--replacement-session <id>]
   ac activity external list | detect | poll | command [--json]
   ac activity external schedule <install|repair|remove|status> [--confirm-schedule]
   ac activity external <status|enable|disable> <integration> [--json]
@@ -204,6 +213,19 @@ export async function runCli(props: {
 
     if (command === 'activity' && args.positionals[1] === 'external') {
       const result = await runExternalActivityCommand({ args, cwd: props.cwd })
+      return {
+        exitCode: 0,
+        stdout: `${wantsJson ? JSON.stringify(result.data, null, 2) : result.human}\n`,
+        stderr: '',
+      }
+    }
+
+    if (command === 'activity' && args.positionals[1] === 'git') {
+      const root = resolve(
+        props.cwd,
+        getStringFlag({ args, name: 'root' }) ?? process.env.AC_ROOT ?? '.',
+      )
+      const result = await runGitActivityCommand({ root, args })
       return {
         exitCode: 0,
         stdout: `${wantsJson ? JSON.stringify(result.data, null, 2) : result.human}\n`,

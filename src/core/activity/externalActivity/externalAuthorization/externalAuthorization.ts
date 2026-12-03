@@ -64,7 +64,15 @@ async function directPermission(props: {
   const { checkoutWitness, root } = props.location
   if (!checkoutWitness || externalProjectExcluded(props).excluded) return {}
   const explicit = props.preferences.projects[checkoutWitness]
-  if (explicit) return { permission: explicit }
+  if (explicit) {
+    if (explicit.repositoryWitness) {
+      const witness = props.common
+        ? (await activityDirectoryWitness({ path: props.common })).fingerprint
+        : undefined
+      if (witness !== explicit.repositoryWitness) return {}
+    }
+    return { permission: explicit }
+  }
   const scope = props.preferences.policy?.scope
   if (scope === 'registered' && props.common && registeredProjects().roots.includes(root))
     return { permission: { root } }
@@ -187,4 +195,30 @@ export async function listExternalPolicyProjects(props: {
     }
   }
   return { roots: [...roots], capped }
+}
+
+export async function authorizedDestination(props: {
+  checkout: ProjectLocation
+  permission: ExternalPermission
+  preferences: ExternalPreferences
+  common?: string
+}) {
+  if (!props.permission.owner) return { destination: props.checkout }
+  const owner = await findExternalCheckout({
+    cwd: props.permission.owner,
+    explicit: true,
+  })
+  return {
+    destination:
+      owner.location &&
+      !externalProjectExcluded({
+        preferences: props.preferences,
+        location: owner.location,
+      }).excluded &&
+      owner.location.checkoutWitness === props.permission.ownerWitness &&
+      props.common &&
+      props.common === owner.common
+        ? owner.location
+        : undefined,
+  }
 }

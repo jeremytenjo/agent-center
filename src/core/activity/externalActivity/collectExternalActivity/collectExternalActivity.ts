@@ -12,7 +12,6 @@ import {
 import {
   registerActivityLocation,
   type ActivityProject,
-  type ProjectLocation,
 } from '../../projectActivity/projectActivity'
 import {
   assertOutsideRepository,
@@ -22,45 +21,16 @@ import { resolveUserDataDirectory } from '../../../storage/resolveUserDataDirect
 import type { ExternalActivityAdapter, HookDelivery } from '../adapterContract'
 import { collectNativeHistory } from '../collectNativeHistory/collectNativeHistory'
 import { collectExternalTranscript } from '../collectExternalTranscript/collectExternalTranscript'
-import type {
-  ExternalPermission,
-  ExternalSettings,
-} from '../externalConfig/externalConfig'
+import type { ExternalSettings } from '../externalConfig/externalConfig'
 import {
   findExternalCheckout,
   withinDirectory,
 } from '../externalProjects/externalProjects'
 import {
-  externalProjectExcluded,
+  authorizedDestination,
   resolveExternalPermission,
 } from '../externalAuthorization/externalAuthorization'
 import { listTranscriptPaths, transcriptCursorSchema } from '../utils/readTranscript'
-
-async function authorizedDestination(props: {
-  checkout: ProjectLocation
-  permission: ExternalPermission
-  preferences: ExternalSettings['integrations'][string]
-  common?: string
-}) {
-  if (!props.permission.owner) return { destination: props.checkout }
-  const owner = await findExternalCheckout({
-    cwd: props.permission.owner,
-    explicit: true,
-  })
-  return {
-    destination:
-      owner.location &&
-      !externalProjectExcluded({
-        preferences: props.preferences,
-        location: owner.location,
-      }).excluded &&
-      owner.location.checkoutWitness === props.permission.ownerWitness &&
-      props.common &&
-      props.common === owner.common
-        ? owner.location
-        : undefined,
-  }
-}
 
 export async function collectExternalActivity(props: {
   adapter: ExternalActivityAdapter

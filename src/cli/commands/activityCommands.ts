@@ -163,6 +163,6 @@ export async function runActivityCommand(props: {
   throw new AgentCenterError({
     code: ERROR_CODES.invalidArguments,
     message:
-      'Use ac activity status, projects, reassociate, reconcile, events, context, delete-context, external, or prune.',
+      'Use ac activity status, projects, reassociate, reconcile, events, context, delete-context, external, git, or prune.',
   })
 }

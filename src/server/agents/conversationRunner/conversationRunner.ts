@@ -1254,7 +1254,7 @@ export function createConversationRunner(props: {
           conversationId: resolved.conversation.id,
           agentTypeId: resolved.conversation.typeId,
           workspaceId:
-            resolved.conversation.workspaceId ?? resolved.conversation.workspaceBranch,
+            resolved.conversation.workspaceBranch ?? resolved.conversation.workspaceId,
         },
       })
       const attachments: { id: string; name: string; path: string }[] = []

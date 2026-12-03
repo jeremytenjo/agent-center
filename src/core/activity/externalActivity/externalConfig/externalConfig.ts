@@ -12,6 +12,7 @@ const permission = z.object({
   root: z.string(),
   owner: z.string().optional(),
   ownerWitness: z.string().optional(),
+  repositoryWitness: z.string().optional(),
   featureId: z.string().optional(),
 })
 export const externalScopeSchema = z.enum(['individual', 'registered', 'trusted'])

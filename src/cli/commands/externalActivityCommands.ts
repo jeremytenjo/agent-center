@@ -1,3 +1,5 @@
+import { pollGitActivity } from '../../core/activity/gitActivity/gitActivityPolicy/gitActivityPolicy'
+import { gitActivityPolicyId } from '../../core/activity/gitActivity/contract'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { join, resolve } from 'node:path'
@@ -25,6 +27,14 @@ import {
   type ParsedArgs,
 } from '../parseArgs/parseArgs'
 import type { CommandResult } from './types'
+
+const gitPolicy: ExternalActivityAdapter = {
+  version: 1,
+  id: gitActivityPolicyId,
+  harness: 'git',
+  clients: [],
+  detect: () => ({ clients: [] }),
+}
 
 function invalid(props: { message: string }): never {
   throw new AgentCenterError({
@@ -105,7 +115,7 @@ export async function runExternalActivityCommand(props: {
   const root = rootFlag ? resolve(props.cwd, rootFlag) : undefined
   if (action === 'list' || action === 'detect') {
     const integrations = await Promise.all(
-      [...adapters.values()].map(async (adapter) => {
+      [...adapters.values(), gitPolicy].map(async (adapter) => {
         const hook = managedHookCommand({ adapter })
         return (
           await describeExternalIntegration({
@@ -132,25 +142,31 @@ export async function runExternalActivityCommand(props: {
     }
   }
   if (action === 'poll') {
-    const result = await pollExternalIntegrations({ adapters })
+    const external = await pollExternalIntegrations({ adapters })
+    const result = { ...external, ...(await pollGitActivity({})) }
     if (
       props.args.flags.scheduled === true &&
-      result.reports.some(
-        (report) =>
-          report.result.state === 'unavailable' ||
-          ('failed' in report.result && report.result.failed > 0),
-      )
+      (result.git.some((report) => report.result.state !== 'enabled') ||
+        result.reports.some(
+          (report) =>
+            report.result.state === 'unavailable' ||
+            ('failed' in report.result && report.result.failed > 0),
+        ))
     )
       throw new Error(
         'Scheduled activity reconciliation had failures. Run ac activity external poll --json for details.',
       )
     return {
       data: result,
-      human: result.reports.length
-        ? result.reports
-            .map((item) => `${item.integration} ${item.root} · ${item.result.state}`)
-            .join('\n')
-        : 'No enabled integrations with authorized workspaces.',
+      human:
+        result.reports.length || result.git.length
+          ? [
+              ...result.reports,
+              ...result.git.map((item) => ({ ...item, integration: 'git' })),
+            ]
+              .map((item) => `${item.integration} ${item.root} · ${item.result.state}`)
+              .join('\n')
+          : 'No enabled integrations with authorized workspaces.',
     }
   }
   if (action === 'command') {
@@ -177,7 +193,15 @@ export async function runExternalActivityCommand(props: {
         : 'Managed scheduling is available on macOS. Use ac activity external command with a local scheduler on this platform.',
     }
   }
-  const adapter = id && adapters.get(id)
+  if (
+    id === gitActivityPolicyId &&
+    (process.env.AC_FEATURE_ID ||
+      !['status', 'enable', 'disable', 'authorize', 'revoke', 'policy'].includes(action))
+  )
+    invalid({
+      message: 'Use Git policy settings or ac activity git reconcile from the project.',
+    })
+  const adapter = id === gitActivityPolicyId ? gitPolicy : id && adapters.get(id)
   if (!adapter)
     invalid({ message: 'Specify an integration from ac activity external list.' })
   if (action === 'status') {

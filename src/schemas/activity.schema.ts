@@ -65,6 +65,7 @@ export const activityEventSchema = activityIdentitySchema.extend({
         'provider_turn',
         'provider_request',
         'workspace_file',
+        'workspace_file_fingerprint',
       ]),
       id,
     })

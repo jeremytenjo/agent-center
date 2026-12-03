@@ -73,7 +73,8 @@ export function queueActivity(props: {
         !batch.events.length &&
         !batch.sessions?.length &&
         !batch.messages?.length &&
-        !batch.coverage?.length
+        !batch.coverage?.length &&
+        !batch.gitEvidence?.length
       )
         return true
       const { location } = await inspectActivityLocation({ root: props.root })

@@ -1,3 +1,4 @@
+import { gitActivityPolicyId } from '../../gitActivity/contract'
 import { access, realpath } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { featureIdSchema } from '../../../../schemas/ids'
@@ -191,6 +192,16 @@ export async function manageExternalIntegration(props: {
     target: join(userDataDirectory, 'external-activity.json'),
     repositoryRoot: root,
   })
+  const repositoryWitness =
+    props.adapter.id === gitActivityPolicyId && common
+      ? (await activityDirectoryWitness({ path: common })).fingerprint
+      : undefined
+  if (
+    props.adapter.id === gitActivityPolicyId &&
+    props.action === 'authorize' &&
+    !repositoryWitness
+  )
+    throw new Error('Git activity requires a Git checkout with a stable identity.')
   let selectedFeature = props.featureId
   if (props.action === 'authorize') {
     if (owner && !selectedFeature) {
@@ -235,6 +246,7 @@ export async function manageExternalIntegration(props: {
           root: location.root,
           owner: owner?.root,
           ownerWitness: owner?.checkoutWitness,
+          repositoryWitness,
           featureId: selectedFeature,
         }
       } else if (props.action === 'revoke') {

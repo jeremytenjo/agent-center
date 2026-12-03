@@ -1,3 +1,4 @@
+import { gitFeatureEvidenceSchema } from '../gitActivity/gitEvidence/gitEvidence'
 import { existsSync, realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { z } from 'zod'
@@ -90,6 +91,7 @@ const batchSchema = z
     sessions: z.array(developmentSessionSchema).optional(),
     messages: z.array(preservedActivityMessageSchema).optional(),
     coverage: z.array(activityCoverageSchema).optional(),
+    gitEvidence: z.array(gitFeatureEvidenceSchema).optional(),
   })
   .strict()
 export type ActivityBatch = z.input<typeof batchSchema>
@@ -168,7 +170,12 @@ export function stageActivity(props: {
   const coverage = props.batch?.coverage?.filter(
     (record) => activityCoverageSchema.safeParse(record).success,
   )
+  const gitEvidence = props.batch?.gitEvidence?.filter(
+    (record) => gitFeatureEvidenceSchema.safeParse(record).success,
+  )
   const rejected =
+    (props.batch?.gitEvidence?.length ?? 0) -
+    (gitEvidence?.length ?? 0) +
     (props.batch?.events.length ?? 0) -
     (events?.length ?? 0) +
     (props.batch?.messages?.length ?? 0) -
@@ -208,6 +215,7 @@ export function stageActivity(props: {
         messages: preserved,
         sessions,
         coverage,
+        gitEvidence,
         origin: props.batch?.origin,
         checkpoint: props.batch?.checkpoint,
       }
@@ -280,6 +288,7 @@ export function stageActivity(props: {
         !preserved?.length &&
         !sessions?.length &&
         !coverage?.length &&
+        !gitEvidence?.length &&
         rejected === 0
       )
         return { staged: false, ignored: true }
@@ -304,7 +313,8 @@ export function stageActivity(props: {
           !events?.length &&
           !preserved?.length &&
           !sessions?.length &&
-          !coverage?.length)
+          !coverage?.length &&
+          !gitEvidence?.length)
       )
         return { staged: false }
       database
@@ -380,6 +390,7 @@ function applyEnvelope(props: {
       coverage: batch.coverage,
       sessions: batch.sessions,
       checkpoint: batch.checkpoint,
+      gitEvidence: batch.gitEvidence,
     })
     return {
       rejected:

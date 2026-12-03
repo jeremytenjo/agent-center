@@ -131,5 +131,59 @@ export const activityDatabaseSchema: DatabaseSchema = {
       ) STRICT;
       `,
     },
+    {
+      version: 3,
+      name: 'index Git activity and correlation evidence',
+      sql: `
+      CREATE TABLE activity_git_commits (
+        project_id TEXT NOT NULL REFERENCES activity_projects(id),
+        repository_id TEXT NOT NULL, oid TEXT NOT NULL,
+        authored_at TEXT NOT NULL, committed_at TEXT NOT NULL,
+        subject TEXT NOT NULL, message TEXT NOT NULL,
+        parents_json TEXT NOT NULL, paths_json TEXT NOT NULL, session_tokens TEXT NOT NULL,
+        classification TEXT NOT NULL, complete INTEGER NOT NULL,
+        PRIMARY KEY (project_id, repository_id, oid)
+      ) STRICT;
+      CREATE INDEX activity_git_commit_time ON activity_git_commits(project_id, committed_at, repository_id, oid);
+      CREATE INDEX activity_git_commit_trailers ON activity_git_commits(project_id, repository_id)
+        WHERE session_tokens <> '[]';
+      CREATE TABLE activity_git_events (
+        project_id TEXT NOT NULL REFERENCES activity_projects(id),
+        repository_id TEXT NOT NULL, id TEXT NOT NULL,
+        occurred_at TEXT NOT NULL, kind TEXT NOT NULL, source TEXT NOT NULL,
+        ref TEXT, checkout_id TEXT, oid TEXT, previous_oid TEXT,
+        evidence_json TEXT NOT NULL,
+        PRIMARY KEY (project_id, repository_id, id)
+      ) STRICT;
+      CREATE INDEX activity_git_event_time ON activity_git_events(project_id, occurred_at, id);
+      CREATE INDEX activity_git_event_ref ON activity_git_events(project_id, repository_id, ref, occurred_at);
+      CREATE INDEX activity_git_event_revision ON activity_git_events(project_id, repository_id, oid, occurred_at);
+      CREATE TABLE activity_git_feature_evidence (
+        project_id TEXT NOT NULL REFERENCES activity_projects(id),
+        id TEXT NOT NULL, feature_id TEXT NOT NULL, kind TEXT NOT NULL,
+        occurred_at TEXT NOT NULL, oid TEXT, source_ref TEXT NOT NULL,
+        evidence_json TEXT NOT NULL,
+        PRIMARY KEY (project_id, id)
+      ) STRICT;
+      CREATE INDEX activity_git_feature_by_time ON activity_git_feature_evidence(project_id, feature_id, occurred_at);
+      CREATE INDEX activity_git_feature_by_revision ON activity_git_feature_evidence(project_id, oid, kind);
+      CREATE TABLE activity_git_links (
+        project_id TEXT NOT NULL, repository_id TEXT NOT NULL, oid TEXT NOT NULL,
+        session_id TEXT NOT NULL, decision TEXT, decided_at TEXT,
+        confidence TEXT, evidence_json TEXT NOT NULL,
+        PRIMARY KEY (project_id, repository_id, oid, session_id),
+        FOREIGN KEY (project_id, session_id) REFERENCES activity_sessions(project_id, id),
+        FOREIGN KEY (project_id, repository_id, oid) REFERENCES activity_git_commits(project_id, repository_id, oid)
+      ) STRICT;
+      CREATE INDEX activity_git_link_session ON activity_git_links(project_id, session_id, oid);
+      CREATE INDEX activity_git_link_suggestions ON activity_git_links(project_id, decision, confidence);
+      CREATE INDEX activity_git_session_conversation ON activity_sessions
+        (project_id, json_extract(identity_json, '$.conversationId'), COALESCE(json_extract(identity_json, '$.featureId'), ''));
+      CREATE INDEX activity_git_session_native ON activity_sessions
+        (project_id, json_extract(identity_json, '$.harness'), json_extract(identity_json, '$.nativeSessionId'));
+      CREATE INDEX activity_git_session_workspace ON activity_sessions
+        (project_id, json_extract(identity_json, '$.workspaceId'), started_at);
+      `,
+    },
   ],
 }

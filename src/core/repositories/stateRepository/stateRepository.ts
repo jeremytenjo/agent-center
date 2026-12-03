@@ -1,3 +1,4 @@
+import { projectGitFeatureEvidence } from '../../activity/gitActivity/gitEvidence/gitEvidence'
 import type { DevelopmentSession } from '../../../schemas/activity.schema'
 import { queueActivity } from '../../activity/activityQueue/activityQueue'
 import {
@@ -216,10 +217,26 @@ export async function mutateFeatureState<TResult>(props: {
               sourceKey,
             }),
           )
-          return associateActivitySession({
-            ...projection,
-            session: props.activitySession,
-          })
+          const gitEvidence = sourceKey
+            ? projectGitFeatureEvidence({ state: next, sourceKey }).evidence
+            : []
+          const existing = new Set(
+            sourceKey
+              ? projectGitFeatureEvidence({
+                  state: current.state,
+                  sourceKey,
+                }).evidence.map((entry) => JSON.stringify(entry))
+              : [],
+          )
+          return {
+            ...associateActivitySession({
+              ...projection,
+              session: props.activitySession,
+            }),
+            gitEvidence: gitEvidence.filter(
+              (entry) => !existing.has(JSON.stringify(entry)),
+            ),
+          }
         },
       }).captured
     return { state: next, result: mutated.result }

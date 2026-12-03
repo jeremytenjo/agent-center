@@ -1,3 +1,7 @@
+import {
+  writeGitFeatureEvidence,
+  type GitFeatureEvidence,
+} from '../gitActivity/gitEvidence/gitEvidence'
 import type { SQLInputValue } from 'node:sqlite'
 
 import {
@@ -36,13 +40,15 @@ export function ingestActivity(props: {
   checkpoint?: ActivityCheckpoint
   messages?: readonly PreservedActivityMessage[]
   coverage?: readonly ActivityCoverage[]
+  gitEvidence?: GitFeatureEvidence[]
 }): { inserted: number } {
   if (
     !props.events.length &&
     !props.sessions?.length &&
     !props.checkpoint &&
     !props.messages?.length &&
-    !props.coverage?.length
+    !props.coverage?.length &&
+    !props.gitEvidence?.length
   )
     return { inserted: 0 }
   const events = props.events.map((event) => activityEventSchema.parse(event))
@@ -143,6 +149,12 @@ export function ingestActivity(props: {
               JSON.stringify(event),
             ).changes,
           )
+        })
+      if (props.gitEvidence?.length)
+        writeGitFeatureEvidence({
+          database,
+          projectId: props.project.projectId,
+          evidence: props.gitEvidence,
         })
       writeActivityContext({
         database,
@@ -260,7 +272,10 @@ export function listActivityEvents(props: {
   completeness?: ReturnType<typeof readConversationCompleteness>['completeness']
 } {
   const values: SQLInputValue[] = [props.project.projectId]
-  const terms = ['project_id = ?']
+  const terms = [
+    'project_id = ?',
+    "json_extract(event_json, '$.reference.kind') IS NOT 'workspace_file_fingerprint'",
+  ]
   const filters: [string, string | undefined][] = [
     [
       props.conversationId ? "COALESCE(feature_id, '') = ?" : 'feature_id = ?',
