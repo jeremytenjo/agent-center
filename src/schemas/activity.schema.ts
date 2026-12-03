@@ -64,6 +64,7 @@ export const activityEventSchema = activityIdentitySchema.extend({
         'provider_item',
         'provider_turn',
         'provider_request',
+        'workspace_file',
       ]),
       id,
     })
@@ -117,6 +118,7 @@ export const activityCoverageSchema = z
         'source-limit',
         'source-missing',
         'source-unreadable',
+        'source-incomplete',
         'legacy-window',
         'runtime-only',
       ])

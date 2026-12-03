@@ -1,9 +1,16 @@
-import { flushActivityQueue } from '../../core/activity/activityQueue/activityQueue'
+import { listConversationContext } from '../../core/activity/conversationContext/conversationContext'
+import {
+  flushActivityQueue,
+  permanentlyDeleteActivityContext,
+} from '../../core/activity/activityQueue/activityQueue'
 import {
   readActivityIntakeDiagnostics,
   replayAssociatedActivitySpool,
 } from '../../core/activity/activitySpool/activitySpool'
-import { pruneRedundantActivity } from '../../core/activity/activityStorage/activityStorage'
+import {
+  listActivityEvents,
+  pruneRedundantActivity,
+} from '../../core/activity/activityStorage/activityStorage'
 import {
   listActivityProjects,
   reassociateActivityProject,
@@ -11,7 +18,7 @@ import {
 } from '../../core/activity/projectActivity/projectActivity'
 import { reconcileActivity } from '../../core/activity/reconcileActivity/reconcileActivity'
 import { AgentCenterError, ERROR_CODES } from '../../core/errors/AgentCenterError'
-import { getStringFlag, type ParsedArgs } from '../parseArgs/parseArgs'
+import { getBooleanFlag, getStringFlag, type ParsedArgs } from '../parseArgs/parseArgs'
 import type { CommandResult } from './types'
 
 export async function runActivityCommand(props: {
@@ -19,6 +26,60 @@ export async function runActivityCommand(props: {
   args: ParsedArgs
 }): Promise<CommandResult> {
   const action = props.args.positionals[1]
+  if (action === 'events') {
+    const { project } = await resolveActivityProject({ root: props.root })
+    const result = listActivityEvents({
+      project,
+      featureId: getStringFlag({ args: props.args, name: 'feature' }),
+      conversationId: getStringFlag({ args: props.args, name: 'conversation' }),
+    })
+    return {
+      data: result,
+      human:
+        result.events
+          .map(
+            (event) =>
+              `${event.occurredAt} ${event.type} ${event.harness ?? event.source} ${event.conversationId ?? ''}`,
+          )
+          .join('\n') || 'No matching development activity.',
+    }
+  }
+  if (action === 'context' || action === 'delete-context') {
+    const conversationId = props.args.positionals[2]
+    const featureId = getStringFlag({ args: props.args, name: 'feature' })
+    if (!conversationId || conversationId.length > 512)
+      throw new AgentCenterError({
+        code: ERROR_CODES.invalidArguments,
+        message: 'Specify a valid activity conversation ID.',
+      })
+    if (action === 'delete-context') {
+      if (!getBooleanFlag({ args: props.args, name: 'confirm-human' }))
+        throw new AgentCenterError({
+          code: ERROR_CODES.invalidArguments,
+          message:
+            'Pass --confirm-human to permanently delete preserved conversation content.',
+        })
+      await permanentlyDeleteActivityContext({
+        root: props.root,
+        conversationId,
+        featureId,
+      })
+      return {
+        data: { conversationId, deleted: true },
+        human: 'Preserved conversation content permanently deleted.',
+      }
+    }
+    const { project } = await resolveActivityProject({ root: props.root })
+    const result = listConversationContext({ project, conversationId, featureId })
+    return {
+      data: result,
+      human:
+        result.messages
+          .map((message) => `${message.occurredAt} ${message.role}\n${message.text}`)
+          .join('\n\n') ||
+        `No preserved messages. Coverage ${result.completeness.status}.`,
+    }
+  }
   if (action === 'status') {
     const intake = readActivityIntakeDiagnostics({ root: props.root })
     const project = await resolveActivityProject({ root: props.root }).then(
@@ -101,6 +162,7 @@ export async function runActivityCommand(props: {
   }
   throw new AgentCenterError({
     code: ERROR_CODES.invalidArguments,
-    message: 'Use ac activity status, projects, reassociate, reconcile, or prune.',
+    message:
+      'Use ac activity status, projects, reassociate, reconcile, events, context, delete-context, external, or prune.',
   })
 }

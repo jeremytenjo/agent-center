@@ -21,7 +21,12 @@ import {
 } from '../conversationContext/conversationContext'
 import { activityKey, type ActivityProject } from '../projectActivity/projectActivity'
 
-export type ActivityCheckpoint = { processor: string; sourceKey: string; cursor: string }
+export type ActivityCheckpoint = {
+  processor: string
+  sourceKey: string
+  cursor: string
+  previousCursor?: string | null
+}
 
 export function ingestActivity(props: {
   project: ActivityProject
@@ -70,14 +75,20 @@ export function ingestActivity(props: {
             }),
           ),
       )
+      const deletedExternal = new Set(
+        [...deleted]
+          .map((scope) => (JSON.parse(scope) as string[])[1])
+          .filter((id) => id.startsWith('external:')),
+      )
       const exists = (item: { featureId?: string; conversationId?: string }) =>
         !item.conversationId ||
-        !deleted.has(
-          activityScopeKey({
-            featureId: item.featureId,
-            conversationId: item.conversationId,
-          }),
-        )
+        (!deletedExternal.has(item.conversationId) &&
+          !deleted.has(
+            activityScopeKey({
+              featureId: item.featureId,
+              conversationId: item.conversationId,
+            }),
+          ))
       if (sessions?.length) {
         const insert = database.prepare(`
         INSERT INTO activity_sessions (project_id, id, started_at, identity_json)
@@ -140,7 +151,15 @@ export function ingestActivity(props: {
         messages: messages?.filter(exists),
         coverage: coverage?.filter(exists),
       })
-      if (props.checkpoint) {
+      if (
+        props.checkpoint &&
+        (props.checkpoint.previousCursor === undefined ||
+          (readActivityCheckpoint({
+            project: props.project,
+            processor: props.checkpoint.processor,
+            sourceKey: props.checkpoint.sourceKey,
+          }).cursor ?? null) === props.checkpoint.previousCursor)
+      ) {
         database
           .prepare(`
         INSERT INTO activity_checkpoints (project_id, processor, source_key, cursor) VALUES (?, ?, ?, ?)
@@ -170,6 +189,59 @@ export function readActivityCheckpoint(props: {
   `)
     .get(props.project.projectId, props.processor, props.sourceKey)
   return { cursor: row?.cursor as string | undefined }
+}
+
+export function listActivityCheckpoints(props: {
+  project: ActivityProject
+  processor: string
+}): { checkpoints: Map<string, string> } {
+  const { database } = getDatabase({ repositoryRoot: props.project.repositoryRoot })
+  return {
+    checkpoints: new Map(
+      database
+        .prepare(`
+    SELECT source_key, cursor FROM activity_checkpoints WHERE project_id = ? AND processor = ?
+  `)
+        .all(props.project.projectId, props.processor)
+        .map((row) => [String(row.source_key), String(row.cursor)]),
+    ),
+  }
+}
+
+export function markActivitySourceMissing(props: {
+  project: ActivityProject
+  sourceKey: string
+}): { changed: boolean } {
+  const { database } = getDatabase({ repositoryRoot: props.project.repositoryRoot })
+  return {
+    changed: Boolean(
+      database
+        .prepare(`
+    UPDATE activity_coverage SET source_status = 'missing', reason = 'source-missing'
+    WHERE project_id = ? AND source_key = ? AND source_status <> 'missing'
+  `)
+        .run(props.project.projectId, props.sourceKey).changes,
+    ),
+  }
+}
+
+export function listInternalNativeSessions(props: {
+  project: ActivityProject
+  runtime: string
+}): { sessionIds: Set<string> } {
+  const { database } = getDatabase({ repositoryRoot: props.project.repositoryRoot })
+  return {
+    sessionIds: new Set(
+      database
+        .prepare(`
+      SELECT DISTINCT json_extract(identity_json, '$.nativeSessionId') AS native_id
+      FROM activity_sessions WHERE project_id = ? AND json_extract(identity_json, '$.client') = 'agent-center'
+      AND json_extract(identity_json, '$.harness') = ?
+    `)
+        .all(props.project.projectId, props.runtime)
+        .flatMap((row) => (typeof row.native_id === 'string' ? [row.native_id] : [])),
+    ),
+  }
 }
 
 export function listActivityEvents(props: {

@@ -129,23 +129,24 @@ export function purgeActivityContext(
   props.database
     .prepare('INSERT OR IGNORE INTO activity_conversation_deletions VALUES (?, ?, ?)')
     .run(...scope)
+  const external = Number(props.conversationId.startsWith('external:'))
   props.database
     .prepare(
-      'DELETE FROM activity_messages WHERE project_id = ? AND feature_scope = ? AND conversation_id = ?',
+      'DELETE FROM activity_messages WHERE project_id = ? AND (feature_scope = ? OR ?) AND conversation_id = ?',
     )
-    .run(...scope)
+    .run(scope[0], scope[1], external, scope[2])
   props.database
     .prepare(
-      'DELETE FROM activity_coverage WHERE project_id = ? AND feature_scope = ? AND conversation_id = ?',
+      'DELETE FROM activity_coverage WHERE project_id = ? AND (feature_scope = ? OR ?) AND conversation_id = ?',
     )
-    .run(...scope)
+    .run(scope[0], scope[1], external, scope[2])
   props.database
     .prepare(`
-    DELETE FROM activity_events WHERE project_id = ? AND COALESCE(feature_id, '') = ?
+    DELETE FROM activity_events WHERE project_id = ? AND (COALESCE(feature_id, '') = ? OR ?)
       AND json_extract(event_json, '$.conversationId') = ?
       AND event_type NOT IN ('approval_requested', 'approval_resolved')
   `)
-    .run(...scope)
+    .run(scope[0], scope[1], external, scope[2])
   // Session identities and explicit approvals remain part of development history.
 }
 
@@ -182,9 +183,14 @@ export function readConversationCompleteness(
   const deleted = Boolean(
     database
       .prepare(`
-    SELECT 1 FROM activity_conversation_deletions WHERE project_id = ? AND feature_scope = ? AND conversation_id = ?
+    SELECT 1 FROM activity_conversation_deletions WHERE project_id = ? AND (feature_scope = ? OR ?) AND conversation_id = ?
   `)
-      .get(...params),
+      .get(
+        params[0],
+        params[1],
+        Number(props.conversationId.startsWith('external:')),
+        params[2],
+      ),
   )
   const span = database
     .prepare(`
@@ -199,7 +205,10 @@ export function readConversationCompleteness(
   const pending = !deleted && readPendingActivityContext(props).pending
   const status = deleted
     ? 'partially_captured'
-    : pending || !row || row.reason === 'source-unreadable'
+    : pending ||
+        !row ||
+        row.reason === 'source-unreadable' ||
+        row.reason === 'source-incomplete'
       ? 'pending_reconciliation'
       : span?.historical && !span.live
         ? 'historically_reconstructed'

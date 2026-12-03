@@ -8,6 +8,8 @@ const BOOLEAN_FLAGS = new Set([
   'help',
   'version',
   'confirm-human',
+  'confirm-hooks',
+  'confirm-schedule',
   'skip-rubrics',
   'force',
   'allow-self-review',

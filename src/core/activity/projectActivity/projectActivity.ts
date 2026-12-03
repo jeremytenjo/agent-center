@@ -79,8 +79,12 @@ export async function inspectActivityLocation(props: {
 export function registerActivityLocation(props: {
   location: ProjectLocation
   projectId?: string
+  busyTimeoutMs?: number
 }): { project: ActivityProject } {
-  const { database } = getDatabase({ repositoryRoot: props.location.root })
+  const { database } = getDatabase({
+    repositoryRoot: props.location.root,
+    busyTimeoutMs: props.busyTimeoutMs,
+  })
   const current = () =>
     database
       .prepare('SELECT * FROM activity_locations WHERE root = ?')

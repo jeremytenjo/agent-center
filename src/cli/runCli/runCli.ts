@@ -16,6 +16,7 @@ import {
 } from '../commands/qualityCommands'
 import { runStatusCommand } from '../commands/statusCommands'
 import { runBranchCommand } from '../commands/branchCommands'
+import { runExternalActivityCommand } from '../commands/externalActivityCommands'
 import { runActivityCommand } from '../commands/activityCommands'
 import { runDatabaseCommand } from '../commands/databaseCommands'
 import { runContextCommand, runTaskCommand } from '../commands/taskCommands'
@@ -110,6 +111,18 @@ Development activity:
   ac activity reassociate <project-id> --root <path> [--json]
   ac activity reconcile [--json]
   ac activity prune [--days <days>] [--json]
+  ac activity events --root <checkout> [--feature <feature-id>] [--json]
+  ac activity context <conversation-id> --root <checkout> [--feature <feature-id>] [--json]
+  ac activity delete-context <conversation-id> --root <checkout> [--feature <feature-id>] --confirm-human
+  ac activity external list | detect | poll | command [--json]
+  ac activity external schedule <install|remove|status> [--confirm-schedule]
+  ac activity external <status|enable|disable> <integration> [--json]
+  ac activity external <authorize|revoke> <integration> --root <checkout>
+    [--owner <linked-checkout>] [--feature <feature-id>]
+  ac activity external <install|remove> <integration> --confirm-hooks
+  ac activity external <import|reconcile> <integration> --root <checkout>
+    [--since <ISO date>] [--until <ISO date>] [--transcript <native-path>] [--json]
+  ac activity external bind <integration> <native-session> --root <checkout>
 
 Global:
   --root <path>   Repository root (defaults to AC_ROOT or the nearest repository root)
@@ -185,6 +198,15 @@ export async function runCli(props: {
         code: ERROR_CODES.invalidArguments,
         message: `Unknown command: ${args.positionals.join(' ') || '(empty)'}. Run ac --help.`,
       })
+    }
+
+    if (command === 'activity' && args.positionals[1] === 'external') {
+      const result = await runExternalActivityCommand({ args, cwd: props.cwd })
+      return {
+        exitCode: 0,
+        stdout: `${wantsJson ? JSON.stringify(result.data, null, 2) : result.human}\n`,
+        stderr: '',
+      }
     }
 
     if (command === 'database') {

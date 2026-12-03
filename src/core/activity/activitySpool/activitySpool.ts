@@ -77,6 +77,15 @@ const spoolSchema: DatabaseSchema = {
 const batchSchema = z
   .object({
     events: z.array(activityEventSchema),
+    checkpoint: z
+      .object({
+        processor: z.string().max(128),
+        sourceKey: z.string().max(4096),
+        cursor: z.string().max(32_768),
+        previousCursor: z.string().max(32_768).nullable().optional(),
+      })
+      .strict()
+      .optional(),
     origin: z.enum(['live', 'historical']).optional(),
     sessions: z.array(developmentSessionSchema).optional(),
     messages: z.array(preservedActivityMessageSchema).optional(),
@@ -184,8 +193,15 @@ export function stageActivity(props: {
             }),
           ),
       )
+      const deletedExternal = new Set(
+        [...deleted]
+          .map((scope) => (JSON.parse(scope) as string[])[1])
+          .filter((id) => id.startsWith('external:')),
+      )
       const preserved = messages?.filter(
-        (message) => !deleted.has(activityScopeKey(message)),
+        (message) =>
+          !deletedExternal.has(message.conversationId) &&
+          !deleted.has(activityScopeKey(message)),
       )
       const batch = events && {
         events,
@@ -193,6 +209,7 @@ export function stageActivity(props: {
         sessions,
         coverage,
         origin: props.batch?.origin,
+        checkpoint: props.batch?.checkpoint,
       }
       const payload = JSON.stringify(
         envelopeSchema.parse({
@@ -226,10 +243,11 @@ export function stageActivity(props: {
           SELECT seq, payload, bytes FROM intake WHERE ${rootFilter}
             AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(payload) THEN payload ELSE '{}' END, '$.batch.messages') AS message
               WHERE json_extract(message.value, '$.conversationId') = ?
-              AND COALESCE(json_extract(message.value, '$.featureId'), '') = ?)
+              AND (? LIKE 'external:%' OR COALESCE(json_extract(message.value, '$.featureId'), '') = ?))
         `)
           .all(
             ...matchLocation(props),
+            props.deletion.conversationId,
             props.deletion.conversationId,
             props.deletion.featureId ?? '',
           )
@@ -239,7 +257,8 @@ export function stageActivity(props: {
           const messages = envelope.batch.messages?.filter(
             (message) =>
               message.conversationId !== props.deletion?.conversationId ||
-              (message.featureId ?? '') !== (props.deletion?.featureId ?? ''),
+              (!message.conversationId.startsWith('external:') &&
+                (message.featureId ?? '') !== (props.deletion?.featureId ?? '')),
           )
           const payload = JSON.stringify({
             ...envelope,
@@ -256,6 +275,7 @@ export function stageActivity(props: {
       }
       if (
         !props.deletion &&
+        !props.batch?.checkpoint &&
         !events?.length &&
         !preserved?.length &&
         !sessions?.length &&
@@ -280,6 +300,7 @@ export function stageActivity(props: {
       if (
         full ||
         (!props.deletion &&
+          !props.batch?.checkpoint &&
           !events?.length &&
           !preserved?.length &&
           !sessions?.length &&
@@ -358,6 +379,7 @@ function applyEnvelope(props: {
       messages,
       coverage: batch.coverage,
       sessions: batch.sessions,
+      checkpoint: batch.checkpoint,
     })
     return {
       rejected:
@@ -397,6 +419,7 @@ function matchLocation(props: {
 function drainLocation(props: {
   location: ProjectLocation
   destination?: ActivityProject
+  limit?: number
 }): {
   pending: boolean
   reason?: string
@@ -405,7 +428,10 @@ function drainLocation(props: {
   const query = database.prepare(
     `SELECT seq FROM intake WHERE ${rootFilter} ${props.destination ? '' : 'AND blocked = 0'} ORDER BY is_deletion DESC, seq LIMIT ?`,
   )
-  const candidates = query.all(...matchLocation(props), rowLimit)
+  const candidates = query.all(
+    ...matchLocation(props),
+    Math.min(props.limit ?? rowLimit, rowLimit),
+  )
   let reason: string | undefined
   candidates.some((candidate) => {
     try {
@@ -485,7 +511,10 @@ function drainLocation(props: {
   return { pending: Boolean(query.get(...matchLocation(props), 1)), reason }
 }
 
-export function drainActivitySpool(props: { location: ProjectLocation }): {
+export function drainActivitySpool(props: {
+  location: ProjectLocation
+  limit?: number
+}): {
   pending: boolean
   reason?: string
 } {
