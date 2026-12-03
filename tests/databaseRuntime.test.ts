@@ -6,7 +6,7 @@ import path from 'node:path'
 import test from 'node:test'
 
 const root = path.resolve(import.meta.dirname, '..')
-const script = path.join(root, 'scripts/database/database.ts')
+const script = path.join(root, 'src/cli/ac.ts')
 const electron = path.join(
   root,
   'node_modules/.bin',
@@ -21,11 +21,15 @@ function runScript(props: {
   status: number | null
   json: Record<string, unknown>
 } {
-  const result = spawnSync(props.executable, ['--import', 'tsx', script, ...props.args], {
-    cwd: root,
-    env: { ...process.env, ...props.env },
-    encoding: 'utf8',
-  })
+  const result = spawnSync(
+    props.executable,
+    ['--import', 'tsx', script, 'database', ...props.args, '--json'],
+    {
+      cwd: root,
+      env: { ...process.env, ...props.env },
+      encoding: 'utf8',
+    },
+  )
   const start = result.stdout.indexOf('{')
   assert.ok(start >= 0, `no JSON output: ${result.stdout}${result.stderr}`)
   return { status: result.status, json: JSON.parse(result.stdout.slice(start)) }

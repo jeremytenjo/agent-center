@@ -120,9 +120,16 @@ npm run db:backup   # online backup to <database folder>/backups/
 npm run db:backup -- --output /path/outside/repositories/copy.sqlite
 ```
 
-They print JSON and never print stored rows. Set `AGENT_CENTER_USER_DATA` or
+These run `ac database <status|check|migrate|backup> --json`; use `ac database`
+directly from anywhere, inside a repository or not, with or without the desktop
+app running. Output never includes stored rows. `check` exits with code 8 when
+the database is damaged. Set `AGENT_CENTER_USER_DATA` or
 `AGENT_CENTER_DATABASE_PATH` to target another database. `status` and `check`
 never create, migrate or repair the database.
+
+Each project server also answers `GET /api/database/health` with the same
+health report (plus its process id). It opens the shared database through
+`getDatabase`, so a server and the CLI always agree on the file.
 
 ## Backup
 

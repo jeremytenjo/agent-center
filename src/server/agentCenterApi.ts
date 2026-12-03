@@ -246,6 +246,12 @@ import type { AgentType } from '../schemas/agentType.schema'
 import { buildTaskContext } from '../core/context/buildTaskContext/buildTaskContext'
 import { resolveGitIdentity } from '../core/repositories/resolveGitIdentity/resolveGitIdentity'
 import {
+  closeAllDatabases,
+  getDatabase,
+} from '../core/database/databaseConnection/databaseConnection'
+import { inspectDatabase } from '../core/database/inspectDatabase/inspectDatabase'
+import { resolveDatabasePath } from '../core/database/resolveDatabasePath/resolveDatabasePath'
+import {
   findFreePort,
   localPortOf,
   readMainPreviewUrl,
@@ -971,6 +977,8 @@ export function agentCenterApiPlugin(props: {
         previews.close()
         devServers.close()
         electronPreviews.close()
+        // The process exits next; close the database so SQLite checkpoints its WAL.
+        closeAllDatabases()
         sendJson({ response, status: 200, body: { ok: true } })
         return
       }
@@ -4362,6 +4370,21 @@ export function agentCenterApiPlugin(props: {
             response,
             status: 200,
             body: { ok: true, root: props.root },
+          })
+          return
+        }
+
+        if (url.pathname === '/api/database/health' && request.method === 'GET') {
+          // Health metadata only: no rows and no SQL reach the renderer.
+          const databasePath = resolveDatabasePath({}).databasePath
+          getDatabase({ databasePath, repositoryRoot: props.root })
+          sendJson({
+            response,
+            status: 200,
+            body: {
+              pid: process.pid,
+              ...inspectDatabase({ databasePath, repositoryRoot: props.root }).health,
+            },
           })
           return
         }

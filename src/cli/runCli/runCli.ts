@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process'
+
 import { loadFeatureDetail } from '../../core/features/loadFeatureDetail/loadFeatureDetail'
 import {
   AgentCenterError,
@@ -14,6 +16,7 @@ import {
 } from '../commands/qualityCommands'
 import { runStatusCommand } from '../commands/statusCommands'
 import { runBranchCommand } from '../commands/branchCommands'
+import { runDatabaseCommand } from '../commands/databaseCommands'
 import { runContextCommand, runTaskCommand } from '../commands/taskCommands'
 import type { CommandResult } from '../commands/types'
 import { getStringFlag, parseArgs, type ParsedArgs } from '../parseArgs/parseArgs'
@@ -94,6 +97,12 @@ Repository:
     Removes agent worktrees and branches only for features the merge gate reports
     merged; keeps them while a feature is awaiting merge or a worktree is dirty.
 
+Database:
+  ac database status [--json]     Location, settings, FTS5, integrity and migrations
+  ac database check [--json]      Full integrity check; exits 8 when damaged
+  ac database migrate [--json]    Apply pending migrations
+  ac database backup [--output <file>] [--json]
+
 Global:
   --root <path>   Repository root (defaults to AC_ROOT or the nearest repository root)
   --json          Stable JSON output
@@ -101,7 +110,7 @@ Global:
   --version       Print the Agent Center version
 
 Exit codes:
-  1 internal  2 usage  3 not found  4 validation  5 conflict/lifecycle  6 stale version  7 repository boundary
+  1 internal  2 usage  3 not found  4 validation  5 conflict/lifecycle  6 stale version  7 repository boundary  8 database
 `
 
 function resolveCommand(props: {
@@ -119,6 +128,7 @@ function resolveCommand(props: {
   | 'question'
   | 'architecture'
   | 'branch'
+  | 'database'
   | 'help' {
   const command = props.args.positionals[0]
   if (!command) return 'help'
@@ -134,7 +144,8 @@ function resolveCommand(props: {
     command === 'decision' ||
     command === 'question' ||
     command === 'architecture' ||
-    command === 'branch'
+    command === 'branch' ||
+    command === 'database'
   ) {
     return command
   }
@@ -164,6 +175,36 @@ export async function runCli(props: {
         code: ERROR_CODES.invalidArguments,
         message: `Unknown command: ${args.positionals.join(' ') || '(empty)'}. Run ac --help.`,
       })
+    }
+
+    if (command === 'database') {
+      // The database lives outside repositories, so this also runs outside one.
+      const repositoryRoot = await resolveRepositoryRoot({
+        cwd: props.cwd,
+        ...(getStringFlag({ args, name: 'root' })
+          ? { root: getStringFlag({ args, name: 'root' }) }
+          : {}),
+      }).then(
+        (repository) => repository.root,
+        // Outside an Agent Center project, still keep the database out of the
+        // Git repository the command runs in.
+        () => {
+          const git = spawnSync(
+            'git',
+            ['-C', props.cwd, 'rev-parse', '--show-toplevel'],
+            {
+              encoding: 'utf8',
+            },
+          )
+          return git.status === 0 ? git.stdout.trim() || undefined : undefined
+        },
+      )
+      const result = await runDatabaseCommand({ args, repositoryRoot })
+      return {
+        exitCode: 0,
+        stdout: `${wantsJson ? JSON.stringify(result.data, null, 2) : result.human}\n`,
+        stderr: '',
+      }
     }
 
     const repository = await resolveRepositoryRoot({

@@ -34,10 +34,10 @@
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "migrate:agent-center": "tsx scripts/migrate-to-agent-center.ts",
-    "db:status": "tsx scripts/database/database.ts status",
-    "db:check": "tsx scripts/database/database.ts check",
-    "db:migrate": "tsx scripts/database/database.ts migrate",
-    "db:backup": "tsx scripts/database/database.ts backup",
+    "db:status": "tsx src/cli/ac.ts database status --json",
+    "db:check": "tsx src/cli/ac.ts database check --json",
+    "db:migrate": "tsx src/cli/ac.ts database migrate --json",
+    "db:backup": "tsx src/cli/ac.ts database backup --json",
     "test:smoke:release": "SMOKE_REF=HEAD playwright test --project smoke"
   },
   "dependencies": {
