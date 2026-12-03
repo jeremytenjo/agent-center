@@ -1,14 +1,7 @@
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import {
-  mkdir,
-  open,
-  readFile,
-  realpath,
-  rename,
-  unlink,
-  writeFile,
-} from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { mkdir, open, rename, unlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -48,19 +41,27 @@ ${marker}
 </dict></plist>
 `
   const readExisting = async () => {
-    const existing = await readFile(file, 'utf8').catch(
-      (error: NodeJS.ErrnoException) => {
-        if (error.code !== 'ENOENT') throw error
-      },
-    )
-    if (
-      existing !== undefined &&
-      (!existing.includes(marker) || (await realpath(file)) !== file)
-    )
-      throw new Error(
+    const occupied = () =>
+      new Error(
         `The launch agent path is occupied by another configuration. Inspect ${file}.`,
       )
-    return existing
+    const handle = await open(
+      file,
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+    ).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ELOOP') throw occupied()
+      if (error.code !== 'ENOENT') throw error
+    })
+    if (!handle) return undefined
+    try {
+      const info = await handle.stat()
+      if (!info.isFile() || info.nlink !== 1 || info.size > 128 * 1024) throw occupied()
+      const existing = await handle.readFile('utf8')
+      if (!existing.includes(marker)) throw occupied()
+      return existing
+    } finally {
+      await handle.close()
+    }
   }
   const readJob = () => command(['print', service]).catch(() => undefined)
   const stopJob = async () => {
