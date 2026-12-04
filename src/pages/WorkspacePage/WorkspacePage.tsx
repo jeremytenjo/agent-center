@@ -1,3 +1,9 @@
+import { useProjectSetupConversation } from '../../components/ProjectShell/ProjectShell'
+import { ContentStudio } from '../../components/ContentStudio/ContentStudio'
+import {
+  readAgentConversationParam,
+  readAgentFeatureParam,
+} from '../../lib/agentFeatureUrl'
 import { useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
 import {
@@ -8,6 +14,7 @@ import {
   LayersIcon,
   MonitorIcon,
   SettingsIcon,
+  PenLineIcon,
 } from 'lucide-react'
 
 import { WorkspaceDock } from './WorkspaceDock'
@@ -51,6 +58,7 @@ import { FeatureDetailPage } from '../FeatureDetailPage/FeatureDetailPage'
 import { FeatureHistoryPage } from '../FeatureHistoryPage/FeatureHistoryPage'
 import type { FeatureDetailView } from '../../core/presentation/buildFeatureViews/buildFeatureViews'
 import { StatusBadge } from '../../components/ui/Ui'
+import { Skeleton } from '../../components/ui/skeleton'
 import { subscribeApiEvents } from '../../lib/apiEvents/subscribeApiEvents/subscribeApiEvents'
 import {
   AgentSettingsPage,
@@ -64,6 +72,7 @@ export function WorkspacePage(props: {
   featureRoute?: Extract<Route, { name: 'feature' | 'feature-history' }>
   /** Set while the settings route is open; it brings the Settings panel forward. */
   settingsTab?: AgentSettingsTab
+  studioScope?: 'global' | 'active'
   refreshKey: number
   onRefresh: () => void
   navigate: (props: { to: string }) => void
@@ -80,18 +89,25 @@ export function WorkspacePage(props: {
     if (props.featureRoute) setLastFeatureRoute(props.featureRoute)
   }, [props.featureRoute])
   const workspaceId = useActiveWorkspaceId()
+  const setupConversation = useProjectSetupConversation()
+  const selectedConversation = readAgentConversationParam()
+  const studioConversation =
+    selectedConversation !== setupConversation
+      ? (selectedConversation ?? undefined)
+      : undefined
   const [visitedWorkspaces, setVisitedWorkspaces] = useState<string[]>([workspaceId])
   useEffect(() => {
     setVisitedWorkspaces((current) =>
       current.includes(workspaceId) ? current : [...current, workspaceId],
     )
   }, [workspaceId])
-  const { data: workspaces } = useWorkspaces()
+  const { data: workspaces, isLoading: workspacesLoading } = useWorkspaces()
   // Electron projects get an Electron Preview panel; others never see it.
-  const { data: electronPreview } = useSWR<ElectronPreviewState>(
-    `/api/electron-preview?workspaceId=${encodeURIComponent(workspaceId)}`,
-    (path: string) => apiGet<ElectronPreviewState>({ path }),
-  )
+  const { data: electronPreview, isLoading: electronPreviewLoading } =
+    useSWR<ElectronPreviewState>(
+      `/api/electron-preview?workspaceId=${encodeURIComponent(workspaceId)}`,
+      (path: string) => apiGet<ElectronPreviewState>({ path }),
+    )
   // The desktop app covers the window with a loading screen while a project
   // opens and removes it on this signal (or after a 15s fallback). Send it as
   // soon as the workspace shell has painted so tabs and navigation are usable
@@ -369,6 +385,16 @@ export function WorkspacePage(props: {
       }
     : null
 
+  // Saved layouts may contain workspace-specific panels. Restore once those
+  // panels can be registered, so a cold load does not invalidate the layout.
+  const [layoutReady, setLayoutReady] = useState(false)
+  useEffect(() => {
+    if (!workspacesLoading && !electronPreviewLoading) setLayoutReady(true)
+  }, [workspacesLoading, electronPreviewLoading])
+
+  if (!layoutReady)
+    return <Skeleton className='m-3 h-9 shrink-0' aria-label='Loading workspace tabs' />
+
   return (
     <>
       <DockableWorkspace
@@ -394,20 +420,38 @@ export function WorkspacePage(props: {
         }}
         className='min-h-0 min-w-0 flex-1'
         activePanel={
-          props.settingsTab ? 'settings' : featureRoute ? 'feature' : undefined
+          props.studioScope
+            ? 'content-studio'
+            : props.settingsTab
+              ? 'settings'
+              : props.featureRoute && featureRoute
+                ? 'feature'
+                : undefined
         }
         onActivePanelChange={(panelId) => {
+          if (panelId === 'content-studio' && props.featureRoute) {
+            props.navigate({
+              to:
+                '#/workspace?agentFeature=' +
+                encodeURIComponent(props.featureRoute.featureId),
+            })
+            return
+          }
           // Leaving Settings ends the settings route, so the next settings
           // link changes the URL and brings the panel back to the front.
-          if (props.settingsTab && panelId !== 'settings')
+          if (
+            (props.settingsTab && panelId !== 'settings') ||
+            (props.studioScope && panelId !== 'content-studio')
+          )
             props.navigate({ to: '#/workspace' })
         }}
         activePanelKey={
-          props.settingsTab
+          props.studioScope ??
+          (props.settingsTab
             ? `settings:${props.settingsTab}`
-            : featureRoute
+            : props.featureRoute && featureRoute
               ? JSON.stringify(featureRoute)
-              : undefined
+              : undefined)
         }
         panels={[
           {
@@ -495,6 +539,39 @@ export function WorkspacePage(props: {
             content: <WorkspaceNpmScripts key={workspaceId} />,
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,
+          },
+          {
+            id: 'content-studio',
+            title: (
+              <span className='inline-flex items-center gap-2'>
+                <PenLineIcon aria-hidden='true' className='size-3.5' />
+                Content Studio
+              </span>
+            ),
+            label: 'Content Studio',
+            content: (
+              <ContentStudio
+                featureId={
+                  props.featureRoute?.featureId ??
+                  workspaceFeatureId ??
+                  readAgentFeatureParam() ??
+                  undefined
+                }
+                conversationId={studioConversation}
+                workspaceId={workspaceId}
+                initialGlobal={props.studioScope === 'global'}
+                onOpenFile={(path) => {
+                  if (workspaceId !== 'main') setActiveWorkspaceId('main')
+                  window.dispatchEvent(
+                    new CustomEvent('workspace-show-panel', { detail: 'main' }),
+                  )
+                  setFileRequest({ path, id: ++fileRequestId.current })
+                }}
+              />
+            ),
+            defaultPosition: { referencePanel: 'main', direction: 'within' },
+            inactive: true,
+            scrollable: false,
           },
           {
             id: 'settings',

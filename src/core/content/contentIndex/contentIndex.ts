@@ -30,7 +30,10 @@ import { contentError } from '../contentRepository/utils/contentFiles'
 
 export const contentQuerySchema = z.strictObject({
   featureId: featureIdSchema.optional(),
+  associatedFeatureId: featureIdSchema.optional(),
   category: contentCategorySchema.optional(),
+  conversationId: z.string().min(1).max(240).optional(),
+  sort: z.enum(['updated', 'created']).default('updated'),
   type: z.string().max(100).optional(),
   status: editorialStatusSchema.optional(),
   context: z.string().max(240).optional(),
@@ -92,7 +95,7 @@ function reconcile(props: Index & { featureId?: string; rebuild?: boolean }) {
     const key = [project.projectId, project.repositoryRoot, path] as const
     try {
       const inspection = inspectContentFiles({ layout, entry })
-      if (!props.rebuild && previous === inspection.stamp) {
+      if (!props.rebuild && previous === 'studio-v2:' + inspection.stamp) {
         skipped++
         return
       }
@@ -103,7 +106,7 @@ function reconcile(props: Index & { featureId?: string; rebuild?: boolean }) {
         ...key,
         entry.featureId ?? null,
         entry.category,
-        inspection.stamp,
+        'studio-v2:' + inspection.stamp,
         metadata?.id ?? null,
         result.document?.fingerprint ?? null,
         metadata?.title ?? null,
@@ -121,6 +124,17 @@ function reconcile(props: Index & { featureId?: string; rebuild?: boolean }) {
           contentStrategyVersion: metadata?.contentStrategyVersion,
         }),
       )
+      metadata?.conversations.forEach((conversation) =>
+        facet.run(...key, 'conversation', conversation.id),
+      )
+      metadata?.features.forEach((feature) => facet.run(...key, 'feature', feature))
+      if (
+        metadata &&
+        (metadata.revisions.length ||
+          metadata.knowledgeRecords.length ||
+          metadata.release)
+      )
+        facet.run(...key, 'evidence', 'present')
       metadata?.tags.forEach((tag) => facet.run(...key, 'tag', tag))
       metadata?.contexts.forEach((context) => facet.run(...key, 'context', context))
       processed++
@@ -199,6 +213,16 @@ export function queryContentIndex(props: {
     ['e.status = ?', query.status],
     [facet.replace('%KIND%', "'context'"), query.context],
     [facet.replace('%KIND%', "'tag'"), query.tag],
+    [
+      `EXISTS (
+      SELECT 1 FROM content_facets f
+      LEFT JOIN knowledge_conversations k ON f.kind = 'context'
+        AND k.project_id = f.project_id AND k.context_id = f.value
+      WHERE (f.project_id, f.checkout, f.path) = (e.project_id, e.checkout, e.path)
+        AND CASE f.kind WHEN 'conversation' THEN f.value WHEN 'context' THEN k.conversation_id END = ?
+    )`,
+      query.conversationId,
+    ],
     ['e.updated_at >= ?', query.since && new Date(query.since).toISOString()],
     ['e.updated_at < ?', query.until && new Date(query.until).toISOString()],
     [
@@ -212,14 +236,21 @@ export function queryContentIndex(props: {
       values.push(value)
     }
   })
+  if (query.associatedFeatureId) {
+    if (bound) enforceFeatureScope({ featureId: query.associatedFeatureId })
+    terms.push(`(e.feature_id = ? OR ${facet.replace('%KIND%', "'feature'")})`)
+    values.push(query.associatedFeatureId, query.associatedFeatureId)
+  }
   const rows = database
     .prepare(`
     SELECT e.*, (SELECT count(*) FROM content_entries other
       WHERE other.project_id = e.project_id AND other.checkout = e.checkout
       AND other.content_id = e.content_id AND (? IS NULL OR other.feature_id = ?)
-    ) AS matches
+    ) AS matches, EXISTS (SELECT 1 FROM content_facets f
+      WHERE (f.project_id, f.checkout, f.path) = (e.project_id, e.checkout, e.path)
+        AND f.kind IN ('context', 'conversation', 'feature', 'evidence')) AS has_context
     FROM content_entries e WHERE ${terms.join(' AND ')}
-    ORDER BY e.updated_at DESC, e.project_id, e.checkout, e.path
+    ORDER BY ${query.sort === 'created' ? 'e.created_at' : 'e.updated_at'} DESC, e.project_id, e.checkout, e.path
     LIMIT ? OFFSET ?
   `)
     .all(bound ?? null, bound ?? null, ...values, query.limit + 1, query.offset)
@@ -260,6 +291,7 @@ export function queryContentIndex(props: {
       fingerprint: row.fingerprint,
       diagnostics,
       media: JSON.parse(String(row.media)),
+      hasContext: Boolean(row.has_context),
     }
   })
   return {

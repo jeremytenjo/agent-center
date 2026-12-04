@@ -10,6 +10,7 @@ import {
   PlusIcon,
   RefreshCwIcon,
   SettingsIcon,
+  PenLineIcon,
   TerminalIcon,
 } from 'lucide-react'
 
@@ -47,6 +48,7 @@ export type WorkspaceTabPanelId =
   | 'source-code'
   | 'npm-scripts'
   | 'settings'
+  | 'content-studio'
 
 type TabCommand = {
   actionId: KeyboardShortcutActionId
@@ -140,17 +142,24 @@ export function CommandBar(props: {
   }
 
   const commands: CommandEntry[] = [
-    ...WORKSPACE_TAB_COMMANDS.map(
-      (item): CommandEntry => ({
-        id: item.actionId,
-        group: 'tabs',
-        label: item.label,
-        value: `${item.label} ${item.keywords.join(' ')}`,
-        icon: item.icon,
-        shortcut: shortcutFor(item.actionId),
-        onSelect: () => props.onFocusTab(item.panelId),
-      }),
-    ),
+    ...WORKSPACE_TAB_COMMANDS.map((item): CommandEntry => ({
+      id: item.actionId,
+      group: 'tabs',
+      label: item.label,
+      value: `${item.label} ${item.keywords.join(' ')}`,
+      icon: item.icon,
+      shortcut: shortcutFor(item.actionId),
+      onSelect: () => props.onFocusTab(item.panelId),
+    })),
+    {
+      id: 'content-studio',
+      group: 'tabs',
+      label: 'Content Studio',
+      value: 'Content Studio posts changelog writing context',
+      icon: PenLineIcon,
+      shortcut: null,
+      onSelect: () => props.onFocusTab('content-studio'),
+    },
     {
       id: 'toggle-agents',
       group: 'actions',

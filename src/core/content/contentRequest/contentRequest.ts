@@ -1,11 +1,7 @@
-import { realpath } from 'node:fs/promises'
-import { join } from 'node:path'
 import { z } from 'zod'
-import { resolveActivityProject } from '../../activity/projectActivity/projectActivity'
 import { readGit } from '../../activity/gitActivity/readGitRepository/readGitRepository'
-import { readProjects } from '../../repositories/readProjects/readProjects'
-import { resolveUserDataDirectory } from '../../storage/resolveUserDataDirectory/resolveUserDataDirectory'
 import { ERROR_CODES } from '../../errors/AgentCenterError'
+import { resolveContentProjects } from '../resolveContentProjects/resolveContentProjects'
 import { contentIdSchema, type ContentDiagnostic } from '../../../schemas/content.schema'
 import { contentEvidence } from '../contentEvidence/contentEvidence'
 import {
@@ -26,6 +22,11 @@ const requestSchema = z.discriminatedUnion('operation', [
     projectId,
     all: z.boolean().default(false),
     filters: contentQuerySchema.partial().optional(),
+  }),
+  z.strictObject({
+    operation: z.literal('projects'),
+    projectId,
+    all: z.boolean().default(false),
   }),
   z.strictObject({ operation: z.literal('load'), projectId, id: contentIdSchema }),
   z.strictObject({ operation: z.literal('evidence'), projectId, id: contentIdSchema }),
@@ -55,7 +56,7 @@ async function repositoryDiagnostics(props: {
         path: props.path,
         severity: 'warning',
         message:
-          'This repository is marked public. Unpublished content can be visible to anyone with repository access.',
+          'This repository is marked public in local Git settings. Anyone with repository access can read unpublished content. Remote visibility requires separate verification.',
       })
   }
   const large = props.media?.filter((asset) => asset.size >= mediaWarning) ?? []
@@ -97,57 +98,18 @@ export async function contentRequest(props: {
         .join(' '),
     })
   const request = parsed.data
-  const bound = process.env.AC_FEATURE_ID?.trim()
-  const root = await realpath(props.root)
-  if (bound && (!process.env.AC_ROOT || root !== (await realpath(process.env.AC_ROOT))))
-    contentError({
-      message: 'Content access must stay in the feature agent’s configured project.',
-      code: ERROR_CODES.repositoryBoundary,
-    })
-  const current = (await resolveActivityProject({ root })).project
-  const all = request.operation === 'list' && request.all
-  if (bound && (all || (request.projectId && request.projectId !== current.projectId)))
-    contentError({
-      message: 'Cross-project content access is outside this feature agent’s scope.',
-      code: ERROR_CODES.featureScope,
-    })
-  const projects = [current]
-  const failures: { projectId?: string; path?: string; message: string }[] = []
-  if (all || (request.projectId && request.projectId !== current.projectId)) {
-    const { userDataDirectory } = resolveUserDataDirectory({})
-    const registered = readProjects({
-      file: join(userDataDirectory, 'projects.json'),
-      legacyFile: join(userDataDirectory, 'project.json'),
-      forAuthorization: true,
-    })
-    for (const registeredProject of registered.projects) {
-      if (!registeredProject.available) {
-        if (all)
-          failures.push({
-            message: `Registered project "${registeredProject.name}" is unavailable.`,
-          })
-        continue
-      }
-      try {
-        const { project } = await resolveActivityProject({ root: registeredProject.path })
-        if (!projects.some((item) => item.repositoryRoot === project.repositoryRoot))
-          projects.push(project)
-      } catch (error) {
-        if (!all) throw error
-        failures.push({
-          message: `Could not open registered project "${registeredProject.name}".`,
-        })
-      }
-    }
+  const all =
+    (request.operation === 'list' || request.operation === 'projects') && request.all
+  const { project, projects, failures, currentProjectId } = await resolveContentProjects({
+    root: props.root,
+    projectId: request.projectId,
+    all,
+  })
+  const catalog = {
+    currentProjectId,
+    projects: projects.map(({ projectId, name }) => ({ projectId, name })),
   }
-  const project = request.projectId
-    ? projects.find((item) => item.projectId === request.projectId)
-    : current
-  if (!project)
-    contentError({
-      message: 'The selected content project is unavailable or unregistered.',
-      code: ERROR_CODES.repositoryBoundary,
-    })
+  if (request.operation === 'projects') return { ...catalog, diagnostics: failures }
   if (request.operation === 'list') {
     const indexed = []
     for (const item of all && !request.projectId ? projects : [project]) {
@@ -172,6 +134,7 @@ export async function contentRequest(props: {
     return {
       ...queryContentIndex({ projects: indexed, filters: request.filters }),
       diagnostics: failures,
+      ...catalog,
     }
   }
   if (request.operation === 'evidence')

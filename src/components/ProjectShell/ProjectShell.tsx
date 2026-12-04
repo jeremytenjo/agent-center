@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { createContext, useContext, type ReactNode } from 'react'
 
 import { AgentSidebar } from '../../pages/AgentCenterPage/AgentCenterPage'
 import { useAgentRailOpen } from '../../hooks/useAgentRailOpen/useAgentRailOpen'
@@ -6,6 +6,12 @@ import { useSetupConversationBootstrap } from '../../hooks/useSetupConversationB
 import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 import { useWorkspaces } from '../../lib/workspaceServers'
 import { cn } from '../../lib/utils'
+
+const SetupConversation = createContext<string | null>(null)
+
+export function useProjectSetupConversation() {
+  return useContext(SetupConversation)
+}
 
 /**
  * The project-wide shell: the agents rail (including the built-in setup
@@ -68,7 +74,9 @@ export function ProjectShell(props: {
             props.scroll ? 'overflow-y-auto overscroll-contain' : undefined,
           )}
         >
-          {props.children}
+          <SetupConversation.Provider value={setup.conversationId}>
+            {props.children}
+          </SetupConversation.Provider>
         </div>
       </div>
     </div>

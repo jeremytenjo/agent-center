@@ -1,6 +1,9 @@
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { readFile, writeFile } from 'node:fs/promises'
+import { DatabaseSync } from 'node:sqlite'
+import { performance } from 'node:perf_hooks'
 import { join, resolve } from 'node:path'
 
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test'
@@ -15,6 +18,9 @@ import {
   type TestProject,
 } from '../fixtures/createTestProject/createTestProject'
 import { waitForProjectPage } from '../fixtures/waitForProjectPage/waitForProjectPage'
+import { registerProject } from '../../desktop/projects/projects'
+import { createAgentType } from '../../src/core/agents/agentTypes/agentTypes'
+import { createAgentConversation } from '../../src/core/agents/agentConversations/agentConversations'
 import { workingTreeCommit } from '../fixtures/workingTreeCommit/workingTreeCommit'
 
 const repositoryRoot = resolve(import.meta.dirname, '..', '..')
@@ -74,6 +80,8 @@ function waitForDevTools(props: {
 test.describe('the shipped desktop app', () => {
   let project: TestProject
   let snapshot: HostSnapshot | null = null
+  let other: TestProject
+  let conversationId: string
   let child: ChildProcess | undefined
   let browser: Browser | undefined
   let page: Page
@@ -83,6 +91,27 @@ test.describe('the shipped desktop app', () => {
   test.beforeAll(async () => {
     test.setTimeout(600_000)
     project = (await createTestProject()).project
+    other = (await createTestProject({ register: false })).project
+    registerProject({
+      directory: other.root,
+      file: join(project.userData, 'projects.json'),
+      legacyFile: join(project.userData, 'project.json'),
+    })
+    const { type } = await createAgentType({
+      root: project.root,
+      input: {
+        name: 'Editorial fixture',
+        systemPrompt: 'Review release notes.',
+        defaultModelId: 'deepseek-flash',
+        defaultEffort: 'medium',
+      },
+    })
+    conversationId = (
+      await createAgentConversation({
+        root: project.root,
+        input: { typeId: type.id, title: 'Release notes conversation' },
+      })
+    ).id
     const state = await updateHostSnapshot({
       repo: repositoryRoot,
       userData: project.userData,
@@ -129,7 +158,7 @@ test.describe('the shipped desktop app', () => {
           cwd: repositoryRoot,
         })
     } finally {
-      await project?.cleanup()
+      await Promise.all([project?.cleanup(), other?.cleanup()])
     }
   })
 
@@ -166,5 +195,415 @@ test.describe('the shipped desktop app', () => {
     await page.waitForTimeout(2_000)
     expect(pageErrors).toEqual([])
     await page.screenshot({ path: test.info().outputPath('project.png') })
+  })
+  test('Content Studio opens, edits, inspects and restores against the packaged host', async () => {
+    test.setTimeout(120_000)
+    await page.setViewportSize({ width: 1520, height: 960 })
+    const health = await fetch(new URL('/api/database/health', page.url()))
+    expect(health.ok).toBe(true)
+    const timings: Record<string, number> = {}
+    const measure = async (label: string, operation: () => Promise<void>) => {
+      const start = performance.now()
+      await operation()
+      timings[label] = Math.round(performance.now() - start)
+    }
+    const shot = (name: string) =>
+      page.screenshot({ path: test.info().outputPath(name + '.png') })
+    const post = async <T>(path: string, data: unknown): Promise<T> => {
+      const response = await fetch(new URL(path, page.url()), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      expect(response.ok, !response.ok ? await response.text() : undefined).toBe(true)
+      return response.json() as Promise<T>
+    }
+    const catalog = await post<{
+      currentProjectId: string
+      projects: { projectId: string }[]
+    }>('/api/content', { operation: 'projects', all: true })
+    const otherId = catalog.projects.find(
+      (item) => item.projectId !== catalog.currentProjectId,
+    )?.projectId
+    expect(otherId).toBeTruthy()
+    const type = 'article'
+    const contextId = (
+      await post<{ context: { id: string } }>('/api/knowledge', {
+        operation: 'create',
+        featureId: project.featureId,
+        title: 'Keyboard navigation evidence',
+      })
+    ).context.id
+    await post('/api/knowledge', { operation: 'refresh', contextId })
+    await post('/api/content', {
+      operation: 'mutate',
+      projectId: otherId,
+      mutation: {
+        action: 'create',
+        category: 'posts',
+        fields: { title: 'Secondary project release', type },
+      },
+    })
+    await post('/api/content', {
+      operation: 'mutate',
+      mutation: {
+        action: 'create',
+        featureId: project.featureId,
+        category: 'posts',
+        fields: { title: 'Feature implementation notes', type, contexts: [contextId] },
+      },
+    })
+    await post('/api/content', {
+      operation: 'mutate',
+      mutation: {
+        action: 'create',
+        category: 'posts',
+        fields: {
+          title: 'Conversation editorial draft',
+          type,
+          conversations: [{ id: conversationId }],
+        },
+      },
+    })
+    const profile = (
+      await post<{ profile: { id: string } }>('/api/writing', {
+        operation: 'profile.create',
+        scope: 'personal',
+        input: {
+          name: 'Technical editor',
+          instructions: { voice: { tone: 'Direct and precise' } },
+        },
+      })
+    ).profile
+    await post('/api/writing', {
+      operation: 'example.create',
+      profileId: profile.id,
+      input: {
+        title: 'Release opening',
+        text: 'Keyboard navigation now follows the order of the workspace tabs.',
+        classification: 'user-authored',
+        format: type,
+      },
+    })
+    const strategy = (
+      await post<{ strategy: { id: string } }>('/api/writing', {
+        operation: 'strategy.create',
+        input: {
+          name: 'Technical article',
+          format: type,
+          audience: ['Developers'],
+          objective: 'Explain the change with reproducible examples.',
+        },
+      })
+    ).strategy
+    const scope = page.getByRole('combobox', { name: 'Scope', exact: true })
+    const pickScope = async (name: string) => {
+      await scope.click()
+      await page.getByRole('option', { name, exact: true }).click()
+    }
+    const studio = page.getByRole('tab', { name: 'Content Studio', exact: true })
+    const setupConversation = page.getByRole('button', {
+      name: 'Back to agent conversations',
+    })
+    if (await setupConversation.isVisible()) await setupConversation.click()
+    await measure('workspace tab and initial list', async () => {
+      await studio.click()
+      await expect(
+        page.getByRole('button', { name: 'Feature implementation notes' }),
+      ).toBeVisible()
+    })
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible()
+    await expect(
+      page.getByRole('complementary', { name: 'Agent conversations' }),
+    ).toBeVisible()
+    await shot('01-project-posts')
+    await measure('global aggregation', async () => {
+      await pickScope('All projects')
+      await expect(
+        page.getByRole('button', { name: 'Secondary project release' }),
+      ).toBeVisible()
+    })
+    await shot('02-global-posts')
+    await measure('indexed filtering', async () => {
+      await page.getByRole('textbox', { name: 'Search', exact: true }).fill('Secondary')
+      await expect(
+        page.getByRole('button', { name: 'Feature implementation notes' }),
+      ).toHaveCount(0)
+      await expect(
+        page.getByRole('button', { name: 'Secondary project release' }),
+      ).toBeVisible()
+    })
+    await page.getByRole('textbox', { name: 'Search', exact: true }).fill('')
+    await page.evaluate((id) => {
+      window.location.hash = '#/features/' + id + '/summary'
+    }, project.featureId)
+    await expect(page.getByText('Feature', { exact: true }).first()).toBeVisible()
+    await studio.click()
+    await expect(scope).toHaveText('Current feature')
+    await expect(
+      page.getByRole('button', { name: 'Feature implementation notes' }),
+    ).toBeVisible()
+    await shot('03-feature-posts')
+    await measure('editor open', async () => {
+      await page.getByRole('button', { name: 'Feature implementation notes' }).click()
+      await expect(page.getByRole('textbox', { name: 'Markdown body' })).toBeVisible()
+    })
+    await page
+      .getByRole('textbox', { name: 'Markdown body' })
+      .fill('# Keyboard navigation\n\nThe tab sequence follows the workspace order.')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+    await measure('Markdown preview', async () => {
+      await page.getByRole('tab', { name: 'Preview', exact: true }).click()
+      await expect(
+        page.getByRole('heading', { name: 'Keyboard navigation' }),
+      ).toBeVisible()
+    })
+    await page.getByText('Evidence', { exact: true }).click()
+    await expect(
+      page.getByText('Keyboard navigation evidence', { exact: false }).first(),
+    ).toBeVisible()
+    await shot('04-editor-evidence')
+    await page.getByText('Media', { exact: true }).click()
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jfX8AAAAASUVORK5CYII=',
+      'base64',
+    )
+    await measure('attachment and preview', async () => {
+      await page
+        .getByLabel('Attach local file')
+        .setInputFiles({ name: 'keyboard.png', mimeType: 'image/png', buffer: png })
+      await page.getByRole('img', { name: 'keyboard.png' }).scrollIntoViewIfNeeded()
+      await expect(page.getByRole('img', { name: 'keyboard.png' })).toBeVisible()
+      await expect
+        .poll(() =>
+          page
+            .getByRole('img', { name: 'keyboard.png' })
+            .evaluate((image) => (image as HTMLImageElement).naturalWidth),
+        )
+        .toBe(1)
+    })
+    await page.getByRole('button', { name: 'Insert reference' }).click()
+    await expect(page.getByText('Unsaved changes')).toBeVisible()
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+    await measure('video metadata preview', async () => {
+      const video = Buffer.from(
+        'GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAIVEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEyTbuMU6uEHFO7a1OsggH/7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjMuMS4xMDFXQYxMYXZmNjMuMS4xMDFEiYhAf0AAAAAAABZUrmvXrgEAAAAAAABO14EBc8WIhZruU8dOCeGcgQAitZyDdW5kiIEAhoVWX1ZQOYOBASPjg4QO5rKA4JCwgRi6gRiagQJVsIRVuYEBVe6BAOwBAAAAAAAAAgAAElTDZ/5zc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYzLjEuMTAxc3PZY8CLY8WIhZruU8dOCeFnyKRFo4dFTkNPREVSRIeXTGF2YzYzLjEuMTAxIGxpYnZweC12cDlnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAwLjUwMDAwMDAwMAAfQ7Z1xeeBAKOrgQAAgIJJg0IAAXABdgA4JBwYSgAAMGAAABDf//v9O/////9R2H////V8AKOTgQD6AIYAQJKcAFAAAAMgAABDQBxTu2uRu4+zgQC3iveBAfGCAbXwgQM=',
+        'base64',
+      )
+      await page.getByLabel('Attach local file').setInputFiles({
+        name: 'motion.webm',
+        mimeType: 'video/webm',
+        buffer: video,
+      })
+      const player = page.locator('video[aria-label="motion.webm"]')
+      await player.scrollIntoViewIfNeeded()
+      await player.evaluate((element) => {
+        ;(element as HTMLVideoElement).preload = 'metadata'
+        ;(element as HTMLVideoElement).load()
+      })
+      await expect
+        .poll(() =>
+          player.evaluate((element) => (element as HTMLVideoElement).videoWidth),
+        )
+        .toBe(24)
+    })
+    await page.getByRole('tab', { name: 'Changelog', exact: true }).click()
+    await page.getByRole('button', { name: 'New changelog entry' }).click()
+    await page
+      .getByRole('textbox', { name: 'Title', exact: true })
+      .fill('Improved keyboard navigation')
+    await page.getByRole('button', { name: 'Create draft' }).click()
+    await expect(page.getByRole('textbox', { name: 'Markdown body' })).toBeVisible()
+    await page.getByRole('button', { name: 'Back to list' }).click()
+    await expect(
+      page.getByRole('button', { name: 'Improved keyboard navigation' }),
+    ).toBeVisible()
+    await shot('05-changelog')
+    await page.getByRole('tab', { name: 'Development Context', exact: true }).click()
+    await page.getByRole('button', { name: /Keyboard navigation evidence/ }).click()
+    await expect(page.getByText(/Knowledge records/)).toBeVisible()
+    await shot('06-development-context')
+    await page.getByRole('button', { name: 'Preview snapshot' }).click()
+    await expect(
+      page.getByRole('textbox', { name: 'Exact snapshot Markdown' }),
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'Persist reviewed snapshot' }).click()
+    await expect(page.getByText('Reviewed snapshot persisted.')).toBeVisible()
+    await page.getByRole('button', { name: 'Draft changelog entry' }).click()
+    await expect(
+      page.getByRole('dialog').getByRole('textbox', { name: 'Title', exact: true }),
+    ).toHaveValue('Keyboard navigation evidence')
+    await page.getByRole('dialog').getByRole('button', { name: 'Create draft' }).click()
+    await expect(page.getByRole('textbox', { name: 'Markdown body' })).toBeVisible()
+    await page.getByRole('button', { name: 'Back to list' }).click()
+    await expect(
+      page.getByRole('button', { name: 'Keyboard navigation evidence' }),
+    ).toBeVisible()
+
+    await measure('writing profile retrieval', async () => {
+      await page.getByRole('tab', { name: 'Writing Profiles', exact: true }).click()
+      await page.getByRole('button', { name: /Technical editor/ }).click()
+      await expect(page.getByRole('heading', { name: 'Technical editor' })).toBeVisible()
+    })
+    await shot('07-writing-profiles')
+    await page.getByRole('tab', { name: 'Writing examples', exact: true }).click()
+    await page.getByRole('combobox', { name: 'Writing profile', exact: true }).click()
+    await page.getByRole('option', { name: 'Technical editor · Personal' }).click()
+    await expect(page.getByRole('button', { name: 'Release opening' })).toBeVisible()
+    await shot('08-writing-examples')
+    await page.getByRole('tab', { name: 'Content Strategies', exact: true }).click()
+    await page.getByRole('button', { name: /Technical article/ }).click()
+    await expect(page.getByRole('heading', { name: 'Technical article' })).toBeVisible()
+    await shot('09-content-strategies')
+    await measure('writing context resolution', async () => {
+      const result = await post<{
+        context: { profile: { id: string }; examples: unknown[] }
+      }>('/api/writing', {
+        operation: 'context.resolve',
+        input: { profileId: profile.id, strategyId: strategy.id, format: type },
+      })
+      expect(result.context.profile.id).toBe(profile.id)
+      expect(result.context.examples).toHaveLength(1)
+    })
+    await page.evaluate((id) => {
+      window.location.hash = '#/workspace?studio=active&conversation=' + id
+    }, conversationId)
+    await expect(scope).toHaveText('Conversation')
+    await page.getByRole('tab', { name: 'Posts', exact: true }).click()
+    await page.getByRole('button', { name: 'Back to list' }).click()
+    await expect(
+      page.getByRole('button', { name: 'Conversation editorial draft' }),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: 'Feature implementation notes' }),
+    ).toHaveCount(0)
+    await pickScope('Current project')
+    const rows = await post<{ entries: { path: string; title: string }[] }>(
+      '/api/content',
+      { operation: 'list' },
+    )
+    const entry = rows.entries.find(
+      (row) => row.title === 'Conversation editorial draft',
+    )!
+    const path = join(project.root, entry.path, 'index.md')
+    await page.getByRole('button', { name: entry.title }).click()
+    await page
+      .getByRole('textbox', { name: 'Markdown body' })
+      .fill('An unsaved local edit.')
+    await page.evaluate(() => {
+      window.location.hash = '#/projects'
+    })
+    await page.getByRole('link', { name: 'Content Studio', exact: true }).click()
+    await expect(scope).toHaveText('All projects')
+    await expect(page.getByRole('textbox', { name: 'Markdown body' })).toHaveValue(
+      'An unsaved local edit.',
+    )
+    await measure('external file change detection', async () => {
+      await writeFile(
+        path,
+        (await readFile(path, 'utf8')).replace(entry.title, 'Renamed externally') +
+          '\nExternal update.\n',
+      )
+      await expect(
+        page.getByRole('button', { name: 'Keep my edits for review' }),
+      ).toBeVisible()
+    })
+    await expect(page.getByRole('textbox', { name: 'Markdown body' })).toHaveValue(
+      'An unsaved local edit.',
+    )
+    await page.getByRole('button', { name: 'Reload from disk' }).click()
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Discard changes' })
+      .click()
+    await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(
+      'Renamed externally',
+    )
+    await page.getByRole('button', { name: 'Back to list' }).click()
+    await page.evaluate(() => {
+      window.location.hash = '#/workspace'
+    })
+    await page.reload()
+    await expect(scope).toBeVisible()
+    await page.evaluate(
+      (root) => window.agentCenterDesktop?.openProject(root, { keepCaller: true }),
+      other.root,
+    )
+    await expect
+      .poll(async () => {
+        const pages = browser?.contexts().flatMap((item) => item.pages()) ?? []
+        const roots = await Promise.all(
+          pages
+            .filter(
+              (candidate) =>
+                candidate !== page &&
+                /^http:\/\/127\.0\.0\.1:\d+\/#\/(?!projects)/.test(candidate.url()),
+            )
+            .map(async (candidate) => {
+              const response = await fetch(new URL('/api/health', candidate.url())).catch(
+                () => undefined,
+              )
+              return response?.ok ? (await response.json()).root : undefined
+            }),
+        )
+        return roots.includes(other.root)
+      })
+      .toBe(true)
+    const databasePath = join(project.userData, 'agent-center.sqlite')
+    expect(existsSync(databasePath)).toBe(true)
+    await writeFile(
+      test.info().outputPath('timings.json'),
+      JSON.stringify(timings, null, 2),
+    )
+  })
+
+  test('the packaged app exits cleanly and its SQLite database remains valid', async () => {
+    const send = async (path: string, body: unknown) => {
+      const response = await fetch(new URL(path, page.url()), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      expect(response.ok, !response.ok ? await response.text() : undefined).toBe(true)
+    }
+    await send('/api/content', {
+      operation: 'mutate',
+      mutation: {
+        action: 'create',
+        category: 'posts',
+        fields: { title: 'Shutdown fixture', type: 'article' },
+      },
+    })
+    await send('/api/writing', {
+      operation: 'profile.create',
+      scope: 'personal',
+      input: { name: 'Shutdown fixture' },
+    })
+    expect(child).toBeDefined()
+    const app = child!
+    await browser?.close()
+    browser = undefined
+    const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>(
+      (resolve) => app.once('exit', (code, signal) => resolve({ code, signal })),
+    )
+    app.kill('SIGTERM')
+    const result = await exited
+    expect(result).toEqual({ code: 0, signal: null })
+    const database = new DatabaseSync(join(project.userData, 'agent-center.sqlite'), {
+      readOnly: true,
+    })
+    try {
+      expect(database.prepare('PRAGMA integrity_check').get()?.integrity_check).toBe('ok')
+      expect(
+        database.prepare('SELECT count(*) AS n FROM content_entries').get()?.n,
+      ).toBeGreaterThan(0)
+      expect(
+        database.prepare('SELECT count(*) AS n FROM writing_profiles').get()?.n,
+      ).toBeGreaterThan(0)
+    } finally {
+      database.close()
+    }
   })
 })

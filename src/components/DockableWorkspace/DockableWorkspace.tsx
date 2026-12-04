@@ -46,6 +46,11 @@ export type DockableWorkspaceProps = {
   migrateLayout?: (props: { api: DockviewApi }) => void
 }
 
+const PanelVisibility = createContext(true)
+export function useDockPanelVisibility() {
+  return useContext(PanelVisibility)
+}
+
 const PanelContext = createContext<Record<string, DockableWorkspacePanel>>({})
 function DockableWorkspacePanelContent(props: IDockviewPanelProps) {
   const panels = useContext(PanelContext)
@@ -66,7 +71,9 @@ function DockableWorkspacePanelContent(props: IDockviewPanelProps) {
         panels[props.api.id]?.scrollable === false ? 'overflow-hidden' : 'overflow-auto',
       )}
     >
-      {panels[props.api.id]?.content}
+      <PanelVisibility.Provider value={visible}>
+        {panels[props.api.id]?.content}
+      </PanelVisibility.Provider>
     </div>
   )
 }
@@ -284,8 +291,10 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
         schedule()
       })
       const activeListener = event.api.onDidActivePanelChange((change) => {
-        if (change.panel && !restoringRef.current)
+        if (change.panel && !restoringRef.current) {
           configRef.current.onActivePanelChange?.(change.panel.id)
+          schedule()
+        }
       })
       listenerRef.current = {
         dispose: () => {

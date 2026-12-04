@@ -8,10 +8,7 @@ import {
 import { useEffect, useState } from 'react'
 
 import { AgentSidebar } from './pages/AgentCenterPage/AgentCenterPage'
-import {
-  CommandBar,
-  type WorkspaceTabPanelId,
-} from './components/CommandBar/CommandBar'
+import { CommandBar, type WorkspaceTabPanelId } from './components/CommandBar/CommandBar'
 import { NewFeatureDialog } from './components/NewFeatureDialog/NewFeatureDialog'
 import { AgentSettingsPage } from './pages/AgentSettingsPage/AgentSettingsPage'
 import { AgentTypesPage } from './pages/AgentTypesPage/AgentTypesPage'
@@ -82,6 +79,10 @@ export function App() {
   }
   const focusWorkspaceTab = (panelId: WorkspaceTabPanelId): void => {
     setPreviewOpen(false)
+    if (panelId === 'content-studio' && !window.agentCenterDesktop) {
+      navigate({ to: '#/workspace?studio=active' })
+      return
+    }
     if (route.name === 'projects' || route.name === 'app-settings') {
       navigate({ to: '#/workspace' })
       requestAnimationFrame(() => {
@@ -138,7 +139,10 @@ export function App() {
     route.name === 'feature' ||
     route.name === 'feature-history' ||
     route.name === 'agent-settings'
-  if (window.agentCenterDesktop && desktopWorkspaceRoute) {
+  if (
+    (window.agentCenterDesktop && desktopWorkspaceRoute) ||
+    (route.name === 'workspace' && route.studioScope)
+  ) {
     return (
       <ProjectShell onCreateFeature={() => setCreateFeatureOpen(true)}>
         <WorkspacePage
@@ -151,6 +155,7 @@ export function App() {
               : undefined
           }
           {...(route.name === 'agent-settings' ? { settingsTab: route.tab } : {})}
+          studioScope={route.name === 'workspace' ? route.studioScope : undefined}
           refreshKey={refreshKey}
           onRefresh={refresh}
           navigate={navigate}

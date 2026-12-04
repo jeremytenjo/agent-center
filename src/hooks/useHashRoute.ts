@@ -31,7 +31,7 @@ export type Route =
   | { name: 'app-settings'; tab: 'ai-providers' }
   | { name: 'app-settings'; tab: 'debug'; section: DebugSection }
   | { name: 'home' }
-  | { name: 'workspace' }
+  | { name: 'workspace'; studioScope?: 'active' | 'global' }
   | { name: 'features' }
   | { name: 'agent-settings'; tab: 'general' | 'config' | 'shortcuts' | 'danger' }
   | { name: 'agent-types' }
@@ -49,7 +49,13 @@ export function parseHash(hash: string): Route {
   const clean = path
   const segments = clean.split('/').filter(Boolean)
   if (segments.length === 0) return { name: 'home' }
-  if (segments[0] === 'workspace') return { name: 'workspace' }
+  if (segments[0] === 'workspace') {
+    const studio = new URLSearchParams(query).get('studio')
+    return {
+      name: 'workspace',
+      ...(studio === 'active' || studio === 'global' ? { studioScope: studio } : {}),
+    }
+  }
   if (segments[0] === 'projects') return { name: 'projects' }
   if (segments[0] === 'settings')
     return segments[1] === 'debug'

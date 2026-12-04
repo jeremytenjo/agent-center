@@ -1,0 +1,126 @@
+import { afterEach, expect, test, vi } from 'vitest'
+import { render } from 'vitest-browser-react'
+import { SWRConfig } from 'swr'
+import { ContentStudio } from '../../src/components/ContentStudio/ContentStudio'
+import { StudioMarkdown } from '../../src/components/ContentStudio/StudioControls'
+
+afterEach(() => vi.unstubAllGlobals())
+
+test('changing scope and switching editorial tabs keeps the draft bound to its original project', async () => {
+  const writes: unknown[] = []
+  const catalog = {
+    currentProjectId: 'project-one',
+    projects: [
+      { projectId: 'project-one', name: 'Project one' },
+      { projectId: 'project-two', name: 'Project two' },
+    ],
+    diagnostics: [],
+  }
+  const entry = {
+    path: 'content/posts/local-draft',
+    id: 'entry-one',
+    title: 'Local draft',
+    status: 'draft',
+    type: 'article',
+    projectId: 'project-one',
+    diagnostics: [],
+    media: [],
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, request?: RequestInit) => {
+      const body = JSON.parse(String(request?.body))
+      if (body.operation === 'projects') return Response.json(catalog)
+      if (body.operation === 'list')
+        return Response.json({
+          ...catalog,
+          entries: body.filters.category === 'posts' ? [entry] : [],
+        })
+      const metadata = {
+        id: entry.id,
+        title: entry.title,
+        type: entry.type,
+        status: entry.status,
+        tags: [],
+        audience: [],
+        destinations: [],
+        contexts: [],
+        features: [],
+        relatedPosts: [],
+        revisions: [],
+        knowledgeRecords: [],
+        conversations: [],
+        media: [],
+        publications: [],
+      }
+      if (body.operation === 'mutate') writes.push(body)
+      return Response.json({
+        entry: {
+          ...entry,
+          category: 'posts',
+          metadata,
+          body: body.mutation?.body ?? 'Saved copy',
+          token: 'test-token',
+        },
+      })
+    }),
+  )
+  const renderStudio = () =>
+    render(
+      <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
+        <ContentStudio workspaceId='main' onOpenFile={() => {}} />
+      </SWRConfig>,
+    )
+
+  const screen = await renderStudio()
+  await screen.getByRole('button', { name: 'Local draft' }).click()
+  const editor = screen.getByRole('textbox', { name: 'Markdown body' })
+  await editor.fill('Unsaved draft')
+  await screen.getByRole('combobox', { name: 'Scope' }).click()
+  await screen.getByRole('option', { name: 'All projects' }).click()
+  await screen.getByRole('combobox', { name: 'Project', exact: true }).click()
+  await screen.getByRole('option', { name: 'Project two', exact: true }).click()
+  await screen.getByRole('tab', { name: 'Changelog' }).click()
+  await screen.getByRole('tab', { name: 'Posts' }).click()
+  await expect.element(editor).toHaveValue('Unsaved draft')
+  await expect.element(screen.getByText('Project one / Project content')).toBeVisible()
+  await screen.unmount()
+  const reopened = await renderStudio()
+  await expect
+    .element(reopened.getByRole('textbox', { name: 'Markdown body' }))
+    .toHaveValue('Unsaved draft')
+  await reopened.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect.poll(() => writes.length).toBe(1)
+  expect(writes).toEqual([
+    {
+      operation: 'mutate',
+      projectId: 'project-one',
+      mutation: {
+        action: 'update',
+        id: 'entry-one',
+        expected: 'test-token',
+        fields: {},
+        body: 'Unsaved draft',
+      },
+    },
+  ])
+})
+
+test('Markdown preview renders text and approved media without loading remote images or raw HTML', async () => {
+  const screen = await render(
+    <StudioMarkdown
+      body={
+        '# Preview\n\n![Remote image](https://example.com/remote.png)\n\n<img alt="Raw image" src="https://example.com/raw.png">\n\n![Local image](./local.png)'
+      }
+      mediaUrl={(source) =>
+        source === './local.png' ? '/fixtures/local.png' : undefined
+      }
+    />,
+  )
+  await expect.element(screen.getByRole('heading', { name: 'Preview' })).toBeVisible()
+  await expect
+    .element(screen.getByRole('img', { name: 'Local image' }))
+    .toHaveAttribute('src', '/fixtures/local.png')
+  expect(screen.getByRole('img', { name: 'Remote image' }).elements()).toHaveLength(0)
+  expect(screen.getByRole('img', { name: 'Raw image' }).elements()).toHaveLength(0)
+})

@@ -1,3 +1,6 @@
+import { knowledgeRequest } from '../core/knowledge/knowledgeRequest/knowledgeRequest'
+import { resolveContentProjects } from '../core/content/resolveContentProjects/resolveContentProjects'
+import { serveContentMedia } from './content/serveContentMedia/serveContentMedia'
 import {
   writingRequest,
   writingRequestLimit,
@@ -4388,12 +4391,15 @@ export function agentCenterApiPlugin(props: {
         if (
           url.pathname === '/api/content' ||
           url.pathname === '/api/content/media' ||
-          url.pathname === '/api/writing'
+          url.pathname === '/api/writing' ||
+          url.pathname === '/api/knowledge'
         ) {
           const writing = url.pathname === '/api/writing'
+          const knowledge = url.pathname === '/api/knowledge'
           const host = request.headers.host ?? ''
           const origin = request.headers.origin
           if (!/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(host) ||
+              !/^(?:127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(request.socket.remoteAddress ?? '') ||
               (origin && origin !== `http://${host}` && origin !== `https://${host}`) ||
               request.headers['sec-fetch-site'] === 'cross-site') {
             throw new AgentCenterError({
@@ -4401,27 +4407,32 @@ export function agentCenterApiPlugin(props: {
               message: 'The content and writing APIs require a same-origin loopback request.',
             })
           }
+          if (url.pathname === '/api/content/media' && ['GET', 'HEAD'].includes(request.method ?? '')) {
+            await serveContentMedia({ root: props.root, url, request, response })
+            return
+          }
           if (request.method !== 'POST') {
             sendJson({ response, status: 405, body: { error: { message: 'Use POST for this operation.' } } })
             return
           }
-          if (writing) {
-            response.setHeader('Cache-Control', 'no-store')
-            if (!/^(?:127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(request.socket.remoteAddress ?? ''))
-              throw new AgentCenterError({
-                code: ERROR_CODES.repositoryBoundary,
-                message: 'The writing API is available over local loopback only.',
-              })
+          response.setHeader('Cache-Control', 'no-store')
+          if (writing || knowledge) {
             if (request.headers['content-type']?.split(';')[0] !== 'application/json')
               throw new AgentCenterError({
                 code: ERROR_CODES.invalidArguments,
-                message: 'Use application/json for writing requests.',
+                message: 'Use application/json for writing and knowledge requests.',
               })
             const input = await readBody({ request, maxBytes: writingRequestLimit })
+            const projectId = url.searchParams.get('projectId') ?? undefined
+            const root = writing && projectId
+              ? (await resolveContentProjects({ root: props.root, projectId })).project.repositoryRoot
+              : props.root
             sendJson({
               response,
               status: 200,
-              body: await writingRequest({ root: props.root, request: input }),
+              body: writing
+                ? await writingRequest({ root, request: input })
+                : await knowledgeRequest({ root, request: input }),
             })
             return
           }

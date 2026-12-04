@@ -235,22 +235,24 @@ export function inspectContentFiles(props: {
   checkContentDirectory({ root: props.layout.root, path })
   const files = readdirSync(path)
     .sort()
-    .filter((name) => name !== '.DS_Store' && !/^\.ac-write-[0-9a-f-]{36}$/.test(name))
+    .filter((name) => name !== '.DS_Store')
     .map((name) => ({ name, info: lstatSync(join(path, name), { bigint: true }) }))
   const stamp = digestContent({
     bytes: JSON.stringify(
-      files.map(({ name, info }) => [
-        name,
-        ...[
-          info.dev,
-          info.ino,
-          info.mode,
-          info.nlink,
-          info.size,
-          info.mtimeNs,
-          info.ctimeNs,
-        ].map(String),
-      ]),
+      files
+        .filter(({ name }) => !/^\.ac-write-[0-9a-f-]{36}$/.test(name))
+        .map(({ name, info }) => [
+          name,
+          ...[
+            info.dev,
+            info.ino,
+            info.mode,
+            info.nlink,
+            info.size,
+            info.mtimeNs,
+            info.ctimeNs,
+          ].map(String),
+        ]),
     ),
   }).fingerprint
   return { files, stamp }
@@ -272,6 +274,14 @@ export function loadContentDirectory(props: {
   ) => diagnostics.push({ path: path + '/' + name, message, severity })
   inspection.files.forEach(({ name, info }) => {
     if (name === 'index.md') return
+    if (/^\.ac-write-[0-9a-f-]{36}$/.test(name)) {
+      report(
+        name,
+        'An interrupted write may have left this staging file. Inspect it before recovering or removing it.',
+        'warning',
+      )
+      return
+    }
     if (!info.isFile() || info.nlink !== 1n || !mediaFormat({ name }).supported) {
       report(name, 'Use a supported, colocated regular media file without hard links.')
       return
@@ -319,10 +329,20 @@ export function loadContentDirectory(props: {
     const { references, issues } = markdownMedia({ body: document.body })
     issues.forEach((issue) => report('index.md', issue))
     const names = new Set(media.map((item) => item.name))
-    new Set([
+    const referenced = new Set([
       ...references.map((item) => item.name),
       ...document.metadata.media.map((item) => item.path),
-    ]).forEach((name) => {
+    ])
+    media
+      .filter((item) => !referenced.has(item.name))
+      .forEach((item) =>
+        report(
+          item.name,
+          'Unreferenced attachment. It may have been imported without a reference or left by an interrupted rename. Review before removing it.',
+          'warning',
+        ),
+      )
+    referenced.forEach((name) => {
       if (!names.has(name))
         report(
           'index.md',

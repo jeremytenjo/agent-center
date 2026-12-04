@@ -5,16 +5,32 @@ import type { ActivityProject } from '../../activity/projectActivity/projectActi
 import { getKnowledgeContext } from '../manageKnowledgeContext/manageKnowledgeContext'
 import { readKnowledge } from '../readKnowledge/readKnowledge'
 
-export function listKnowledgeContexts(props: { project: ActivityProject }) {
+export function listKnowledgeContexts(props: {
+  project: ActivityProject
+  featureId?: string
+  conversationId?: string
+}) {
   const { database } = getDatabase({ repositoryRoot: props.project.repositoryRoot })
   const bound = process.env.AC_FEATURE_ID?.trim()
   const rows = database
     .prepare(`
     SELECT id, title, feature_id, created_at, updated_at FROM knowledge_contexts
-    WHERE project_id = ? AND (? IS NULL OR id = ?)
+    WHERE project_id = ? AND (? IS NULL OR id = ?) AND (? IS NULL OR feature_id = ?)
+    AND (? IS NULL OR EXISTS (
+      SELECT 1 FROM knowledge_conversations c WHERE c.project_id = knowledge_contexts.project_id
+        AND c.context_id = knowledge_contexts.id AND c.conversation_id = ?
+    ))
     ORDER BY updated_at DESC, id LIMIT 101
   `)
-    .all(props.project.projectId, bound ?? null, bound ? 'feature:' + bound : null)
+    .all(
+      props.project.projectId,
+      bound ?? null,
+      bound ? 'feature:' + bound : null,
+      props.featureId ?? null,
+      props.featureId ?? null,
+      props.conversationId ?? null,
+      props.conversationId ?? null,
+    )
   return {
     contexts: rows.slice(0, 100).map((row) => ({
       id: row.id,

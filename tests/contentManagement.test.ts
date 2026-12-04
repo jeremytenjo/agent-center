@@ -641,6 +641,31 @@ test(
     )
     assert.equal(upload.status, 200)
     assert.equal((await upload.json()).entry.media[0].name, 'preview.png')
+    const mediaUrl =
+      url +
+      '/media?' +
+      new URLSearchParams({
+        projectId: project.projectId,
+        id: entry.id,
+        name: 'preview.png',
+      })
+    const ranged = await fetch(mediaUrl, { headers: { Range: 'bytes=0-7' } })
+    assert.equal(ranged.status, 206)
+    assert.equal(ranged.headers.get('content-type'), 'image/png')
+    assert.equal(ranged.headers.get('content-range'), `bytes 0-7/${png.length}`)
+    assert.deepEqual(Buffer.from(await ranged.arrayBuffer()), png.subarray(0, 8))
+    assert.equal(
+      (await fetch(mediaUrl, { headers: { Range: 'bytes=100000-' } })).status,
+      416,
+    )
+    assert.equal(
+      (await fetch(mediaUrl.replace(project.projectId, 'unregistered'))).status,
+      403,
+    )
+    assert.equal(
+      (await fetch(mediaUrl, { headers: { Origin: 'https://example.com' } })).status,
+      403,
+    )
     const denied = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'https://example.com' },

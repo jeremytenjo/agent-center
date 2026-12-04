@@ -5,6 +5,7 @@ import {
   FolderGit2Icon,
   FolderOpenIcon,
   PlusIcon,
+  PenLineIcon,
   SettingsIcon,
 } from 'lucide-react'
 
@@ -55,7 +56,10 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
   const [error, setError] = useState<string | null>(null)
   const [initProgress, setInitProgress] = useState<InitProgress | null>(null)
   useEffect(
-    () => window.agentCenterDesktop?.onProjectInitProgress?.((progress) => setInitProgress(progress)),
+    () =>
+      window.agentCenterDesktop?.onProjectInitProgress?.((progress) =>
+        setInitProgress(progress),
+      ),
     [],
   )
   const [search, setSearch] = useState('')
@@ -143,6 +147,12 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
             <span className='font-medium'>Agent Center</span>
           </div>
           <div className='flex flex-wrap items-center gap-2'>
+            <Button variant='outline' asChild>
+              <a href='#/workspace?studio=global'>
+                <PenLineIcon data-icon='inline-start' />
+                Content Studio
+              </a>
+            </Button>
             <Button variant='outline' asChild>
               <a href='#/settings/ai-providers'>
                 <SettingsIcon data-icon='inline-start' />
