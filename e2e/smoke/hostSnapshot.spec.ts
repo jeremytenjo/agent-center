@@ -1,7 +1,7 @@
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { readFile, writeFile } from 'node:fs/promises'
+import { chmod, readFile, writeFile } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
 import { performance } from 'node:perf_hooks'
 import { join, resolve } from 'node:path'
@@ -128,7 +128,10 @@ test.describe('the shipped desktop app', () => {
       ['.', `--project=${project.root}`, '--remote-debugging-port=0'],
       {
         cwd: snapshot.path,
-        env: project.env,
+        env: {
+          ...project.env,
+          AC_CLAUDE_COMMAND: join(project.userData, 'fixture-claude'),
+        },
         stdio: ['ignore', 'ignore', 'pipe'],
       },
     )
@@ -196,6 +199,161 @@ test.describe('the shipped desktop app', () => {
     expect(pageErrors).toEqual([])
     await page.screenshot({ path: test.info().outputPath('project.png') })
   })
+  test('generates and saves a source-linked draft in packaged Content Studio', async () => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const post = async <T>(path: string, body: unknown): Promise<T> => {
+      const response = await fetch(new URL(path, page.url()), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      expect(response.ok, !response.ok ? await response.text() : undefined).toBe(true)
+      return response.json() as Promise<T>
+    }
+    const command = join(project.userData, 'fixture-claude')
+    await writeFile(
+      command,
+      `#!/usr/bin/env node
+if (process.argv[2] === 'auth') {
+  console.log(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty', subscriptionType: 'pro' }))
+} else {
+  if (!process.argv.includes('--strict-mcp-config') || !process.argv.includes('--no-session-persistence')) process.exit(1)
+  process.stdin.resume()
+  process.stdin.on('end', () => console.log(JSON.stringify({
+    result: JSON.stringify({
+      title: 'A smaller cache scan', titleCitations: [], media: ['Capture a comparison from the benchmark runner.'],
+      editorialNotes: [],
+      blocks: [{ markdown: 'The fixture scan took 20 ms.', kind: 'factual',
+        citations: [{ source: 'knowledge:' + 'c'.repeat(64), quote: '20 ms' }] }],
+    }),
+    usage: { input_tokens: 420, output_tokens: 80 },
+  })))
+}
+`,
+    )
+    await chmod(command, 0o755)
+    await post('/api/agent-models', {
+      id: 'fixture-content',
+      label: 'Fixture editorial model',
+      provider: 'anthropic',
+      providerName: 'Claude',
+      runtime: 'claude',
+      model: 'fixture',
+      command,
+      auth: { type: 'cli' },
+    })
+    await post('/api/writing', {
+      operation: 'profile.create',
+      scope: 'personal',
+      input: { name: 'Fixture editorial voice' },
+    })
+    await post('/api/writing', {
+      operation: 'strategy.create',
+      input: { name: 'Fixture article', format: 'article', audience: ['Maintainers'] },
+    })
+    const { currentProjectId } = await post<{ currentProjectId: string }>(
+      '/api/content',
+      { operation: 'projects' },
+    )
+    const { context } = await post<{ context: { id: string } }>('/api/knowledge', {
+      operation: 'create',
+      title: 'Cache evidence',
+    })
+    const databaseHealth = await (
+      await fetch(new URL('/api/database/health', page.url()))
+    ).json()
+    const database = new DatabaseSync(
+      databaseHealth.path ?? join(project.userData, 'database', 'agent-center.sqlite'),
+    )
+    try {
+      const now = new Date().toISOString()
+      const id = 'c'.repeat(64)
+      const result = database
+        .prepare(`
+        INSERT INTO knowledge_records
+        (project_id, context_id, id, type, title, description, confidence, provenance, status, processing_json, created_at, updated_at)
+        VALUES (?, ?, ?, 'discovery', 'Cache scans fewer rows', 'The fixture scan took 20 ms.', 'high', 'verified', 'active', ?, ?, ?)
+      `)
+        .run(
+          currentProjectId,
+          context.id,
+          id,
+          JSON.stringify({ operation: 'projection', version: 1 }),
+          now,
+          now,
+        )
+      const source = {
+        kind: 'verification',
+        reference: 'review#cache-fixture',
+        completeness: 'recorded',
+      }
+      database
+        .prepare('INSERT INTO knowledge_sources VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(
+          result.lastInsertRowid,
+          'fixture',
+          source.kind,
+          source.reference,
+          null,
+          null,
+          null,
+          source.completeness,
+          JSON.stringify(source),
+        )
+    } finally {
+      database.close()
+    }
+    const setup = page.getByRole('button', { name: 'Back to agent conversations' })
+    if (await setup.isVisible()) await setup.click()
+    const studio = page.getByRole('tab', { name: 'Content Studio', exact: true })
+    await studio.click()
+    await page.getByRole('tab', { name: 'Opportunities', exact: true }).click()
+    await page.getByRole('button', { name: /Cache scans fewer rows/ }).click()
+    await page.getByText('Supporting evidence', { exact: true }).click()
+    await expect(
+      page.getByText('The fixture scan took 20 ms.', { exact: false }).last(),
+    ).toBeVisible()
+    await page.screenshot({ path: test.info().outputPath('opportunities.png') })
+    await page.getByRole('button', { name: 'Generate draft', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Generate content' })
+    await dialog.getByRole('combobox', { name: 'Writing profile' }).click()
+    await page.getByRole('option', { name: /Fixture editorial voice/ }).click()
+    await dialog.getByRole('combobox', { name: 'Model', exact: true }).click()
+    await page.getByRole('option', { name: 'fixture · Claude Code sign-in' }).click()
+    const strategy = dialog.getByRole('combobox', { name: 'Content strategy' })
+    await strategy.click()
+    await page.getByRole('option', { name: 'Fixture article' }).click()
+    await dialog.getByRole('button', { name: 'Inspect evidence' }).click()
+    const generate = dialog.getByRole('button', { name: 'Generate draft', exact: true })
+    await expect(generate).toBeDisabled()
+    await dialog
+      .getByRole('checkbox', { name: /Authorize sending this evidence/ })
+      .check()
+    await dialog.getByText('Evidence for this generation', { exact: true }).click()
+    await expect(
+      dialog.getByText('Cache scans fewer rows', { exact: false }),
+    ).toBeVisible()
+    await page.screenshot({
+      path: test.info().outputPath('evidence-and-authorization.png'),
+    })
+    await generate.click()
+    const review = page.getByRole('dialog', { name: 'Review generated draft' })
+    await expect(review.getByRole('textbox', { name: 'Draft Markdown' })).toHaveValue(
+      'The fixture scan took 20 ms.',
+    )
+    await review.getByText('Claim review', { exact: true }).click()
+    await expect(
+      review.getByText('Matches a recorded approved or verified statement.'),
+    ).toBeVisible()
+    await page.screenshot({ path: test.info().outputPath('draft-and-claims.png') })
+    await review.getByRole('checkbox', { name: /I reviewed the original claims/ }).check()
+    await review.getByRole('button', { name: 'Save new draft' }).click()
+    await expect(page.getByRole('textbox', { name: 'Markdown body' })).toHaveValue(
+      'The fixture scan took 20 ms.',
+    )
+    await page.getByRole('button', { name: 'Back to list', exact: true }).click()
+  })
+
   test('Content Studio opens, edits, inspects and restores against the packaged host', async () => {
     test.setTimeout(120_000)
     await page.setViewportSize({ width: 1520, height: 960 })

@@ -42,7 +42,7 @@ const entryNameSchema = z
   .string()
   .regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,179}$/)
   .and(mediaNameSchema)
-const editFields = contentFieldsSchema
+export const contentEditFieldsSchema = contentFieldsSchema
   .extend({
     status: contentFieldsSchema.shape.status.unwrap(),
     tags: contentFieldsSchema.shape.tags.unwrap(),
@@ -78,7 +78,7 @@ export const contentMutationSchema = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('update'),
     ...existing,
-    fields: editFields.optional(),
+    fields: contentEditFieldsSchema.optional(),
     body: z.string().max(markdownLimit).optional(),
   }),
   z.strictObject({ action: z.literal('rename'), ...existing, slug: entryNameSchema }),
@@ -368,6 +368,7 @@ export function mutateContentFiles(props: {
   request: z.output<typeof contentMutationSchema>
   entry?: ContentCandidate
   attachment?: Buffer
+  createId?: string
 }) {
   const request = props.request
   const now = new Date().toISOString()
@@ -391,7 +392,7 @@ export function mutateContentFiles(props: {
   const createOwner = (path: string) =>
     checkContentDirectory({ root: props.layout.root, path, create: true })
   if (request.action === 'create') {
-    const id = randomUUID()
+    const id = props.createId ? contentIdSchema.parse(props.createId) : randomUUID()
     const slug =
       request.slug ??
       now.slice(0, 10) +

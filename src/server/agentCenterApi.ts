@@ -1,3 +1,4 @@
+import { contentGenerationRequest } from '../core/content/contentGenerationRequest/contentGenerationRequest'
 import { knowledgeRequest } from '../core/knowledge/knowledgeRequest/knowledgeRequest'
 import { resolveContentProjects } from '../core/content/resolveContentProjects/resolveContentProjects'
 import { serveContentMedia } from './content/serveContentMedia/serveContentMedia'
@@ -4391,6 +4392,7 @@ export function agentCenterApiPlugin(props: {
         if (
           url.pathname === '/api/content' ||
           url.pathname === '/api/content/media' ||
+          url.pathname === '/api/content/generation' ||
           url.pathname === '/api/writing' ||
           url.pathname === '/api/knowledge'
         ) {
@@ -4416,6 +4418,20 @@ export function agentCenterApiPlugin(props: {
             return
           }
           response.setHeader('Cache-Control', 'no-store')
+          if (url.pathname === '/api/content/generation') {
+            if (request.headers['content-type']?.split(';')[0] !== 'application/json')
+              throw new AgentCenterError({
+                code: ERROR_CODES.invalidArguments,
+                message: 'Use application/json for content generation.',
+              })
+            const input = await readBody({ request, maxBytes: 2 * 1024 * 1024 })
+            sendJson({
+              response,
+              status: 200,
+              body: await contentGenerationRequest({ root: props.root, request: input }),
+            })
+            return
+          }
           if (writing || knowledge) {
             if (request.headers['content-type']?.split(';')[0] !== 'application/json')
               throw new AgentCenterError({

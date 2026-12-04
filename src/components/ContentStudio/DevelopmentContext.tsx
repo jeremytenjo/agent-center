@@ -54,6 +54,7 @@ export function DevelopmentContext(props: {
   projects: StudioProject[]
   featureId?: string
   conversationId?: string
+  onGenerate?: (context: ContextRow) => void
   onDraftChangelog?: (context: ContextRow) => void
 }) {
   const [selected, setSelected] = useState<ContextRow>()
@@ -305,6 +306,15 @@ export function DevelopmentContext(props: {
               >
                 Preview snapshot
               </Button>
+              {props.onGenerate && (
+                <Button
+                  size='xs'
+                  variant='outline'
+                  onClick={() => props.onGenerate?.(selected)}
+                >
+                  Generate draft
+                </Button>
+              )}
               {props.onDraftChangelog && context && (
                 <Button
                   size='sm'

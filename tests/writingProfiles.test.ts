@@ -581,7 +581,7 @@ test('CLI imports explicitly selected UTF-8 Markdown and text with provider call
 })
 
 test(
-  'same-origin writing API shares core operations and accepts no filesystem paths',
+  'same-origin writing and generation APIs share core operations and accept no filesystem paths',
   { timeout: 30_000 },
   async (t) => {
     const { root } = await fixture({ t })
@@ -590,6 +590,7 @@ test(
     const server = await createServer({
       root,
       configFile: false,
+      optimizeDeps: { noDiscovery: true, include: [] },
       server: { host: '127.0.0.1', port: 0, hmr: false },
       plugins: [agentCenterApiPlugin({ root })],
     })
@@ -616,6 +617,28 @@ test(
       (await send({ operation: 'profile.list', root: '/another/project' })).status,
       400,
     )
+    const generationUrl = new URL('/api/content/generation', url)
+    assert.equal((await fetch(generationUrl)).status, 405)
+    const generation = (body: unknown, origin?: string) =>
+      fetch(generationUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(origin ? { Origin: origin } : {}),
+        },
+        body: JSON.stringify(body),
+      })
+    assert.equal(
+      (await generation({ operation: 'opportunities' }, 'https://example.com')).status,
+      403,
+    )
+    assert.equal(
+      (await generation({ operation: 'opportunities', root: '/another/project' })).status,
+      400,
+    )
+    const opportunities = await generation({ operation: 'opportunities' })
+    assert.equal(opportunities.status, 200)
+    assert.equal(opportunities.headers.get('Cache-Control'), 'no-store')
     const created = await send({
       operation: 'profile.create',
       scope: 'personal',

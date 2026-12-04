@@ -32,6 +32,9 @@ import {
   WritingReferences,
 } from './ContentEvidenceInspector'
 
+import { useContentRecovery } from './useContentRecovery/useContentRecovery'
+import { GeneratedContentInspector } from './GeneratedContentInspector'
+
 type EditFields = NonNullable<Extract<ContentMutation, { action: 'update' }>['fields']>
 type EditorialDraft = {
   reference: ContentReference
@@ -91,6 +94,7 @@ export function ContentEditor(props: {
   active: boolean
   onBack: () => void
   onChanged: () => void
+  onGenerate?: () => void
   onOpenFile?: (path: string) => void
 }) {
   const { projectId, id } = props.reference
@@ -119,6 +123,14 @@ export function ContentEditor(props: {
     [fields, listDrafts, releaseDrafts].some((item) => Object.keys(item).length > 0)
   const latest = data?.entry
   const entry = base ?? latest
+  const recovery = useContentRecovery({
+    active: props.active,
+    reference: props.reference,
+    draft:
+      dirty && entry
+        ? { token: entry.token, body, fields, listDrafts, releaseDrafts }
+        : undefined,
+  })
   const conflict = Boolean(dirty && base && latest && base.token !== latest.token)
   useEffect(() => {
     if (!dirty && latest) setBase(latest)
@@ -138,6 +150,7 @@ export function ContentEditor(props: {
   }, [body, dirty, draftKey, entry, fields, id, listDrafts, projectId, releaseDrafts])
   function reset() {
     clearRetainedDraft({ key: draftKey })
+    void recovery.clear()
     setBody(undefined)
     setFields({})
     setListDrafts({})
@@ -274,6 +287,16 @@ export function ContentEditor(props: {
         <Badge variant='secondary' aria-live='polite'>
           {busy ? 'Working…' : dirty ? 'Unsaved changes' : 'Saved'}
         </Badge>
+        {props.onGenerate && (
+          <Button
+            size='sm'
+            variant='outline'
+            disabled={busy || dirty}
+            onClick={props.onGenerate}
+          >
+            Generate from entry
+          </Button>
+        )}
         <Button
           size='sm'
           variant='outline'
@@ -292,6 +315,63 @@ export function ContentEditor(props: {
           Save
         </Button>
       </div>
+      {recovery.recovered && (
+        <div className='flex flex-col gap-2 border-b p-3'>
+          <p className='font-medium'>Unsaved edits from an earlier session</p>
+          {recovery.recovered.conflict && (
+            <StudioSection title='Compare recovered Markdown'>
+              <p className='text-muted-foreground'>
+                The repository changed. Review these edits before applying them to the
+                current version.
+              </p>
+              <Textarea
+                readOnly
+                aria-label='Recovered Markdown'
+                value={recovery.recovered.draft.body ?? ''}
+              />
+              <Textarea readOnly aria-label='Current Markdown' value={entry.body} />
+            </StudioSection>
+          )}
+          <div className='flex flex-wrap gap-2'>
+            <Button
+              size='sm'
+              variant='outline'
+              disabled={busy}
+              onClick={() => {
+                const recovered = recovery.recovered
+                if (!recovered) return
+                const restore = () => {
+                  setBase(entry)
+                  setBody(recovered.draft.body)
+                  setFields(recovered.draft.fields as EditFields)
+                  setListDrafts(recovered.draft.listDrafts)
+                  setReleaseDrafts(recovered.draft.releaseDrafts)
+                  recovery.hideRecovery()
+                }
+                if (recovered.conflict)
+                  setConfirmation({
+                    title: 'Apply recovered edits to the current entry?',
+                    message:
+                      'The recovered Markdown and changed fields will replace their current values if you save.',
+                    action: 'Apply edits for review',
+                    confirm: restore,
+                  })
+                else restore()
+              }}
+            >
+              {recovery.recovered.conflict ? 'Apply edits for review' : 'Restore edits'}
+            </Button>
+            <Button size='sm' variant='ghost' onClick={() => void recovery.clear()}>
+              Discard recovered edits
+            </Button>
+          </div>
+        </div>
+      )}
+      {recovery.error != null && (
+        <div className='p-3'>
+          <StudioError error={recovery.error} />
+        </div>
+      )}
       {(feedback || error || conflict) && (
         <div className='flex shrink-0 flex-col gap-2 border-b p-3'>
           <StudioError
@@ -464,6 +544,15 @@ export function ContentEditor(props: {
                 entry={entry}
               />
             </StudioSection>
+            {entry.metadata.generation && (
+              <StudioSection title='Generation and editorial feedback' lazy>
+                <GeneratedContentInspector
+                  projectId={projectId}
+                  entry={entry}
+                  active={props.active}
+                />
+              </StudioSection>
+            )}
             <StudioSection title='Writing profile and strategy' lazy>
               <WritingReferences
                 projectId={projectId}

@@ -95,7 +95,7 @@ function reconcile(props: Index & { featureId?: string; rebuild?: boolean }) {
     const key = [project.projectId, project.repositoryRoot, path] as const
     try {
       const inspection = inspectContentFiles({ layout, entry })
-      if (!props.rebuild && previous === 'studio-v2:' + inspection.stamp) {
+      if (!props.rebuild && previous === 'studio-v3:' + inspection.stamp) {
         skipped++
         return
       }
@@ -106,7 +106,7 @@ function reconcile(props: Index & { featureId?: string; rebuild?: boolean }) {
         ...key,
         entry.featureId ?? null,
         entry.category,
-        'studio-v2:' + inspection.stamp,
+        'studio-v3:' + inspection.stamp,
         metadata?.id ?? null,
         result.document?.fingerprint ?? null,
         metadata?.title ?? null,
@@ -126,6 +126,9 @@ function reconcile(props: Index & { featureId?: string; rebuild?: boolean }) {
       )
       metadata?.conversations.forEach((conversation) =>
         facet.run(...key, 'conversation', conversation.id),
+      )
+      metadata?.generation?.opportunities.forEach((opportunity) =>
+        facet.run(...key, 'opportunity', opportunity),
       )
       metadata?.features.forEach((feature) => facet.run(...key, 'feature', feature))
       if (
@@ -382,6 +385,8 @@ export async function mutateContent(props: {
   project: ActivityProject
   request: ContentMutation
   attachment?: Buffer
+  createId?: string
+  beforeWrite?: () => void
 }) {
   const request = contentMutationSchema.parse(props.request)
   const index = await openIndex(props)
@@ -393,11 +398,26 @@ export async function mutateContent(props: {
         request.action === 'create'
           ? undefined
           : lookup({ ...index, id: request.id }).entry
+      props.beforeWrite?.()
+      if (request.action === 'create' && props.createId) {
+        const existing = index.database
+          .prepare(
+            'SELECT content_id FROM content_entries WHERE project_id = ? AND checkout = ? AND content_id = ?',
+          )
+          .get(props.project.projectId, props.project.repositoryRoot, props.createId)
+        if (existing)
+          return readEntry({
+            ...index,
+            ...lookup({ ...index, id: props.createId }),
+            id: props.createId,
+          })
+      }
       const changed = mutateContentFiles({
         layout: index.layout,
         request,
         entry,
         attachment: props.attachment,
+        createId: props.createId,
       })
       reconcile(index)
       return changed.entry

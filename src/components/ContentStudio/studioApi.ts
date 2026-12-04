@@ -104,3 +104,7 @@ export async function attachStudioMedia(props: {
   if (!response.ok) throw new Error(data.error?.message ?? 'Could not attach this file.')
   return { entry: data.entry as StudioEntry }
 }
+
+export function generationApi<T>(props: { body: unknown }) {
+  return apiPost<T>({ path: '/api/content/generation', body: props.body })
+}

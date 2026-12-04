@@ -455,3 +455,114 @@ process.exit(0)
   assert.equal(count({ database, sql: 'SELECT count(*) AS n FROM kept' }), 1)
   database.close()
 })
+
+test('adopts the installed content-management v3 layout and preserves private data', () => {
+  const catalog = databaseSchemas.find((schema) => schema.owner === 'content-management')!
+  const editorial = databaseSchemas.find(
+    (schema) => schema.owner === 'editorial-generation',
+  )!
+  const dependencySchemas = databaseSchemas.filter(
+    (schema) => schema !== catalog && schema !== editorial,
+  )
+  const { database } = openDatabase({ databasePath: temporaryDatabase() })
+  try {
+    migrateDatabase({
+      database,
+      schemas: [
+        ...dependencySchemas,
+        { ...catalog, migrations: catalog.migrations.slice(0, 2) },
+      ],
+    })
+    // Recreate the installed v3 table and object names with the original columns.
+    const legacy = editorial.migrations[0]!.sql.split(
+      '      INSERT INTO content_opportunity_queue',
+    )[0]
+      .replace(', edit_json TEXT', '')
+      .replace(
+        '        PRIMARY KEY (project_id, id), UNIQUE (project_id, context_key)',
+        '        PRIMARY KEY (project_id, id)',
+      )
+    const objects = legacy
+      .replace(
+        /      CREATE TABLE content_generation_reviews [\s\S]*?(?=      CREATE TABLE content_draft_recovery)/,
+        '',
+      )
+      .replace(/      CREATE TABLE content_generation_policies [\s\S]*/, '')
+    database.exec(objects)
+    database.exec(`
+      CREATE INDEX content_opportunity_context ON content_opportunities(project_id, context_key);
+      CREATE TRIGGER content_knowledge_insert AFTER INSERT ON knowledge_records BEGIN SELECT 1; END;
+      CREATE TRIGGER content_knowledge_update AFTER UPDATE ON knowledge_records BEGIN SELECT 1; END;
+      CREATE TRIGGER content_knowledge_delete AFTER DELETE ON knowledge_records BEGIN SELECT 1; END;
+      CREATE TRIGGER content_milestone_insert AFTER INSERT ON activity_git_feature_evidence BEGIN SELECT 1; END;
+      CREATE TRIGGER content_milestone_delete AFTER DELETE ON activity_git_feature_evidence BEGIN SELECT 1; END;
+      CREATE TRIGGER content_source_deleted AFTER INSERT ON activity_conversation_deletions BEGIN SELECT 1; END;
+      INSERT INTO activity_projects (id, repository_root) VALUES ('legacy-project', '/legacy-checkout');
+      INSERT INTO content_opportunity_queue VALUES ('legacy-project', 'feature:queued');
+      INSERT INTO content_opportunities VALUES
+        ('legacy-project', 'legacy-story', 'feature:one', 'one', 'fingerprint', 'dismissed', 0, 'created', 'updated', '{}');
+      INSERT INTO content_generation_runs VALUES
+        ('legacy-project', 'legacy-run', 'job', 'draft', 1, 2, '{}', '{"body":"Legacy draft"}', '{}', NULL);
+      INSERT INTO content_draft_recovery VALUES
+        ('legacy-project', '/legacy-checkout', 'legacy-post', 'token', '{"body":"Private recovery"}', 2);
+    `)
+    const checksum = 'a77516bcfbfad2766f496e0a19f91346da7bf3b3cebf47cbf86d4207dad5c26f'
+    database
+      .prepare(`INSERT INTO ${migrationLedgerTable} VALUES (?, ?, ?, ?, ?)`)
+      .run(
+        catalog.owner,
+        3,
+        'private content generation operations',
+        checksum,
+        'installed',
+      )
+    const original = database
+      .prepare(`SELECT * FROM ${migrationLedgerTable} WHERE owner = ? AND version = 3`)
+      .get(catalog.owner)
+    assert.deepEqual(
+      migrateDatabase({ database }).migration.applied.map(({ owner, version }) => [
+        owner,
+        version,
+      ]),
+      [
+        ['content-management', 4],
+        ['editorial-generation', 1],
+        ['editorial-generation', 2],
+      ],
+    )
+    assert.deepEqual(
+      database
+        .prepare(`SELECT * FROM ${migrationLedgerTable} WHERE owner = ? AND version = 3`)
+        .get(catalog.owner),
+      original,
+    )
+    assert.equal(
+      database.prepare('SELECT status FROM content_opportunities').get()?.status,
+      'dismissed',
+    )
+    assert.equal(
+      database.prepare('SELECT context_key FROM content_opportunity_queue').get()
+        ?.context_key,
+      'feature:queued',
+    )
+    assert.equal(
+      database.prepare('SELECT result, edit_json FROM content_generation_runs').get()
+        ?.result,
+      '{"body":"Legacy draft"}',
+    )
+    assert.equal(
+      database.prepare('SELECT data FROM content_draft_recovery').get()?.data,
+      '{"body":"Private recovery"}',
+    )
+    assert.deepEqual(
+      database
+        .prepare("SELECT name FROM sqlite_schema WHERE name GLOB 'legacy_content_*'")
+        .all(),
+      [],
+    )
+    assert.deepEqual(database.prepare('PRAGMA foreign_key_check').all(), [])
+    assert.deepEqual(migrateDatabase({ database }).migration.applied, [])
+  } finally {
+    database.close()
+  }
+})

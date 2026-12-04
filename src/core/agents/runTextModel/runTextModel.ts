@@ -15,6 +15,13 @@ export function createTextModel(props: {
   root: string
   modelId?: string
   authenticatedOnly?: boolean
+  beforeTransmit?: (model: {
+    id: string
+    name: string
+    provider: string
+    mechanism: 'api' | 'authenticated-cli'
+    account?: 'machine' | 'project'
+  }) => void
 }): { execute: TextModel } {
   return {
     execute: async (input) => {
@@ -30,6 +37,12 @@ export function createTextModel(props: {
           throw new Error('This run requires a signed-in CLI model.')
         const apiKey = model.apiKey ?? process.env[model.auth.envKey]
         if (!apiKey) throw new Error('The selected model needs its configured API key.')
+        props.beforeTransmit?.({
+          id: model.id,
+          name: model.model,
+          provider: model.provider,
+          mechanism: 'api',
+        })
         return executeTextApi({ model, apiKey, prompt: input.prompt })
       }
       if (model.runtime !== 'claude')
@@ -65,6 +78,13 @@ export function createTextModel(props: {
         )
       const directory = await mkdtemp(join(tmpdir(), 'ac-text-'))
       try {
+        props.beforeTransmit?.({
+          id: model.id,
+          name: model.model,
+          provider: model.provider,
+          mechanism: 'authenticated-cli',
+          account: settings.claudeAccount ?? 'machine',
+        })
         const result = await runClaudePrompt({
           root: directory,
           model: model.model,

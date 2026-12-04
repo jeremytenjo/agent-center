@@ -79,6 +79,15 @@ export const contentFieldsSchema = z
       )
       .max(32)
       .default([]),
+    generation: z
+      .strictObject({
+        id: z.uuid(),
+        opportunities: z
+          .array(z.string().regex(/^[a-f0-9]{64}$/))
+          .max(8)
+          .default([]),
+      })
+      .optional(),
     writingProfile: name.optional(),
     writingProfileVersion: name.optional(),
     contentStrategy: name.optional(),

@@ -51,5 +51,38 @@ export const contentDatabaseSchema: DatabaseSchema = {
         UPDATE content_entries SET stamp = '';
       `,
     },
+    {
+      version: 3,
+      name: 'reserve legacy content generation migration',
+      sql: 'SELECT 1;',
+    },
+    {
+      version: 4,
+      name: 'stage legacy editorial generation data',
+      // The early v3 build installed these tables on databases whose knowledge
+      // schema already existed. Keep its ledger row and move its data aside
+      // until editorial-generation can install and populate the current schema.
+      legacyPrerequisite: {
+        version: 3,
+        checksum: 'a77516bcfbfad2766f496e0a19f91346da7bf3b3cebf47cbf86d4207dad5c26f',
+        sql: `
+          DROP TRIGGER content_knowledge_insert;
+          DROP TRIGGER content_knowledge_update;
+          DROP TRIGGER content_knowledge_delete;
+          DROP TRIGGER content_milestone_insert;
+          DROP TRIGGER content_milestone_delete;
+          DROP TRIGGER content_source_deleted;
+          DROP INDEX content_opportunity_context;
+          DROP INDEX content_opportunity_status;
+          DROP INDEX content_generation_recent;
+          DROP INDEX content_generation_active;
+          ALTER TABLE content_opportunity_queue RENAME TO legacy_content_opportunity_queue;
+          ALTER TABLE content_opportunities RENAME TO legacy_content_opportunities;
+          ALTER TABLE content_generation_runs RENAME TO legacy_content_generation_runs;
+          ALTER TABLE content_draft_recovery RENAME TO legacy_content_draft_recovery;
+        `,
+      },
+      sql: 'SELECT 1;',
+    },
   ],
 }

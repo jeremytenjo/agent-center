@@ -38,10 +38,13 @@ import { StudioEmpty, StudioError, StudioSelect, StudioText } from './StudioCont
 import { ContentEditor, retainedContentReferences } from './ContentEditor'
 import { DevelopmentContext } from './DevelopmentContext'
 import { WritingStudio } from './WritingStudio'
+import { ContentOpportunities } from './ContentOpportunities'
+import { ContentGeneration, type GenerationTarget } from './ContentGeneration'
 
 type EditorialView = 'posts' | 'changelog'
 type StudioScope = 'project' | 'feature' | 'conversation' | 'global'
 const views = [
+  { id: 'opportunities', label: 'Opportunities' },
   { id: 'posts', label: 'Posts' },
   { id: 'changelog', label: 'Changelog' },
   { id: 'knowledge', label: 'Development Context' },
@@ -68,6 +71,7 @@ export function ContentStudio(props: {
   const visible = useDockPanelVisibility()
   const { mutate } = useSWRConfig()
   const [view, setView] = useState('posts')
+  const [generation, setGeneration] = useState<GenerationTarget>()
   const [scopeOverride, setScopeOverride] = useState<{
     workspace: string
     value: StudioScope
@@ -256,6 +260,29 @@ export function ContentStudio(props: {
       setBusy(false)
     }
   }
+  const openGenerated = (result: {
+    projectId: string
+    id: string
+    category: EditorialView
+  }) => {
+    setEditors((previous) => ({
+      ...previous,
+      [result.category]: { projectId: result.projectId, id: result.id },
+    }))
+    setView(result.category)
+    setGeneration(undefined)
+    void mutate(
+      (key) =>
+        Array.isArray(key) &&
+        [
+          'studio-list',
+          'studio-entry',
+          'content-opportunities',
+          'generation-pending',
+          'opportunity-related',
+        ].includes(key[0]),
+    )
+  }
   const currentName = (id: string) =>
     projects.find((item) => item.projectId === id)?.name ?? id
   return (
@@ -322,6 +349,13 @@ export function ContentStudio(props: {
                   reference={editor}
                   active={visible && view === category}
                   projectName={currentName(editor.projectId)}
+                  onGenerate={() =>
+                    setGeneration({
+                      projectId: editor.projectId,
+                      sources: { contentId: editor.id },
+                      category,
+                    })
+                  }
                   onBack={() =>
                     setEditors((previous) => ({ ...previous, [category]: undefined }))
                   }
@@ -550,6 +584,20 @@ export function ContentStudio(props: {
             </TabsContent>
           )
         })}
+        <TabsContent value='opportunities' className='min-h-0 overflow-auto'>
+          <ContentOpportunities
+            key={workspace + scope + (projectId ?? '')}
+            active={visible && view === 'opportunities'}
+            global={global}
+            projectId={projectId}
+            currentProjectId={currentProjectId}
+            projects={projects}
+            featureId={featureId}
+            conversationId={conversationId}
+            onGenerate={setGeneration}
+            onOpen={openGenerated}
+          />
+        </TabsContent>
         <TabsContent
           value='knowledge'
           forceMount
@@ -564,6 +612,12 @@ export function ContentStudio(props: {
             projects={projects}
             featureId={featureId}
             conversationId={conversationId}
+            onGenerate={(context) =>
+              setGeneration({
+                projectId: context.projectId,
+                sources: { contextIds: [context.id] },
+              })
+            }
             onDraftChangelog={
               editors.changelog
                 ? undefined
@@ -599,6 +653,20 @@ export function ContentStudio(props: {
           </TabsContent>
         ))}
       </Tabs>
+      {generation && (
+        <ContentGeneration
+          target={generation}
+          onClose={() => {
+            setGeneration(undefined)
+            void mutate(
+              (key) =>
+                Array.isArray(key) &&
+                ['generation-pending', 'content-generation-policy'].includes(key[0]),
+            )
+          }}
+          onSaved={openGenerated}
+        />
+      )}
       <Dialog
         open={Boolean(createTarget)}
         onOpenChange={(open) => {

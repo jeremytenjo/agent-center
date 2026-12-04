@@ -1,3 +1,4 @@
+import { editorialGenerationDatabaseSchema } from '../../content/editorialGenerationDatabaseSchema/editorialGenerationDatabaseSchema'
 import { writingDatabaseSchema } from '../../writing/writingDatabaseSchema/writingDatabaseSchema'
 
 import { contentDatabaseSchema } from '../../content/contentDatabaseSchema/contentDatabaseSchema'
@@ -40,6 +41,7 @@ export const databaseSchemas: DatabaseSchema[] = [
   activityDatabaseSchema,
   knowledgeDatabaseSchema,
   contentDatabaseSchema,
+  editorialGenerationDatabaseSchema,
   writingDatabaseSchema,
 ]
 

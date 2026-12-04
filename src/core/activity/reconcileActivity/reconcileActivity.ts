@@ -1,3 +1,5 @@
+import { discoverContentOpportunities } from '../../content/discoverContentOpportunities/discoverContentOpportunities'
+import { processAutomaticChangelog } from '../../content/contentGenerationPolicy/contentGenerationPolicy'
 import { reconcileContent } from '../../content/contentIndex/contentIndex'
 import { randomUUID } from 'node:crypto'
 import { readdir, realpath, stat } from 'node:fs/promises'
@@ -371,6 +373,11 @@ export function scheduleActivityReconciliation(props: { root: string }): {
         paths: changed,
       })
       if (failures) reportActivityFailure()
+      if (!deferred && !process.env.AC_FEATURE_ID?.trim()) {
+        const { project } = await resolveActivityProject({ root: props.root })
+        discoverContentOpportunities({ project })
+        void processAutomaticChangelog({ project }).catch(() => reportActivityFailure())
+      }
       if (deferred) {
         if (changed) changed.forEach((file) => paths.add(file))
         else full = true

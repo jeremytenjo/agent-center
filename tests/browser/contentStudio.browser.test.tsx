@@ -124,3 +124,75 @@ test('Markdown preview renders text and approved media without loading remote im
   expect(screen.getByRole('img', { name: 'Remote image' }).elements()).toHaveLength(0)
   expect(screen.getByRole('img', { name: 'Raw image' }).elements()).toHaveLength(0)
 })
+
+test('generation asks for model authorization after showing its evidence', async () => {
+  const calls: string[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, request?: RequestInit) => {
+      const body = JSON.parse(String(request?.body))
+      calls.push(body.operation)
+      if (body.operation === 'profile.list')
+        return Response.json({
+          profiles: [
+            { id: 'writer', name: 'Personal voice', scope: 'personal', isDefault: true },
+          ],
+        })
+      if (body.operation === 'strategy.list')
+        return Response.json({
+          strategies: [{ id: 'article', config: { name: 'Article', format: 'article' } }],
+        })
+      if (body.operation === 'models')
+        return Response.json({
+          models: [
+            {
+              id: 'fixture',
+              model: 'fixture',
+              enabled: true,
+              runtime: 'claude',
+              auth: { type: 'cli' },
+            },
+          ],
+        })
+      if (body.operation === 'preview')
+        return Response.json({
+          preview: {
+            writing: {
+              profile: { name: 'Personal voice', version: 1 },
+              strategy: { name: 'Article', version: 1 },
+              conflicts: [],
+            },
+            model: { name: 'fixture', mechanism: 'authenticated-cli' },
+            authorizationKey: 'authorization',
+            evidence: {
+              limitations: [],
+              facts: [{ id: 'fixture', text: 'Measured 20 ms.', provenance: 'verified' }],
+            },
+            exampleCount: 0,
+          },
+        })
+      return Response.json({})
+    }),
+  )
+  const { ContentGeneration } =
+    await import('../../src/components/ContentStudio/ContentGeneration')
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
+      <ContentGeneration
+        target={{ projectId: 'one', sources: { contextIds: ['feature:fixture'] } }}
+        onClose={() => {}}
+        onSaved={() => {}}
+      />
+    </SWRConfig>,
+  )
+  await screen.getByRole('combobox', { name: 'Model', exact: true }).click()
+  await screen.getByRole('option', { name: 'fixture · Claude Code sign-in' }).click()
+  await screen.getByRole('button', { name: 'Inspect evidence' }).click()
+  await screen.getByText('Evidence for this generation', { exact: true }).click()
+  await expect.element(screen.getByText('Measured 20 ms.')).toBeVisible()
+  const generate = screen.getByRole('button', { name: 'Generate draft', exact: true })
+  await expect.element(generate).toBeDisabled()
+  expect(calls).not.toContain('generate')
+  await screen.getByRole('checkbox', { name: /Authorize sending this evidence/ }).click()
+  await expect.element(generate).toBeEnabled()
+})
