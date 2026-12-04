@@ -43,11 +43,13 @@ import { DevelopmentContext } from './DevelopmentContext'
 import { WritingStudio } from './WritingStudio'
 import { ContentOpportunities } from './ContentOpportunities'
 import { ContentGeneration, type GenerationTarget } from './ContentGeneration'
+import { ContentConversations } from './ContentConversations'
 
 type EditorialView = 'posts' | 'changelog'
 type StudioScope = 'project' | 'feature' | 'conversation' | 'global'
 const views = [
   { id: 'opportunities', label: 'Opportunities' },
+  { id: 'conversations', label: 'Conversations' },
   { id: 'posts', label: 'Posts' },
   { id: 'changelog', label: 'Changelog' },
   { id: 'knowledge', label: 'Development Context' },
@@ -669,6 +671,15 @@ export function ContentStudio(props: {
             conversationId={conversationId}
             onGenerate={setGeneration}
             onOpen={openGenerated}
+          />
+        </TabsContent>
+        <TabsContent value='conversations' className='min-h-0 overflow-auto'>
+          <ContentConversations
+            key={workspace + scope + (projectId ?? '')}
+            active={visible && view === 'conversations'}
+            projectId={projectId}
+            currentProjectId={currentProjectId}
+            projects={projects}
           />
         </TabsContent>
         <TabsContent

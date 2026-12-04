@@ -96,8 +96,8 @@ export function writeActivityContext(props: {
   }
   if (props.coverage?.length) {
     const upsert = props.database.prepare(`
-      INSERT INTO activity_coverage (project_id, feature_scope, conversation_id, source_key, source_status, reason, observed_start)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO activity_coverage (project_id, feature_scope, conversation_id, source_key, source_status, reason, observed_start, title)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(project_id, feature_scope, conversation_id) DO UPDATE SET
         source_key = COALESCE(excluded.source_key, activity_coverage.source_key),
         source_status = CASE
@@ -107,11 +107,13 @@ export function writeActivityContext(props: {
         reason = CASE
           WHEN excluded.source_status = 'unknown' OR (excluded.source_status = 'available' AND activity_coverage.source_status = 'truncated')
           THEN activity_coverage.reason ELSE excluded.reason END,
-        observed_start = MAX(excluded.observed_start, activity_coverage.observed_start)
+        observed_start = MAX(excluded.observed_start, activity_coverage.observed_start),
+        title = COALESCE(excluded.title, activity_coverage.title)
       WHERE activity_coverage.source_key IS NOT COALESCE(excluded.source_key, activity_coverage.source_key)
         OR activity_coverage.source_status != excluded.source_status
         OR excluded.observed_start > activity_coverage.observed_start
         OR (excluded.source_status != 'unknown' AND activity_coverage.reason IS NOT excluded.reason)
+        OR (excluded.title IS NOT NULL AND activity_coverage.title IS NOT excluded.title)
     `)
     props.coverage.forEach((coverage) =>
       upsert.run(
@@ -122,6 +124,7 @@ export function writeActivityContext(props: {
         coverage.sourceStatus,
         coverage.reason ?? null,
         coverage.observedStart ? 1 : 0,
+        coverage.title ?? null,
       ),
     )
   }

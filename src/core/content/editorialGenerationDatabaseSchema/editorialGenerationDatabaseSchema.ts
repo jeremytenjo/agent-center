@@ -155,5 +155,34 @@ export const editorialGenerationDatabaseSchema: DatabaseSchema = {
       DROP TABLE legacy_content_draft_recovery;
       `,
     },
+    {
+      version: 3,
+      name: 'conversation opportunities',
+      sql: `
+      INSERT OR IGNORE INTO content_opportunity_queue
+        SELECT DISTINCT project_id, 'conversation:' || feature_scope || ':' || conversation_id
+        FROM activity_messages WHERE sort_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-30 days');
+      CREATE TRIGGER content_conversation_message_insert AFTER INSERT ON activity_messages
+      WHEN NEW.sort_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-30 days')
+      BEGIN
+        INSERT INTO content_opportunity_queue
+          VALUES (NEW.project_id, 'conversation:' || NEW.feature_scope || ':' || NEW.conversation_id)
+          ON CONFLICT DO NOTHING;
+      END;
+      CREATE TRIGGER content_conversation_message_delete AFTER DELETE ON activity_messages
+      BEGIN
+        INSERT INTO content_opportunity_queue
+          VALUES (OLD.project_id, 'conversation:' || OLD.feature_scope || ':' || OLD.conversation_id)
+          ON CONFLICT DO NOTHING;
+      END;
+      CREATE TRIGGER content_conversation_title AFTER UPDATE OF title ON activity_coverage
+      WHEN OLD.title IS NOT NEW.title
+      BEGIN
+        INSERT INTO content_opportunity_queue
+          VALUES (NEW.project_id, 'conversation:' || NEW.feature_scope || ':' || NEW.conversation_id)
+          ON CONFLICT DO NOTHING;
+      END;
+      `,
+    },
   ],
 }

@@ -45,12 +45,7 @@ import {
   type GenerationFact,
 } from '../../schemas/contentGeneration.schema'
 import type { Opportunity } from '../../core/content/discoverContentOpportunities/discoverContentOpportunities'
-import {
-  StudioError,
-  StudioSection,
-  StudioSelect,
-  StudioText,
-} from './StudioControls'
+import { StudioError, StudioSection, StudioSelect, StudioText } from './StudioControls'
 import { generationApi, type StudioProject } from './studioApi'
 import type { GenerationTarget } from './ContentGeneration'
 
@@ -572,12 +567,16 @@ export function ContentOpportunities(props: {
                     </Badge>
                   ))}
                 </div>
-                <p className='text-xs text-muted-foreground'>
-                  {item.recordIds.length}{' '}
-                  {item.recordIds.length === 1 ? 'knowledge record' : 'knowledge records'}{' '}
-                  · {item.milestones.length}{' '}
-                  {item.milestones.length === 1 ? 'milestone' : 'milestones'}
-                </p>
+                {!item.conversation && (
+                  <p className='text-xs text-muted-foreground'>
+                    {item.recordIds.length}{' '}
+                    {item.recordIds.length === 1
+                      ? 'knowledge record'
+                      : 'knowledge records'}{' '}
+                    · {item.milestones.length}{' '}
+                    {item.milestones.length === 1 ? 'milestone' : 'milestones'}
+                  </p>
+                )}
                 <Separator />
                 <StudioSection title='Supporting evidence' lazy>
                   <OpportunityEvidence item={item} />

@@ -2,7 +2,10 @@ import {
   contentGenerationPolicy,
   processAutomaticChangelog,
 } from '../src/core/content/contentGenerationPolicy/contentGenerationPolicy'
-import { purgeActivityContext } from '../src/core/activity/conversationContext/conversationContext'
+import {
+  purgeActivityContext,
+  writeActivityContext,
+} from '../src/core/activity/conversationContext/conversationContext'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { chmod, mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
@@ -21,7 +24,10 @@ import {
   previewContentGeneration,
   saveContentGeneration,
 } from '../src/core/content/generateContentDraft/generateContentDraft'
-import { discoverContentOpportunities } from '../src/core/content/discoverContentOpportunities/discoverContentOpportunities'
+import {
+  discoverContentOpportunities,
+  isSmallChangeTitle,
+} from '../src/core/content/discoverContentOpportunities/discoverContentOpportunities'
 import { loadContent, mutateContent } from '../src/core/content/contentIndex/contentIndex'
 import { validateGeneratedClaims } from '../src/core/content/validateGeneratedClaims/validateGeneratedClaims'
 import { getDatabase } from '../src/core/database/databaseConnection/databaseConnection'
@@ -582,5 +588,171 @@ else {
       .prepare('SELECT count(*) AS count FROM content_entries WHERE project_id = ?')
       .get(project.projectId)?.count,
     0,
+  )
+})
+
+test('small-change titles are filtered while substantive work is kept', () => {
+  for (const title of [
+    'Make the button color blue',
+    'Increase the font size of the header',
+    'make sure the macos icon is the same size as the rest',
+    'i hate the focus tab style here, remove the border',
+    'Fix typo in README',
+    'Project setup',
+    'continue',
+  ])
+    assert.equal(isSmallChangeTitle({ title }), true, title)
+  for (const title of [
+    'Add offline support to the sync pipeline',
+    'Redesign the theme system with semantic tokens',
+    'Investigate the deadlock in the job queue',
+    "Let's improve the Content Studio tab content UI because it's very ugly",
+  ])
+    assert.equal(isSmallChangeTitle({ title }), false, title)
+})
+
+test('recent agent conversations become opportunities from their titles', async (t) => {
+  const { root, project, database } = await fixture({ t })
+  const at = (daysAgo: number, minute: number) =>
+    new Date(Date.now() - daysAgo * 86_400_000 + minute * 60_000).toISOString()
+  const conversation = (props: {
+    id: string
+    source: string
+    title?: string
+    texts: string[]
+    daysAgo?: number
+  }) =>
+    writeActivityContext({
+      database,
+      projectId: project.projectId,
+      origin: 'live',
+      messages: props.texts.map((text, index) => ({
+        conversationId: props.id,
+        source: props.source,
+        sourceId: props.id + ':' + index,
+        messageId: String(index),
+        occurredAt: at(props.daysAgo ?? 1, index),
+        ordinal: index,
+        role: index % 2 ? 'agent' : 'user',
+        text,
+      })),
+      coverage: [
+        {
+          conversationId: props.id,
+          sourceStatus: 'available',
+          ...(props.title ? { title: props.title } : {}),
+        },
+      ],
+    })
+  conversation({
+    id: 'titled-chat',
+    source: 'standalone-conversation',
+    title: 'Build incremental knowledge sync',
+    texts: ['Please start with the queue.', 'The queue is in place.'],
+  })
+  conversation({
+    id: 'external:claude-feature',
+    source: 'external:claude-code',
+    texts: [
+      '<command-name>/clear</command-name>',
+      'Cleared.',
+      'Add offline support to the sync pipeline\nKeep writes durable.',
+      'Offline writes now queue locally.',
+    ],
+  })
+  conversation({
+    id: 'external:codex-colour',
+    source: 'external:codex',
+    texts: ['Make the button color blue', 'Done.'],
+  })
+  conversation({
+    id: 'external:deepseek-old',
+    source: 'external:deepseek-harness',
+    texts: ['Implement the export pipeline', 'Implemented.'],
+    daysAgo: 45,
+  })
+  conversation({
+    id: 'unanswered',
+    source: 'standalone-conversation',
+    title: 'Implement a search index',
+    texts: ['Implement a search index'],
+  })
+  const list = async () =>
+    (
+      (await contentGenerationRequest({
+        root,
+        request: { operation: 'opportunities' },
+      })) as {
+        opportunities: {
+          id: string
+          title: string
+          reasons: string[]
+          conversation?: { id: string }
+        }[]
+      }
+    ).opportunities.filter((item) => item.conversation)
+  const found = await list()
+  assert.deepEqual(found.map((item) => item.title).sort(), [
+    'Add offline support to the sync pipeline',
+    'Build incremental knowledge sync',
+  ])
+  assert.deepEqual(
+    found.find((item) => item.conversation?.id === 'titled-chat')?.reasons,
+    ['Agent Center chat with 2 messages'],
+  )
+  const claude = found.find(
+    (item) => item.conversation?.id === 'external:claude-feature',
+  )!
+  assert.deepEqual(claude.reasons, ['Claude Code session with 4 messages'])
+  const report = (await contentGenerationRequest({
+    root,
+    request: { operation: 'opportunity.evidence', id: claude.id },
+  })) as { facts: GenerationFact[] }
+  assert.ok(
+    report.facts.some((fact) => fact.text.includes('Offline writes now queue locally.')),
+  )
+  const tracked = (await contentGenerationRequest({
+    root,
+    request: { operation: 'conversations' },
+  })) as {
+    conversations: {
+      conversationId: string
+      title?: string
+      sourceLabel: string
+      outcome: string
+      opportunity?: { id: string }
+    }[]
+  }
+  assert.deepEqual(
+    Object.fromEntries(
+      tracked.conversations.map((item) => [item.conversationId, item.outcome]),
+    ),
+    {
+      'titled-chat': 'opportunity',
+      'external:claude-feature': 'opportunity',
+      'external:codex-colour': 'small-change',
+      'external:deepseek-old': 'stale',
+      unanswered: 'no-reply',
+    },
+  )
+  assert.equal(
+    tracked.conversations.find(
+      (item) => item.conversationId === 'external:claude-feature',
+    )?.opportunity?.id,
+    claude.id,
+  )
+  assert.equal(
+    tracked.conversations.find((item) => item.conversationId === 'external:deepseek-old')
+      ?.sourceLabel,
+    'DeepSeek session',
+  )
+  purgeActivityContext({
+    database,
+    projectId: project.projectId,
+    conversationId: 'external:claude-feature',
+  })
+  assert.deepEqual(
+    (await list()).map((item) => item.title),
+    ['Build incremental knowledge sync'],
   )
 })

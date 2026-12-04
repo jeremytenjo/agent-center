@@ -125,6 +125,8 @@ export const activityCoverageSchema = z
       ])
       .optional(),
     observedStart: z.boolean().optional(),
+    /** The title the user gave the conversation, when its source records one. */
+    title: z.string().trim().min(1).max(120).optional(),
   })
   .strict()
 

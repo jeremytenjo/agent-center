@@ -129,6 +129,7 @@ export function projectConversationActivity(props: {
         sourceStatus: truncated ? 'truncated' : 'available',
         reason: truncated ? 'source-limit' : undefined,
         observedStart: props.observedStart,
+        title: props.conversation.title,
       },
     ],
   }

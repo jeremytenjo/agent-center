@@ -237,3 +237,54 @@ test('opportunity controls keep advanced filters and changelog policy out of the
     .element(policy.getByRole('combobox', { name: 'After an approved merge' }))
     .toHaveTextContent('Suggest a changelog')
 })
+
+test('conversations tab lists tracked conversation titles and their discovery outcome', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, request?: RequestInit) => {
+      const body = JSON.parse(String(request?.body))
+      if (body.operation === 'projects' || body.operation === 'list')
+        return Response.json({
+          currentProjectId: 'project-one',
+          projects: [{ projectId: 'project-one', name: 'Project one' }],
+          entries: [],
+          diagnostics: [],
+        })
+      if (body.operation === 'conversations')
+        return Response.json({
+          conversations: [
+            {
+              conversationId: 'external:one',
+              source: 'external:claude-code',
+              sourceLabel: 'Claude Code session',
+              title: 'Add offline support to the sync pipeline',
+              messages: 4,
+              lastActivityAt: '2026-12-03T10:00:00.000Z',
+              outcome: 'opportunity',
+            },
+            {
+              conversationId: 'external:two',
+              source: 'external:codex',
+              sourceLabel: 'Codex session',
+              title: 'Make the button color blue',
+              messages: 2,
+              lastActivityAt: '2026-12-02T10:00:00.000Z',
+              outcome: 'small-change',
+            },
+          ],
+        })
+      return Response.json({})
+    }),
+  )
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
+      <ContentStudio workspaceId='main' onOpenFile={() => {}} />
+    </SWRConfig>,
+  )
+  await screen.getByRole('tab', { name: 'Conversations' }).click()
+  await expect
+    .element(screen.getByText('Add offline support to the sync pipeline'))
+    .toBeVisible()
+  await expect.element(screen.getByText('Claude Code session')).toBeVisible()
+  await expect.element(screen.getByText('Small change')).toBeVisible()
+})

@@ -43,6 +43,14 @@ export async function assembleGenerationEvidence(props: {
   const recordIds = new Set(props.sources.recordIds)
   const featureIds = new Set(props.sources.featureIds)
   const revisions = new Set(props.sources.revisions)
+  const conversationSources: { id: string; featureId?: string; selected: boolean }[] = []
+  if (props.sources.conversationId)
+    conversationSources.push({
+      id: props.sources.conversationId,
+      featureId:
+        props.sources.featureIds.length === 1 ? props.sources.featureIds[0] : undefined,
+      selected: true,
+    })
   const automaticRecap = props.sources.recap
     ? database
         .prepare(`
@@ -74,6 +82,12 @@ export async function assembleGenerationEvidence(props: {
       opportunity.recordIds.forEach((record) => recordIds.add(record))
       opportunity.revisions?.forEach((revision) => revisions.add(revision))
       if (opportunity.featureId) featureIds.add(opportunity.featureId)
+      if (opportunity.conversation)
+        conversationSources.push({
+          id: opportunity.conversation.id,
+          featureId: opportunity.conversation.featureId,
+          selected: false,
+        })
       return opportunity
     })
   const related = props.sources.contentId
@@ -277,29 +291,39 @@ export async function assembleGenerationEvidence(props: {
           : 'partial',
     })
   })
-  if (props.sources.conversationId) {
-    const featureId =
-      props.sources.featureIds.length === 1 ? props.sources.featureIds[0] : undefined
-    const id = props.sources.conversationId
-    if (capture({ id, featureId }).deleted)
-      contentError({ message: 'The selected conversation was permanently deleted.' })
+  let messageIndex = 0
+  const seenConversations = new Set<string>()
+  for (const { id, featureId, selected } of conversationSources) {
+    const key = JSON.stringify([featureId ?? '', id])
+    if (seenConversations.has(key)) continue
+    seenConversations.add(key)
+    if (capture({ id, featureId }).deleted) {
+      if (selected)
+        contentError({ message: 'The selected conversation was permanently deleted.' })
+      limitations.add('Deleted conversation evidence is unavailable.')
+      continue
+    }
     const detail = listConversationContext({
       project: props.project,
       conversationId: id,
       featureId,
       limit: 9,
     })
-    if (!detail.messages.length)
-      contentError({
-        message: 'No preserved messages are available for this conversation scope.',
-      })
+    if (!detail.messages.length) {
+      if (selected)
+        contentError({
+          message: 'No preserved messages are available for this conversation scope.',
+        })
+      limitations.add('A conversation has no preserved messages.')
+      continue
+    }
     if (detail.messages.length > 8)
       limitations.add(
         'Conversation evidence includes only the first eight preserved messages.',
       )
-    detail.messages.slice(0, 8).forEach((message, index) =>
+    detail.messages.slice(0, 8).forEach((message) =>
       facts.push({
-        id: 'message:' + index,
+        id: 'message:' + messageIndex++,
         kind: 'knowledge',
         provenance: message.role === 'user' ? 'explicit-request' : 'proposed',
         completeness: detail.completeness.status,

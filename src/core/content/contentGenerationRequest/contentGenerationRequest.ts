@@ -17,6 +17,7 @@ import { getDatabase } from '../../database/databaseConnection/databaseConnectio
 import { ERROR_CODES } from '../../errors/AgentCenterError'
 import {
   discoverContentOpportunities,
+  listTrackedConversations,
   opportunityFromRow,
 } from '../discoverContentOpportunities/discoverContentOpportunities'
 import {
@@ -44,6 +45,10 @@ const requestSchema = z.discriminatedUnion('operation', [
     until: z.iso.datetime().optional(),
     format: contentFieldsSchema.shape.type.optional(),
     status: opportunityStatus.optional(),
+    offset: z.number().int().min(0).max(10000).default(0),
+  }),
+  z.strictObject({
+    operation: z.literal('conversations'),
     offset: z.number().int().min(0).max(10000).default(0),
   }),
   z.strictObject({
@@ -138,7 +143,8 @@ export async function contentGenerationRequest(props: {
         AND (? IS NULL OR feature_id = ?) AND (? IS NULL OR status = ?)
         AND (? IS NULL OR updated_at >= ?) AND (? IS NULL OR updated_at < ?)
         AND (? IS NULL OR EXISTS (SELECT 1 FROM json_each(data, '$.formats') WHERE value = ?))
-        AND (? IS NULL OR EXISTS (SELECT 1 FROM knowledge_conversations c
+        AND (? IS NULL OR json_extract(data, '$.conversation.id') = ?
+          OR EXISTS (SELECT 1 FROM knowledge_conversations c
             WHERE c.project_id = opportunity.project_id AND c.context_id = context_key AND c.conversation_id = ?))
         ORDER BY priority DESC, updated_at DESC, id LIMIT 31 OFFSET ?
       `)
@@ -156,6 +162,7 @@ export async function contentGenerationRequest(props: {
           request.format ?? null,
           request.conversationId ?? null,
           request.conversationId ?? null,
+          request.conversationId ?? null,
           request.offset,
         )
       return {
@@ -163,6 +170,8 @@ export async function contentGenerationRequest(props: {
         nextOffset: rows.length > 30 ? request.offset + 30 : undefined,
       }
     }
+    case 'conversations':
+      return listTrackedConversations({ project, offset: request.offset })
     case 'opportunity.status': {
       const result = database
         .prepare(

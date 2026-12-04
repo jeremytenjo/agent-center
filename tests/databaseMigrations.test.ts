@@ -126,7 +126,7 @@ test('upgrades both installed activity v2 variants without rewriting their ledge
       const result = migrateDatabase({ database, schemas: [schema] }).migration
       assert.deepEqual(
         result.applied.map((item) => item.version),
-        [3, 4, 5],
+        [3, 4, 5, 6],
       )
       assert.deepEqual(
         database.prepare(`SELECT * FROM ${migrationLedgerTable} WHERE version = 2`).get(),
@@ -528,6 +528,7 @@ test('adopts the installed content-management v3 layout and preserves private da
         ['content-management', 4],
         ['editorial-generation', 1],
         ['editorial-generation', 2],
+        ['editorial-generation', 3],
       ],
     )
     assert.deepEqual(

@@ -217,5 +217,12 @@ export const activityDatabaseSchema: DatabaseSchema = {
       CREATE INDEX IF NOT EXISTS activity_location_project ON activity_locations(project_id);
       `,
     },
+    {
+      version: 6,
+      name: 'conversation titles',
+      sql: `
+      ALTER TABLE activity_coverage ADD COLUMN title TEXT;
+      `,
+    },
   ],
 }
