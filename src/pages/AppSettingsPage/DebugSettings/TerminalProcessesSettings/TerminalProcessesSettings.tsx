@@ -15,13 +15,6 @@ import {
 } from '../../../../components/ui/alert-dialog'
 import { Button } from '../../../../components/ui/button'
 import { Card, CardContent } from '../../../../components/ui/card'
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '../../../../components/ui/empty'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import {
   Table,
@@ -31,7 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from '../../../../components/ui/table'
-import { Badge, ErrorState, type Tone } from '../../../../components/ui/Ui'
+import { Badge, EmptyState, ErrorState, type Tone } from '../../../../components/ui/Ui'
 import { useNow } from '../../../../hooks/useNow/useNow'
 import type {
   TerminalProcess,
@@ -166,30 +159,17 @@ export function TerminalProcessesSettings() {
           </CardContent>
         </Card>
       ) : !data.available ? (
-        <Empty className='min-h-64 border border-border bg-card/40'>
-          <EmptyHeader>
-            <EmptyMedia variant='icon'>
-              <SquareTerminalIcon />
-            </EmptyMedia>
-            <EmptyTitle>Terminal control is unavailable</EmptyTitle>
-            <EmptyDescription className='text-pretty'>
-              This server does not expose terminal sessions, so there is nothing to list
-              or terminate here.
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <EmptyState
+          icon={<SquareTerminalIcon />}
+          title='Terminal control is unavailable'
+          body='This server does not expose terminal sessions, so there is nothing to list or terminate here.'
+        />
       ) : processes.length === 0 ? (
-        <Empty className='min-h-64 border border-border bg-card/40'>
-          <EmptyHeader>
-            <EmptyMedia variant='icon'>
-              <SquareTerminalIcon />
-            </EmptyMedia>
-            <EmptyTitle>No terminal processes</EmptyTitle>
-            <EmptyDescription className='text-pretty'>
-              Open a terminal in the workspace and its process appears here.
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <EmptyState
+          icon={<SquareTerminalIcon />}
+          title='No terminal processes'
+          body='Open a terminal in the workspace and its process appears here.'
+        />
       ) : (
         <Card className='gap-0 overflow-hidden py-0'>
           <CardContent className='p-0'>

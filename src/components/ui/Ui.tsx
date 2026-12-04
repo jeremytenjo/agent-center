@@ -233,13 +233,17 @@ export function Section(props: {
   )
 }
 
-export function EmptyState(props: { title: string; body?: string; action?: ReactNode }) {
+export function EmptyState(props: {
+  title: string
+  body?: string
+  action?: ReactNode
+  icon?: ReactNode
+  className?: string
+}) {
   return (
-    <Empty className='min-h-72 border border-border bg-card/40'>
+    <Empty className={cn('min-h-72 border border-border bg-card/40', props.className)}>
       <EmptyHeader>
-        <EmptyMedia variant='icon'>
-          <InboxIcon />
-        </EmptyMedia>
+        <EmptyMedia variant='icon'>{props.icon ?? <InboxIcon />}</EmptyMedia>
         <EmptyTitle>{props.title}</EmptyTitle>
         {props.body ? <EmptyDescription>{props.body}</EmptyDescription> : null}
       </EmptyHeader>

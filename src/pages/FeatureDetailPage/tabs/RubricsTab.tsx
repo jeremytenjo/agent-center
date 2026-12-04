@@ -1,10 +1,10 @@
-import { CheckIcon } from 'lucide-react'
+import { CheckIcon, ClipboardCheckIcon } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
 import type { FeatureDetailView } from '../../../core/presentation/buildFeatureViews/buildFeatureViews'
 import { apiPost } from '../../../utils/api'
 import { useReviewerIdentity } from '../../../hooks/useReviewerIdentity'
-import { Badge, Section } from '../../../components/ui/Ui'
+import { Badge, EmptyState, Section } from '../../../components/ui/Ui'
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert'
 import { Button } from '../../../components/ui/button'
 import {
@@ -267,7 +267,11 @@ export function RubricsTab(props: {
         </Section>
       ))}
       {props.detail.rubrics.length === 0 ? (
-        <p className='text-sm text-muted-foreground'>No rubrics are defined.</p>
+        <EmptyState
+          icon={<ClipboardCheckIcon />}
+          title='No rubrics'
+          body='Rubrics defined in the feature plan appear here for review and approval.'
+        />
       ) : null}
     </div>
   )

@@ -23,14 +23,6 @@ import {
   SelectValue,
 } from '../ui/select'
 import { Textarea } from '../ui/textarea'
-import {
-  Empty,
-  EmptyHeader,
-  EmptyTitle,
-  EmptyDescription,
-  EmptyMedia,
-  EmptyContent,
-} from '../ui/empty'
 import { Button } from '../ui/button'
 
 export function StudioError(props: { error: unknown }) {
@@ -147,36 +139,6 @@ export function StudioConfirm(props: {
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  )
-}
-
-export function StudioEmpty(props: {
-  title: string
-  description?: string
-  action?: { label: string; run: () => void; disabled?: boolean }
-  icon?: ReactNode
-  bordered?: boolean
-}) {
-  return (
-    <Empty className={props.bordered ? 'min-h-64 rounded-xl border bg-card' : undefined}>
-      <EmptyHeader>
-        {props.icon && <EmptyMedia variant='icon'>{props.icon}</EmptyMedia>}
-        <EmptyTitle>{props.title}</EmptyTitle>
-        {props.description && <EmptyDescription>{props.description}</EmptyDescription>}
-      </EmptyHeader>
-      {props.action && (
-        <EmptyContent>
-          <Button
-            size='sm'
-            variant={props.bordered ? 'outline' : 'default'}
-            onClick={props.action.run}
-            disabled={props.action.disabled}
-          >
-            {props.action.label}
-          </Button>
-        </EmptyContent>
-      )}
-    </Empty>
   )
 }
 

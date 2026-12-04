@@ -1,4 +1,4 @@
-import { ExternalLinkIcon } from 'lucide-react'
+import { ExternalLinkIcon, ListChecksIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { LayoutGroup, MotionConfig, motion } from 'motion/react'
 
@@ -6,6 +6,7 @@ import type { FeatureDetailView } from '../../../core/presentation/buildFeatureV
 import { Button } from '../../../components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../components/ui/tabs'
 import {
+  EmptyState,
   EvaluationStatusBadge,
   Section,
   TaskStatusBadge,
@@ -81,9 +82,11 @@ export function ImplementTab(props: {
   return (
     <div className='flex flex-col gap-4'>
       {reviewTasks.length === 0 ? (
-        <Section title='Tasks to review'>
-          <p className='text-sm text-muted-foreground'>No tasks to review.</p>
-        </Section>
+        <EmptyState
+          icon={<ListChecksIcon />}
+          title='No tasks to review'
+          body='Tasks appear here once an agent submits them for review.'
+        />
       ) : (
         <Tabs value={selectedTaskId} onValueChange={props.onTaskChange} className='gap-4'>
           <MotionConfig reducedMotion='user'>

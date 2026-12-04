@@ -38,6 +38,7 @@ import {
   CardTitle,
 } from '../ui/card'
 import { Skeleton } from '../ui/skeleton'
+import { EmptyState } from '../ui/Ui'
 import {
   generationFormats,
   opportunityStatus,
@@ -45,7 +46,6 @@ import {
 } from '../../schemas/contentGeneration.schema'
 import type { Opportunity } from '../../core/content/discoverContentOpportunities/discoverContentOpportunities'
 import {
-  StudioEmpty,
   StudioError,
   StudioSection,
   StudioSelect,
@@ -485,23 +485,25 @@ export function ContentOpportunities(props: {
         <Skeleton className='h-64 rounded-xl' aria-label='Loading opportunities' />
       )}
       {list.data && rows.length === 0 && (
-        <StudioEmpty
-          bordered
+        <EmptyState
           icon={<BinocularsIcon />}
           title={hasFilters ? 'No matching opportunities' : 'No opportunities yet'}
-          description={
+          body={
             hasFilters
               ? 'Adjust the filters to see more results.'
               : 'Stories appear here when discovery finds enough development evidence to support them.'
           }
           action={
-            hasFilters
-              ? undefined
-              : {
-                  label: 'Refresh discovery',
-                  run: () => void list.mutate(),
-                  disabled: list.isValidating,
-                }
+            hasFilters ? undefined : (
+              <Button
+                size='sm'
+                variant='outline'
+                disabled={list.isValidating}
+                onClick={() => void list.mutate()}
+              >
+                Refresh discovery
+              </Button>
+            )
           }
         />
       )}

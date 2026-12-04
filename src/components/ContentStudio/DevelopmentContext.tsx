@@ -2,7 +2,9 @@ import { useState } from 'react'
 import useSWR from 'swr'
 import { Button } from '../ui/button'
 import { Badge } from '../ui/badge'
+import { WaypointsIcon } from 'lucide-react'
 import { Skeleton } from '../ui/skeleton'
+import { EmptyState } from '../ui/Ui'
 import { Textarea } from '../ui/textarea'
 import {
   Dialog,
@@ -17,7 +19,6 @@ import { writeAgentConversationParam } from '../../lib/agentFeatureUrl'
 import { KnowledgeRecords } from './ContentEvidenceInspector'
 import {
   StudioConfirm,
-  StudioEmpty,
   StudioError,
   StudioSection,
   StudioText,
@@ -229,6 +230,13 @@ export function DevelopmentContext(props: {
           {status}
         </p>
       )}
+      {list.data && !list.data.contexts.length && !selected && (
+        <EmptyState
+          icon={<WaypointsIcon />}
+          title='No development contexts'
+          body='Create a context to collect feature, conversation or Git evidence.'
+        />
+      )}
       <div className='grid gap-3 @2xl:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]'>
         <div className='flex flex-col gap-1'>
           {list.isLoading && <Skeleton className='h-24' />}
@@ -262,12 +270,6 @@ export function DevelopmentContext(props: {
               </span>
             </Button>
           ))}
-          {list.data && !list.data.contexts.length && (
-            <StudioEmpty
-              title='No development contexts'
-              description='Create a context to collect feature, conversation or Git evidence.'
-            />
-          )}
           {list.data?.truncated && (
             <p className='text-xs text-muted-foreground'>
               Showing up to 100 contexts per project. Narrow the scope to inspect a

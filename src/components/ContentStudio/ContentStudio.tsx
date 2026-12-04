@@ -7,6 +7,7 @@ import { Badge } from '../ui/badge'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible'
 import { FieldGroup } from '../ui/field'
 import { Skeleton } from '../ui/skeleton'
+import { EmptyState } from '../ui/Ui'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs'
 import {
   Table,
@@ -36,7 +37,7 @@ import {
   type ContentReference,
   type StudioList,
 } from './studioApi'
-import { StudioEmpty, StudioError, StudioSelect, StudioText } from './StudioControls'
+import { StudioError, StudioSelect, StudioText } from './StudioControls'
 import { ContentEditor, retainedContentReferences } from './ContentEditor'
 import { DevelopmentContext } from './DevelopmentContext'
 import { WritingStudio } from './WritingStudio'
@@ -609,15 +610,14 @@ export function ContentStudio(props: {
                       </div>
                     ) : (
                       list.data && (
-                        <StudioEmpty
+                        <EmptyState
                           title={
                             category === 'posts'
                               ? 'No posts found'
                               : 'No changelog entries found'
                           }
-                          bordered
                           icon={<FileTextIcon />}
-                          description={
+                          body={
                             hasListFilters
                               ? 'Adjust the filters to see more results.'
                               : undefined

@@ -2,7 +2,14 @@ import { useState } from 'react'
 import useSWR, { useSWRConfig } from 'swr'
 import { Button } from '../ui/button'
 import { Badge } from '../ui/badge'
+import {
+  FileTextIcon,
+  MessageSquareIcon,
+  PenLineIcon,
+  SlidersHorizontalIcon,
+} from 'lucide-react'
 import { Skeleton } from '../ui/skeleton'
+import { EmptyState } from '../ui/Ui'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs'
 import {
   Dialog,
@@ -34,7 +41,6 @@ import type {
 } from '../../core/writing/writingEditorial/writingEditorial'
 import {
   StudioConfirm,
-  StudioEmpty,
   StudioError,
   StudioSection,
   StudioSelect,
@@ -472,9 +478,10 @@ export function WritingStudio(props: {
           <StudioError error={profiles.error} />
           {profiles.isLoading && <Skeleton className='h-24' />}
           {profiles.data && !profiles.data.profiles.length && (
-            <StudioEmpty
+            <EmptyState
+              icon={<PenLineIcon />}
               title='No writing profiles'
-              description='Start with a name and add voice guidance when you need it.'
+              body='Start with a name and add voice guidance when you need it.'
             />
           )}
           {profiles.data?.profiles.map((item) => (
@@ -680,9 +687,10 @@ export function WritingStudio(props: {
           <StudioError error={exampleProfiles.error ?? examples.error} />
           {examples.isLoading && <Skeleton className='h-24' />}
           {(!chosenProfile || (examples.data && !examples.data.examples.length)) && (
-            <StudioEmpty
+            <EmptyState
+              icon={<FileTextIcon />}
               title={chosenProfile ? 'No writing examples' : 'Select a writing profile'}
-              description='Paste your writing or import a text file. Add attribution for external inspiration.'
+              body='Paste your writing or import a text file. Add attribution for external inspiration.'
             />
           )}
           {examples.data?.examples.map((item) => (
@@ -758,9 +766,10 @@ export function WritingStudio(props: {
             error={preferences.error ?? exampleProfiles.error ?? assignment.error}
           />
           {preferences.data && !preferences.data.preferences.length && (
-            <StudioEmpty
+            <EmptyState
+              icon={<SlidersHorizontalIcon />}
               title='No editorial preferences'
-              description='Add a preference or approve an existing suggestion from Feedback.'
+              body='Add a preference or approve an existing suggestion from Feedback.'
             />
           )}
           {preferences.data?.preferences.map((item) => (
@@ -875,9 +884,10 @@ export function WritingStudio(props: {
         <TabsContent value='feedback' className='flex flex-col gap-3'>
           <StudioError error={feedbackList.error ?? feedback.error} />
           {feedbackList.data && !feedbackList.data.feedback.length && (
-            <StudioEmpty
+            <EmptyState
+              icon={<MessageSquareIcon />}
               title='No editorial feedback'
-              description='Recorded feedback and suggestions for this project will appear here.'
+              body='Recorded feedback and suggestions for this project will appear here.'
             />
           )}
           {feedbackList.data?.feedback.map((item) => (

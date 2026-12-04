@@ -6,6 +6,7 @@ import {
   FolderOpenIcon,
   PlusIcon,
   PenLineIcon,
+  SearchIcon,
   SettingsIcon,
 } from 'lucide-react'
 
@@ -19,13 +20,7 @@ import {
   CardHeader,
   CardTitle,
 } from '../../components/ui/card'
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '../../components/ui/empty'
+import { EmptyState } from '../../components/ui/Ui'
 import { apiGet } from '../../utils/api'
 import { ProjectInitProgress } from '../../components/ProjectInitProgress/ProjectInitProgress'
 import type { ProjectInitProgress as InitProgress } from '../../lib/projectInitialization/projectInitialization'
@@ -227,24 +222,17 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
             Loading projects…
           </p>
         ) : projects.length === 0 ? (
-          <Empty className='min-h-64 border'>
-            <EmptyHeader>
-              <EmptyMedia variant='icon'>
-                <FolderGit2Icon />
-              </EmptyMedia>
-              <EmptyTitle>No projects yet</EmptyTitle>
-              <EmptyDescription>
-                Create a project or add an existing Git repository to get started.
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
+          <EmptyState
+            icon={<FolderGit2Icon />}
+            title='No projects yet'
+            body='Create a project or add an existing Git repository to get started.'
+          />
         ) : matchingProjects.length === 0 ? (
-          <Empty className='min-h-64 border'>
-            <EmptyHeader>
-              <EmptyTitle>No matching projects</EmptyTitle>
-              <EmptyDescription>Try a different name or path.</EmptyDescription>
-            </EmptyHeader>
-          </Empty>
+          <EmptyState
+            icon={<SearchIcon />}
+            title='No matching projects'
+            body='Try a different name or path.'
+          />
         ) : (
           <ul className='grid gap-3 sm:grid-cols-2 xl:grid-cols-3'>
             {matchingProjects.map((project) => (
