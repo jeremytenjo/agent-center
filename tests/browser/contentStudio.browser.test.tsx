@@ -196,3 +196,44 @@ test('generation asks for model authorization after showing its evidence', async
   await screen.getByRole('checkbox', { name: /Authorize sending this evidence/ }).click()
   await expect.element(generate).toBeEnabled()
 })
+
+test('opportunity controls keep advanced filters and changelog policy out of the browsing view', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, request?: RequestInit) => {
+      const body = JSON.parse(String(request?.body))
+      if (body.operation === 'projects' || body.operation === 'list')
+        return Response.json({
+          currentProjectId: 'project-one',
+          projects: [{ projectId: 'project-one', name: 'Project one' }],
+          entries: [],
+          diagnostics: [],
+        })
+      if (body.operation === 'opportunities') return Response.json({ opportunities: [] })
+      if (body.operation === 'generation.pending') return Response.json({ drafts: [] })
+      if (body.operation === 'recovery.list') return Response.json({ edits: [] })
+      if (body.operation === 'policy.get')
+        return Response.json({ policy: { mode: 'suggest' } })
+      return Response.json({})
+    }),
+  )
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
+      <ContentStudio workspaceId='main' onOpenFile={() => {}} />
+    </SWRConfig>,
+  )
+  await screen.getByRole('tab', { name: 'Opportunities' }).click()
+  await expect.element(screen.getByText('No opportunities yet')).toBeVisible()
+  expect(screen.getByRole('textbox', { name: 'Feature ID' }).elements()).toHaveLength(0)
+  await screen.getByRole('button', { name: 'Filters', exact: true }).click()
+  await screen.getByRole('textbox', { name: 'Feature ID' }).fill('test-feature')
+  await expect.element(screen.getByText('No matching opportunities')).toBeVisible()
+  await screen.getByRole('button', { name: 'Clear filters', exact: true }).click()
+  await expect.element(screen.getByText('No opportunities yet')).toBeVisible()
+  await screen.getByRole('button', { name: 'Opportunity actions' }).click()
+  await screen.getByRole('menuitem', { name: 'Changelog policy' }).click()
+  const policy = screen.getByRole('dialog', { name: 'Changelog policy' })
+  await expect
+    .element(policy.getByRole('combobox', { name: 'After an approved merge' }))
+    .toHaveTextContent('Suggest a changelog')
+})

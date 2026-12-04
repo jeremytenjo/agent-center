@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import useSWR, { useSWRConfig } from 'swr'
 import useSWRSubscription from 'swr/subscription'
-import { PlusIcon, RefreshCwIcon } from 'lucide-react'
+import { FileTextIcon, ListFilterIcon, PlusIcon, RefreshCwIcon } from 'lucide-react'
 import { Button } from '../ui/button'
 import { Badge } from '../ui/badge'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible'
+import { FieldGroup } from '../ui/field'
 import { Skeleton } from '../ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs'
 import {
@@ -283,14 +285,23 @@ export function ContentStudio(props: {
         ].includes(key[0]),
     )
   }
+  const advancedFilters = [
+    filters.type,
+    filters.tag,
+    filters.context,
+    !featureId && filters.featureId,
+  ].filter(Boolean).length
+  const hasListFilters = Boolean(
+    advancedFilters || filters.search || filters.status !== 'all',
+  )
   const currentName = (id: string) =>
     projects.find((item) => item.projectId === id)?.name ?? id
   return (
     <div className='@container flex h-full min-h-0 flex-col text-sm'>
       <Tabs value={view} onValueChange={setView} className='min-h-0 flex-1 gap-0'>
-        <header className='flex shrink-0 flex-wrap items-end justify-between gap-3 border-b px-3 py-2'>
+        <header className='flex shrink-0 flex-col gap-2 border-b bg-card px-4 py-2 @5xl:flex-row @5xl:items-center @5xl:justify-between @5xl:px-6'>
           <div className='min-w-0 overflow-x-auto'>
-            <TabsList variant='line' aria-label='Content Studio views'>
+            <TabsList variant='line' className='gap-3' aria-label='Content Studio views'>
               {views.map((item) => (
                 <TabsTrigger key={item.id} value={item.id}>
                   {item.label}
@@ -298,10 +309,11 @@ export function ContentStudio(props: {
               ))}
             </TabsList>
           </div>
-          <div className='flex flex-wrap items-end gap-2'>
+          <div className='flex shrink-0 flex-wrap items-center gap-2'>
             <div className='w-36'>
               <StudioSelect
                 label='Scope'
+                hideLabel
                 value={scope}
                 onChange={selectScope}
                 options={[
@@ -320,6 +332,7 @@ export function ContentStudio(props: {
               <div className='w-40'>
                 <StudioSelect
                   label='Project'
+                  hideLabel
                   value={projectFilter}
                   onChange={setProjectFilter}
                   options={[{ value: 'all', label: 'All projects' }, ...targetOptions]}
@@ -371,214 +384,274 @@ export function ContentStudio(props: {
                   }}
                 />
               ) : view === category ? (
-                <div className='h-full overflow-auto p-3'>
-                  <div className='flex flex-wrap items-center justify-between gap-2'>
-                    <h2 className='font-medium'>
-                      {category === 'posts' ? 'Posts' : 'Changelog'}
-                      {featureId && (
-                        <Badge variant='outline' className='ml-2'>
-                          {featureId}
-                        </Badge>
-                      )}
-                    </h2>
-                    <div className='flex gap-2'>
-                      <Button
-                        size='sm'
-                        variant='outline'
-                        onClick={() => {
-                          void catalog.mutate()
-                          void list.mutate()
-                        }}
-                        aria-label='Refresh content'
-                      >
-                        <RefreshCwIcon />
-                      </Button>
-                      <Button size='sm' onClick={openCreate} disabled={!currentProjectId}>
-                        <PlusIcon />
-                        {category === 'posts' ? 'New post' : 'New changelog entry'}
-                      </Button>
+                <div className='h-full overflow-auto'>
+                  <div className='mx-auto flex w-full max-w-7xl flex-col gap-5 p-4 @xl:p-6'>
+                    <div className='flex flex-wrap items-center justify-between gap-2'>
+                      <h2 className='flex items-center gap-2 text-2xl font-semibold tracking-tight'>
+                        {category === 'posts' ? 'Posts' : 'Changelog'}
+                        {featureId && <Badge variant='outline'>{featureId}</Badge>}
+                      </h2>
+                      <div className='flex gap-2'>
+                        <Button
+                          size='icon-sm'
+                          variant='outline'
+                          onClick={() => {
+                            void catalog.mutate()
+                            void list.mutate()
+                          }}
+                          aria-label='Refresh content'
+                        >
+                          <RefreshCwIcon />
+                        </Button>
+                        <Button
+                          size='sm'
+                          onClick={openCreate}
+                          disabled={!currentProjectId}
+                        >
+                          <PlusIcon />
+                          {category === 'posts' ? 'New post' : 'New changelog entry'}
+                        </Button>
+                      </div>
                     </div>
-                  </div>
-                  <div className='my-3 grid grid-cols-2 gap-2 @xl:grid-cols-4 @4xl:grid-cols-7'>
-                    {(
-                      [
-                        { key: 'search', label: 'Search' },
-                        { key: 'type', label: 'Type' },
-                        { key: 'tag', label: 'Tag' },
-                        { key: 'context', label: 'Context ID' },
-                        ...(!featureId
-                          ? ([{ key: 'featureId', label: 'Feature ID' }] as const)
-                          : []),
-                      ] as const
-                    ).map((item) => (
-                      <StudioText
-                        key={item.key}
-                        label={item.label}
-                        value={filters[item.key]}
-                        onChange={(value) =>
-                          setFilters((previous) => ({ ...previous, [item.key]: value }))
-                        }
-                      />
-                    ))}
-                    <StudioSelect
-                      label='Status'
-                      value={filters.status}
-                      onChange={(status) =>
-                        setFilters((previous) => ({ ...previous, status }))
-                      }
-                      options={[
-                        { value: 'all', label: 'All statuses' },
-                        ...editorialStatusSchema.options.map((status) => ({
-                          value: status,
-                          label: status,
-                        })),
-                      ]}
-                    />
-                    <StudioSelect
-                      label='Sort'
-                      value={filters.sort}
-                      onChange={(sort) =>
-                        setFilters((previous) => ({ ...previous, sort }))
-                      }
-                      options={[
-                        { value: 'updated', label: 'Last updated' },
-                        { value: 'created', label: 'Date created' },
-                      ]}
-                    />
-                  </div>
-                  <StudioError
-                    error={
-                      String(list.error) === String(catalog.error)
-                        ? undefined
-                        : list.error
-                    }
-                  />
-                  {list.isLoading && (
-                    <Skeleton className='h-32' aria-label='Loading content' />
-                  )}
-                  {list.data?.entries.length ? (
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          {[
-                            'Title',
-                            ...(global ? ['Project'] : []),
-                            'Feature',
-                            'Type',
-                            'Status',
-                            'Updated',
-                            'Media',
-                            'Sources',
-                          ].map((label) => (
-                            <TableHead key={label}>{label}</TableHead>
+                    <Collapsible className='flex flex-col gap-3'>
+                      <div className='flex flex-wrap items-end gap-2'>
+                        <div className='w-full @lg:w-64'>
+                          <StudioText
+                            label='Search'
+                            placeholder={
+                              category === 'posts' ? 'Search posts' : 'Search changelog'
+                            }
+                            value={filters.search}
+                            onChange={(search) =>
+                              setFilters((previous) => ({ ...previous, search }))
+                            }
+                            hideLabel
+                          />
+                        </div>
+                        <div className='w-36'>
+                          <StudioSelect
+                            label='Status'
+                            hideLabel
+                            value={filters.status}
+                            onChange={(status) =>
+                              setFilters((previous) => ({ ...previous, status }))
+                            }
+                            options={[
+                              { value: 'all', label: 'All statuses' },
+                              ...editorialStatusSchema.options.map((value) => ({
+                                value,
+                                label: value[0].toUpperCase() + value.slice(1),
+                              })),
+                            ]}
+                          />
+                        </div>
+                        <div className='w-36'>
+                          <StudioSelect
+                            label='Sort'
+                            hideLabel
+                            value={filters.sort}
+                            onChange={(sort) =>
+                              setFilters((previous) => ({ ...previous, sort }))
+                            }
+                            options={[
+                              { value: 'updated', label: 'Last updated' },
+                              { value: 'created', label: 'Date created' },
+                            ]}
+                          />
+                        </div>
+                        <CollapsibleTrigger asChild>
+                          <Button variant='outline' size='sm'>
+                            <ListFilterIcon data-icon='inline-start' />
+                            Filters
+                            {advancedFilters > 0 && (
+                              <Badge variant='secondary'>{advancedFilters}</Badge>
+                            )}
+                          </Button>
+                        </CollapsibleTrigger>
+                        {hasListFilters && (
+                          <Button
+                            variant='ghost'
+                            size='sm'
+                            onClick={() =>
+                              setFilters((previous) => ({
+                                ...initialFilters,
+                                sort: previous.sort,
+                              }))
+                            }
+                          >
+                            Clear filters
+                          </Button>
+                        )}
+                      </div>
+                      <CollapsibleContent>
+                        <FieldGroup className='grid max-w-3xl grid-cols-2 gap-3 rounded-xl border bg-card p-3 @xl:grid-cols-4'>
+                          {(
+                            [
+                              { key: 'type', label: 'Type' },
+                              { key: 'tag', label: 'Tag' },
+                              { key: 'context', label: 'Context ID' },
+                              ...(!featureId
+                                ? ([{ key: 'featureId', label: 'Feature ID' }] as const)
+                                : []),
+                            ] as const
+                          ).map((item) => (
+                            <StudioText
+                              key={item.key}
+                              label={item.label}
+                              value={filters[item.key]}
+                              onChange={(value) =>
+                                setFilters((previous) => ({
+                                  ...previous,
+                                  [item.key]: value,
+                                }))
+                              }
+                            />
                           ))}
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {list.data.entries.map((row) => {
-                          const id = row.id
-                          return (
-                            <TableRow key={row.projectId + row.path}>
-                              <TableCell className='whitespace-normal'>
-                                {id ? (
-                                  <Button
-                                    size='sm'
-                                    variant='link'
-                                    className='h-auto p-0 text-left whitespace-normal'
-                                    onClick={() =>
-                                      setEditors((previous) => ({
-                                        ...previous,
-                                        [category]: { projectId: row.projectId, id },
-                                      }))
-                                    }
-                                  >
-                                    {row.title}
-                                  </Button>
-                                ) : (
-                                  row.path
-                                )}
-                                {row.diagnostics
-                                  .filter((item) => item.severity === 'error')
-                                  .map((item) => (
-                                    <div
-                                      key={item.path + item.message}
-                                      className='text-xs text-muted-foreground'
-                                    >
-                                      {item.message}
-                                    </div>
-                                  ))}
-                                {!id && row.projectId === currentProjectId && (
-                                  <Button
-                                    size='sm'
-                                    variant='link'
-                                    onClick={() =>
-                                      props.onOpenFile(row.path + '/index.md')
-                                    }
-                                  >
-                                    Open Markdown file
-                                  </Button>
-                                )}
-                              </TableCell>
-                              {global && (
-                                <TableCell>{currentName(row.projectId)}</TableCell>
-                              )}
-                              <TableCell>{row.featureId ?? 'Project'}</TableCell>
-                              <TableCell>{row.type ?? '—'}</TableCell>
-                              <TableCell>
-                                {row.status && (
-                                  <Badge variant='secondary'>{row.status}</Badge>
-                                )}
-                              </TableCell>
-                              <TableCell>
-                                {row.updatedAt
-                                  ? new Date(row.updatedAt).toLocaleDateString()
-                                  : '—'}
-                              </TableCell>
-                              <TableCell>{row.media.length || '—'}</TableCell>
-                              <TableCell>{row.hasContext ? 'Linked' : '—'}</TableCell>
+                        </FieldGroup>
+                      </CollapsibleContent>
+                    </Collapsible>
+                    <StudioError
+                      error={
+                        String(list.error) === String(catalog.error)
+                          ? undefined
+                          : list.error
+                      }
+                    />
+                    {list.isLoading && (
+                      <Skeleton className='h-32' aria-label='Loading content' />
+                    )}
+                    {list.data?.entries.length ? (
+                      <div className='overflow-hidden rounded-xl border bg-card'>
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              {[
+                                'Title',
+                                ...(global ? ['Project'] : []),
+                                'Feature',
+                                'Type',
+                                'Status',
+                                'Updated',
+                                'Media',
+                                'Sources',
+                              ].map((label) => (
+                                <TableHead key={label}>{label}</TableHead>
+                              ))}
                             </TableRow>
-                          )
-                        })}
-                      </TableBody>
-                    </Table>
-                  ) : (
-                    list.data && (
-                      <StudioEmpty
-                        title={
-                          category === 'posts'
-                            ? 'No posts found'
-                            : 'No changelog entries found'
-                        }
-                        description='Adjust the filters or create an entry in this scope.'
-                      />
-                    )
-                  )}
-                  {(offset > 0 || list.data?.nextOffset !== undefined) && (
-                    <div className='mt-3 flex gap-2'>
-                      <Button
-                        size='sm'
-                        variant='outline'
-                        disabled={!offset}
-                        onClick={() => setOffset(Math.max(offset - 30, 0))}
-                      >
-                        Previous
-                      </Button>
-                      <Button
-                        size='sm'
-                        variant='outline'
-                        disabled={list.data?.nextOffset === undefined}
-                        onClick={() => setOffset(list.data?.nextOffset ?? 0)}
-                      >
-                        Next
-                      </Button>
-                    </div>
-                  )}
-                  {list.data?.diagnostics.map((item, index) => (
-                    <div key={index} className='mt-2 text-xs text-muted-foreground'>
-                      {item.path ? item.path + ' · ' : ''}
-                      {item.message}
-                    </div>
-                  ))}
+                          </TableHeader>
+                          <TableBody>
+                            {list.data.entries.map((row) => {
+                              const id = row.id
+                              return (
+                                <TableRow key={row.projectId + row.path}>
+                                  <TableCell className='whitespace-normal'>
+                                    {id ? (
+                                      <Button
+                                        size='sm'
+                                        variant='link'
+                                        className='h-auto p-0 text-left whitespace-normal'
+                                        onClick={() =>
+                                          setEditors((previous) => ({
+                                            ...previous,
+                                            [category]: { projectId: row.projectId, id },
+                                          }))
+                                        }
+                                      >
+                                        {row.title}
+                                      </Button>
+                                    ) : (
+                                      row.path
+                                    )}
+                                    {row.diagnostics
+                                      .filter((item) => item.severity === 'error')
+                                      .map((item) => (
+                                        <div
+                                          key={item.path + item.message}
+                                          className='text-xs text-muted-foreground'
+                                        >
+                                          {item.message}
+                                        </div>
+                                      ))}
+                                    {!id && row.projectId === currentProjectId && (
+                                      <Button
+                                        size='sm'
+                                        variant='link'
+                                        onClick={() =>
+                                          props.onOpenFile(row.path + '/index.md')
+                                        }
+                                      >
+                                        Open Markdown file
+                                      </Button>
+                                    )}
+                                  </TableCell>
+                                  {global && (
+                                    <TableCell>{currentName(row.projectId)}</TableCell>
+                                  )}
+                                  <TableCell>{row.featureId ?? 'Project'}</TableCell>
+                                  <TableCell>{row.type ?? '—'}</TableCell>
+                                  <TableCell>
+                                    {row.status && (
+                                      <Badge variant='secondary'>{row.status}</Badge>
+                                    )}
+                                  </TableCell>
+                                  <TableCell>
+                                    {row.updatedAt
+                                      ? new Date(row.updatedAt).toLocaleDateString()
+                                      : '—'}
+                                  </TableCell>
+                                  <TableCell>{row.media.length || '—'}</TableCell>
+                                  <TableCell>{row.hasContext ? 'Linked' : '—'}</TableCell>
+                                </TableRow>
+                              )
+                            })}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    ) : (
+                      list.data && (
+                        <StudioEmpty
+                          title={
+                            category === 'posts'
+                              ? 'No posts found'
+                              : 'No changelog entries found'
+                          }
+                          bordered
+                          icon={<FileTextIcon />}
+                          description={
+                            hasListFilters
+                              ? 'Adjust the filters to see more results.'
+                              : undefined
+                          }
+                        />
+                      )
+                    )}
+                    {(offset > 0 || list.data?.nextOffset !== undefined) && (
+                      <div className='mt-3 flex gap-2'>
+                        <Button
+                          size='sm'
+                          variant='outline'
+                          disabled={!offset}
+                          onClick={() => setOffset(Math.max(offset - 30, 0))}
+                        >
+                          Previous
+                        </Button>
+                        <Button
+                          size='sm'
+                          variant='outline'
+                          disabled={list.data?.nextOffset === undefined}
+                          onClick={() => setOffset(list.data?.nextOffset ?? 0)}
+                        >
+                          Next
+                        </Button>
+                      </div>
+                    )}
+                    {list.data?.diagnostics.map((item, index) => (
+                      <div key={index} className='mt-2 text-xs text-muted-foreground'>
+                        {item.path ? item.path + ' · ' : ''}
+                        {item.message}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               ) : null}
             </TabsContent>

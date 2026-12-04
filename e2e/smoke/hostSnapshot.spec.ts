@@ -262,6 +262,13 @@ if (process.argv[2] === 'auth') {
     const databaseHealth = await (
       await fetch(new URL('/api/database/health', page.url()))
     ).json()
+    const setup = page.getByRole('button', { name: 'Back to agent conversations' })
+    if (await setup.isVisible()) await setup.click()
+    const studio = page.getByRole('tab', { name: 'Content Studio', exact: true })
+    await studio.click()
+    await page.getByRole('tab', { name: 'Opportunities', exact: true }).click()
+    await expect(page.getByText('No opportunities yet', { exact: true })).toBeVisible()
+    await page.screenshot({ path: test.info().outputPath('opportunities-empty.png') })
     const database = new DatabaseSync(
       databaseHealth.path ?? join(project.userData, 'database', 'agent-center.sqlite'),
     )
@@ -303,11 +310,7 @@ if (process.argv[2] === 'auth') {
     } finally {
       database.close()
     }
-    const setup = page.getByRole('button', { name: 'Back to agent conversations' })
-    if (await setup.isVisible()) await setup.click()
-    const studio = page.getByRole('tab', { name: 'Content Studio', exact: true })
-    await studio.click()
-    await page.getByRole('tab', { name: 'Opportunities', exact: true }).click()
+    await page.getByRole('button', { name: 'Refresh discovery', exact: true }).click()
     await page.getByRole('button', { name: /Cache scans fewer rows/ }).click()
     await page.getByText('Supporting evidence', { exact: true }).click()
     await expect(

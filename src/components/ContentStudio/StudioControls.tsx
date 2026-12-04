@@ -23,7 +23,14 @@ import {
   SelectValue,
 } from '../ui/select'
 import { Textarea } from '../ui/textarea'
-import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from '../ui/empty'
+import {
+  Empty,
+  EmptyHeader,
+  EmptyTitle,
+  EmptyDescription,
+  EmptyMedia,
+  EmptyContent,
+} from '../ui/empty'
 import { Button } from '../ui/button'
 
 export function StudioError(props: { error: unknown }) {
@@ -43,11 +50,14 @@ export function StudioSelect(props: {
   options: { value: string; label: string }[]
   onChange: (value: string) => void
   disabled?: boolean
+  hideLabel?: boolean
 }) {
   const id = useId()
   return (
     <Field className='min-w-0 gap-1'>
-      <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
+      <FieldLabel htmlFor={id} className={props.hideLabel ? 'sr-only' : undefined}>
+        {props.label}
+      </FieldLabel>
       <Select
         value={props.value}
         onValueChange={props.onChange}
@@ -77,11 +87,14 @@ export function StudioText(props: {
   multiline?: boolean
   placeholder?: string
   disabled?: boolean
+  hideLabel?: boolean
 }) {
   const id = useId()
   return (
     <Field className='min-w-0 gap-1'>
-      <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
+      <FieldLabel htmlFor={id} className={props.hideLabel ? 'sr-only' : undefined}>
+        {props.label}
+      </FieldLabel>
       {props.multiline ? (
         <Textarea
           id={id}
@@ -140,18 +153,28 @@ export function StudioConfirm(props: {
 export function StudioEmpty(props: {
   title: string
   description?: string
-  action?: { label: string; run: () => void }
+  action?: { label: string; run: () => void; disabled?: boolean }
+  icon?: ReactNode
+  bordered?: boolean
 }) {
   return (
-    <Empty>
+    <Empty className={props.bordered ? 'min-h-64 rounded-xl border bg-card' : undefined}>
       <EmptyHeader>
+        {props.icon && <EmptyMedia variant='icon'>{props.icon}</EmptyMedia>}
         <EmptyTitle>{props.title}</EmptyTitle>
         {props.description && <EmptyDescription>{props.description}</EmptyDescription>}
       </EmptyHeader>
       {props.action && (
-        <Button size='sm' onClick={props.action.run}>
-          {props.action.label}
-        </Button>
+        <EmptyContent>
+          <Button
+            size='sm'
+            variant={props.bordered ? 'outline' : 'default'}
+            onClick={props.action.run}
+            disabled={props.action.disabled}
+          >
+            {props.action.label}
+          </Button>
+        </EmptyContent>
       )}
     </Empty>
   )

@@ -1,9 +1,42 @@
 import { useState } from 'react'
 import useSWR from 'swr'
+import {
+  BinocularsIcon,
+  ChevronRightIcon,
+  EllipsisIcon,
+  FilePlus2Icon,
+  ListFilterIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  Settings2Icon,
+} from 'lucide-react'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '../ui/dropdown-menu'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '../ui/dialog'
+import { Separator } from '../ui/separator'
 import { Button } from '../ui/button'
 import { Badge } from '../ui/badge'
 import { FieldGroup } from '../ui/field'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '../ui/card'
 import { Skeleton } from '../ui/skeleton'
 import {
   generationFormats,
@@ -126,8 +159,9 @@ export function ContentOpportunities(props: {
   const [since, setSince] = useState('')
   const [until, setUntil] = useState('')
   const [offset, setOffset] = useState(0)
-  const [selected, setSelected] = useState<Opportunity>()
+  const [selectedId, setSelectedId] = useState<string>()
   const [stories, setStories] = useState<{ projectId: string; ids: string[] }>()
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [error, setError] = useState<unknown>()
   const [busy, setBusy] = useState(false)
   const projectId = props.projectId ?? props.currentProjectId
@@ -193,7 +227,18 @@ export function ContentOpportunities(props: {
       setError(failure)
     }
   }
-  const item = selected && list.data?.opportunities.find((row) => row.id === selected.id)
+  const rows = list.data?.opportunities ?? []
+  const item = rows.find((row) => row.id === selectedId) ?? rows[0]
+  const advancedCount = [feature.trim(), since, until].filter(Boolean).length
+  const hasFilters = Boolean(advancedCount || status !== 'all' || format !== 'all')
+  const clearFilters = () => {
+    setStatus('all')
+    setFormat('all')
+    setFeature('')
+    setSince('')
+    setUntil('')
+    setOffset(0)
+  }
   const changeStatus = async (next: string) => {
     if (!item) return
     setError(undefined)
@@ -226,98 +271,159 @@ export function ContentOpportunities(props: {
       })
   }
   return (
-    <div className='flex flex-col gap-3 p-3'>
-      <div className='flex flex-wrap items-center justify-between gap-2'>
-        <h2 className='font-medium'>Opportunities</h2>
-        <div className='flex flex-wrap gap-2'>
-          <Button size='sm' variant='outline' onClick={() => void list.mutate()}>
-            Refresh discovery
-          </Button>
-          <Button
-            size='sm'
-            variant='outline'
-            disabled={!projectId}
-            onClick={() => manual('changelog')}
-          >
-            Generate changelog
-          </Button>
+    <div className='mx-auto flex w-full max-w-7xl flex-col gap-5 p-4 @xl:p-6'>
+      <header className='flex flex-wrap items-center justify-between gap-3'>
+        <div className='flex flex-col gap-1'>
+          <h2 className='text-2xl font-semibold tracking-tight'>Opportunities</h2>
+          <p className='text-sm text-muted-foreground'>
+            Find stories worth sharing from your development activity.
+          </p>
+        </div>
+        <div className='flex items-center gap-2'>
           <Button size='sm' disabled={!projectId} onClick={() => manual()}>
+            <PlusIcon data-icon='inline-start' />
             Generate from context
           </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant='outline' size='icon-sm' aria-label='Opportunity actions'>
+                <EllipsisIcon />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align='end'>
+              <DropdownMenuItem onSelect={() => void list.mutate()}>
+                <RefreshCwIcon />
+                Refresh discovery
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={!projectId}
+                onSelect={() => manual('changelog')}
+              >
+                <FilePlus2Icon />
+                Generate changelog
+              </DropdownMenuItem>
+              {policy.data && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => setSettingsOpen(true)}>
+                    <Settings2Icon />
+                    Changelog policy
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
-      </div>
-      <FieldGroup className='grid grid-cols-2 gap-2 @xl:grid-cols-5'>
-        <StudioSelect
-          label='Opportunity status'
-          value={status}
-          onChange={(value) => {
-            setStatus(value)
-            setOffset(0)
-          }}
-          options={[
-            { value: 'all', label: 'All statuses' },
-            ...opportunityStatus.options.map((value) => ({ value, label: value })),
-          ]}
-        />
-        <StudioSelect
-          label='Suggested format'
-          value={format}
-          onChange={(value) => {
-            setFormat(value)
-            setOffset(0)
-          }}
-          options={[
-            { value: 'all', label: 'All formats' },
-            ...generationFormats.map(([value, label]) => ({ value, label })),
-          ]}
-        />
-        {!props.featureId && (
-          <StudioText
-            label='Feature ID'
-            value={feature}
-            onChange={(value) => {
-              setFeature(value)
-              setOffset(0)
-            }}
-          />
-        )}
-        <StudioText
-          label='Updated on or after'
-          placeholder='YYYY-MM-DD'
-          value={since}
-          onChange={(value) => {
-            setSince(value)
-            setOffset(0)
-          }}
-        />
-        <StudioText
-          label='Updated before'
-          placeholder='YYYY-MM-DD'
-          value={until}
-          onChange={(value) => {
-            setUntil(value)
-            setOffset(0)
-          }}
-        />
-      </FieldGroup>
-      {policy.data && (
-        <div className='w-72 max-w-full'>
-          <StudioSelect
-            label='Changelog policy'
-            value={policy.data.policy.mode}
-            options={[
-              { value: 'manual', label: 'Manual generation' },
-              { value: 'suggest', label: 'Suggest after approved merge' },
-              ...(policy.data.policy.mode === 'prepare'
-                ? [{ value: 'prepare', label: 'Prepare drafts after approved merge' }]
-                : []),
-            ]}
-            onChange={(mode) => {
-              if (mode !== 'prepare') void changePolicy(mode)
-            }}
-          />
+      </header>
+      <Collapsible className='flex flex-col gap-3'>
+        <div className='flex flex-wrap items-center gap-2'>
+          <div className='w-36'>
+            <StudioSelect
+              label='Opportunity status'
+              hideLabel
+              value={status}
+              onChange={(value) => {
+                setStatus(value)
+                setOffset(0)
+              }}
+              options={[
+                { value: 'all', label: 'All statuses' },
+                ...opportunityStatus.options.map((value) => ({
+                  value,
+                  label: value[0].toUpperCase() + value.slice(1),
+                })),
+              ]}
+            />
+          </div>
+          <div className='w-44'>
+            <StudioSelect
+              label='Suggested format'
+              hideLabel
+              value={format}
+              onChange={(value) => {
+                setFormat(value)
+                setOffset(0)
+              }}
+              options={[
+                { value: 'all', label: 'All formats' },
+                ...generationFormats.map(([value, label]) => ({ value, label })),
+              ]}
+            />
+          </div>
+          <CollapsibleTrigger asChild>
+            <Button variant='outline' size='sm'>
+              <ListFilterIcon data-icon='inline-start' />
+              Filters
+              {advancedCount > 0 && <Badge variant='secondary'>{advancedCount}</Badge>}
+            </Button>
+          </CollapsibleTrigger>
+          {hasFilters && (
+            <Button variant='ghost' size='sm' onClick={clearFilters}>
+              Clear filters
+            </Button>
+          )}
         </div>
-      )}
+        <CollapsibleContent>
+          <FieldGroup className='grid max-w-3xl grid-cols-1 gap-3 rounded-xl border bg-card p-3 @xl:grid-cols-3'>
+            {!props.featureId && (
+              <StudioText
+                label='Feature ID'
+                value={feature}
+                onChange={(value) => {
+                  setFeature(value)
+                  setOffset(0)
+                }}
+              />
+            )}
+            <StudioText
+              label='Updated on or after'
+              placeholder='YYYY-MM-DD'
+              value={since}
+              onChange={(value) => {
+                setSince(value)
+                setOffset(0)
+              }}
+            />
+            <StudioText
+              label='Updated before'
+              placeholder='YYYY-MM-DD'
+              value={until}
+              onChange={(value) => {
+                setUntil(value)
+                setOffset(0)
+              }}
+            />
+          </FieldGroup>
+        </CollapsibleContent>
+      </Collapsible>
+      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Changelog policy</DialogTitle>
+            <DialogDescription>
+              {props.projects.find((project) => project.projectId === projectId)?.name ??
+                'Current project'}
+            </DialogDescription>
+          </DialogHeader>
+          {policy.data && (
+            <StudioSelect
+              label='After an approved merge'
+              value={policy.data.policy.mode}
+              options={[
+                { value: 'manual', label: 'Manual generation' },
+                { value: 'suggest', label: 'Suggest a changelog' },
+                ...(policy.data.policy.mode === 'prepare'
+                  ? [{ value: 'prepare', label: 'Prepare a private draft' }]
+                  : []),
+              ]}
+              onChange={(mode) => {
+                if (mode !== 'prepare') void changePolicy(mode)
+              }}
+            />
+          )}
+          <StudioError error={error ?? policy.error} />
+        </DialogContent>
+      </Dialog>
       <StudioError
         error={error ?? list.error ?? pending.error ?? policy.error ?? recovery.error}
       />
@@ -375,116 +481,160 @@ export function ContentOpportunities(props: {
           </Button>
         </div>
       ) : null}
-      {list.isLoading && <Skeleton className='h-28' aria-label='Loading opportunities' />}
-      {list.data?.opportunities.length === 0 && (
+      {list.isLoading && (
+        <Skeleton className='h-64 rounded-xl' aria-label='Loading opportunities' />
+      )}
+      {list.data && rows.length === 0 && (
         <StudioEmpty
-          title='No matching opportunities'
-          description='Try another filter, or generate from development context.'
+          bordered
+          icon={<BinocularsIcon />}
+          title={hasFilters ? 'No matching opportunities' : 'No opportunities yet'}
+          description={
+            hasFilters
+              ? 'Adjust the filters to see more results.'
+              : 'Stories appear here when discovery finds enough development evidence to support them.'
+          }
+          action={
+            hasFilters
+              ? undefined
+              : {
+                  label: 'Refresh discovery',
+                  run: () => void list.mutate(),
+                  disabled: list.isValidating,
+                }
+          }
         />
       )}
-      <div className='grid min-w-0 gap-2 @xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'>
-        <div className='flex min-w-0 flex-col gap-2'>
-          {list.data?.opportunities.map((row) => (
-            <Button
-              key={row.id}
-              size='sm'
-              variant={item?.id === row.id ? 'secondary' : 'outline'}
-              className='h-auto justify-between gap-2 py-2 text-left whitespace-normal'
-              onClick={() => setSelected(row)}
-              aria-pressed={item?.id === row.id}
-            >
-              <span className='min-w-0 flex-1'>
-                <span className='block break-words'>{row.title}</span>
-                <span className='block text-xs text-muted-foreground'>
-                  {props.projects.find((project) => project.projectId === row.projectId)
-                    ?.name ?? row.projectId}{' '}
-                  · {row.featureId ?? 'Project'} ·{' '}
-                  {new Date(row.updatedAt).toLocaleDateString()}
+      {rows.length > 0 && (
+        <div className='grid min-w-0 items-start gap-4 @3xl:grid-cols-[minmax(16rem,2fr)_minmax(0,3fr)]'>
+          <div className='flex max-h-64 min-w-0 flex-col overflow-auto rounded-xl border bg-card p-1 @3xl:max-h-none'>
+            {rows.map((row) => (
+              <Button
+                key={row.id}
+                variant={item?.id === row.id ? 'secondary' : 'ghost'}
+                className='h-auto min-h-14 shrink-0 justify-between gap-2 px-3 py-2.5 text-left whitespace-normal'
+                onClick={() => setSelectedId(row.id)}
+                aria-pressed={item?.id === row.id}
+              >
+                <span className='flex min-w-0 flex-1 flex-col gap-1'>
+                  <span className='wrap-break-word font-medium'>{row.title}</span>
+                  <span className='truncate text-xs font-normal text-muted-foreground'>
+                    {[
+                      ...(props.global
+                        ? [
+                            props.projects.find(
+                              (project) => project.projectId === row.projectId,
+                            )?.name ?? row.projectId,
+                          ]
+                        : []),
+                      ...(row.featureId ? [row.featureId] : []),
+                      new Date(row.updatedAt).toLocaleDateString(),
+                    ].join(' · ')}
+                  </span>
                 </span>
-              </span>
-              <Badge variant='outline'>{row.status}</Badge>
-            </Button>
-          ))}
-        </div>
-        {item && (
-          <Card size='sm'>
-            <CardHeader>
-              <CardTitle>{item.title}</CardTitle>
-              <CardDescription>{item.angle}</CardDescription>
-            </CardHeader>
-            <CardContent className='flex flex-col gap-2'>
-              <ul className='list-disc pl-4'>
-                {item.reasons.map((reason) => (
-                  <li key={reason}>{reason}</li>
-                ))}
-              </ul>
-              {item.limitations.map((text) => (
-                <p key={text} className='text-xs text-muted-foreground'>
-                  {text}
-                </p>
-              ))}
-              <div className='flex flex-wrap gap-1'>
-                {item.formats.map((value) => (
-                  <Badge key={value} variant='secondary'>
-                    {generationFormats.find(([id]) => id === value)?.[1] ?? value}
+                {row.status !== 'suggested' && (
+                  <Badge variant='outline' className='capitalize'>
+                    {row.status}
                   </Badge>
+                )}
+                <ChevronRightIcon data-icon='inline-end' />
+              </Button>
+            ))}
+          </div>
+          {item && (
+            <Card key={item.id}>
+              <CardHeader>
+                <div>
+                  <Badge variant='outline' className='capitalize'>
+                    {item.status}
+                  </Badge>
+                </div>
+                <CardTitle>{item.title}</CardTitle>
+                <CardDescription>{item.angle}</CardDescription>
+              </CardHeader>
+              <CardContent className='flex flex-col gap-3'>
+                <ul className='list-disc pl-4 text-muted-foreground'>
+                  {item.reasons.map((reason) => (
+                    <li key={reason}>{reason}</li>
+                  ))}
+                </ul>
+                {item.limitations.map((text) => (
+                  <p key={text} className='text-xs text-muted-foreground'>
+                    {text}
+                  </p>
                 ))}
-              </div>
-              <p className='text-xs text-muted-foreground'>
-                {item.recordIds.length}{' '}
-                {item.recordIds.length === 1 ? 'knowledge record' : 'knowledge records'} ·{' '}
-                {item.milestones.length}{' '}
-                {item.milestones.length === 1 ? 'milestone' : 'milestones'}
-              </p>
-              <StudioSection title='Supporting evidence' lazy>
-                <OpportunityEvidence item={item} />
-              </StudioSection>
-              <OpportunityLinks item={item} onOpen={props.onOpen} />
-              <div className='flex flex-wrap gap-2'>
-                <Button
-                  size='sm'
-                  onClick={() =>
-                    props.onGenerate({
-                      projectId: item.projectId,
-                      sources: { opportunityIds: [item.id] },
-                    })
-                  }
-                >
-                  Generate draft
-                </Button>
-                <Button
-                  size='sm'
-                  variant='outline'
-                  disabled={
-                    stories?.ids.length === 8 ||
-                    stories?.ids.includes(item.id) ||
-                    Boolean(stories && stories.projectId !== item.projectId)
-                  }
-                  onClick={() =>
-                    setStories({
-                      projectId: item.projectId,
-                      ids: [...(stories?.ids ?? []), item.id],
-                    })
-                  }
-                >
-                  Select for combined draft
-                </Button>
-              </div>
-              <StudioSelect
-                label='Update opportunity status'
-                value={item.status}
-                disabled={busy}
-                options={opportunityStatus.options
-                  .filter((value) => value !== 'converted' || item.status === value)
-                  .map((value) => ({ value, label: value }))}
-                onChange={(value) => {
-                  if (value !== 'converted') void changeStatus(value)
-                }}
-              />
-            </CardContent>
-          </Card>
-        )}
-      </div>
+                <div className='flex flex-wrap gap-1'>
+                  {item.formats.map((value) => (
+                    <Badge key={value} variant='secondary'>
+                      {generationFormats.find(([id]) => id === value)?.[1] ?? value}
+                    </Badge>
+                  ))}
+                </div>
+                <p className='text-xs text-muted-foreground'>
+                  {item.recordIds.length}{' '}
+                  {item.recordIds.length === 1 ? 'knowledge record' : 'knowledge records'}{' '}
+                  · {item.milestones.length}{' '}
+                  {item.milestones.length === 1 ? 'milestone' : 'milestones'}
+                </p>
+                <Separator />
+                <StudioSection title='Supporting evidence' lazy>
+                  <OpportunityEvidence item={item} />
+                </StudioSection>
+                <OpportunityLinks item={item} onOpen={props.onOpen} />
+              </CardContent>
+              <CardFooter className='flex flex-wrap items-end justify-between gap-3'>
+                <div className='flex flex-wrap gap-2'>
+                  <Button
+                    size='sm'
+                    onClick={() =>
+                      props.onGenerate({
+                        projectId: item.projectId,
+                        sources: { opportunityIds: [item.id] },
+                      })
+                    }
+                  >
+                    Generate draft
+                  </Button>
+                  <Button
+                    size='sm'
+                    variant='outline'
+                    disabled={
+                      stories?.ids.length === 8 ||
+                      stories?.ids.includes(item.id) ||
+                      Boolean(stories && stories.projectId !== item.projectId)
+                    }
+                    onClick={() =>
+                      setStories({
+                        projectId: item.projectId,
+                        ids: [...(stories?.ids ?? []), item.id],
+                      })
+                    }
+                  >
+                    Select for combined draft
+                  </Button>
+                </div>
+                <div className='w-36'>
+                  <StudioSelect
+                    label='Update opportunity status'
+                    hideLabel
+                    value={item.status}
+                    disabled={busy}
+                    options={opportunityStatus.options
+                      .filter((value) => value !== 'converted' || item.status === value)
+                      .map((value) => ({
+                        value,
+                        label: value[0].toUpperCase() + value.slice(1),
+                      }))}
+                    onChange={(value) => {
+                      if (value !== 'converted') void changeStatus(value)
+                    }}
+                  />
+                </div>
+              </CardFooter>
+            </Card>
+          )}
+        </div>
+      )}
       {(offset > 0 || list.data?.nextOffset !== undefined) && (
         <div className='flex gap-2'>
           <Button
