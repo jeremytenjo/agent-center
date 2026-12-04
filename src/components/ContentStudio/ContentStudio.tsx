@@ -412,7 +412,13 @@ export function ContentStudio(props: {
                       ]}
                     />
                   </div>
-                  <StudioError error={list.error} />
+                  <StudioError
+                    error={
+                      String(list.error) === String(catalog.error)
+                        ? undefined
+                        : list.error
+                    }
+                  />
                   {list.isLoading && (
                     <Skeleton className='h-32' aria-label='Loading content' />
                   )}

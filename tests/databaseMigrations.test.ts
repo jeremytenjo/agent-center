@@ -66,6 +66,99 @@ test('the default registry applies the development activity migration', () => {
   closeDatabase({ databasePath })
 })
 
+test('upgrades both installed activity v2 variants without rewriting their ledger', () => {
+  const schema = databaseSchemas.find((item) => item.owner === 'development-activity')
+  assert.ok(schema)
+  const published = schema.migrations[1]!
+  const legacy = schema.migrations[3]?.legacyPrerequisite
+  assert.equal(
+    legacy?.checksum,
+    '415ca1f7bfbd1c6479ef92a4ddf07d7dfbc403860123954ad0780f7bd1a48502',
+  )
+  const legacyTable = published.sql
+    .replace(
+      /      CREATE TABLE activity_location_history [\s\S]*?      CREATE INDEX activity_location_history_git [^\n]*\n/,
+      '',
+    )
+    .replace('        sort_at TEXT NOT NULL,\n', '')
+    .replace(
+      'sort_at, COALESCE(ordinal, -1), source_id',
+      'occurred_at, ordinal, source_id',
+    )
+
+  ;[false, true].forEach((legacyInstall) => {
+    const { database } = openDatabase({ databasePath: temporaryDatabase() })
+    try {
+      migrateDatabase({
+        database,
+        schemas: [
+          {
+            ...schema,
+            migrations: [
+              schema.migrations[0]!,
+              legacyInstall ? { ...published, sql: legacyTable } : published,
+            ],
+          },
+        ],
+      })
+      if (legacyInstall) {
+        // The historical build's SQL is unavailable. Its installed table
+        // shape is reproduced above and its recorded fingerprint comes from the ledger.
+        database
+          .prepare(
+            `UPDATE ${migrationLedgerTable} SET checksum = ? WHERE owner = ? AND version = 2`,
+          )
+          .run(legacy!.checksum, schema.owner)
+      }
+      const ledgerBefore = database
+        .prepare(`SELECT * FROM ${migrationLedgerTable} WHERE version = 2`)
+        .get()
+      database.exec(
+        "INSERT INTO activity_projects VALUES ('project', '/existing-checkout')",
+      )
+      const timestamp = '2026-12-02T20:00:00.125-05:00'
+      const sortAt = '2026-12-03T01:00:00.125Z'
+      database
+        .prepare(`INSERT INTO activity_messages
+        (project_id, feature_scope, conversation_id, source, source_id, message_id, occurred_at, role, text, origin${legacyInstall ? '' : ', sort_at'})
+        VALUES ('project', '', 'conversation', 'fixture', 'source-id', 'message-id', ?, 'user', 'Preserved message', 'live'${legacyInstall ? '' : ', ?'})`)
+        .run(...(legacyInstall ? [timestamp] : [timestamp, sortAt]))
+      const result = migrateDatabase({ database, schemas: [schema] }).migration
+      assert.deepEqual(
+        result.applied.map((item) => item.version),
+        [3, 4, 5],
+      )
+      assert.deepEqual(
+        database.prepare(`SELECT * FROM ${migrationLedgerTable} WHERE version = 2`).get(),
+        ledgerBefore,
+      )
+      assert.deepEqual(
+        {
+          ...database
+            .prepare('SELECT occurred_at, sort_at, text FROM activity_messages')
+            .get(),
+        },
+        {
+          occurred_at: timestamp,
+          sort_at: sortAt,
+          text: 'Preserved message',
+        },
+      )
+      assert.equal(
+        database.prepare('PRAGMA integrity_check').get()?.integrity_check,
+        'ok',
+      )
+      assert.deepEqual(database.prepare('PRAGMA foreign_key_check').all(), [])
+      assert.deepEqual(
+        migrateDatabase({ database, schemas: [schema] }).migration.applied,
+        [],
+      )
+    } finally {
+      database.close()
+    }
+  })
+})
+
 test('first use creates the database and applies registered migrations once', () => {
   const databasePath = temporaryDatabase()
   const database = getDatabase({ databasePath, schemas: [notes] }).database

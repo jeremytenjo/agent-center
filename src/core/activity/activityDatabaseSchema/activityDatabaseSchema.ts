@@ -185,5 +185,37 @@ export const activityDatabaseSchema: DatabaseSchema = {
         (project_id, json_extract(identity_json, '$.workspaceId'), started_at);
       `,
     },
+    {
+      version: 4,
+      name: 'upgrade legacy activity message ordering',
+      legacyPrerequisite: {
+        version: 2,
+        checksum: '415ca1f7bfbd1c6479ef92a4ddf07d7dfbc403860123954ad0780f7bd1a48502',
+        sql: `
+      ALTER TABLE activity_messages ADD COLUMN sort_at TEXT NOT NULL DEFAULT '';
+      UPDATE activity_messages
+        SET sort_at = COALESCE(strftime('%Y-%m-%dT%H:%M:%fZ', occurred_at), occurred_at);
+        `,
+      },
+      sql: `
+      DROP INDEX activity_message_timeline;
+      CREATE INDEX activity_message_timeline ON activity_messages
+        (project_id, feature_scope, conversation_id, sort_at, COALESCE(ordinal, -1), source_id);
+      `,
+    },
+    {
+      version: 5,
+      name: 'complete legacy project location history',
+      sql: `
+      CREATE TABLE IF NOT EXISTS activity_location_history (
+        root TEXT NOT NULL, checkout_witness TEXT NOT NULL, git_witness TEXT,
+        project_id TEXT NOT NULL REFERENCES activity_projects(id),
+        PRIMARY KEY (root, checkout_witness)
+      ) STRICT;
+      CREATE INDEX IF NOT EXISTS activity_location_history_checkout ON activity_location_history(checkout_witness);
+      CREATE INDEX IF NOT EXISTS activity_location_history_git ON activity_location_history(git_witness);
+      CREATE INDEX IF NOT EXISTS activity_location_project ON activity_locations(project_id);
+      `,
+    },
   ],
 }

@@ -16,6 +16,8 @@ export type DatabaseMigration = {
   version: number
   name: string
   sql: string
+  /** Prepends repair SQL only for this exact historical prerequisite. */
+  legacyPrerequisite?: { version: number; checksum: string; sql: string }
 }
 
 /**
@@ -90,7 +92,25 @@ export function validateDatabaseSchemas(props: { schemas: DatabaseSchema[] }): {
           owner: schema.owner,
           version: migration.version,
         })
-      if (transactionStatement.test(migration.sql.replace(triggerBody, '$1')))
+      const legacy = migration.legacyPrerequisite
+      if (
+        legacy &&
+        (!Number.isInteger(legacy.version) ||
+          legacy.version < 1 ||
+          legacy.version >= migration.version ||
+          !/^[a-f0-9]{64}$/.test(legacy.checksum) ||
+          !legacy.sql.trim())
+      )
+        throw invalid({
+          message: `Migration ${schema.owner} v${migration.version} requires an exact checksum and SQL for an earlier version.`,
+          owner: schema.owner,
+          version: migration.version,
+        })
+      if (
+        [migration.sql, legacy?.sql ?? ''].some((sql) =>
+          transactionStatement.test(sql.replace(triggerBody, '$1')),
+        )
+      )
         throw invalid({
           message: `Migration ${schema.owner} v${migration.version} must not control transactions; the runner wraps each migration in one.`,
           owner: schema.owner,

@@ -8,6 +8,7 @@ import {
   toDatabaseError,
 } from '../databaseError/databaseError'
 import {
+  type DatabaseMigration,
   type DatabaseSchema,
   databaseSchemas,
   validateDatabaseSchemas,
@@ -42,8 +43,26 @@ type LedgerRow = {
   applied_at: string
 }
 
-const checksumOf = (props: { sql: string }): string =>
-  createHash('sha256').update(props.sql).digest('hex')
+function checksumOf(props: { migration: DatabaseMigration }): string {
+  const hash = createHash('sha256').update(props.migration.sql)
+  const legacy = props.migration.legacyPrerequisite
+  if (legacy) hash.update(JSON.stringify([legacy.version, legacy.checksum, legacy.sql]))
+  return hash.digest('hex')
+}
+
+function matchesAppliedMigration(props: {
+  schema: DatabaseSchema
+  version: number
+  checksum: string
+}): boolean {
+  const migration = props.schema.migrations[props.version - 1]
+  if (!migration || checksumOf({ migration }) === props.checksum) return true
+  return props.schema.migrations.some(
+    (candidate) =>
+      candidate.legacyPrerequisite?.version === props.version &&
+      candidate.legacyPrerequisite.checksum === props.checksum,
+  )
+}
 
 function ensureLedger(props: { database: DatabaseSync }): void {
   runTransaction({
@@ -88,12 +107,14 @@ export function readMigrationStatus(props: {
       0,
     )
     const latestVersion = schema.migrations.length
-    const mismatch = applied.some((row) => {
-      const migration = schema.migrations[row.version - 1]
-      return (
-        migration !== undefined && checksumOf({ sql: migration.sql }) !== row.checksum
-      )
-    })
+    const mismatch = applied.some(
+      (row) =>
+        !matchesAppliedMigration({
+          schema,
+          version: row.version,
+          checksum: row.checksum,
+        }),
+    )
     const state: MigrationStatus['state'] = mismatch
       ? 'checksum_mismatch'
       : appliedVersion > latestVersion
@@ -176,7 +197,7 @@ export function migrateDatabase(props: {
   const ordered = [...schemas].sort((a, b) => a.owner.localeCompare(b.owner))
   const applied = ordered.flatMap((schema) =>
     schema.migrations.flatMap((migration): AppliedMigration[] => {
-      const checksum = checksumOf({ sql: migration.sql })
+      const checksum = checksumOf({ migration })
       try {
         return runTransaction({
           database: props.database,
@@ -187,13 +208,29 @@ export function migrateDatabase(props: {
               )
               .get(schema.owner, migration.version) as { checksum: string } | undefined
             if (existing) {
-              if (existing.checksum !== checksum)
+              if (
+                !matchesAppliedMigration({
+                  schema,
+                  version: migration.version,
+                  checksum: existing.checksum,
+                })
+              )
                 assertCompatible({
                   migrations: readMigrationStatus({ database: props.database, schemas })
                     .migrations,
                 })
               return []
             }
+            const legacy = migration.legacyPrerequisite
+            if (
+              legacy &&
+              props.database
+                .prepare(
+                  `SELECT 1 FROM ${migrationLedgerTable} WHERE owner = ? AND version = ? AND checksum = ?`,
+                )
+                .get(schema.owner, legacy.version, legacy.checksum)
+            )
+              props.database.exec(legacy.sql)
             props.database.exec(migration.sql)
             const appliedAt = new Date().toISOString()
             props.database
