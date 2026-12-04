@@ -60,6 +60,7 @@ const editFields = contentFieldsSchema
     writingProfile: contentFieldsSchema.shape.writingProfile.nullable(),
     writingProfileVersion: contentFieldsSchema.shape.writingProfileVersion.nullable(),
     contentStrategy: contentFieldsSchema.shape.contentStrategy.nullable(),
+    contentStrategyVersion: contentFieldsSchema.shape.contentStrategyVersion.nullable(),
     release: contentFieldsSchema.shape.release.nullable(),
   })
   .partial()

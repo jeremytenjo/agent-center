@@ -84,7 +84,9 @@ Use `rename` to change the directory or `reassociate --feature <id>` and
 Optional metadata includes `description`, `audience`, `destinations`, `contexts`,
 `knowledgeRecords`, `conversations` (objects with `id` and optional `featureId`),
 `revisions`, `features`, `relatedPosts`, `media` (objects with `path` and optional
-`alt`), `writingProfile`, `writingProfileVersion`, and `contentStrategy`.
+`alt`), `writingProfile`, `writingProfileVersion`, `contentStrategy`, and
+`contentStrategyVersion`. Writing references are optional. See the
+[Writing Profiles guide](writing-profiles.md) for profile and strategy operations.
 Use `--fields '<JSON object>'` to patch metadata and `--body-file <file>` to replace the
 body with the contents of a local Markdown file. Content types are extensible
 kebab-case strings. Editorial states are `draft`, `in-review`, `approved`, `scheduled`,

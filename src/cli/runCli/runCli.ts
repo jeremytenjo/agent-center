@@ -19,6 +19,7 @@ import { runStatusCommand } from '../commands/statusCommands'
 import { runBranchCommand } from '../commands/branchCommands'
 import { runExternalActivityCommand } from '../commands/externalActivityCommands'
 import { runContentCommand } from '../commands/contentCommand/contentCommand'
+import { runWritingCommand } from '../commands/writingCommand/writingCommand'
 import { runKnowledgeCommand } from '../commands/knowledgeCommand/knowledgeCommand'
 import { runActivityCommand } from '../commands/activityCommands'
 import { runGitActivityCommand } from '../commands/gitActivityCommand/gitActivityCommand'
@@ -154,6 +155,13 @@ Content:
   ac content remove-media <id> --expected <token> --name <filename> --confirm-human
   ac content rebuild [--project <id>]
 
+Writing profiles and strategies:
+  ac writing <operation> [--data <JSON object> | --data-file <file>] [--json]
+  ac writing example.create --data-file <metadata.json> --text-file <example.md>
+  Operations include profile.list, profile.create, profile.get, example.list,
+  preference.list, feedback.list, strategy.list, context.resolve and brand.inspect.
+  See docs/writing-profiles.md for request fields and all operations.
+
 Development knowledge:
   ac knowledge create [--feature <id>] [--title <text>]
   ac knowledge list | show <context-id>
@@ -199,6 +207,7 @@ function resolveCommand(props: {
   | 'activity'
   | 'knowledge'
   | 'content'
+  | 'writing'
   | 'help' {
   const command = props.args.positionals[0]
   if (!command) return 'help'
@@ -218,6 +227,7 @@ function resolveCommand(props: {
     command === 'activity' ||
     command === 'knowledge' ||
     command === 'content' ||
+    command === 'writing' ||
     command === 'database'
   ) {
     return command
@@ -304,7 +314,9 @@ export async function runCli(props: {
 
     const explicitRoot = getStringFlag({ args, name: 'root' })
     const projectGit =
-      (command === 'knowledge' || command === 'content') && !explicitRoot && !process.env.AC_ROOT
+      (command === 'knowledge' || command === 'content' || command === 'writing') &&
+      !explicitRoot &&
+      !process.env.AC_ROOT
         ? spawnSync('git', ['-C', props.cwd, 'rev-parse', '--show-toplevel'], {
             encoding: 'utf8',
           })
@@ -324,6 +336,8 @@ export async function runCli(props: {
       result = await runActivityCommand({ root: repository.root, args })
     } else if (command === 'content') {
       result = await runContentCommand({ root: repository.root, cwd: props.cwd, args })
+    } else if (command === 'writing') {
+      result = await runWritingCommand({ root: repository.root, cwd: props.cwd, args })
     } else if (command === 'knowledge') {
       result = await runKnowledgeCommand({ root: repository.root, args })
     } else if (command === 'feature') {

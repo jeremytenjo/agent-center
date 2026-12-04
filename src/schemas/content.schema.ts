@@ -82,6 +82,7 @@ export const contentFieldsSchema = z
     writingProfile: name.optional(),
     writingProfileVersion: name.optional(),
     contentStrategy: name.optional(),
+    contentStrategyVersion: name.optional(),
     release: z
       .object({
         verifiedRevisions: z.array(revision).max(64).default([]),

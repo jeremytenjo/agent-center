@@ -1,3 +1,7 @@
+import {
+  writingRequest,
+  writingRequestLimit,
+} from '../core/writing/writingRequest/writingRequest'
 import { contentRequest } from '../core/content/contentRequest/contentRequest'
 import { mediaLimit } from '../core/content/contentRepository/utils/contentMarkdown'
 import { scheduleActivityReconciliation } from '../core/activity/reconcileActivity/reconcileActivity'
@@ -4381,7 +4385,12 @@ export function agentCenterApiPlugin(props: {
           return
         }
 
-        if (url.pathname === '/api/content' || url.pathname === '/api/content/media') {
+        if (
+          url.pathname === '/api/content' ||
+          url.pathname === '/api/content/media' ||
+          url.pathname === '/api/writing'
+        ) {
+          const writing = url.pathname === '/api/writing'
           const host = request.headers.host ?? ''
           const origin = request.headers.origin
           if (!/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(host) ||
@@ -4389,11 +4398,31 @@ export function agentCenterApiPlugin(props: {
               request.headers['sec-fetch-site'] === 'cross-site') {
             throw new AgentCenterError({
               code: ERROR_CODES.repositoryBoundary,
-              message: 'The content API requires a same-origin loopback request.',
+              message: 'The content and writing APIs require a same-origin loopback request.',
             })
           }
           if (request.method !== 'POST') {
-            sendJson({ response, status: 405, body: { error: { message: 'Use POST for content operations.' } } })
+            sendJson({ response, status: 405, body: { error: { message: 'Use POST for this operation.' } } })
+            return
+          }
+          if (writing) {
+            response.setHeader('Cache-Control', 'no-store')
+            if (!/^(?:127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(request.socket.remoteAddress ?? ''))
+              throw new AgentCenterError({
+                code: ERROR_CODES.repositoryBoundary,
+                message: 'The writing API is available over local loopback only.',
+              })
+            if (request.headers['content-type']?.split(';')[0] !== 'application/json')
+              throw new AgentCenterError({
+                code: ERROR_CODES.invalidArguments,
+                message: 'Use application/json for writing requests.',
+              })
+            const input = await readBody({ request, maxBytes: writingRequestLimit })
+            sendJson({
+              response,
+              status: 200,
+              body: await writingRequest({ root: props.root, request: input }),
+            })
             return
           }
           let input: unknown

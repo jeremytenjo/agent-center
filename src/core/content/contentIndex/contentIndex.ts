@@ -1,3 +1,4 @@
+import { writingReferenceDiagnostics } from '../../writing/writingReferences/writingReferences'
 import { join } from 'node:path'
 import { z } from 'zod'
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
@@ -75,8 +76,8 @@ function reconcile(props: Index & { featureId?: string; rebuild?: boolean }) {
   const insert = database.prepare(`
     INSERT INTO content_entries (
       project_id, checkout, path, feature_id, category, stamp, content_id, fingerprint,
-      title, description, content_type, status, created_at, updated_at, diagnostics, media
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      title, description, content_type, status, created_at, updated_at, diagnostics, media, writing_references
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
   const facet = database.prepare(
     'INSERT OR IGNORE INTO content_facets VALUES (?, ?, ?, ?, ?)',
@@ -113,6 +114,12 @@ function reconcile(props: Index & { featureId?: string; rebuild?: boolean }) {
         metadata ? new Date(metadata.updatedAt).toISOString() : null,
         JSON.stringify(result.diagnostics),
         JSON.stringify(result.media),
+        JSON.stringify({
+          writingProfile: metadata?.writingProfile,
+          writingProfileVersion: metadata?.writingProfileVersion,
+          contentStrategy: metadata?.contentStrategy,
+          contentStrategyVersion: metadata?.contentStrategyVersion,
+        }),
       )
       metadata?.tags.forEach((tag) => facet.run(...key, 'tag', tag))
       metadata?.contexts.forEach((context) => facet.run(...key, 'context', context))
@@ -218,6 +225,19 @@ export function queryContentIndex(props: {
     .all(bound ?? null, bound ?? null, ...values, query.limit + 1, query.offset)
   const entries = rows.slice(0, query.limit).map((row) => {
     const diagnostics = JSON.parse(String(row.diagnostics)) as ContentDiagnostic[]
+    diagnostics.push(
+      ...writingReferenceDiagnostics({
+        store: {
+          database,
+          project: {
+            projectId: String(row.project_id),
+            repositoryRoot: String(row.checkout),
+          },
+        },
+        path: String(row.path),
+        metadata: JSON.parse(String(row.writing_references)),
+      }).diagnostics,
+    )
     if (Number(row.matches) > 1)
       diagnostics.push({
         path: String(row.path),
@@ -302,7 +322,14 @@ function readEntry(props: Index & { entry: ContentCandidate; id: string }) {
       body: result.document.body,
       fingerprint: result.document.fingerprint,
       token: result.token,
-      diagnostics: result.diagnostics,
+      diagnostics: [
+        ...result.diagnostics,
+        ...writingReferenceDiagnostics({
+          store: { database: props.database, project: props.project },
+          path: result.path,
+          metadata: result.document.metadata,
+        }).diagnostics,
+      ],
       media: result.media,
     },
   }

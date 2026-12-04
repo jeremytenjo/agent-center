@@ -43,5 +43,13 @@ export const contentDatabaseSchema: DatabaseSchema = {
       CREATE INDEX content_facet_lookup ON content_facets(kind, value, project_id, checkout, path);
     `,
     },
+    {
+      version: 2,
+      name: 'index-writing-references',
+      sql: `
+        ALTER TABLE content_entries ADD COLUMN writing_references TEXT NOT NULL DEFAULT '{}';
+        UPDATE content_entries SET stamp = '';
+      `,
+    },
   ],
 }

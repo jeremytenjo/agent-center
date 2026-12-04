@@ -13,8 +13,8 @@ export function isEditorialContentPath(props: { path: string; featuresPath?: str
       ? withinFeatures.slice(separator + 1)
       : undefined
   return {
-    editorial: /^content\/(?:context|posts|changelog)(?:\/|$)/.test(
-      featureRelative ?? props.path,
-    ),
+    editorial:
+      props.path === 'content/brand-guidelines.md' ||
+      /^content\/(?:context|posts|changelog)(?:\/|$)/.test(featureRelative ?? props.path),
   }
 }
