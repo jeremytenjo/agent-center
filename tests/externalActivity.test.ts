@@ -46,7 +46,10 @@ import {
   manageExternalIntegration,
   pollExternalIntegrations,
 } from '../src/core/activity/externalActivity/manageExternalActivity/manageExternalActivity'
-import { closeAllDatabases } from '../src/core/database/databaseConnection/databaseConnection'
+import {
+  closeAllDatabases,
+  getDatabase,
+} from '../src/core/database/databaseConnection/databaseConnection'
 
 import { createTempRepository } from './helpers/fixtures'
 import {
@@ -374,6 +377,41 @@ test('local Codex and Claude CLI and VS Code fixtures keep client identity indep
   assert.equal(
     events.filter((event) => event.reference?.kind === 'workspace_file').length,
     2,
+  )
+})
+
+test('Claude session titles are recorded and a renamed title outranks generated ones', async () => {
+  const { root } = makeWorkspace({ name: 'claude-titles', git: true })
+  const claude = localAdapter({ adapter: claudeAdapter, name: 'claude-titles' })
+  await authorize({ adapter: claude.adapter, root })
+  const path = join(claude.base, '0', 'project', 'titled.jsonl')
+  const rows = claudeRows({ client: 'vscode', root, id: 'claude-titled' }).records
+  writeLines({
+    path,
+    records: [
+      rows[0],
+      { type: 'ai-title', aiTitle: 'Generated title', sessionId: 'claude-titled' },
+      {
+        type: 'custom-title',
+        customTitle: 'Creator offer ghosting',
+        sessionId: 'claude-titled',
+      },
+      rows[1],
+      { type: 'ai-title', aiTitle: 'Later generated title', sessionId: 'claude-titled' },
+    ],
+  })
+  const { settings } = await readExternalSettings()
+  await collectExternalActivity({ adapter: claude.adapter, settings, cwd: root })
+  const { project } = await resolveActivityProject({ root })
+  const { database } = getDatabase({ repositoryRoot: root })
+  assert.deepEqual(
+    database
+      .prepare(
+        "SELECT title FROM activity_coverage WHERE project_id = ? AND conversation_id LIKE 'external:%'",
+      )
+      .all(project.projectId)
+      .map((row) => row.title),
+    ['Creator offer ghosting'],
   )
 })
 

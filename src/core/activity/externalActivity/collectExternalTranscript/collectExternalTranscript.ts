@@ -242,6 +242,13 @@ export async function collectExternalTranscript(props: {
             if (native.identity.provider) identity.provider = native.identity.provider
             if (native.identity.model) identity.model = native.identity.model
             if (native.identity.client) identity.client ??= native.identity.client
+            if (
+              native.identity.title &&
+              (native.identity.customTitle || !identity.customTitle)
+            ) {
+              identity.title = native.identity.title
+              identity.customTitle = native.identity.customTitle
+            }
           }
           if (native.truncated) truncated = true
           if (identity.id && identity.cwd)
@@ -330,6 +337,7 @@ export async function collectExternalTranscript(props: {
                     !props.range &&
                     !truncated &&
                     observed.some((item) => item.record.type === 'conversation_started'),
+                  ...(identity.title ? { title: identity.title } : {}),
                 },
               ]
             : undefined,

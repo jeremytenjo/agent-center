@@ -9,6 +9,10 @@ export type NativeIdentity = {
   model?: string
   client?: string
   excluded?: boolean
+  /** The session title the harness shows, such as Claude Code's session name. */
+  title?: string
+  /** True when the user chose the title, which then outranks generated titles. */
+  customTitle?: boolean
 }
 export type NativeRecord = {
   type: ActivityEventType

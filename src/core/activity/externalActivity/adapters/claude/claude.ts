@@ -50,6 +50,20 @@ export const claudeAdapter: ExternalActivityAdapter = {
     const { value: message } = object({ value: row.message })
     const { at } = timestamp({ value: row.timestamp })
     const sessionId = field({ value: row.sessionId }).value
+    if (sessionId && (row.type === 'ai-title' || row.type === 'custom-title')) {
+      const title = field({
+        value: row.type === 'custom-title' ? row.customTitle : row.aiTitle,
+      }).value?.trim()
+      return title
+        ? {
+            identity: {
+              id: sessionId,
+              title: title.slice(0, 120),
+              customTitle: row.type === 'custom-title',
+            },
+          }
+        : {}
+    }
     if (!sessionId || !at || row.isSidechain || row.isMeta) return {}
     const entrypoint = String(row.entrypoint ?? '')
     const identity = {

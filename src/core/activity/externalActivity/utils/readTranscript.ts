@@ -31,6 +31,8 @@ export const transcriptCursorSchema = z.object({
     model: z.string().optional(),
     client: z.string().optional(),
     excluded: z.boolean().optional(),
+    title: z.string().optional(),
+    customTitle: z.boolean().optional(),
   }),
 })
 export type TranscriptCursor = z.infer<typeof transcriptCursorSchema>

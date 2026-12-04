@@ -120,6 +120,7 @@ export async function collectNativeHistory(props: {
                           ? 'legacy-window'
                           : undefined,
                       observedStart: !props.range && page.observedStart,
+                      ...(identity.title ? { title: identity.title.slice(0, 120) } : {}),
                     },
                   ]
                 : undefined,
