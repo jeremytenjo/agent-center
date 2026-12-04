@@ -34,6 +34,7 @@ import {
 import { contentError } from '../contentRepository/utils/contentFiles'
 import { listAgentModelSettings } from '../../agents/agentModelSettings/agentModelSettings'
 import { reconcileContent } from '../contentIndex/contentIndex'
+import { buildConversationBrief } from '../conversationBrief/conversationBrief'
 
 const requestSchema = z.discriminatedUnion('operation', [
   z.strictObject({
@@ -50,6 +51,11 @@ const requestSchema = z.discriminatedUnion('operation', [
   z.strictObject({
     operation: z.literal('conversations'),
     offset: z.number().int().min(0).max(10000).default(0),
+  }),
+  z.strictObject({
+    operation: z.literal('conversation.brief'),
+    conversationId: z.string().trim().min(1).max(240),
+    featureId: featureIdSchema.optional(),
   }),
   z.strictObject({
     operation: z.literal('opportunity.status'),
@@ -172,6 +178,12 @@ export async function contentGenerationRequest(props: {
     }
     case 'conversations':
       return listTrackedConversations({ project, offset: request.offset })
+    case 'conversation.brief':
+      return buildConversationBrief({
+        project,
+        conversationId: request.conversationId,
+        featureId: request.featureId,
+      })
     case 'opportunity.status': {
       const result = database
         .prepare(

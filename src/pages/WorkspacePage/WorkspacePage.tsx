@@ -1,9 +1,4 @@
-import { useProjectSetupConversation } from '../../components/ProjectShell/ProjectShell'
 import { ContentStudio } from '../../components/ContentStudio/ContentStudio'
-import {
-  readAgentConversationParam,
-  readAgentFeatureParam,
-} from '../../lib/agentFeatureUrl'
 import { useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
 import {
@@ -89,12 +84,6 @@ export function WorkspacePage(props: {
     if (props.featureRoute) setLastFeatureRoute(props.featureRoute)
   }, [props.featureRoute])
   const workspaceId = useActiveWorkspaceId()
-  const setupConversation = useProjectSetupConversation()
-  const selectedConversation = readAgentConversationParam()
-  const studioConversation =
-    selectedConversation !== setupConversation
-      ? (selectedConversation ?? undefined)
-      : undefined
   const [visitedWorkspaces, setVisitedWorkspaces] = useState<string[]>([workspaceId])
   useEffect(() => {
     setVisitedWorkspaces((current) =>
@@ -551,15 +540,7 @@ export function WorkspacePage(props: {
             label: 'Content Studio',
             content: (
               <ContentStudio
-                featureId={
-                  props.featureRoute?.featureId ??
-                  workspaceFeatureId ??
-                  readAgentFeatureParam() ??
-                  undefined
-                }
-                conversationId={studioConversation}
                 workspaceId={workspaceId}
-                initialGlobal={props.studioScope === 'global'}
                 onOpenFile={(path) => {
                   if (workspaceId !== 'main') setActiveWorkspaceId('main')
                   window.dispatchEvent(

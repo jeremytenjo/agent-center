@@ -46,7 +46,6 @@ import { ContentGeneration, type GenerationTarget } from './ContentGeneration'
 import { ContentConversations } from './ContentConversations'
 
 type EditorialView = 'posts' | 'changelog'
-type StudioScope = 'project' | 'feature' | 'conversation' | 'global'
 const views = [
   { id: 'opportunities', label: 'Opportunities' },
   { id: 'conversations', label: 'Conversations' },
@@ -66,37 +65,16 @@ const initialFilters = {
   sort: 'updated',
 }
 
+/** Content Studio always shows the project this window has open. */
 export function ContentStudio(props: {
-  featureId?: string
-  conversationId?: string
   workspaceId: string
-  initialGlobal?: boolean
   onOpenFile: (path: string) => void
 }) {
   const visible = useDockPanelVisibility()
   const { mutate } = useSWRConfig()
   const [view, setView] = useState('posts')
   const [generation, setGeneration] = useState<GenerationTarget>()
-  const [scopeOverride, setScopeOverride] = useState<{
-    workspace: string
-    value: StudioScope
-  }>()
-  const workspace = JSON.stringify([
-    props.workspaceId,
-    props.featureId,
-    props.conversationId,
-    props.initialGlobal,
-  ])
-  const defaultScope = props.initialGlobal
-    ? 'global'
-    : props.conversationId
-      ? 'conversation'
-      : props.featureId
-        ? 'feature'
-        : 'project'
-  const scope =
-    scopeOverride?.workspace === workspace ? scopeOverride.value : defaultScope
-  const [projectFilter, setProjectFilter] = useState('all')
+  const workspace = props.workspaceId
   const [filters, setFilters] = useState(initialFilters)
   const [searchFilters, setSearchFilters] = useState(initialFilters)
   const [offset, setOffset] = useState(0)
@@ -106,9 +84,7 @@ export function ContentStudio(props: {
   const [createTarget, setCreateTarget] = useState<{
     category: EditorialView
     featureId?: string
-    conversationId?: string
     contextId?: string
-    global: boolean
   }>()
   const [title, setTitle] = useState('')
   const [type, setType] = useState('')
@@ -116,11 +92,6 @@ export function ContentStudio(props: {
   const [createError, setCreateError] = useState<unknown>()
   const [busy, setBusy] = useState(false)
   const isEditorial = view === 'posts' || view === 'changelog'
-  const projectId =
-    scope === 'global' && projectFilter !== 'all' ? projectFilter : undefined
-  const featureId = scope === 'feature' ? props.featureId : undefined
-  const conversationId = scope === 'conversation' ? props.conversationId : undefined
-  const global = scope === 'global'
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -131,39 +102,24 @@ export function ContentStudio(props: {
   }, [filters])
   useEffect(() => {
     setOffset(0)
-  }, [view, scope, projectId, featureId, conversationId])
+  }, [view])
   const catalog = useSWR<StudioList>(
-    visible ? ['studio-projects', global] : null,
+    visible ? ['studio-projects'] : null,
     () =>
       contentApi({
-        body: { operation: 'projects', all: global },
+        body: { operation: 'projects' },
       }),
     { revalidateOnFocus: false },
   )
   const list = useSWR<StudioList>(
-    visible && isEditorial
-      ? [
-          'studio-list',
-          global,
-          projectId,
-          featureId,
-          conversationId,
-          view,
-          searchFilters,
-          offset,
-        ]
-      : null,
+    visible && isEditorial ? ['studio-list', view, searchFilters, offset] : null,
     () =>
       contentApi({
         body: {
           operation: 'list',
-          all: global,
-          projectId,
           filters: {
             category: view,
-            associatedFeatureId:
-              featureId ?? (searchFilters.featureId.trim() || undefined),
-            conversationId,
+            associatedFeatureId: searchFilters.featureId.trim() || undefined,
             search: searchFilters.search.trim() || undefined,
             tag: searchFilters.tag.trim() || undefined,
             type: searchFilters.type.trim() || undefined,
@@ -175,11 +131,7 @@ export function ContentStudio(props: {
           },
         },
       }),
-    {
-      revalidateOnFocus: global,
-      refreshInterval: global && (!isEditorial || !editors[view]) ? 20_000 : 0,
-      keepPreviousData: false,
-    },
+    { revalidateOnFocus: false, keepPreviousData: false },
   )
   const changes = useSWRSubscription(
     visible ? PROJECT_FILE_CHANGES_KEY : null,
@@ -214,19 +166,13 @@ export function ContentStudio(props: {
   }, [change, mutate, visible])
   const projects = catalog.data?.projects ?? []
   const currentProjectId = catalog.data?.currentProjectId
-  const selectScope = (value: string) =>
-    setScopeOverride({ workspace, value: value as StudioScope })
-  const targetOptions = projects.map((item) => ({
-    value: item.projectId,
-    label: item.name,
-  }))
   const openCreate = () => {
     if (!isEditorial) return
     setTitle('')
     setType(view === 'changelog' ? 'release-note' : 'article')
     setCreateError(undefined)
-    setTarget(projectId ?? (global ? '' : (currentProjectId ?? '')))
-    setCreateTarget({ category: view, featureId, conversationId, global })
+    setTarget(currentProjectId ?? '')
+    setCreateTarget({ category: view })
   }
   const create = async () => {
     if (busy || !target || !title.trim() || !createTarget) return
@@ -243,9 +189,6 @@ export function ContentStudio(props: {
             title,
             type,
             ...(createTarget.contextId ? { contexts: [createTarget.contextId] } : {}),
-            ...(createTarget.conversationId
-              ? { conversations: [{ id: createTarget.conversationId }] }
-              : {}),
           },
         },
       })
@@ -292,7 +235,7 @@ export function ContentStudio(props: {
     filters.type,
     filters.tag,
     filters.context,
-    !featureId && filters.featureId,
+    filters.featureId,
   ].filter(Boolean).length
   const hasListFilters = Boolean(
     advancedFilters || filters.search || filters.status !== 'all',
@@ -311,37 +254,6 @@ export function ContentStudio(props: {
                 </TabsTrigger>
               ))}
             </TabsList>
-          </div>
-          <div className='flex shrink-0 flex-wrap items-center gap-2'>
-            <div className='w-36'>
-              <StudioSelect
-                label='Scope'
-                hideLabel
-                value={scope}
-                onChange={selectScope}
-                options={[
-                  { value: 'project', label: 'Current project' },
-                  ...(props.featureId
-                    ? [{ value: 'feature', label: 'Current feature' }]
-                    : []),
-                  ...(props.conversationId
-                    ? [{ value: 'conversation', label: 'Conversation' }]
-                    : []),
-                  { value: 'global', label: 'All projects' },
-                ]}
-              />
-            </div>
-            {global && (
-              <div className='w-40'>
-                <StudioSelect
-                  label='Project'
-                  hideLabel
-                  value={projectFilter}
-                  onChange={setProjectFilter}
-                  options={[{ value: 'all', label: 'All projects' }, ...targetOptions]}
-                />
-              </div>
-            )}
           </div>
         </header>
         {catalog.error && (
@@ -392,7 +304,6 @@ export function ContentStudio(props: {
                     <div className='flex flex-wrap items-center justify-between gap-2'>
                       <h2 className='flex items-center gap-2 text-2xl font-semibold tracking-tight'>
                         {category === 'posts' ? 'Posts' : 'Changelog'}
-                        {featureId && <Badge variant='outline'>{featureId}</Badge>}
                       </h2>
                       <div className='flex gap-2'>
                         <Button
@@ -493,9 +404,7 @@ export function ContentStudio(props: {
                               { key: 'type', label: 'Type' },
                               { key: 'tag', label: 'Tag' },
                               { key: 'context', label: 'Context ID' },
-                              ...(!featureId
-                                ? ([{ key: 'featureId', label: 'Feature ID' }] as const)
-                                : []),
+                              { key: 'featureId', label: 'Feature ID' },
                             ] as const
                           ).map((item) => (
                             <StudioText
@@ -530,7 +439,6 @@ export function ContentStudio(props: {
                             <TableRow>
                               {[
                                 'Title',
-                                ...(global ? ['Project'] : []),
                                 'Feature',
                                 'Type',
                                 'Status',
@@ -587,9 +495,6 @@ export function ContentStudio(props: {
                                       </Button>
                                     )}
                                   </TableCell>
-                                  {global && (
-                                    <TableCell>{currentName(row.projectId)}</TableCell>
-                                  )}
                                   <TableCell>{row.featureId ?? 'Project'}</TableCell>
                                   <TableCell>{row.type ?? '—'}</TableCell>
                                   <TableCell>
@@ -661,23 +566,19 @@ export function ContentStudio(props: {
         })}
         <TabsContent value='opportunities' className='min-h-0 overflow-auto'>
           <ContentOpportunities
-            key={workspace + scope + (projectId ?? '')}
+            key={workspace}
             active={visible && view === 'opportunities'}
-            global={global}
-            projectId={projectId}
+            global={false}
             currentProjectId={currentProjectId}
             projects={projects}
-            featureId={featureId}
-            conversationId={conversationId}
             onGenerate={setGeneration}
             onOpen={openGenerated}
           />
         </TabsContent>
         <TabsContent value='conversations' className='min-h-0 overflow-auto'>
           <ContentConversations
-            key={workspace + scope + (projectId ?? '')}
+            key={workspace}
             active={visible && view === 'conversations'}
-            projectId={projectId}
             currentProjectId={currentProjectId}
             projects={projects}
           />
@@ -690,12 +591,9 @@ export function ContentStudio(props: {
         >
           <DevelopmentContext
             active={visible && view === 'knowledge'}
-            global={global}
-            projectId={projectId}
+            global={false}
             currentProjectId={currentProjectId}
             projects={projects}
-            featureId={featureId}
-            conversationId={conversationId}
             onGenerate={(context) =>
               setGeneration({
                 projectId: context.projectId,
@@ -714,7 +612,6 @@ export function ContentStudio(props: {
                       category: 'changelog',
                       featureId: context.featureId ?? undefined,
                       contextId: context.id,
-                      global: false,
                     })
                   }
             }
@@ -731,7 +628,7 @@ export function ContentStudio(props: {
             <WritingStudio
               mode={mode === 'profiles' ? 'profiles' : 'strategies'}
               active={visible && view === mode}
-              projectId={projectId ?? currentProjectId}
+              projectId={currentProjectId}
               projects={projects}
             />
           </TabsContent>
@@ -777,13 +674,6 @@ export function ContentStudio(props: {
               void create()
             }}
           >
-            <StudioSelect
-              label='Owning project'
-              value={target || 'none'}
-              onChange={setTarget}
-              disabled={!createTarget?.global || busy}
-              options={[{ value: 'none', label: 'Select a project' }, ...targetOptions]}
-            />
             <StudioText label='Title' value={title} onChange={setTitle} disabled={busy} />
             <StudioText
               label='Content type'
@@ -796,9 +686,7 @@ export function ContentStudio(props: {
             <DialogFooter>
               <Button
                 type='submit'
-                disabled={
-                  !title.trim() || !type.trim() || !target || target === 'none' || busy
-                }
+                disabled={!title.trim() || !type.trim() || !target || busy}
               >
                 Create draft
               </Button>

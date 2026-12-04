@@ -980,6 +980,8 @@ export function agentCenterApiPlugin(props: {
         (homeGlobalScope || request.headers['x-ac-provider-scope'] === 'global') &&
         globalProviderRoot().root
       const modelRoot = globalScope || props.root
+      /** Agent types edit Agent Center settings in global scope, else this project. */
+      const typeLayer = globalScope ? ('global' as const) : ('project' as const)
       /** The root that owns the provider sign-ins this request uses. */
       const accountRoot = (): string =>
         resolveProviderRoot({ root: modelRoot }).providerRoot
@@ -2112,6 +2114,7 @@ export function agentCenterApiPlugin(props: {
             status: 200,
             body: await setAgentTypeArchived({
               root: props.root,
+              layer: typeLayer,
               id: agentTypeArchive[1],
               archived: parsed.data.archived,
             }),
@@ -2125,6 +2128,7 @@ export function agentCenterApiPlugin(props: {
             status: 200,
             body: await updateAgentType({
               root: props.root,
+              layer: typeLayer,
               id: agentTypeRoute[1],
               input: await readBody({ request }),
             }),
@@ -2135,7 +2139,11 @@ export function agentCenterApiPlugin(props: {
           sendJson({
             response,
             status: 200,
-            body: await deleteAgentType({ root: props.root, id: agentTypeRoute[1] }),
+            body: await deleteAgentType({
+              root: props.root,
+              layer: typeLayer,
+              id: agentTypeRoute[1],
+            }),
           })
           return
         }
@@ -2143,9 +2151,13 @@ export function agentCenterApiPlugin(props: {
           const includeArchived = ['1', 'true'].includes(
             url.searchParams.get('includeArchived') ?? '',
           )
-          const listed = await listAgentTypes({ root: props.root, includeArchived })
-          const { startDefaults } = await listAgentTypeStartDefaults({
+          const listed = await listAgentTypes({
             root: props.root,
+            layer: typeLayer,
+            includeArchived,
+          })
+          const { startDefaults } = await listAgentTypeStartDefaults({
+            root: modelRoot,
             types: listed.types,
           })
           sendJson({ response, status: 200, body: { ...listed, startDefaults } })
@@ -2157,6 +2169,7 @@ export function agentCenterApiPlugin(props: {
             status: 201,
             body: await createAgentType({
               root: props.root,
+              layer: typeLayer,
               input: await readBody({ request }),
             }),
           })

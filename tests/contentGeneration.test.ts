@@ -746,6 +746,18 @@ test('recent agent conversations become opportunities from their titles', async 
       ?.sourceLabel,
     'DeepSeek session',
   )
+  const brief = (await contentGenerationRequest({
+    root,
+    request: {
+      operation: 'conversation.brief',
+      conversationId: 'external:claude-feature',
+    },
+  })) as { title: string; sourceLabel: string; messages: number; markdown: string }
+  assert.equal(brief.title, 'Add offline support to the sync pipeline')
+  assert.equal(brief.sourceLabel, 'Claude Code session')
+  assert.equal(brief.messages, 4)
+  assert.match(brief.markdown, /^# Add offline support to the sync pipeline/)
+  assert.match(brief.markdown, /### Agent · [^\n]+\n\nOffline writes now queue locally\./)
   purgeActivityContext({
     database,
     projectId: project.projectId,

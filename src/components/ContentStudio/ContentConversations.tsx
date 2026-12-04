@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import useSWR from 'swr'
-import { MessagesSquareIcon } from 'lucide-react'
+import { LightbulbIcon, MessagesSquareIcon } from 'lucide-react'
 import { Button } from '../ui/button'
 import { Skeleton } from '../ui/skeleton'
 import {
@@ -18,6 +18,11 @@ import type {
 } from '../../core/content/discoverContentOpportunities/discoverContentOpportunities'
 import { StudioError } from './StudioControls'
 import { generationApi, type StudioProject } from './studioApi'
+import { apiPost } from '../../utils/api'
+import { encodeAttachments } from '../../lib/chatAttachments/chatAttachments'
+import { openAgentRail } from '../../hooks/useAgentRailOpen/useAgentRailOpen'
+import { writeAgentConversationParam } from '../../lib/agentFeatureUrl'
+import { CONTENT_CREATOR_AGENT_TYPE_ID } from '../../schemas/agentType.schema'
 
 const outcomes: Record<ConversationOutcome, { label: string; tone: Tone }> = {
   opportunity: { label: 'Opportunity', tone: 'good' },
@@ -27,6 +32,56 @@ const outcomes: Record<ConversationOutcome, { label: string; tone: Tone }> = {
   untitled: { label: 'No title', tone: 'neutral' },
 }
 
+/** The first message a Content Creator receives for one tracked conversation. */
+export function contentCreatorKickoff(props: {
+  title: string
+  sourceLabel: string
+  messages: number
+}): string {
+  return [
+    `Let's find content ideas in my development conversation "${props.title}" (${props.sourceLabel}, ${props.messages} ${props.messages === 1 ? 'message' : 'messages'}). The conversation is attached as conversation.md.`,
+    '',
+    'Read it, and look at the repository if that helps, then propose 3 to 5 content ideas I could publish about this work. For each idea give a working title, the angle and why an audience would care, the best format (X post, LinkedIn post, article, development update, or tutorial), and the moments in the conversation that back it up.',
+    '',
+    'Flag anything that needs verification or should not be shared publicly. Then ask me which idea to develop so we can work on it together.',
+  ].join('\n')
+}
+
+async function exploreConversation(props: {
+  projectId: string
+  conversation: TrackedConversation
+}): Promise<{ conversationId: string }> {
+  const brief = await generationApi<{
+    title: string
+    sourceLabel: string
+    messages: number
+    markdown: string
+  }>({
+    body: {
+      operation: 'conversation.brief',
+      projectId: props.projectId,
+      conversationId: props.conversation.conversationId,
+      featureId: props.conversation.featureId,
+    },
+  })
+  const title = `Content ideas: ${brief.title}`
+  const { conversation } = await apiPost<{ conversation: { id: string } }>({
+    path: '/api/agent-conversations',
+    body: {
+      typeId: CONTENT_CREATOR_AGENT_TYPE_ID,
+      title: title.length > 120 ? title.slice(0, 119).trimEnd() + '…' : title,
+    },
+  })
+  const { attachments } = await encodeAttachments({
+    files: [new File([brief.markdown], 'conversation.md', { type: 'text/markdown' })],
+  })
+  await apiPost({
+    path: `/api/agent-conversations/${encodeURIComponent(conversation.id)}/messages`,
+    body: { message: contentCreatorKickoff(brief), attachments },
+  })
+  return { conversationId: conversation.id }
+}
+
 export function ContentConversations(props: {
   active: boolean
   projectId?: string
@@ -34,6 +89,8 @@ export function ContentConversations(props: {
   projects: StudioProject[]
 }) {
   const [offset, setOffset] = useState(0)
+  const [exploring, setExploring] = useState<string>()
+  const [exploreError, setExploreError] = useState<unknown>()
   const projectId = props.projectId ?? props.currentProjectId
   const list = useSWR<{ conversations: TrackedConversation[]; nextOffset?: number }>(
     props.active && projectId ? ['content-conversations', projectId, offset] : null,
@@ -44,6 +101,25 @@ export function ContentConversations(props: {
     (project) => project.projectId === projectId,
   )?.name
   const rows = list.data?.conversations ?? []
+  // Agent conversations belong to the project this window serves.
+  const canExplore = Boolean(projectId) && projectId === props.currentProjectId
+  const explore = async (row: TrackedConversation) => {
+    if (!projectId || exploring) return
+    setExploring(row.conversationId)
+    setExploreError(undefined)
+    try {
+      const { conversationId } = await exploreConversation({
+        projectId,
+        conversation: row,
+      })
+      writeAgentConversationParam({ conversationId })
+      openAgentRail()
+    } catch (error) {
+      setExploreError(error)
+    } finally {
+      setExploring(undefined)
+    }
+  }
   return (
     <div className='mx-auto flex w-full max-w-7xl flex-col gap-5 p-4 @xl:p-6'>
       <header className='flex flex-col gap-1'>
@@ -53,7 +129,7 @@ export function ContentConversations(props: {
           with substantial changes become opportunities.
         </p>
       </header>
-      <StudioError error={list.error} />
+      <StudioError error={list.error ?? exploreError} />
       {list.isLoading && (
         <Skeleton className='h-64 rounded-xl' aria-label='Loading conversations' />
       )}
@@ -74,6 +150,9 @@ export function ContentConversations(props: {
                 <TableHead className='text-right'>Messages</TableHead>
                 <TableHead>Last activity</TableHead>
                 <TableHead>Discovery</TableHead>
+                <TableHead>
+                  <span className='sr-only'>Actions</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -107,6 +186,23 @@ export function ContentConversations(props: {
                             row.opportunity.status.slice(1)
                           : outcome.label}
                       </Badge>
+                    </TableCell>
+                    <TableCell className='text-right'>
+                      <Button
+                        size='sm'
+                        variant='outline'
+                        disabled={!canExplore || !row.title || Boolean(exploring)}
+                        title={
+                          canExplore
+                            ? 'Start a Content Creator chat with this conversation'
+                            : 'Open this project to explore its conversations'
+                        }
+                        aria-label={`Explore ${row.title ?? 'conversation'}`}
+                        onClick={() => void explore(row)}
+                      >
+                        <LightbulbIcon data-icon='inline-start' />
+                        {exploring === row.conversationId ? 'Starting…' : 'Explore'}
+                      </Button>
                     </TableCell>
                   </TableRow>
                 )

@@ -78,8 +78,8 @@ type VersionSummary = { version: number; createdAt: string; brandDigest?: string
 const pageSize = 20
 const sections = [
   { id: 'profiles', label: 'Profiles' },
-  { id: 'examples', label: 'Writing examples' },
-  { id: 'preferences', label: 'Editorial preferences' },
+  { id: 'examples', label: 'Writing Examples' },
+  { id: 'preferences', label: 'Editorial Preferences' },
   { id: 'feedback', label: 'Feedback' },
 ]
 

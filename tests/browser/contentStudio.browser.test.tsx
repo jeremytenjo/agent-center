@@ -6,7 +6,7 @@ import { StudioMarkdown } from '../../src/components/ContentStudio/StudioControl
 
 afterEach(() => vi.unstubAllGlobals())
 
-test('changing scope and switching editorial tabs keeps the draft bound to its original project', async () => {
+test('switching editorial tabs and reopening keeps an unsaved draft bound to its project', async () => {
   const writes: unknown[] = []
   const catalog = {
     currentProjectId: 'project-one',
@@ -76,10 +76,6 @@ test('changing scope and switching editorial tabs keeps the draft bound to its o
   await screen.getByRole('button', { name: 'Local draft' }).click()
   const editor = screen.getByRole('textbox', { name: 'Markdown body' })
   await editor.fill('Unsaved draft')
-  await screen.getByRole('combobox', { name: 'Scope' }).click()
-  await screen.getByRole('option', { name: 'All projects' }).click()
-  await screen.getByRole('combobox', { name: 'Project', exact: true }).click()
-  await screen.getByRole('option', { name: 'Project two', exact: true }).click()
   await screen.getByRole('tab', { name: 'Changelog' }).click()
   await screen.getByRole('tab', { name: 'Posts' }).click()
   await expect.element(editor).toHaveValue('Unsaved draft')
@@ -287,4 +283,72 @@ test('conversations tab lists tracked conversation titles and their discovery ou
     .toBeVisible()
   await expect.element(screen.getByText('Claude Code session')).toBeVisible()
   await expect.element(screen.getByText('Small change')).toBeVisible()
+})
+
+test('exploring a conversation starts a Content Creator chat with the conversation attached', async () => {
+  const posts: { url: string; body: Record<string, unknown> }[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, request?: RequestInit) => {
+      const body = JSON.parse(String(request?.body ?? '{}'))
+      posts.push({ url: String(url), body })
+      if (String(url).endsWith('/api/agent-conversations'))
+        return Response.json({ conversation: { id: 'creator-chat' } }, { status: 201 })
+      if (String(url).includes('/api/agent-conversations/creator-chat/messages'))
+        return Response.json({ ok: true })
+      if (body.operation === 'projects' || body.operation === 'list')
+        return Response.json({
+          currentProjectId: 'project-one',
+          projects: [{ projectId: 'project-one', name: 'Project one' }],
+          entries: [],
+          diagnostics: [],
+        })
+      if (body.operation === 'conversations')
+        return Response.json({
+          conversations: [
+            {
+              conversationId: 'external:one',
+              source: 'external:claude-code',
+              sourceLabel: 'Claude Code session',
+              title: 'Creator offer ghosting',
+              messages: 135,
+              lastActivityAt: '2026-12-04T10:00:00.000Z',
+              outcome: 'opportunity',
+            },
+          ],
+        })
+      if (body.operation === 'conversation.brief')
+        return Response.json({
+          title: 'Creator offer ghosting',
+          sourceLabel: 'Claude Code session',
+          messages: 135,
+          markdown: '# Creator offer ghosting\n\n## Transcript\n',
+        })
+      return Response.json({})
+    }),
+  )
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
+      <ContentStudio workspaceId='main' onOpenFile={() => {}} />
+    </SWRConfig>,
+  )
+  await screen.getByRole('tab', { name: 'Conversations' }).click()
+  await screen.getByRole('button', { name: 'Explore Creator offer ghosting' }).click()
+  await expect
+    .poll(() => posts.some((post) => post.url.includes('/creator-chat/messages')))
+    .toBe(true)
+  const created = posts.find((post) => post.url.endsWith('/api/agent-conversations'))
+  expect(created?.body).toEqual({
+    typeId: 'content-creator',
+    title: 'Content ideas: Creator offer ghosting',
+  })
+  const kickoff = posts.find((post) => post.url.includes('/creator-chat/messages'))!
+  expect(String(kickoff.body.message)).toContain('"Creator offer ghosting"')
+  expect(kickoff.body.attachments).toEqual([
+    {
+      name: 'conversation.md',
+      data: btoa('# Creator offer ghosting\n\n## Transcript\n'),
+    },
+  ])
+  expect(window.location.hash).toContain('conversation=creator-chat')
 })

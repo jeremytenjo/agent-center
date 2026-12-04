@@ -245,7 +245,7 @@ export type TrackedConversation = {
   opportunity?: { id: string; status: Opportunity['status'] }
 }
 
-function evaluateConversation(props: {
+export function evaluateConversation(props: {
   database: DatabaseSync
   projectId: string
   featureScope: string

@@ -1,5 +1,11 @@
 import { useState } from 'react'
-import { ArrowLeftIcon, PlusIcon, ShieldAlertIcon, Trash2Icon } from 'lucide-react'
+import {
+  ArrowLeftIcon,
+  PlusIcon,
+  RotateCcwIcon,
+  ShieldAlertIcon,
+  Trash2Icon,
+} from 'lucide-react'
 
 import { AgentTypeEditor } from '../../components/AgentTypeEditor/AgentTypeEditor'
 import {
@@ -30,6 +36,7 @@ import { useHashRoute } from '../../hooks/useHashRoute'
 import { capitalizeName } from '../../lib/formatName'
 import type { AgentModelSettingsView } from '../../schemas/agentModel.schema'
 import type { AgentType } from '../../schemas/agentType.schema'
+import type { AgentTypeOrigins } from '../../core/agents/agentTypes/agentTypes'
 import { apiDelete, apiPost } from '../../utils/api'
 
 const effortLabel = (value: string): string =>
@@ -38,9 +45,19 @@ const effortLabel = (value: string): string =>
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : 'The action failed.'
 
-export function AgentTypesPage() {
+/**
+ * Agent types for one settings layer. In Agent Center settings (`global`) it
+ * edits the types every project inherits; in a project it shows those
+ * inherited types next to the project's own, and an edit there saves a
+ * project override.
+ */
+export function AgentTypesPage(props: { scope?: 'global' | 'project' }) {
+  const global = props.scope === 'global'
   const { navigate } = useHashRoute()
-  const typesResource = useApiResource<{ types: AgentType[] }>({
+  const typesResource = useApiResource<{
+    types: AgentType[]
+    origins?: AgentTypeOrigins
+  }>({
     path: '/api/agent-types?includeArchived=1',
     // Agent types are local state no file event reports; the page refreshes after its own edits.
     events: { types: [] },
@@ -62,6 +79,11 @@ export function AgentTypesPage() {
   const models = modelsResource.data?.models ?? []
   const builtInTypes = types.filter((type) => type.builtIn)
   const customTypes = types.filter((type) => !type.builtIn)
+  const origins = typesResource.data?.origins ?? {}
+  const inherited = (type: AgentType): boolean =>
+    !global && origins[type.id]?.origin === 'global'
+  const overrides = (type: AgentType): boolean =>
+    !global && Boolean(origins[type.id]?.overridesGlobal)
   const canCreate = models.length > 0
 
   const openNew = (): void => {
@@ -111,26 +133,41 @@ export function AgentTypesPage() {
   }
 
   return (
-    <div className='mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8'>
+    <div
+      className={
+        global
+          ? 'flex w-full flex-col gap-6'
+          : 'mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8'
+      }
+    >
       <div className='flex flex-col gap-3'>
-        <Button
-          type='button'
-          variant='ghost'
-          size='sm'
-          className='w-fit px-1.5 text-muted-foreground'
-          onClick={() => navigate({ to: '#/agent-center/settings' })}
-        >
-          <ArrowLeftIcon aria-hidden='true' data-icon='inline-start' />
-          Settings
-        </Button>
+        {global ? null : (
+          <Button
+            type='button'
+            variant='ghost'
+            size='sm'
+            className='w-fit px-1.5 text-muted-foreground'
+            onClick={() => navigate({ to: '#/agent-center/settings' })}
+          >
+            <ArrowLeftIcon aria-hidden='true' data-icon='inline-start' />
+            Settings
+          </Button>
+        )}
         <div className='flex flex-wrap items-start justify-between gap-3'>
           <div className='flex flex-col gap-1'>
-            <h1 className='text-2xl font-semibold tracking-tight text-balance'>
-              Agent types
-            </h1>
+            {global ? (
+              <h2 className='text-lg font-semibold tracking-tight text-balance'>
+                Shared agent types
+              </h2>
+            ) : (
+              <h1 className='text-2xl font-semibold tracking-tight text-balance'>
+                Agent types
+              </h1>
+            )}
             <p className='max-w-2xl text-sm text-pretty text-muted-foreground'>
-              Reusable prompts with a default model and effort. Create a conversation from
-              a type with New Agent in the Agents sidebar.
+              {global
+                ? 'Reusable prompts with a default model and effort, available in every project. A project can override or archive one in its own settings.'
+                : 'Reusable prompts with a default model and effort. Types from Agent Center settings appear here too; editing one saves an override for this project. Create a conversation from a type with New Agent in the Agents sidebar.'}
             </p>
           </div>
           <Button type='button' onClick={openNew} disabled={!canCreate}>
@@ -221,6 +258,10 @@ export function AgentTypesPage() {
                     ) : (
                       <Badge tone='good'>Active</Badge>
                     )}
+                    {inherited(type) ? <Badge tone='info'>Agent Center</Badge> : null}
+                    {overrides(type) ? (
+                      <Badge tone='info'>Overrides Agent Center</Badge>
+                    ) : null}
                   </div>
                   {type.description ? (
                     <p className='text-sm text-pretty text-muted-foreground'>
@@ -243,6 +284,11 @@ export function AgentTypesPage() {
                       Archived types cannot start new conversations; existing
                       conversations keep working.
                     </CardFooterHint>
+                  ) : inherited(type) ? (
+                    <CardFooterHint>
+                      Shared from Agent Center settings. Editing it here saves an override
+                      for this project.
+                    </CardFooterHint>
                   ) : null}
                   <CardFooterActions>
                     <Button
@@ -263,17 +309,30 @@ export function AgentTypesPage() {
                     >
                       {type.archivedAt ? 'Restore' : 'Archive'}
                     </Button>
-                    <Button
-                      type='button'
-                      variant='ghost'
-                      size='sm'
-                      className='text-destructive'
-                      onClick={() => setDeleteTarget(type)}
-                      disabled={busy}
-                    >
-                      <Trash2Icon aria-hidden='true' data-icon='inline-start' />
-                      Delete
-                    </Button>
+                    {inherited(type) ? null : overrides(type) ? (
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='sm'
+                        onClick={() => void remove(type)}
+                        disabled={busy}
+                      >
+                        <RotateCcwIcon aria-hidden='true' data-icon='inline-start' />
+                        Reset to Agent Center
+                      </Button>
+                    ) : (
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='sm'
+                        className='text-destructive'
+                        onClick={() => setDeleteTarget(type)}
+                        disabled={busy}
+                      >
+                        <Trash2Icon aria-hidden='true' data-icon='inline-start' />
+                        Delete
+                      </Button>
+                    )}
                   </CardFooterActions>
                 </CardFooter>
               </Card>
@@ -313,9 +372,9 @@ export function AgentTypesPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {deleteTarget?.name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes the type from the picker. A type referenced by a conversation
-              cannot be deleted; archive it instead so existing conversations keep
-              working.
+              {global
+                ? 'This removes the type from every project that has not overridden it. A type referenced by a conversation in any project cannot be deleted; archive it instead so existing conversations keep working.'
+                : 'This removes the type from the picker. A type referenced by a conversation cannot be deleted; archive it instead so existing conversations keep working.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

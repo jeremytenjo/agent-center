@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 import {
   AGENT_CENTER_AGENT_TYPE_ID,
   AGENT_CENTER_AGENT_TYPE_PROMPT,
+  CONTENT_CREATOR_AGENT_TYPE_ID,
+  CONTENT_CREATOR_AGENT_TYPE_PROMPT,
   LEGACY_AGENT_CENTER_ASSISTANT_NAME,
   LEGACY_AGENT_CENTER_ASSISTANT_TYPE_ID,
   SETUP_ASSISTANT_AGENT_TYPE_ID,
@@ -23,6 +25,9 @@ import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 // "Vite module runner has been closed". Both modules only call each other at
 // request time, so the module cycle is safe.
 import { referencedAgentTypeIds } from '../agentConversations/agentConversations'
+import { globalProviderRoot } from '../providerSource/providerSource'
+import { readProjects } from '../../repositories/readProjects/readProjects'
+import { resolveUserDataDirectory } from '../../storage/resolveUserDataDirectory/resolveUserDataDirectory'
 
 import type { z } from 'zod'
 
@@ -107,6 +112,30 @@ export function builtInSetupAssistantAgentType(): AgentType {
   })
 }
 
+export function builtInContentCreatorAgentType(): AgentType {
+  return agentTypeSchema.parse({
+    id: CONTENT_CREATOR_AGENT_TYPE_ID,
+    name: 'Content Creator',
+    description:
+      'Built-in partner for turning development work into posts, articles, and updates. It proposes ideas grounded in your conversations and code, then drafts them with you.',
+    systemPrompt: CONTENT_CREATOR_AGENT_TYPE_PROMPT,
+    defaultModelId: defaultAgentModelSettings.defaultModelId,
+    defaultEffort: defaultAgentModelSettings.defaultEffort,
+    builtIn: true,
+    instructionProfile: 'general' as const,
+    requiresFeature: false,
+    createdAt: builtInTimestamp,
+    updatedAt: builtInTimestamp,
+  })
+}
+
+const builtInAgentTypes = (): AgentType[] => [
+  builtInAgentCenterAgentType(),
+  builtInSetupAssistantAgentType(),
+  builtInTaskAgentType(),
+  builtInContentCreatorAgentType(),
+]
+
 export function isStartableAgentType(props: { type: AgentType }): boolean {
   return !props.type.requiresFeature
 }
@@ -118,38 +147,46 @@ const isLegacyAgentCenterAssistant = (type: AgentType): boolean =>
   type.id === LEGACY_AGENT_CENTER_ASSISTANT_TYPE_ID ||
   isLegacyAgentCenterAssistantName(type.name)
 
+/** Where a type in a merged list comes from. */
+export type AgentTypeOrigin = 'built-in' | 'global' | 'project'
+
+/** The settings an edit writes to: Agent Center settings or one project. */
+export type AgentTypeLayer = 'global' | 'project'
+
+export type AgentTypeOrigins = Record<
+  string,
+  { origin: AgentTypeOrigin; overridesGlobal?: boolean }
+>
+
 /**
- * The built-in type always wins over any stored copy. A stored copy is dropped
- * instead of trusted, so hand-editing the file cannot rewrite or remove the
- * Agent Center type.
+ * Stored custom types, without the built-ins. A stored built-in copy is
+ * dropped instead of trusted, so hand-editing a file cannot rewrite or remove
+ * a built-in type.
  */
-const normalizeTypes = (props: { types: AgentType[] }): AgentType[] => {
-  const seen = new Set<string>([AGENT_CENTER_AGENT_TYPE_ID])
-  const custom = props.types.filter((type) => {
-    if (type.id === AGENT_CENTER_AGENT_TYPE_ID) return false
-    if (type.id === SETUP_ASSISTANT_AGENT_TYPE_ID) return false
+const customTypes = (props: { types: AgentType[] }): AgentType[] => {
+  const builtInIds = new Set(builtInAgentTypes().map((type) => type.id))
+  const seen = new Set<string>()
+  return props.types.filter((type) => {
+    if (builtInIds.has(type.id) && type.id !== 'task') return false
+    if (type.id === 'task' && type.requiresFeature === false && type.builtIn) return false
     // The former Agent Center Assistant is now part of the built-in setup
     // assistant. Historical conversations keep their snapshots; the type is
     // not startable or editable as a duplicate.
     if (isLegacyAgentCenterAssistant(type)) return false
-    if (type.id === 'task' && type.requiresFeature === false && type.builtIn) return false
     if (seen.has(type.id)) return false
     seen.add(type.id)
     return true
   })
-  return [
-    builtInAgentCenterAgentType(),
-    builtInSetupAssistantAgentType(),
-    builtInTaskAgentType(),
-    ...custom,
-  ]
 }
 
 const writeTypesFile = async (props: {
   root: string
   types: AgentType[]
 }): Promise<void> => {
-  const parsed = agentTypesFileSchema.parse({ schemaVersion: 1, types: props.types })
+  const parsed = agentTypesFileSchema.parse({
+    schemaVersion: 1,
+    types: customTypes({ types: props.types }),
+  })
   const directory = settingsDirectory(props)
   await mkdir(directory, { recursive: true, mode: 0o700 })
   await chmod(directory, 0o700).catch(() => undefined)
@@ -160,24 +197,14 @@ const writeTypesFile = async (props: {
   await rename(temporary, target)
 }
 
-export async function readAgentTypes(props: {
-  root: string
-}): Promise<{ types: AgentType[]; file: string }> {
+/** The custom types one settings root stores, or none when it has no file. */
+async function readStoredTypes(props: { root: string }): Promise<AgentType[]> {
   const file = typesFile(props)
   let raw: string
   try {
     raw = await readFile(file, 'utf8')
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return {
-        types: [
-          builtInAgentCenterAgentType(),
-          builtInSetupAssistantAgentType(),
-          builtInTaskAgentType(),
-        ],
-        file,
-      }
-    }
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
     throw error
   }
   let parsed: unknown
@@ -186,7 +213,7 @@ export async function readAgentTypes(props: {
   } catch {
     throw new AgentCenterError({
       code: ERROR_CODES.internal,
-      message: `Agent types at ${file} are not valid JSON. Fix or remove .agent-center/agent-types.json before retrying.`,
+      message: `Agent types at ${file} are not valid JSON. Fix or remove ${file} before retrying.`,
       details: { file },
     })
   }
@@ -201,16 +228,83 @@ export async function readAgentTypes(props: {
       details: { file },
     })
   }
-  return { types: normalizeTypes({ types: result.data.types }), file }
+  return customTypes({ types: result.data.types })
+}
+
+/**
+ * The root that stores Agent Center's global agent types, or null when this
+ * server has no global settings (outside the desktop app) or is itself
+ * serving them.
+ */
+function globalTypesRoot(props: { root: string }): string | null {
+  const global = globalProviderRoot().root
+  if (!global || resolve(global) === resolve(props.root)) return null
+  return global
+}
+
+function settingsRootFor(props: { root: string; layer: AgentTypeLayer }): string {
+  if (props.layer === 'project') return props.root
+  const global = globalProviderRoot().root
+  if (!global)
+    throw new AgentCenterError({
+      code: ERROR_CODES.invalidArguments,
+      message:
+        'Agent Center settings are available when Agent Center runs as the desktop app.',
+    })
+  return global
+}
+
+/**
+ * The agent types a root sees. A project sees the built-ins, then Agent
+ * Center's global types, then its own: a project type with a global type's id
+ * overrides it in that project. The global layer sees the built-ins and the
+ * global types.
+ */
+export async function readAgentTypes(props: {
+  root: string
+  layer?: AgentTypeLayer
+}): Promise<{ types: AgentType[]; file: string; origins: AgentTypeOrigins }> {
+  const layer = props.layer ?? 'project'
+  const builtIns = builtInAgentTypes()
+  const origins: AgentTypeOrigins = Object.fromEntries(
+    builtIns.map((type) => [type.id, { origin: 'built-in' as const }]),
+  )
+  if (layer === 'global') {
+    const root = settingsRootFor({ root: props.root, layer })
+    const global = await readStoredTypes({ root })
+    global.forEach((type) => (origins[type.id] = { origin: 'global' }))
+    return { types: [...builtIns, ...global], file: typesFile({ root }), origins }
+  }
+  const globalRoot = globalTypesRoot(props)
+  const global = globalRoot ? await readStoredTypes({ root: globalRoot }) : []
+  const own = await readStoredTypes({ root: props.root })
+  const ownById = new Map(own.map((type) => [type.id, type]))
+  const inherited = global.map((type) => {
+    const override = ownById.get(type.id)
+    origins[type.id] = override
+      ? { origin: 'project', overridesGlobal: true }
+      : { origin: 'global' }
+    return override ?? type
+  })
+  const globalIds = new Set(global.map((type) => type.id))
+  const projectOnly = own.filter((type) => !globalIds.has(type.id))
+  projectOnly.forEach((type) => (origins[type.id] = { origin: 'project' }))
+  return {
+    types: [...builtIns, ...inherited, ...projectOnly],
+    file: typesFile(props),
+    origins,
+  }
 }
 
 export async function listAgentTypes(props: {
   root: string
+  layer?: AgentTypeLayer
   includeArchived?: boolean
-}): Promise<AgentTypesView> {
-  const { types } = await readAgentTypes({ root: props.root })
+}): Promise<AgentTypesView & { origins: AgentTypeOrigins }> {
+  const { types, origins } = await readAgentTypes(props)
   return {
     types: props.includeArchived ? types : types.filter((type) => !type.archivedAt),
+    origins,
   }
 }
 
@@ -239,21 +333,41 @@ const slugify = (props: { value: string }): string => {
   return slug
 }
 
-const nextTypeId = (props: { types: AgentType[]; candidate: string }): string => {
-  const ids = new Set(props.types.map((type) => type.id))
+const nextTypeId = (props: { ids: Set<string>; candidate: string }): string => {
   let id = props.candidate
   let suffix = 2
-  while (ids.has(id)) {
+  while (props.ids.has(id)) {
     id = `${props.candidate}-${suffix}`
     suffix += 1
   }
   return id
 }
 
+type LayerResult = { type: AgentType; types: AgentType[]; origins: AgentTypeOrigins }
+
+/** Writes one layer's stored types, then returns the merged view of the root. */
+async function saveLayer(props: {
+  root: string
+  layer: AgentTypeLayer
+  stored: AgentType[]
+}): Promise<{ types: AgentType[]; origins: AgentTypeOrigins }> {
+  await writeTypesFile({
+    root: settingsRootFor({ root: props.root, layer: props.layer }),
+    types: props.stored,
+  })
+  const { types, origins } = await readAgentTypes({
+    root: props.root,
+    layer: props.layer,
+  })
+  return { types, origins }
+}
+
 export async function createAgentType(props: {
   root: string
+  layer?: AgentTypeLayer
   input: AgentTypeInput | unknown
-}): Promise<{ type: AgentType; types: AgentType[] }> {
+}): Promise<LayerResult> {
+  const layer = props.layer ?? 'project'
   const input = parseOrThrow({
     schema: agentTypeInputSchema,
     value: props.input,
@@ -266,10 +380,15 @@ export async function createAgentType(props: {
         'Agent Center assistance is part of the built-in Agent Center Assistant. Start that type instead.',
     })
   }
-  const { types } = await readAgentTypes({ root: props.root })
+  const { types: visible } = await readAgentTypes({ root: props.root, layer })
+  // A new global type must not take the id of a type some project defines.
+  const ids = new Set(visible.map((type) => type.id))
+  const stored = await readStoredTypes({
+    root: settingsRootFor({ root: props.root, layer }),
+  })
   const now = new Date().toISOString()
   const type = agentTypeSchema.parse({
-    id: nextTypeId({ types, candidate: slugify({ value: input.name }) }),
+    id: nextTypeId({ ids, candidate: slugify({ value: input.name }) }),
     name: input.name,
     description: input.description ?? '',
     systemPrompt: input.systemPrompt,
@@ -281,85 +400,124 @@ export async function createAgentType(props: {
     createdAt: now,
     updatedAt: now,
   })
-  const next = [...types, type]
-  await writeTypesFile({ root: props.root, types: next })
-  return { type, types: next }
+  return {
+    type,
+    ...(await saveLayer({ root: props.root, layer, stored: [...stored, type] })),
+  }
+}
+
+/**
+ * Applies a change to a type in one layer. In a project, changing a global
+ * type saves a project override; the global type itself is unchanged.
+ */
+async function changeType(props: {
+  root: string
+  layer: AgentTypeLayer
+  id: string
+  verb: string
+  change: (type: AgentType) => AgentType
+}): Promise<LayerResult> {
+  const { types } = await readAgentTypes({ root: props.root, layer: props.layer })
+  const existing = types.find((candidate) => candidate.id === props.id)
+  if (!existing) {
+    throw new AgentCenterError({
+      code: ERROR_CODES.selectionNotFound,
+      message: `Agent type ${props.id} no longer exists.`,
+    })
+  }
+  if (existing.builtIn) {
+    throw new AgentCenterError({
+      code: ERROR_CODES.invalidArguments,
+      message: `The built-in ${existing.name} type cannot be ${props.verb}.`,
+    })
+  }
+  const stored = await readStoredTypes({
+    root: settingsRootFor({ root: props.root, layer: props.layer }),
+  })
+  const type = agentTypeSchema.parse({
+    ...props.change(existing),
+    updatedAt: new Date().toISOString(),
+  })
+  const next = stored.some((candidate) => candidate.id === props.id)
+    ? stored.map((candidate) => (candidate.id === props.id ? type : candidate))
+    : [...stored, type]
+  return {
+    type,
+    ...(await saveLayer({ root: props.root, layer: props.layer, stored: next })),
+  }
 }
 
 export async function updateAgentType(props: {
   root: string
+  layer?: AgentTypeLayer
   id: string
   input: AgentTypeUpdateInput | unknown
-}): Promise<{ type: AgentType; types: AgentType[] }> {
+}): Promise<LayerResult> {
   const input = parseOrThrow({
     schema: agentTypeUpdateInputSchema,
     value: props.input,
     fallbackMessage: 'The agent type change is invalid.',
   })
-  const { types } = await readAgentTypes({ root: props.root })
-  const existing = types.find((candidate) => candidate.id === props.id)
-  if (!existing) {
-    throw new AgentCenterError({
-      code: ERROR_CODES.selectionNotFound,
-      message: `Agent type ${props.id} no longer exists.`,
-    })
-  }
-  if (existing.builtIn) {
-    throw new AgentCenterError({
-      code: ERROR_CODES.invalidArguments,
-      message: 'The built-in Agent Center type cannot be edited.',
-    })
-  }
-  const type = agentTypeSchema.parse({
-    ...existing,
-    ...(input.name !== undefined ? { name: input.name } : {}),
-    ...(input.description !== undefined ? { description: input.description } : {}),
-    ...(input.systemPrompt !== undefined ? { systemPrompt: input.systemPrompt } : {}),
-    ...(input.defaultModelId !== undefined
-      ? { defaultModelId: input.defaultModelId }
-      : {}),
-    ...(input.defaultEffort !== undefined ? { defaultEffort: input.defaultEffort } : {}),
-    updatedAt: new Date().toISOString(),
+  return changeType({
+    root: props.root,
+    layer: props.layer ?? 'project',
+    id: props.id,
+    verb: 'edited',
+    change: (existing) => ({
+      ...existing,
+      ...(input.name !== undefined ? { name: input.name } : {}),
+      ...(input.description !== undefined ? { description: input.description } : {}),
+      ...(input.systemPrompt !== undefined ? { systemPrompt: input.systemPrompt } : {}),
+      ...(input.defaultModelId !== undefined
+        ? { defaultModelId: input.defaultModelId }
+        : {}),
+      ...(input.defaultEffort !== undefined
+        ? { defaultEffort: input.defaultEffort }
+        : {}),
+    }),
   })
-  const next = types.map((candidate) => (candidate.id === props.id ? type : candidate))
-  await writeTypesFile({ root: props.root, types: next })
-  return { type, types: next }
 }
 
 export async function setAgentTypeArchived(props: {
   root: string
+  layer?: AgentTypeLayer
   id: string
   archived: boolean
-}): Promise<{ type: AgentType; types: AgentType[] }> {
-  const { types } = await readAgentTypes({ root: props.root })
-  const existing = types.find((candidate) => candidate.id === props.id)
-  if (!existing) {
-    throw new AgentCenterError({
-      code: ERROR_CODES.selectionNotFound,
-      message: `Agent type ${props.id} no longer exists.`,
-    })
-  }
-  if (existing.builtIn) {
-    throw new AgentCenterError({
-      code: ERROR_CODES.invalidArguments,
-      message: 'The built-in Agent Center type cannot be archived.',
-    })
-  }
-  const type = agentTypeSchema.parse({
-    ...existing,
-    archivedAt: props.archived ? new Date().toISOString() : undefined,
-    updatedAt: new Date().toISOString(),
+}): Promise<LayerResult> {
+  return changeType({
+    root: props.root,
+    layer: props.layer ?? 'project',
+    id: props.id,
+    verb: 'archived',
+    change: (existing) => ({
+      ...existing,
+      archivedAt: props.archived ? new Date().toISOString() : undefined,
+    }),
   })
-  const next = types.map((candidate) => (candidate.id === props.id ? type : candidate))
-  await writeTypesFile({ root: props.root, types: next })
-  return { type, types: next }
 }
 
+/** Every registered project root, for checks that span projects. */
+function registeredProjectRoots(): string[] {
+  const { userDataDirectory } = resolveUserDataDirectory({})
+  const { projects } = readProjects({
+    file: join(userDataDirectory, 'projects.json'),
+    legacyFile: join(userDataDirectory, 'project.json'),
+  })
+  return projects.map((project) => project.path)
+}
+
+/**
+ * Deletes a type from one layer. In a project, deleting an override resets the
+ * type to its global version; a global type itself is deleted from Agent
+ * Center settings. A type a conversation uses is archived instead.
+ */
 export async function deleteAgentType(props: {
   root: string
+  layer?: AgentTypeLayer
   id: string
-}): Promise<{ types: AgentType[] }> {
-  const { types } = await readAgentTypes({ root: props.root })
+}): Promise<{ types: AgentType[]; origins: AgentTypeOrigins }> {
+  const layer = props.layer ?? 'project'
+  const { types, origins } = await readAgentTypes({ root: props.root, layer })
   const existing = types.find((candidate) => candidate.id === props.id)
   if (!existing) {
     throw new AgentCenterError({
@@ -370,18 +528,39 @@ export async function deleteAgentType(props: {
   if (existing.builtIn) {
     throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
-      message: 'The built-in Agent Center type cannot be deleted.',
+      message: `The built-in ${existing.name} type cannot be deleted.`,
     })
   }
-  const referenced = await referencedAgentTypeIds({ root: props.root })
-  if (referenced.has(props.id)) {
+  const origin = origins[props.id]
+  if (layer === 'project' && origin?.origin === 'global') {
     throw new AgentCenterError({
-      code: ERROR_CODES.conflict,
+      code: ERROR_CODES.invalidArguments,
       message:
-        'This agent type is used by existing conversations. Archive it instead of deleting it.',
+        'This type comes from Agent Center settings. Delete it there, or archive it to hide it in this project.',
     })
   }
-  const next = types.filter((candidate) => candidate.id !== props.id)
-  await writeTypesFile({ root: props.root, types: next })
-  return { types: next }
+  if (!origin?.overridesGlobal) {
+    const roots =
+      layer === 'global'
+        ? [...new Set([props.root, ...registeredProjectRoots()])]
+        : [props.root]
+    for (const root of roots) {
+      const referenced = await referencedAgentTypeIds({ root }).catch(() => new Set())
+      if (referenced.has(props.id)) {
+        throw new AgentCenterError({
+          code: ERROR_CODES.conflict,
+          message:
+            'This agent type is used by existing conversations. Archive it instead of deleting it.',
+        })
+      }
+    }
+  }
+  const stored = await readStoredTypes({
+    root: settingsRootFor({ root: props.root, layer }),
+  })
+  return saveLayer({
+    root: props.root,
+    layer,
+    stored: stored.filter((candidate) => candidate.id !== props.id),
+  })
 }

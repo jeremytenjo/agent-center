@@ -17,11 +17,13 @@ import type { AppSettingsTab, DebugSection } from '../../hooks/useHashRoute'
 import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { setActiveProviderScope } from '../../lib/providerScope/providerScope'
 import { AgentModelsPage } from '../AgentModelsPage/AgentModelsPage'
+import { AgentTypesPage } from '../AgentTypesPage/AgentTypesPage'
 import { useProviderSource } from '../AgentSettingsPage/ProviderSourceSettings/ProviderSourceSettings'
 import { DebugSettings } from './DebugSettings/DebugSettings'
 
 const APP_SETTINGS_TABS: { id: AppSettingsTab; label: string }[] = [
   { id: 'ai-providers', label: 'AI Providers' },
+  { id: 'agent-types', label: 'Agent Types' },
   { id: 'debug', label: 'Debug' },
 ]
 
@@ -45,7 +47,7 @@ export function AppSettingsPage(props: {
       void mutate(
         (key) =>
           typeof key === 'string' &&
-          /^\/api\/(agent-models|codex-accounts|claude-account|provider-source)/.test(
+          /^\/api\/(agent-models|agent-types|codex-accounts|claude-account|provider-source)/.test(
             key,
           ),
       )
@@ -72,6 +74,7 @@ function AppSettingsContent(props: {
   const { data, error } = useProviderSource()
   const [headerActions, setHeaderActions] = useState<HTMLDivElement | null>(null)
   const debug = props.tab === 'debug'
+  const providers = props.tab === 'ai-providers'
   return (
     <div
       className={
@@ -106,10 +109,12 @@ function AppSettingsContent(props: {
                 <p className='max-w-xl text-pretty text-sm text-foreground/75'>
                   {debug
                     ? 'Inspect running project servers and processes on this machine.'
-                    : 'Shared provider accounts and model defaults across projects.'}
+                    : providers
+                      ? 'Shared provider accounts and model defaults across projects.'
+                      : 'Agent types every project can start. A project can override them in its own settings.'}
                 </p>
               </div>
-              {!debug ? (
+              {providers ? (
                 <div
                   ref={setHeaderActions}
                   className='flex shrink-0 items-center gap-2'
@@ -171,6 +176,23 @@ function AppSettingsContent(props: {
                 />
                 <AgentModelsPage view='defaults' />
               </ProviderScopeProvider>
+            )}
+          </TabsContent>
+          <TabsContent value='agent-types' className='flex flex-col gap-6'>
+            {error ? null : !data ? (
+              <Skeleton className='h-40 w-full' />
+            ) : data.scope !== 'global' ? (
+              <Empty>
+                <EmptyHeader>
+                  <EmptyTitle>Shared agent types need the desktop app</EmptyTitle>
+                  <EmptyDescription className='text-pretty'>
+                    Agent types shared by every project are available when Agent Center
+                    runs as the desktop app. Each project can still define its own.
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            ) : (
+              <AgentTypesPage scope='global' />
             )}
           </TabsContent>
           <TabsContent value='debug' className='flex flex-col gap-6'>

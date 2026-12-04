@@ -4,7 +4,7 @@ import { withAgentCenterParams } from '../../../lib/agentFeatureUrl'
 import { TerminalProcessesSettings } from './TerminalProcessesSettings/TerminalProcessesSettings'
 
 const DEBUG_SECTIONS: { id: DebugSection; label: string }[] = [
-  { id: 'terminal-processes', label: 'Terminal processes' },
+  { id: 'terminal-processes', label: 'Terminal Processes' },
 ]
 
 /** Debugging tools that belong to the machine and project, not to one feature. */
