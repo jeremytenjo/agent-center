@@ -64,6 +64,12 @@ export const contentFieldsSchema = z
         z
           .object({
             destination: name,
+            id: z.uuid().optional(),
+            accountId: z.uuid().optional(),
+            fingerprint: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+            payloadFingerprint: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+            verification: z.enum(['user-confirmed', 'provider-confirmed', 'verified']).optional(),
+            parts: z.array(z.object({ externalId: name.optional(), url: link.optional() })).max(25).optional(),
             status: z.enum(['draft', 'scheduled', 'published', 'withdrawn']),
             scheduledAt: timestamp.optional(),
             publishedAt: timestamp.optional(),
@@ -131,13 +137,13 @@ export const contentMetadataSchema = contentFieldsSchema
         message: 'Published content requires explicit destination publication evidence.',
       })
     if (
-      new Set(metadata.publications.map((item) => item.destination)).size !==
+      new Set(metadata.publications.map((item) => item.id ?? item.destination)).size !==
       metadata.publications.length
     )
       context.addIssue({
         code: 'custom',
         path: ['publications'],
-        message: 'Use one record per destination.',
+        message: 'Publication identities must be unique.',
       })
     if (
       new Set(metadata.media.map((item) => item.path.toLowerCase())).size !==

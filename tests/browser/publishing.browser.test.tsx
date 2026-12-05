@@ -1,0 +1,150 @@
+import { afterEach, expect, test, vi } from 'vitest'
+import { render } from 'vitest-browser-react'
+import { SWRConfig } from 'swr'
+import { PublishingInspector } from '../../src/components/ContentStudio/Publishing/PublishingInspector'
+import { PublishingView } from '../../src/components/ContentStudio/Publishing/PublishingView'
+import { contentMetadataSchema } from '../../src/schemas/content.schema'
+
+const projectId = 'project-one'
+const generatedAt = '2026-12-05T10:00:00.000Z'
+const entry = {
+  path: 'content/posts/launch',
+  category: 'posts' as const,
+  metadata: contentMetadataSchema.parse({
+    id: 'launch',
+    title: 'Release preview',
+    type: 'short-post',
+    status: 'approved',
+    schemaVersion: 1,
+    createdAt: generatedAt,
+    updatedAt: generatedAt,
+  }),
+  body: 'We released the approved build.',
+  token: 'entry-token',
+  diagnostics: [],
+  media: [],
+}
+const preview = {
+  account: undefined,
+  fingerprint: 'f'.repeat(64),
+  entryToken: entry.token,
+  warnings: ['Review the release evidence before posting.'],
+  errors: [],
+  payload: {
+    title: entry.metadata.title,
+    revision: 'a'.repeat(64),
+    text: [entry.body],
+    media: [],
+    destination: 'x',
+    options: {},
+  },
+}
+const catalog = {
+  currentProjectId: projectId,
+  projects: [{ projectId, name: 'Project one' }],
+  accounts: [],
+  destinations: [
+    {
+      id: 'x',
+      label: 'X',
+      api: true,
+      capabilities: ['text', 'threads'],
+      manualUrl: 'https://x.com/compose/post',
+    },
+  ],
+  jobs: [
+    {
+      id: 'job-one',
+      projectId,
+      featureId: 'fixture-feature',
+      contentId: 'launch',
+      destination: 'x',
+      accountId: null,
+      title: 'Release preview',
+      createdAt: Date.parse(generatedAt),
+      dueAt: Date.parse(generatedAt),
+      status: 'reconcile',
+      attempts: 1,
+      parts: [],
+      diagnostic: 'Provider outcome is uncertain.',
+      fingerprint: 'f'.repeat(64),
+    },
+  ],
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+test('manual preview and confirmation preserve the approved payload', async () => {
+  const confirmPublishing = vi.fn(async () => ({ job: { status: 'recording' } }))
+  vi.stubGlobal('agentCenterDesktop', { confirmPublishing })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, request?: RequestInit) => {
+      const body = JSON.parse(String(request?.body))
+      return Response.json(body.operation === 'preview' ? { preview } : catalog)
+    }),
+  )
+  const mount = await render(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <PublishingInspector
+        entry={entry}
+        reference={{ projectId, id: 'launch' }}
+        disabled={false}
+        onRecorded={() => {}}
+      />
+    </SWRConfig>,
+  )
+  await mount.getByRole('button', { name: 'Prepare preview' }).click()
+  await expect.element(mount.getByText(entry.body)).toBeVisible()
+  await expect.element(mount.getByText(preview.warnings[0])).toBeVisible()
+  await expect
+    .element(mount.getByRole('link', { name: 'Open X' }))
+    .toHaveAttribute('href', 'https://x.com/compose/post')
+  expect(confirmPublishing).not.toHaveBeenCalled()
+  await mount
+    .getByRole('textbox', { name: 'Published URL' })
+    .fill('https://x.com/i/web/status/42')
+  await mount.getByRole('button', { name: 'Confirm manual publication' }).click()
+  await expect.poll(() => confirmPublishing.mock.calls.length).toBe(1)
+  expect(confirmPublishing).toHaveBeenCalledWith(
+    expect.objectContaining({
+      operation: 'record',
+      fingerprint: preview.fingerprint,
+      selection: expect.objectContaining({
+        projectId,
+        contentId: 'launch',
+        destination: 'x',
+        accountId: undefined,
+      }),
+      evidence: expect.objectContaining({ url: 'https://x.com/i/web/status/42' }),
+    }),
+  )
+})
+
+test('Publishing shows reconciliation details and filters by feature', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, request?: RequestInit) => {
+      const { operation } = JSON.parse(String(request?.body))
+      if (operation === 'list') return Response.json({ entries: [], diagnostics: [] })
+      if (operation === 'details')
+        return Response.json({ job: { ...catalog.jobs[0], payload: preview.payload } })
+      return Response.json(catalog)
+    }),
+  )
+  const mount = await render(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <PublishingView active onOpen={() => {}} />
+    </SWRConfig>,
+  )
+  await expect.element(mount.getByText('Needs reconciliation')).toBeVisible()
+  await mount.getByRole('textbox', { name: 'Feature ID' }).fill('other-feature')
+  await expect
+    .element(mount.getByText('No publication jobs match this scope.'))
+    .toBeVisible()
+  await mount.getByRole('textbox', { name: 'Feature ID' }).fill('fixture-feature')
+  await mount.getByRole('button', { name: 'Release preview' }).click()
+  await expect.element(mount.getByRole('dialog')).toBeVisible()
+  await expect.element(mount.getByText('Provider outcome is uncertain.')).toBeVisible()
+  await expect.element(mount.getByText(entry.body)).toBeVisible()
+})

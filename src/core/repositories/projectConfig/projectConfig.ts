@@ -451,6 +451,15 @@ const serializeProjectConfig = (config: ProjectConfig): string => {
     lines.push(`    agentWorktrees: ${config.workspaces.agentWorktrees},`)
     lines.push('  },')
   }
+  if (config.publishing?.website) {
+    lines.push('  publishing: {')
+    lines.push('    website: {')
+    lines.push(`      workflow: ${quote(config.publishing.website.workflow)},`)
+    if (config.publishing.website.publicBaseUrl)
+      lines.push(`      publicBaseUrl: ${quote(config.publishing.website.publicBaseUrl)},`)
+    lines.push('    },')
+    lines.push('  },')
+  }
   if (config.project?.logoPath) {
     lines.push('  project: {')
     lines.push(`    logoPath: ${quote(config.project.logoPath)},`)

@@ -521,7 +521,19 @@ export function mutateContentFiles(props: {
       else next[key] = value
     })
     body = request.body ?? body
+    if (
+      document.metadata.status === 'approved' &&
+      request.fields?.status === undefined &&
+      (body !== document.body || Object.entries(request.fields ?? {}).some(([key, value]) =>
+        key !== 'publications' &&
+        JSON.stringify(value ?? undefined) !== JSON.stringify(document.metadata[key as keyof typeof document.metadata]),
+      ))
+    )
+      next.status = 'in-review'
   }
+  if (document.metadata.status === 'approved' &&
+    ['attach', 'rename-media', 'remove-media', 'reassociate'].includes(request.action))
+    next.status = 'in-review'
   if (request.action === 'archive') next.status = 'archived'
   if (request.action === 'restore') {
     if (document.metadata.status !== 'archived')

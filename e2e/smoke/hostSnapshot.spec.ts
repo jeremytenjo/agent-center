@@ -106,12 +106,23 @@ test.describe('the shipped desktop app', () => {
         defaultEffort: 'medium',
       },
     })
-    conversationId = (
-      await createAgentConversation({
-        root: project.root,
-        input: { typeId: type.id, title: 'Release notes conversation' },
-      })
-    ).id
+    const previousDatabase = process.env.AGENT_CENTER_DATABASE_PATH
+    const previousProfile = process.env.AGENT_CENTER_USER_DATA
+    process.env.AGENT_CENTER_DATABASE_PATH = join(project.userData, 'agent-center.sqlite')
+    process.env.AGENT_CENTER_USER_DATA = project.userData
+    try {
+      conversationId = (
+        await createAgentConversation({
+          root: project.root,
+          input: { typeId: type.id, title: 'Release notes conversation' },
+        })
+      ).id
+    } finally {
+      if (previousDatabase === undefined) delete process.env.AGENT_CENTER_DATABASE_PATH
+      else process.env.AGENT_CENTER_DATABASE_PATH = previousDatabase
+      if (previousProfile === undefined) delete process.env.AGENT_CENTER_USER_DATA
+      else process.env.AGENT_CENTER_USER_DATA = previousProfile
+    }
     const state = await updateHostSnapshot({
       repo: repositoryRoot,
       userData: project.userData,
@@ -355,6 +366,52 @@ if (process.argv[2] === 'auth') {
       'The fixture scan took 20 ms.',
     )
     await page.getByRole('button', { name: 'Back to list', exact: true }).click()
+  })
+
+  test('Publishing opens and prepares a manual preview in the packaged app', async () => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const created = await page.evaluate(async () => {
+      const response = await fetch('/api/content', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ operation: 'mutate', mutation: {
+          action: 'create', category: 'posts', fields: { title: 'Fixture launch notes', type: 'short-post', status: 'approved' },
+          body: 'The publication preview preserves the approved wording.',
+        } }),
+      })
+      return { ok: response.ok, data: await response.json() }
+    })
+    expect(created.ok, JSON.stringify(created.data)).toBe(true)
+    const studio = page.getByRole('tab', { name: 'Content Studio', exact: true })
+    const setup = page.getByRole('button', { name: 'Back to agent conversations' })
+    if (await setup.isVisible()) await setup.click()
+    await studio.click()
+    await page.getByRole('tab', { name: 'Publishing', exact: true }).click()
+    await expect(page.getByText('Publishing queue', { exact: true })).toBeVisible()
+    const content = page.getByRole('button', { name: 'Fixture launch notes', exact: true })
+    await expect(content).toBeVisible()
+    await page.screenshot({ path: test.info().outputPath('publishing-queue.png') })
+    await content.click()
+    await expect(page.getByRole('textbox', { name: 'Markdown body' })).toBeVisible()
+    const section = page.locator('summary').filter({ hasText: /^Publishing$/ })
+    await expect(section).toBeVisible()
+    await section.click()
+    await page.getByRole('button', { name: 'Prepare preview', exact: true }).click()
+    await expect(page.locator('pre').filter({ hasText: 'The publication preview preserves the approved wording.' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Open X' })).toHaveAttribute('href', 'https://x.com/compose/post')
+    await expect(page.getByRole('button', { name: 'Confirm manual publication' })).toBeDisabled()
+    await page.screenshot({ path: test.info().outputPath('publishing-preview.png') })
+    await page.getByRole('button', { name: 'Confirm manual publication' }).scrollIntoViewIfNeeded()
+    await page.screenshot({ path: test.info().outputPath('publishing-manual-actions.png') })
+    expect(await page.evaluate(() => typeof window.agentCenterDesktop?.confirmPublishing)).toBe('function')
+    const unauthorized = await page.evaluate(async (id) => {
+      const response = await fetch('/api/content/publishing', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ operation: 'authorize', selection: { contentId: id, destination: 'x' }, fingerprint: '0'.repeat(64) }),
+      })
+      return { ok: response.ok, body: await response.json() }
+    }, created.data.entry.id)
+    expect(unauthorized.ok).toBe(false)
+    expect(unauthorized.body.error.message).toMatch(/desktop/)
   })
 
   test('Content Studio opens, edits, inspects and restores against the packaged host', async () => {

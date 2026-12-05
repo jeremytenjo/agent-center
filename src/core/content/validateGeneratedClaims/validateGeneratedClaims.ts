@@ -27,6 +27,12 @@ function asserts(props: { text: string; pattern: RegExp }) {
   })
   return { hasAssertion }
 }
+export function inspectReleaseAssertions(props: { text: string }) {
+  return {
+    release: asserts({ text: props.text, pattern: releaseLanguage }).hasAssertion,
+    deployment: asserts({ text: props.text, pattern: deploymentLanguage }).hasAssertion,
+  }
+}
 const numeric =
   /(?<![\p{L}\d])[-+]?\d+(?:[.,]\d+)*(?:\s?(?:%|ms\b|seconds?\b|minutes?\b|hours?\b|[KMG]B\b|×|x\b))?/giu
 const revision = /\b[0-9a-f]{40}(?:[0-9a-f]{24})?\b/gi
@@ -75,15 +81,10 @@ export function validateGeneratedClaims(props: {
         'unsupported',
         'A source reference or quotation could not be matched.',
       )
-    if (
-      asserts({ text: claim.text, pattern: deploymentLanguage }).hasAssertion &&
-      !matched.some((fact) => fact.kind === 'deployment')
-    )
+    const assertions = inspectReleaseAssertions({ text: claim.text })
+    if (assertions.deployment && !matched.some((fact) => fact.kind === 'deployment'))
       return report('unsupported', 'Deployment needs its own evidence.')
-    if (
-      asserts({ text: claim.text, pattern: releaseLanguage }).hasAssertion &&
-      !matched.some((fact) => fact.kind === 'release')
-    )
+    if (assertions.release && !matched.some((fact) => fact.kind === 'release'))
       return report('unsupported', 'Public availability requires release evidence.')
     const joined = matched
       .filter((fact) => fact.kind !== 'editorial')

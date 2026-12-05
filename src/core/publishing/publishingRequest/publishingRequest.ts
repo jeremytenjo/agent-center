@@ -1,0 +1,293 @@
+import { manageExternalSchedule } from '../../activity/externalActivity/manageExternalSchedule/manageExternalSchedule'
+import { loadContent } from '../../content/contentIndex/contentIndex'
+import { publishingRequestSchema } from '../../../schemas/publishing.schema'
+import { contentError } from '../../content/contentRepository/utils/contentFiles'
+import { resolveContentProjects } from '../../content/resolveContentProjects/resolveContentProjects'
+import { ERROR_CODES } from '../../errors/AgentCenterError'
+import { publishingAccounts } from '../publishingAccounts/publishingAccounts'
+import { defaultPublishingRegistry } from '../defaultPublishingRegistry/defaultPublishingRegistry'
+import { publishingPreview } from '../publishingPreview/publishingPreview'
+import { publishingQueue } from '../publishingQueue/publishingQueue'
+import { runPublishingWorker } from '../runPublishingWorker/runPublishingWorker'
+
+let schedulerStatus:
+  | {
+      checkedAt: number
+      status: Promise<{ supported: boolean; installed: boolean; diagnostic?: string }>
+    }
+  | undefined
+
+function publishingSchedulerStatus() {
+  if (!schedulerStatus || Date.now() - schedulerStatus.checkedAt > 30_000) {
+    schedulerStatus = {
+      checkedAt: Date.now(),
+      status: manageExternalSchedule({ action: 'status', confirm: false }).catch(() => ({
+        supported: process.platform === 'darwin',
+        installed: false,
+        diagnostic: 'Could not inspect the local activity scheduler.',
+      })),
+    }
+  }
+  return { status: schedulerStatus.status }
+}
+
+export async function publishingRequest(props: {
+  root: string
+  request: unknown
+  trusted?: boolean
+  describe?: boolean
+}) {
+  if (process.env.AC_FEATURE_ID?.trim())
+    contentError({
+      code: ERROR_CODES.featureScope,
+      message: 'Publishing is unavailable in feature agent sessions.',
+    })
+  const parsed = publishingRequestSchema.safeParse(props.request)
+  if (!parsed.success)
+    contentError({
+      message:
+        'Invalid publishing request. ' +
+        parsed.error.issues
+          .map((issue) => issue.path.join('.') + ' ' + issue.message)
+          .join(' '),
+    })
+  const request = parsed.data
+  const publicOperation = ['catalog', 'preview', 'details'].includes(request.operation)
+  if (!publicOperation && !props.trusted)
+    contentError({
+      code: ERROR_CODES.repositoryBoundary,
+      message: 'Complete this publishing action in the Agent Center desktop window.',
+    })
+  const projectId =
+    'selection' in request ? request.selection.projectId : request.projectId
+  const all = request.operation === 'catalog' && request.all
+  const { project, projects, currentProjectId } = await resolveContentProjects({
+    root: props.root,
+    projectId,
+    all,
+  })
+  const accounts = publishingAccounts({ project })
+  const queue = publishingQueue({ project, adapters: defaultPublishingRegistry })
+  const adapterFor = (id: string) => {
+    const adapter = defaultPublishingRegistry.get(id)
+    if (!adapter) contentError({ message: 'The publishing destination is unavailable.' })
+    return adapter
+  }
+  if (request.operation === 'catalog') {
+    const scopes = all && !projectId ? projects : [project]
+    const accountList = scopes.flatMap(
+      (item) => publishingAccounts({ project: item }).list().accounts,
+    )
+    return {
+      projects: projects.map((item) => ({ projectId: item.projectId, name: item.name })),
+      currentProjectId,
+      destinations: [...defaultPublishingRegistry.values()].map((adapter) => ({
+        id: adapter.id,
+        label: adapter.label,
+        api: Boolean(adapter.publish),
+        capabilities: adapter.capabilities,
+        manualUrl: adapter.manualUrl,
+        oauth: Boolean(adapter.oauth),
+        options: adapter.options,
+        accountTarget: adapter.accountTarget,
+      })),
+      accounts: [
+        ...new Map(accountList.map((account) => [account.id, account])).values(),
+      ],
+      scheduler: all ? await publishingSchedulerStatus().status : undefined,
+      jobs: scopes.flatMap(
+        (item) =>
+          publishingQueue({ project: item, adapters: defaultPublishingRegistry }).list()
+            .jobs,
+      ),
+    }
+  }
+  if ('selection' in request) {
+    const adapter = adapterFor(request.selection.destination)
+    const { preview } = await publishingPreview({
+      project,
+      selection: request.selection,
+      adapter,
+    })
+    if (request.operation === 'preview') return { preview }
+    if (request.fingerprint !== preview.fingerprint || preview.errors.length)
+      contentError({
+        message:
+          preview.errors.join(' ') ||
+          'The approved preview changed. Prepare a fresh preview.',
+      })
+    const payload = preview.payload
+    const isManual = request.operation === 'record'
+    const replacing = request.operation === 'reschedule' ? request.jobId : undefined
+    if (replacing) queue.details({ id: replacing })
+    if (
+      isManual
+        ? Boolean(payload.accountId || payload.scheduledAt)
+        : !payload.accountId || !adapter.publish
+    )
+      contentError({
+        message: 'Select the appropriate manual or connected account before continuing.',
+      })
+    if (isManual && Date.parse(request.evidence.publishedAt) > Date.now())
+      contentError({ message: 'A recorded publication time must be in the past.' })
+    if (props.describe)
+      return {
+        confirmation: {
+          title: replacing
+            ? 'Authorize a new publication time?'
+            : isManual
+              ? 'Record manual publication?'
+              : payload.scheduledAt
+                ? 'Authorize scheduled publication?'
+                : 'Authorize publication now?',
+          detail: [
+            payload.title,
+            adapter.label +
+              ' · ' +
+              (preview.account?.displayName ?? 'Manual publication'),
+            'Project ' +
+              (projects.find((item) => item.projectId === project.projectId)?.name ??
+                project.projectId),
+            payload.scheduledAt
+              ? new Intl.DateTimeFormat(undefined, {
+                  dateStyle: 'medium',
+                  timeStyle: 'long',
+                  timeZone: payload.timeZone,
+                }).format(new Date(payload.scheduledAt))
+              : undefined,
+            isManual ? request.evidence.url : undefined,
+            isManual ? request.evidence.externalId : undefined,
+            isManual
+              ? new Date(request.evidence.publishedAt).toLocaleString()
+              : undefined,
+            payload.text.length +
+              ' segment(s) · ' +
+              payload.media.length +
+              ' attachment(s)',
+            'Approved preview ' + preview.fingerprint.slice(0, 12),
+            ...preview.warnings.slice(0, 5),
+          ]
+            .filter(Boolean)
+            .join('\n'),
+        },
+      }
+    const result = queue.submit({
+      preview,
+      replaces: replacing,
+      receipt: isManual
+        ? {
+            id: request.evidence.externalId,
+            url: request.evidence.url,
+            at: request.evidence.publishedAt,
+            verification: 'user-confirmed',
+          }
+        : undefined,
+    })
+    void runPublishingWorker({ project }).catch(() => undefined)
+    return result
+  }
+  if (request.operation === 'connect') {
+    const adapter = adapterFor(request.destination)
+    if (props.describe)
+      return {
+        confirmation: {
+          title: 'Connect publishing account?',
+          detail: [
+            adapter.label,
+            request.target,
+            request.ownership === 'personal'
+              ? 'Available across projects'
+              : 'Restricted to this project',
+            'Keychain item ' + request.credential,
+          ]
+            .filter(Boolean)
+            .join('\n'),
+        },
+      }
+    return accounts.connect({
+      adapter,
+      project,
+      reference: request.credential,
+      target: request.target,
+      ownership: request.ownership,
+    })
+  }
+  if ('accountId' in request) {
+    const { account } = accounts.find({ id: request.accountId, active: true })
+    if (props.describe)
+      return {
+        confirmation: {
+          title:
+            request.operation === 'disconnect'
+              ? 'Disconnect publishing account?'
+              : 'Check publishing account?',
+          detail: account.displayName + ' · ' + adapterFor(account.destination).label,
+        },
+      }
+    if (request.operation === 'disconnect') return accounts.disconnect({ id: account.id })
+    return {
+      account: (
+        await accounts.credentials({
+          id: account.id,
+          adapter: adapterFor(account.destination),
+          project,
+        })
+      ).account,
+    }
+  }
+  const { job } = queue.details({ id: request.jobId })
+  if (request.operation === 'details') {
+    const current = await loadContent({ project, id: job.contentId }).catch(
+      () => undefined,
+    )
+    return {
+      job,
+      current: current
+        ? { title: current.entry.metadata.title, body: current.entry.body }
+        : undefined,
+    }
+  }
+  if (props.describe)
+    return {
+      confirmation: {
+        title: {
+          cancel: 'Cancel publishing job?',
+          recover: 'Recover publishing job?',
+          verify: 'Check remote publication?',
+          reconcile: 'Record the confirmed remote result?',
+        }[request.operation],
+        detail: [
+          job.title,
+          adapterFor(job.destination).label,
+          job.diagnostic,
+          request.operation === 'reconcile'
+            ? (request.evidence.url ?? request.evidence.externalId)
+            : undefined,
+          'Job ' + job.id,
+        ]
+          .filter(Boolean)
+          .join('\n'),
+      },
+    }
+  if (request.operation === 'cancel') return queue.cancel({ id: job.id })
+  if (request.operation === 'verify') return queue.verify({ id: job.id })
+  if (
+    request.operation === 'reconcile' &&
+    Date.parse(request.evidence.publishedAt) > Date.now()
+  )
+    contentError({ message: 'A recorded publication time must be in the past.' })
+  const result =
+    request.operation === 'reconcile'
+      ? queue.reconcile({
+          id: job.id,
+          receipt: {
+            id: request.evidence.externalId,
+            url: request.evidence.url,
+            at: request.evidence.publishedAt,
+            verification: 'user-confirmed',
+          },
+        })
+      : queue.recover({ id: job.id })
+  void runPublishingWorker({ project }).catch(() => undefined)
+  return result
+}

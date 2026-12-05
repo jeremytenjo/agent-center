@@ -11,6 +11,8 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
     ipcRenderer.on('window:title-menu-action', listener)
     return () => ipcRenderer.removeListener('window:title-menu-action', listener)
   },
+  connectPublishingOAuth: (input: unknown) => ipcRenderer.invoke('publishing:oauth', input),
+  confirmPublishing: (input: unknown) => ipcRenderer.invoke('publishing:confirm', input),
   projectBootstrap: () => ipcRenderer.invoke('project:bootstrap'),
   saveProjectStartup: (snapshot: unknown) =>
     ipcRenderer.invoke('project:startup-save', snapshot),

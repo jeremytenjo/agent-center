@@ -43,6 +43,7 @@ import { DevelopmentContext } from './DevelopmentContext'
 import { WritingStudio } from './WritingStudio'
 import { ContentOpportunities } from './ContentOpportunities'
 import { ContentGeneration, type GenerationTarget } from './ContentGeneration'
+import { PublishingView } from './Publishing/PublishingView'
 import { ContentConversations } from './ContentConversations'
 
 type EditorialView = 'posts' | 'changelog'
@@ -51,6 +52,7 @@ const views = [
   { id: 'conversations', label: 'Conversations' },
   { id: 'posts', label: 'Posts' },
   { id: 'changelog', label: 'Changelog' },
+  { id: 'publishing', label: 'Publishing' },
   { id: 'knowledge', label: 'Development Context' },
   { id: 'profiles', label: 'Writing Profiles' },
   { id: 'strategies', label: 'Content Strategies' },
@@ -564,6 +566,9 @@ export function ContentStudio(props: {
             </TabsContent>
           )
         })}
+        <TabsContent value='publishing' className='min-h-0 overflow-auto'>
+          <PublishingView active={visible && view === 'publishing'} onOpen={openGenerated} />
+        </TabsContent>
         <TabsContent value='opportunities' className='min-h-0 overflow-auto'>
           <ContentOpportunities
             key={workspace}

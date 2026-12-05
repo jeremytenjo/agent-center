@@ -1,0 +1,84 @@
+import { z } from 'zod'
+import { contentIdSchema, mediaNameSchema } from './content.schema'
+
+export const destinationId = z.string().regex(/^[a-z][a-z0-9-]{0,79}$/)
+const projectId = z.string().min(1).max(256)
+const fingerprint = z.string().regex(/^[a-f0-9]{64}$/)
+const publicUrl = z.url({ protocol: /^https?$/ }).refine((value) => {
+  const url = new URL(value)
+  return !url.username && !url.password
+})
+const options = z.record(z.string().max(80), z.union([z.string().max(400), z.boolean()]))
+const scope = { projectId: projectId.optional() }
+export const publicationSelection = z.strictObject({
+  ...scope,
+  contentId: contentIdSchema,
+  destination: destinationId,
+  accountId: z.uuid().optional(),
+  media: z.array(mediaNameSchema).max(32).default([]),
+  segments: z.array(z.string().min(1).max(10_000)).min(1).max(25).optional(),
+  options: options.default({}),
+  scheduledAt: z.iso.datetime({ offset: true }).optional(),
+  timeZone: z.string().max(100).optional(),
+})
+export const manualEvidence = z
+  .strictObject({
+    url: publicUrl.optional(),
+    externalId: z.string().trim().min(1).max(240).optional(),
+    publishedAt: z.iso.datetime({ offset: true }),
+  })
+  .refine(
+    (value) => Boolean(value.url || value.externalId),
+    'Enter a publication URL or external identifier.',
+  )
+export const publishingRequestSchema = z.discriminatedUnion('operation', [
+  z.strictObject({
+    operation: z.literal('catalog'),
+    ...scope,
+    all: z.boolean().optional(),
+  }),
+  z.strictObject({ operation: z.literal('preview'), selection: publicationSelection }),
+  z.strictObject({
+    operation: z.literal('authorize'),
+    selection: publicationSelection,
+    fingerprint,
+  }),
+  z.strictObject({
+    operation: z.literal('reschedule'),
+    jobId: z.uuid(),
+    selection: publicationSelection,
+    fingerprint,
+  }),
+  z.strictObject({
+    operation: z.literal('record'),
+    selection: publicationSelection,
+    fingerprint,
+    evidence: manualEvidence,
+  }),
+  z.strictObject({
+    operation: z.enum(['cancel', 'recover', 'verify', 'details']),
+    ...scope,
+    jobId: z.uuid(),
+  }),
+  z.strictObject({
+    operation: z.literal('reconcile'),
+    ...scope,
+    jobId: z.uuid(),
+    evidence: manualEvidence,
+  }),
+  z.strictObject({
+    operation: z.literal('connect'),
+    ...scope,
+    destination: destinationId,
+    credential: z.string().regex(/^[a-zA-Z0-9._-]{1,80}$/),
+    target: z.string().max(200).optional(),
+    ownership: z.enum(['personal', 'project']),
+  }),
+  z.strictObject({
+    operation: z.enum(['disconnect', 'check-account']),
+    ...scope,
+    accountId: z.uuid(),
+  }),
+])
+export type PublicationSelection = z.output<typeof publicationSelection>
+export type PublishingRequest = z.output<typeof publishingRequestSchema>

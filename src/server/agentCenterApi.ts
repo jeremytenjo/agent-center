@@ -1,3 +1,7 @@
+import { timingSafeEqual } from 'node:crypto'
+import { PublishingFailure } from '../core/publishing/publishingAdapters/publishingAdapters'
+import { publishingRequest } from '../core/publishing/publishingRequest/publishingRequest'
+import { schedulePublishingWorker } from '../core/publishing/runPublishingWorker/runPublishingWorker'
 import { contentGenerationRequest } from '../core/content/contentGenerationRequest/contentGenerationRequest'
 import { knowledgeRequest } from '../core/knowledge/knowledgeRequest/knowledgeRequest'
 import { resolveContentProjects } from '../core/content/resolveContentProjects/resolveContentProjects'
@@ -782,6 +786,9 @@ type PreviewApiOptions = {
   server: PreviewServer
   mount: (handle: Connect.NextHandleFunction) => unknown
 }
+
+const publishingHostToken = process.env.AGENT_CENTER_PUBLISHING_HOST_TOKEN
+delete process.env.AGENT_CENTER_PUBLISHING_HOST_TOKEN
 
 export function agentCenterApiPlugin(props: {
   root: string
@@ -4503,6 +4510,7 @@ export function agentCenterApiPlugin(props: {
         if (
           url.pathname === '/api/content' ||
           url.pathname === '/api/content/media' ||
+          url.pathname === '/api/content/publishing' ||
           url.pathname === '/api/content/generation' ||
           url.pathname === '/api/writing' ||
           url.pathname === '/api/knowledge'
@@ -4529,6 +4537,24 @@ export function agentCenterApiPlugin(props: {
             return
           }
           response.setHeader('Cache-Control', 'no-store')
+          if (url.pathname === '/api/content/publishing') {
+            if (request.headers['content-type']?.split(';')[0] !== 'application/json')
+              throw new AgentCenterError({ code: ERROR_CODES.invalidArguments, message: 'Use application/json for publishing.' })
+            const token = request.headers['x-agent-center-publishing']
+            const trusted = Boolean(publishingHostToken && typeof token === 'string' &&
+              Buffer.byteLength(token) === Buffer.byteLength(publishingHostToken) &&
+              timingSafeEqual(Buffer.from(token), Buffer.from(publishingHostToken)))
+            const input = await readBody({ request, maxBytes: 512 * 1024 })
+            sendJson({ response, status: 200, body: await publishingRequest({
+              root: props.root, request: input, trusted,
+              describe: trusted && request.headers['x-agent-center-publishing-stage'] === 'describe',
+            }).catch((error: unknown) => {
+              if (error instanceof PublishingFailure)
+                throw new AgentCenterError({ code: ERROR_CODES.validationFailed, message: error.message })
+              throw error
+            }) })
+            return
+          }
           if (url.pathname === '/api/content/generation') {
             if (request.headers['content-type']?.split(';')[0] !== 'application/json')
               throw new AgentCenterError({
@@ -5839,6 +5865,7 @@ export function agentCenterApiPlugin(props: {
       port: options.server.config.preview.port,
     })
     attach(options.mount)
+    const publishing = schedulePublishingWorker({ root: props.root })
     const activityReconciliation = scheduleActivityReconciliation({
       root: props.root,
       initialDelayMs: 750,
@@ -5866,6 +5893,7 @@ export function agentCenterApiPlugin(props: {
     })().catch(() => undefined)
     options.server.httpServer.on('close', () => {
       closed = true
+      publishing.stop()
       activityReconciliation.stop()
       closeWatcher()
       previews.close()
@@ -5880,6 +5908,7 @@ export function agentCenterApiPlugin(props: {
     async configureServer(server) {
       bindAgentCenterUrl({ server: server.httpServer, port: server.config.server.port })
       attach((handle) => server.middlewares.use(handle))
+      const publishing = schedulePublishingWorker({ root: props.root })
       const activityReconciliation = scheduleActivityReconciliation({ root: props.root })
       const resolved = await resolveFeaturesRoot({ root: props.root }).catch(() => null)
       const featuresRoot = resolved?.featuresRoot
@@ -5924,6 +5953,7 @@ export function agentCenterApiPlugin(props: {
       server.watcher.on('all', (_event, path) => onChange(path))
       watchProjectFiles(activityReconciliation.changed)
       server.httpServer?.on('close', () => {
+        publishing.stop()
         activityReconciliation.stop()
         closeWatcher()
         previews.close()

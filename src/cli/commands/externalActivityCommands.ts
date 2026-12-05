@@ -1,3 +1,4 @@
+import { runPublishingWorker } from '../../core/publishing/runPublishingWorker/runPublishingWorker'
 import { pollGitActivity } from '../../core/activity/gitActivity/gitActivityPolicy/gitActivityPolicy'
 import { gitActivityPolicyId } from '../../core/activity/gitActivity/contract'
 import { createRequire } from 'node:module'
@@ -143,7 +144,8 @@ export async function runExternalActivityCommand(props: {
   }
   if (action === 'poll') {
     const external = await pollExternalIntegrations({ adapters })
-    const result = { ...external, ...(await pollGitActivity({})) }
+    const publishing = props.args.flags.scheduled === true ? await runPublishingWorker() : undefined
+    const result = { ...external, ...(await pollGitActivity({})), ...(publishing ? { publishing } : {}) }
     if (
       props.args.flags.scheduled === true &&
       (result.git.some((report) => report.result.state !== 'enabled') ||

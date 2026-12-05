@@ -26,6 +26,8 @@ declare global {
   interface Window {
     agentCenterDesktop?: {
       isMac: boolean
+      connectPublishingOAuth?: (input: unknown) => Promise<unknown>
+      confirmPublishing?: (input: unknown) => Promise<unknown>
       isAlwaysOnTop: () => Promise<boolean>
       toggleAlwaysOnTop: () => Promise<boolean>
       /** Bring the app window and its UI web contents forward. */

@@ -25,6 +25,12 @@ export type ProjectConfigInput = {
   workspaces?: {
     agentWorktrees?: boolean
   }
+  publishing?: {
+    website?: {
+      workflow: 'repository' | 'deployment' | 'cms' | 'manual'
+      publicBaseUrl?: string
+    }
+  }
   project?: {
     logoPath?: string
   }

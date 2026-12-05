@@ -1,3 +1,6 @@
+import { defaultPublishingRegistry } from '../src/core/publishing/defaultPublishingRegistry/defaultPublishingRegistry'
+import { publishingOAuth } from '../src/core/publishing/publishingOAuth/publishingOAuth'
+import { writePublishingCredential } from '../src/core/publishing/publishingCredentials/publishingCredentials'
 import {
   app,
   BrowserWindow,
@@ -111,6 +114,7 @@ type AppWindow = {
   projectsScreen: boolean
   serverUrl?: string
   browserControlToken?: string
+  publishingHostToken?: string
   views: Map<string, WebContentsView>
   /**
    * Pages opened with `window.open` (OAuth popups) wait here, keyed by the new
@@ -670,6 +674,7 @@ async function stopServer(target: AppWindow) {
   target.server = undefined
   target.serverUrl = undefined
   target.browserControlToken = undefined
+  target.publishingHostToken = undefined
   if (url) {
     try {
       await fetch(url + '/api/desktop/shutdown', {
@@ -860,6 +865,8 @@ async function loadProject(
   target.projectsScreen = isHome
   const browserControlToken = isHome ? undefined : randomBytes(24).toString('hex')
   target.browserControlToken = browserControlToken
+  const publishingHostToken = isHome ? undefined : randomBytes(32).toString('hex')
+  target.publishingHostToken = publishingHostToken
   const port = await freePort()
   const renderer = path.join('desktop', '.build', 'renderer')
   const prebuilt =
@@ -885,6 +892,7 @@ async function loadProject(
         AC_ROOT: directory,
         AGENT_CENTER_HOME: home,
         AGENT_CENTER_DESKTOP: '1',
+        ...(publishingHostToken ? { AGENT_CENTER_PUBLISHING_HOST_TOKEN: publishingHostToken } : {}),
         AGENT_CENTER_SETTINGS_ROOT: settingsRoot,
         AGENT_CENTER_GLOBAL_SETTINGS_ROOT: globalSettingsRoot(),
         AGENT_CENTER_PROJECT_SETTINGS_DIR: path.join(userData, 'project-settings'),
@@ -1559,6 +1567,91 @@ if (hasSingleInstanceLock)
           : (workspaceStartupSchema.safeParse(readLayoutFile(startupPath(target.project)))
               .data ?? null),
       }
+    })
+    ipcMain.handle('publishing:confirm', async (event, input: unknown) => {
+      const target = appFrame(event)
+      if (!target?.publishingHostToken || !target.serverUrl ||
+          event.senderFrame !== event.sender.mainFrame || !target.window.isFocused())
+        throw new Error('Open and focus an Agent Center project window to confirm publication.')
+      const url = target.serverUrl
+      const key = target.publishingHostToken
+      const body = JSON.stringify(input)
+      if (!body || body.length > 512 * 1024) throw new Error('Invalid publishing request.')
+      const request = async (stage: 'describe' | 'execute') => {
+        const response = await fetch(url + '/api/content/publishing', {
+          method: 'POST', body,
+          headers: {
+            'content-type': 'application/json',
+            'x-agent-center-publishing': key,
+            'x-agent-center-publishing-stage': stage,
+          },
+          signal: AbortSignal.timeout(35_000),
+        })
+        const result = await response.json()
+        if (!response.ok) throw new Error(result.error?.message ?? 'Publishing action failed.')
+        return result
+      }
+      const { confirmation } = await request('describe')
+      if (!confirmation?.title || typeof confirmation.detail !== 'string') throw new Error('Invalid publishing confirmation.')
+      if (target.serverUrl !== url || target.publishingHostToken !== key || target.closing)
+        throw new Error('The project changed before publication could be confirmed.')
+      const answer = await dialog.showMessageBox(target.window, {
+        type: 'question', message: confirmation.title, detail: confirmation.detail,
+        buttons: ['Cancel', 'Confirm'], defaultId: 0, cancelId: 0,
+      })
+      if (answer.response !== 1) return { cancelled: true }
+      if (target.serverUrl !== url || target.publishingHostToken !== key || target.closing)
+        throw new Error('The project changed before publication could be confirmed.')
+      return request('execute')
+    })
+    ipcMain.handle('publishing:oauth', async (event, input: unknown) => {
+      const target = appFrame(event)
+      if (process.platform !== 'darwin' || !target?.publishingHostToken || !target.serverUrl ||
+          event.senderFrame !== event.sender.mainFrame || !target.window.isFocused())
+        throw new Error('Open and focus Agent Center on macOS to connect a publishing account.')
+      const parsed = z.strictObject({
+        destination: z.string().max(80),
+        projectId: z.string().min(1).max(256).optional(),
+        clientId: z.string().regex(/^[a-zA-Z0-9._-]{6,180}$/),
+        media: z.boolean(),
+        ownership: z.enum(['personal', 'project']),
+      }).parse(input)
+      const adapter = defaultPublishingRegistry.get(parsed.destination)
+      if (!adapter?.oauth) throw new Error('Browser authorization is unavailable for this destination.')
+      const key = target.publishingHostToken
+      const serverUrl = target.serverUrl
+      const answer = await dialog.showMessageBox(target.window, {
+        type: 'question', message: 'Connect to ' + adapter.label + '?',
+        detail: [
+          'Continue in your browser with the account you want to connect.',
+          parsed.ownership === 'personal' ? 'This account is available across projects.' : 'This account is limited to the selected project.',
+          parsed.media ? 'Request publishing and media upload permissions.' : 'Request publishing permissions.',
+        ].join('\n'),
+        buttons: ['Cancel', 'Open browser'], defaultId: 0, cancelId: 0,
+      })
+      if (answer.response !== 1) return { cancelled: true }
+      if (target.serverUrl !== serverUrl || target.publishingHostToken !== key || target.closing)
+        throw new Error('The project changed before account authorization.')
+      const { credential } = await publishingOAuth({
+        config: adapter.oauth, clientId: parsed.clientId, media: parsed.media,
+        openBrowser: (url) => shell.openExternal(url),
+      })
+      if (target.serverUrl !== serverUrl || target.publishingHostToken !== key || target.closing)
+        throw new Error('The project changed during account authorization.')
+      const reference = 'oauth-' + randomBytes(16).toString('hex')
+      await writePublishingCredential({ destination: adapter.id, reference, credential })
+      const response = await fetch(serverUrl + '/api/content/publishing', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-agent-center-publishing': key },
+        body: JSON.stringify({
+          operation: 'connect', destination: adapter.id, projectId: parsed.projectId,
+          credential: reference, ownership: parsed.ownership,
+        }),
+        signal: AbortSignal.timeout(35_000),
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error?.message ?? 'Could not connect the publishing account.')
+      return result
     })
     ipcMain.handle('project:startup-save', (event, snapshot: unknown) => {
       const target = appFrame(event)

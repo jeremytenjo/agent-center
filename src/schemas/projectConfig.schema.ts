@@ -71,6 +71,15 @@ export const projectConfigSchema = z
       })
       .strict()
       .optional(),
+    publishing: z.strictObject({
+      website: z.strictObject({
+        workflow: z.enum(['repository', 'deployment', 'cms', 'manual']),
+        publicBaseUrl: z.url({ protocol: /^https$/ }).max(1024).refine((value) => {
+          const url = new URL(value)
+          return !url.username && !url.password && !url.search && !url.hash
+        }).optional(),
+      }).optional(),
+    }).optional(),
     project: z
       .object({
         logoPath: projectLogoPathSchema.optional(),

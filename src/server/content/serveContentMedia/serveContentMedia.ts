@@ -42,6 +42,9 @@ export async function serveContentMedia(props: {
     projectId: props.url.searchParams.get('projectId') ?? undefined,
   })
   const { entry } = await loadContent({ project, id: id.data })
+  const expected = props.url.searchParams.get('expected')
+  if (expected && expected !== entry.token)
+    contentError({ message: 'The content changed. Reload its media preview.' })
   const asset = entry.media.find((item) => item.name === name.data)
   const type = mediaTypes[extname(name.data).toLowerCase()]
   if (!type || !asset || asset.lfsPointer)

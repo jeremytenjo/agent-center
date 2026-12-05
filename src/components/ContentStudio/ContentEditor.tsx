@@ -33,6 +33,7 @@ import {
 } from './ContentEvidenceInspector'
 
 import { useContentRecovery } from './useContentRecovery/useContentRecovery'
+import { PublishingInspector } from './Publishing/PublishingInspector'
 import { GeneratedContentInspector } from './GeneratedContentInspector'
 
 type EditFields = NonNullable<Extract<ContentMutation, { action: 'update' }>['fields']>
@@ -535,6 +536,10 @@ export function ContentEditor(props: {
                 disabled={busy}
                 onChange={(records) => changeField('conversations', records)}
               />
+            </StudioSection>
+            <StudioSection title='Publishing' lazy>
+              <PublishingInspector entry={entry} reference={props.reference} disabled={disabled}
+                onRecorded={() => { void mutate() }} />
             </StudioSection>
             <StudioSection title='Evidence' lazy>
               <ContentEvidenceInspector

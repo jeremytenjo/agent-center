@@ -15,7 +15,7 @@ const marker = '<!-- Managed by Agent Center external activity -->'
 export async function manageExternalSchedule(props: {
   action: 'install' | 'repair' | 'remove' | 'status'
   confirm: boolean
-  command: string
+  command?: string
 }) {
   if (process.platform !== 'darwin' || !process.getuid)
     return { supported: false, installed: false }
@@ -95,7 +95,7 @@ ${marker}
 
   if (props.action === 'status') {
     const [job, existing] = await Promise.all([readJob(), readExisting()])
-    const stale = Boolean(existing !== undefined && existing !== plist)
+    const stale = Boolean(props.command && existing !== undefined && existing !== plist)
     const exit = /^\s*last exit code = (-?\d+)/m.exec(job?.stdout ?? '')?.[1]
     const lastExitCode = exit === undefined ? undefined : Number(exit)
     const diagnostic =
@@ -113,6 +113,7 @@ ${marker}
       diagnostic,
     }
   }
+  if (!props.command) throw new Error('A background collection command is required.')
   if (!props.confirm)
     throw new Error(
       'Pass --confirm-schedule to change the machine’s background collection schedule.',
