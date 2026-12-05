@@ -44,6 +44,26 @@ export const publishingRequestSchema = z.discriminatedUnion('operation', [
     fingerprint,
   }),
   z.strictObject({
+    // One approval for the same entry on several connected accounts.
+    operation: z.literal('authorize-all'),
+    selections: z
+      .array(z.strictObject({ selection: publicationSelection, fingerprint }))
+      .min(1)
+      .max(16)
+      .refine(
+        (items) =>
+          new Set(items.map((item) => item.selection.contentId)).size === 1 &&
+          new Set(items.map((item) => item.selection.projectId ?? '')).size === 1,
+        'Publish one entry of one project at a time.',
+      )
+      .refine(
+        (items) =>
+          items.every((item) => item.selection.accountId) &&
+          new Set(items.map((item) => item.selection.accountId)).size === items.length,
+        'Choose each connected account once.',
+      ),
+  }),
+  z.strictObject({
     operation: z.literal('reschedule'),
     jobId: z.uuid(),
     selection: publicationSelection,

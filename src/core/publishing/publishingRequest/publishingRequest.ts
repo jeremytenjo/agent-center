@@ -5,6 +5,7 @@ import { contentError } from '../../content/contentRepository/utils/contentFiles
 import { resolveContentProjects } from '../../content/resolveContentProjects/resolveContentProjects'
 import { ERROR_CODES } from '../../errors/AgentCenterError'
 import { publishingAccounts } from '../publishingAccounts/publishingAccounts'
+import type { PublishingAdapter } from '../publishingAdapters/publishingAdapters'
 import { defaultPublishingRegistry } from '../defaultPublishingRegistry/defaultPublishingRegistry'
 import { publishingPreview } from '../publishingPreview/publishingPreview'
 import { publishingQueue } from '../publishingQueue/publishingQueue'
@@ -59,7 +60,11 @@ export async function publishingRequest(props: {
       message: 'Complete this publishing action in the Agent Center desktop window.',
     })
   const projectId =
-    'selection' in request ? request.selection.projectId : request.projectId
+    'selection' in request
+      ? request.selection.projectId
+      : 'selections' in request
+        ? request.selections[0]!.selection.projectId
+        : request.projectId
   const all = request.operation === 'catalog' && request.all
   const { project, projects, currentProjectId } = await resolveContentProjects({
     root: props.root,
@@ -102,6 +107,82 @@ export async function publishingRequest(props: {
             .jobs,
       ),
     }
+  }
+  if (request.operation === 'authorize-all') {
+    // Every preview is checked before anything is queued, so a problem on one
+    // destination never leaves the post published on only some of them.
+    const prepared = await request.selections.reduce<
+      Promise<
+        {
+          adapter: PublishingAdapter
+          preview: Awaited<ReturnType<typeof publishingPreview>>['preview']
+        }[]
+      >
+    >(async (previous, item) => {
+      const adapter = adapterFor(item.selection.destination)
+      const { preview } = await publishingPreview({
+        project,
+        selection: item.selection,
+        adapter,
+      })
+      return [...(await previous), { adapter, preview }]
+    }, Promise.resolve([]))
+    const problems = prepared.flatMap((item, index) => {
+      const label = item.adapter.label
+      if (!item.preview.payload.accountId || !item.adapter.publish)
+        return [label + ': choose a connected account.']
+      if (item.preview.errors.length)
+        return [label + ': ' + item.preview.errors.join(' ')]
+      if (item.preview.fingerprint !== request.selections[index]!.fingerprint)
+        return [label + ': the approved preview changed. Prepare fresh previews.']
+      return []
+    })
+    if (problems.length) contentError({ message: problems.join(' ') })
+    if (props.describe) {
+      const first = prepared[0]!.preview.payload
+      return {
+        confirmation: {
+          title:
+            (first.scheduledAt
+              ? 'Authorize scheduled publication to '
+              : 'Publish now to ') +
+            prepared.length +
+            (prepared.length === 1 ? ' destination?' : ' destinations?'),
+          detail: [
+            first.title,
+            'Project ' +
+              (projects.find((item) => item.projectId === project.projectId)?.name ??
+                project.projectId),
+            first.scheduledAt
+              ? new Intl.DateTimeFormat(undefined, {
+                  dateStyle: 'medium',
+                  timeStyle: 'long',
+                  timeZone: first.timeZone,
+                }).format(new Date(first.scheduledAt))
+              : undefined,
+            '',
+            ...prepared.map(
+              (item) =>
+                '• ' +
+                item.adapter.label +
+                ' · ' +
+                (item.preview.account?.displayName ?? 'Unknown account') +
+                ' · ' +
+                item.preview.payload.text.length +
+                ' post(s) · ' +
+                item.preview.payload.media.length +
+                ' attachment(s) · preview ' +
+                item.preview.fingerprint.slice(0, 12),
+            ),
+          ]
+            .filter((line) => line !== undefined)
+            .join('\n'),
+        },
+      }
+    }
+    const results = prepared.map((item) => queue.submit({ preview: item.preview }))
+    void runPublishingWorker({ project }).catch(() => undefined)
+    return { queued: results.length, results }
   }
   if ('selection' in request) {
     const adapter = adapterFor(request.selection.destination)
