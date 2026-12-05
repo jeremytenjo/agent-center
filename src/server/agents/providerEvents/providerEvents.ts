@@ -1,3 +1,4 @@
+import type { AgentModelConfig } from '../../../schemas/agentModel.schema'
 import {
   agentPlanItemSchema,
   type AgentPlanItem,
@@ -9,12 +10,11 @@ type Input = Record<string, any>
 
 /** Translate only fields the provider actually emitted. Session and transport stay with the runner. */
 export function translateProviderEvent(props: {
-  provider: 'codex' | 'dsh' | 'claude'
+  provider: AgentModelConfig['runtime']
   input: Input
 }): { events: ProviderEvent[] } {
   const input = props.input
-  // Claude Code events arrive already translated to the per-turn shape.
-  if (props.provider === 'dsh' || props.provider === 'claude') {
+  if (props.provider !== 'codex') {
     if (input.type === 'text' && typeof input.text === 'string')
       return { events: [{ kind: 'message', text: input.text, mode: 'replace' }] }
     if (input.type === 'thinking' && typeof input.text === 'string')
@@ -38,7 +38,12 @@ export function translateProviderEvent(props: {
             kind: 'activity',
             id: String(input.callId),
             type: 'mcpToolCall',
-            server: props.provider === 'claude' ? 'Claude' : 'DeepSeek',
+            server:
+              props.provider === 'antigravity'
+                ? 'Antigravity'
+                : props.provider === 'claude'
+                  ? 'Claude'
+                  : 'DeepSeek',
             tool: input.tool ?? 'Tool',
             arguments: input.input,
             status: 'running',

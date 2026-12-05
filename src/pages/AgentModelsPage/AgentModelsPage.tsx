@@ -137,6 +137,7 @@ const providerPresets: Record<Provider, { providerName: string; runtime: Runtime
   openai: { providerName: 'OpenAI', runtime: 'codex' },
   deepseek: { providerName: 'DeepSeek', runtime: 'dsh' },
   anthropic: { providerName: 'Claude', runtime: 'claude' },
+  google: { providerName: 'Antigravity', runtime: 'antigravity' },
   custom: { providerName: '', runtime: 'codex' },
 }
 
@@ -609,7 +610,9 @@ function AddProviderDropdown(props: {
                   ? 'claude'
                   : candidate.provider === 'deepseek'
                     ? 'deepseek'
-                    : null
+                    : candidate.provider === 'google'
+                      ? 'antigravity'
+                      : null
           if (connectChoice)
             return (
               <PopoverPrimitive.Close asChild key={candidate.label}>
@@ -625,7 +628,7 @@ function AddProviderDropdown(props: {
                   <span className='flex min-w-0 flex-1 flex-col'>
                     <span className='text-sm font-medium'>{candidate.label}</span>
                     <span className='text-[11px] text-muted-foreground'>
-                      {connectChoice === 'openai' || connectChoice === 'claude'
+                      {connectChoice !== 'deepseek'
                         ? 'Not set up · Sign in to connect'
                         : 'Not set up · Add an API key to connect'}
                     </span>
@@ -882,6 +885,7 @@ export function AgentModelsPage(
       provider,
       providerName: defaults.providerName,
       runtime: defaults.runtime,
+      authType: defaults.runtime === 'antigravity' ? 'cli' : form.authType,
       envKey: defaults.runtime === 'dsh' ? 'DEEPSEEK_API_KEY' : 'OPENAI_API_KEY',
     })
     setDiscoveredModels([])
@@ -891,6 +895,7 @@ export function AgentModelsPage(
     setForm({
       ...form,
       runtime,
+      authType: runtime === 'antigravity' ? 'cli' : form.authType,
       envKey: runtime === 'dsh' ? 'DEEPSEEK_API_KEY' : 'OPENAI_API_KEY',
     })
     setDiscoveredModels([])
@@ -1308,13 +1313,16 @@ export function AgentModelsPage(
           ? 'openai'
           : /claude|anthropic/i.test(label)
             ? 'anthropic'
-            : 'custom'
+            : label === 'Antigravity'
+              ? 'google'
+              : 'custom'
       byLabel.set(label, { provider, label, models: [] })
     }
     for (const [label, provider] of [
       ['OpenAI', 'openai'],
       ['Claude', 'anthropic'],
       ['DeepSeek', 'deepseek'],
+      ['Antigravity', 'google'],
     ] as const) {
       if (!byLabel.has(label)) byLabel.set(label, { provider, label, models: [] })
     }
@@ -2048,6 +2056,7 @@ export function AgentModelsPage(
                           <SelectItem value='openai'>OpenAI</SelectItem>
                           <SelectItem value='deepseek'>DeepSeek</SelectItem>
                           <SelectItem value='anthropic'>Claude</SelectItem>
+                          <SelectItem value='google'>Antigravity</SelectItem>
                           <SelectItem value='custom'>Custom</SelectItem>
                         </SelectContent>
                       </Select>
@@ -2065,7 +2074,7 @@ export function AgentModelsPage(
                           <SelectItem value='codex'>Codex CLI</SelectItem>
                           <SelectItem value='dsh'>DeepSeek harness</SelectItem>
                           <SelectItem value='claude'>Claude Code</SelectItem>
-                          <SelectItem value='claude'>Claude Code</SelectItem>
+                          <SelectItem value='antigravity'>Antigravity ACP</SelectItem>
                         </SelectContent>
                       </Select>
                     </Field>
@@ -2118,6 +2127,7 @@ export function AgentModelsPage(
                         <SelectItem value='codex'>Codex CLI</SelectItem>
                         <SelectItem value='dsh'>DeepSeek harness</SelectItem>
                         <SelectItem value='claude'>Claude Code</SelectItem>
+                        <SelectItem value='antigravity'>Antigravity ACP</SelectItem>
                       </SelectContent>
                     </Select>
                   </Field>
@@ -2141,7 +2151,9 @@ export function AgentModelsPage(
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value='cli'>CLI sign-in</SelectItem>
-                      <SelectItem value='api-key'>API key</SelectItem>
+                      {form.runtime === 'antigravity' ? null : (
+                        <SelectItem value='api-key'>API key</SelectItem>
+                      )}
                     </SelectContent>
                   </Select>
                 </Field>
@@ -2226,7 +2238,11 @@ export function AgentModelsPage(
                         id='model-command'
                         value={form.command}
                         placeholder={
-                          form.runtime === 'dsh' ? '/path/to/dsh' : '/path/to/codex'
+                          form.runtime === 'antigravity'
+                            ? '/path/to/agy'
+                            : form.runtime === 'dsh'
+                              ? '/path/to/dsh'
+                              : '/path/to/codex'
                         }
                         onChange={(event) =>
                           setForm({ ...form, command: event.target.value })

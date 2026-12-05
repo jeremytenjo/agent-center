@@ -5,13 +5,14 @@ import {
   type ClaudeAccountChoice,
 } from '../../ClaudeAccount/ClaudeAccountChooser/ClaudeAccountChooser'
 import { CodexAccountChooser } from '../../CodexAccounts/CodexAccountChooser/CodexAccountChooser'
+import { Alert, AlertDescription } from '../../ui/alert'
 import { Button } from '../../ui/button'
 import { Input } from '../../ui/input'
 import { apiPost } from '../../../utils/api'
 import type { AgentModelSettingsView } from '../../../schemas/agentModel.schema'
 import { useProviderScope } from '../../ProviderScope/ProviderScope'
 
-export type SetupProviderChoice = 'openai' | 'deepseek' | 'claude'
+export type SetupProviderChoice = 'openai' | 'deepseek' | 'claude' | 'antigravity'
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
@@ -109,6 +110,48 @@ export function SetupProviderConnect(props: {
     props.onChanged()
     props.onConnected()
   }
+
+  const connectAntigravity = async (): Promise<void> => {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await apiPost<AgentModelSettingsView>({
+        path: '/api/agent-models/connect-antigravity',
+        body: {},
+      })
+      props.onChanged()
+      props.onConnected()
+    } catch (failure) {
+      setError(messageOf(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (props.provider === 'antigravity')
+    return (
+      <div className='flex flex-col gap-3'>
+        <p className='text-sm text-muted-foreground'>
+          Install the Antigravity CLI and run <code>agy acp --login</code> in your
+          terminal to sign in.
+        </p>
+        {error ? (
+          <Alert variant='destructive' role='alert'>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
+        <Button
+          type='button'
+          size='sm'
+          className='w-fit'
+          disabled={busy}
+          onClick={() => void connectAntigravity()}
+        >
+          {busy ? 'Connecting…' : 'Connect Antigravity'}
+        </Button>
+      </div>
+    )
 
   if (props.provider === 'claude')
     return (

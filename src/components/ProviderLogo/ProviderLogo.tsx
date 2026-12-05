@@ -1,4 +1,4 @@
-import { AsteriskIcon, BotIcon } from 'lucide-react'
+import { AsteriskIcon, BotIcon, SparklesIcon } from 'lucide-react'
 
 import type { AgentModelSummary } from '../../schemas/agentModel.schema'
 import { cn } from '../../lib/utils'
@@ -15,6 +15,10 @@ export function ProviderLogo({
   provider: AgentModelSummary['provider']
   className?: string
 }) {
+  if (provider === 'google')
+    return (
+      <SparklesIcon aria-hidden='true' className={cn('size-4 shrink-0', className)} />
+    )
   if (provider === 'custom')
     return <BotIcon aria-hidden='true' className={cn('size-4 shrink-0', className)} />
   if (provider === 'anthropic')

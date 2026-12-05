@@ -1,11 +1,12 @@
 import { z } from 'zod'
 import { migrateAgentTypeKeys } from './agentType.schema'
 
-export const agentModelRuntimeSchema = z.enum(['codex', 'dsh', 'claude'])
+export const agentModelRuntimeSchema = z.enum(['codex', 'dsh', 'claude', 'antigravity'])
 export const agentModelProviderSchema = z.enum([
   'openai',
   'deepseek',
   'anthropic',
+  'google',
   'custom',
 ])
 

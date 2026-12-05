@@ -1,3 +1,4 @@
+import { runAntigravityPrompt } from '../agents/runAntigravityPrompt/runAntigravityPrompt'
 import { codexSignInRequiredMessage } from '../../lib/projectSetup/providerSetupSteps'
 import { runClaudePrompt } from '../agents/runClaudePrompt/runClaudePrompt'
 import { spawn } from 'node:child_process'
@@ -330,12 +331,22 @@ export async function generateSourceControlMessage(props: {
               prompt,
             })
           ).text
-        : await runDsh({
-            root: props.root,
-            model: model.model,
-            ...(effort ? { effort } : {}),
-            connection,
-            prompt,
-          })
+        : model.runtime === 'antigravity'
+          ? (
+              await runAntigravityPrompt({
+                root: props.root,
+                model: model.model,
+                effort,
+                connection,
+                prompt,
+              })
+            ).text
+          : await runDsh({
+              root: props.root,
+              model: model.model,
+              ...(effort ? { effort } : {}),
+              connection,
+              prompt,
+            })
   return { message: cleanMessage(text) }
 }

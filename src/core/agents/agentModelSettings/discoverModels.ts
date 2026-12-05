@@ -6,7 +6,11 @@ import { createInterface } from 'node:readline'
 
 import type { AgentModelAuth, AgentModelConfig } from '../../../schemas/agentModel.schema'
 
-import { readAgentModelSettings, resolveCodexCommand } from './agentModelSettings'
+import {
+  discoverAntigravityModels,
+  readAgentModelSettings,
+  resolveCodexCommand,
+} from './agentModelSettings'
 
 export type DiscoveredAgentModel = {
   id: string
@@ -228,6 +232,19 @@ export async function discoverProviderModels(
   const saved = props.modelId
     ? settings.models.find((model) => model.id === props.modelId)
     : undefined
+  if (props.runtime === 'antigravity') {
+    const { models } = await discoverAntigravityModels({
+      override:
+        props.command?.trim() ||
+        (saved?.runtime === 'antigravity' ? saved.command : null),
+    })
+    return models.map((model) => ({
+      id: model.id,
+      name: model.label,
+      efforts: model.efforts,
+      defaultEffort: model.efforts.includes('high') ? 'high' : model.efforts[0],
+    }))
+  }
   if (props.provider === 'openai') {
     if (props.runtime !== 'codex')
       throw new Error('Choose Codex CLI to load OpenAI models.')
@@ -256,7 +273,9 @@ export async function discoverProviderModels(
     if (!key) throw new Error('Add a DeepSeek API key to load models.')
     return discoverDeepSeekModels({ apiKey: key, baseUrl: props.baseUrl })
   }
-  throw new Error('Loading models is available for OpenAI and DeepSeek providers.')
+  throw new Error(
+    'Loading models is available for OpenAI, DeepSeek, and Antigravity providers.',
+  )
 }
 
 export async function listAvailableProviderModels(props: { root: string }): Promise<{
@@ -289,7 +308,12 @@ export async function listAvailableProviderModels(props: { root: string }): Prom
         }))
         return
       }
-      if (!source || (source.provider !== 'openai' && source.provider !== 'deepseek'))
+      if (
+        !source ||
+        (source.provider !== 'openai' &&
+          source.provider !== 'deepseek' &&
+          source.runtime !== 'antigravity')
+      )
         return
       try {
         providers[providerName] = await discoverProviderModels({

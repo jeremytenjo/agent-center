@@ -74,7 +74,7 @@ export type Conversation = {
   historyError: string | null
   runtimeError?: string | null
   model?: string
-  runtime?: 'codex' | 'dsh' | 'claude'
+  runtime?: 'codex' | 'dsh' | 'claude' | 'antigravity'
   agent?: { id: string; name: string }
 }
 

@@ -1,3 +1,4 @@
+import { antigravityTurn } from '../antigravityTurn/antigravityTurn'
 import {
   createRuntimeActivity,
   type RuntimeActivity,
@@ -14,7 +15,7 @@ import {
   claudeTurnArgs,
   isClaudeSignInFailure,
   resumableSessionId,
-  storedClaudeSessionId,
+  storedPerTurnSessionId,
   translateClaudeLine,
   type PerTurnEvent,
 } from '../claudeStream/claudeStream'
@@ -122,6 +123,7 @@ type Client = {
 }
 type PendingQuestion = { id: string; questions: unknown[]; createdAt?: string }
 type DshJob = {
+  antigravity?: ReturnType<typeof antigravityTurn>
   activity: RuntimeActivity
   child: ChildProcessWithoutNullStreams
   busy: boolean
@@ -520,9 +522,14 @@ export function createAgentRunner(props: {
     const jobKey = dshKey(args.featureId, args.agent.id)
     if (dshJobs.get(jobKey)?.busy)
       throw new Error('This agent is still responding. Try again when it finishes.')
-    // Claude Code shares this per-turn lifecycle with the DeepSeek harness.
-    const runtime = args.model.runtime === 'claude' ? 'claude' : 'dsh'
-    const runtimeLabel = runtime === 'claude' ? 'Claude Code' : 'DeepSeek harness'
+    const runtime = args.model.runtime
+    if (runtime === 'codex') throw new Error('Codex requires its app server.')
+    const runtimeLabel =
+      runtime === 'antigravity'
+        ? 'Antigravity'
+        : runtime === 'claude'
+          ? 'Claude Code'
+          : 'DeepSeek harness'
     const sessionId = resumableSessionId({ runtime, stored: args.agent.dshSessionId })
     const prepared = await writeAttachments({
       featureId: args.featureId,
@@ -601,7 +608,7 @@ export function createAgentRunner(props: {
     // so it holds nothing that changes per turn.
     const stableEnv: NodeJS.ProcessEnv = {
       ...args.connection.env,
-      DSH_HOME: resolveDshHome({ root: props.root }),
+      ...(runtime === 'dsh' ? { DSH_HOME: resolveDshHome({ root: props.root }) } : {}),
       AC_ROOT: props.root,
       AC_FEATURE_ID: args.featureId,
       AC_FEATURES_PATH: featuresPath,
@@ -645,12 +652,51 @@ export function createAgentRunner(props: {
           })
       },
     }
-    const started: {
-      child: ChildProcessWithoutNullStreams
-      end: () => void
-      patchDirectory?: string
-      questionDirectory?: string
-    } = await (
+    const startAcpTurn = async () => {
+      const directory = await mkdtemp(join(tmpdir(), 'ac-antigravity-feature-'))
+      turnDirectories.push(directory)
+      const questionDirectory = join(directory, 'questions')
+      const briefingPath = join(directory, 'briefing.md')
+      await mkdir(questionDirectory)
+      await writeFile(briefingPath, briefing, { mode: 0o600 })
+      const { launch } = await prepareRuntimeCapabilities({ runtime, capabilities })
+      const antigravity = antigravityTurn({
+        command: args.connection.command,
+        cwd: runtimeRoot,
+        addDirs: args.agent.worktreePrunedAt
+          ? []
+          : [featureDirectory, sandboxTempRoot, ...sandboxDirectories],
+        env: {
+          ...stableEnv,
+          AC_QUESTION_DIR: questionDirectory,
+          AC_AGENT_SESSION: sessionId ?? args.agent.id,
+          AC_PLAN_VERSION: planVersion,
+          AC_BRIEFING: briefingPath,
+        },
+        model: args.model.model,
+        effort: args.agent.reasoningEffort ?? args.model.defaultEffort,
+        readOnly: Boolean(args.agent.worktreePrunedAt),
+        sessionId,
+        systemPrompt: agentSystemInstructions({
+          featureId: args.featureId,
+          agentName: args.agent.name,
+          agentGoal: args.agent.goal,
+          feature,
+          featuresPath,
+        }),
+        message: task,
+        mcpServers: launch.mcpServers,
+        onEvent: (event) => handleEvent(event),
+        onApproval: (approval) => activity.observe({ normalized: [approval] }),
+      })
+      return {
+        child: antigravity.child,
+        end: antigravity.end,
+        questionDirectory,
+        antigravity,
+      }
+    }
+    const startCliTurn = () =>
       runtime === 'claude'
         ? (async () => {
             const systemPrompt = agentSystemInstructions({
@@ -715,7 +761,9 @@ export function createAgentRunner(props: {
                 // Each turn starts with no pending questions, as a fresh directory would.
                 await rm(join(directory, 'questions'), { recursive: true, force: true })
                 await mkdir(join(directory, 'questions'), { recursive: true })
-                await writeFile(join(directory, 'briefing.md'), briefing, { mode: 0o600 })
+                await writeFile(join(directory, 'briefing.md'), briefing, {
+                  mode: 0o600,
+                })
               },
               message: task,
               handlers,
@@ -790,17 +838,31 @@ export function createAgentRunner(props: {
               questionDirectory,
             }
           })()
-    ).catch((error: unknown) => {
-      activity.finish({ status: 'failed' })
-      throw error
-    })
+    const started: {
+      antigravity?: ReturnType<typeof antigravityTurn>
+      child: ChildProcessWithoutNullStreams
+      end: () => void
+      patchDirectory?: string
+      questionDirectory?: string
+    } = await (runtime === 'antigravity' ? startAcpTurn() : startCliTurn()).catch(
+      async (error: unknown) => {
+        await Promise.all(
+          turnDirectories.map((directory) =>
+            rm(directory, { recursive: true, force: true }).catch(() => undefined),
+          ),
+        )
+        activity.finish({ status: 'failed' })
+        throw error
+      },
+    )
     activity.start()
     sentBriefings.set(jobKey, briefing)
     const job: DshJob = {
       activity,
       child: started.child,
       busy: true,
-      progress: runtime === 'claude' ? 'Starting Claude…' : 'Starting DeepSeek…',
+      progress: `Starting ${runtimeLabel}…`,
+      antigravity: started.antigravity,
       thinking: '',
       providerActivities: [],
       sequence: 0,
@@ -937,10 +999,7 @@ export function createAgentRunner(props: {
             saveDshSession({
               featureId: args.featureId,
               agentId: args.agent.id,
-              sessionId:
-                runtime === 'claude'
-                  ? storedClaudeSessionId(event.sessionId!)
-                  : event.sessionId!,
+              ...storedPerTurnSessionId({ runtime, sessionId: event.sessionId! }),
             }),
           )
           .catch(() => undefined)
@@ -964,7 +1023,8 @@ export function createAgentRunner(props: {
         const error =
           event.reason?.kind === 'error'
             ? (event.reason.error?.message ?? `${runtimeLabel} failed.`)
-            : event.reason?.kind && event.reason.kind !== 'completed'
+            : event.reason?.kind &&
+                !['completed', 'interrupted'].includes(event.reason.kind)
               ? `${runtimeLabel} finished with ${event.reason.kind}.`
               : undefined
         void finish({
@@ -974,12 +1034,13 @@ export function createAgentRunner(props: {
           )[0],
           error:
             error ??
-            (event.text?.trim()
+            (event.text?.trim() || event.reason?.kind === 'interrupted'
               ? undefined
-              : `${runtime === 'claude' ? 'Claude' : 'DeepSeek'} finished without a response. The request may have partially completed; check its work before retrying.`),
+              : `${runtimeLabel} finished without a response. The request may have partially completed; check its work before retrying.`),
         })
       }
     }
+    void started.antigravity?.run()
     return { delivered: true }
   }
   const startClient = async (args: {
@@ -1993,7 +2054,7 @@ export function createAgentRunner(props: {
         dshCommandOverride: props.dshCommand,
       })
       const agentInfo = { id: resolved.agent.id, name: resolved.agent.name }
-      if (resolved.model.runtime === 'dsh' || resolved.model.runtime === 'claude') {
+      if (resolved.model.runtime !== 'codex') {
         const job = dshJobs.get(dshKey(args.featureId, resolved.agent.id))
         const items = [
           ...(resolved.agent.messages ?? []).map((message) => ({
@@ -2023,7 +2084,7 @@ export function createAgentRunner(props: {
           history: { turns: items.length ? [{ items }] : [] },
           progress: job?.busy ? job.progress : '',
           busy: job?.busy ?? false,
-          approval: null,
+          approval: job?.antigravity?.approval().approval ?? null,
           question,
           historyError: null,
           runtimeError: readiness,
@@ -2096,6 +2157,17 @@ export function createAgentRunner(props: {
         featureId: args.featureId,
         agentId: args.agentId,
       })
+      const job = dshJobs.get(dshKey(args.featureId, resolved.agent.id))
+      if (
+        job?.busy &&
+        job.antigravity?.respondToApproval({
+          id: args.approvalId,
+          decision: args.decision,
+        }).answered
+      ) {
+        job.activity.resolveApproval({ id: args.approvalId, decision: args.decision })
+        return { ok: true }
+      }
       const client = clients.get(key(args.featureId, agentRunId(resolved.agent.id)))
       if (!client) throw new Error('This agent is not waiting for approval.')
       const approval = client.approvals.find(
@@ -2231,7 +2303,7 @@ export function createAgentRunner(props: {
             agent = { ...agent, name: derivedName }
           }
         }
-        if (requested.runtime === 'dsh' || requested.runtime === 'claude') {
+        if (requested.runtime !== 'codex') {
           const result = await sendDsh({
             featureId: args.featureId,
             agent,
@@ -2312,7 +2384,8 @@ export function createAgentRunner(props: {
       const job = dshJobs.get(dshKey(args.featureId, resolved.agent.id))
       if (job?.busy) {
         job.stopped = true
-        job.child.kill()
+        if (job.antigravity) job.antigravity.stop()
+        else job.child.kill()
         // A harness that ignores SIGTERM must not leave the conversation busy.
         setTimeout(() => {
           if (job.child.exitCode === null) job.child.kill('SIGKILL')

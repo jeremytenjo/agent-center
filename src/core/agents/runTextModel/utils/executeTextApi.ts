@@ -55,7 +55,8 @@ export async function executeTextApi(props: {
 }): ReturnType<TextModel> {
   const model = props.model
   const apiKey = props.apiKey
-  if (model.provider === 'custom') throw new Error('The model has no text API adapter.')
+  if (model.provider === 'custom' || model.provider === 'google')
+    throw new Error('The model has no text API adapter.')
   const endpoint = {
     openai: 'https://api.openai.com/v1/responses',
     anthropic: 'https://api.anthropic.com/v1/messages',

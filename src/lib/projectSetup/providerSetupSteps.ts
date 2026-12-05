@@ -26,7 +26,7 @@ export const providerSetupMessage: { text: string; ctas: AgentConversationCta[] 
     'To set up this project:',
     '',
     '1. Open General settings.',
-    '2. Under AI providers, choose Add provider. Pick Claude or OpenAI and sign in, or pick DeepSeek and paste an API key.',
+    '2. Under AI providers, choose Add provider. Choose Claude or OpenAI to sign in, DeepSeek to add an API key, or Antigravity to use your CLI sign-in.',
     '3. Come back to this conversation and send a message. I’ll walk you through the rest of the setup.',
   ].join('\n'),
   ctas: [projectSettingsCta],

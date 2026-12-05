@@ -15,6 +15,7 @@ export type AgentRuntime = z.infer<typeof agentModelRuntimeSchema>
 export type RuntimeCapabilityLaunch = {
   cliArgs: string[]
   mcpConfigFile?: string
+  mcpServers?: AgentMcpServerSpec[]
   dshPatchLines: string[]
   promptAddenda: string[]
 }
@@ -84,6 +85,17 @@ function formatDshMcpPatchLines(props: { servers: AgentMcpServerSpec[] }): {
  * every runtime automatically inherits all Agent Center capabilities.
  */
 export const runtimeCapabilityAdapters: Record<AgentRuntime, RuntimeCapabilityAdapter> = {
+  antigravity: {
+    runtime: 'antigravity',
+    prepare: async (props) => ({
+      launch: {
+        cliArgs: [],
+        mcpServers: props.capabilities.mcpServers,
+        dshPatchLines: [],
+        promptAddenda: props.capabilities.promptAddenda,
+      },
+    }),
+  },
   claude: {
     runtime: 'claude',
     prepare: async (props) => {

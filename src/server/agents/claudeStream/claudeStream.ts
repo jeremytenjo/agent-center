@@ -27,6 +27,7 @@ export type PerTurnEvent = {
 
 /** Stored session ids carry the runtime so a model switch never resumes another CLI's session. */
 const CLAUDE_SESSION_PREFIX = 'claude:'
+const ANTIGRAVITY_SESSION_PREFIX = 'antigravity:'
 
 export function claudeSessionId(stored: string | null | undefined): string | undefined {
   return stored?.startsWith(CLAUDE_SESSION_PREFIX)
@@ -35,12 +36,30 @@ export function claudeSessionId(stored: string | null | undefined): string | und
 }
 
 export function storedClaudeSessionId(sessionId: string): string {
-  return `${CLAUDE_SESSION_PREFIX}${sessionId}`
+  return CLAUDE_SESSION_PREFIX + sessionId
+}
+
+export function storedPerTurnSessionId(props: {
+  runtime: Exclude<AgentModelConfig['runtime'], 'codex'>
+  sessionId: string
+}): { sessionId: string } {
+  if (props.runtime === 'claude')
+    return { sessionId: storedClaudeSessionId(props.sessionId) }
+  return {
+    sessionId:
+      props.runtime === 'antigravity'
+        ? ANTIGRAVITY_SESSION_PREFIX + props.sessionId
+        : props.sessionId,
+  }
 }
 
 /** The DeepSeek harness only resumes its own sessions. */
 export function dshSessionId(stored: string | null | undefined): string | undefined {
-  return stored && !stored.startsWith(CLAUDE_SESSION_PREFIX) ? stored : undefined
+  return stored &&
+    !stored.startsWith(CLAUDE_SESSION_PREFIX) &&
+    !stored.startsWith(ANTIGRAVITY_SESSION_PREFIX)
+    ? stored
+    : undefined
 }
 
 /** The session the runtime can resume, or undefined to start fresh. */
@@ -48,6 +67,10 @@ export function resumableSessionId(props: {
   runtime: AgentModelConfig['runtime']
   stored: string | null | undefined
 }): string | undefined {
+  if (props.runtime === 'antigravity')
+    return props.stored?.startsWith(ANTIGRAVITY_SESSION_PREFIX)
+      ? props.stored.slice(ANTIGRAVITY_SESSION_PREFIX.length) || undefined
+      : undefined
   return props.runtime === 'claude'
     ? claudeSessionId(props.stored)
     : dshSessionId(props.stored)

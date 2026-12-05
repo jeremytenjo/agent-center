@@ -1,3 +1,4 @@
+import { antigravityTurn } from '../antigravityTurn/antigravityTurn'
 import {
   createRuntimeActivity,
   type RuntimeActivity,
@@ -29,7 +30,7 @@ import {
   claudeTurnArgs,
   isClaudeSignInFailure,
   resumableSessionId,
-  storedClaudeSessionId,
+  storedPerTurnSessionId,
   translateClaudeLine,
   type PerTurnEvent,
 } from '../claudeStream/claudeStream'
@@ -105,11 +106,11 @@ type DshEvent = {
 }
 
 type DshJob = {
-  /** Claude Code shares this per-turn lifecycle with the DeepSeek harness. */
-  runtime: 'dsh' | 'claude'
+  runtime: Exclude<AgentModelConfig['runtime'], 'codex'>
   setupConversation: boolean
   activity: RuntimeActivity
   child: ChildProcessWithoutNullStreams
+  antigravity?: ReturnType<typeof antigravityTurn>
   busy: boolean
   progress: string
   stopped?: boolean
@@ -444,6 +445,7 @@ export function createConversationRunner(props: {
     model: AgentModelConfig
     message: string
     connection: AgentModelConnection
+    attachmentDirectory?: string
   }): Promise<{ delivered: boolean }> => {
     const runtimeRoot =
       args.conversation.agentWorktree !== false
@@ -458,8 +460,14 @@ export function createConversationRunner(props: {
     const featureSnapshot = await snapshotFeatureTree({ root: props.root })
     const { featuresPath } = await resolveFeaturesRoot({ root: props.root })
     const prompt = await promptFor(args.conversation)
-    const runtime = args.model.runtime === 'claude' ? 'claude' : 'dsh'
-    const runtimeLabel = runtime === 'claude' ? 'Claude Code' : 'The DeepSeek harness'
+    const runtime = args.model.runtime
+    if (runtime === 'codex') throw new Error('Codex requires its app server.')
+    const runtimeLabel =
+      runtime === 'antigravity'
+        ? 'Antigravity'
+        : runtime === 'claude'
+          ? 'Claude Code'
+          : 'The DeepSeek harness'
     const sessionId = resumableSessionId({
       runtime,
       stored: args.conversation.dshSessionId,
@@ -470,7 +478,7 @@ export function createConversationRunner(props: {
     // What every turn runs with. A warm Claude process keeps it, so nothing here changes per turn.
     const stableEnv: NodeJS.ProcessEnv = {
       ...args.connection.env,
-      DSH_HOME: resolveDshHome({ root: props.root }),
+      ...(runtime === 'dsh' ? { DSH_HOME: resolveDshHome({ root: props.root }) } : {}),
       AC_ROOT: props.root,
       AC_CONVERSATION_ID: args.conversation.id,
       AC_AGENT_TYPE_NAME: args.conversation.typeName,
@@ -503,14 +511,47 @@ export function createConversationRunner(props: {
         })
       },
     }
-    const started: {
-      child: ChildProcessWithoutNullStreams
-      end: () => void
-      questionDirectory: string
-      turnDirectories: string[]
-    } =
+    const startAcpTurn = async () => {
+      const questionDirectory = await mkdtemp(join(tmpdir(), 'ac-antigravity-questions-'))
+      try {
+        const { launch } = await prepareRuntimeCapabilities({
+          runtime,
+          browserAgentId,
+        })
+        const antigravity = antigravityTurn({
+          command: args.connection.command,
+          cwd: runtimeRoot,
+          addDirs: [
+            questionDirectory,
+            ...(args.attachmentDirectory ? [args.attachmentDirectory] : []),
+          ],
+          env: { ...stableEnv, AC_QUESTION_DIR: questionDirectory },
+          model: args.model.model,
+          effort: args.conversation.effort,
+          sessionId,
+          systemPrompt: [prompt, ...launch.promptAddenda].filter(Boolean).join('\n\n'),
+          message: args.message,
+          mcpServers: launch.mcpServers,
+          onEvent: (event) => handleEvent(event),
+          onApproval: (approval) => args.activity.observe({ normalized: [approval] }),
+        })
+        return {
+          child: antigravity.child,
+          end: antigravity.end,
+          questionDirectory,
+          turnDirectories: [questionDirectory],
+          antigravity,
+        }
+      } catch (error) {
+        await rm(questionDirectory, { recursive: true, force: true }).catch(
+          () => undefined,
+        )
+        throw error
+      }
+    }
+    const startCliTurn = () =>
       runtime === 'claude'
-        ? await (async () => {
+        ? (async () => {
             const turn = await claudePool.turn({
               key: args.conversation.id,
               signature: createHash('sha256')
@@ -570,7 +611,7 @@ export function createConversationRunner(props: {
               turnDirectories: [],
             }
           })()
-        : await (async () => {
+        : (async () => {
             const promptDirectory = await mkdtemp(
               join(tmpdir(), 'ac-conversation-prompt-'),
             )
@@ -630,11 +671,19 @@ export function createConversationRunner(props: {
               turnDirectories: [patch.directory, promptDirectory, questionDirectory],
             }
           })()
+    const started: {
+      antigravity?: ReturnType<typeof antigravityTurn>
+      child: ChildProcessWithoutNullStreams
+      end: () => void
+      questionDirectory: string
+      turnDirectories: string[]
+    } = await (runtime === 'antigravity' ? startAcpTurn() : startCliTurn())
     const job: DshJob = {
       runtime,
       activity: args.activity,
       setupConversation: isSetupConversation(args.conversation),
       child: started.child,
+      antigravity: started.antigravity,
       busy: true,
       progress: 'Starting agent…',
       runtimeRoot,
@@ -678,10 +727,10 @@ export function createConversationRunner(props: {
             root: props.root,
             id: args.conversation.id,
             patch: {
-              dshSessionId:
-                runtime === 'claude'
-                  ? storedClaudeSessionId(event.sessionId!)
-                  : event.sessionId,
+              dshSessionId: storedPerTurnSessionId({
+                runtime,
+                sessionId: event.sessionId!,
+              }).sessionId,
             },
           }),
         ).catch(() => undefined)
@@ -701,7 +750,8 @@ export function createConversationRunner(props: {
         const error =
           event.reason?.kind === 'error'
             ? (event.reason.error?.message ?? `${runtimeLabel} failed.`)
-            : event.reason?.kind && event.reason.kind !== 'completed'
+            : event.reason?.kind &&
+                !['completed', 'interrupted'].includes(event.reason.kind)
               ? `${runtimeLabel} finished with ${event.reason.kind}.`
               : undefined
         void finishDsh(job, {
@@ -714,6 +764,7 @@ export function createConversationRunner(props: {
         })
       }
     }
+    void started.antigravity?.run()
     return { delivered: true }
   }
 
@@ -1169,7 +1220,7 @@ export function createConversationRunner(props: {
         busy,
         progress,
         runtimeError,
-        approval: client?.approvals[0] ?? null,
+        approval: job?.antigravity?.approval().approval ?? client?.approvals[0] ?? null,
         question: await readQuestion({ directory: job?.questionDirectory }),
         model: conversation.modelId,
         runtime,
@@ -1308,13 +1359,14 @@ export function createConversationRunner(props: {
           commandOverride: props.command,
           dshCommandOverride: props.dshCommand,
         })
-        if (resolved.model.runtime === 'dsh' || resolved.model.runtime === 'claude') {
+        if (resolved.model.runtime !== 'codex') {
           return await sendDsh({
             activity,
             conversation: resolved.conversation,
             model: resolved.model,
             message: agentMessage,
             connection,
+            attachmentDirectory: attachments.length ? directory : undefined,
           })
         }
         return await sendCodex({
@@ -1344,6 +1396,17 @@ export function createConversationRunner(props: {
       approvalId: string
       decision: 'accept' | 'acceptForSession' | 'decline'
     }) => {
+      const job = dshJobs.get(args.conversationId)
+      if (
+        job?.busy &&
+        job.antigravity?.respondToApproval({
+          id: args.approvalId,
+          decision: args.decision,
+        }).answered
+      ) {
+        job.activity.resolveApproval({ id: args.approvalId, decision: args.decision })
+        return { ok: true }
+      }
       const client = codexClients.get(args.conversationId)
       const approval = client?.approvals.find((item) => item.id === args.approvalId)
       if (!client || !approval) throw new Error('This approval is no longer pending.')
@@ -1397,7 +1460,8 @@ export function createConversationRunner(props: {
       const job = dshJobs.get(args.conversationId)
       if (job?.busy) {
         job.stopped = true
-        job.child.kill()
+        if (job.antigravity) job.antigravity.stop()
+        else job.child.kill()
         await enqueueSettle(() =>
           updateAgentConversationRuntime({
             root: props.root,

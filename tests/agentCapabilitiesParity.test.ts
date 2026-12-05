@@ -81,6 +81,7 @@ test('every declared agent runtime implements capability parity for MCP servers 
     const serializedParts: string[] = [
       ...prepared.launch.cliArgs,
       ...prepared.launch.dshPatchLines,
+      JSON.stringify(prepared.launch.mcpServers ?? []),
     ]
     if (prepared.launch.mcpConfigFile) {
       serializedParts.push(await readFile(prepared.launch.mcpConfigFile, 'utf8'))

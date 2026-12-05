@@ -155,6 +155,7 @@ import { mutateFeatureState } from '../core/repositories/stateRepository/stateRe
 import {
   applyDefaultModelEverywhere,
   connectClaudeProvider,
+  connectAntigravityProvider,
   agentModelRuntimeError,
   clearAgentTypeDefault,
   createAgentModel,
@@ -1325,6 +1326,25 @@ export function agentCenterApiPlugin(props: {
             })
           }
           sendJson({ response, status: 200, body: { started: true } })
+          return
+        }
+        if (
+          url.pathname === '/api/agent-models/connect-antigravity' &&
+          request.method === 'POST'
+        ) {
+          try {
+            sendJson({
+              response,
+              status: 200,
+              body: await connectAntigravityProvider({ root: modelRoot }),
+            })
+          } catch (error) {
+            throw new AgentCenterError({
+              code: ERROR_CODES.invalidArguments,
+              message:
+                error instanceof Error ? error.message : 'Could not connect Antigravity.',
+            })
+          }
           return
         }
         if (

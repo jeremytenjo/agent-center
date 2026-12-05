@@ -24,13 +24,17 @@ export function SetupProviderDialog(props: {
       ? 'Connect DeepSeek'
       : props.provider === 'claude'
         ? 'Connect Claude'
-        : 'Connect OpenAI'
+        : props.provider === 'antigravity'
+          ? 'Connect Antigravity'
+          : 'Connect OpenAI'
   const description =
     props.provider === 'deepseek'
       ? `Add a DeepSeek API key for ${owner}. It stays local and is never returned to the browser.`
       : props.provider === 'claude'
         ? `Choose a signed-in Claude account or sign in to a new one. Claude becomes the ${scope === 'global' ? 'Agent Center' : 'project'} default.`
-        : `Choose a signed-in Codex account or sign in to a new one. OpenAI becomes the ${scope === 'global' ? 'Agent Center' : 'project'} default.`
+        : props.provider === 'antigravity'
+          ? `Use your Antigravity CLI sign-in to load your models. Antigravity becomes the ${scope === 'global' ? 'Agent Center' : 'project'} default.`
+          : `Choose a signed-in Codex account or sign in to a new one. OpenAI becomes the ${scope === 'global' ? 'Agent Center' : 'project'} default.`
   return (
     <Dialog open={props.provider !== null} onOpenChange={props.onOpenChange}>
       <DialogContent className='sm:max-w-md'>

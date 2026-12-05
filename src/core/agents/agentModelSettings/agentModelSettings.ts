@@ -7,8 +7,8 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
-import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
+import { chmod, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { homedir, tmpdir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { z } from 'zod'
 
@@ -45,6 +45,10 @@ import {
   type AgentModelSummary,
 } from '../../../schemas/agentModel.schema'
 import { migrateAgentTypeKeys } from '../../../schemas/agentType.schema'
+import {
+  antigravitySessionModels,
+  startAntigravity,
+} from '../startAntigravity/startAntigravity'
 
 const codexHomeKey = Symbol('projectCodexHome')
 const claudeConfigDirKey = Symbol('projectClaudeConfigDir')
@@ -199,6 +203,25 @@ export function isCommandAvailable(props: { command: string }): boolean {
   })
 }
 
+function antigravityCommand(props: { override?: string | null }): { command: string } {
+  const local = join(
+    homedir(),
+    '.local',
+    'bin',
+    process.platform === 'win32' ? 'agy.exe' : 'agy',
+  )
+  return {
+    command:
+      props.override ||
+      process.env.AC_AGY_COMMAND ||
+      (isCommandAvailable({ command: 'agy' })
+        ? 'agy'
+        : existsSync(local)
+          ? local
+          : 'agy'),
+  }
+}
+
 export function agentModelCommand(props: {
   model: AgentModelConfig
   commandOverride?: string
@@ -208,6 +231,8 @@ export function agentModelCommand(props: {
     return resolveCodexCommand({ override: props.commandOverride ?? props.model.command })
   if (props.model.runtime === 'claude')
     return resolveClaudeCommand({ override: props.model.command })
+  if (props.model.runtime === 'antigravity')
+    return antigravityCommand({ override: props.model.command }).command
   return resolveDshCommand({ override: props.dshCommandOverride ?? props.model.command })
 }
 
@@ -263,7 +288,7 @@ export function agentModelRuntimeError(props: {
     dshCommandOverride: props.dshCommandOverride,
   })
   if (!isCommandAvailable({ command }))
-    return `The ${props.model.runtime === 'codex' ? 'Codex' : props.model.runtime === 'claude' ? 'Claude Code' : 'DeepSeek harness'} CLI was not found at ${command}. Set a command in Agent Center model settings.`
+    return `The ${props.model.runtime === 'codex' ? 'Codex' : props.model.runtime === 'claude' ? 'Claude Code' : props.model.runtime === 'antigravity' ? 'Antigravity' : 'DeepSeek harness'} CLI was not found at ${command}. Set a command in Agent Center model settings.`
   if (
     props.model.runtime === 'claude' &&
     (props.model as ModelWithCodexHome)[claudeSignedInKey] === false
@@ -277,12 +302,7 @@ export function createAgentModelConnection(props: {
   commandOverride?: string
   dshCommandOverride?: string
 }): AgentModelConnection {
-  const command =
-    props.model.runtime === 'codex'
-      ? resolveCodexCommand({ override: props.commandOverride ?? props.model.command })
-      : props.model.runtime === 'claude'
-        ? resolveClaudeCommand({ override: props.model.command })
-        : resolveDshCommand({ override: props.dshCommandOverride ?? props.model.command })
+  const command = agentModelCommand(props)
   const claudeConfigDir = (props.model as ModelWithCodexHome)[claudeConfigDirKey] ?? null
   const env: NodeJS.ProcessEnv =
     props.model.runtime === 'claude'
@@ -1499,4 +1519,95 @@ export async function connectClaudeProvider(props: {
       }),
     },
   })
+}
+
+export async function discoverAntigravityModels(props: { override?: string | null }) {
+  const { command } = antigravityCommand(props)
+  if (!isCommandAvailable({ command }))
+    throw new Error('Install the Antigravity CLI and make agy available on your PATH.')
+  const cwd = await mkdtemp(join(tmpdir(), 'ac-antigravity-connect-'))
+  const client = startAntigravity({ command, cwd })
+  try {
+    const { session } = await client.openSession({})
+    return antigravitySessionModels({ session })
+  } finally {
+    await client.close()
+    await rm(cwd, { recursive: true, force: true })
+  }
+}
+
+export async function connectAntigravityProvider(props: {
+  root: string
+}): Promise<AgentModelSettingsView> {
+  const current = await readAgentModelSettings({ root: props.root })
+  const providerName = 'Antigravity'
+  const override = current.settings.models.find(
+    (model) =>
+      model.runtime === 'antigravity' &&
+      model.providerName === providerName &&
+      model.command,
+  )?.command
+  const catalog = await discoverAntigravityModels({ override })
+  if (!catalog.models.length)
+    throw new Error('Antigravity returned an empty model catalog.')
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  const existingModels = settings.models.filter(
+    (model) => model.runtime === 'antigravity' && model.providerName === providerName,
+  )
+  const models = [...settings.models]
+  const discovered = catalog.models.map((item) => {
+    const existing = existingModels.find((model) => model.model === item.id)
+    const id =
+      existing?.id ??
+      uniqueId({
+        models,
+        candidate: `agy-${slugify({ value: item.id })}`,
+      })
+    const defaultEffort = item.efforts.includes(existing?.defaultEffort ?? '')
+      ? existing?.defaultEffort
+      : (item.efforts.find((effort) => effort === 'high') ?? item.efforts[0])
+    const model = agentModelConfigSchema.parse({
+      id,
+      label: existing?.label ?? item.label.slice(0, 80),
+      shortName: existing?.shortName ?? agentModelShortName({ label: item.label }),
+      description: existing?.description ?? '',
+      provider: 'google',
+      providerName,
+      model: item.id,
+      runtime: 'antigravity',
+      auth: { type: 'cli' },
+      command: existing?.command ?? override ?? null,
+      apiKey: null,
+      efforts: item.efforts,
+      defaultEffort,
+      enabled: existing?.enabled ?? true,
+    })
+    const index = models.findIndex((candidate) => candidate.id === id)
+    if (index >= 0) models[index] = model
+    else models.push(model)
+    return model
+  })
+  const preferred =
+    discovered.find(
+      (model) => model.id === settings.providerDefaults[providerName] && model.enabled,
+    ) ??
+    discovered.find((model) => model.model === catalog.defaultModel && model.enabled) ??
+    discovered.find((model) => model.enabled) ??
+    discovered[0]
+  models[models.findIndex((model) => model.id === preferred.id)] = {
+    ...preferred,
+    enabled: true,
+  }
+  const next = addConfiguredProvider({
+    settings: {
+      ...settings,
+      models,
+      defaultModelId: preferred.id,
+      defaultEffort: preferred.defaultEffort ?? 'default',
+      providerDefaults: { ...settings.providerDefaults, [providerName]: preferred.id },
+    },
+    providerName,
+  })
+  await writeAgentModelSettings({ root: props.root, settings: next })
+  return listAgentModelSettings({ root: props.root })
 }
