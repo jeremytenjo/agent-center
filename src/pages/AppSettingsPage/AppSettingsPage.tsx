@@ -18,6 +18,7 @@ import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { setActiveProviderScope } from '../../lib/providerScope/providerScope'
 import { AgentModelsPage } from '../AgentModelsPage/AgentModelsPage'
 import { AgentTypesPage } from '../AgentTypesPage/AgentTypesPage'
+import { AgentTypeDetailPage } from '../AgentTypeDetailPage/AgentTypeDetailPage'
 import { useProviderSource } from '../AgentSettingsPage/ProviderSourceSettings/ProviderSourceSettings'
 import { DebugSettings } from './DebugSettings/DebugSettings'
 
@@ -35,6 +36,7 @@ const APP_SETTINGS_TABS: { id: AppSettingsTab; label: string }[] = [
 export function AppSettingsPage(props: {
   tab: AppSettingsTab
   section?: DebugSection
+  typeId?: string
   onProjects: () => void
 }) {
   const [ready, setReady] = useState(false)
@@ -60,6 +62,7 @@ export function AppSettingsPage(props: {
       <AppSettingsContent
         tab={props.tab}
         {...(props.section ? { section: props.section } : {})}
+        {...(props.typeId ? { typeId: props.typeId } : {})}
         onProjects={props.onProjects}
       />
     </SWRConfig>
@@ -69,6 +72,7 @@ export function AppSettingsPage(props: {
 function AppSettingsContent(props: {
   tab: AppSettingsTab
   section?: DebugSection
+  typeId?: string
   onProjects: () => void
 }) {
   const { data, error } = useProviderSource()
@@ -191,6 +195,12 @@ function AppSettingsContent(props: {
                   </EmptyDescription>
                 </EmptyHeader>
               </Empty>
+            ) : props.typeId ? (
+              <AgentTypeDetailPage
+                key={props.typeId}
+                typeId={props.typeId}
+                scope='global'
+              />
             ) : (
               <AgentTypesPage scope='global' />
             )}

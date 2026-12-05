@@ -25,7 +25,10 @@ import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 // Static import: a runtime import() inside a running Vite dev server fails with
 // "Vite module runner has been closed". Both modules only call each other at
 // request time, so the module cycle is safe.
-import { referencedAgentTypeIds } from '../agentConversations/agentConversations'
+import {
+  agentTypeConversationCounts,
+  referencedAgentTypeIds,
+} from '../agentConversations/agentConversations'
 import { globalProviderRoot } from '../providerSource/providerSource'
 import { readProjects } from '../../repositories/readProjects/readProjects'
 import { resolveUserDataDirectory } from '../../storage/resolveUserDataDirectory/resolveUserDataDirectory'
@@ -587,4 +590,36 @@ export async function deleteAgentType(props: {
     layer,
     stored: stored.filter((candidate) => candidate.id !== props.id),
   })
+}
+
+/**
+ * One agent type with where it comes from and how many conversations started
+ * from it: in this project, or in every registered project for a global type.
+ */
+export async function describeAgentType(props: {
+  root: string
+  layer?: AgentTypeLayer
+  id: string
+}): Promise<{
+  type: AgentType
+  origin: AgentTypeOrigins[string]
+  conversations: number
+}> {
+  const layer = props.layer ?? 'project'
+  const { types, origins } = await readAgentTypes({ root: props.root, layer })
+  const type = types.find((candidate) => candidate.id === props.id)
+  if (!type) {
+    throw new AgentCenterError({
+      code: ERROR_CODES.selectionNotFound,
+      message: `Agent type ${props.id} no longer exists.`,
+    })
+  }
+  const roots =
+    layer === 'global' ? [...new Set([props.root, ...registeredProjectRoots()])] : [props.root]
+  let conversations = 0
+  for (const root of roots) {
+    const counts = await agentTypeConversationCounts({ root }).catch(() => new Map())
+    conversations += counts.get(props.id) ?? 0
+  }
+  return { type, origin: origins[props.id] ?? { origin: 'project' }, conversations }
 }

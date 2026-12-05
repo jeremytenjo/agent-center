@@ -274,7 +274,10 @@ export function DesktopTitleBar() {
       ),
     })
   if (route.name === 'feature-history') items.push({ label: 'History' })
-  if (route.name === 'agent-types') items.push({ label: 'Agent types' })
+  if (route.name === 'agent-types') {
+    items.push({ label: 'Agent Types' })
+    if (route.typeId) items.push({ label: route.typeId })
+  }
   if (route.name === 'app-settings') items.push({ label: 'Settings' })
 
   useEffect(() => {

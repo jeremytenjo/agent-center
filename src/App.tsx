@@ -11,6 +11,7 @@ import { AgentSidebar } from './pages/AgentCenterPage/AgentCenterPage'
 import { CommandBar, type WorkspaceTabPanelId } from './components/CommandBar/CommandBar'
 import { NewFeatureDialog } from './components/NewFeatureDialog/NewFeatureDialog'
 import { AgentSettingsPage } from './pages/AgentSettingsPage/AgentSettingsPage'
+import { AgentTypeDetailPage } from './pages/AgentTypeDetailPage/AgentTypeDetailPage'
 import { AgentTypesPage } from './pages/AgentTypesPage/AgentTypesPage'
 import { AppShell } from './components/AppShell/AppShell'
 import { ProjectShell } from './components/ProjectShell/ProjectShell'
@@ -128,6 +129,7 @@ export function App() {
       <AppSettingsPage
         tab={route.tab}
         {...(route.tab === 'debug' ? { section: route.section } : {})}
+        {...(route.tab === 'agent-types' && route.typeId ? { typeId: route.typeId } : {})}
         onProjects={() => navigate({ to: '#/projects' })}
       />
     )
@@ -230,7 +232,11 @@ export function App() {
         ) : route.name === 'agent-settings' ? (
           <AgentSettingsPage tab={route.tab} />
         ) : route.name === 'agent-types' ? (
-          <AgentTypesPage />
+          route.typeId ? (
+            <AgentTypeDetailPage key={route.typeId} typeId={route.typeId} />
+          ) : (
+            <AgentTypesPage />
+          )
         ) : route.name === 'feature-history' ? (
           <FeatureHistoryPage
             key={route.featureId}

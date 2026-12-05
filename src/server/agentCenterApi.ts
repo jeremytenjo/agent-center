@@ -247,13 +247,15 @@ import {
 import {
   createAgentType,
   deleteAgentType,
+  describeAgentType,
   getAgentType,
   isStartableAgentType,
   listAgentTypes,
   setAgentTypeArchived,
   updateAgentType,
 } from '../core/agents/agentTypes/agentTypes'
-import type { AgentType } from '../schemas/agentType.schema'
+import { FEATURE_AGENT_TYPE_ID, type AgentType } from '../schemas/agentType.schema'
+import { conversationInstructions } from './agents/conversationInstructions/conversationInstructions'
 import { buildTaskContext } from '../core/context/buildTaskContext/buildTaskContext'
 import { resolveGitIdentity } from '../core/repositories/resolveGitIdentity/resolveGitIdentity'
 import {
@@ -2122,6 +2124,36 @@ export function agentCenterApiPlugin(props: {
           return
         }
         const agentTypeRoute = url.pathname.match(/^\/api\/agent-types\/([a-z0-9-]+)$/)
+        if (agentTypeRoute && request.method === 'GET') {
+          const described = await describeAgentType({
+            root: props.root,
+            layer: typeLayer,
+            id: agentTypeRoute[1],
+          })
+          const { startDefaults } = await listAgentTypeStartDefaults({
+            root: modelRoot,
+            types: [described.type],
+          })
+          sendJson({
+            response,
+            status: 200,
+            body: {
+              ...described,
+              startDefault: startDefaults[described.type.id],
+              // Feature agents run the generated feature briefing instead.
+              instructions:
+                described.type.id === FEATURE_AGENT_TYPE_ID
+                  ? undefined
+                  : await conversationInstructions({
+                      root: props.root,
+                      typeId: described.type.id,
+                      typeName: described.type.name,
+                      systemPrompt: described.type.systemPrompt,
+                    }),
+            },
+          })
+          return
+        }
         if (agentTypeRoute && request.method === 'PATCH') {
           sendJson({
             response,

@@ -28,13 +28,14 @@ export type DebugSection = 'terminal-processes'
 
 export type Route =
   | { name: 'projects' }
-  | { name: 'app-settings'; tab: 'ai-providers' | 'agent-types' }
+  | { name: 'app-settings'; tab: 'ai-providers' }
+  | { name: 'app-settings'; tab: 'agent-types'; typeId?: string }
   | { name: 'app-settings'; tab: 'debug'; section: DebugSection }
   | { name: 'home' }
   | { name: 'workspace'; studioScope?: 'active' | 'global' }
   | { name: 'features' }
   | { name: 'agent-settings'; tab: 'general' | 'config' | 'shortcuts' | 'danger' }
-  | { name: 'agent-types' }
+  | { name: 'agent-types'; typeId?: string }
   | {
       name: 'feature'
       featureId: string
@@ -43,6 +44,12 @@ export type Route =
       taskId?: string
     }
   | { name: 'feature-history'; featureId: string; from?: FeatureTab }
+
+/** An agent type id from a route segment, when it is a valid id. */
+const agentTypeSegment = (segment: string | undefined): { typeId?: string } => {
+  const id = segment ? decodeURIComponent(segment) : ''
+  return /^[a-z0-9-]{1,64}$/.test(id) ? { typeId: id } : {}
+}
 
 export function parseHash(hash: string): Route {
   const [path, query = ''] = hash.replace(/^#\/?/, '').split('?')
@@ -61,10 +68,11 @@ export function parseHash(hash: string): Route {
     return segments[1] === 'debug'
       ? { name: 'app-settings', tab: 'debug', section: 'terminal-processes' }
       : segments[1] === 'agent-types'
-        ? { name: 'app-settings', tab: 'agent-types' }
+        ? { name: 'app-settings', tab: 'agent-types', ...agentTypeSegment(segments[2]) }
         : { name: 'app-settings', tab: 'ai-providers' }
   if (segments[0] === 'agent-center') {
-    if (segments[1] === 'agent-types') return { name: 'agent-types' }
+    if (segments[1] === 'agent-types')
+      return { name: 'agent-types', ...agentTypeSegment(segments[2]) }
     if (segments[1] === 'settings') {
       return {
         name: 'agent-settings',

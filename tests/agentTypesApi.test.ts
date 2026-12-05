@@ -1022,3 +1022,32 @@ test('starts the setup chat without a provider and points to project settings', 
     await fixture.cleanup()
   }
 })
+
+test('an agent type page shows its prompt and the full instructions a conversation receives', async () => {
+  const fixture = await createTempRepository()
+  try {
+    await withServer({
+      root: fixture.root,
+      run: async (base) => {
+        const created = await postJson(`${base}/api/agent-types`, typeBody())
+        assert.equal(created.status, 201)
+        const detail = await getJson(`${base}/api/agent-types/release-notes`)
+        assert.equal(detail.status, 200)
+        assert.equal(detail.body.type.systemPrompt, 'You write concise release notes.')
+        assert.deepEqual(detail.body.origin, { origin: 'project' })
+        assert.equal(detail.body.conversations, 0)
+        assert.match(detail.body.instructions, /general-purpose repository agent/)
+        assert.match(detail.body.instructions, /You write concise release notes\./)
+
+        const feature = await getJson(`${base}/api/agent-types/feature-agent`)
+        assert.equal(feature.status, 200)
+        assert.equal(feature.body.instructions, undefined)
+
+        const missing = await getJson(`${base}/api/agent-types/missing-type`)
+        assert.equal(missing.status, 404)
+      },
+    })
+  } finally {
+    await fixture.cleanup()
+  }
+})

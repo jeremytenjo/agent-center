@@ -52,3 +52,19 @@ test('the debug settings tab keeps its terminal processes section', () => {
     section: 'terminal-processes',
   })
 })
+
+test('agent type pages route by id in a project and in Agent Center settings', () => {
+  assert.deepEqual(parseHash('#/agent-center/agent-types'), { name: 'agent-types' })
+  assert.deepEqual(parseHash('#/agent-center/agent-types/release-notes'), {
+    name: 'agent-types',
+    typeId: 'release-notes',
+  })
+  assert.deepEqual(parseHash('#/settings/agent-types/feature-agent'), {
+    name: 'app-settings',
+    tab: 'agent-types',
+    typeId: 'feature-agent',
+  })
+  assert.deepEqual(parseHash('#/agent-center/agent-types/Not%20An%20Id'), {
+    name: 'agent-types',
+  })
+})

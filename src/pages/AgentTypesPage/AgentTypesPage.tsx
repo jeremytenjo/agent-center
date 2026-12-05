@@ -37,21 +37,22 @@ import { capitalizeName } from '../../lib/formatName'
 import type { AgentModelSettingsView } from '../../schemas/agentModel.schema'
 import type { AgentType } from '../../schemas/agentType.schema'
 import type { AgentTypeOrigins } from '../../core/agents/agentTypes/agentTypes'
+import { agentTypeHref, agentTypeNote, type AgentTypeScope } from './agentTypeNotes'
 import { apiDelete, apiPost } from '../../utils/api'
 
 const effortLabel = (value: string): string =>
   `${value.charAt(0).toUpperCase()}${value.slice(1)}`
 
-/** How each built-in type is started and what it can touch. */
-const builtInNotes: Record<string, string> = {
-  'feature-agent':
-    'Start it from a feature. It works on its own branch with the feature briefing and the Agent Center CLI, and cannot approve plans or merges. Model and effort are chosen per agent.',
-  'setup-assistant':
-    'Opens the Project setup conversation while a project is being set up, and can be started any time from New Agent. It cannot change feature definitions.',
-  task: 'Start it from New Agent. It works in the project with the normal shell and file tools, and cannot change feature definitions.',
-  'content-creator':
-    'Start it from Explore in Content Studio’s Conversations tab, or from New Agent. It reads the attached conversation and the repository, and cannot change feature definitions.',
-  default: 'Starts a conversation with no feature. It cannot change feature definitions.',
+/** A type's name, linking to its page. */
+function TypeLink(props: { scope: AgentTypeScope; type: AgentType }) {
+  return (
+    <a
+      href={agentTypeHref({ scope: props.scope, id: props.type.id })}
+      className='rounded-sm underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none'
+    >
+      {capitalizeName(props.type.name)}
+    </a>
+  )
 }
 
 const messageOf = (error: unknown): string =>
@@ -65,6 +66,7 @@ const messageOf = (error: unknown): string =>
  */
 export function AgentTypesPage(props: { scope?: 'global' | 'project' }) {
   const global = props.scope === 'global'
+  const scope = props.scope ?? 'project'
   const { navigate } = useHashRoute()
   const typesResource = useApiResource<{
     types: AgentType[]
@@ -230,7 +232,9 @@ export function AgentTypesPage(props: { scope?: 'global' | 'project' }) {
             <Card key={type.id}>
               <CardHeader>
                 <div className='flex flex-wrap items-center gap-2'>
-                  <CardTitle className='text-base'>{capitalizeName(type.name)}</CardTitle>
+                  <CardTitle className='text-base'>
+                    <TypeLink scope={scope} type={type} />
+                  </CardTitle>
                   <Badge tone='info'>Built-in</Badge>
                 </div>
                 <p className='text-sm text-pretty text-muted-foreground'>
@@ -239,12 +243,19 @@ export function AgentTypesPage(props: { scope?: 'global' | 'project' }) {
               </CardHeader>
               <CardContent className='flex flex-col gap-2'>
                 <p className='text-xs text-pretty text-muted-foreground'>
-                  {builtInNotes[type.id] ?? builtInNotes.default}
+                  {agentTypeNote({ type })}
                 </p>
                 <p className='text-xs text-muted-foreground'>
                   This type cannot be edited, archived, or deleted.
                 </p>
               </CardContent>
+              <CardFooter>
+                <CardFooterActions>
+                  <Button asChild variant='outline' size='sm'>
+                    <a href={agentTypeHref({ scope, id: type.id })}>View details</a>
+                  </Button>
+                </CardFooterActions>
+              </CardFooter>
             </Card>
           ))}
 
@@ -256,7 +267,7 @@ export function AgentTypesPage(props: { scope?: 'global' | 'project' }) {
                 <CardHeader>
                   <div className='flex flex-wrap items-center gap-2'>
                     <CardTitle className='text-base'>
-                      {capitalizeName(type.name)}
+                      <TypeLink scope={scope} type={type} />
                     </CardTitle>
                     {type.archivedAt ? (
                       <Badge tone='neutral'>Archived</Badge>
@@ -296,6 +307,9 @@ export function AgentTypesPage(props: { scope?: 'global' | 'project' }) {
                     </CardFooterHint>
                   ) : null}
                   <CardFooterActions>
+                    <Button asChild variant='ghost' size='sm'>
+                      <a href={agentTypeHref({ scope, id: type.id })}>View details</a>
+                    </Button>
                     <Button
                       type='button'
                       variant='outline'

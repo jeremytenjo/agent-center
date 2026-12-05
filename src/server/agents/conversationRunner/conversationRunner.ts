@@ -33,10 +33,6 @@ import {
   translateClaudeLine,
   type PerTurnEvent,
 } from '../claudeStream/claudeStream'
-import {
-  appendCapabilityPrompts,
-  resolveAgentCapabilities,
-} from '../agentCapabilities/resolveAgentCapabilities/resolveAgentCapabilities'
 import { prepareRuntimeCapabilities } from '../agentCapabilities/runtimeCapabilityAdapters/runtimeCapabilityAdapters'
 import type { ProviderActivity } from '../../../schemas/providerEvent.schema'
 import {
@@ -61,12 +57,12 @@ import {
   updateAgentConversationRuntime,
   type AgentConversationInboxAction,
 } from '../../../core/agents/agentConversations/agentConversations'
-import { buildAgentPrompt } from '../../../core/agents/agentPrompt/buildAgentPrompt'
 import {
   createClaudeProcessPool,
   type ClaudeTurnHandlers,
 } from '../claudeProcessPool/createClaudeProcessPool'
 import { resolveFeaturesRoot } from '../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
+import { conversationInstructions } from '../conversationInstructions/conversationInstructions'
 import { deriveConversationTitle } from '../../../lib/conversationTitle/conversationTitle'
 import { decodeAttachments } from '../attachments/attachments'
 import {
@@ -277,19 +273,13 @@ export function createConversationRunner(props: {
       dshCommandOverride: props.dshCommand,
     })
 
-  const promptFor = async (
-    conversation: ResolvedConversation['conversation'],
-  ): Promise<string> => {
-    const { featuresPath } = await resolveFeaturesRoot({ root: props.root })
-    const basePrompt = buildAgentPrompt({
-      profile: conversation.typeId === 'task' ? 'task' : 'general',
+  const promptFor = (conversation: ResolvedConversation['conversation']) =>
+    conversationInstructions({
+      root: props.root,
+      typeId: conversation.typeId,
       typeName: conversation.typeName,
-      typePrompt: conversation.systemPrompt,
-      featuresPath,
+      systemPrompt: conversation.systemPrompt,
     })
-    const { capabilities } = resolveAgentCapabilities({})
-    return appendCapabilityPrompts({ basePrompt, capabilities }).prompt
-  }
 
   const writeDshPatch = async (
     model: AgentModelConfig,

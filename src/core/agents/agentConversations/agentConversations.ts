@@ -530,13 +530,20 @@ export async function updateAgentConversationInbox(props: {
 export async function referencedAgentTypeIds(props: {
   root: string
 }): Promise<Set<string>> {
+  return new Set((await agentTypeConversationCounts(props)).keys())
+}
+
+/** How many of a root's conversations started from each agent type. */
+export async function agentTypeConversationCounts(props: {
+  root: string
+}): Promise<Map<string, number>> {
   const directory = conversationsDirectory(props)
-  const ids = new Set<string>()
+  const counts = new Map<string, number>()
   let entries: string[]
   try {
     entries = await readdir(directory)
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return ids
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return counts
     throw error
   }
   for (const entry of entries.filter((name) => name.endsWith('.json'))) {
@@ -544,12 +551,15 @@ export async function referencedAgentTypeIds(props: {
       const raw = await readFile(join(directory, entry), 'utf8')
       const parsed: unknown = JSON.parse(raw)
       const typeId = (parsed as { typeId?: unknown } | null)?.typeId
-      if (typeof typeId === 'string' && typeId) ids.add(migrateAgentTypeId(typeId))
+      if (typeof typeId === 'string' && typeId) {
+        const id = migrateAgentTypeId(typeId)
+        counts.set(id, (counts.get(id) ?? 0) + 1)
+      }
     } catch {
       // An unreadable file cannot name a type; leave it in place.
     }
   }
-  return ids
+  return counts
 }
 
 export function summarizeAgentConversation(props: {
