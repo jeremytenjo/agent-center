@@ -55,7 +55,7 @@ type Discovery = {
 
 const discoveryCache = new Map<
   string,
-  { at: number; files: ProjectConfigFile[]; diagnostics: ProjectConfigDiagnostic[] }
+  { at: number | null; result: Promise<Discovery> }
 >()
 
 const toPosix = (path: string): string => path.split(sep).join('/')
@@ -258,15 +258,22 @@ export async function readProjectConfig(props: {
   const key = cacheKey(root)
   const cached = discoveryCache.get(key)
   let discovery: Discovery
-  if (!props.refresh && cached && Date.now() - cached.at < CACHE_FOR_MS) {
-    discovery = { files: cached.files, diagnostics: cached.diagnostics }
+  if (
+    !props.refresh &&
+    cached &&
+    (cached.at === null || Date.now() - cached.at < CACHE_FOR_MS)
+  ) {
+    discovery = await cached.result
   } else {
-    discovery = await findProjectConfigFiles({ root })
-    discoveryCache.set(key, {
-      at: Date.now(),
-      files: discovery.files,
-      diagnostics: discovery.diagnostics,
-    })
+    const entry = { at: null as number | null, result: findProjectConfigFiles({ root }) }
+    discoveryCache.set(key, entry)
+    try {
+      discovery = await entry.result
+      entry.at = Date.now()
+    } catch (error) {
+      if (discoveryCache.get(key) === entry) discoveryCache.delete(key)
+      throw error
+    }
   }
   const warnings = await legacyWarnings({ root })
 

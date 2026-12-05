@@ -334,7 +334,10 @@ export async function reconcileActivity(props: {
   }
 }
 
-export function scheduleActivityReconciliation(props: { root: string }): {
+export function scheduleActivityReconciliation(props: {
+  root: string
+  initialDelayMs?: number
+}): {
   stop: () => void
   changed: (file: string) => void
 } {
@@ -394,7 +397,7 @@ export function scheduleActivityReconciliation(props: { root: string }): {
     full = true
     schedule(0)
   }, 300_000).unref()
-  schedule(0)
+  schedule(props.initialDelayMs ?? 0)
   return {
     stop: () => {
       stopped = true

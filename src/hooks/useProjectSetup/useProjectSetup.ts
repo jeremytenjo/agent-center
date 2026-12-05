@@ -5,6 +5,10 @@ import {
   deriveProjectSetupIssues,
   type ProjectSetupIssue,
 } from '../../lib/projectSetup/projectSetup'
+import {
+  scopedProjectPath,
+  useActiveWorkspaceId,
+} from '../../lib/workspaceScope/workspaceScope'
 import { apiGet } from '../../utils/api'
 
 type SourceControlStatus = { isRepo: boolean }
@@ -20,18 +24,19 @@ export function useProjectSetup(): {
   loading: boolean
   refresh: () => void
 } {
+  const workspaceId = useActiveWorkspaceId()
   const config = useSWR<ProjectConfigView>(
-    '/api/project/config',
+    scopedProjectPath('/api/project/config', workspaceId),
     (path: string) => apiGet<ProjectConfigView>({ path }),
     { shouldRetryOnError: false },
   )
   const source = useSWR<SourceControlStatus>(
-    '/api/source-control/status',
+    scopedProjectPath('/api/project/git-checkout', workspaceId),
     (path: string) => apiGet<SourceControlStatus>({ path }),
     { shouldRetryOnError: false },
   )
   const scripts = useSWR<NpmScripts>(
-    '/api/project/npm-scripts',
+    scopedProjectPath('/api/project/npm-scripts', workspaceId),
     (path: string) => apiGet<NpmScripts>({ path }),
     { shouldRetryOnError: false },
   )

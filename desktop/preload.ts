@@ -11,10 +11,14 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
     ipcRenderer.on('window:title-menu-action', listener)
     return () => ipcRenderer.removeListener('window:title-menu-action', listener)
   },
+  projectBootstrap: () => ipcRenderer.invoke('project:bootstrap'),
+  saveProjectStartup: (snapshot: unknown) =>
+    ipcRenderer.invoke('project:startup-save', snapshot),
   loadLayout: (scope?: unknown) => ipcRenderer.invoke('layout:load', scope),
   saveLayout: (layout: unknown, scope?: unknown) =>
     ipcRenderer.invoke('layout:save', layout, scope),
-  listProjects: () => ipcRenderer.invoke('project:list'),
+  listProjects: (options?: unknown) => ipcRenderer.invoke('project:list', options),
+  projectLogo: () => ipcRenderer.invoke('project:logo'),
   listNotifications: (props: unknown) => ipcRenderer.invoke('notifications:list', props),
   archiveNotifications: (props: unknown) =>
     ipcRenderer.invoke('notifications:archive', props),

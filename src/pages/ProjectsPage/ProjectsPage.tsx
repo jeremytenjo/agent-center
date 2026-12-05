@@ -46,7 +46,14 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
   const { data: current } = useSWR<{ root: string }>('/api/health', (path: string) =>
     apiGet<{ root: string }>({ path }),
   )
-  const projects = data?.projects ?? []
+  const { data: logos, mutate: refreshLogos } = useSWR(
+    data ? 'desktop:project-logos' : null,
+    () => window.agentCenterDesktop?.listProjects({ logos: true }),
+  )
+  const projects = (data?.projects ?? []).map((project) => ({
+    ...project,
+    favicon: logos?.projects.find((item) => item.path === project.path)?.favicon,
+  }))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [initProgress, setInitProgress] = useState<InitProgress | null>(null)
@@ -73,6 +80,7 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
     try {
       await window.agentCenterDesktop?.createProject()
       await mutate()
+      void refreshLogos()
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure))
     } finally {
@@ -86,6 +94,7 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
     try {
       await window.agentCenterDesktop?.chooseProject()
       await mutate()
+      void refreshLogos()
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure))
     } finally {
@@ -116,6 +125,7 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
     try {
       await window.agentCenterDesktop?.setProjectPinned(project.path, !project.pinned)
       await mutate()
+      void refreshLogos()
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure))
     } finally {

@@ -1,15 +1,26 @@
-import type { FeatureSummaryView } from '../../presentation/buildFeatureViews/buildFeatureViews'
+import {
+  buildFeatureSummary,
+  type FeatureSummaryView,
+} from '../../presentation/buildFeatureViews/buildFeatureViews'
 import { discoverFeatures } from '../discoverFeatures/discoverFeatures'
 import { loadFeatureBundle } from '../loadFeatureBundle/loadFeatureBundle'
 import { isFeatureArchived } from '../deriveFeatureStage/deriveFeatureStage'
-import { loadFeatureDetail } from '../loadFeatureDetail/loadFeatureDetail'
+import { validateFeature } from '../../validation/validateFeature/validateFeature'
+import { inspectMergeGate } from '../mergeGate/mergeGate'
 
-export async function listFeatures(props: {
+type FeatureListOptions = {
   root: string
   claimStaleMinutes?: number
   includeArchived?: boolean
-}): Promise<{
-  features: FeatureSummaryView[]
+}
+
+type FeatureListEntry = {
+  summary: FeatureSummaryView
+  bundle: Awaited<ReturnType<typeof loadFeatureBundle>>
+}
+
+export async function listFeatureEntries(props: FeatureListOptions): Promise<{
+  entries: FeatureListEntry[]
   invalid: {
     featureId: string
     diagnostics: { code: string; message: string; file: string }[]
@@ -33,15 +44,26 @@ export async function listFeatures(props: {
           featureId: feature.id,
         })
         if (props.includeArchived !== true && isFeatureArchived(bundle.state)) return null
-        // The list needs status, not the planned-versus-actual file comparison;
-        // skipping it keeps a refresh from scanning every feature's file graph.
-        const { detail } = await loadFeatureDetail({
-          root: props.root,
-          featureId: feature.id,
-          includeRepository: false,
+        const validation = validateFeature({
+          feature: bundle.feature,
+          state: bundle.state,
+          planVersion: bundle.planVersion,
+          loaderDiagnostics: bundle.diagnostics,
           claimStaleMinutes: props.claimStaleMinutes,
         })
-        return detail.summary
+        const { summary } = buildFeatureSummary({
+          feature: bundle.feature,
+          state: bundle.state,
+          planVersion: bundle.planVersion,
+          validation,
+          merge: inspectMergeGate({
+            root: props.root,
+            feature: bundle.feature,
+            state: bundle.state,
+            planVersion: bundle.planVersion,
+          }),
+        })
+        return { summary, bundle }
       } catch (error) {
         invalid.push({
           featureId: feature.id,
@@ -59,13 +81,22 @@ export async function listFeatures(props: {
   )
 
   return {
-    features: summaries
-      .filter((summary): summary is FeatureSummaryView => summary !== null)
+    entries: summaries
+      .filter((entry): entry is FeatureListEntry => entry !== null)
       .filter(
-        (summary) => props.includeArchived === true || summary.status !== 'archived',
+        (entry) => props.includeArchived === true || entry.summary.status !== 'archived',
       )
-      .sort((left, right) => left.title.localeCompare(right.title)),
+      .sort((left, right) => left.summary.title.localeCompare(right.summary.title)),
     invalid,
     diagnostics: discovery.diagnostics,
   }
+}
+
+export async function listFeatures(props: FeatureListOptions) {
+  const { entries, invalid, diagnostics } = await listFeatureEntries({
+    root: props.root,
+    claimStaleMinutes: props.claimStaleMinutes,
+    includeArchived: props.includeArchived,
+  })
+  return { features: entries.map((entry) => entry.summary), invalid, diagnostics }
 }

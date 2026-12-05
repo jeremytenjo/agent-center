@@ -15,8 +15,18 @@ import {
 import type { ChildProcess } from 'node:child_process'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs'
 import path from 'node:path'
+import { z } from 'zod'
+import type { ProjectStartup } from '../src/lib/projectStartup/projectStartup'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import {
   createBrowserControlServer,
@@ -44,6 +54,7 @@ import {
   listProjects,
   readProjects,
   registerProject,
+  readProjectLogo,
   createProject,
   setProjectLogoPath,
   setProjectPinned,
@@ -120,6 +131,11 @@ type AppWindow = {
   launchCover?: WebContentsView
   queue: ReturnType<typeof createProjectSwitchQueue>
 }
+const workspaceStartupSchema = z.object({
+  workspaceId: z.string().regex(/^(main|worktree-[a-f0-9]{12})$/),
+  workspaceName: z.string().min(1).max(256),
+  electronPreview: z.boolean(),
+})
 const appWindows = new Set<AppWindow>()
 /** The most recently focused window first, for the tray and notifications. */
 let focusOrder: AppWindow[] = []
@@ -833,10 +849,11 @@ async function loadProject(
     throw new Error('Choose a Git project directory.')
   init?.start('server')
   const settingsRoot = prepareProjectSettings({ userData, directory }).root
-  if (preserveTransition)
-    await showProjectTransition(target, {
-      projectName: path.basename(directory),
-    }).catch(() => undefined)
+  const transition = preserveTransition
+    ? showProjectTransition(target, { projectName: path.basename(directory) }).catch(
+        () => undefined,
+      )
+    : undefined
   closeViews(target)
   await stopServer(target)
   target.project = directory
@@ -844,10 +861,15 @@ async function loadProject(
   const browserControlToken = isHome ? undefined : randomBytes(24).toString('hex')
   target.browserControlToken = browserControlToken
   const port = await freePort()
+  const renderer = path.join('desktop', '.build', 'renderer')
+  const prebuilt =
+    process.env.AGENT_CENTER_SOURCE !== '1' &&
+    existsSync(path.join(home, renderer, 'index.html'))
   const server = spawn(
     process.execPath,
     [
       path.join(home, 'node_modules/vite/bin/vite.js'),
+      ...(prebuilt ? ['preview', '--outDir', renderer, '--mode', 'development'] : []),
       '--host',
       '127.0.0.1',
       '--port',
@@ -880,38 +902,45 @@ async function loadProject(
   target.server = server
   const url = `http://127.0.0.1:${port}`
   target.serverUrl = url
-  for (let count = 0; count < 100; count++) {
-    if (server.exitCode !== null || target.window.isDestroyed()) {
-      if (preserveTransition) clearProjectTransition(target)
-      throw new Error('Agent Center server stopped during startup.')
-    }
+  const readiness = prebuilt ? '/.agent-center/renderer-ready' : '/api/health'
+  const deadline = Date.now() + 15_000
+  let ready = false
+  while (
+    Date.now() < deadline &&
+    server.exitCode === null &&
+    server.signalCode === null &&
+    !target.window.isDestroyed()
+  ) {
     try {
-      if ((await fetch(`${url}/api/health`)).ok) {
-        if (init) await prepareInspector({ url, init })
-        init?.start('open')
-        await target.launchScreen?.catch(() => undefined)
-        await coverUntilPainted(target)
-        try {
-          await target.window.loadURL(url + (isHome ? '/#/projects' : '/#/'))
-          if (target.launchCover) {
-            await waitForAppPaint(target)
-            await playLaunchExit(target)
-          }
-        } finally {
-          clearLaunchCover(target)
-        }
-        target.window.setTitle(isHome ? 'Agent Center' : path.basename(directory))
-        if (!isHome) {
-          registerProject({ ...projectFiles(), directory })
-          refreshDockMenu()
-        }
-        return
-      }
+      ready = (await fetch(url + readiness, { signal: AbortSignal.timeout(500) })).ok
     } catch {}
-    await new Promise((resolve) => setTimeout(resolve, 150))
+    if (ready) break
+    await new Promise((resolve) => setTimeout(resolve, 50))
   }
-  if (preserveTransition) clearProjectTransition(target)
-  throw new Error('Agent Center server did not start.')
+
+  await transition
+  if (!ready || target.window.isDestroyed()) {
+    clearProjectTransition(target)
+    throw new Error('Agent Center server did not start.')
+  }
+
+  init?.start('open')
+  await target.launchScreen?.catch(() => undefined)
+  if (!preserveTransition || !target.projectTransition) await coverUntilPainted(target)
+  try {
+    await target.window.loadURL(url + (isHome ? '/#/projects' : '/#/'))
+    if (target.launchCover) {
+      await waitForAppPaint(target)
+      await playLaunchExit(target)
+    }
+  } finally {
+    clearLaunchCover(target)
+  }
+  target.window.setTitle(isHome ? 'Agent Center' : path.basename(directory))
+  if (!isHome) {
+    registerProject({ ...projectFiles(), directory })
+    refreshDockMenu()
+  }
 }
 /** What the title bar needs to offer host updates on the Agent Center project. */
 async function readHostView(target: AppWindow) {
@@ -1073,8 +1102,12 @@ async function chooseProject(target: AppWindow) {
       })
     : undefined
   try {
-    await openProjectWindow({ directory, init })
+    await openProjectWindow({ directory, init, keepProjectsWindow: Boolean(init) })
+    const project = projectWindow(directory)
+    if (init && project?.serverUrl)
+      await prepareInspector({ url: project.serverUrl, init })
     init?.finish()
+    if (init) closeProjectsWindow()
   } catch (error) {
     init?.fail(error)
     throw error
@@ -1232,7 +1265,10 @@ function projectPreviewSession(project: string): Electron.Session {
  * A window for one project, or for the Projects screen. Its project server,
  * preview views, and loading skeleton belong to it and stop when it closes.
  */
-function createAppWindow(props: { directory: string; projectsScreen: boolean }): AppWindow {
+function createAppWindow(props: {
+  directory: string
+  projectsScreen: boolean
+}): AppWindow {
   const window = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -1495,6 +1531,43 @@ if (hasSingleInstanceLock)
       typeof (value as { workspaceId?: unknown }).workspaceId === 'string'
         ? (value as { workspaceId: string }).workspaceId.slice(0, 128)
         : undefined
+    const startupPath = (project: string) =>
+      path.join(
+        userData,
+        `project-startup-${createHash('sha256').update(project).digest('hex')}.json`,
+      )
+    const readLayoutFile = (file: string): unknown => {
+      try {
+        return JSON.parse(readFileSync(file, 'utf8'))
+      } catch {
+        return null
+      }
+    }
+    ipcMain.handle('project:bootstrap', (event): ProjectStartup => {
+      const target = appFrame(event)
+      if (!target) throw new Error('Project is switching.')
+      const projectPath = realpathSync(target.project)
+      return {
+        storageScope: createHash('sha256').update(projectPath).digest('hex'),
+        projectPath,
+        projectName: path.basename(projectPath),
+        sectionsLayout: target.projectsScreen
+          ? null
+          : readLayoutFile(layoutPath(target.project, 'sections')),
+        workspace: target.projectsScreen
+          ? null
+          : (workspaceStartupSchema.safeParse(readLayoutFile(startupPath(target.project)))
+              .data ?? null),
+      }
+    })
+    ipcMain.handle('project:startup-save', (event, snapshot: unknown) => {
+      const target = appFrame(event)
+      const parsed = workspaceStartupSchema.safeParse(snapshot)
+      if (!target || target.projectsScreen || !parsed.success) return
+      const file = startupPath(target.project)
+      writeFileSync(file + '.tmp', JSON.stringify(parsed.data), { mode: 0o600 })
+      renameSync(file + '.tmp', file)
+    })
     ipcMain.handle('layout:load', (event, scope) => {
       const target = windowFor(event.sender)
       if (
@@ -1505,13 +1578,9 @@ if (hasSingleInstanceLock)
       )
         throw new Error('Project is switching.')
       const { window, views, pendingPopups, previewEmulations, project } = target
-      try {
-        return JSON.parse(
-          readFileSync(layoutPath(project, layoutScope(scope), layoutWorkspace(scope)), 'utf8'),
-        )
-      } catch {
-        return null
-      }
+      return readLayoutFile(
+        layoutPath(project, layoutScope(scope), layoutWorkspace(scope)),
+      )
     })
     ipcMain.handle('layout:save', (event, layout, scope) => {
       const target = windowFor(event.sender)
@@ -1593,11 +1662,16 @@ if (hasSingleInstanceLock)
     })
     void notificationHub.poll().catch(() => undefined)
     setInterval(() => void notificationHub.poll().catch(() => undefined), 30_000)
-    ipcMain.handle('project:list', (event) => {
-      const target = windowFor(event.sender)
-      if (!target) throw new Error('Invalid sender')
-      const { window, views, pendingPopups, previewEmulations, project } = target
-      return listProjects(projectFiles())
+    ipcMain.handle('project:list', (event, options: { logos?: boolean } | undefined) => {
+      if (!appFrame(event)) throw new Error('Invalid sender')
+      return options?.logos === true
+        ? listProjects(projectFiles())
+        : readProjects(projectFiles())
+    })
+    ipcMain.handle('project:logo', (event) => {
+      const target = appFrame(event)
+      if (!target || target.projectsScreen) return {}
+      return readProjectLogo({ directory: target.project })
     })
     ipcMain.handle('project:set-pinned', (event, directory: unknown, pinned: unknown) => {
       const target = windowFor(event.sender)

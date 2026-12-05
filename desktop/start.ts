@@ -8,6 +8,7 @@ import path from 'node:path'
 import { prepareAppBundle } from './appBundle/prepareAppBundle'
 import { desktopBuildOptions } from './desktopBuildOptions/desktopBuildOptions'
 import {
+  ensureDesktopRenderer,
   defaultUserData,
   hostRestartExitCode,
   resolveHostSnapshot,
@@ -18,6 +19,7 @@ delete env.ELECTRON_RUN_AS_NODE
 
 const { executable } = prepareAppBundle({ home: path.join(__dirname, '..'), electron })
 const fromSource = process.argv.includes('--source')
+if (fromSource) env.AGENT_CENTER_SOURCE = '1'
 const electronArgs = process.argv.slice(2).filter((arg) => arg !== '--source')
 
 /**
@@ -37,11 +39,12 @@ async function runFromSnapshot(
   process.on('SIGTERM', () => running?.kill('SIGTERM'))
   for (;;) {
     const snapshot = (await resolveHostSnapshot({ userData: defaultUserData() })) ?? first
+    await ensureDesktopRenderer({ path: snapshot.path })
     console.log(`Agent Center is running from snapshot ${snapshot.commit.slice(0, 12)}.`)
     running = spawn(executable, ['.', ...electronArgs], {
       cwd: snapshot.path,
       stdio: 'inherit',
-      env,
+      env: { ...env, AGENT_CENTER_SOURCE: '' },
     })
     const code = await new Promise<number | null>((resolve) =>
       running?.once('exit', (exitCode) => resolve(exitCode)),
@@ -54,6 +57,7 @@ async function runFromSnapshot(
 }
 
 if (await runFromSnapshot()) process.exit()
+if (!fromSource) await ensureDesktopRenderer({ path: path.join(__dirname, '..') })
 
 let child: ReturnType<typeof spawn> | undefined
 let restarting = false

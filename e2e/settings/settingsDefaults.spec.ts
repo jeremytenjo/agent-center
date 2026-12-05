@@ -6,7 +6,7 @@ import { launchApp, type LaunchedApp } from '../fixtures/launchApp/launchApp'
 const rows = {
   project: 'Project',
   task: 'Task',
-  featureAgent: 'Agent Center',
+  featureAgent: 'Feature Agent',
   createFeature: 'Create feature',
   commitMessage: 'Commit message',
 } as const

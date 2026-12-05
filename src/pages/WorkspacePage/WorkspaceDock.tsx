@@ -1,5 +1,7 @@
 import { projectStorageKey } from '../../lib/projectStorage/projectStorage'
 import {
+  lazy,
+  Suspense,
   createContext,
   useContext,
   useEffect,
@@ -35,7 +37,6 @@ import {
   PreviewScriptPicker,
   type PreviewScriptOption,
 } from '../../components/PreviewScriptPicker/PreviewScriptPicker'
-import { FileEdit } from '../../components/FileEdit/FileEdit'
 import { FileBreadcrumbs } from '../../components/FileEdit/FileBreadcrumbs'
 import { Button } from '../../components/ui/button'
 import { PinStateIcon } from '../../components/ui/PinStateIcon'
@@ -100,6 +101,13 @@ import {
   mainPreviewFavorite,
 } from './utils/mainPreviewFavorite'
 import type { BrowserHistoryEntry } from '../../lib/browserHistory'
+import { Skeleton } from '../../components/ui/skeleton'
+
+const FileEdit = lazy(() =>
+  import('../../components/FileEdit/FileEdit').then((module) => ({
+    default: module.FileEdit,
+  })),
+)
 
 type WebsiteParams = {
   url: string
@@ -1016,15 +1024,17 @@ function FilePanel(props: IDockviewPanelProps<FileParams>) {
     )
   }
   return (
-    <FileEdit
-      path={props.params.path}
-      line={props.params.line}
-      column={props.params.column}
-      onDirtyChange={(dirty) => {
-        if (((props.api.getParameters() as FileParams).dirty ?? false) !== dirty)
-          props.api.updateParameters({ ...props.api.getParameters(), dirty })
-      }}
-    />
+    <Suspense fallback={<Skeleton className='m-3 h-8' aria-label='Loading editor' />}>
+      <FileEdit
+        path={props.params.path}
+        line={props.params.line}
+        column={props.params.column}
+        onDirtyChange={(dirty) => {
+          if (((props.api.getParameters() as FileParams).dirty ?? false) !== dirty)
+            props.api.updateParameters({ ...props.api.getParameters(), dirty })
+        }}
+      />
+    </Suspense>
   )
 }
 function FileTab(props: IDockviewPanelHeaderProps<FileParams>) {

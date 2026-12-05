@@ -1,5 +1,4 @@
-import { ContentStudio } from '../../components/ContentStudio/ContentStudio'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
 import {
   CodeIcon,
@@ -13,17 +12,10 @@ import {
 } from 'lucide-react'
 
 import { WorkspaceDock } from './WorkspaceDock'
-import { FileSearch } from '../../components/FileSearch/FileSearch'
-import { FilesPanel } from '../../components/FilesPanel/FilesPanel'
-import { SourceControlPanel } from '../../components/SourceControl/SourceControlPanel'
 import { TerminalDock } from '../../components/WorkspaceTerminal/TerminalDock'
 import { TerminalTabTitle } from '../../components/WorkspaceTerminal/TerminalTabTitle/TerminalTabTitle'
 import { openAgentRail } from '../../hooks/useAgentRailOpen/useAgentRailOpen'
-import { WorkspaceNpmScripts } from '../../components/WorkspaceNpmScripts/WorkspaceNpmScripts'
-import {
-  ElectronPreviewPanel,
-  type ElectronPreviewState,
-} from '../../components/ElectronPreview/ElectronPreviewPanel'
+import type { ElectronPreviewState } from '../../components/ElectronPreview/ElectronPreviewPanel'
 import DockableWorkspace, {
   type DockableWorkspacePanel,
 } from '../../components/DockableWorkspace/DockableWorkspace'
@@ -49,16 +41,68 @@ import {
   useActiveWorkspaceId,
 } from '../../lib/workspaceScope/workspaceScope'
 import type { Route } from '../../hooks/useHashRoute'
-import { FeatureDetailPage } from '../FeatureDetailPage/FeatureDetailPage'
-import { FeatureHistoryPage } from '../FeatureHistoryPage/FeatureHistoryPage'
 import type { FeatureDetailView } from '../../core/presentation/buildFeatureViews/buildFeatureViews'
 import { StatusBadge } from '../../components/ui/Ui'
 import { Skeleton } from '../../components/ui/skeleton'
 import { subscribeApiEvents } from '../../lib/apiEvents/subscribeApiEvents/subscribeApiEvents'
+import type { AgentSettingsTab } from '../AgentSettingsPage/AgentSettingsPage'
 import {
-  AgentSettingsPage,
-  type AgentSettingsTab,
-} from '../AgentSettingsPage/AgentSettingsPage'
+  getProjectStartup,
+  projectElectronPanelAvailability,
+} from '../../lib/projectStartup/projectStartup'
+import {
+  loadDockableWorkspaceLayout,
+  normalizeDockableWorkspaceLayout,
+} from '../../components/DockableWorkspace/layoutStorage'
+
+const ContentStudio = lazy(() =>
+  import('../../components/ContentStudio/ContentStudio').then((module) => ({
+    default: module.ContentStudio,
+  })),
+)
+const FileSearch = lazy(() =>
+  import('../../components/FileSearch/FileSearch').then((module) => ({
+    default: module.FileSearch,
+  })),
+)
+const FilesPanel = lazy(() =>
+  import('../../components/FilesPanel/FilesPanel').then((module) => ({
+    default: module.FilesPanel,
+  })),
+)
+const SourceControlPanel = lazy(() =>
+  import('../../components/SourceControl/SourceControlPanel').then((module) => ({
+    default: module.SourceControlPanel,
+  })),
+)
+const WorkspaceNpmScripts = lazy(() =>
+  import('../../components/WorkspaceNpmScripts/WorkspaceNpmScripts').then((module) => ({
+    default: module.WorkspaceNpmScripts,
+  })),
+)
+const FeatureDetailPage = lazy(() =>
+  import('../FeatureDetailPage/FeatureDetailPage').then((module) => ({
+    default: module.FeatureDetailPage,
+  })),
+)
+const FeatureHistoryPage = lazy(() =>
+  import('../FeatureHistoryPage/FeatureHistoryPage').then((module) => ({
+    default: module.FeatureHistoryPage,
+  })),
+)
+
+const ElectronPreviewPanel = lazy(() =>
+  import('../../components/ElectronPreview/ElectronPreviewPanel').then((module) => ({
+    default: module.ElectronPreviewPanel,
+  })),
+)
+const AgentSettingsPage = lazy(() =>
+  import('../AgentSettingsPage/AgentSettingsPage').then((module) => ({
+    default: module.AgentSettingsPage,
+  })),
+)
+
+const workspaceLayoutKey = 'agent-center-workspace-sections-v1'
 
 export function WorkspacePage(props: {
   mainAppUrl: string
@@ -90,27 +134,24 @@ export function WorkspacePage(props: {
       current.includes(workspaceId) ? current : [...current, workspaceId],
     )
   }, [workspaceId])
-  const { data: workspaces, isLoading: workspacesLoading } = useWorkspaces()
+  const startup = getProjectStartup()
+  const { data: workspaces, error: workspacesError } = useWorkspaces()
+  const [startupLayout] = useState(() => {
+    const layout = normalizeDockableWorkspaceLayout({
+      layout: startup?.sectionsLayout,
+    }).layout
+    return (
+      layout ?? loadDockableWorkspaceLayout({ storageKey: workspaceLayoutKey }).layout
+    )
+  })
+  const cachedWorkspace =
+    startup?.workspace?.workspaceId === workspaceId ? startup.workspace : null
   // Electron projects get an Electron Preview panel; others never see it.
-  const { data: electronPreview, isLoading: electronPreviewLoading } =
+  const { data: electronPreview, error: electronPreviewError } =
     useSWR<ElectronPreviewState>(
       `/api/electron-preview?workspaceId=${encodeURIComponent(workspaceId)}`,
       (path: string) => apiGet<ElectronPreviewState>({ path }),
     )
-  // The desktop app covers the window with a loading screen while a project
-  // opens and removes it on this signal (or after a 15s fallback). Send it as
-  // soon as the workspace shell has painted so tabs and navigation are usable
-  // immediately while pane data loads.
-  useEffect(() => {
-    let second = 0
-    const first = requestAnimationFrame(() => {
-      second = requestAnimationFrame(() => window.agentCenterDesktop?.projectHomeReady())
-    })
-    return () => {
-      cancelAnimationFrame(first)
-      cancelAnimationFrame(second)
-    }
-  }, [])
   const activeWorkspace = workspaces?.workspaces.find((workspace) =>
     workspaceId === 'main' ? workspace.main : workspace.id === workspaceId,
   )
@@ -118,6 +159,17 @@ export function WorkspacePage(props: {
     if (workspaces && !activeWorkspace && workspaceId !== 'main')
       setActiveWorkspaceId('main')
   }, [workspaces, activeWorkspace, workspaceId])
+  const saveStartup = window.agentCenterDesktop?.saveProjectStartup
+  const workspaceName = activeWorkspace?.name
+  const electronSupported = electronPreview?.app.electron
+  useEffect(() => {
+    if (!saveStartup || !workspaceName || electronSupported === undefined) return
+    void saveStartup({
+      workspaceId,
+      workspaceName,
+      electronPreview: electronSupported,
+    }).catch(() => undefined)
+  }, [saveStartup, workspaceId, workspaceName, electronSupported])
   const workspaceFeatureId = activeWorkspace?.branch?.match(
     /^ac\/([a-z0-9-]+)\/feature$/,
   )?.[1]
@@ -172,14 +224,11 @@ export function WorkspacePage(props: {
       disposed = true
     }
   }, [activeWorkspace, dev])
-  const { data: projects } = useSWR(
-    'desktop:projects',
-    async () => (await window.agentCenterDesktop?.listProjects()) ?? { projects: [] },
+  const { data: logo } = useSWR(
+    startup && workspaces ? 'desktop:project-logo' : null,
+    () => window.agentCenterDesktop?.projectLogo?.(),
   )
-  const projectFavicon = projects?.projects.find(
-    (project) =>
-      project.path === workspaces?.workspaces.find((workspace) => workspace.main)?.path,
-  )?.favicon
+  const projectFavicon = logo?.favicon
   const [fileSearchOpen, setFileSearchOpen] = useState(false)
   const [fileRequest, setFileRequest] = useState<{ path: string; id: number } | null>(
     null,
@@ -265,6 +314,14 @@ export function WorkspacePage(props: {
 
   const main = (
     <main className='flex h-full min-h-0 min-w-0 flex-col'>
+      {!workspaces &&
+        (workspacesError ? (
+          <p role='alert' className='p-4 text-sm text-destructive'>
+            Could not load the browser workspace.
+          </p>
+        ) : (
+          <Skeleton className='m-3 h-8' aria-label='Loading browser workspace' />
+        ))}
       {(workspaces?.workspaces ?? [])
         .filter(
           (workspace) =>
@@ -303,6 +360,13 @@ export function WorkspacePage(props: {
         })}
     </main>
   )
+  const featurePending =
+    !workspaces && Boolean(props.featureRoute || startupLayout?.panels.feature)
+  const { available: electronAvailable } = projectElectronPanelAvailability({
+    detected: electronSupported,
+    savedCapability: cachedWorkspace?.electronPreview,
+    savedPanel: Boolean(startupLayout?.panels['electron-preview']),
+  })
   const featurePanel: DockableWorkspacePanel | null = featureRoute
     ? {
         id: 'feature',
@@ -372,23 +436,23 @@ export function WorkspacePage(props: {
           </div>
         ),
       }
-    : null
-
-  // Saved layouts may contain workspace-specific panels. Restore once those
-  // panels can be registered, so a cold load does not invalidate the layout.
-  const [layoutReady, setLayoutReady] = useState(false)
-  useEffect(() => {
-    if (!workspacesLoading && !electronPreviewLoading) setLayoutReady(true)
-  }, [workspacesLoading, electronPreviewLoading])
-
-  if (!layoutReady)
-    return <Skeleton className='m-3 h-9 shrink-0' aria-label='Loading workspace tabs' />
+    : featurePending
+      ? {
+          id: 'feature',
+          title: 'Feature',
+          defaultPosition: { referencePanel: 'main', direction: 'within' },
+          inactive: true,
+          content: <Skeleton className='m-3 h-8' aria-label='Loading feature' />,
+        }
+      : null
 
   return (
     <>
       <DockableWorkspace
-        storageKey='agent-center-workspace-sections-v1'
+        storageKey={workspaceLayoutKey}
         layoutVersion={6}
+        startupLayout={window.agentCenterDesktop && !startup ? undefined : startupLayout}
+        layoutPending={!workspaces || !electronPreview}
         migrateLayout={(props) => {
           const files = props.api.getPanel('files')
           const main = props.api.getPanel('main')
@@ -413,7 +477,7 @@ export function WorkspacePage(props: {
             ? 'content-studio'
             : props.settingsTab
               ? 'settings'
-              : props.featureRoute && featureRoute
+              : props.featureRoute && featurePanel
                 ? 'feature'
                 : undefined
         }
@@ -455,7 +519,7 @@ export function WorkspacePage(props: {
             scrollable: false,
             content: main,
           },
-          ...(electronPreview?.app.electron
+          ...(electronAvailable
             ? [
                 {
                   id: 'electron-preview',
@@ -466,10 +530,21 @@ export function WorkspacePage(props: {
                     </span>
                   ),
                   label: 'Electron Preview',
+                  mountOnFirstShow: true,
                   scrollable: false,
-                  content: (
-                    <ElectronPreviewPanel key={workspaceId} workspaceId={workspaceId} />
-                  ),
+                  content:
+                    electronSupported === true ? (
+                      <ElectronPreviewPanel key={workspaceId} workspaceId={workspaceId} />
+                    ) : electronPreviewError ? (
+                      <p role='alert' className='p-4 text-sm text-destructive'>
+                        Could not load Electron preview.
+                      </p>
+                    ) : (
+                      <Skeleton
+                        className='m-3 h-8'
+                        aria-label='Loading Electron preview'
+                      />
+                    ),
                   defaultPosition: {
                     referencePanel: 'main',
                     direction: 'within' as const,
@@ -484,7 +559,11 @@ export function WorkspacePage(props: {
             title: <TerminalTabTitle />,
             label: 'Terminal',
             scrollable: false,
-            content: <TerminalDock key={workspaceId} />,
+            content: workspaces ? (
+              <TerminalDock key={workspaceId} />
+            ) : (
+              <Skeleton className='m-3 h-8' aria-label='Loading terminal workspace' />
+            ),
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,
           },
@@ -497,6 +576,7 @@ export function WorkspacePage(props: {
               </span>
             ),
             label: 'Files',
+            mountOnFirstShow: true,
             content: <FilesPanel key={workspaceId} />,
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,
@@ -510,6 +590,7 @@ export function WorkspacePage(props: {
               </span>
             ),
             label: 'Source Code',
+            mountOnFirstShow: true,
             content: (
               <SourceControlPanel key={workspaceId} inline open onOpenChange={() => {}} />
             ),
@@ -525,6 +606,7 @@ export function WorkspacePage(props: {
               </span>
             ),
             label: 'NPM Scripts',
+            mountOnFirstShow: true,
             content: <WorkspaceNpmScripts key={workspaceId} />,
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,
@@ -538,6 +620,7 @@ export function WorkspacePage(props: {
               </span>
             ),
             label: 'Content Studio',
+            mountOnFirstShow: true,
             content: (
               <ContentStudio
                 workspaceId={workspaceId}
@@ -563,6 +646,7 @@ export function WorkspacePage(props: {
               </span>
             ),
             label: 'Project Settings',
+            mountOnFirstShow: true,
             content: (
               <div className='px-6 py-8'>
                 <AgentSettingsPage tab={settingsTab} />
@@ -573,25 +657,29 @@ export function WorkspacePage(props: {
           },
         ]}
       />
-      <Dialog open={npmScriptsOpen} onOpenChange={setNpmScriptsOpen}>
-        <DialogContent className='flex h-[min(70vh,620px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl'>
-          <DialogTitle className='sr-only'>NPM scripts</DialogTitle>
-          <DialogDescription className='sr-only'>
-            Select a script to run it in a terminal tab.
-          </DialogDescription>
-          <WorkspaceNpmScripts runOnSelect onRun={() => setNpmScriptsOpen(false)} />
-        </DialogContent>
-      </Dialog>
-      <FileSearch
-        open={fileSearchOpen}
-        onOpenChange={setFileSearchOpen}
-        onSelect={(path) => {
-          window.dispatchEvent(
-            new CustomEvent('workspace-show-panel', { detail: 'main' }),
-          )
-          setFileRequest({ path, id: ++fileRequestId.current })
-        }}
-      />
+      <Suspense fallback={null}>
+        <Dialog open={npmScriptsOpen} onOpenChange={setNpmScriptsOpen}>
+          <DialogContent className='flex h-[min(70vh,620px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl'>
+            <DialogTitle className='sr-only'>NPM scripts</DialogTitle>
+            <DialogDescription className='sr-only'>
+              Select a script to run it in a terminal tab.
+            </DialogDescription>
+            <WorkspaceNpmScripts runOnSelect onRun={() => setNpmScriptsOpen(false)} />
+          </DialogContent>
+        </Dialog>
+        {fileSearchOpen && (
+          <FileSearch
+            open={fileSearchOpen}
+            onOpenChange={setFileSearchOpen}
+            onSelect={(path) => {
+              window.dispatchEvent(
+                new CustomEvent('workspace-show-panel', { detail: 'main' }),
+              )
+              setFileRequest({ path, id: ++fileRequestId.current })
+            }}
+          />
+        )}
+      </Suspense>
     </>
   )
 }

@@ -60,6 +60,7 @@ import { composerFocusEvent } from '../../lib/composerFocus/composerFocus'
 import { useSetupProviderCta } from '../../hooks/useSetupProviderCta/useSetupProviderCta'
 import { SetupConversationProgress } from '../ProjectSetup/SetupConversationProgress/SetupConversationProgress'
 import { isLegacyProviderSetupMessage } from '../../lib/projectSetup/projectSetup'
+import { aiProviderRequiredMessage } from '../../lib/projectSetup/providerSetupSteps'
 
 export type AgentConversationPaneProps = {
   conversationId: string
@@ -671,6 +672,13 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   const isSetupConversation =
     conversation.typeId === 'setup-assistant' ||
     (conversation.typeId === 'task' && conversation.title === 'Project setup')
+  const showRuntimeError =
+    runtimeError &&
+    !(
+      isSetupConversation &&
+      conversation.title === 'Project setup' &&
+      runtimeError === aiProviderRequiredMessage
+    )
   const workingSince = conversation.workingSince
 
   return (
@@ -683,7 +691,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
           {lastError}
         </p>
       ) : null}
-      {runtimeError ? (
+      {showRuntimeError ? (
         <div
           role='alert'
           className='flex shrink-0 flex-col items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive'

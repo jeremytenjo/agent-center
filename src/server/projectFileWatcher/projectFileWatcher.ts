@@ -7,7 +7,10 @@ import { sep } from 'node:path'
 const ignored = (path: string): boolean => {
   const parts = path.split(sep)
   if (parts.includes('.git') || parts.includes('node_modules')) return true
-  return parts[0] === '.agent-center' && parts[1] !== 'worktrees'
+  if (parts[0] !== '.agent-center') return false
+  if (parts[1] === 'conversations')
+    return parts.length > 3 || (parts.length === 3 && !parts[2].endsWith('.json'))
+  return parts[1] !== 'worktrees' && parts[1] !== 'agent-types.json'
 }
 
 /**

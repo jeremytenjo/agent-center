@@ -40,7 +40,15 @@ export async function listProjectWorkspaces(props: { root: string }): Promise<{
   ])
   const root = await realpath(props.root)
   const records = stdout.split('\0\0').filter(Boolean)
-  const { features } = await discoverFeatures({ root: props.root })
+  const featureBranches = records.some((record) =>
+    record
+      .split('\0')
+      .some((field) => /^branch refs\/heads\/ac\/[a-z0-9-]+\/feature$/.test(field)),
+  )
+  const { features } = featureBranches
+    ? await discoverFeatures({ root: props.root })
+    : { features: [] }
+  const commitDates = new Map<string, Promise<string | null>>()
   const workspaces = await Promise.all(
     records.map(async (record): Promise<ProjectWorkspace> => {
       const fields = record.split('\0')
@@ -54,14 +62,14 @@ export async function listProjectWorkspaces(props: { root: string }): Promise<{
       const feature = features.find((item) => branch === `ac/${item.id}/feature`)
       let lastModified: string | null = null
       if (head && !/^0+$/.test(head)) {
-        try {
-          lastModified =
-            (
-              await git('git', ['-C', props.root, 'show', '-s', '--format=%cI', head])
-            ).stdout.trim() || null
-        } catch {
-          /* An unavailable commit has no date. */
-        }
+        const date =
+          commitDates.get(head) ??
+          git('git', ['-C', props.root, 'show', '-s', '--format=%cI', head]).then(
+            ({ stdout }) => stdout.trim() || null,
+            () => null,
+          )
+        commitDates.set(head, date)
+        lastModified = await date
       }
       return {
         id: projectWorkspaceId({ path, main }),

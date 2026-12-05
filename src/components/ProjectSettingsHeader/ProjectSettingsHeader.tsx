@@ -16,14 +16,10 @@ export function ProjectSettingsHeader(props: { onHome: () => void }) {
   const { data } = useSWR<WorkspacesResponse>('/api/project/workspaces', (path: string) =>
     apiGet<WorkspacesResponse>({ path }),
   )
-  const { data: projects } = useSWR(
-    'desktop:projects',
-    async () => (await window.agentCenterDesktop?.listProjects()) ?? { projects: [] },
+  const { data: logo } = useSWR('desktop:project-logo', () =>
+    window.agentCenterDesktop?.projectLogo?.(),
   )
-  const favicon = projects?.projects.find(
-    (project) =>
-      project.path === data?.workspaces.find((workspace) => workspace.main)?.path,
-  )?.favicon
+  const favicon = logo?.favicon
   return (
     <button
       type='button'

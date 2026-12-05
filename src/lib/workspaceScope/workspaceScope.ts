@@ -1,5 +1,6 @@
 import { projectStorageKey } from '../projectStorage/projectStorage'
 import { useSyncExternalStore } from 'react'
+import { getProjectStartup } from '../projectStartup/projectStartup'
 
 export const MAIN_WORKSPACE_ID = 'main'
 
@@ -8,10 +9,11 @@ const storageKey = (): string =>
 
 const readStoredWorkspace = (): string => {
   if (typeof window === 'undefined') return MAIN_WORKSPACE_ID
+  const fallback = getProjectStartup()?.workspace?.workspaceId ?? MAIN_WORKSPACE_ID
   try {
-    return window.sessionStorage.getItem(storageKey()) || MAIN_WORKSPACE_ID
+    return window.sessionStorage.getItem(storageKey()) || fallback
   } catch {
-    return MAIN_WORKSPACE_ID
+    return fallback
   }
 }
 

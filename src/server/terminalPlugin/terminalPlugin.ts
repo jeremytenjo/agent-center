@@ -69,7 +69,7 @@ export function terminalPlugin(props: {
   /** The project's checkouts, so listing terminals can find detached sessions. */
   listWorkspaces?: () => Promise<TerminalWorkspaceRoot[]>
   lifecycle?: TerminalRuntime
-}): Plugin {
+}): Plugin & { attach: (server: HttpServer) => void } {
   const editorHelper = createEditorHelper()
   const attach = (server: HttpServer) => {
     const sessions = new Map<string, TerminalSession>()
@@ -506,6 +506,7 @@ export function terminalPlugin(props: {
   }
   return {
     name: 'workspace-terminal',
+    attach,
     configureServer(server) {
       if (server.httpServer) attach(server.httpServer)
     },

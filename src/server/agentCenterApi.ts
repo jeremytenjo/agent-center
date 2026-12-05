@@ -24,10 +24,7 @@ import {
   formatProjectFileText,
   organizeProjectImports,
 } from './fileEditing/fileEditing'
-import {
-  listProjectWorkspaces,
-  type ProjectWorkspace,
-} from '../core/repositories/listProjectWorkspaces/listProjectWorkspaces'
+import { type ProjectWorkspace } from '../core/repositories/listProjectWorkspaces/listProjectWorkspaces'
 import { createDevServers } from './workspaces/devServers'
 import { createElectronPreviews } from './electronPreview/electronPreview'
 import { detectElectronApp } from '../core/repositories/electronApp/electronApp'
@@ -83,7 +80,7 @@ import {
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 
-import type { Connect, Plugin } from 'vite'
+import type { Connect, Plugin, PreviewServer } from 'vite'
 import { z } from 'zod'
 
 import { archiveFeature } from '../core/features/archiveFeature/archiveFeature'
@@ -141,6 +138,7 @@ import {
   commitSourceControl,
   discardSourceControlChanges,
   getSourceControlStatus,
+  readGitCheckout,
   listSourceControlBranches,
   pushSourceControl,
   readSourceControlDiff,
@@ -150,7 +148,10 @@ import {
 import { generateSourceControlMessage } from '../core/sourceControl/generateCommitMessage'
 import { createProjectFileWatcher } from './projectFileWatcher/projectFileWatcher'
 import { loadFeatureDetail } from '../core/features/loadFeatureDetail/loadFeatureDetail'
-import { listFeatures } from '../core/features/listFeatures/listFeatures'
+import {
+  listFeatureEntries,
+  listFeatures,
+} from '../core/features/listFeatures/listFeatures'
 import { mutateFeatureState } from '../core/repositories/stateRepository/stateRepository'
 import {
   applyDefaultModelEverywhere,
@@ -238,8 +239,9 @@ import {
 import {
   appendAgentConversationMessages,
   createAgentConversation,
+  createAgentConversationSummaryReader,
   getAgentConversation,
-  groupAgentConversationsByType,
+  groupAgentConversationSummaries,
   listAgentConversations,
   updateAgentConversation,
   updateAgentConversationInbox,
@@ -558,7 +560,8 @@ function sendError(props: { response: ServerResponse; error: unknown }): void {
           ? 409
           : props.error.code === ERROR_CODES.invalidArguments
             ? 400
-            : (props.error.code === ERROR_CODES.repositoryBoundary || props.error.code === ERROR_CODES.featureScope)
+            : props.error.code === ERROR_CODES.repositoryBoundary ||
+                props.error.code === ERROR_CODES.featureScope
               ? 403
               : props.error.code === ERROR_CODES.staleVersion ||
                   props.error.code === ERROR_CODES.conflict
@@ -775,6 +778,11 @@ async function handleSourceControl(props: {
   })
 }
 
+type PreviewApiOptions = {
+  server: PreviewServer
+  mount: (handle: Connect.NextHandleFunction) => unknown
+}
+
 export function agentCenterApiPlugin(props: {
   root: string
   /** The project's own development server; Main keeps using this origin. */
@@ -784,7 +792,7 @@ export function agentCenterApiPlugin(props: {
   terminalLifecycle?: TerminalRuntime
   /** `packages/schemas` in the Agent Center installation projects import types from. */
   schemasPackageDirectory?: string
-}): Plugin {
+}): Plugin & { startPreview: (options: PreviewApiOptions) => void } {
   const schemasPackageDirectory =
     props.schemasPackageDirectory ??
     join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'packages', 'schemas')
@@ -810,6 +818,7 @@ export function agentCenterApiPlugin(props: {
   /** The projects screen manages only the Agent Center global provider accounts. */
   const homeGlobalScope = process.env.AGENT_CENTER_PROVIDER_SCOPE === 'global'
   const conversationRunner = createConversationRuntimeSupervisor({ root: props.root })
+  const conversationSummaries = createAgentConversationSummaryReader({ root: props.root })
   let reviewServer: ReturnType<typeof createReviewServer> | undefined
   const clients = new Set<ServerResponse>()
   let watcher: FSWatcher | null = null
@@ -871,12 +880,33 @@ export function agentCenterApiPlugin(props: {
     projectFiles = createProjectFileWatcher({
       root: props.root,
       onChange: (change) => {
-        change.paths.filter((path) => !path.startsWith('.agent-center/') &&
-          /(?:^|\/)content(?:\/|$)|(?:^|\/)agent-center\.config\.ts$/.test(path))
+        const conversationChanged = change.paths.some((path) =>
+          /^\.agent-center\/(conversations(?:\/[^/]+\.json)?|agent-types\.json)$/.test(
+            path,
+          ),
+        )
+        if (conversationChanged)
+          broadcast({ type: 'agent-conversations-changed', at: new Date().toISOString() })
+        const paths = change.paths.filter(
+          (path) =>
+            !/^\.agent-center\/(conversations(?:\/|$)|agent-types\.json$)/.test(path),
+        )
+        if (
+          paths.some((path) => path.endsWith('agent-center.config.ts')) ||
+          change.structural
+        )
+          clearProjectConfigCache({ root: props.root })
+        if (paths.length === 0) return
+        paths
+          .filter(
+            (path) =>
+              !path.startsWith('.agent-center/') &&
+              /(?:^|\/)content(?:\/|$)|(?:^|\/)agent-center\.config\.ts$/.test(path),
+          )
           .forEach((path) => activityChanged(resolve(props.root, path)))
         broadcast({
           type: 'project-files-changed',
-          paths: change.paths,
+          paths,
           structural: change.structural,
           at: new Date().toISOString(),
         })
@@ -894,8 +924,8 @@ export function agentCenterApiPlugin(props: {
     pendingPaths.clear()
   }
 
-  const attach = (middlewares: Connect.Server): void => {
-    middlewares.use(async (request, response, next) => {
+  const attach = (mount: PreviewApiOptions['mount']): void => {
+    mount(async (request, response, next) => {
       const url = new URL(request.url ?? '/', 'http://127.0.0.1')
 
       // The hosting app's development rail loads the embed bundle from here, so
@@ -2791,38 +2821,43 @@ export function agentCenterApiPlugin(props: {
           })
           return
         }
-        if (url.pathname === '/api/agents' && request.method === 'GET') {
-          const listing = await listFeatures({ root: props.root })
-          const bundles = await Promise.all(
-            listing.features.map(async (feature) => ({
-              feature,
-              bundle: await loadFeatureBundle({
-                root: props.root,
-                featureId: feature.id,
-              }),
-            })),
-          )
-          const runs = (
-            await Promise.all(
-              bundles.map(async ({ feature, bundle }) =>
-                Promise.all(
-                  (bundle.state.agentRuns ?? []).map(async (run) => ({
-                    // Only a transient run can change; reconciling settled history is pure cost on every poll.
-                    ...(['starting', 'running'].includes(run.status)
-                      ? await runner.reconcile({ featureId: feature.id, run })
-                      : run),
-                    featureId: feature.id,
-                    featureTitle: feature.title,
-                    taskTitle:
-                      bundle.feature.tasks.find((task) => task.id === run.taskId)
-                        ?.title ?? run.taskId,
-                  })),
-                ),
-              ),
-            )
-          )
-            .flat()
-            .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+        if (
+          (url.pathname === '/api/agents' || url.pathname === '/api/agents/sidebar') &&
+          request.method === 'GET'
+        ) {
+          const sidebar = url.pathname.endsWith('/sidebar')
+          const [{ entries }, { summaries, errors: conversationErrors }] =
+            await Promise.all([
+              listFeatureEntries({ root: props.root }),
+              conversationSummaries.list(),
+            ])
+          const bundles = entries.map(({ summary, bundle }) => ({
+            feature: summary,
+            bundle,
+          }))
+          const runs = sidebar
+            ? undefined
+            : (
+                await Promise.all(
+                  bundles.map(async ({ feature, bundle }) =>
+                    Promise.all(
+                      (bundle.state.agentRuns ?? []).map(async (run) => ({
+                        // Only a transient run can change; reconciling settled history is pure cost on every poll.
+                        ...(['starting', 'running'].includes(run.status)
+                          ? await runner.reconcile({ featureId: feature.id, run })
+                          : run),
+                        featureId: feature.id,
+                        featureTitle: feature.title,
+                        taskTitle:
+                          bundle.feature.tasks.find((task) => task.id === run.taskId)
+                            ?.title ?? run.taskId,
+                      })),
+                    ),
+                  ),
+                )
+              )
+                .flat()
+                .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
           const features = await Promise.all(
             bundles.map(async ({ feature, bundle }) => {
               const featureGoal =
@@ -2854,11 +2889,15 @@ export function agentCenterApiPlugin(props: {
                   const running = Boolean(
                     latestRun && ['starting', 'running'].includes(latestRun.status),
                   )
+                  // Idle rows never need to start the runtime supervisor. Active
+                  // rows still reconcile so a disconnected turn can settle.
                   const busy =
-                    (await runner.featureAgentBusy({
-                      featureId: feature.id,
-                      agentId: agent.id,
-                    })) || running
+                    sidebar && !running && !agent.workingSince
+                      ? false
+                      : (await runner.featureAgentBusy({
+                          featureId: feature.id,
+                          agentId: agent.id,
+                        })) || running
                   const lastAgentMessage = [...(agent.messages ?? [])]
                     .reverse()
                     .find((message) => message.role !== 'user')
@@ -2946,8 +2985,6 @@ export function agentCenterApiPlugin(props: {
               }
             }),
           )
-          const { conversations: agentConversationList, errors: conversationErrors } =
-            await listAgentConversations({ root: props.root })
           let agentTypes: AgentType[] = []
           let typesError: string | null = null
           try {
@@ -2964,10 +3001,7 @@ export function agentCenterApiPlugin(props: {
                 : 'Agent types are unavailable.'
           }
           const agentConversations = {
-            groups: groupAgentConversationsByType({
-              types: agentTypes,
-              conversations: agentConversationList,
-            }),
+            groups: groupAgentConversationSummaries({ types: agentTypes, summaries }),
             conversationErrors,
             typesError,
           }
@@ -3739,11 +3773,19 @@ export function agentCenterApiPlugin(props: {
         }
 
         if (url.pathname === '/api/project/storage-scope' && request.method === 'GET') {
-          const root = await projectRoot()
+          const root = await realpath(props.root).catch(() => props.root)
           sendJson({
             response,
             status: 200,
             body: { scope: createHash('sha256').update(root).digest('hex') },
+          })
+          return
+        }
+        if (url.pathname === '/api/project/git-checkout' && request.method === 'GET') {
+          sendJson({
+            response,
+            status: 200,
+            body: await readGitCheckout({ root: await projectRoot() }),
           })
           return
         }
@@ -4234,13 +4276,16 @@ export function agentCenterApiPlugin(props: {
           return
         }
         if (url.pathname === '/api/project/workspaces' && request.method === 'GET') {
-          const listed = await listProjectWorkspaces({ root: props.root })
+          const [listed, baseUrl] = await Promise.all([
+            workspaces.listing(),
+            mainPreviewUrl(),
+          ])
           sendJson({
             response,
             status: 200,
             body: {
               name: listed.name,
-              baseUrl: await mainPreviewUrl(),
+              baseUrl,
               workspaces: listed.workspaces.map((workspace: ProjectWorkspace) => ({
                 ...workspace,
                 dev: devServers.get(workspace.id),
@@ -4334,13 +4379,14 @@ export function agentCenterApiPlugin(props: {
         }
 
         if (url.pathname === '/api/electron-preview' && request.method === 'GET') {
-          const workspace = await workspaces.resolve(url.searchParams.get('workspaceId'))
+          const workspaceId = url.searchParams.get('workspaceId')?.trim() || 'main'
+          const root = await workspaces.resolveRoot(workspaceId)
           sendJson({
             response,
             status: 200,
             body: {
-              app: await detectElectronApp({ root: workspace.path }),
-              preview: electronPreviews.get(workspace.id),
+              app: await detectElectronApp({ root }),
+              preview: electronPreviews.get(workspaceId),
             },
           })
           return
@@ -5772,20 +5818,68 @@ export function agentCenterApiPlugin(props: {
     })
   }
 
+  const bindAgentCenterUrl = (options: {
+    server: {
+      address: () => string | { port: number } | null
+      once: (event: 'listening', callback: () => void) => unknown
+    } | null
+    port?: number
+  }) => {
+    const update = () => {
+      const address = options.server?.address()
+      const port = typeof address === 'object' && address ? address.port : options.port
+      if (port) process.env.AGENT_CENTER_URL = `http://127.0.0.1:${port}`
+    }
+    update()
+    options.server?.once('listening', update)
+  }
+  const startPreview = (options: PreviewApiOptions): void => {
+    bindAgentCenterUrl({
+      server: options.server.httpServer,
+      port: options.server.config.preview.port,
+    })
+    attach(options.mount)
+    const activityReconciliation = scheduleActivityReconciliation({
+      root: props.root,
+      initialDelayMs: 750,
+    })
+    watchProjectFiles(activityReconciliation.changed)
+    let closed = false
+    void (async () => {
+      const resolved = await resolveFeaturesRoot({ root: props.root }).catch(() => null)
+      if (closed || !resolved) return
+      const config = await readProjectConfig({ root: props.root }).catch(() => null)
+      await ensureProjectSchemaPackage({
+        root: props.root,
+        configFile: config?.file ? resolve(props.root, config.file) : null,
+        featuresDirectory: resolved.featuresRoot,
+        sourceDirectory: schemasPackageDirectory,
+      }).catch(() => null)
+      const info = await stat(resolved.featuresRoot).catch(() => null)
+      if (closed || !info?.isDirectory()) return
+      watcher = watch(resolved.featuresRoot, { recursive: true }, (_event, filename) => {
+        if (!filename) return
+        scheduleBroadcast(filename)
+        activityReconciliation.changed(resolve(resolved.featuresRoot, filename))
+      })
+      watcher.on('error', () => undefined)
+    })().catch(() => undefined)
+    options.server.httpServer.on('close', () => {
+      closed = true
+      activityReconciliation.stop()
+      closeWatcher()
+      previews.close()
+      devServers.close()
+      electronPreviews.close()
+      runner.close()
+      conversationRunner.close()
+    })
+  }
   return {
     name: 'agent-center-api',
     async configureServer(server) {
-      const setAgentCenterUrl = (): void => {
-        const address = server.httpServer?.address()
-        const port =
-          typeof address === 'object' && address
-            ? address.port
-            : server.config.server.port
-        if (port) process.env.AGENT_CENTER_URL = `http://127.0.0.1:${port}`
-      }
-      setAgentCenterUrl()
-      server.httpServer?.once('listening', setAgentCenterUrl)
-      attach(server.middlewares)
+      bindAgentCenterUrl({ server: server.httpServer, port: server.config.server.port })
+      attach((handle) => server.middlewares.use(handle))
       const activityReconciliation = scheduleActivityReconciliation({ root: props.root })
       const resolved = await resolveFeaturesRoot({ root: props.root }).catch(() => null)
       const featuresRoot = resolved?.featuresRoot
@@ -5839,31 +5933,9 @@ export function agentCenterApiPlugin(props: {
         conversationRunner.close()
       })
     },
-    async configurePreviewServer(server) {
-      attach(server.middlewares)
-      const activityReconciliation = scheduleActivityReconciliation({ root: props.root })
-      watchProjectFiles(activityReconciliation.changed)
-      const resolved = await resolveFeaturesRoot({ root: props.root }).catch(() => null)
-      if (resolved && (await stat(resolved.featuresRoot).catch(() => null))?.isDirectory())
-        watcher = watch(
-          resolved.featuresRoot,
-          { recursive: true },
-          (_event, filename) => {
-            if (filename) {
-              scheduleBroadcast(filename)
-              activityReconciliation.changed(resolve(resolved.featuresRoot, filename))
-            }
-          },
-        )
-      server.httpServer?.on('close', () => {
-        activityReconciliation.stop()
-        closeWatcher()
-        previews.close()
-        devServers.close()
-        electronPreviews.close()
-        runner.close()
-        conversationRunner.close()
-      })
+    startPreview,
+    configurePreviewServer(server) {
+      startPreview({ server, mount: (handle) => server.middlewares.use(handle) })
     },
   }
 }

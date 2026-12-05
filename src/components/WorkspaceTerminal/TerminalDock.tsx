@@ -1,5 +1,14 @@
 import { projectStorageKey } from '../../lib/projectStorage/projectStorage'
-import { createContext, useCallback, useContext, useEffect, useRef } from 'react'
+import {
+  createContext,
+  lazy,
+  Suspense,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 import {
   DockviewDefaultTab,
   DockviewReact,
@@ -11,7 +20,9 @@ import {
 } from 'dockview-react'
 import { PlusIcon, TerminalIcon } from 'lucide-react'
 import { Button } from '../ui/button'
-import { forgetTerminalCommand, WorkspaceTerminal } from './WorkspaceTerminal'
+import { forgetTerminalCommand } from './utils/terminalCommands/terminalCommands'
+import { useDockPanelVisibility } from '../DockableWorkspace/DockableWorkspace'
+import { Skeleton } from '../ui/skeleton'
 import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
 import { useDockTabCycle } from '../../hooks/useDockTabCycle/useDockTabCycle'
 import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
@@ -30,6 +41,10 @@ import {
   stopNpmScriptRun,
 } from '../../lib/npmScriptRuns'
 
+const WorkspaceTerminal = lazy(() =>
+  import('./WorkspaceTerminal').then((module) => ({ default: module.WorkspaceTerminal })),
+)
+
 const storageKey = 'agent-center-terminal-layout-v1'
 const PREVIEW_PANEL_ID = 'preview-dev'
 const AddTerminalContext = createContext<() => void>(() => {})
@@ -43,16 +58,24 @@ type TerminalParams = {
 
 function TerminalPanel(props: IDockviewPanelProps<TerminalParams>) {
   const defaultTitle = useRef(props.params.defaultTitle ?? props.api.title ?? 'Terminal')
+  const visible = useDockPanelVisibility()
+  const [opened, setOpened] = useState(visible)
+  useEffect(() => {
+    if (visible) setOpened(true)
+  }, [visible])
+  if (!opened && !visible && !props.params.command && !props.params.script) return null
   return (
-    <WorkspaceTerminal
-      sessionKey={props.api.id}
-      command={props.params.command}
-      script={props.params.script}
-      preview={props.params.preview}
-      previewStart={props.params.previewStart}
-      exitAfterCommand={Boolean(props.params.script)}
-      onProcessChange={(title) => props.api.setTitle(title ?? defaultTitle.current)}
-    />
+    <Suspense fallback={<Skeleton className='m-3 h-8' aria-label='Loading terminal' />}>
+      <WorkspaceTerminal
+        sessionKey={props.api.id}
+        command={props.params.command}
+        script={props.params.script}
+        preview={props.params.preview}
+        previewStart={props.params.previewStart}
+        exitAfterCommand={Boolean(props.params.script)}
+        onProcessChange={(title) => props.api.setTitle(title ?? defaultTitle.current)}
+      />
+    </Suspense>
   )
 }
 

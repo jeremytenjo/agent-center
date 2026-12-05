@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5174",
     "build": "vite build",
+    "build:desktop-renderer": "vite build --mode desktop-renderer",
     "preview": "vite preview --host 127.0.0.1 --port 5174",
     "typecheck": "tsc --noEmit",
     "baseline": "tsx scripts/baseline/runBaseline.ts",

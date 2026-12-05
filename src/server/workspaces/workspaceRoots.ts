@@ -14,15 +14,36 @@ const cacheFor = 750
  * configured root — a made-up id cannot escape the repository.
  */
 export function createWorkspaceRoots(props: { root: string }) {
-  let cache: { at: number; workspaces: ProjectWorkspace[] } | null = null
+  let cache: {
+    at: number | null
+    result: Promise<{ name: string; workspaces: ProjectWorkspace[] }>
+  } | null = null
 
-  const list = async (options: { fresh?: boolean } = {}): Promise<ProjectWorkspace[]> => {
-    if (!options.fresh && cache && Date.now() - cache.at < cacheFor)
-      return cache.workspaces
-    const { workspaces } = await listProjectWorkspaces({ root: props.root })
-    cache = { at: Date.now(), workspaces }
-    return workspaces
+  const listing = (options: { fresh?: boolean } = {}) => {
+    if (
+      !options.fresh &&
+      cache &&
+      (cache.at === null || Date.now() - cache.at < cacheFor)
+    )
+      return cache.result
+    const entry = {
+      at: null as number | null,
+      result: listProjectWorkspaces({ root: props.root }),
+    }
+    cache = entry
+    void entry.result.then(
+      () => {
+        entry.at = Date.now()
+      },
+      () => {
+        if (cache === entry) cache = null
+      },
+    )
+    return entry.result
   }
+
+  const list = async (options: { fresh?: boolean } = {}) =>
+    (await listing(options)).workspaces
 
   /**
    * The canonical checkout needs no git lookup: the server is already rooted
@@ -60,11 +81,13 @@ export function createWorkspaceRoots(props: { root: string }) {
   }
 
   const resolveRoot = async (id?: string | null): Promise<string> => {
-    const workspace = await resolve(id)
+    const wanted = (id ?? '').trim()
+    if (!wanted || wanted === 'main') return realpath(props.root).catch(() => props.root)
+    const workspace = await resolve(wanted)
     return realpath(workspace.path).catch(() => workspace.path)
   }
 
-  return { list, main, resolve, resolveRoot }
+  return { listing, list, main, resolve, resolveRoot }
 }
 
 export type WorkspaceRoots = ReturnType<typeof createWorkspaceRoots>

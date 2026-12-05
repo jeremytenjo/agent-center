@@ -17,6 +17,7 @@ import {
 import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 import { Button } from '../ui/button'
 import { useAgentRailOpen } from '../../hooks/useAgentRailOpen/useAgentRailOpen'
+import { getProjectStartup } from '../../lib/projectStartup/projectStartup'
 import { NEW_FEATURE_EVENT } from '../../lib/newFeatureEvent'
 import { requestOpenNotification } from '../../lib/openNotificationEvent'
 import { NotificationPopover } from '../NotificationPopover/NotificationPopover'
@@ -32,6 +33,7 @@ function BreadcrumbMenu(props: {
   leading?: ReactNode
   href?: string
   current?: boolean
+  onOpen?: () => void
   children: ReactNode
 }) {
   const [open, setOpen] = useState(false)
@@ -47,6 +49,9 @@ function BreadcrumbMenu(props: {
     closeTimer.current = setTimeout(() => setOpen(false), 180)
   }
   useEffect(() => () => cancelClose(), [])
+  useEffect(() => {
+    if (open) props.onOpen?.()
+  }, [open, props.onOpen])
   const navigate = () => {
     if (!props.href) return
     setOpen(false)
@@ -116,6 +121,7 @@ function BreadcrumbMenu(props: {
 export function DesktopTitleBar() {
   const [pinned, setPinned] = useState(false)
   const [pending, setPending] = useState(false)
+  const [showProjectLogos, setShowProjectLogos] = useState(false)
   const [projectError, setProjectError] = useState('')
   const [workspaceError, setWorkspaceError] = useState('')
   const togglePinRef = useRef<() => Promise<void>>(async () => undefined)
@@ -150,16 +156,29 @@ export function DesktopTitleBar() {
     'desktop:projects',
     async () => (await window.agentCenterDesktop?.listProjects()) ?? { projects: [] },
   )
-  const currentPath = data?.workspaces.find((workspace) => workspace.main)?.path
+  const startup = getProjectStartup()
+  const projectName = data?.name ?? startup?.projectName
+  const currentPath =
+    data?.workspaces.find((workspace) => workspace.main)?.path ?? startup?.projectPath
+  const { data: logos } = useSWR(showProjectLogos ? 'desktop:project-logos' : null, () =>
+    window.agentCenterDesktop?.listProjects({ logos: true }),
+  )
+  const { data: logo } = useSWR(
+    !outsideProject && data ? 'desktop:project-logo' : null,
+    () => window.agentCenterDesktop?.projectLogo?.(),
+  )
   const otherProjects = (projects?.projects ?? []).filter(
     (project) => project.path !== currentPath,
   )
-  const projectFavicon = (projects?.projects ?? []).find(
-    (project) => project.path === currentPath,
-  )?.favicon
+  const projectFavicon = logo?.favicon
   const activeWorkspace = (data?.workspaces ?? []).find((workspace) =>
     activeWorkspaceId === 'main' ? workspace.main : workspace.id === activeWorkspaceId,
   )
+  const workspaceName =
+    activeWorkspace?.name ??
+    (startup?.workspace?.workspaceId === activeWorkspaceId
+      ? startup.workspace.workspaceName
+      : 'Main')
   const chooseWorkspace = (workspace: WorkspaceSummary): void => {
     setWorkspaceError('')
     void selectWorkspace(workspace).catch((error: unknown) => {
@@ -174,12 +193,13 @@ export function DesktopTitleBar() {
   const items: BreadcrumbItem[] = [
     { label: 'Agent Center', href: withAgentCenterParams('#/projects') },
   ]
-  if (!outsideProject && data?.name) {
+  if (!outsideProject && projectName) {
     items.push({
-      label: data.name,
+      label: projectName,
       content: (
         <BreadcrumbMenu
-          label={data.name}
+          label={projectName}
+          onOpen={() => setShowProjectLogos(true)}
           href={route.name !== 'home' ? withAgentCenterParams('#/') : undefined}
           current={route.name === 'home'}
           leading={
@@ -242,9 +262,9 @@ export function DesktopTitleBar() {
     route.name === 'agent-settings'
   )
     items.push({
-      label: activeWorkspace?.name ?? 'Main',
+      label: workspaceName,
       content: (
-        <BreadcrumbMenu label={activeWorkspace?.name ?? 'Main'} current>
+        <BreadcrumbMenu label={workspaceName} current>
           {loadError ? (
             <DropdownMenuItem disabled>Could not load workspaces</DropdownMenuItem>
           ) : !data ? (

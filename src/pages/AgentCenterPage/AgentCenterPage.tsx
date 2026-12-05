@@ -1,3 +1,7 @@
+import {
+  API_EVENTS_RECONNECTED,
+  subscribeApiEvents,
+} from '../../lib/apiEvents/subscribeApiEvents/subscribeApiEvents'
 import { featureChatAttachmentUrl } from '../../lib/featureChatAttachments/featureChatAttachments'
 import { capitalizeName } from '../../lib/formatName'
 import { useConversationQueue } from '../../hooks/useConversationQueue/useConversationQueue'
@@ -653,7 +657,7 @@ export function AgentSidebar(props: {
     features: ListedFeature[]
     agentConversations?: ListedAgentConversations
   }>(
-    '/api/agents',
+    '/api/agents/sidebar',
     (path) =>
       apiGet<{
         features: ListedFeature[]
@@ -661,8 +665,21 @@ export function AgentSidebar(props: {
       }>({
         path,
       }),
-    { refreshInterval: 3000, revalidateOnFocus: true },
+    { refreshInterval: isEmbedded() ? 10_000 : 60_000, revalidateOnFocus: true },
   )
+  useEffect(() => {
+    const subscription = subscribeApiEvents({
+      listener: (event) => {
+        if (
+          event.type === 'features-changed' ||
+          event.type === 'agent-conversations-changed' ||
+          event.type === API_EVENTS_RECONNECTED
+        )
+          void mutateAgents()
+      },
+    })
+    return () => subscription.unsubscribe()
+  }, [mutateAgents])
   const features = agentsData?.features ?? null
   const agentConversations = useMemo(() => {
     const data = agentsData?.agentConversations

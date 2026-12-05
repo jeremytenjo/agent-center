@@ -9,7 +9,16 @@ import {
   validateProjectedActivity,
 } from '../../activity/activityProjection/activityProjection'
 import { randomUUID } from 'node:crypto'
-import { chmod, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import {
+  chmod,
+  lstat,
+  mkdir,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { join } from 'node:path'
 
 import {
@@ -232,6 +241,66 @@ export async function listAgentConversations(props: {
     ),
   )
   return { conversations, errors }
+}
+
+/** Keeps only summaries in memory and re-reads a transcript when its file changes. */
+export function createAgentConversationSummaryReader(props: { root: string }) {
+  const directory = conversationsDirectory(props)
+  const cache = new Map<string, { stamp: string; summary: AgentConversationSummary }>()
+  return {
+    async list(): Promise<{
+      summaries: AgentConversationSummary[]
+      errors: AgentConversationReadError[]
+    }> {
+      const entries = await readdir(directory).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return []
+        throw error
+      })
+      const files = new Set(entries.filter((name) => name.endsWith('.json')).sort())
+      cache.forEach((_, entry) => {
+        if (!files.has(entry)) cache.delete(entry)
+      })
+      const summaries: AgentConversationSummary[] = []
+      const errors: AgentConversationReadError[] = []
+      for (const entry of files) {
+        const file = join(directory, entry)
+        try {
+          const info = await lstat(file, { bigint: true })
+          if (!info.isFile())
+            throw new Error('Conversation entries must be regular files.')
+          const stamp = `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}:${info.ctimeNs}`
+          const previous = cache.get(entry)
+          if (previous?.stamp === stamp) {
+            summaries.push(previous.summary)
+            continue
+          }
+          const raw = await readFile(file, 'utf8')
+          const conversation = parseConversation({
+            raw,
+            file,
+            expectedId: entry.slice(0, -'.json'.length),
+          })
+          const summary = summarizeAgentConversation({ conversation })
+          cache.set(entry, { stamp, summary })
+          summaries.push(summary)
+        } catch (error) {
+          cache.delete(entry)
+          if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue
+          errors.push({
+            type: 'conversation-read-error',
+            file,
+            message: error instanceof Error ? error.message : String(error),
+          })
+        }
+      }
+      summaries.sort((left, right) =>
+        (right.lastActivityAt ?? right.updatedAt).localeCompare(
+          left.lastActivityAt ?? left.updatedAt,
+        ),
+      )
+      return { summaries, errors }
+    },
+  }
 }
 
 export async function getAgentConversation(props: {
@@ -600,6 +669,18 @@ export function groupAgentConversationsByType(props: {
   types: AgentType[]
   conversations: AgentConversation[]
 }): AgentConversationGroup[] {
+  return groupAgentConversationSummaries({
+    types: props.types,
+    summaries: props.conversations.map((conversation) =>
+      summarizeAgentConversation({ conversation }),
+    ),
+  })
+}
+
+export function groupAgentConversationSummaries(props: {
+  types: AgentType[]
+  summaries: AgentConversationSummary[]
+}): AgentConversationGroup[] {
   const groups = new Map<string, AgentConversationGroup>()
   for (const type of props.types) {
     if (type.requiresFeature) continue
@@ -610,8 +691,7 @@ export function groupAgentConversationsByType(props: {
       conversations: [],
     })
   }
-  for (const conversation of props.conversations) {
-    const summary = summarizeAgentConversation({ conversation })
+  for (const summary of props.summaries) {
     const group = groups.get(summary.typeId) ?? {
       typeId: summary.typeId,
       typeName: summary.typeName,

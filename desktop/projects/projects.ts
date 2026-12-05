@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 
 import {
   readProjectConfig,
@@ -12,8 +12,6 @@ import {
 } from '../../src/core/repositories/readProjects/readProjects'
 type ProjectInput = Files & { directory: string }
 
-const defaultLogoPattern = '**/**/favicon.*'
-
 /**
  * The project's logo comes only from `project.logoPath` in its
  * agent-center.config.ts, read through the real config loader (so a config
@@ -22,86 +20,52 @@ const defaultLogoPattern = '**/**/favicon.*'
  */
 async function readConfiguredLogoPath(directory: string): Promise<string | undefined> {
   try {
-    const result = await readProjectConfig({ root: directory, refresh: true })
+    const result = await readProjectConfig({ root: directory })
     return result.config.project?.logoPath?.trim() || undefined
   } catch {
     return undefined
   }
 }
 
-function findLogoCandidates(props: { directory: string; pattern: string }): {
-  paths: string[]
-} {
+async function findLogoCandidates(props: { directory: string }): Promise<string[]> {
   const paths: string[] = []
   let inspected = 0
-  const visit = (directory: string, prefix: string, depth: number): void => {
+  const visit = async (
+    directory: string,
+    prefix: string,
+    depth: number,
+  ): Promise<void> => {
     if (depth > 12 || inspected >= 20000) return
-    let entries: fs.Dirent[]
-    try {
-      entries = fs
-        .readdirSync(directory, { withFileTypes: true })
-        .sort((a, b) => a.name.localeCompare(b.name))
-    } catch {
-      return
-    }
-    entries.forEach((entry) => {
-      if (inspected++ >= 20000 || entry.isSymbolicLink()) return
+    const entries = await fs.promises
+      .readdir(directory, { withFileTypes: true })
+      .catch(() => [])
+    entries.sort((a, b) => a.name.localeCompare(b.name))
+    for (const entry of entries) {
+      if (inspected++ >= 20000) break
+      if (entry.isSymbolicLink()) continue
       if (entry.isDirectory()) {
         if (!['.git', '.agent-center', 'node_modules'].includes(entry.name))
-          visit(path.join(directory, entry.name), `${prefix}${entry.name}/`, depth + 1)
-      } else if (entry.isFile() && /\.(png|ico|jpe?g|webp|svg)$/i.test(entry.name))
+          await visit(
+            path.join(directory, entry.name),
+            `${prefix}${entry.name}/`,
+            depth + 1,
+          )
+      } else if (
+        entry.isFile() &&
+        /^favicon\.(png|ico|jpe?g|webp|svg)$/i.test(entry.name)
+      ) {
         paths.push(`${prefix}${entry.name}`)
-    })
-  }
-  visit(props.directory, '', 0)
-  if (props.pattern.startsWith('regex:')) {
-    const result = spawnSync(
-      process.execPath,
-      [
-        '-e',
-        `const fs=require('node:fs');const x=JSON.parse(fs.readFileSync(0,'utf8'));const r=new RegExp(x.pattern,'i');process.stdout.write(JSON.stringify(x.paths.filter(p=>r.test(p))));`,
-      ],
-      {
-        input: JSON.stringify({ pattern: props.pattern.slice(6), paths }),
-        encoding: 'utf8',
-        timeout: 1500,
-        maxBuffer: 8 * 1024 * 1024,
-        env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
-      },
-    )
-    try {
-      return { paths: result.status === 0 ? JSON.parse(result.stdout) : [] }
-    } catch {
-      return { paths: [] }
+      }
     }
   }
-  let expression = '^'
-  const parts = props.pattern.split('/')
-  parts.forEach((part, index) => {
-    if (part === '**') expression += index < parts.length - 1 ? '(?:[^/]+/)*' : '.*'
-    else {
-      expression += part
-        .split('')
-        .map((character) =>
-          character === '*'
-            ? '[^/]*'
-            : character === '?'
-              ? '[^/]'
-              : character.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
-        )
-        .join('')
-      if (index < parts.length - 1) expression += '/'
-    }
-  })
-  const matcher = new RegExp(`${expression}$`, 'i')
-  return { paths: paths.filter((candidate) => matcher.test(candidate)) }
+  await visit(props.directory, '', 0)
+  return paths
 }
 
-function readFavicon(props: { directory: string; logoPath?: string }) {
+async function readFavicon(props: { directory: string; logoPath?: string }) {
   const candidates = props.logoPath
     ? [props.logoPath]
-    : findLogoCandidates({ directory: props.directory, pattern: defaultLogoPattern })
-        .paths
+    : await findLogoCandidates({ directory: props.directory })
   const types: Record<string, string> = {
     '.png': 'image/png',
     '.ico': 'image/x-icon',
@@ -110,46 +74,48 @@ function readFavicon(props: { directory: string; logoPath?: string }) {
     '.webp': 'image/webp',
     '.svg': 'image/svg+xml',
   }
-  const favicon = candidates
-    .map((candidate) => {
-      try {
-        const root = fs.realpathSync(props.directory)
-        const file = fs.realpathSync(path.resolve(root, candidate))
-        const relative = path.relative(root, file)
-        const type = types[path.extname(file).toLowerCase()]
-        if (
-          !relative ||
-          relative.startsWith('..' + path.sep) ||
-          relative === '..' ||
-          path.isAbsolute(relative) ||
-          !type ||
-          fs.statSync(file).size > 1024 * 1024
-        )
-          return undefined
-        return `data:${type};base64,${fs.readFileSync(file).toString('base64')}`
-      } catch {
-        return undefined
-      }
-    })
-    .find(Boolean)
-  return favicon ? { favicon } : {}
+  const root = await fs.promises.realpath(props.directory).catch(() => null)
+  if (!root) return {}
+  for (const candidate of candidates) {
+    try {
+      const file = await fs.promises.realpath(path.resolve(root, candidate))
+      const relative = path.relative(root, file)
+      const type = types[path.extname(file).toLowerCase()]
+      const info = await fs.promises.stat(file)
+      if (
+        !relative ||
+        relative.startsWith('..' + path.sep) ||
+        relative === '..' ||
+        path.isAbsolute(relative) ||
+        !type ||
+        !info.isFile() ||
+        info.size > 1024 * 1024
+      )
+        continue
+      const content = await fs.promises.readFile(file)
+      return { favicon: `data:${type};base64,${content.toString('base64')}` }
+    } catch {
+      // Try another candidate when the file disappeared or couldn't be read.
+    }
+  }
+  return {}
 }
 
-/** The project list with each project's logo, read from its config file. */
+async function readProjectLogo(props: { directory: string }) {
+  const logoPath = await readConfiguredLogoPath(props.directory)
+  const image = await readFavicon({ directory: props.directory, logoPath })
+  return { ...image, ...(logoPath ? { logoPath } : {}) }
+}
+
+/** Decorates registry entries when the project picker needs their logos. */
 async function listProjects(props: Files) {
   const { projects } = readProjects(props)
   return {
     projects: await Promise.all(
-      projects.map(async (item) => {
-        const logoPath = item.available
-          ? await readConfiguredLogoPath(item.path)
-          : undefined
-        return {
-          ...item,
-          ...(logoPath ? { logoPath } : {}),
-          ...readFavicon({ directory: item.path, logoPath }),
-        }
-      }),
+      projects.map(async (item) => ({
+        ...item,
+        ...(item.available ? await readProjectLogo({ directory: item.path }) : {}),
+      })),
     ),
   }
 }
@@ -204,7 +170,7 @@ async function setProjectLogoPath(props: ProjectInput & { logoPath: string }) {
   }).projects
   if (!projects.some((item) => item.path === directory))
     throw new Error('The project is not registered.')
-  if (!readFavicon({ directory, logoPath }).favicon)
+  if (!(await readFavicon({ directory, logoPath })).favicon)
     throw new Error('The selected project image could not be read.')
   await updateProjectConfig({ root: directory, patch: { project: { logoPath } } })
   return { logoPath }
@@ -317,6 +283,7 @@ export {
   CREATE_PROJECT_STEPS,
   listProjects,
   readProjects,
+  readProjectLogo,
   registerProject,
   createProject,
   setProjectLogoPath,

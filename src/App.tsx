@@ -1,30 +1,63 @@
-import { ProjectsPage } from './pages/ProjectsPage/ProjectsPage'
-import { AppSettingsPage } from './pages/AppSettingsPage/AppSettingsPage'
 import { WorkspacePage } from './pages/WorkspacePage/WorkspacePage'
 import {
   PreviewWorkspace,
   type PreviewTarget,
 } from './components/PreviewWorkspace/PreviewWorkspace'
-import { useEffect, useState } from 'react'
+import { lazy, useEffect, useState } from 'react'
 
 import { AgentSidebar } from './pages/AgentCenterPage/AgentCenterPage'
 import { CommandBar, type WorkspaceTabPanelId } from './components/CommandBar/CommandBar'
 import { NewFeatureDialog } from './components/NewFeatureDialog/NewFeatureDialog'
-import { AgentSettingsPage } from './pages/AgentSettingsPage/AgentSettingsPage'
-import { AgentTypeDetailPage } from './pages/AgentTypeDetailPage/AgentTypeDetailPage'
-import { AgentTypesPage } from './pages/AgentTypesPage/AgentTypesPage'
 import { AppShell } from './components/AppShell/AppShell'
 import { ProjectShell } from './components/ProjectShell/ProjectShell'
 import { ProjectSettingsHeader } from './components/ProjectSettingsHeader/ProjectSettingsHeader'
-import { FeatureDetailPage } from './pages/FeatureDetailPage/FeatureDetailPage'
-import { FeatureHistoryPage } from './pages/FeatureHistoryPage/FeatureHistoryPage'
-import { FeaturesListPage } from './pages/FeaturesListPage/FeaturesListPage'
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts/useGlobalShortcuts'
 import { useHashRoute } from './hooks/useHashRoute'
 import { withAgentCenterParams, writeAgentCenterParams } from './lib/agentFeatureUrl'
 import { toggleAgentRail } from './hooks/useAgentRailOpen/useAgentRailOpen'
 import { resolveMainAppUrl } from './lib/mainAppUrl/mainAppUrl'
 import { NEW_FEATURE_EVENT } from './lib/newFeatureEvent'
+
+const ProjectsPage = lazy(() =>
+  import('./pages/ProjectsPage/ProjectsPage').then((module) => ({
+    default: module.ProjectsPage,
+  })),
+)
+const AppSettingsPage = lazy(() =>
+  import('./pages/AppSettingsPage/AppSettingsPage').then((module) => ({
+    default: module.AppSettingsPage,
+  })),
+)
+const AgentSettingsPage = lazy(() =>
+  import('./pages/AgentSettingsPage/AgentSettingsPage').then((module) => ({
+    default: module.AgentSettingsPage,
+  })),
+)
+const AgentTypeDetailPage = lazy(() =>
+  import('./pages/AgentTypeDetailPage/AgentTypeDetailPage').then((module) => ({
+    default: module.AgentTypeDetailPage,
+  })),
+)
+const AgentTypesPage = lazy(() =>
+  import('./pages/AgentTypesPage/AgentTypesPage').then((module) => ({
+    default: module.AgentTypesPage,
+  })),
+)
+const FeatureDetailPage = lazy(() =>
+  import('./pages/FeatureDetailPage/FeatureDetailPage').then((module) => ({
+    default: module.FeatureDetailPage,
+  })),
+)
+const FeatureHistoryPage = lazy(() =>
+  import('./pages/FeatureHistoryPage/FeatureHistoryPage').then((module) => ({
+    default: module.FeatureHistoryPage,
+  })),
+)
+const FeaturesListPage = lazy(() =>
+  import('./pages/FeaturesListPage/FeaturesListPage').then((module) => ({
+    default: module.FeaturesListPage,
+  })),
+)
 
 export function App() {
   const { route, navigate } = useHashRoute()

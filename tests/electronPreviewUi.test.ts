@@ -1,6 +1,4 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import test from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -13,6 +11,7 @@ import {
   type ElectronPreviewState,
 } from '../src/components/ElectronPreview/ElectronPreviewPanel'
 import type { ElectronPreviewView as PreviewView } from '../src/server/electronPreview/electronPreview'
+import { projectElectronPanelAvailability } from '../src/lib/projectStartup/projectStartup'
 
 const preview = (change: Partial<PreviewView> = {}): PreviewView => ({
   workspaceId: 'main',
@@ -140,11 +139,11 @@ test('a failed preview shows why, its output, and Restart', () => {
   assert.match(markup, />Restart</)
 })
 
-test('workspaces add the Electron Preview panel only for Electron apps', async () => {
-  const source = await readFile(
-    join(import.meta.dirname, '..', 'src', 'pages', 'WorkspacePage', 'WorkspacePage.tsx'),
-    'utf8',
-  )
-  assert.match(source, /electronPreview\?\.app\.electron\s*\?/)
-  assert.match(source, /label: 'Electron Preview'/)
+test('project startup restores preview availability until live detection returns', () => {
+  assert.equal(projectElectronPanelAvailability({ savedPanel: false }).available, false)
+  assert.equal(projectElectronPanelAvailability({ savedPanel: true }).available, true)
+  assert.equal(projectElectronPanelAvailability({ savedCapability: true, savedPanel: false }).available, true)
+  assert.equal(projectElectronPanelAvailability({ savedCapability: false, savedPanel: true }).available, false)
+  assert.equal(projectElectronPanelAvailability({ detected: false, savedCapability: true, savedPanel: true }).available, false)
+  assert.equal(projectElectronPanelAvailability({ detected: true, savedPanel: false }).available, true)
 })

@@ -4,23 +4,26 @@ import { readFile } from 'node:fs/promises'
 
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite'
 
 import { resolveMainAppUrl } from './src/lib/mainAppUrl/mainAppUrl'
-import { agentCenterApiPlugin } from './src/server/agentCenterApi'
 import { resolveServerRoot } from './src/server/resolveServerRoot/resolveServerRoot'
-import { terminalPlugin } from './src/server/terminalPlugin/terminalPlugin'
 import type { TerminalRuntime } from './src/server/terminalPlugin/terminalRuntime'
-import { createWorkspaceRoots } from './src/server/workspaces/workspaceRoots'
 
 const integrationDirectory = dirname(fileURLToPath(import.meta.url))
 
-export default defineConfig(async ({ mode }) => {
+async function projectPlugins(props: { mode: string }) {
+  const [{ agentCenterApiPlugin }, { terminalPlugin }, { createWorkspaceRoots }] =
+    await Promise.all([
+      import('./src/server/agentCenterApi'),
+      import('./src/server/terminalPlugin/terminalPlugin'),
+      import('./src/server/workspaces/workspaceRoots'),
+    ])
   const { root: repositoryRoot } = await resolveServerRoot({
     integrationDirectory,
     ...(process.env.AC_ROOT ? { configured: process.env.AC_ROOT } : {}),
   })
-  const env = loadEnv(mode, repositoryRoot, '')
+  const env = loadEnv(props.mode, repositoryRoot, '')
   let dependencies: Record<string, unknown> | undefined
   try {
     const manifest = JSON.parse(
@@ -37,23 +40,86 @@ export default defineConfig(async ({ mode }) => {
   const workspaceRoots = createWorkspaceRoots({ root: repositoryRoot })
   const terminalLifecycle: TerminalRuntime = {}
   return {
-    plugins: [
-      react(),
-      tailwindcss(),
-      agentCenterApiPlugin({
-        root: repositoryRoot,
-        mainAppUrl,
-        workspaces: workspaceRoots,
-        terminalLifecycle,
-        schemasPackageDirectory: resolve(integrationDirectory, 'packages', 'schemas'),
-      }),
-      terminalPlugin({
-        root: repositoryRoot,
-        resolveWorkspaceRoot: (id) => workspaceRoots.resolveRoot(id),
-        listWorkspaces: () => workspaceRoots.list(),
-        lifecycle: terminalLifecycle,
-      }),
-    ],
+    api: agentCenterApiPlugin({
+      root: repositoryRoot,
+      mainAppUrl,
+      workspaces: workspaceRoots,
+      terminalLifecycle,
+      schemasPackageDirectory: resolve(integrationDirectory, 'packages', 'schemas'),
+    }),
+    terminal: terminalPlugin({
+      root: repositoryRoot,
+      resolveWorkspaceRoot: (id) => workspaceRoots.resolveRoot(id),
+      listWorkspaces: () => workspaceRoots.list(),
+      lifecycle: terminalLifecycle,
+    }),
+  }
+}
+
+function desktopPreview(props: { mode: string }): Plugin {
+  return {
+    name: 'agent-center-desktop-preview',
+    configurePreviewServer(server) {
+      let starting: Promise<Connect.NextHandleFunction> | undefined
+      const startApi = () =>
+        projectPlugins({ mode: props.mode }).then(({ api, terminal }) => {
+          terminal.attach(server.httpServer)
+          let middleware: Connect.NextHandleFunction | undefined
+          api.startPreview({
+            server,
+            mount: (handle) => {
+              middleware = handle
+            },
+          })
+          if (!middleware)
+            throw new Error('Agent Center API did not register its middleware.')
+          return middleware
+        })
+      server.middlewares.use((request, response, next) => {
+        const pathname = new URL(request.url ?? '/', 'http://127.0.0.1').pathname
+        if (pathname === '/.agent-center/renderer-ready') {
+          response.writeHead(204).end()
+          return
+        }
+        if (!pathname.startsWith('/api/') && !pathname.startsWith('/embed/')) {
+          next()
+          return
+        }
+        starting ??= startApi()
+        void starting.then(
+          (middleware) => {
+            if (!response.destroyed) middleware(request, response, next)
+          },
+          () => {
+            if (response.destroyed) return
+            response.writeHead(503, { 'Content-Type': 'application/json' })
+            response.end(
+              JSON.stringify({ error: { message: 'The project API could not start.' } }),
+            )
+          },
+        )
+      })
+    },
+  }
+}
+
+export default defineConfig(async ({ mode, isPreview }) => {
+  const build = { outDir: 'dist', sourcemap: true }
+  const alias = { '@agent-center': resolve(integrationDirectory, 'src') }
+  if (mode === 'desktop-renderer')
+    return {
+      plugins: [react(), tailwindcss()],
+      resolve: { alias },
+      build: { outDir: 'desktop/.build/renderer', emptyOutDir: true },
+    }
+  const plugins =
+    isPreview && process.env.AGENT_CENTER_DESKTOP === '1'
+      ? [desktopPreview({ mode })]
+      : await projectPlugins({ mode }).then(({ api, terminal }) =>
+          isPreview ? [api, terminal] : [react(), tailwindcss(), api, terminal],
+        )
+  return {
+    plugins,
     server: {
       host: '127.0.0.1',
       port: 5174,
@@ -62,14 +128,7 @@ export default defineConfig(async ({ mode }) => {
       host: '127.0.0.1',
       port: 5174,
     },
-    resolve: {
-      alias: {
-        '@agent-center': resolve(integrationDirectory, 'src'),
-      },
-    },
-    build: {
-      outDir: 'dist',
-      sourcemap: true,
-    },
+    resolve: { alias },
+    build,
   }
 })

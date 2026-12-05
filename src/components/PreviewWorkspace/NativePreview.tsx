@@ -2,6 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import type { NotificationItem } from '../NotificationPopover/NotificationPopover'
 import type { BrowserHistoryEntry } from '../../lib/browserHistory'
 
+import type {
+  ProjectStartup,
+  WorkspaceStartupSnapshot,
+} from '../../lib/projectStartup/projectStartup'
+
 type HostSnapshotView = { commit: string; path: string; createdAt: string }
 export type HostView =
   | { available: false; isHostProject: false; runningFromSnapshot: false }
@@ -27,6 +32,8 @@ declare global {
       focusWindow?: () => void
       showTitleBarMenu?: (props: { pinned?: boolean; agentsOpen?: boolean }) => void
       onTitleBarMenuAction?: (callback: (action: string) => void) => () => void
+      projectBootstrap?: () => Promise<ProjectStartup | null>
+      saveProjectStartup?: (snapshot: WorkspaceStartupSnapshot) => Promise<void>
       loadLayout: (
         scope?:
           | 'preview'
@@ -50,7 +57,8 @@ declare global {
               workspaceId: string
             },
       ) => Promise<void>
-      listProjects: () => Promise<{
+      projectLogo?: () => Promise<{ favicon?: string; logoPath?: string }>
+      listProjects: (options?: { logos?: boolean }) => Promise<{
         projects: {
           name: string
           path: string

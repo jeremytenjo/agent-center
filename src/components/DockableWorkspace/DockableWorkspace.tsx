@@ -1,5 +1,6 @@
 import {
   createContext,
+  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -20,6 +21,7 @@ import 'dockview-react/dist/styles/dockview.css'
 import removeEmptyDockGroups from './removeEmptyGroups'
 import { loadDockableWorkspaceLayout, saveDockableWorkspaceLayout } from './layoutStorage'
 import { cn } from '../../lib/utils'
+import { Skeleton } from '../ui/skeleton'
 import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
 
 type PanelOptions = Parameters<DockviewApi['addPanel']>[0]
@@ -33,6 +35,7 @@ export type DockableWorkspacePanel = {
   initialWidth?: number
   inactive?: boolean
   scrollable?: boolean
+  mountOnFirstShow?: boolean
 }
 export type DockableWorkspaceProps = {
   panels: DockableWorkspacePanel[]
@@ -43,6 +46,8 @@ export type DockableWorkspaceProps = {
   /** Called when the user or the app brings another panel to the front. */
   onActivePanelChange?: (panelId: string) => void
   layoutVersion?: number
+  startupLayout?: unknown
+  layoutPending?: boolean
   migrateLayout?: (props: { api: DockviewApi }) => void
 }
 
@@ -55,10 +60,16 @@ const PanelContext = createContext<Record<string, DockableWorkspacePanel>>({})
 function DockableWorkspacePanelContent(props: IDockviewPanelProps) {
   const panels = useContext(PanelContext)
   const [visible, setVisible] = useState(props.api.isVisible)
+  const [shown, setShown] = useState(props.api.isVisible)
+  const panel = panels[props.api.id]
   useEffect(() => {
-    setVisible(props.api.isVisible)
+    const updateVisibility = (isVisible: boolean) => {
+      setVisible(isVisible)
+      if (isVisible) setShown(true)
+    }
+    updateVisibility(props.api.isVisible)
     const subscription = props.api.onDidVisibilityChange((event) =>
-      setVisible(event.isVisible),
+      updateVisibility(event.isVisible),
     )
     return () => subscription.dispose()
   }, [props.api])
@@ -72,7 +83,13 @@ function DockableWorkspacePanelContent(props: IDockviewPanelProps) {
       )}
     >
       <PanelVisibility.Provider value={visible}>
-        {panels[props.api.id]?.content}
+        {(!panel?.mountOnFirstShow || visible || shown) && (
+          <Suspense
+            fallback={<Skeleton className='m-3 h-8' aria-label='Loading panel' />}
+          >
+            {panel?.content}
+          </Suspense>
+        )}
       </PanelVisibility.Provider>
     </div>
   )
@@ -196,7 +213,7 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
     const api = apiRef.current
     if (!api) return
     if (restoringRef.current) return
-    if (persistingRef.current) return
+    if (persistingRef.current || configRef.current.layoutPending) return
     if (api.panels.length !== configRef.current.panels.length) return
     persistingRef.current = true
     try {
@@ -243,8 +260,11 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
         const local = loadDockableWorkspaceLayout({
           storageKey: configRef.current.storageKey,
         }).layout
-        let saved = local
-        if (window.agentCenterDesktop) {
+        let saved =
+          configRef.current.startupLayout === undefined
+            ? local
+            : ((configRef.current.startupLayout as typeof local) ?? local)
+        if (configRef.current.startupLayout === undefined && window.agentCenterDesktop) {
           try {
             const stored = await window.agentCenterDesktop.loadLayout('sections')
             if (apiRef.current !== event.api) return
@@ -331,6 +351,10 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
       if (active && api.activePanel?.id !== active.id) active.api.setActive()
     }
   }, [addPanel, panelIds, removeEmptyGroups])
+
+  useEffect(() => {
+    if (!props.layoutPending) schedule()
+  }, [props.layoutPending, schedule])
 
   useEffect(() => {
     if (props.activePanel) apiRef.current?.getPanel(props.activePanel)?.api.setActive()

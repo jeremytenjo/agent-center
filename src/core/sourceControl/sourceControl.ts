@@ -204,15 +204,21 @@ const readRemoteLink = async (props: {
   return { remoteLink: fallback }
 }
 
-export async function getSourceControlStatus(props: {
+export async function readGitCheckout(props: {
   root: string
-}): Promise<SourceControlStatus> {
+}): Promise<{ isRepo: boolean }> {
   const inside = await runGit({
     root: props.root,
     args: ['rev-parse', '--is-inside-work-tree'],
     allowFailure: true,
   })
-  if (!inside.ok || inside.stdout.trim() !== 'true') {
+  return { isRepo: inside.ok && inside.stdout.trim() === 'true' }
+}
+
+export async function getSourceControlStatus(props: {
+  root: string
+}): Promise<SourceControlStatus> {
+  if (!(await readGitCheckout({ root: props.root })).isRepo) {
     return {
       isRepo: false,
       branch: '',

@@ -166,10 +166,37 @@ async function npmCi(props: { path: string }): Promise<void> {
   })
 }
 
-/** Builds desktop/.build in the snapshot so Electron can start from it. */
+export async function buildDesktopRenderer(props: { path: string }): Promise<void> {
+  await execFileAsync(
+    process.execPath,
+    [
+      path.join(props.path, 'node_modules/vite/bin/vite.js'),
+      'build',
+      '--mode',
+      'desktop-renderer',
+    ],
+    {
+      cwd: props.path,
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+      maxBuffer: 10 * 1024 * 1024,
+    },
+  )
+}
+
+export async function ensureDesktopRenderer(props: { path: string }): Promise<void> {
+  if (existsSync(path.join(props.path, 'desktop/.build/renderer/index.html'))) return
+  const manifestFile = path.join(props.path, 'package.json')
+  if (!existsSync(manifestFile)) return
+  const manifest = JSON.parse(await readFile(manifestFile, 'utf8'))
+  if (manifest.scripts?.['build:desktop-renderer'])
+    await buildDesktopRenderer({ path: props.path })
+}
+
+/** Builds the desktop host and static renderer in the snapshot. */
 export async function buildDesktop(props: { path: string }): Promise<void> {
   const { build } = await import('esbuild')
   const browserMcpEntry = path.join(props.path, 'src/mcp/browserServer.ts')
+  await ensureDesktopRenderer({ path: props.path })
   await build({
     absWorkingDir: props.path,
     entryPoints: {

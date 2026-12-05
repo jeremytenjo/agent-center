@@ -304,7 +304,10 @@ export function ProjectConfigSettings() {
       path: '/api/project/config?refresh=1',
     })
     await mutate(next, false)
-    await mutateSwr('desktop:projects')
+    await Promise.all([
+      mutateSwr('desktop:project-logo'),
+      mutateSwr('desktop:project-logos'),
+    ])
   }, [mutate])
 
   useProjectConfigFileChange(data?.file, () => {
@@ -361,7 +364,6 @@ export function ProjectConfigSettings() {
         })
         dispatchWorkspaceProjectFileChanged(saved.file)
         await refresh()
-        await mutateSwr('desktop:projects')
       } catch (failure) {
         setActionError(failure instanceof Error ? failure.message : String(failure))
       } finally {
