@@ -137,8 +137,9 @@ const builtInAgentTypes = (): AgentType[] => [
   builtInContentCreatorAgentType(),
 ]
 
+/** Every type but the Feature Agent starts from New Agent without a feature. */
 export function isStartableAgentType(props: { type: AgentType }): boolean {
-  return !props.type.requiresFeature
+  return props.type.id !== FEATURE_AGENT_TYPE_ID && !props.type.requiresFeature
 }
 
 export const isLegacyAgentCenterAssistantName = (name: string): boolean =>
@@ -162,11 +163,31 @@ export type AgentTypeOrigins = Record<
 /**
  * Stored custom types, without the built-ins. A stored built-in copy is
  * dropped instead of trusted, so hand-editing a file cannot rewrite or remove
- * a built-in type.
+ * a built-in type. Only the built-in Feature Agent is bound to a feature: a
+ * stored type never requires one, whatever its file says.
  */
 const customTypes = (props: { types: AgentType[] }): AgentType[] => {
   const builtInIds = new Set(builtInAgentTypes().map((type) => type.id))
   const seen = new Set<string>()
+  return keepCustom({ types: props.types, builtInIds, seen }).map((type) =>
+    type.requiresFeature || type.builtIn || type.instructionProfile === 'feature'
+      ? {
+          ...type,
+          requiresFeature: false,
+          builtIn: false,
+          instructionProfile:
+            type.instructionProfile === 'feature' ? 'general' : type.instructionProfile,
+        }
+      : type,
+  )
+}
+
+const keepCustom = (props: {
+  types: AgentType[]
+  builtInIds: Set<string>
+  seen: Set<string>
+}): AgentType[] => {
+  const { builtInIds, seen } = props
   return props.types.filter((type) => {
     if (builtInIds.has(type.id) && type.id !== 'task') return false
     if (type.id === LEGACY_FEATURE_AGENT_TYPE_ID) return false

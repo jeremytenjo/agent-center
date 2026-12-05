@@ -232,11 +232,6 @@ export function AgentTypesPage(props: { scope?: 'global' | 'project' }) {
                 <div className='flex flex-wrap items-center gap-2'>
                   <CardTitle className='text-base'>{capitalizeName(type.name)}</CardTitle>
                   <Badge tone='info'>Built-in</Badge>
-                  {type.requiresFeature ? (
-                    <Badge tone='neutral'>Requires a feature</Badge>
-                  ) : (
-                    <Badge tone='neutral'>No feature needed</Badge>
-                  )}
                 </div>
                 <p className='text-sm text-pretty text-muted-foreground'>
                   {type.description}

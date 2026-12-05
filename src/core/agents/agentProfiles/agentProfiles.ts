@@ -1,16 +1,19 @@
-import type { AgentType } from '../../../schemas/agentType.schema'
+import {
+  FEATURE_AGENT_TYPE_ID,
+  type AgentType,
+} from '../../../schemas/agentType.schema'
 
 export type AgentInstructionProfile = 'feature' | 'general' | 'task'
 
 /**
- * Only the built-in Agent Center type runs the feature instructions. A
- * custom type can never resolve the feature profile, even if its record says
- * otherwise, so the two kinds stay separate by construction.
+ * Only the built-in Feature Agent runs the feature instructions. Any other
+ * type, built-in or custom, never resolves the feature profile, even if its
+ * record says otherwise, so the two kinds stay separate by construction.
  */
 export function resolveAgentInstructionProfile(props: {
-  type: Pick<AgentType, 'builtIn' | 'requiresFeature' | 'instructionProfile'>
+  type: Pick<AgentType, 'id' | 'builtIn' | 'requiresFeature' | 'instructionProfile'>
 }): AgentInstructionProfile {
-  if (props.type.builtIn && props.type.requiresFeature) return 'feature'
+  if (props.type.id === FEATURE_AGENT_TYPE_ID) return 'feature'
   if (
     props.type.builtIn &&
     !props.type.requiresFeature &&

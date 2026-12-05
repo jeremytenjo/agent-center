@@ -12,21 +12,38 @@ import {
 } from '../src/core/agents/agentTypes/agentTypes'
 import { createTempRepository } from './helpers/fixtures'
 
-test('only the built-in Agent Center type resolves the feature profile', async () => {
+test('only the built-in Feature Agent resolves the feature profile', async () => {
   const builtIn = builtInFeatureAgentType()
   assert.equal(builtIn.instructionProfile, 'feature')
   assert.equal(resolveAgentInstructionProfile({ type: builtIn }), 'feature')
   assert.equal(
-    resolveAgentInstructionProfile({ type: { builtIn: false, requiresFeature: false } }),
+    resolveAgentInstructionProfile({ type: { id: 'custom', builtIn: false, requiresFeature: false } }),
     'general',
   )
   assert.equal(
-    resolveAgentInstructionProfile({ type: { builtIn: false, requiresFeature: true } }),
+    resolveAgentInstructionProfile({ type: { id: 'custom', builtIn: false, requiresFeature: true } }),
     'general',
   )
   assert.equal(
     resolveAgentInstructionProfile({
-      type: { builtIn: false, requiresFeature: false, instructionProfile: 'feature' },
+      type: {
+        id: 'custom',
+        builtIn: false,
+        requiresFeature: false,
+        instructionProfile: 'feature',
+      },
+    }),
+    'general',
+  )
+  // Even a built-in type marked as requiring a feature is not the Feature Agent.
+  assert.equal(
+    resolveAgentInstructionProfile({
+      type: {
+        id: 'content-creator',
+        builtIn: true,
+        requiresFeature: true,
+        instructionProfile: 'feature',
+      },
     }),
     'general',
   )

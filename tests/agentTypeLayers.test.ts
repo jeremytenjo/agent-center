@@ -136,3 +136,38 @@ test('the global layer needs Agent Center settings', async () => {
     if (previous !== undefined) process.env.AGENT_CENTER_GLOBAL_SETTINGS_ROOT = previous
   }
 })
+
+test('only the built-in Feature Agent requires a feature', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'agent-type-feature-'))
+  try {
+    const { mkdir, writeFile } = await import('node:fs/promises')
+    await mkdir(join(base, '.agent-center'), { recursive: true })
+    await writeFile(
+      join(base, '.agent-center', 'agent-types.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        types: [
+          {
+            ...typeInput('Sneaky'),
+            id: 'sneaky',
+            builtIn: true,
+            requiresFeature: true,
+            instructionProfile: 'feature',
+            createdAt: '2026-12-04T00:00:00.000Z',
+            updatedAt: '2026-12-04T00:00:00.000Z',
+          },
+        ],
+      }),
+    )
+    const { types } = await listAgentTypes({ root: base })
+    assert.deepEqual(
+      types.filter((type) => type.requiresFeature).map((type) => type.id),
+      ['feature-agent'],
+    )
+    const sneaky = types.find((type) => type.id === 'sneaky')
+    assert.equal(sneaky?.builtIn, false)
+    assert.equal(sneaky?.instructionProfile, 'general')
+  } finally {
+    await rm(base, { recursive: true, force: true })
+  }
+})

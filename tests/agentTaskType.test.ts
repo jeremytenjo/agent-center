@@ -38,7 +38,12 @@ test('the built-in Task type is startable without a feature and owns the task pr
 test('a custom type cannot resolve the task profile', () => {
   assert.equal(
     resolveAgentInstructionProfile({
-      type: { builtIn: false, requiresFeature: false, instructionProfile: 'task' },
+      type: {
+        id: 'custom',
+        builtIn: false,
+        requiresFeature: false,
+        instructionProfile: 'task',
+      },
     }),
     'general',
   )
