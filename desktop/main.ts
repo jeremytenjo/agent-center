@@ -71,9 +71,11 @@ import {
 } from '../src/lib/projectInitialization/projectInitialization'
 import { createProjectInitTracker, type ProjectInit } from './projectInit/projectInit'
 import { projectArgument } from './projectArgument/projectArgument'
+import { saveReloadWindows, takeReloadWindows } from './reloadWindows/reloadWindows'
 import { createNotificationHub } from './notifications/notifications'
 import type { HostNotification } from './notifications/notificationProtocol'
 import {
+  hostReloadExitCode,
   hostRestartExitCode,
   hostStatus,
   rollbackHostSnapshot,
@@ -1029,7 +1031,9 @@ async function runningAgentReason(): Promise<string | null> {
  * Restart into the current snapshot: desktop/start.ts starts Electron again
  * when it exits with hostRestartExitCode.
  */
-function scheduleHostRestart(): void {
+function scheduleHostRestart(
+  props: { exit: 'restart' | 'reload' } = { exit: 'restart' },
+): void {
   setTimeout(() => {
     isQuitting = true
     sessionFlushStarted = true
@@ -1044,8 +1048,67 @@ function scheduleHostRestart(): void {
     )
       .catch(() => undefined)
       .then(() => Promise.all([...appWindows].map((item) => stopServer(item))))
-      .finally(() => app.exit(hostRestartExitCode))
+      .finally(() => {
+        if (props.exit === 'restart') {
+          app.exit(hostRestartExitCode)
+          return
+        }
+        // desktop/start.ts starts Electron again in the same mode; without it, relaunch.
+        if (process.env.AGENT_CENTER_SUPERVISED === '1') {
+          app.exit(hostReloadExitCode)
+          return
+        }
+        app.relaunch()
+        app.exit(0)
+      })
   }, 300)
+}
+
+/**
+ * Reload restarts all of Agent Center, including the project servers, so code,
+ * dependency and server changes load. A snapshot first moves to the latest
+ * local main; running from source picks up the checkout as it is. The open
+ * project windows come back after the restart.
+ */
+async function reloadHost(props: { window: BrowserWindow }): Promise<void> {
+  const busy = await runningAgentReason()
+  if (busy) {
+    const answer = await dialog.showMessageBox(props.window, {
+      type: 'warning',
+      message: 'Restart Agent Center?',
+      detail: busy + '\n\nRestarting stops the running agents.',
+      buttons: ['Cancel', 'Restart'],
+      defaultId: 0,
+      cancelId: 0,
+    })
+    if (answer.response !== 1) return
+  }
+  try {
+    const { repo } = await findAgentCenterRepository({ hostHome: home })
+    if (repo && process.env.AGENT_CENTER_SOURCE !== '1') {
+      const status = await hostStatus({ repo, userData })
+      if (status.current?.path === home && status.updateAvailable)
+        await updateHostSnapshot({ repo, userData })
+    }
+  } catch (error) {
+    // Restart anyway; the current version keeps running.
+    dialog.showErrorBox(
+      'Could not update Agent Center',
+      (error instanceof Error ? error.message : String(error)) +
+        '\n\nAgent Center restarts on its current version.',
+    )
+  }
+  try {
+    saveReloadWindows({
+      userData,
+      projects: liveWindows()
+        .filter((item) => !item.projectsScreen && item.project)
+        .map((item) => item.project),
+    })
+  } catch {
+    // Without the list, Agent Center opens the Projects window as usual.
+  }
+  scheduleHostRestart({ exit: 'reload' })
 }
 
 /**
@@ -1483,7 +1546,7 @@ if (hasSingleInstanceLock)
                 },
                 { type: 'separator' as const },
               ]),
-          { label: 'Reload', click: () => window.webContents.reload() },
+          { label: 'Reload', click: () => void reloadHost({ window }) },
         ])
         menu.popup({ window })
       },
@@ -2459,8 +2522,17 @@ if (hasSingleInstanceLock)
     await listAgentCenterProject()
     try {
       const requestedProject = projectArgument({ argv: process.argv })
+      const reloaded = takeReloadWindows({ userData }).projects
       if (requestedProject) await openRegisteredProject({ directory: requestedProject })
+      else if (reloaded.length)
+        // After Reload, the project windows that were open come back.
+        await reloaded.reduce(
+          (previous, directory) =>
+            previous.then(() => openRegisteredProject({ directory }).catch(() => undefined)),
+          Promise.resolve(),
+        )
       else await openProjectsWindow()
+      if (!liveWindows().length) await openProjectsWindow()
     } catch (error) {
       // A project that cannot open still leaves the Projects window.
       await openProjectsWindow().catch(() => undefined)

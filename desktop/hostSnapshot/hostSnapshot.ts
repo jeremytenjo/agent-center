@@ -25,6 +25,11 @@ export type HostStatus = HostState & {
 }
 /** Electron exits with this code to ask desktop/start.ts to start it again from the current snapshot. */
 export const hostRestartExitCode = 75
+/**
+ * Electron exits with this code to ask desktop/start.ts to start it again in
+ * the same mode: from source stays from source, a snapshot runs the current one.
+ */
+export const hostReloadExitCode = 76
 
 type Hooks = {
   /** Installs dependencies when no snapshot or checkout has a matching lock file. */

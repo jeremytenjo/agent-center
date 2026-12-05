@@ -10,12 +10,15 @@ import { desktopBuildOptions } from './desktopBuildOptions/desktopBuildOptions'
 import {
   ensureDesktopRenderer,
   defaultUserData,
+  hostReloadExitCode,
   hostRestartExitCode,
   resolveHostSnapshot,
 } from './hostSnapshot/hostSnapshot'
 const electron = require('electron')
 const env = { ...process.env }
 delete env.ELECTRON_RUN_AS_NODE
+// Tells the app that exiting with a restart code starts it again.
+env.AGENT_CENTER_SUPERVISED = '1'
 
 const { executable } = prepareAppBundle({ home: path.join(__dirname, '..'), electron })
 const fromSource = process.argv.includes('--source')
@@ -49,7 +52,7 @@ async function runFromSnapshot(
     const code = await new Promise<number | null>((resolve) =>
       running?.once('exit', (exitCode) => resolve(exitCode)),
     )
-    if (code !== hostRestartExitCode) {
+    if (code !== hostRestartExitCode && code !== hostReloadExitCode) {
       process.exitCode = code ?? 1
       return true
     }
@@ -85,28 +88,7 @@ const watcher = await context({
               restarting = false
             }
             if (stopping) return
-            child = spawn(executable, ['.', ...electronArgs], {
-              cwd: path.resolve(__dirname, '..'),
-              stdio: 'inherit',
-              env,
-            })
-            child.once('exit', (code) => {
-              if (restarting || stopping) return
-              stopping = true
-              // The app was updated to a snapshot: leave source mode and run from it.
-              if (code === hostRestartExitCode) {
-                void watcher
-                  .dispose()
-                  .then(() => runFromSnapshot({ afterUpdate: true }))
-                  .then((ran) => {
-                    if (!ran) process.exitCode = 1
-                    process.exit()
-                  })
-                return
-              }
-              process.exitCode = code ?? 1
-              void watcher.dispose()
-            })
+            startChild()
           })
           return restartQueue
         })
@@ -114,6 +96,36 @@ const watcher = await context({
     },
   ],
 })
+
+/** Starts Electron from this checkout; Reload in the app starts it again the same way. */
+function startChild(): void {
+  child = spawn(executable, ['.', ...electronArgs], {
+    cwd: path.resolve(__dirname, '..'),
+    stdio: 'inherit',
+    env,
+  })
+  child.once('exit', (code) => {
+    if (restarting || stopping) return
+    if (code === hostReloadExitCode) {
+      startChild()
+      return
+    }
+    stopping = true
+    // The app was updated to a snapshot: leave source mode and run from it.
+    if (code === hostRestartExitCode) {
+      void watcher
+        .dispose()
+        .then(() => runFromSnapshot({ afterUpdate: true }))
+        .then((ran) => {
+          if (!ran) process.exitCode = 1
+          process.exit()
+        })
+      return
+    }
+    process.exitCode = code ?? 1
+    void watcher.dispose()
+  })
+}
 process.on('SIGINT', () => child?.kill('SIGTERM'))
 process.on('SIGTERM', () => child?.kill('SIGTERM'))
 await watcher.watch()
