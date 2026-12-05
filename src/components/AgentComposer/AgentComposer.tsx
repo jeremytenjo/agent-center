@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import type { ClipboardEvent, MutableRefObject } from 'react'
+import type { ClipboardEvent, MutableRefObject, ReactNode } from 'react'
 import { ContextMenu as ContextMenuPrimitive } from 'radix-ui'
 import {
   ArrowUpIcon,
@@ -68,6 +68,8 @@ type AgentComposerProps = {
   onReplaceAttachment: (index: number, file: File) => void
   model?: ComposerModel | null
   sourceControl?: ComposerSourceControl | null
+  /** Extra controls rendered after the attach and source control buttons. */
+  leadingControls?: ReactNode
   queued?: {
     messages: ComposerQueuedMessage[]
     open: boolean
@@ -459,6 +461,7 @@ export function AgentComposer(props: AgentComposerProps) {
               </ContextMenuPrimitive.Portal>
             </ContextMenuPrimitive.Root>
           ) : null}
+          {props.leadingControls}
           <div className='ml-auto flex min-w-0 items-center gap-1'>
             {props.model &&
             !props.model.settings.models.some((model) => model.enabled) ? (

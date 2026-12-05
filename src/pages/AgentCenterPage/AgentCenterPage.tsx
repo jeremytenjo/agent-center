@@ -106,6 +106,7 @@ import {
 } from '../../components/AgentComposer/AgentComposer'
 import { AgentConversationPane } from '../../components/AgentConversationPane/AgentConversationPane'
 import { AgentTypePicker } from '../../components/AgentTypePicker/AgentTypePicker'
+import { NewAgentComposer } from '../../components/NewAgentComposer/NewAgentComposer'
 import { SETUP_ASSISTANT_AGENT_TYPE_ID } from '../../schemas/agentType.schema'
 import { useProjectSetup } from '../../hooks/useProjectSetup/useProjectSetup'
 import { useSetupProvider } from '../../hooks/useSetupProvider/useSetupProvider'
@@ -1891,6 +1892,11 @@ export function AgentSidebar(props: {
   )
 
   const activeFeatureId = (currentFeature ?? selectedFeature)?.id ?? null
+  // With nothing to list, the rail shows the new-agent composer instead.
+  const railIsEmpty =
+    !error &&
+    features?.length === 0 &&
+    !agentConversations?.groups.some((group) => group.conversations.length > 0)
   const selectedConversation = selectedConversationId
     ? ((agentConversations?.groups ?? [])
         .flatMap((group) => group.conversations)
@@ -2095,7 +2101,7 @@ export function AgentSidebar(props: {
                     )}
                   </Button>
                 </>
-              ) : (
+              ) : railIsEmpty ? null : (
                 <Button
                   type='button'
                   size='sm'
@@ -2196,25 +2202,12 @@ export function AgentSidebar(props: {
         <ErrorState message={error} onRetry={() => void load()} />
       ) : !features ? (
         <FeatureListSkeleton />
-      ) : features.length === 0 &&
-        !agentConversations?.groups.some((group) => group.conversations.length > 0) ? (
+      ) : railIsEmpty ? (
         <div className='flex min-h-0 flex-1 flex-col gap-3'>
           <div className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-0.5'>
-            <EmptyState
-              title='No agents yet'
-              body='Start an agent conversation to plan, build, or ask about this project.'
-              action={
-                <Button
-                  size='sm'
-                  variant='outline'
-                  className='gap-1.5'
-                  onClick={() => setTypePickerOpen(true)}
-                >
-                  <PlusIcon aria-hidden='true' />
-                  New agent
-                </Button>
-              }
-            />
+            <div className='mt-auto'>
+              <NewAgentComposer onStarted={startedConversation} />
+            </div>
             <AgentConversationErrors data={agentConversations} />
           </div>
         </div>
