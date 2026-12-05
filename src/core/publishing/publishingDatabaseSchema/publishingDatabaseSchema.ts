@@ -46,5 +46,14 @@ export const publishingDatabaseSchema: DatabaseSchema = {
       ) STRICT;
     `,
     },
+    {
+      version: 3,
+      name: 'Publishing remote removal frees the payload for republication',
+      sql: `
+      DROP INDEX publishing_job_payload;
+      CREATE UNIQUE INDEX publishing_job_payload ON publishing_jobs(duplicate_key)
+        WHERE status NOT IN ('cancelled', 'removed');
+    `,
+    },
   ],
 }

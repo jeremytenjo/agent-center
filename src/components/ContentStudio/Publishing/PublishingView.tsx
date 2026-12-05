@@ -47,6 +47,9 @@ const statuses: Record<PublishingJob['status'], string> = {
   recording: 'Recording evidence',
   cancelled: 'Cancelled',
   missed: 'Missed schedule',
+  updating: 'Updating',
+  removing: 'Deleting',
+  removed: 'Deleted',
 }
 const cancellable = ['scheduled', 'ready', 'preparing', 'failed', 'missed']
 const allOption = { value: 'all', label: 'All' }
@@ -115,6 +118,9 @@ export function PublishingView(props: {
   )
   const job = jobDetail.data?.job ?? details
   const native = Boolean(window.agentCenterDesktop?.confirmPublishing)
+  const capabilities = (item: PublishingJob) =>
+    catalog.data?.destinations.find((entry) => entry.id === item.destination)
+      ?.capabilities ?? []
   const accountDestination = catalog.data?.destinations.find(
     (item) => item.id === accountAdapter,
   )
@@ -218,6 +224,49 @@ export function PublishingView(props: {
         setDetails(undefined)
         setFeedback('The replacement schedule was authorized.')
       }
+    } catch (error) {
+      setFailure(error)
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  async function editLive(props: { publishDraft: boolean }) {
+    const source = jobDetail.data?.job.payload
+    if (!job || !source?.accountId) return
+    setWorking(true)
+    setFailure(undefined)
+    setFeedback('')
+    try {
+      const selection = {
+        projectId: job.projectId,
+        contentId: job.contentId,
+        destination: job.destination,
+        accountId: source.accountId,
+        media: source.media.map((item) => item.name),
+        options: props.publishDraft
+          ? { ...source.options, draft: false }
+          : source.options,
+      }
+      const { preview } = await publishingApi<{
+        preview: import('./publishingApi').PublicationPreview
+      }>({ body: { operation: 'preview', selection } })
+      if (preview.errors.length) throw new Error(preview.errors.join(' '))
+      const { result } = await confirmPublishing({
+        request: {
+          operation: 'update',
+          jobId: job.id,
+          selection,
+          fingerprint: preview.fingerprint,
+        },
+      })
+      await Promise.all([catalog.mutate(), jobDetail.mutate()])
+      if (!result.cancelled)
+        setFeedback(
+          props.publishDraft
+            ? 'The remote draft was published.'
+            : 'The live publication was updated.',
+        )
     } catch (error) {
       setFailure(error)
     } finally {
@@ -786,6 +835,61 @@ export function PublishingView(props: {
                       : 'Retry recording evidence'}
                   </Button>
                 )}
+                {['published', 'draft'].includes(job.status) &&
+                  job.accountId &&
+                  job.parts.length === 1 &&
+                  capabilities(job).includes('update') && (
+                    <>
+                      <Button
+                        variant='outline'
+                        size='sm'
+                        disabled={
+                          !native ||
+                          working ||
+                          !jobDetail.data?.current ||
+                          (jobDetail.data.current.title === job.title &&
+                            jobDetail.data.current.body.trimEnd() ===
+                              jobDetail.data.job.payload.text.join('\n\n').trimEnd())
+                        }
+                        onClick={() => void editLive({ publishDraft: false })}
+                      >
+                        Apply saved changes
+                      </Button>
+                      {job.status === 'draft' && (
+                        <Button
+                          variant='outline'
+                          size='sm'
+                          disabled={!native || working}
+                          onClick={() => void editLive({ publishDraft: true })}
+                        >
+                          Publish remote draft
+                        </Button>
+                      )}
+                    </>
+                  )}
+                {(['published', 'draft'].includes(job.status) ||
+                  (job.status === 'removed' && job.diagnostic)) &&
+                  job.accountId &&
+                  capabilities(job).includes('delete') && (
+                    <Button
+                      variant='destructive'
+                      size='sm'
+                      disabled={!native || working}
+                      onClick={() =>
+                        void action({
+                          request: {
+                            operation: 'remove',
+                            projectId: job.projectId,
+                            jobId: job.id,
+                          },
+                        })
+                      }
+                    >
+                      {job.status === 'removed'
+                        ? 'Retry withdrawal record'
+                        : 'Delete live publication'}
+                    </Button>
+                  )}
                 {['published', 'draft'].includes(job.status) &&
                   job.accountId &&
                   catalog.data?.destinations

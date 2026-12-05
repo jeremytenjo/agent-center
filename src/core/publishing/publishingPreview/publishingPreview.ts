@@ -280,7 +280,9 @@ export async function publishingPreview(props: {
   })
   if (
     !props.executing &&
-    entry.metadata.publications.some((item) => item.payloadFingerprint === duplicateKey)
+    entry.metadata.publications.some(
+      (item) => item.status !== 'withdrawn' && item.payloadFingerprint === duplicateKey,
+    )
   )
     errors.push('This payload is already recorded in repository publication history.')
   return {

@@ -117,6 +117,26 @@ export async function publishingRequest(props: {
           'The approved preview changed. Prepare a fresh preview.',
       })
     const payload = preview.payload
+    if (request.operation === 'update') {
+      const { job } = queue.details({ id: request.jobId })
+      if (props.describe)
+        return {
+          confirmation: {
+            title: 'Edit the live publication?',
+            detail: [
+              payload.title,
+              adapter.label + ' · ' + (preview.account?.displayName ?? 'Unknown account'),
+              job.parts[0]?.url ?? job.parts[0]?.id,
+              'The destination replaces the published text with the approved preview.',
+              'Approved preview ' + preview.fingerprint.slice(0, 12),
+              ...preview.warnings.slice(0, 5),
+            ]
+              .filter(Boolean)
+              .join('\n'),
+          },
+        }
+      return queue.update({ id: job.id, preview })
+    }
     const isManual = request.operation === 'record'
     const replacing = request.operation === 'reschedule' ? request.jobId : undefined
     if (replacing) queue.details({ id: replacing })
@@ -255,6 +275,7 @@ export async function publishingRequest(props: {
           recover: 'Recover publishing job?',
           verify: 'Check remote publication?',
           reconcile: 'Record the confirmed remote result?',
+          remove: 'Delete the live publication?',
         }[request.operation],
         detail: [
           job.title,
@@ -262,6 +283,10 @@ export async function publishingRequest(props: {
           job.diagnostic,
           request.operation === 'reconcile'
             ? (request.evidence.url ?? request.evidence.externalId)
+            : undefined,
+          request.operation === 'remove'
+            ? job.parts.length +
+              ' remote part(s) will be deleted at the destination. This cannot be undone.'
             : undefined,
           'Job ' + job.id,
         ]
@@ -271,6 +296,7 @@ export async function publishingRequest(props: {
     }
   if (request.operation === 'cancel') return queue.cancel({ id: job.id })
   if (request.operation === 'verify') return queue.verify({ id: job.id })
+  if (request.operation === 'remove') return queue.remove({ id: job.id })
   if (
     request.operation === 'reconcile' &&
     Date.parse(request.evidence.publishedAt) > Date.now()

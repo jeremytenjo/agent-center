@@ -4,6 +4,7 @@ import { PublishingFailure, type PublishingAdapter } from '../publishingAdapters
 import { publishingTransport } from '../publishingTransport/publishingTransport'
 
 const api = 'https://api.github.com/repos/'
+const uploads = 'https://uploads.github.com/repos/'
 const repository = /^[a-z\d][a-z\d-]*\/[a-z\d_.-]+$/i
 const tag = /^(?!\.)(?!.*(?:\.\.|\/\/|\.lock(?:\/|$)))[\w][\w./-]{0,127}$/u
 const sha = /^[a-f\d]{40}$/
@@ -18,12 +19,35 @@ const releaseSchema = z.object({
   published_at: z.iso.datetime().nullable(),
   html_url: z.url(),
 })
+const assetSchema = z.object({
+  id: z.number().int().positive(),
+  name: z.string(),
+  state: z.string(),
+})
+const contentTypes: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  svg: 'image/svg+xml',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  mov: 'video/quicktime',
+  pdf: 'application/pdf',
+  zip: 'application/zip',
+}
 const capabilities = [
   'markdown',
   'articles',
   'drafts',
+  'images',
+  'video',
+  'multiple-media',
   'immediate',
   'verification',
+  'update',
+  'delete',
   'url',
   'identity',
   'rate-limits',
@@ -36,7 +60,7 @@ export function githubReleasesAdapter(props: { fetch?: typeof fetch } = {}): {
   return {
     adapter: {
       contractVersion: 1,
-      version: 1,
+      version: 2,
       id: 'github-releases',
       label: 'GitHub Releases',
       capabilities: [...capabilities],
@@ -112,9 +136,18 @@ export function githubReleasesAdapter(props: { fetch?: typeof fetch } = {}): {
           errors.push(
             'The connected GitHub repository must match a configured GitHub remote for this project.',
           )
+        if (props.payload.media.length > 32)
+          errors.push('Attach at most 32 release assets.')
         return {
           errors,
-          warnings: ['A GitHub release does not establish a production deployment.'],
+          warnings: [
+            'A GitHub release does not establish a production deployment.',
+            ...(props.payload.media.length
+              ? [
+                  'Selected media uploads as release assets. The release stays a draft until every asset uploads.',
+                ]
+              : []),
+          ],
         }
       },
       async connect(props) {
@@ -185,37 +218,120 @@ export function githubReleasesAdapter(props: { fetch?: typeof fetch } = {}): {
               'The existing GitHub tag points at a different commit.',
             )
         }
+        const draft = props.payload.options.draft === true
+        const withAssets = props.media.length > 0
+        // With assets the release is created as a draft so nothing becomes
+        // public (and no tag is created) until every upload succeeded.
         const { response } = await transport.request({
           url: api + target + '/releases',
           token: props.token,
-          mutation: true,
+          mutation: !withAssets,
           headers,
           body: {
             tag_name: name,
             target_commitish: revision,
             name: props.payload.title,
             body: props.payload.text[0],
-            draft: props.payload.options.draft === true,
+            draft: draft || withAssets,
             prerelease: props.payload.options.prerelease === true,
             generate_release_notes: false,
           },
         })
-        const { data } = await transport.parse({
+        let { data } = await transport.parse({
           response,
           schema: releaseSchema,
-          mutation: true,
+          mutation: !withAssets,
         })
-        if (
-          data.tag_name !== name ||
-          data.draft !== (props.payload.options.draft === true) ||
-          !data.html_url
-            .toLowerCase()
-            .startsWith('https://github.com/' + target + '/releases/')
-        )
-          throw new PublishingFailure(
-            'uncertain',
-            'GitHub returned an unexpected release reference.',
+        const expectRelease = (props: {
+          release: z.infer<typeof releaseSchema>
+          draft: boolean
+        }) => {
+          if (
+            props.release.tag_name !== name ||
+            props.release.draft !== props.draft ||
+            !props.release.html_url
+              .toLowerCase()
+              .startsWith('https://github.com/' + target + '/releases/')
           )
+            throw new PublishingFailure(
+              'uncertain',
+              'GitHub returned an unexpected release reference.',
+            )
+        }
+        expectRelease({ release: data, draft: draft || withAssets })
+        if (withAssets) {
+          const releaseId = data.id
+          try {
+            await props.media.reduce(async (prior, item) => {
+              await prior
+              const extension = item.info.name.split('.').at(-1)?.toLowerCase() ?? ''
+              const { response } = await transport.request({
+                url:
+                  uploads +
+                  target +
+                  '/releases/' +
+                  releaseId +
+                  '/assets?name=' +
+                  encodeURIComponent(item.info.name) +
+                  (item.info.alt
+                    ? '&label=' + encodeURIComponent(item.info.alt.slice(0, 200))
+                    : ''),
+                token: props.token,
+                headers,
+                raw: {
+                  bytes: item.bytes,
+                  contentType: contentTypes[extension] ?? 'application/octet-stream',
+                },
+              })
+              const { data: uploaded } = await transport.parse({
+                response,
+                schema: assetSchema,
+              })
+              if (uploaded.state !== 'uploaded')
+                throw new PublishingFailure(
+                  'retryable',
+                  'GitHub did not finish storing a release asset.',
+                )
+            }, Promise.resolve())
+          } catch (error) {
+            // The draft is private; remove it so a retry starts clean.
+            const cleaned = await transport
+              .request({
+                url: api + target + '/releases/' + releaseId,
+                token: props.token,
+                headers,
+                method: 'DELETE',
+                allowMissing: true,
+              })
+              .then(async ({ response }) => {
+                await response.body?.cancel().catch(() => undefined)
+                return true
+              })
+              .catch(() => false)
+            if (!cleaned)
+              throw new PublishingFailure(
+                'rejected',
+                'A release asset failed to upload and the private draft release ' +
+                  data.html_url +
+                  ' could not be removed. Delete it on GitHub before trying again.',
+              )
+            throw error
+          }
+          if (!draft) {
+            const { response } = await transport.request({
+              url: api + target + '/releases/' + releaseId,
+              token: props.token,
+              mutation: true,
+              headers,
+              method: 'PATCH',
+              body: { draft: false },
+            })
+            data = (
+              await transport.parse({ response, schema: releaseSchema, mutation: true })
+            ).data
+            expectRelease({ release: data, draft: false })
+          }
+        }
         return {
           receipt: {
             id: String(data.id),
@@ -242,6 +358,77 @@ export function githubReleasesAdapter(props: { fetch?: typeof fetch } = {}): {
             data.tag_name === props.payload.options.tag &&
             data.draft === Boolean(props.receipt.draft),
         }
+      },
+      async update(props) {
+        const target = props.account.externalId
+        if (!/^\d+$/.test(props.receipt.id ?? '') || !repository.test(target))
+          throw new PublishingFailure(
+            'rejected',
+            'This publication has no GitHub release identifier to update.',
+          )
+        if (
+          props.payload.options.tag !== props.previous.options.tag ||
+          props.payload.options.revision !== props.previous.options.revision
+        )
+          throw new PublishingFailure(
+            'rejected',
+            'Editing a release keeps its tag and commit. Publish a new release for a different tag or commit.',
+          )
+        if (props.payload.options.draft === true && !props.receipt.draft)
+          throw new PublishingFailure(
+            'rejected',
+            'A published GitHub release cannot be turned back into a draft here.',
+          )
+        const draft = props.payload.options.draft === true
+        const { response } = await transport.request({
+          url: api + target + '/releases/' + props.receipt.id,
+          token: props.token,
+          mutation: true,
+          headers,
+          method: 'PATCH',
+          body: {
+            name: props.payload.title,
+            body: props.payload.text[0],
+            draft,
+            prerelease: props.payload.options.prerelease === true,
+          },
+        })
+        const { data } = await transport.parse({
+          response,
+          schema: releaseSchema,
+          mutation: true,
+        })
+        if (String(data.id) !== props.receipt.id || data.draft !== draft)
+          throw new PublishingFailure(
+            'uncertain',
+            'GitHub returned an unexpected release after the edit.',
+          )
+        return {
+          receipt: {
+            id: String(data.id),
+            url: data.html_url,
+            at: data.published_at ?? props.receipt.at,
+            draft: data.draft,
+            verification: 'provider-confirmed',
+          },
+        }
+      },
+      async remove(props) {
+        if (!/^\d+$/.test(props.receipt.id ?? ''))
+          throw new PublishingFailure(
+            'rejected',
+            'This publication has no GitHub release identifier to delete.',
+          )
+        const { response } = await transport.request({
+          url: api + props.account.externalId + '/releases/' + props.receipt.id,
+          token: props.token,
+          headers,
+          method: 'DELETE',
+          mutation: true,
+          allowMissing: true,
+        })
+        await response.body?.cancel().catch(() => undefined)
+        return { removed: true }
       },
     },
   }

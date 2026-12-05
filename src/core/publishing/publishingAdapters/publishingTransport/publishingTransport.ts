@@ -7,24 +7,39 @@ export function publishingTransport(props: { fetch?: typeof fetch } = {}) {
     url: string
     token: string
     body?: unknown
+    /** Binary upload body; sent as-is with its content type. */
+    raw?: { bytes: Buffer; contentType: string }
+    method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
     headers?: Record<string, string>
     mutation?: boolean
     allowMissing?: boolean
     signal?: AbortSignal
   }) {
+    const hasBody = props.body !== undefined || props.raw !== undefined
     const response = await send(props.url, {
-      method: props.body === undefined ? 'GET' : 'POST',
+      method: props.method ?? (hasBody ? 'POST' : 'GET'),
       headers: {
         Authorization: 'Bearer ' + props.token,
         Accept: 'application/json',
-        ...(props.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(props.raw
+          ? { 'Content-Type': props.raw.contentType }
+          : props.body === undefined
+            ? {}
+            : { 'Content-Type': 'application/json' }),
         ...props.headers,
       },
-      body: props.body === undefined ? undefined : JSON.stringify(props.body),
+      body: props.raw
+        ? new Uint8Array(props.raw.bytes)
+        : props.body === undefined
+          ? undefined
+          : JSON.stringify(props.body),
       redirect: 'error',
       signal: props.signal
-        ? AbortSignal.any([props.signal, AbortSignal.timeout(15_000)])
-        : AbortSignal.timeout(15_000),
+        ? AbortSignal.any([
+            props.signal,
+            AbortSignal.timeout(props.raw ? 180_000 : 15_000),
+          ])
+        : AbortSignal.timeout(props.raw ? 180_000 : 15_000),
     }).catch(() => {
       throw new PublishingFailure(
         props.mutation ? 'uncertain' : 'retryable',

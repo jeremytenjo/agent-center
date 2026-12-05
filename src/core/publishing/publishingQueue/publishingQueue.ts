@@ -32,6 +32,9 @@ export type PublishingStatus =
   | 'recording'
   | 'cancelled'
   | 'missed'
+  | 'updating'
+  | 'removing'
+  | 'removed'
 type Job = {
   id: string
   project_id: string
@@ -158,7 +161,7 @@ export function publishingQueue(props: {
         }
         const existing = database
           .prepare(
-            "SELECT id, status FROM publishing_jobs WHERE duplicate_key = ? AND status != 'cancelled'",
+            "SELECT id, status FROM publishing_jobs WHERE duplicate_key = ? AND status NOT IN ('cancelled','removed')",
           )
           .get(duplicateKey)
         if (existing)
@@ -210,6 +213,15 @@ export function publishingQueue(props: {
       )
     `)
       .run(current, ...scope, current)
+    database
+      .prepare(`
+      UPDATE publishing_jobs SET
+        status = CASE WHEN json_extract(receipts, '$[0].draft') = 1 THEN 'draft' ELSE 'published' END,
+        diagnostic = 'A remote edit or deletion was interrupted. Check the destination, then try again: both actions are safe to repeat.',
+        claim = NULL, lease_until = NULL
+      WHERE project_id = ? AND checkout = ? AND status IN ('updating','removing') AND lease_until <= ?
+    `)
+      .run(...scope, current)
     database
       .prepare(`
       UPDATE publishing_jobs SET status = CASE
@@ -269,7 +281,12 @@ export function publishingQueue(props: {
     const status = primary.draft ? 'draft' : 'published'
     if (!entry.token)
       contentError({ message: 'The repository content has no current revision token.' })
-    if (previous?.verification !== primary.verification) {
+    if (
+      previous?.verification !== primary.verification ||
+      previous.fingerprint !== props.row.fingerprint ||
+      previous.status !== status ||
+      previous.url !== primary.url
+    ) {
       await mutateContent({
         project,
         request: {
@@ -400,6 +417,7 @@ export function publishingQueue(props: {
             )
           const result = await prepareMedia({
             media: item,
+            account,
             token,
             signal: AbortSignal.timeout(180_000),
           })
@@ -665,6 +683,209 @@ export function publishingQueue(props: {
     return { verified, ...jobView({ row: find(props).row }) }
   }
 
+  function lock(props: { row: Job; status: 'updating' | 'removing' }) {
+    const claim = randomUUID()
+    const locked = database
+      .prepare(`
+      UPDATE publishing_jobs SET status = ?, claim = ?, lease_until = ?
+      WHERE id = ? AND status IN ('published','draft') AND claim IS NULL AND receipts = ?
+    `)
+      .run(props.status, claim, now() + leaseMs, props.row.id, props.row.receipts)
+    if (!locked.changes)
+      contentError({ message: 'This publication changed. Reload its details.' })
+    return { claim }
+  }
+
+  function unlock(props: { row: Job; claim: string; diagnostic: string }) {
+    database
+      .prepare(`
+      UPDATE publishing_jobs SET status = ?, claim = NULL, lease_until = NULL, diagnostic = ?
+      WHERE id = ? AND claim = ?
+    `)
+      .run(props.row.status, props.diagnostic, props.row.id, props.claim)
+  }
+
+  async function withdraw(props: { row: Job }) {
+    const { entry } = await loadContent({ project, id: props.row.content_id })
+    const record = entry.metadata.publications.find((item) => item.id === props.row.id)
+    if (!record || record.status === 'withdrawn') return
+    if (!entry.token)
+      contentError({ message: 'The repository content has no current revision token.' })
+    const publications = entry.metadata.publications.map((item) =>
+      item.id === props.row.id ? { ...item, status: 'withdrawn' as const } : item,
+    )
+    await mutateContent({
+      project,
+      request: {
+        action: 'update',
+        id: entry.id,
+        expected: entry.token,
+        fields: {
+          publications,
+          // Published content must keep at least one live destination.
+          ...(entry.metadata.status === 'published' &&
+          !publications.some((item) => item.status === 'published')
+            ? { status: 'approved' as const }
+            : {}),
+        },
+      },
+    })
+  }
+
+  async function remove(props: { id: string }) {
+    const { row } = find(props)
+    const adapter = adapters.get(row.destination)
+    if (!adapter?.remove || !row.account_id)
+      contentError({ message: 'Remote deletion is unavailable for this publication.' })
+    if (row.status !== 'removed') {
+      if (!['published', 'draft'].includes(row.status))
+        contentError({
+          message: 'Only a published or remote draft publication can be deleted.',
+        })
+      const { claim } = lock({ row, status: 'removing' })
+      const receipts = JSON.parse(row.receipts) as PublicationReceipt[]
+      try {
+        const { account, token } = await accounts.credentials({
+          id: row.account_id,
+          adapter,
+          project,
+        })
+        const payload = JSON.parse(row.payload) as PublishingPayload
+        // Replies first, so a thread never points at a deleted parent.
+        await [...receipts.keys()].reverse().reduce(async (prior, index) => {
+          await prior
+          if (receipts[index].removedAt) return
+          await adapter.remove!({ account, token, receipt: receipts[index], payload })
+          receipts[index] = {
+            ...receipts[index],
+            removedAt: new Date(now()).toISOString(),
+          }
+          if (
+            !database
+              .prepare(
+                'UPDATE publishing_jobs SET receipts = ?, lease_until = ? WHERE id = ? AND claim = ?',
+              )
+              .run(JSON.stringify(receipts), now() + leaseMs, row.id, claim).changes
+          )
+            throw new PublishingFailure(
+              'uncertain',
+              'The deletion lost its claim. Check the destination and try again.',
+            )
+        }, Promise.resolve())
+      } catch (error) {
+        const removed = receipts.filter((item) => item.removedAt).length
+        unlock({
+          row: { ...row, receipts: JSON.stringify(receipts) },
+          claim,
+          diagnostic:
+            (error instanceof PublishingFailure
+              ? error.message
+              : 'Remote deletion failed.') +
+            (removed
+              ? ` ${removed} of ${receipts.length} parts were deleted. Deleting again continues with the rest.`
+              : ''),
+        })
+        throw error
+      }
+      database
+        .prepare(`
+        UPDATE publishing_jobs SET status = 'removed', claim = NULL, lease_until = NULL, diagnostic = NULL
+        WHERE id = ? AND claim = ?
+      `)
+        .run(row.id, claim)
+    }
+    try {
+      await withdraw({ row: find(props).row })
+    } catch {
+      database
+        .prepare('UPDATE publishing_jobs SET diagnostic = ? WHERE id = ?')
+        .run(
+          'The remote publication is deleted. Restore access to the Markdown and delete again to mark it withdrawn.',
+          row.id,
+        )
+    }
+    return jobView({ row: find(props).row })
+  }
+
+  async function update(props: {
+    id: string
+    preview: Awaited<ReturnType<typeof publishingPreview>>['preview']
+  }) {
+    const { row } = find(props)
+    const adapter = adapters.get(row.destination)
+    const receipts = JSON.parse(row.receipts) as PublicationReceipt[]
+    const { payload, fingerprint, duplicateKey } = props.preview
+    if (!adapter?.update || !row.account_id)
+      contentError({ message: 'Remote editing is unavailable for this publication.' })
+    if (!['published', 'draft'].includes(row.status) || receipts.length !== 1)
+      contentError({
+        message: 'Only a single published or remote draft publication can be edited.',
+      })
+    if (
+      payload.destination !== row.destination ||
+      payload.accountId !== row.account_id ||
+      payload.contentId !== row.content_id ||
+      payload.scheduledAt ||
+      payload.adapterVersion !== adapter.version
+    )
+      contentError({
+        message:
+          'An edit must use the same entry, destination and account, without a schedule.',
+      })
+    if (fingerprint === row.fingerprint)
+      contentError({ message: 'The approved edit matches the published version.' })
+    const { claim } = lock({ row, status: 'updating' })
+    try {
+      const { account, token } = await accounts.credentials({
+        id: row.account_id,
+        adapter,
+        project,
+      })
+      const { receipt } = await adapter.update({
+        account,
+        token,
+        receipt: receipts[0],
+        payload,
+        previous: JSON.parse(row.payload) as PublishingPayload,
+      })
+      database
+        .prepare(`
+        UPDATE publishing_jobs SET payload = ?, fingerprint = ?, duplicate_key = ?, receipts = ?,
+          status = 'recording', lease_until = ?, diagnostic = NULL
+        WHERE id = ? AND claim = ?
+      `)
+        .run(
+          JSON.stringify(payload),
+          fingerprint,
+          duplicateKey,
+          JSON.stringify([receipt]),
+          now() + leaseMs,
+          row.id,
+          claim,
+        )
+    } catch (error) {
+      unlock({
+        row,
+        claim,
+        diagnostic:
+          (error instanceof PublishingFailure ? error.message : 'Remote edit failed.') +
+          ' The published version may or may not have changed. Check the destination; editing again is safe.',
+      })
+      throw error
+    }
+    try {
+      await record({ row: find(props).row })
+    } catch {
+      database
+        .prepare(`
+        UPDATE publishing_jobs SET status = 'reconcile', diagnostic = 'The edit is live. Resolve Markdown access and retry recording.',
+          claim = NULL, lease_until = NULL WHERE id = ? AND claim = ? AND status = 'recording'
+      `)
+        .run(row.id, claim)
+    }
+    return jobView({ row: find(props).row })
+  }
+
   return {
     list,
     submit,
@@ -673,6 +894,8 @@ export function publishingQueue(props: {
     recover,
     reconcile,
     verify,
+    update,
+    remove,
     details: (props: { id: string }) => jobView({ row: find(props).row, details: true }),
   }
 }

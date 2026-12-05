@@ -50,13 +50,19 @@ export const publishingRequestSchema = z.discriminatedUnion('operation', [
     fingerprint,
   }),
   z.strictObject({
+    operation: z.literal('update'),
+    jobId: z.uuid(),
+    selection: publicationSelection,
+    fingerprint,
+  }),
+  z.strictObject({
     operation: z.literal('record'),
     selection: publicationSelection,
     fingerprint,
     evidence: manualEvidence,
   }),
   z.strictObject({
-    operation: z.enum(['cancel', 'recover', 'verify', 'details']),
+    operation: z.enum(['cancel', 'recover', 'verify', 'details', 'remove']),
     ...scope,
     jobId: z.uuid(),
   }),

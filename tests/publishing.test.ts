@@ -15,6 +15,7 @@ import { publishingAccounts } from '../src/core/publishing/publishingAccounts/pu
 import {
   PublishingFailure,
   publishingRegistry,
+  type PublishingAccount,
   type PublishingAdapter,
 } from '../src/core/publishing/publishingAdapters/publishingAdapters'
 import { xAdapter } from '../src/core/publishing/publishingAdapters/x/x'
@@ -28,10 +29,22 @@ import { publicationSelection } from '../src/schemas/publishing.schema'
 const token = 'mock-access-token'
 const credential = async () => ({ credential: { accessToken: token } })
 const number = '42'
+const mockAccount: PublishingAccount = {
+  id: '00000000-0000-4000-8000-000000000001',
+  destination: 'fixture',
+  externalId: '42',
+  displayName: 'Fixture account',
+  permissions: [],
+  capabilities: [],
+  checkedAt: 0,
+  connected: true,
+}
 
 async function fixture(props: {
   t: TestContext
   publish?: PublishingAdapter['publish']
+  update?: PublishingAdapter['update']
+  remove?: PublishingAdapter['remove']
   body?: string
 }) {
   const root = await mkdtemp(join(tmpdir(), 'agent-publishing-'))
@@ -48,12 +61,23 @@ async function fixture(props: {
     },
   })
   assert.ok('entry' in result && result.entry)
+  const capabilities: PublishingAdapter['capabilities'] = [
+    'text',
+    'immediate',
+    'identity',
+    'threads',
+    'images',
+    ...(props.update ? (['update'] as const) : []),
+    ...(props.remove ? (['delete'] as const) : []),
+  ]
   const adapter: PublishingAdapter = {
     contractVersion: 1,
     version: 1,
     id: 'future-destination',
     label: 'Future destination',
-    capabilities: ['text', 'immediate', 'identity', 'threads', 'images'],
+    capabilities,
+    update: props.update,
+    remove: props.remove,
     async validate(props) {
       return {
         errors: props.payload.text.some((text) => text.includes('invalid'))
@@ -68,7 +92,7 @@ async function fixture(props: {
           externalId: number,
           displayName: 'Fixture account',
           permissions: ['write'],
-          capabilities: ['text', 'immediate', 'identity', 'threads', 'images'],
+          capabilities,
         },
       }
     },
@@ -633,6 +657,7 @@ test('the X adapter prepares chunked MP4 uploads through documented endpoints', 
   })
   const { prepared } = await adapter.prepareMedia!({
     token,
+    account: mockAccount,
     signal: AbortSignal.timeout(10_000),
     media: {
       bytes: Buffer.alloc(32),
@@ -745,4 +770,460 @@ test('publishing upgrades its first migration without replacing queued records',
   } finally {
     database.close()
   }
+})
+
+test('the registry requires edit and delete hooks to match their declared capabilities', () => {
+  const base: PublishingAdapter = {
+    contractVersion: 1,
+    version: 1,
+    id: 'edit-fixture',
+    label: 'Edit fixture',
+    capabilities: ['text', 'identity', 'update'],
+    validate: async () => ({ errors: [], warnings: [] }),
+    connect: async () => ({
+      identity: {
+        externalId: '1',
+        displayName: 'One',
+        permissions: [],
+        capabilities: [],
+      },
+    }),
+  }
+  assert.throws(() => publishingRegistry({ adapters: [base] }), /Invalid/)
+  assert.throws(
+    () =>
+      publishingRegistry({
+        adapters: [
+          {
+            ...base,
+            capabilities: ['text', 'delete'],
+            connect: undefined,
+            remove: async () => ({ removed: true }),
+          },
+        ],
+      }),
+    /Invalid/,
+  )
+  assert.doesNotThrow(() =>
+    publishingRegistry({
+      adapters: [
+        {
+          ...base,
+          update: async (props) => ({ receipt: props.receipt }),
+        },
+      ],
+    }),
+  )
+})
+
+test('remote deletion removes thread replies first, withdraws the record and allows republication', async (t) => {
+  let sent = 0
+  const removed: string[] = []
+  let failOn: string | undefined
+  const result = await fixture({
+    t,
+    body: 'First approved segment.\n\nSecond approved segment.\n',
+    publish: async () => {
+      sent += 1
+      return {
+        receipt: {
+          id: 'part-' + sent,
+          url: 'https://example.com/posts/part-' + sent,
+          at: new Date().toISOString(),
+          verification: 'provider-confirmed',
+        },
+      }
+    },
+    remove: async (props) => {
+      if (props.receipt.id === failOn) throw new PublishingFailure('retryable', 'Busy.')
+      removed.push(props.receipt.id!)
+      return { removed: true }
+    },
+  })
+  const queue = publishingQueue({
+    project: result.project,
+    adapters: result.adapters,
+    readCredential: credential,
+  })
+  const selection = {
+    ...result.selection,
+    segments: ['First approved segment.', 'Second approved segment.'],
+  }
+  const { preview } = await publishingPreview({
+    project: result.project,
+    adapter: result.adapter,
+    selection,
+  })
+  assert.deepEqual(preview.errors, [])
+  const { job } = queue.submit({ preview })
+  await queue.process()
+  assert.equal(queue.details({ id: job.id }).job.status, 'published')
+  const published = await loadContent({ project: result.project, id: result.entry.id })
+  assert.ok(published.entry.token)
+  await mutateContent({
+    project: result.project,
+    request: {
+      action: 'update',
+      id: result.entry.id,
+      expected: published.entry.token,
+      fields: { status: 'published' },
+    },
+  })
+
+  failOn = 'part-1'
+  await assert.rejects(queue.remove({ id: job.id }), /Busy/)
+  const halfway = queue.details({ id: job.id }).job
+  assert.equal(halfway.status, 'published')
+  assert.match(halfway.diagnostic ?? '', /1 of 2 parts were deleted/)
+  assert.deepEqual(removed, ['part-2'])
+
+  failOn = undefined
+  assert.equal((await queue.remove({ id: job.id })).job.status, 'removed')
+  assert.deepEqual(removed, ['part-2', 'part-1'])
+  const { entry } = await loadContent({ project: result.project, id: result.entry.id })
+  assert.equal(entry.metadata.publications[0].status, 'withdrawn')
+  assert.equal(entry.metadata.status, 'approved')
+
+  const { preview: again } = await publishingPreview({
+    project: result.project,
+    adapter: result.adapter,
+    selection,
+  })
+  assert.deepEqual(again.errors, [])
+  assert.equal(queue.submit({ preview: again }).job.status, 'ready')
+})
+
+test('remote edits require a fresh approved preview and record the new payload', async (t) => {
+  const edits: string[] = []
+  let failing = false
+  const result = await fixture({
+    t,
+    update: async (props) => {
+      if (failing) throw new PublishingFailure('uncertain', 'Timed out.')
+      edits.push(props.payload.text[0])
+      assert.equal(props.previous.text[0], 'Exact approved publication.\n')
+      return {
+        receipt: { ...props.receipt, url: 'https://example.com/posts/42?edited' },
+      }
+    },
+  })
+  const queue = publishingQueue({
+    project: result.project,
+    adapters: result.adapters,
+    readCredential: credential,
+  })
+  const { preview } = await publishingPreview({
+    project: result.project,
+    adapter: result.adapter,
+    selection: result.selection,
+  })
+  const { job } = queue.submit({ preview })
+  await queue.process()
+  await assert.rejects(queue.update({ id: job.id, preview }), /matches the published/)
+
+  const { entry } = await loadContent({ project: result.project, id: result.entry.id })
+  assert.ok(entry.token)
+  await mutateContent({
+    project: result.project,
+    request: {
+      action: 'update',
+      id: entry.id,
+      expected: entry.token,
+      fields: { status: 'approved' },
+      body: 'Corrected approved publication.\n',
+    },
+  })
+  const { preview: edited } = await publishingPreview({
+    project: result.project,
+    adapter: result.adapter,
+    selection: result.selection,
+  })
+  assert.deepEqual(edited.errors, [])
+
+  failing = true
+  await assert.rejects(queue.update({ id: job.id, preview: edited }), /Timed out/)
+  const failed = queue.details({ id: job.id }).job
+  assert.equal(failed.status, 'published')
+  assert.match(failed.diagnostic ?? '', /safe/)
+
+  failing = false
+  const { job: updated } = await queue.update({ id: job.id, preview: edited })
+  assert.equal(updated.status, 'published')
+  assert.equal(updated.fingerprint, edited.fingerprint)
+  assert.deepEqual(edits, ['Corrected approved publication.\n'])
+  const { entry: recorded } = await loadContent({
+    project: result.project,
+    id: result.entry.id,
+  })
+  assert.equal(recorded.metadata.publications[0].fingerprint, edited.fingerprint)
+  assert.equal(
+    recorded.metadata.publications[0].url,
+    'https://example.com/posts/42?edited',
+  )
+})
+
+test('LinkedIn uploads media through the Assets API, posts as an organization and deletes posts', async () => {
+  const requests: { url: string; method?: string; body?: unknown }[] = []
+  const organization = { ...mockAccount, externalId: 'organization:7' }
+  const { adapter } = linkedInAdapter({
+    fetch: async (input, init) => {
+      const url = String(input)
+      requests.push({
+        url,
+        method: init?.method,
+        body: typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body,
+      })
+      if (url.includes('/organizationAcls'))
+        return Response.json({
+          elements: [{ organization: 'urn:li:organization:7', role: 'ADMINISTRATOR' }],
+        })
+      if (url.endsWith('/organizations/7'))
+        return Response.json({ localizedName: 'Acme' })
+      if (url.endsWith('/assets?action=registerUpload'))
+        return Response.json({
+          value: {
+            asset: 'urn:li:digitalmediaAsset:C5',
+            uploadMechanism: {
+              'com.linkedin.digitalmedia.uploading.MediaUploadHttpRequest': {
+                uploadUrl: 'https://api.linkedin.com/mediaUpload/C5',
+              },
+            },
+          },
+        })
+      if (url.endsWith('/mediaUpload/C5')) return new Response(null, { status: 201 })
+      if (url.endsWith('/assets/C5'))
+        return Response.json({ recipes: [{ status: 'AVAILABLE' }] })
+      if (url.endsWith('/ugcPosts'))
+        return new Response(null, {
+          status: 201,
+          headers: { 'x-restli-id': 'urn:li:ugcPost:9' },
+        })
+      if (init?.method === 'DELETE') return new Response(null, { status: 404 })
+      throw new Error('Unexpected request ' + url)
+    },
+  })
+  const project = { repositoryRoot: '/', projectId: 'p' } as never
+  const { identity } = await adapter.connect!({
+    token,
+    target: 'urn:li:organization:7',
+    project,
+  })
+  assert.equal(identity.externalId, 'organization:7')
+  assert.equal(identity.displayName, 'Acme')
+  const info = { name: 'chart.png', fingerprint: '0'.repeat(64), size: 4, alt: 'A chart' }
+  const { prepared } = await adapter.prepareMedia!({
+    token,
+    account: organization,
+    signal: AbortSignal.timeout(10_000),
+    media: { info, bytes: Buffer.from('png!') },
+  })
+  assert.equal(
+    (requests[2].body as { registerUploadRequest: { owner: string } })
+      .registerUploadRequest.owner,
+    'urn:li:organization:7',
+  )
+  assert.equal(requests[3].method, 'PUT')
+  const { receipt } = await adapter.publish!({
+    token,
+    account: organization,
+    part: 0,
+    previous: [],
+    media: [],
+    prepared: [prepared],
+    payload: {
+      projectId: 'p',
+      contentId: 'c',
+      revision: 'r',
+      destination: 'linkedin',
+      adapterVersion: 2,
+      title: 'T',
+      text: ['Hello'],
+      media: [info],
+      options: {},
+    },
+  })
+  const post = requests.at(-1)!.body as {
+    author: string
+    specificContent: Record<string, { shareMediaCategory: string; media: unknown[] }>
+  }
+  assert.equal(post.author, 'urn:li:organization:7')
+  assert.equal(
+    post.specificContent['com.linkedin.ugc.ShareContent'].shareMediaCategory,
+    'IMAGE',
+  )
+  assert.deepEqual(post.specificContent['com.linkedin.ugc.ShareContent'].media, [
+    {
+      status: 'READY',
+      media: 'urn:li:digitalmediaAsset:C5',
+      description: { text: 'A chart' },
+    },
+  ])
+  assert.deepEqual(
+    await adapter.remove!({
+      token,
+      account: organization,
+      receipt,
+      payload: {} as never,
+    }),
+    { removed: true },
+  )
+  assert.equal(
+    requests.at(-1)!.url,
+    'https://api.linkedin.com/v2/ugcPosts/urn%3Ali%3AugcPost%3A9',
+  )
+
+  const { adapter: hostile } = linkedInAdapter({
+    fetch: async () =>
+      Response.json({
+        value: {
+          asset: 'urn:li:digitalmediaAsset:C5',
+          uploadMechanism: {
+            'com.linkedin.digitalmedia.uploading.MediaUploadHttpRequest': {
+              uploadUrl: 'https://attacker.example/upload',
+            },
+          },
+        },
+      }),
+  })
+  await assert.rejects(
+    hostile.prepareMedia!({
+      token,
+      account: organization,
+      signal: AbortSignal.timeout(10_000),
+      media: { info, bytes: Buffer.from('png!') },
+    }),
+    /unexpected media upload location/,
+  )
+})
+
+test('GitHub releases upload assets onto a private draft, clean up failures, edit and delete', async () => {
+  const release = (props: { draft: boolean }) =>
+    Response.json(
+      {
+        id: 10,
+        draft: props.draft,
+        tag_name: 'v1.0',
+        published_at: props.draft ? null : new Date().toISOString(),
+        html_url: 'https://github.com/example/repo/releases/tag/v1.0',
+      },
+      { status: 201 },
+    )
+  const requests: { url: string; method?: string; body?: unknown }[] = []
+  let failUpload = false
+  const { adapter } = githubReleasesAdapter({
+    fetch: async (input, init) => {
+      const url = String(input)
+      requests.push({
+        url,
+        method: init?.method,
+        body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+      })
+      if (init?.method === 'GET') return new Response(null, { status: 404 })
+      if (url.startsWith('https://uploads.github.com/'))
+        return failUpload
+          ? new Response(null, { status: 422 })
+          : Response.json(
+              { id: 1, name: 'build.zip', state: 'uploaded' },
+              { status: 201 },
+            )
+      if (init?.method === 'DELETE') return new Response(null, { status: 204 })
+      if (init?.method === 'PATCH') {
+        const body = JSON.parse(String(init.body)) as { draft: boolean }
+        return release({ draft: body.draft })
+      }
+      return release({ draft: true })
+    },
+  })
+  const account = { ...mockAccount, externalId: 'example/repo' }
+  const payload = {
+    projectId: 'p',
+    contentId: 'c',
+    revision: 'r',
+    destination: 'github-releases',
+    adapterVersion: 2,
+    title: 'Release 1.0',
+    text: ['Notes'],
+    media: [{ name: 'build.zip', fingerprint: '0'.repeat(64), size: 3 }],
+    options: { tag: 'v1.0', revision: 'a'.repeat(40), allowTagCreation: true },
+  }
+  const media = [{ info: payload.media[0], bytes: Buffer.from('zip') }]
+  const { receipt } = await adapter.publish!({
+    token,
+    account,
+    payload,
+    media,
+    part: 0,
+    previous: [],
+  })
+  assert.equal(receipt.draft, false)
+  assert.deepEqual(
+    requests.map((item) => item.method + ' ' + new URL(item.url).pathname),
+    [
+      'GET /repos/example/repo/commits/tags%2Fv1.0',
+      'POST /repos/example/repo/releases',
+      'POST /repos/example/repo/releases/10/assets',
+      'PATCH /repos/example/repo/releases/10',
+    ],
+  )
+  assert.equal((requests[1].body as { draft: boolean }).draft, true)
+
+  requests.length = 0
+  failUpload = true
+  await assert.rejects(
+    adapter.publish!({ token, account, payload, media, part: 0, previous: [] }),
+    (error: unknown) => error instanceof PublishingFailure && error.kind === 'rejected',
+  )
+  assert.equal(requests.at(-1)!.method, 'DELETE')
+  assert.ok(!requests.some((item) => item.method === 'PATCH'))
+
+  await assert.rejects(
+    adapter.update!({
+      token,
+      account,
+      receipt,
+      previous: payload,
+      payload: { ...payload, options: { ...payload.options, tag: 'v2.0' } },
+    }),
+    /keeps its tag/,
+  )
+  requests.length = 0
+  const { receipt: edited } = await adapter.update!({
+    token,
+    account,
+    receipt,
+    previous: payload,
+    payload: { ...payload, text: ['Corrected notes'] },
+  })
+  assert.equal(edited.id, '10')
+  assert.equal((requests[0].body as { body: string }).body, 'Corrected notes')
+  assert.deepEqual(await adapter.remove!({ token, account, receipt, payload }), {
+    removed: true,
+  })
+  assert.equal(requests.at(-1)!.method, 'DELETE')
+})
+
+test('X deletes posts through the documented route and treats a missing post as removed', async () => {
+  const calls: string[] = []
+  const { adapter } = xAdapter({
+    fetch: async (input, init) => {
+      calls.push(init?.method + ' ' + String(input))
+      return String(input).endsWith('/19')
+        ? Response.json({ data: { deleted: true } })
+        : new Response(null, { status: 404 })
+    },
+  })
+  const base = { token, account: mockAccount, payload: {} as never }
+  const at = new Date().toISOString()
+  await adapter.remove!({
+    ...base,
+    receipt: { id: '19', at, verification: 'provider-confirmed' },
+  })
+  await adapter.remove!({
+    ...base,
+    receipt: { id: '20', at, verification: 'provider-confirmed' },
+  })
+  assert.deepEqual(calls, [
+    'DELETE https://api.x.com/2/tweets/19',
+    'DELETE https://api.x.com/2/tweets/20',
+  ])
 })

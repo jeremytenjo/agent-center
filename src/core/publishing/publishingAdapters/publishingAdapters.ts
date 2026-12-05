@@ -63,6 +63,8 @@ export type PublicationReceipt = {
   at: string
   verification: 'user-confirmed' | 'provider-confirmed' | 'verified'
   draft?: boolean
+  /** Set once the provider confirmed this part was deleted remotely. */
+  removedAt?: string
 }
 export type PreparedPublishingMedia = {
   name: string
@@ -114,6 +116,7 @@ export type PublishingAdapter = {
   }>
   prepareMedia?: (props: {
     token: string
+    account: PublishingAccount
     media: PublishingMediaInput
     signal: AbortSignal
   }) => Promise<{ prepared: PreparedPublishingMedia }>
@@ -132,6 +135,27 @@ export type PublishingAdapter = {
     receipt: PublicationReceipt
     payload: PublishingPayload
   }) => Promise<{ verified: boolean }>
+  /**
+   * Replaces a single-part publication with a newly approved payload. Must be
+   * idempotent: a failed or uncertain update is retried with the same payload.
+   */
+  update?: (props: {
+    token: string
+    account: PublishingAccount
+    receipt: PublicationReceipt
+    payload: PublishingPayload
+    previous: PublishingPayload
+  }) => Promise<{ receipt: PublicationReceipt }>
+  /**
+   * Deletes one published part. Must be idempotent: a part that is already
+   * missing at the destination resolves with `{ removed: true }`.
+   */
+  remove?: (props: {
+    token: string
+    account: PublishingAccount
+    receipt: PublicationReceipt
+    payload: PublishingPayload
+  }) => Promise<{ removed: true }>
 }
 
 export function publishingRegistry(props: { adapters: PublishingAdapter[] }) {
@@ -146,7 +170,9 @@ export function publishingRegistry(props: { adapters: PublishingAdapter[] }) {
       Boolean(adapter.publish) !== adapter.capabilities.includes('immediate') ||
       Boolean(adapter.verify) !== adapter.capabilities.includes('verification') ||
       Boolean(adapter.connect) !== adapter.capabilities.includes('identity') ||
-      (adapter.publish && !adapter.connect)
+      Boolean(adapter.update) !== adapter.capabilities.includes('update') ||
+      Boolean(adapter.remove) !== adapter.capabilities.includes('delete') ||
+      ((adapter.publish || adapter.update || adapter.remove) && !adapter.connect)
     )
       throw new Error('Invalid or duplicate publishing adapter: ' + adapter.id)
     entries.set(adapter.id, adapter)

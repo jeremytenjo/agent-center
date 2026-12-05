@@ -16,6 +16,7 @@ const capabilities = [
   'threads',
   'immediate',
   'verification',
+  'delete',
   'url',
   'identity',
   'rate-limits',
@@ -239,6 +240,32 @@ export function xAdapter(props: { fetch?: typeof fetch } = {}): {
             data.data.id === props.receipt.id &&
             data.data.author_id === props.account.externalId,
         }
+      },
+      async remove(props) {
+        if (!id.safeParse(props.receipt.id).success)
+          throw new PublishingFailure(
+            'rejected',
+            'This publication has no X post identifier to delete.',
+          )
+        const { response } = await transport.request({
+          url: endpoint + '/tweets/' + props.receipt.id,
+          token: props.token,
+          method: 'DELETE',
+          mutation: true,
+          allowMissing: true,
+        })
+        if (response.status === 404) {
+          await response.body?.cancel().catch(() => undefined)
+          return { removed: true }
+        }
+        const { data } = await transport.parse({
+          response,
+          schema: z.object({ data: z.object({ deleted: z.boolean() }) }),
+          mutation: true,
+        })
+        if (!data.data.deleted)
+          throw new PublishingFailure('rejected', 'X did not delete the post.')
+        return { removed: true }
       },
     },
   }
