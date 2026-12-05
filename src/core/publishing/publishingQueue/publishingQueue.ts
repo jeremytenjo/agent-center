@@ -374,7 +374,10 @@ export function publishingQueue(props: {
           accountId: row.account_id,
           options: payload.options,
           media: payload.media.map((asset) => asset.name),
-          segments: payload.text.length > 1 ? payload.text : undefined,
+          // Payloads approved before destinations formatted text stored the
+          // Markdown segments as their text.
+          segments:
+            payload.segments ?? (payload.text.length > 1 ? payload.text : undefined),
           scheduledAt: payload.scheduledAt,
           timeZone: payload.timeZone,
         },

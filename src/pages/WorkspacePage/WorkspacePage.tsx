@@ -9,6 +9,7 @@ import {
   MonitorIcon,
   SettingsIcon,
   PenLineIcon,
+  NotebookPenIcon,
 } from 'lucide-react'
 
 import { WorkspaceDock } from './WorkspaceDock'
@@ -68,6 +69,11 @@ const FileSearch = lazy(() =>
 const FilesPanel = lazy(() =>
   import('../../components/FilesPanel/FilesPanel').then((module) => ({
     default: module.FilesPanel,
+  })),
+)
+const NotesPanel = lazy(() =>
+  import('../../components/NotesPanel/NotesPanel').then((module) => ({
+    default: module.NotesPanel,
   })),
 )
 const SourceControlPanel = lazy(() =>
@@ -578,6 +584,21 @@ export function WorkspacePage(props: {
             label: 'Files',
             mountOnFirstShow: true,
             content: <FilesPanel key={workspaceId} />,
+            defaultPosition: { referencePanel: 'main', direction: 'within' },
+            inactive: true,
+          },
+          {
+            id: 'notes',
+            title: (
+              <span className='inline-flex items-center gap-2'>
+                <NotebookPenIcon aria-hidden='true' className='size-3.5' />
+                Notes
+              </span>
+            ),
+            label: 'Notes',
+            mountOnFirstShow: true,
+            scrollable: false,
+            content: <NotesPanel />,
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,
           },

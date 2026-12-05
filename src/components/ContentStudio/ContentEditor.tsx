@@ -19,7 +19,6 @@ import {
 import {
   StudioConfirm,
   StudioError,
-  StudioMarkdown,
   StudioSection,
   StudioSelect,
   StudioText,
@@ -35,6 +34,8 @@ import {
 import { useContentRecovery } from './useContentRecovery/useContentRecovery'
 import { PublishingInspector } from './Publishing/PublishingInspector'
 import { GeneratedContentInspector } from './GeneratedContentInspector'
+import { MarkdownEditor } from '../MarkdownEditor/MarkdownEditor'
+import { uniqueMediaName } from '../../lib/uniqueMediaName/uniqueMediaName'
 
 type EditFields = NonNullable<Extract<ContentMutation, { action: 'update' }>['fields']>
 type EditorialDraft = {
@@ -118,7 +119,7 @@ export function ContentEditor(props: {
   const [slug, setSlug] = useState('')
   const [mediaRename, setMediaRename] = useState<{ name: string; to: string }>()
   const [confirmation, setConfirmation] = useState<StudioConfirmation | null>(null)
-  const [preview, setPreview] = useState('write')
+  const [bodyView, setBodyView] = useState('write')
   const dirty =
     body !== undefined ||
     [fields, listDrafts, releaseDrafts].some((item) => Object.keys(item).length > 0)
@@ -242,6 +243,31 @@ export function ContentEditor(props: {
         operation: () =>
           attachStudioMedia({ reference: props.reference, token: entry.token, file }),
       })
+  }
+  const mediaUrl = (source: string): string | undefined => {
+    let path: string
+    try {
+      path = decodeURIComponent(source.replace(/^\.\//, ''))
+    } catch {
+      return undefined
+    }
+    return entry.media.some((asset) => asset.name === path && !asset.lfsPointer)
+      ? useMedia(path)
+      : undefined
+  }
+  // Inline images attach colocated media without touching index.md, so the
+  // unsaved draft stays and rebases on the reloaded entry.
+  const uploadImage = async (uploadProps: { file: File }) => {
+    const { name } = uniqueMediaName({ fileName: uploadProps.file.name })
+    const file = new File([uploadProps.file], name, { type: uploadProps.file.type })
+    await attachStudioMedia({ reference: props.reference, token: entry.token, file })
+    const fresh = await contentApi<{ entry: StudioEntry }>({
+      body: { operation: 'load', projectId, id },
+    })
+    setBase(fresh.entry)
+    await mutate(fresh, false)
+    props.onChanged()
+    return { src: './' + encodeURIComponent(name) }
   }
   const discard = (confirm: () => void) =>
     dirty
@@ -440,36 +466,39 @@ export function ContentEditor(props: {
             onChange={(value) => changeField('title', value)}
             disabled={busy}
           />
-          <Tabs value={preview} onValueChange={setPreview} className='min-h-0 flex-1'>
-            <TabsList variant='line' aria-label='Markdown editor'>
+          <Tabs value={bodyView} onValueChange={setBodyView} className='min-h-0 flex-1'>
+            <TabsList variant='line' aria-label='Body editor'>
               <TabsTrigger value='write'>Write</TabsTrigger>
-              <TabsTrigger value='preview'>Preview</TabsTrigger>
+              <TabsTrigger value='markdown'>Markdown</TabsTrigger>
             </TabsList>
-            <TabsContent value='write' className='min-h-0'>
+            <TabsContent value='write' className='flex min-h-0 flex-col'>
+              <MarkdownEditor
+                ariaLabel='Post body'
+                placeholder='Write the post…'
+                className='min-h-64 flex-1'
+                value={body ?? entry.body}
+                onChange={(markdown) =>
+                  // Opening a post must not mark it as edited when the editor
+                  // only normalizes its Markdown.
+                  setBody(
+                    body === undefined && markdown.trimEnd() === entry.body.trimEnd()
+                      ? undefined
+                      : markdown,
+                  )
+                }
+                disabled={busy}
+                resolveImageUrl={mediaUrl}
+                uploadImage={uploadImage}
+                onUploadError={setFeedback}
+              />
+            </TabsContent>
+            <TabsContent value='markdown' className='min-h-0'>
               <Textarea
                 aria-label='Markdown body'
                 className='h-full min-h-64 resize-none font-mono text-sm'
                 value={body ?? entry.body}
                 onChange={(event) => setBody(event.target.value)}
                 disabled={busy}
-              />
-            </TabsContent>
-            <TabsContent value='preview' className='min-h-0 overflow-auto p-2'>
-              <StudioMarkdown
-                body={body ?? entry.body}
-                mediaUrl={(source) => {
-                  let path: string
-                  try {
-                    path = decodeURIComponent(source.replace(/^\.\//, ''))
-                  } catch {
-                    return undefined
-                  }
-                  return entry.media.some(
-                    (asset) => asset.name === path && !asset.lfsPointer,
-                  )
-                    ? useMedia(path)
-                    : undefined
-                }}
               />
             </TabsContent>
           </Tabs>

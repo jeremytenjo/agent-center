@@ -6,6 +6,7 @@ import {
   type PublishingAdapter,
 } from '../publishingAdapters'
 import { publishingTransport } from '../publishingTransport/publishingTransport'
+import { markdownToPlainText } from '../../markdownToPlainText/markdownToPlainText'
 
 const endpoint = 'https://api.linkedin.com/v2'
 const capabilities = [
@@ -66,6 +67,24 @@ function linkedInHost(props: { url: string }) {
   )
 }
 
+/** LinkedIn shows Markdown literally and publishes one post, so a thread is joined. */
+export function formatLinkedInText(props: { text: string[] }): {
+  text: string[]
+  warnings: string[]
+} {
+  const converted = props.text.map((segment) =>
+    markdownToPlainText({ markdown: segment }),
+  )
+  const warnings: string[] = []
+  if (props.text.length > 1)
+    warnings.push('LinkedIn publishes a single post, so the thread segments were joined.')
+  if (converted.some((item) => item.removedImages))
+    warnings.push(
+      'LinkedIn posts are plain text, so inline images were removed. Select them as media to attach them.',
+    )
+  return { text: [converted.map((item) => item.text).join('\n\n')], warnings }
+}
+
 export function linkedInAdapter(props: { fetch?: typeof fetch } = {}): {
   adapter: PublishingAdapter
 } {
@@ -73,11 +92,12 @@ export function linkedInAdapter(props: { fetch?: typeof fetch } = {}): {
   return {
     adapter: {
       contractVersion: 1,
-      version: 2,
+      version: 3,
       id: 'linkedin',
       label: 'LinkedIn',
       capabilities: [...capabilities],
       manualUrl: 'https://www.linkedin.com/feed/',
+      formatText: formatLinkedInText,
       accountTarget:
         'Organization (urn:li:organization:<id>); leave empty for your personal profile',
       async validate(props) {

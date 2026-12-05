@@ -90,6 +90,7 @@ export async function publishingRequest(props: {
         oauth: Boolean(adapter.oauth),
         options: adapter.options,
         accountTarget: adapter.accountTarget,
+        accountTargetScope: adapter.accountTargetScope ?? 'project',
       })),
       accounts: [
         ...new Map(accountList.map((account) => [account.id, account])).values(),

@@ -93,13 +93,22 @@ export async function publishingPreview(props: {
   entry.diagnostics
     .filter((item) => item.severity === 'error')
     .forEach((item) => errors.push(item.message))
-  const text = props.selection.segments ?? [entry.body]
-  if (props.selection.segments && text.join('\n\n').trimEnd() !== entry.body.trimEnd())
+  const source = props.selection.segments ?? [entry.body]
+  if (props.selection.segments && source.join('\n\n').trimEnd() !== entry.body.trimEnd())
     errors.push(
       'Save the exact thread sequence in the editor, separated by blank lines, and prepare it again.',
     )
-  if (text.some((part) => !part.trim()))
+  if (source.some((part) => !part.trim()))
     errors.push('Every publication segment needs text.')
+  // Each destination reformats the Markdown into what it accepts.
+  const formatted = props.adapter.formatText?.({ text: source }) ?? {
+    text: source,
+    warnings: [],
+  }
+  const text = formatted.text
+  warnings.push(...formatted.warnings)
+  if (text.some((part) => !part.trim()))
+    errors.push('A formatted post has no text. Add text beside images or other media.')
   const api = Boolean(account)
   if (account && !props.adapter.publish)
     errors.push('This destination uses manual publication.')
@@ -238,6 +247,9 @@ export async function publishingPreview(props: {
     title: entry.metadata.title,
     description: entry.metadata.description,
     text,
+    // Only reformatting destinations record their source, so payloads (and
+    // fingerprints) of Markdown destinations stay as they were approved.
+    ...(props.adapter.formatText ? { segments: source } : {}),
     media,
     options,
     scheduledAt: props.selection.scheduledAt

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { PublishingFailure, type PublishingAdapter } from '../publishingAdapters'
 import { prepareXMedia, xVideoSize } from './utils/prepareXMedia'
 import { publishingTransport } from '../publishingTransport/publishingTransport'
+import { formatPlainTextThread } from '../../formatPlainTextThread/formatPlainTextThread'
 
 const endpoint = 'https://api.x.com/2'
 const id = z.string().regex(/^\d{1,24}$/)
@@ -49,6 +50,21 @@ export function xTextLength(props: { text: string }) {
   }
 }
 
+const X_MAX_LENGTH = 280
+
+/** X shows Markdown literally and caps each post, so long posts become a thread. */
+export function formatXText(props: { text: string[] }): {
+  text: string[]
+  warnings: string[]
+} {
+  return formatPlainTextThread({
+    text: props.text,
+    platform: 'X',
+    maxLength: X_MAX_LENGTH,
+    measure: (value) => xTextLength({ text: value }).length,
+  })
+}
+
 export function xAdapter(props: { fetch?: typeof fetch } = {}): {
   adapter: PublishingAdapter
 } {
@@ -56,7 +72,7 @@ export function xAdapter(props: { fetch?: typeof fetch } = {}): {
   return {
     adapter: {
       contractVersion: 1,
-      version: 1,
+      version: 2,
       id: 'x',
       label: 'X',
       oauth: {
@@ -67,15 +83,16 @@ export function xAdapter(props: { fetch?: typeof fetch } = {}): {
       },
       capabilities: [...capabilities],
       manualUrl: 'https://x.com/compose/post',
+      formatText: formatXText,
       async validate(props) {
         const warnings = [
           'X can reject posts based on account access or its text and reply rules. Length is an estimate using X weighting.',
         ]
         const errors = props.payload.text.flatMap((text, index) => {
           const { length } = xTextLength({ text })
-          return length > 280
+          return length > X_MAX_LENGTH
             ? [
-                `Post ${index + 1} is approximately ${length}/280 weighted characters. Edit that segment.`,
+                `Post ${index + 1} is approximately ${length}/${X_MAX_LENGTH} weighted characters. Edit that segment.`,
               ]
             : []
         })

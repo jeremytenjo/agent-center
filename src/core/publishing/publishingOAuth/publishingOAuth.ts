@@ -31,7 +31,16 @@ export async function exchangePublishingOAuth(props: {
   })
   const response = await fetch(props.config.tokenUrl, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      ...(props.config.clientAuthentication === 'basic'
+        ? {
+            Authorization:
+              'Basic ' + Buffer.from(props.clientId + ':').toString('base64'),
+          }
+        : {}),
+      ...props.config.tokenHeaders,
+    },
     body,
     redirect: 'error',
     signal: AbortSignal.timeout(12_000),
@@ -98,6 +107,7 @@ export async function publishingOAuth(props: {
     ].join(' '),
     code_challenge: createHash('sha256').update(verifier).digest('base64url'),
     code_challenge_method: 'S256',
+    ...props.config.authorizationParams,
   }).toString()
   const server = createServer()
   try {

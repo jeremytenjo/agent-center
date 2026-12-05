@@ -5,7 +5,10 @@ export function publishingTransport(props: { fetch?: typeof fetch } = {}) {
   const send = props.fetch ?? fetch
   async function request(props: {
     url: string
-    token: string
+    /** Sent as a Bearer token unless `tokenHeader` names another header; omit for unauthenticated calls. */
+    token?: string
+    /** Header that carries the token instead of Authorization, such as dev.to's `api-key`. */
+    tokenHeader?: string
     body?: unknown
     /** Binary upload body; sent as-is with its content type. */
     raw?: { bytes: Buffer; contentType: string }
@@ -19,7 +22,11 @@ export function publishingTransport(props: { fetch?: typeof fetch } = {}) {
     const response = await send(props.url, {
       method: props.method ?? (hasBody ? 'POST' : 'GET'),
       headers: {
-        Authorization: 'Bearer ' + props.token,
+        ...(props.token === undefined
+          ? {}
+          : props.tokenHeader
+            ? { [props.tokenHeader]: props.token }
+            : { Authorization: 'Bearer ' + props.token }),
         Accept: 'application/json',
         ...(props.raw
           ? { 'Content-Type': props.raw.contentType }

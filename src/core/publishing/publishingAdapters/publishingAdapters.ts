@@ -51,7 +51,14 @@ export type PublishingPayload = {
   externalAccount?: string
   title: string
   description?: string
+  /** The text each part publishes, already formatted for this destination. */
   text: string[]
+  /**
+   * The saved Markdown segments the text was formatted from: the whole body,
+   * or the thread the user split it into. Execution re-checks these against
+   * the entry, never the formatted text. Missing on payloads approved earlier.
+   */
+  segments?: string[]
   media: PublishingMedia[]
   options: Record<string, string | boolean>
   scheduledAt?: string
@@ -78,6 +85,15 @@ export type PublishingOAuth = {
   tokenUrl: string
   scopes: string[]
   mediaScopes?: string[]
+  /** Extra authorization query parameters, such as Reddit's `duration=permanent`. */
+  authorizationParams?: Record<string, string>
+  /**
+   * `basic` sends the public client ID with an empty secret as HTTP Basic
+   * credentials on token requests, which some providers require.
+   */
+  clientAuthentication?: 'body' | 'basic'
+  /** Headers every token request needs, such as a descriptive User-Agent. */
+  tokenHeaders?: Record<string, string>
 }
 export type PublishingAdapter = {
   contractVersion: 1
@@ -86,9 +102,22 @@ export type PublishingAdapter = {
   label: string
   capabilities: PublishingCapability[]
   manualUrl?: string
+  /** Label for the account target the user enters when connecting, if any. */
   accountTarget?: string
+  /**
+   * `project` (default) limits target accounts to the current project, as for
+   * a repository. `any` also allows personal accounts, as for a Mastodon server.
+   */
+  accountTargetScope?: 'project' | 'any'
   oauth?: PublishingOAuth
   options?: { id: string; label: string; type: 'text' | 'boolean' }[]
+  /**
+   * Rewrites the saved Markdown segments into what this platform accepts, for
+   * example plain text, one post, or a thread that fits a length limit. Runs
+   * before validation, so the preview and approval cover the exact text sent.
+   * Destinations that render Markdown leave it out.
+   */
+  formatText?: (props: { text: string[] }) => { text: string[]; warnings: string[] }
   validate: (props: {
     payload: PublishingPayload
     account?: PublishingAccount

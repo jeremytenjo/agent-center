@@ -591,7 +591,8 @@ export function PublishingView(props: {
               value={reference}
               onChange={setReference}
             />
-            {!accountDestination?.accountTarget && (
+            {(!accountDestination?.accountTarget ||
+              accountDestination.accountTargetScope === 'any') && (
               <StudioSelect
                 label='Ownership'
                 value={ownership}
@@ -629,7 +630,11 @@ export function PublishingView(props: {
                   destination: accountAdapter,
                   credential: reference.trim(),
                   target: target.trim() || undefined,
-                  ownership: accountDestination?.accountTarget ? 'project' : ownership,
+                  ownership:
+                    accountDestination?.accountTarget &&
+                    accountDestination.accountTargetScope !== 'any'
+                      ? 'project'
+                      : ownership,
                 },
               })
             }

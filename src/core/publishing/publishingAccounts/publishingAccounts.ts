@@ -137,7 +137,11 @@ export function publishingAccounts(props: {
   }) {
     if (!props.adapter.connect)
       throw new PublishingFailure('rejected', 'This destination uses manual publication.')
-    if (props.adapter.accountTarget && props.ownership !== 'project')
+    if (
+      props.adapter.accountTarget &&
+      props.adapter.accountTargetScope !== 'any' &&
+      props.ownership !== 'project'
+    )
       throw new PublishingFailure(
         'rejected',
         'Connect this repository destination as a project account.',
