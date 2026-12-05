@@ -9,7 +9,7 @@ import {
   getAgentConversation,
 } from '../src/core/agents/agentConversations/agentConversations'
 import {
-  builtInAgentCenterAgentType,
+  builtInFeatureAgentType,
   createAgentType,
   deleteAgentType,
   getAgentType,
@@ -19,8 +19,8 @@ import {
   updateAgentType,
 } from '../src/core/agents/agentTypes/agentTypes'
 import {
-  AGENT_CENTER_AGENT_TYPE_ID,
-  AGENT_CENTER_AGENT_TYPE_PROMPT,
+  FEATURE_AGENT_TYPE_ID,
+  FEATURE_AGENT_TYPE_PROMPT,
 } from '../src/schemas/agentType.schema'
 
 const createTempRoot = async (): Promise<{
@@ -58,9 +58,9 @@ test('seeds the built-in Agent Center type when the types file is missing', asyn
     assert.equal(file, typesPath(fixture.root))
     assert.equal(types.length, 4)
     const builtIn = types[0]
-    assert.equal(builtIn.id, AGENT_CENTER_AGENT_TYPE_ID)
-    assert.equal(builtIn.name, 'Agent Center')
-    assert.equal(builtIn.systemPrompt, AGENT_CENTER_AGENT_TYPE_PROMPT)
+    assert.equal(builtIn.id, FEATURE_AGENT_TYPE_ID)
+    assert.equal(builtIn.name, 'Feature Agent')
+    assert.equal(builtIn.systemPrompt, FEATURE_AGENT_TYPE_PROMPT)
     assert.equal(builtIn.builtIn, true)
     assert.equal(builtIn.requiresFeature, true)
     assert.equal(builtIn.archivedAt, undefined)
@@ -69,7 +69,7 @@ test('seeds the built-in Agent Center type when the types file is missing', asyn
     const listed = await listAgentTypes({ root: fixture.root })
     assert.deepEqual(
       listed.types.map((type) => type.id),
-      [AGENT_CENTER_AGENT_TYPE_ID, 'setup-assistant', 'task', 'content-creator'],
+      [FEATURE_AGENT_TYPE_ID, 'setup-assistant', 'task', 'content-creator'],
     )
   } finally {
     await fixture.cleanup()
@@ -104,7 +104,7 @@ test('folds the former custom Agent Center Assistant into the built-in type', as
     const { types } = await readAgentTypes({ root: fixture.root })
     assert.deepEqual(
       types.map((type) => type.id),
-      [AGENT_CENTER_AGENT_TYPE_ID, 'setup-assistant', 'task', 'content-creator'],
+      [FEATURE_AGENT_TYPE_ID, 'setup-assistant', 'task', 'content-creator'],
     )
     assert.match(types[1]!.description ?? '', /Agent Center/)
     await assert.rejects(
@@ -134,7 +134,7 @@ test('creates, lists, and reloads a custom type from local storage', async () =>
     assert.deepEqual(
       listed.types.map((type) => type.id),
       [
-        AGENT_CENTER_AGENT_TYPE_ID,
+        FEATURE_AGENT_TYPE_ID,
         'setup-assistant',
         'task',
         'content-creator',
@@ -205,7 +205,7 @@ test('updates only the provided type fields and never the built-in type', async 
     await assert.rejects(
       updateAgentType({
         root: fixture.root,
-        id: AGENT_CENTER_AGENT_TYPE_ID,
+        id: FEATURE_AGENT_TYPE_ID,
         input: { systemPrompt: 'Replace the feature workflow.' },
       }),
       /cannot be edited/i,
@@ -282,7 +282,7 @@ test('deletes an unreferenced custom type but never the built-in type', async ()
     const deleted = await deleteAgentType({ root: fixture.root, id: 'release-notes' })
     assert.deepEqual(
       deleted.types.map((type) => type.id),
-      [AGENT_CENTER_AGENT_TYPE_ID, 'setup-assistant', 'task', 'content-creator'],
+      [FEATURE_AGENT_TYPE_ID, 'setup-assistant', 'task', 'content-creator'],
     )
     assert.equal(
       (await listAgentTypes({ root: fixture.root, includeArchived: true })).types.length,
@@ -290,13 +290,13 @@ test('deletes an unreferenced custom type but never the built-in type', async ()
     )
 
     await assert.rejects(
-      deleteAgentType({ root: fixture.root, id: AGENT_CENTER_AGENT_TYPE_ID }),
+      deleteAgentType({ root: fixture.root, id: FEATURE_AGENT_TYPE_ID }),
       /cannot be deleted/i,
     )
     await assert.rejects(
       setAgentTypeArchived({
         root: fixture.root,
-        id: AGENT_CENTER_AGENT_TYPE_ID,
+        id: FEATURE_AGENT_TYPE_ID,
         archived: true,
       }),
       /cannot be archived/i,
@@ -309,7 +309,7 @@ test('deletes an unreferenced custom type but never the built-in type', async ()
 test('a stored built-in copy cannot rewrite the built-in type', async () => {
   const fixture = await createTempRoot()
   try {
-    const tampered = builtInAgentCenterAgentType()
+    const tampered = builtInFeatureAgentType()
     await mkdir(join(fixture.root, '.agent-center'), { recursive: true })
     await writeFile(
       typesPath(fixture.root),
@@ -332,9 +332,9 @@ test('a stored built-in copy cannot rewrite the built-in type', async () => {
     )
     const { types } = await readAgentTypes({ root: fixture.root })
     assert.equal(types.length, 4)
-    assert.equal(types[0].id, AGENT_CENTER_AGENT_TYPE_ID)
-    assert.equal(types[0].name, 'Agent Center')
-    assert.equal(types[0].systemPrompt, AGENT_CENTER_AGENT_TYPE_PROMPT)
+    assert.equal(types[0].id, FEATURE_AGENT_TYPE_ID)
+    assert.equal(types[0].name, 'Feature Agent')
+    assert.equal(types[0].systemPrompt, FEATURE_AGENT_TYPE_PROMPT)
     assert.equal(types[0].archivedAt, undefined)
     assert.equal(types[0].builtIn, true)
   } finally {

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { migrateAgentTypeKeys } from './agentType.schema'
 
 export const agentModelRuntimeSchema = z.enum(['codex', 'dsh', 'claude'])
 export const agentModelProviderSchema = z.enum([
@@ -73,7 +74,8 @@ export const agentModelSettingsSchema = z
       .default({}),
     typeDefaults: z
       .record(z.string().trim().min(1).max(64), agentModelTypeDefaultSchema)
-      .default({}),
+      .default({})
+      .transform(migrateAgentTypeKeys),
     models: z.array(agentModelConfigSchema).min(1),
   })
   .superRefine((settings, context) => {

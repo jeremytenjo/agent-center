@@ -4,7 +4,7 @@ import {
 } from '../runtimeActivity/runtimeActivity'
 import { activityKey } from '../../../core/activity/projectActivity/projectActivity'
 import type { DevelopmentSession } from '../../../schemas/activity.schema'
-import { AGENT_CENTER_AGENT_TYPE_ID } from '../../../schemas/agentType.schema'
+import { FEATURE_AGENT_TYPE_ID } from '../../../schemas/agentType.schema'
 import { recordQuestionAnswers } from '../../../core/agents/questionAnswers/questionAnswers'
 import {
   claudeSignInRequiredMessage,
@@ -544,7 +544,7 @@ export function createAgentRunner(props: {
         featureId: args.featureId,
         agentId: args.agent.id,
         conversationId: args.agent.id,
-        agentTypeId: AGENT_CENTER_AGENT_TYPE_ID,
+        agentTypeId: FEATURE_AGENT_TYPE_ID,
         workspaceId: args.agent.worktreeBranch,
         planVersion,
       },
@@ -1715,7 +1715,7 @@ export function createAgentRunner(props: {
           featureId: args.featureId,
           agentId: args.run.agentId,
           conversationId: args.run.agentId,
-          agentTypeId: AGENT_CENTER_AGENT_TYPE_ID,
+          agentTypeId: FEATURE_AGENT_TYPE_ID,
           taskId: args.run.taskId || undefined,
           runId: args.run.taskId ? args.run.id : undefined,
           planVersion: args.run.planVersion || args.planVersion,
@@ -1847,7 +1847,7 @@ export function createAgentRunner(props: {
             runId: run.id,
             agentId: resolved.agent.id,
             conversationId: resolved.agent.id,
-            agentTypeId: AGENT_CENTER_AGENT_TYPE_ID,
+            agentTypeId: FEATURE_AGENT_TYPE_ID,
             workspaceId: resolved.agent.worktreeBranch,
           },
         })

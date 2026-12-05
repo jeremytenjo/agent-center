@@ -7,7 +7,7 @@ import {
   regressionCaseSchema,
 } from './evaluation.schema'
 import { featureIdSchema, rubricIdSchema } from './ids'
-import { questionAnswerRecordSchema } from './agentType.schema'
+import { migrateAgentTypeId, questionAnswerRecordSchema } from './agentType.schema'
 
 export const taskStatusSchema = z.enum([
   'todo',
@@ -172,6 +172,7 @@ export const featureAgentSchema = z
       .trim()
       .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
       .max(64)
+      .transform(migrateAgentTypeId)
       .optional(),
     startedAt: z.string().optional(),
     threadId: z.string().optional(),

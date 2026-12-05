@@ -42,6 +42,18 @@ import { apiDelete, apiPost } from '../../utils/api'
 const effortLabel = (value: string): string =>
   `${value.charAt(0).toUpperCase()}${value.slice(1)}`
 
+/** How each built-in type is started and what it can touch. */
+const builtInNotes: Record<string, string> = {
+  'feature-agent':
+    'Start it from a feature. It works on its own branch with the feature briefing and the Agent Center CLI, and cannot approve plans or merges. Model and effort are chosen per agent.',
+  'setup-assistant':
+    'Opens the Project setup conversation while a project is being set up, and can be started any time from New Agent. It cannot change feature definitions.',
+  task: 'Start it from New Agent. It works in the project with the normal shell and file tools, and cannot change feature definitions.',
+  'content-creator':
+    'Start it from Explore in Content Studio’s Conversations tab, or from New Agent. It reads the attached conversation and the repository, and cannot change feature definitions.',
+  default: 'Starts a conversation with no feature. It cannot change feature definitions.',
+}
+
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : 'The action failed.'
 
@@ -231,10 +243,8 @@ export function AgentTypesPage(props: { scope?: 'global' | 'project' }) {
                 </p>
               </CardHeader>
               <CardContent className='flex flex-col gap-2'>
-                <p className='text-xs text-muted-foreground'>
-                  {type.requiresFeature
-                    ? 'Feature agents choose their model and effort per agent. Agent Center keeps its feature briefing, Agent Center CLI, and approval gates.'
-                    : 'Starts a conversation with no feature. It runs at the repository root, does the task, runs the checks, and reports back; it cannot write features/**.'}
+                <p className='text-xs text-pretty text-muted-foreground'>
+                  {builtInNotes[type.id] ?? builtInNotes.default}
                 </p>
                 <p className='text-xs text-muted-foreground'>
                   This type cannot be edited, archived, or deleted.

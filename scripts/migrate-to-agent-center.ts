@@ -190,7 +190,7 @@ async function migrateConversations(): Promise<void> {
       await writeFile(
         file,
         `${JSON.stringify(
-          { ...conversation, typeId: 'agent-center', typeName: 'Agent Center' },
+          { ...conversation, typeId: 'feature-agent', typeName: 'Feature Agent' },
           null,
           2,
         )}\n`,

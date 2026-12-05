@@ -3,8 +3,9 @@ import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 
 import {
-  AGENT_CENTER_AGENT_TYPE_ID,
-  AGENT_CENTER_AGENT_TYPE_PROMPT,
+  FEATURE_AGENT_TYPE_ID,
+  FEATURE_AGENT_TYPE_PROMPT,
+  LEGACY_FEATURE_AGENT_TYPE_ID,
   CONTENT_CREATOR_AGENT_TYPE_ID,
   CONTENT_CREATOR_AGENT_TYPE_PROMPT,
   LEGACY_AGENT_CENTER_ASSISTANT_NAME,
@@ -57,13 +58,13 @@ const parseOrThrow = <T>(props: {
   return result.data
 }
 
-export function builtInAgentCenterAgentType(): AgentType {
+export function builtInFeatureAgentType(): AgentType {
   return agentTypeSchema.parse({
-    id: AGENT_CENTER_AGENT_TYPE_ID,
-    name: 'Agent Center',
+    id: FEATURE_AGENT_TYPE_ID,
+    name: 'Feature Agent',
     description:
-      'Built-in, feature-bound agent that plans, implements, and verifies one feature. It always loads the feature briefing and never runs general repository conversations.',
-    systemPrompt: AGENT_CENTER_AGENT_TYPE_PROMPT,
+      'Builds one planned feature end to end: it claims the tasks, implements them, records evidence, and verifies the work so you can approve the merge.',
+    systemPrompt: FEATURE_AGENT_TYPE_PROMPT,
     // Feature agents choose their own model and effort per agent. These values
     // only give the built-in type a truthful display default.
     defaultModelId: defaultAgentModelSettings.defaultModelId,
@@ -82,7 +83,7 @@ export function builtInTaskAgentType(): AgentType {
     id: 'task',
     name: 'Task',
     description:
-      'One scoped task at the repository root. Tell it what to do; it does the work, runs the checks, and reports back. No plan, no approvals.',
+      'Does one job you describe, such as a fix or a small change, without a feature plan or approvals. It runs the checks and reports what changed.',
     systemPrompt:
       'Do the one task the user gives you, run the checks that matter, and report what changed and what you verified.',
     defaultModelId: 'gpt-6.1-terra',
@@ -100,7 +101,7 @@ export function builtInSetupAssistantAgentType(): AgentType {
     id: SETUP_ASSISTANT_AGENT_TYPE_ID,
     name: 'Agent Center Assistant',
     description:
-      'Built-in assistant for project setup, Agent Center questions, troubleshooting, upgrades, and fixes or improvements to the Agent Center app itself. It owns the setup conversation on every project page.',
+      'Helps with Agent Center itself: setting up a project, answering questions, troubleshooting, upgrading, and fixing or improving the app.',
     systemPrompt: SETUP_ASSISTANT_AGENT_TYPE_PROMPT,
     defaultModelId: defaultAgentModelSettings.defaultModelId,
     defaultEffort: defaultAgentModelSettings.defaultEffort,
@@ -117,7 +118,7 @@ export function builtInContentCreatorAgentType(): AgentType {
     id: CONTENT_CREATOR_AGENT_TYPE_ID,
     name: 'Content Creator',
     description:
-      'Built-in partner for turning development work into posts, articles, and updates. It proposes ideas grounded in your conversations and code, then drafts them with you.',
+      'Turns your development work into content. It proposes ideas from your conversations and code, then drafts posts, articles, and updates with you.',
     systemPrompt: CONTENT_CREATOR_AGENT_TYPE_PROMPT,
     defaultModelId: defaultAgentModelSettings.defaultModelId,
     defaultEffort: defaultAgentModelSettings.defaultEffort,
@@ -130,7 +131,7 @@ export function builtInContentCreatorAgentType(): AgentType {
 }
 
 const builtInAgentTypes = (): AgentType[] => [
-  builtInAgentCenterAgentType(),
+  builtInFeatureAgentType(),
   builtInSetupAssistantAgentType(),
   builtInTaskAgentType(),
   builtInContentCreatorAgentType(),
@@ -168,6 +169,7 @@ const customTypes = (props: { types: AgentType[] }): AgentType[] => {
   const seen = new Set<string>()
   return props.types.filter((type) => {
     if (builtInIds.has(type.id) && type.id !== 'task') return false
+    if (type.id === LEGACY_FEATURE_AGENT_TYPE_ID) return false
     if (type.id === 'task' && type.requiresFeature === false && type.builtIn) return false
     // The former Agent Center Assistant is now part of the built-in setup
     // assistant. Historical conversations keep their snapshots; the type is
@@ -329,7 +331,8 @@ const slugify = (props: { value: string }): string => {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 48)
-  if (!slug || slug === AGENT_CENTER_AGENT_TYPE_ID) return 'agent-type'
+  if (!slug || slug === FEATURE_AGENT_TYPE_ID || slug === LEGACY_FEATURE_AGENT_TYPE_ID)
+    return 'agent-type'
   return slug
 }
 

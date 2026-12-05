@@ -44,6 +44,7 @@ import {
   type AgentModelSettingsView,
   type AgentModelSummary,
 } from '../../../schemas/agentModel.schema'
+import { migrateAgentTypeKeys } from '../../../schemas/agentType.schema'
 
 const codexHomeKey = Symbol('projectCodexHome')
 const claudeConfigDirKey = Symbol('projectClaudeConfigDir')
@@ -117,6 +118,7 @@ const projectDefaultsSchema = z
     planningEffort: z.string().trim().min(1).max(40).optional(),
     typeDefaults: z
       .record(z.string().trim().min(1).max(64), agentModelTypeDefaultSchema)
+      .transform(migrateAgentTypeKeys)
       .optional(),
   })
   .strip()

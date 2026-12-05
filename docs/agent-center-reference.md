@@ -504,7 +504,7 @@ Feature removal is UI-only. The Settings modal opens the destructive confirmatio
 
 Agent Center runs two kinds of conversation:
 
-- **Feature agents** belong to one feature and resolve to the built-in `agent-center` type. They keep the generated feature briefing, the `$AC_CLI` decision and approval surface, and their plan scope.
+- **Feature agents** belong to one feature and resolve to the built-in `feature-agent` type (Feature Agent). They keep the generated feature briefing, the `$AC_CLI` decision and approval surface, and their plan scope.
 - **Agent conversations** start from a saved custom type in the Agents sidebar and run at the repository root with the normal shell and file tools. Both kinds share one conversation list: feature conversations sit under their features, and agent conversations follow, grouped by type. Selecting a feature opens its agents; selecting an agent conversation opens its chat.
 
 Types and conversations are local and are not committed: types live in `.agent-center/agent-types.json`, conversations in `.agent-center/conversations/<id>.json`. Editing a type is forward-only — a conversation stores the type name, prompt, model, and effort it started with, so an edit only affects conversations created afterward. A type referenced by a conversation can be archived but not deleted, and the built-in Agent Center type can never be edited, archived, or deleted.

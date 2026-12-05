@@ -6,14 +6,14 @@ import {
   resolveAgentInstructionProfile,
 } from '../src/core/agents/agentProfiles/agentProfiles'
 import {
-  builtInAgentCenterAgentType,
+  builtInFeatureAgentType,
   createAgentType,
   listAgentTypes,
 } from '../src/core/agents/agentTypes/agentTypes'
 import { createTempRepository } from './helpers/fixtures'
 
 test('only the built-in Agent Center type resolves the feature profile', async () => {
-  const builtIn = builtInAgentCenterAgentType()
+  const builtIn = builtInFeatureAgentType()
   assert.equal(builtIn.instructionProfile, 'feature')
   assert.equal(resolveAgentInstructionProfile({ type: builtIn }), 'feature')
   assert.equal(

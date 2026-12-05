@@ -14,7 +14,7 @@ import {
   isStartableAgentType,
   listAgentTypes,
 } from '../src/core/agents/agentTypes/agentTypes'
-import { AGENT_CENTER_AGENT_TYPE_ID } from '../src/schemas/agentType.schema'
+import { FEATURE_AGENT_TYPE_ID } from '../src/schemas/agentType.schema'
 
 import { createTempRepository } from './helpers/fixtures'
 
@@ -53,7 +53,7 @@ test('feature agents resolve to the built-in Agent Center type without rewriting
       root: fixture.root,
       featureId: fixture.featureId,
     })
-    assert.equal(listed.agents[0].typeId, AGENT_CENTER_AGENT_TYPE_ID)
+    assert.equal(listed.agents[0].typeId, FEATURE_AGENT_TYPE_ID)
 
     const state = await readStateJson(fixture.stateFile)
     const stored = (state.featureAgents ?? []).find(
@@ -62,7 +62,7 @@ test('feature agents resolve to the built-in Agent Center type without rewriting
     assert.equal('typeId' in stored, false)
     assert.equal(
       resolveFeatureAgentTypeId({ agent: { ...stored, typeId: undefined } }),
-      AGENT_CENTER_AGENT_TYPE_ID,
+      FEATURE_AGENT_TYPE_ID,
     )
   } finally {
     await fixture.cleanup()
@@ -80,18 +80,18 @@ test('an explicit built-in type id stays readable on a feature agent', async () 
     await setStoredTypeId({
       fixture,
       agentId: created.activeAgentId,
-      typeId: AGENT_CENTER_AGENT_TYPE_ID,
+      typeId: FEATURE_AGENT_TYPE_ID,
     })
     const listed = await listFeatureAgents({
       root: fixture.root,
       featureId: fixture.featureId,
     })
-    assert.equal(listed.agents[0].typeId, AGENT_CENTER_AGENT_TYPE_ID)
+    assert.equal(listed.agents[0].typeId, FEATURE_AGENT_TYPE_ID)
     const state = await readStateJson(fixture.stateFile)
     const stored = (state.featureAgents ?? []).find(
       (agent: { id: string }) => agent.id === created.activeAgentId,
     )
-    assert.equal(stored.typeId, AGENT_CENTER_AGENT_TYPE_ID)
+    assert.equal(stored.typeId, FEATURE_AGENT_TYPE_ID)
   } finally {
     await fixture.cleanup()
   }
@@ -121,7 +121,7 @@ test('a custom type id cannot rebind a feature agent away from the built-in type
       root: fixture.root,
       featureId: fixture.featureId,
     })
-    assert.equal(listed.agents[0].typeId, AGENT_CENTER_AGENT_TYPE_ID)
+    assert.equal(listed.agents[0].typeId, FEATURE_AGENT_TYPE_ID)
   } finally {
     await fixture.cleanup()
   }
@@ -131,12 +131,12 @@ test('the built-in type is listed as built-in, requires a feature, and cannot be
   const fixture = await createTempRepository()
   try {
     const { types } = await listAgentTypes({ root: fixture.root, includeArchived: true })
-    const builtIn = types.find((candidate) => candidate.id === AGENT_CENTER_AGENT_TYPE_ID)
+    const builtIn = types.find((candidate) => candidate.id === FEATURE_AGENT_TYPE_ID)
     assert.ok(builtIn)
     assert.equal(builtIn.builtIn, true)
     assert.equal(builtIn.requiresFeature, true)
     await assert.rejects(
-      deleteAgentType({ root: fixture.root, id: AGENT_CENTER_AGENT_TYPE_ID }),
+      deleteAgentType({ root: fixture.root, id: FEATURE_AGENT_TYPE_ID }),
       /cannot be deleted/i,
     )
   } finally {

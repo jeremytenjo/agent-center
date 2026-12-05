@@ -12,7 +12,7 @@ import {
   readAgentModelSettings,
 } from '../agentModelSettings/agentModelSettings'
 import { followDefaultModelId } from '../../../lib/agentModels'
-import { AGENT_CENTER_AGENT_TYPE_ID } from '../../../schemas/agentType.schema'
+import { FEATURE_AGENT_TYPE_ID } from '../../../schemas/agentType.schema'
 import type {
   FeatureAgent,
   FeatureAgentMessage,
@@ -136,7 +136,7 @@ const syncLegacy = (props: {
  */
 export function resolveFeatureAgentTypeId(props: { agent: FeatureAgent }): string {
   const stored = props.agent.typeId?.trim()
-  return stored === AGENT_CENTER_AGENT_TYPE_ID ? stored : AGENT_CENTER_AGENT_TYPE_ID
+  return stored === FEATURE_AGENT_TYPE_ID ? stored : FEATURE_AGENT_TYPE_ID
 }
 
 const toSummary = (props: { agent: FeatureAgent }): FeatureAgentSummary => ({
@@ -230,7 +230,7 @@ export async function createFeatureAgent(props: {
   input: { name?: string; goal?: string; effort?: string; modelId?: string }
 }): Promise<FeatureAgentsView> {
   const settings = await listAgentModelSettings({ root: props.root })
-  const typeDefault = settings.typeDefaults[AGENT_CENTER_AGENT_TYPE_ID]
+  const typeDefault = settings.typeDefaults[FEATURE_AGENT_TYPE_ID]
   // A requested or saved default on a provider that was never connected starts
   // on the connected default instead.
   const { settings: stored } = await readAgentModelSettings({ root: props.root })

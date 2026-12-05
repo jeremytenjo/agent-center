@@ -1,18 +1,36 @@
 import { z } from 'zod'
 
 /**
- * The built-in Agent Center type always exists, cannot be deleted, and is
+ * The built-in Feature Agent type always exists, cannot be deleted, and is
  * the type every feature agent resolves to. Custom types never replace it.
  */
-export const AGENT_CENTER_AGENT_TYPE_ID = 'agent-center'
+export const FEATURE_AGENT_TYPE_ID = 'feature-agent'
+
+/**
+ * The Feature Agent type's id before it was renamed. Stored references to it
+ * are migrated to FEATURE_AGENT_TYPE_ID when they are read.
+ */
+export const LEGACY_FEATURE_AGENT_TYPE_ID = 'agent-center'
+
+/** A stored type id with the legacy Feature Agent id migrated. */
+export const migrateAgentTypeId = (id: string): string =>
+  id === LEGACY_FEATURE_AGENT_TYPE_ID ? FEATURE_AGENT_TYPE_ID : id
+
+/** Type-keyed settings with the legacy Feature Agent key migrated; the current key wins. */
+export function migrateAgentTypeKeys<T>(record: Record<string, T>): Record<string, T> {
+  const legacy = record[LEGACY_FEATURE_AGENT_TYPE_ID]
+  if (legacy === undefined) return record
+  const { [LEGACY_FEATURE_AGENT_TYPE_ID]: _legacy, ...rest } = record
+  return { [FEATURE_AGENT_TYPE_ID]: legacy, ...rest }
+}
 
 /**
  * The built-in type keeps this fixed prompt so a stored copy can never change
  * the Agent Center workflow. Feature agents use the generated feature
  * briefing instead of this text.
  */
-export const AGENT_CENTER_AGENT_TYPE_PROMPT =
-  'This built-in type is bound to a Agent Center feature. Feature agents load the generated feature briefing, the Agent Center CLI, decision drafts, and the plan approval gates. It does not run generic repository conversations.'
+export const FEATURE_AGENT_TYPE_PROMPT =
+  'This built-in type is bound to an Agent Center feature. Feature agents load the generated feature briefing, the Agent Center CLI, decision drafts, and the plan approval gates. It does not run generic repository conversations.'
 
 /**
  * The built-in setup assistant is always available in a project. It owns the
@@ -236,7 +254,7 @@ export const agentConversationSchema = z
   .object({
     schemaVersion: z.literal(1),
     id: agentConversationIdSchema,
-    typeId: agentTypeIdSchema,
+    typeId: agentTypeIdSchema.transform(migrateAgentTypeId),
     typeName: agentTypeNameSchema,
     systemPrompt: agentPromptSchema,
     modelId: agentModelIdSchema,

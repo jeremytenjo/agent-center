@@ -26,7 +26,7 @@ import {
   importProviderModel,
   setAgentTypeDefault,
 } from '../src/core/agents/agentModelSettings/agentModelSettings'
-import { AGENT_CENTER_AGENT_TYPE_ID } from '../src/schemas/agentType.schema'
+import { FEATURE_AGENT_TYPE_ID } from '../src/schemas/agentType.schema'
 
 const createTempRoot = async (): Promise<{
   root: string
@@ -307,7 +307,7 @@ test('rejects unknown, archived, and feature-bound types', async () => {
     await assert.rejects(
       createAgentConversation({
         root: fixture.root,
-        input: { typeId: AGENT_CENTER_AGENT_TYPE_ID },
+        input: { typeId: FEATURE_AGENT_TYPE_ID },
       }),
       /only starts conversations from a feature/i,
     )
@@ -783,7 +783,7 @@ test('groups conversations by type and keeps archived type groups visible', asyn
     )
     // The Agent Center type is feature-bound and never groups generic conversations.
     assert.equal(
-      groups.some((group) => group.typeId === AGENT_CENTER_AGENT_TYPE_ID),
+      groups.some((group) => group.typeId === FEATURE_AGENT_TYPE_ID),
       false,
     )
 

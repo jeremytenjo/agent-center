@@ -126,7 +126,7 @@ test('upgrades both installed activity v2 variants without rewriting their ledge
       const result = migrateDatabase({ database, schemas: [schema] }).migration
       assert.deepEqual(
         result.applied.map((item) => item.version),
-        [3, 4, 5, 6],
+        [3, 4, 5, 6, 7],
       )
       assert.deepEqual(
         database.prepare(`SELECT * FROM ${migrationLedgerTable} WHERE version = 2`).get(),

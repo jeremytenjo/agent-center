@@ -224,5 +224,14 @@ export const activityDatabaseSchema: DatabaseSchema = {
       ALTER TABLE activity_coverage ADD COLUMN title TEXT;
       `,
     },
+    {
+      version: 7,
+      name: 'feature agent type id',
+      sql: `
+      UPDATE activity_sessions
+      SET identity_json = json_set(identity_json, '$.agentTypeId', 'feature-agent')
+      WHERE json_extract(identity_json, '$.agentTypeId') = 'agent-center';
+      `,
+    },
   ],
 }

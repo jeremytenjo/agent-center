@@ -15,6 +15,7 @@ import { join } from 'node:path'
 import {
   agentConversationInputSchema,
   agentConversationSchema,
+  migrateAgentTypeId,
   agentConversationUpdateInputSchema,
   conversationChangeDiffLimit,
   type AgentConversation,
@@ -543,7 +544,7 @@ export async function referencedAgentTypeIds(props: {
       const raw = await readFile(join(directory, entry), 'utf8')
       const parsed: unknown = JSON.parse(raw)
       const typeId = (parsed as { typeId?: unknown } | null)?.typeId
-      if (typeof typeId === 'string' && typeId) ids.add(typeId)
+      if (typeof typeId === 'string' && typeId) ids.add(migrateAgentTypeId(typeId))
     } catch {
       // An unreadable file cannot name a type; leave it in place.
     }

@@ -8,7 +8,7 @@ import {
   type DevelopmentSession,
 } from '../../../schemas/activity.schema'
 import {
-  AGENT_CENTER_AGENT_TYPE_ID,
+  FEATURE_AGENT_TYPE_ID,
   type AgentConversation,
 } from '../../../schemas/agentType.schema'
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
@@ -201,7 +201,7 @@ export function projectFeatureActivity(props: {
     const identity = {
       agentId: agent.id,
       conversationId: agent.id,
-      agentTypeId: AGENT_CENTER_AGENT_TYPE_ID,
+      agentTypeId: FEATURE_AGENT_TYPE_ID,
       workspaceId: 'worktreeBranch' in agent ? agent.worktreeBranch : undefined,
     }
     const before = previousAgents.get(agent.id)
@@ -300,7 +300,7 @@ export function projectFeatureActivity(props: {
       planVersion: run.planVersion,
       agentId: run.agentId,
       conversationId: run.agentId,
-      agentTypeId: AGENT_CENTER_AGENT_TYPE_ID,
+      agentTypeId: FEATURE_AGENT_TYPE_ID,
       nativeSessionId: run.threadId,
       workspaceId: props.state.featureAgents?.find((agent) => agent.id === run.agentId)
         ?.worktreeBranch,
