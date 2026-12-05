@@ -2201,24 +2201,18 @@ export function AgentSidebar(props: {
         <div className='flex min-h-0 flex-1 flex-col gap-3'>
           <div className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-0.5'>
             <EmptyState
-              title='No features yet'
-              body='Create a feature to start a conversation, or start an agent conversation without one.'
+              title='No agents yet'
+              body='Start an agent conversation to plan, build, or ask about this project.'
               action={
-                <div className='flex flex-wrap items-center justify-center gap-2'>
-                  <Button size='sm' className='gap-1.5' onClick={props.onCreateFeature}>
-                    <PlusIcon aria-hidden='true' />
-                    New feature
-                  </Button>
-                  <Button
-                    size='sm'
-                    variant='outline'
-                    className='gap-1.5'
-                    onClick={() => setTypePickerOpen(true)}
-                  >
-                    <PlusIcon aria-hidden='true' />
-                    New agent
-                  </Button>
-                </div>
+                <Button
+                  size='sm'
+                  variant='outline'
+                  className='gap-1.5'
+                  onClick={() => setTypePickerOpen(true)}
+                >
+                  <PlusIcon aria-hidden='true' />
+                  New agent
+                </Button>
               }
             />
             <AgentConversationErrors data={agentConversations} />
