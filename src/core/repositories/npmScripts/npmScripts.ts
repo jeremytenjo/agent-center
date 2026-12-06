@@ -14,17 +14,23 @@ function readScripts(packageJson: unknown): NpmScript[] {
     .sort((left, right) => left.name.localeCompare(right.name))
 }
 
-/** Reads the scripts block from the project's package.json. */
+/**
+ * Reads the scripts block from the project's package.json. `hasPackageJson` is
+ * false only when the file is missing, so a project without one is not asked
+ * for a dev script.
+ */
 export async function readNpmScripts(props: {
   root: string
-}): Promise<{ scripts: NpmScript[] }> {
+}): Promise<{ hasPackageJson: boolean; scripts: NpmScript[] }> {
+  let text: string
   try {
-    return {
-      scripts: readScripts(
-        JSON.parse(await readFile(join(props.root, 'package.json'), 'utf8')),
-      ),
-    }
+    text = await readFile(join(props.root, 'package.json'), 'utf8')
   } catch {
-    return { scripts: [] }
+    return { hasPackageJson: false, scripts: [] }
+  }
+  try {
+    return { hasPackageJson: true, scripts: readScripts(JSON.parse(text)) }
+  } catch {
+    return { hasPackageJson: true, scripts: [] }
   }
 }

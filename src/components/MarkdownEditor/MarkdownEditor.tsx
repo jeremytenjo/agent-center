@@ -166,7 +166,7 @@ export function MarkdownEditor(props: {
   return (
     <div
       className={cn(
-        'flex min-h-0 flex-col overflow-hidden rounded-xl border bg-muted/40 focus-within:border-ring/30 focus-within:ring-2 focus-within:ring-ring/20',
+        'flex min-h-0 flex-col overflow-hidden rounded-xl border bg-muted/40',
         props.disabled && 'opacity-50',
         props.className,
       )}

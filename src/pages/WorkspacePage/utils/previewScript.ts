@@ -4,8 +4,12 @@ export function resolvePreviewScript(props: {
   args: string[] | null
   port: string
   scripts: string[]
+  /** False when the project has no package.json, so no npm script is asked for. */
+  hasPackageJson?: boolean
 }):
   | { script: string; command: string; error: null; fix: null }
+  /** Nothing to start: the preview waits for a server the project runs itself. */
+  | { script: null; command: null; error: null; fix: null }
   | {
       script: null
       command: null
@@ -37,6 +41,8 @@ export function resolvePreviewScript(props: {
     }
   }
   const configured = props.configured?.trim() ?? ''
+  if (!configured && props.hasPackageJson === false)
+    return { script: null, command: null, error: null, fix: null }
   if (!configured) {
     return {
       script: null,

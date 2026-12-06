@@ -11,6 +11,32 @@ import {
   subscribePreviewTerminalRun,
 } from '../src/lib/previewTerminalRun'
 
+test('does not ask for a preview npm script without a package.json', () => {
+  assert.deepEqual(
+    resolvePreviewScript({
+      configured: null,
+      customCommand: null,
+      args: null,
+      port: '8081',
+      scripts: [],
+      hasPackageJson: false,
+    }),
+    { script: null, command: null, error: null, fix: null },
+  )
+  // A configured preview.command still runs.
+  assert.equal(
+    resolvePreviewScript({
+      configured: null,
+      customCommand: 'python3',
+      args: ['-m', 'http.server', '{port}'],
+      port: '8081',
+      scripts: [],
+      hasPackageJson: false,
+    }).command,
+    'python3 -m http.server 8081',
+  )
+})
+
 test('uses only the configured preview script or command', () => {
   assert.deepEqual(
     resolvePreviewScript({

@@ -21,6 +21,7 @@ test('reads, filters, and sorts package.json scripts', async () => {
       }),
     )
     assert.deepEqual(await readNpmScripts({ root }), {
+      hasPackageJson: true,
       scripts: [
         { name: 'build', command: 'vite build' },
         { name: 'test', command: 'node --test' },
@@ -34,11 +35,20 @@ test('reads, filters, and sorts package.json scripts', async () => {
 test('returns no scripts for a missing, invalid, or scriptless package.json', async () => {
   const root = await mkdtemp(join(tmpdir(), 'agent-center-npm-scripts-'))
   try {
-    assert.deepEqual(await readNpmScripts({ root }), { scripts: [] })
+    assert.deepEqual(await readNpmScripts({ root }), {
+      hasPackageJson: false,
+      scripts: [],
+    })
     await writeFile(join(root, 'package.json'), '{')
-    assert.deepEqual(await readNpmScripts({ root }), { scripts: [] })
+    assert.deepEqual(await readNpmScripts({ root }), {
+      hasPackageJson: true,
+      scripts: [],
+    })
     await writeFile(join(root, 'package.json'), JSON.stringify({ scripts: [] }))
-    assert.deepEqual(await readNpmScripts({ root }), { scripts: [] })
+    assert.deepEqual(await readNpmScripts({ root }), {
+      hasPackageJson: true,
+      scripts: [],
+    })
   } finally {
     await rm(root, { recursive: true, force: true })
   }

@@ -39,6 +39,26 @@ test('reports every setup issue for an unconfigured project', () => {
   )
 })
 
+test('asks for a dev script only when the project has a package.json', () => {
+  const configured: ProjectConfigView = {
+    ...base,
+    source: 'config',
+    config: {
+      ...base.config,
+      features: { path: 'features', fullPath: '/repo/features', exists: true },
+    },
+  }
+  const ids = (hasPackageJson: boolean) =>
+    deriveProjectSetupIssues({
+      config: configured,
+      isRepo: true,
+      scripts: [],
+      hasPackageJson,
+    }).map((issue) => issue.id)
+  assert.deepEqual(ids(true), ['dev'])
+  assert.deepEqual(ids(false), [])
+})
+
 test('reports nothing for a configured project', () => {
   const issues = deriveProjectSetupIssues({
     config: {

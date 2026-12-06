@@ -12,7 +12,10 @@ import {
 import { apiGet } from '../../utils/api'
 
 type SourceControlStatus = { isRepo: boolean }
-type NpmScripts = { scripts: { name: string; command: string }[] }
+type NpmScripts = {
+  hasPackageJson?: boolean
+  scripts: { name: string; command: string }[]
+}
 
 /**
  * The checks that keep an Agent Center project from planning, previewing, or
@@ -44,6 +47,7 @@ export function useProjectSetup(): {
     config: config.data,
     isRepo: source.data?.isRepo,
     scripts: scripts.data?.scripts,
+    hasPackageJson: scripts.data?.hasPackageJson,
   })
   return {
     issues,

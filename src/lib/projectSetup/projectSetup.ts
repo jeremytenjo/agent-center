@@ -184,6 +184,8 @@ export function deriveProjectSetupIssues(props: {
   config: ProjectConfigView | undefined
   isRepo: boolean | undefined
   scripts: { name: string }[] | undefined
+  /** False when the project has no package.json; it then needs no dev script. */
+  hasPackageJson?: boolean
 }): ProjectSetupIssue[] {
   const issues: ProjectSetupIssue[] = []
   if (props.isRepo === false) {
@@ -222,7 +224,13 @@ export function deriveProjectSetupIssues(props: {
     props.scripts?.some((script) => script.name === (configuredScript ?? fallbackScript)),
   )
   const hasPreviewCommand = Boolean(props.config?.config.preview.command)
-  if (props.config && props.scripts && !hasDevScript && !hasPreviewCommand) {
+  if (
+    props.config &&
+    props.scripts &&
+    props.hasPackageJson !== false &&
+    !hasDevScript &&
+    !hasPreviewCommand
+  ) {
     issues.push({
       id: 'dev',
       title: 'No dev or preview script',

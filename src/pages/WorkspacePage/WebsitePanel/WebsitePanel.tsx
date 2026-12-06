@@ -311,7 +311,7 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
         }
         diagnostics: { message?: string }[]
       }>({ path: '/api/project/config?workspace=main' }),
-      apiGet<{ scripts: PreviewScriptOption[] }>({
+      apiGet<{ hasPackageJson?: boolean; scripts: PreviewScriptOption[] }>({
         path: '/api/project/npm-scripts?workspace=main',
       }),
     ])
@@ -335,6 +335,7 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
           args: preview?.args ?? null,
           port: new URL(props.params.url).port,
           scripts: scripts.scripts.map((item) => item.name),
+          hasPackageJson: scripts.hasPackageJson ?? true,
         })
         if (resolved.error) {
           setPreviewSetupError(resolved.error)
@@ -345,10 +346,8 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
           return
         }
         setPreviewSetupError(null)
-        if (resolved.script && resolved.command) {
-          setPreviewScript(resolved.script)
-          setPreviewCommand(resolved.command)
-        }
+        setPreviewScript(resolved.script ?? '')
+        setPreviewCommand(resolved.command ?? '')
       })
       .catch(() => {
         if (!cancelled) {

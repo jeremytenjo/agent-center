@@ -337,21 +337,6 @@ export function DesktopTitleBar() {
       <div className='ml-auto flex min-w-0 items-center gap-2'>
         {outsideProject ? null : <HostUpdateControls />}
         {outsideProject ? null : <ProviderUsageStatus />}
-        {pinned ? (
-          <Button
-            type='button'
-            variant='titlebar'
-            size='icon-xs'
-            className='[app-region:no-drag]'
-            aria-label='Unpin from Top'
-            aria-pressed
-            title='Unpin from Top'
-            disabled={pending}
-            onClick={() => void toggle().catch(() => undefined)}
-          >
-            <PinStateIcon className='size-4' pinned />
-          </Button>
-        ) : null}
         {outsideProject ? null : (
           <Button
             type='button'
@@ -373,6 +358,21 @@ export function DesktopTitleBar() {
           }
           placement='titlebar'
         />
+        {pinned ? (
+          <Button
+            type='button'
+            variant='titlebar'
+            size='icon-xs'
+            className='[app-region:no-drag]'
+            aria-label='Unpin from Top'
+            aria-pressed
+            title='Unpin from Top'
+            disabled={pending}
+            onClick={() => void toggle().catch(() => undefined)}
+          >
+            <PinStateIcon pinned />
+          </Button>
+        ) : null}
         <Button
           type='button'
           variant='titlebar'
