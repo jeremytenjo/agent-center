@@ -21,10 +21,12 @@ import { AgentTypesPage } from '../AgentTypesPage/AgentTypesPage'
 import { AgentTypeDetailPage } from '../AgentTypeDetailPage/AgentTypeDetailPage'
 import { useProviderSource } from '../AgentSettingsPage/ProviderSourceSettings/ProviderSourceSettings'
 import { DebugSettings } from './DebugSettings/DebugSettings'
+import { PermissionsSettings } from './PermissionsSettings/PermissionsSettings'
 
 const APP_SETTINGS_TABS: { id: AppSettingsTab; label: string }[] = [
   { id: 'ai-providers', label: 'AI Providers' },
   { id: 'agent-types', label: 'Agent Types' },
+  { id: 'permissions', label: 'Permissions' },
   { id: 'debug', label: 'Debug' },
 ]
 
@@ -78,6 +80,7 @@ function AppSettingsContent(props: {
   const { data, error } = useProviderSource()
   const [headerActions, setHeaderActions] = useState<HTMLDivElement | null>(null)
   const debug = props.tab === 'debug'
+  const permissions = props.tab === 'permissions'
   const providers = props.tab === 'ai-providers'
   return (
     <div
@@ -113,9 +116,11 @@ function AppSettingsContent(props: {
                 <p className='max-w-xl text-pretty text-sm text-foreground/75'>
                   {debug
                     ? 'Inspect running project servers and processes on this machine.'
-                    : providers
-                      ? 'Shared provider accounts and model defaults across projects.'
-                      : 'Agent types every project can start. A project can override them in its own settings.'}
+                    : permissions
+                      ? 'macOS access that Agent Center and the agents it runs share.'
+                      : providers
+                        ? 'Shared provider accounts and model defaults across projects.'
+                        : 'Agent types every project can start. A project can override them in its own settings.'}
                 </p>
               </div>
               {providers ? (
@@ -204,6 +209,9 @@ function AppSettingsContent(props: {
             ) : (
               <AgentTypesPage scope='global' />
             )}
+          </TabsContent>
+          <TabsContent value='permissions' className='flex flex-col gap-6'>
+            <PermissionsSettings />
           </TabsContent>
           <TabsContent value='debug' className='flex flex-col gap-6'>
             <DebugSettings section={props.section ?? 'terminal-processes'} />

@@ -6,6 +6,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 import { spawn } from 'node:child_process'
 import path from 'node:path'
 import { prepareAppBundle } from './appBundle/prepareAppBundle'
+import {
+  launchCommand,
+  prepareDisclaimedLauncher,
+} from './appBundle/disclaimedLauncher/disclaimedLauncher'
 import { desktopBuildOptions } from './desktopBuildOptions/desktopBuildOptions'
 import {
   ensureDesktopRenderer,
@@ -21,6 +25,18 @@ delete env.ELECTRON_RUN_AS_NODE
 env.AGENT_CENTER_SUPERVISED = '1'
 
 const { executable } = prepareAppBundle({ home: path.join(__dirname, '..'), electron })
+// Agent Center owns its Screen Recording and Accessibility grants instead of
+// borrowing them from whatever started it (see disclaimedLauncher).
+const { launcher } = prepareDisclaimedLauncher({
+  cacheDirectory: path.join(
+    __dirname,
+    '..',
+    'node_modules',
+    '.cache',
+    'agent-center-electron',
+  ),
+})
+const app = launchCommand({ launcher, executable, args: ['.'] })
 const fromSource = process.argv.includes('--source')
 if (fromSource) env.AGENT_CENTER_SOURCE = '1'
 const electronArgs = process.argv.slice(2).filter((arg) => arg !== '--source')
@@ -44,7 +60,7 @@ async function runFromSnapshot(
     const snapshot = (await resolveHostSnapshot({ userData: defaultUserData() })) ?? first
     await ensureDesktopRenderer({ path: snapshot.path })
     console.log(`Agent Center is running from snapshot ${snapshot.commit.slice(0, 12)}.`)
-    running = spawn(executable, ['.', ...electronArgs], {
+    running = spawn(app.command, [...app.args, ...electronArgs], {
       cwd: snapshot.path,
       stdio: 'inherit',
       env: { ...env, AGENT_CENTER_SOURCE: '' },
@@ -99,7 +115,7 @@ const watcher = await context({
 
 /** Starts Electron from this checkout; Reload in the app starts it again the same way. */
 function startChild(): void {
-  child = spawn(executable, ['.', ...electronArgs], {
+  child = spawn(app.command, [...app.args, ...electronArgs], {
     cwd: path.resolve(__dirname, '..'),
     stdio: 'inherit',
     env,

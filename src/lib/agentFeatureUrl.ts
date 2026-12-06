@@ -1,3 +1,5 @@
+import { projectStorageKey } from './projectStorage/projectStorage'
+
 /** The header settings control. */
 export function agentCenterSettingsLink(): { href: string; target?: '_blank' } {
   return { href: withAgentCenterParams('#/agent-center/settings/general') }
@@ -27,6 +29,49 @@ export function readAgentConversationParam(): string | null {
 }
 
 const storedConversationKey = 'ac:agent-selected-conversation'
+
+/** The hash params that say which chat is open. */
+const chatParams = ['agentFeature', 'agent', 'conversation']
+const lastChatKey = 'ac:last-agent-chat'
+
+/** Remembers the open chat per project, so a reopened window shows it again. */
+function rememberAgentChat(props: { search: URLSearchParams }): void {
+  try {
+    const chat = new URLSearchParams()
+    for (const name of chatParams) {
+      const value = props.search.get(name)
+      if (value) chat.set(name, value)
+    }
+    const key = projectStorageKey({ key: lastChatKey })
+    if (chat.size) window.localStorage.setItem(key, chat.toString())
+    else window.localStorage.removeItem(key)
+  } catch {
+    /* The chat stays open for this window only. */
+  }
+}
+
+/**
+ * Puts the project's last open chat back into the hash when a window opens
+ * without one. Call it once, after the project storage scope is set.
+ */
+export function restoreLastAgentChat(): void {
+  if (typeof window === 'undefined') return
+  const hash = window.location.hash || '#/'
+  const [path] = hash.split('?')
+  const search = new URLSearchParams(queryFor(hash))
+  if (chatParams.some((name) => search.has(name))) return
+  let saved: string | null
+  try {
+    saved = window.localStorage.getItem(projectStorageKey({ key: lastChatKey }))
+  } catch {
+    return
+  }
+  if (!saved) return
+  for (const [name, value] of new URLSearchParams(saved))
+    if (chatParams.includes(name)) search.set(name, value)
+  if (!search.size) return
+  window.history.replaceState(null, '', `${path}?${search.toString()}`)
+}
 
 export function readStoredAgentConversation(): string | null {
   if (typeof window === 'undefined') return null
@@ -60,6 +105,7 @@ export function writeAgentConversationParam(
   const search = new URLSearchParams(queryFor(hash))
   if (params.conversationId) search.set('conversation', params.conversationId)
   else search.delete('conversation')
+  rememberAgentChat({ search })
   const next = `${path}${search.size ? `?${search.toString()}` : ''}`
   if (window.location.hash === next) return
   if (options.replace) window.history.replaceState(null, '', next)
@@ -83,6 +129,7 @@ export function writeAgentCenterParams(
     else search.delete('agent')
   }
   if (params.featureId === null) search.delete('agent')
+  rememberAgentChat({ search })
   const next = `${path}${search.size ? `?${search.toString()}` : ''}`
   if (window.location.hash === next) return
   if (options.replace) window.history.replaceState(null, '', next)

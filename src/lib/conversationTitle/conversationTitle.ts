@@ -25,3 +25,49 @@ export function deriveConversationTitle(props: {
   const boundary = cut.lastIndexOf(' ')
   return `${(boundary > 20 ? cut.slice(0, boundary) : cut).trimEnd()}…`
 }
+
+/** The most words a generated title keeps. */
+const MAX_GENERATED_WORDS = 6
+
+/** Asks a model for a short name that says what the first message wants. */
+export function conversationTitlePrompt(props: {
+  message: string
+  attachments?: { name: string }[]
+}): string {
+  const attachments = props.attachments?.length
+    ? `\nAttached files: ${props.attachments.map((file) => file.name).join(', ')}`
+    : ''
+  return [
+    'Name this conversation from the user’s first message.',
+    'Reply with only the name: 2 to 5 words, sentence case, saying what the user wants done.',
+    'Summarize the request instead of copying its opening words. No quotes, no trailing punctuation, no explanation.',
+    '',
+    '<message>',
+    props.message.slice(0, 4000),
+    '</message>',
+    attachments,
+  ].join('\n')
+}
+
+/**
+ * The first line of a model's reply, without quotes, labels, markdown or
+ * trailing punctuation, kept to a few words. Undefined when nothing usable is left.
+ */
+export function cleanGeneratedTitle(props: { text: string }): string | undefined {
+  const line =
+    props.text
+      .split('\n')
+      .map((candidate) => candidate.trim())
+      .find((candidate) => candidate.length > 0 && !candidate.startsWith('```')) ?? ''
+  const cleaned = line
+    .replace(/^(?:title|name|conversation(?: name| title)?)\s*:\s*/i, '')
+    .replace(/^[#*_>\-\s]+|[*_\s]+$/g, '')
+    .replace(/^["'`“‘]+|["'`”’]+$/g, '')
+    .replace(/[.!?:;,]+$/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!cleaned) return undefined
+  const words = cleaned.split(' ')
+  const short = words.slice(0, MAX_GENERATED_WORDS).join(' ')
+  return short.charAt(0).toUpperCase() + short.slice(1)
+}

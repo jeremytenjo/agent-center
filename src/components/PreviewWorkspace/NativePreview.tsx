@@ -22,6 +22,12 @@ export type HostView =
       updateAvailable: boolean
     }
 
+export type SystemPermissionStatus = {
+  supported: boolean
+  screen: 'granted' | 'denied' | 'not-determined' | 'restricted' | 'unknown'
+  accessibility: boolean
+}
+
 declare global {
   interface Window {
     agentCenterDesktop?: {
@@ -30,6 +36,12 @@ declare global {
       confirmPublishing?: (input: unknown) => Promise<unknown>
       isAlwaysOnTop: () => Promise<boolean>
       toggleAlwaysOnTop: () => Promise<boolean>
+      /** macOS Screen Recording and Accessibility access, which agents inherit. */
+      systemPermissions?: () => Promise<SystemPermissionStatus>
+      /** Shows the macOS prompt, or opens its System Settings pane once answered. */
+      requestSystemPermission?: (
+        permission: 'screen' | 'accessibility',
+      ) => Promise<SystemPermissionStatus>
       /** Bring the app window and its UI web contents forward. */
       focusWindow?: () => void
       showTitleBarMenu?: (props: { pinned?: boolean; agentsOpen?: boolean }) => void

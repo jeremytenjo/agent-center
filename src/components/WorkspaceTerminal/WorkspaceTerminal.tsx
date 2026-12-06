@@ -46,7 +46,6 @@ export function WorkspaceTerminal(props: {
   script?: string
   preview?: boolean
   previewStart?: boolean
-  exitAfterCommand?: boolean
   onProcessChange?: (title: string | null) => void
 }) {
   const element = useRef<HTMLDivElement>(null)
@@ -210,13 +209,9 @@ export function WorkspaceTerminal(props: {
         if (socket.readyState !== WebSocket.OPEN) return
         if (reattached || sentCommands.has(sessionId)) return
         sentCommands.add(sessionId)
-        const exitSequence = /Win/i.test(navigator.platform) ? ' & exit' : '; exit'
-        socket.send(
-          JSON.stringify({
-            type: 'input',
-            data: props.exitAfterCommand ? `${command}${exitSequence}\r` : `${command}\r`,
-          }),
-        )
+        // Scripts leave the shell open when they finish, so the output and a
+        // prompt stay available instead of the session ending.
+        socket.send(JSON.stringify({ type: 'input', data: `${command}\r` }))
       }, 250)
     }
     const sendResize = () => {
@@ -463,7 +458,6 @@ export function WorkspaceTerminal(props: {
     attempt,
     measured,
     props.command,
-    props.exitAfterCommand,
     props.preview,
     props.previewStart,
     props.script,

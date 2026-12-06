@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import './styles.css'
 import { setProjectStartup } from './lib/projectStartup/projectStartup'
 import { setProjectStorageScope } from './lib/projectStorage/projectStorage'
+import { restoreLastAgentChat } from './lib/agentFeatureUrl'
 
 function ProjectShellPainted() {
   useEffect(() => {
@@ -44,6 +45,7 @@ async function start(): Promise<void> {
   ])
   const DesktopTitleBar = titleBar?.DesktopTitleBar
   setProjectStorageScope({ scope: storageScope })
+  restoreLastAgentChat()
 
   const renderer = createRoot(root)
   const render = (props: { App?: ComponentType }) => {

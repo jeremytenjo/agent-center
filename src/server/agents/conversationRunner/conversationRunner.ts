@@ -15,7 +15,6 @@ import {
   readGitChanges,
   turnFileChanges,
   readGitRevision,
-  type GitChange,
 } from '../gitChanges/gitChanges'
 import {
   SETUP_ASSISTANT_AGENT_TYPE_ID,
@@ -33,10 +32,7 @@ import {
   type PerTurnEvent,
 } from '../claudeStream/claudeStream'
 import { prepareRuntimeCapabilities } from '../agentCapabilities/runtimeCapabilityAdapters/runtimeCapabilityAdapters'
-import {
-  createRuntimeTurnHandlers,
-  type RuntimeTurnEvent,
-} from '../turnEngine/runtimeTurnHandlers/runtimeTurnHandlers'
+import { createRuntimeTurnHandlers } from '../turnEngine/runtimeTurnHandlers/runtimeTurnHandlers'
 import { spawnDshTurn } from '../turnEngine/spawnDshTurn/spawnDshTurn'
 import { startClaudeTurn } from '../turnEngine/startClaudeTurn/startClaudeTurn'
 import { writeDshPatch } from '../turnEngine/writeDshPatch/writeDshPatch'
@@ -52,7 +48,6 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
-
 import {
   appendAgentConversationMessages,
   deleteAgentConversation,
@@ -66,12 +61,12 @@ import { createClaudeProcessPool } from '../claudeProcessPool/createClaudeProces
 import { resolveFeaturesRoot } from '../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { conversationInstructions } from '../conversationInstructions/conversationInstructions'
 import { deriveConversationTitle } from '../../../lib/conversationTitle/conversationTitle'
+import { refineConversationTitle } from './utils/refineConversationTitle'
 import { decodeAttachments } from '../attachments/attachments'
 import {
   changedFeaturePaths,
   restoreFeatureTree,
   snapshotFeatureTree,
-  type FeatureTreeSnapshot,
 } from '../featureWriteGuard/featureWriteGuard'
 import { describeCodexTurnFailure } from '../runtimeFailures/runtimeFailures'
 import {
@@ -83,6 +78,14 @@ import {
   type AgentModelConnection,
 } from '../../../core/agents/agentModelSettings/agentModelSettings'
 import type { AgentModelConfig } from '../../../schemas/agentModel.schema'
+import {
+  type CodexClient,
+  type ConversationInspection,
+  type DshEvent,
+  type DshJob,
+  type PendingQuestion,
+  type ResolvedConversation,
+} from './conversationRunnerTypes'
 
 type RpcMessage = {
   id?: number | string
@@ -90,78 +93,6 @@ type RpcMessage = {
   params?: Record<string, any>
   result?: any
   error?: { message?: string }
-}
-
-type DshEvent = RuntimeTurnEvent
-
-type DshJob = {
-  runtime: Exclude<AgentModelConfig['runtime'], 'codex'>
-  setupConversation: boolean
-  activity: RuntimeActivity
-  child: ChildProcessWithoutNullStreams
-  antigravity?: ReturnType<typeof antigravityTurn>
-  busy: boolean
-  progress: string
-  stopped?: boolean
-  finished?: boolean
-  runtimeRoot: string
-  baseline: GitChange[]
-  startRevision: string | null
-  /** Where the runtime asks questions this turn. */
-  questionDirectory: string
-  /** Per-turn files removed when the turn ends. */
-  turnDirectories: string[]
-  /** Frees a warm Claude process for the next turn. */
-  end: () => void
-  featureSnapshot: FeatureTreeSnapshot
-  featuresPath: string
-  activities: ProviderActivity[]
-  sequence: number
-}
-
-type PendingApproval = {
-  id: string
-  requestId: number | string
-  kind: 'command' | 'file' | 'permissions' | 'other'
-  title: string
-  command?: string
-  cwd?: string
-  reason?: string
-  permissions?: Record<string, unknown>
-}
-type PendingQuestion = { id: string; questions: unknown[]; createdAt?: string }
-
-type CodexClient = {
-  activity?: RuntimeActivity
-  child: ChildProcessWithoutNullStreams
-  busy: boolean
-  progress: string
-  approvals: PendingApproval[]
-  activities: ProviderActivity[]
-  stopped?: boolean
-  threadId?: string
-  runtimeRoot: string
-  baseline: GitChange[]
-  startRevision: string | null
-  call: (method: string, params: unknown) => Promise<any>
-  notify: (method: string, params?: unknown) => void
-}
-
-type ResolvedConversation = {
-  conversation: Awaited<ReturnType<typeof getAgentConversation>>
-  model: AgentModelConfig
-}
-
-export type ConversationInspection = {
-  conversation: Awaited<ReturnType<typeof getAgentConversation>>
-  busy: boolean
-  progress: string
-  runtimeError: string | null
-  approval: PendingApproval | null
-  question: PendingQuestion | null
-  model: string
-  runtime: AgentModelConfig['runtime'] | null
-  activities: ReturnType<typeof providerActivityItems>['items']
 }
 
 /** After a turn, its file changes and its plan (collapsed in the UI) stay on screen. */
@@ -1230,6 +1161,16 @@ export function createConversationRunner(props: {
         await Promise.all(attachments.map((file) => rm(file.path, { force: true })))
         throw error
       }
+      // The first line is a placeholder until a model names the conversation.
+      if (derivedTitle)
+        void refineConversationTitle({
+          root: props.root,
+          conversationId: args.conversationId,
+          placeholder: derivedTitle,
+          message,
+          ...(args.attachments ? { attachments: args.attachments } : {}),
+          settle: enqueueSettle,
+        })
       const legacySetupConversation =
         resolved.conversation.typeId === 'task' &&
         resolved.conversation.title === 'Project setup'

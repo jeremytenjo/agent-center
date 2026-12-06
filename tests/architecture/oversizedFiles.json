@@ -23,6 +23,6 @@
   "src/pages/WorkspacePage/WebsitePanel/WebsitePanel.tsx": 896,
   "src/pages/WorkspacePage/WebsiteToolbar.tsx": 850,
   "src/server/agents/agentRunner/agentRunner.ts": 2467,
-  "src/server/agents/conversationRunner/conversationRunner.ts": 1411,
+  "src/server/agents/conversationRunner/conversationRunner.ts": 1352,
   "src/server/agents/runtimeRecovery/supervisor.ts": 1322
 }

@@ -3,6 +3,9 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   isMac: process.platform === 'darwin',
   isAlwaysOnTop: () => ipcRenderer.invoke('window:is-always-on-top'),
   toggleAlwaysOnTop: () => ipcRenderer.invoke('window:toggle-always-on-top'),
+  systemPermissions: () => ipcRenderer.invoke('permissions:status'),
+  requestSystemPermission: (permission: string) =>
+    ipcRenderer.invoke('permissions:request', permission),
   focusWindow: () => ipcRenderer.send('window:focus'),
   showTitleBarMenu: (props: unknown) => ipcRenderer.send('window:title-menu', props),
   onTitleBarMenuAction: (callback: (action: string) => void) => {
@@ -11,7 +14,8 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
     ipcRenderer.on('window:title-menu-action', listener)
     return () => ipcRenderer.removeListener('window:title-menu-action', listener)
   },
-  connectPublishingOAuth: (input: unknown) => ipcRenderer.invoke('publishing:oauth', input),
+  connectPublishingOAuth: (input: unknown) =>
+    ipcRenderer.invoke('publishing:oauth', input),
   confirmPublishing: (input: unknown) => ipcRenderer.invoke('publishing:confirm', input),
   projectBootstrap: () => ipcRenderer.invoke('project:bootstrap'),
   saveProjectStartup: (snapshot: unknown) =>

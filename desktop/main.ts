@@ -76,6 +76,7 @@ import { projectArgument } from './projectArgument/projectArgument'
 import { saveReloadWindows, takeReloadWindows } from './reloadWindows/reloadWindows'
 import { createNotificationHub } from './notifications/notifications'
 import type { HostNotification } from './notifications/notificationProtocol'
+import { registerSystemPermissionHandlers } from './systemPermissions/systemPermissions'
 import {
   hostReloadExitCode,
   hostRestartExitCode,
@@ -1490,6 +1491,7 @@ if (hasSingleInstanceLock)
       browserControlUrl = undefined
     }
     installApplicationMenu()
+    registerSystemPermissionHandlers()
     ipcMain.handle('window:toggle-always-on-top', (event) => {
       const target = windowFor(event.sender)
       if (!target) throw new Error('Invalid window')
@@ -1511,8 +1513,7 @@ if (hasSingleInstanceLock)
     ipcMain.handle('window:is-always-on-top', (event) => {
       const target = windowFor(event.sender)
       if (!target) throw new Error('Invalid window')
-      const { window, views, pendingPopups, previewEmulations, project } = target
-      return window.isAlwaysOnTop()
+      return target.window.isAlwaysOnTop()
     })
     /**
      * Code Inspector opens the source line while the click still belongs to the
@@ -1531,9 +1532,8 @@ if (hasSingleInstanceLock)
     ipcMain.on(
       'window:title-menu',
       (event, props?: { pinned?: boolean; agentsOpen?: boolean }) => {
-        const target = windowFor(event.sender)
-        if (!target) return
-        const { window, views, pendingPopups, previewEmulations, project } = target
+        const window = windowFor(event.sender)?.window
+        if (!window) return
         const menu = Menu.buildFromTemplate([
           // Only shown where the page has an agents sidebar to toggle.
           ...(typeof props?.agentsOpen === 'boolean'

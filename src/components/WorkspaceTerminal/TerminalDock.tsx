@@ -72,7 +72,6 @@ function TerminalPanel(props: IDockviewPanelProps<TerminalParams>) {
         script={props.params.script}
         preview={props.params.preview}
         previewStart={props.params.previewStart}
-        exitAfterCommand={Boolean(props.params.script)}
         onProcessChange={(title) => props.api.setTitle(title ?? defaultTitle.current)}
       />
     </Suspense>
