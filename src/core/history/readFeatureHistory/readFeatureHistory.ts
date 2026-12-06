@@ -1,11 +1,8 @@
-import { execFile } from 'node:child_process'
 import { relative, sep } from 'node:path'
-import { promisify } from 'node:util'
 
+import { runGitOrThrow } from '../../git/runGit/runGit'
 import { resolveFeatureDirectory } from '../../repositories/featureRepository/resolveFeatureDirectory/resolveFeatureDirectory'
 import { resolveFeaturesRoot } from '../../repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
-
-const run = promisify(execFile)
 
 export type FeatureHistoryCommit = {
   hash: string
@@ -40,22 +37,24 @@ export async function readFeatureHistory(props: {
   ]
 
   const [log, status] = await Promise.all([
-    run(
-      'git',
-      [
-        '-C',
-        props.root,
+    runGitOrThrow({
+      root: props.root,
+      trim: false,
+      maxBuffer: 10 * 1024 * 1024,
+      args: [
         'log',
         '--name-only',
         '--format=%x1e%H%x1f%an%x1f%aI%x1f%s%x1f%b%x1f',
         '--',
         ...pathspecs,
       ],
-      { maxBuffer: 10 * 1024 * 1024 },
-    ),
-    run('git', ['-C', props.root, 'status', '--short', '--', ...pathspecs], {
+    }).then((stdout) => ({ stdout })),
+    runGitOrThrow({
+      root: props.root,
+      trim: false,
       maxBuffer: 1024 * 1024,
-    }),
+      args: ['status', '--short', '--', ...pathspecs],
+    }).then((stdout) => ({ stdout })),
   ]).catch(() => [{ stdout: '' }, { stdout: '' }])
 
   const commits = log.stdout

@@ -76,7 +76,9 @@ export function useSetupConversationBootstrap(): {
     { refreshInterval: 1500, shouldRetryOnError: false },
   )
   const agentIdle = Boolean(
-    inspection.data && !inspection.data.busy && !inspection.data.conversation.workingSince,
+    inspection.data &&
+    !inspection.data.busy &&
+    !inspection.data.conversation.workingSince,
   )
   // Never let the completion message hang: if the agent stays busy (waiting
   // on a question, or a stuck turn) or the conversation cannot be read, post

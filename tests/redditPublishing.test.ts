@@ -5,10 +5,10 @@ import {
   PublishingFailure,
   type PublishingAccount,
   type PublishingPayload,
-} from '../src/core/publishing/publishingAdapters/publishingAdapters'
-import { redditAdapter } from '../src/core/publishing/publishingAdapters/reddit/reddit'
-import { exchangePublishingOAuth } from '../src/core/publishing/publishingOAuth/publishingOAuth'
-import { defaultPublishingRegistry } from '../src/core/publishing/defaultPublishingRegistry/defaultPublishingRegistry'
+} from '../src/modules/content/core/publishing/publishingAdapters/publishingAdapters'
+import { redditAdapter } from '../src/modules/content/core/publishing/publishingAdapters/reddit/reddit'
+import { exchangePublishingOAuth } from '../src/modules/content/core/publishing/publishingOAuth/publishingOAuth'
+import { defaultPublishingRegistry } from '../src/modules/content/core/publishing/defaultPublishingRegistry/defaultPublishingRegistry'
 
 const token = 'mock-access-token'
 const account: PublishingAccount = {

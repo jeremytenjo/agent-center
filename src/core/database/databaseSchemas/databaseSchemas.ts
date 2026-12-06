@@ -1,8 +1,9 @@
-import { publishingDatabaseSchema } from '../../publishing/publishingDatabaseSchema/publishingDatabaseSchema'
-import { editorialGenerationDatabaseSchema } from '../../content/editorialGenerationDatabaseSchema/editorialGenerationDatabaseSchema'
-import { writingDatabaseSchema } from '../../writing/writingDatabaseSchema/writingDatabaseSchema'
-
-import { contentDatabaseSchema } from '../../content/contentDatabaseSchema/contentDatabaseSchema'
+import {
+  publishingDatabaseSchema,
+  editorialGenerationDatabaseSchema,
+  writingDatabaseSchema,
+  contentDatabaseSchema,
+} from '../../../modules/content/core/databaseSchemas'
 
 import { knowledgeDatabaseSchema } from '../../knowledge/knowledgeDatabaseSchema/knowledgeDatabaseSchema'
 import { activityDatabaseSchema } from '../../activity/activityDatabaseSchema/activityDatabaseSchema'

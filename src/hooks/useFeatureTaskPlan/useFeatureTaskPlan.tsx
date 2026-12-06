@@ -36,7 +36,9 @@ export function useFeatureTaskPlan(props: { featureId: string | null }): {
   const tasks = resource.data?.tasks
   const plan = useMemo((): ConversationPlan | null => {
     if (!tasks?.length) return null
-    const started = tasks.some((task) => task.status !== 'todo' && task.status !== 'ready')
+    const started = tasks.some(
+      (task) => task.status !== 'todo' && task.status !== 'ready',
+    )
     if (!started) return null
     return {
       title: 'Feature tasks',

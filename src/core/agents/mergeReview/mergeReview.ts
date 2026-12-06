@@ -1,13 +1,13 @@
 import { queueActivity } from '../../activity/activityQueue/activityQueue'
 import { projectGitMergeEvidence } from '../../activity/gitActivity/gitEvidence/gitEvidence'
 import { createHash, randomUUID } from 'node:crypto'
-import { spawnSync } from 'node:child_process'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { z } from 'zod'
 
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
+import { runGitSync, type GitResult } from '../../git/runGit/runGit'
 import { archiveFeature } from '../../features/archiveFeature/archiveFeature'
 import type { FeatureState } from '../../../schemas/state.schema'
 import { featureIdSchema } from '../../../schemas/ids'
@@ -27,6 +27,7 @@ import {
   upsertNotifications,
   withLocalStoreLock,
 } from '../notifications/notifications'
+import { readBoundFeature } from '../../runtime/boundFeature/boundFeature'
 
 /**
  * A merge review is the durable bridge between a verified revision set and an
@@ -133,20 +134,12 @@ const emptyStore = (): MergeReviewStore => ({
 const byNewest = (left: MergeReview, right: MergeReview): number =>
   right.createdAt.localeCompare(left.createdAt) || right.id.localeCompare(left.id)
 
-type GitResult = { ok: boolean; stdout: string; stderr: string; status: number | null }
-
 function git(props: { root: string; args: string[] }): GitResult {
-  const result = spawnSync('git', ['-C', props.root, ...props.args], {
-    encoding: 'utf8',
+  return runGitSync({
+    ...props,
     maxBuffer: 1024 * 1024,
-    env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
+    env: { GIT_OPTIONAL_LOCKS: '0' },
   })
-  return {
-    ok: !result.error && result.status === 0,
-    stdout: (result.stdout ?? '').trim(),
-    stderr: (result.stderr ?? '').trim(),
-    status: result.status,
-  }
 }
 
 const revisionKeyFor = (props: {
@@ -440,7 +433,7 @@ export async function syncMergeReviews(props: {
   root: string
 }): Promise<MergeReviewSyncResult> {
   const discovered = await discoverFeatures({ root: props.root })
-  const boundFeatureId = process.env.AC_FEATURE_ID?.trim()
+  const boundFeatureId = readBoundFeature().featureId
   const features = boundFeatureId
     ? discovered.features.filter((feature) => feature.id === boundFeatureId)
     : discovered.features

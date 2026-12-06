@@ -1,13 +1,10 @@
 import { rm } from 'node:fs/promises'
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
+import { runGitOrThrow } from '../../git/runGit/runGit'
 
 import { resolveFeatureDirectory } from '../../repositories/featureRepository/resolveFeatureDirectory/resolveFeatureDirectory'
 import { resolveFeaturesRoot } from '../../repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { inspectFeatureRemoval } from '../inspectFeatureRemoval/inspectFeatureRemoval'
 import { ERROR_CODES, AgentCenterError } from '../../errors/AgentCenterError'
-
-const git = promisify(execFile)
 
 export async function removeFeature(props: {
   root: string
@@ -30,10 +27,13 @@ export async function removeFeature(props: {
         'The feature worktrees or branches changed. Review the updated removal details.',
     })
   for (const worktree of inspection.worktrees) {
-    await git('git', ['-C', props.root, 'worktree', 'remove', '--force', worktree.path])
+    await runGitOrThrow({
+      root: props.root,
+      args: ['worktree', 'remove', '--force', worktree.path],
+    })
   }
   for (const branch of inspection.branches) {
-    await git('git', ['-C', props.root, 'branch', '-D', '--', branch.name])
+    await runGitOrThrow({ root: props.root, args: ['branch', '-D', '--', branch.name] })
   }
   await rm(resolved.featureDirectory, { recursive: true })
   return {

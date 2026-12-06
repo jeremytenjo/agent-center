@@ -11,7 +11,9 @@ const snapshot = (commit: string) => ({
   path: `/data/host/${commit.slice(0, 12)}`,
   createdAt: '2026-11-25T00:00:00.000Z',
 })
-const view = (change: Partial<Extract<HostView, { available: true }>> = {}): HostView => ({
+const view = (
+  change: Partial<Extract<HostView, { available: true }>> = {},
+): HostView => ({
   available: true,
   repo: '/Users/me/Dev/agent-center',
   runningFromSnapshot: true,
@@ -27,7 +29,11 @@ const view = (change: Partial<Extract<HostView, { available: true }>> = {}): Hos
 test('host controls show only on the Agent Center project', () => {
   assert.deepEqual(hostUpdateSummary(undefined), { visible: false })
   assert.deepEqual(
-    hostUpdateSummary({ available: false, isHostProject: false, runningFromSnapshot: false }),
+    hostUpdateSummary({
+      available: false,
+      isHostProject: false,
+      runningFromSnapshot: false,
+    }),
     { visible: false },
   )
   assert.deepEqual(hostUpdateSummary(view({ isHostProject: false })), { visible: false })
@@ -49,7 +55,9 @@ test('an available update is highlighted and offers update and rollback', () => 
   assert.equal(summary.updateLabel, 'Update to bbbbbbb and Restart')
   assert.equal(summary.canRollBack, true)
   assert.match(summary.title, /runs aaaaaaa; local main is at bbbbbbb/)
-  const one = hostUpdateSummary(view({ latestCommit: 'b', behind: 1, updateAvailable: true }))
+  const one = hostUpdateSummary(
+    view({ latestCommit: 'b', behind: 1, updateAvailable: true }),
+  )
   assert.equal(one.visible && one.label, '1 update')
 })
 
@@ -66,7 +74,12 @@ test('an up-to-date host shows its commit and cannot update', () => {
 
 test('a host running from source offers to pin itself to main', () => {
   const summary = hostUpdateSummary(
-    view({ current: null, runningFromSnapshot: false, latestCommit: 'dddddddddddd', updateAvailable: true }),
+    view({
+      current: null,
+      runningFromSnapshot: false,
+      latestCommit: 'dddddddddddd',
+      updateAvailable: true,
+    }),
   )
   assert.ok(summary.visible)
   assert.equal(summary.label, 'Running from source')
@@ -76,7 +89,14 @@ test('a host running from source offers to pin itself to main', () => {
 
 test('the title bar shows host controls inside projects', async () => {
   const source = await readFile(
-    join(import.meta.dirname, '..', 'src', 'components', 'DesktopTitleBar', 'DesktopTitleBar.tsx'),
+    join(
+      import.meta.dirname,
+      '..',
+      'src',
+      'components',
+      'DesktopTitleBar',
+      'DesktopTitleBar.tsx',
+    ),
     'utf8',
   )
   assert.match(source, /outsideProject \? null : <HostUpdateControls \/>/)

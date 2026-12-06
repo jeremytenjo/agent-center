@@ -27,14 +27,19 @@ import {
   providerSetupMessage,
 } from '../../../lib/projectSetup/providerSetupSteps'
 import {
-  claudeTurnArgs,
   isClaudeSignInFailure,
   resumableSessionId,
   storedPerTurnSessionId,
-  translateClaudeLine,
   type PerTurnEvent,
 } from '../claudeStream/claudeStream'
 import { prepareRuntimeCapabilities } from '../agentCapabilities/runtimeCapabilityAdapters/runtimeCapabilityAdapters'
+import {
+  createRuntimeTurnHandlers,
+  type RuntimeTurnEvent,
+} from '../turnEngine/runtimeTurnHandlers/runtimeTurnHandlers'
+import { spawnDshTurn } from '../turnEngine/spawnDshTurn/spawnDshTurn'
+import { startClaudeTurn } from '../turnEngine/startClaudeTurn/startClaudeTurn'
+import { writeDshPatch } from '../turnEngine/writeDshPatch/writeDshPatch'
 import type { ProviderActivity } from '../../../schemas/providerEvent.schema'
 import {
   ensureAgentWorktree,
@@ -42,12 +47,11 @@ import {
   featureAgentWorktreeBranch,
 } from '../../../core/agents/agentWorktrees/agentWorktrees'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
-import { pathToFileURL } from 'node:url'
 
 import {
   appendAgentConversationMessages,
@@ -58,10 +62,7 @@ import {
   updateAgentConversationRuntime,
   type AgentConversationInboxAction,
 } from '../../../core/agents/agentConversations/agentConversations'
-import {
-  createClaudeProcessPool,
-  type ClaudeTurnHandlers,
-} from '../claudeProcessPool/createClaudeProcessPool'
+import { createClaudeProcessPool } from '../claudeProcessPool/createClaudeProcessPool'
 import { resolveFeaturesRoot } from '../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { conversationInstructions } from '../conversationInstructions/conversationInstructions'
 import { deriveConversationTitle } from '../../../lib/conversationTitle/conversationTitle'
@@ -91,19 +92,7 @@ type RpcMessage = {
   error?: { message?: string }
 }
 
-type DshEvent = {
-  type?: string
-  sessionId?: string
-  phase?: string
-  text?: string
-  reason?: { kind?: string; error?: { message?: string } }
-  callId?: string
-  tool?: string
-  input?: unknown
-  status?: string
-  result?: string
-  error?: string
-}
+type DshEvent = RuntimeTurnEvent
 
 type DshJob = {
   runtime: Exclude<AgentModelConfig['runtime'], 'codex'>
@@ -282,47 +271,6 @@ export function createConversationRunner(props: {
       systemPrompt: conversation.systemPrompt,
     })
 
-  const writeDshPatch = async (
-    model: AgentModelConfig,
-    effort: string,
-    browserAgentId: string,
-  ): Promise<{ directory: string; file: string }> => {
-    const directory = await mkdtemp(join(tmpdir(), 'ac-conversation-dsh-'))
-    const file = join(directory, 'model.yml')
-    const bridgeUrl = pathToFileURL(
-      join(
-        props.root,
-        'integrations',
-        'agent-center',
-        'dsh-plugins',
-        'agent-context',
-        'index.js',
-      ),
-    ).href
-    const { launch: dshCapabilities } = await prepareRuntimeCapabilities({
-      runtime: 'dsh',
-      browserAgentId,
-    })
-    await writeFile(
-      file,
-      [
-        '- id: agent-default-model',
-        '  name: "@deepseek-ai/dsh-agent-default-model"',
-        '  config:',
-        '    provider: deepseek-official',
-        `    model: ${JSON.stringify(model.model)}`,
-        `    reasoningEffort: ${JSON.stringify(effort)}`,
-        '- insert:',
-        '    - id: agent-center-agent-context',
-        `      name: ${JSON.stringify(bridgeUrl)}`,
-        ...dshCapabilities.dshPatchLines,
-        '',
-      ].join('\n'),
-      { mode: 0o600 },
-    )
-    return { directory, file }
-  }
-
   const finishDsh = (
     job: DshJob,
     props2: {
@@ -483,24 +431,16 @@ export function createConversationRunner(props: {
       AC_CONVERSATION_ID: args.conversation.id,
       AC_AGENT_TYPE_NAME: args.conversation.typeName,
     }
-    let stderr = ''
-    const claudeState = { text: '' }
-    const handlers: ClaudeTurnHandlers = {
-      line: (parsed) => {
-        if (runtime === 'claude')
-          translateClaudeLine({ line: parsed, state: claudeState }).forEach(handleEvent)
-        else handleEvent(parsed as DshEvent)
-      },
-      stderr: (chunk) => {
-        stderr = (stderr + chunk).slice(-4000)
-      },
-      error: (error) => {
+    const { handlers } = createRuntimeTurnHandlers({
+      runtime,
+      onEvent: (event) => handleEvent(event),
+      onError: (error) => {
         void finishDsh(job, {
           conversationId: args.conversation.id,
           error: error.message,
         })
       },
-      exit: (code) => {
+      onExit: ({ code, stderr }) => {
         if (job.finished) return
         const error = job.stopped
           ? undefined
@@ -510,7 +450,7 @@ export function createConversationRunner(props: {
           ...(error ? { error } : {}),
         })
       },
-    }
+    })
     const startAcpTurn = async () => {
       const questionDirectory = await mkdtemp(join(tmpdir(), 'ac-antigravity-questions-'))
       try {
@@ -552,64 +492,37 @@ export function createConversationRunner(props: {
     const startCliTurn = () =>
       runtime === 'claude'
         ? (async () => {
-            const turn = await claudePool.turn({
+            const turn = await startClaudeTurn({
+              pool: claudePool,
               key: args.conversation.id,
-              signature: createHash('sha256')
-                .update(
-                  JSON.stringify({
-                    command: args.connection.command,
-                    model: args.model.model,
-                    effort: args.conversation.effort,
-                    runtimeRoot,
-                    prompt,
-                    browserAgentId,
-                    stableEnv,
-                  }),
-                )
-                .digest('hex'),
+              signature: {
+                command: args.connection.command,
+                model: args.model.model,
+                effort: args.conversation.effort,
+                runtimeRoot,
+                prompt,
+                browserAgentId,
+                stableEnv,
+              },
               ...(sessionId ? { sessionId } : {}),
-              launch: async ({ directory }) => {
-                const promptFile = join(directory, 'prompt.md')
-                await writeFile(promptFile, prompt, { mode: 0o600 })
-                const { launch } = await prepareRuntimeCapabilities({
-                  runtime: 'claude',
-                  tempDirectory: directory,
-                  browserAgentId,
-                })
-                return {
-                  command: args.connection.command,
-                  args: claudeTurnArgs({
-                    model: args.model.model,
-                    effort: args.conversation.effort,
-                    systemPromptFile: promptFile,
-                    streamInput: true,
-                    ...(launch.mcpConfigFile
-                      ? { mcpConfigFile: launch.mcpConfigFile }
-                      : {}),
-                    ...(sessionId ? { sessionId } : {}),
-                  }),
-                  cwd: runtimeRoot,
-                  env: {
-                    ...stableEnv,
-                    AC_QUESTION_DIR: join(directory, 'questions'),
-                    AC_AGENT_PROMPT_FILE: promptFile,
-                  },
-                }
+              command: args.connection.command,
+              claudeOptions: {
+                model: args.model.model,
+                effort: args.conversation.effort,
               },
-              beforeSend: async ({ directory }) => {
-                // Each turn starts with no pending questions, as a fresh directory would.
-                await rm(join(directory, 'questions'), { recursive: true, force: true })
-                await mkdir(join(directory, 'questions'), { recursive: true })
-              },
+              systemPrompt: prompt,
+              systemPromptFileName: 'prompt.md',
+              capabilities: { browserAgentId },
+              cwd: runtimeRoot,
+              env: ({ directory, systemPromptFile }) => ({
+                ...stableEnv,
+                AC_QUESTION_DIR: join(directory, 'questions'),
+                AC_AGENT_PROMPT_FILE: systemPromptFile,
+              }),
               message: args.message,
               handlers,
             })
-            return {
-              child: turn.child,
-              end: turn.end,
-              questionDirectory: join(turn.directory, 'questions'),
-              turnDirectories: [],
-            }
+            return { ...turn, turnDirectories: [] }
           })()
         : (async () => {
             const promptDirectory = await mkdtemp(
@@ -620,50 +533,27 @@ export function createConversationRunner(props: {
             )
             const promptFile = join(promptDirectory, 'prompt.md')
             await writeFile(promptFile, prompt, { mode: 0o600 })
-            const patch = await writeDshPatch(
-              args.model,
-              args.conversation.effort,
+            const patch = await writeDshPatch({
+              root: props.root,
+              model: args.model,
+              effort: args.conversation.effort,
               browserAgentId,
-            )
-            const child = spawn(
-              args.connection.command,
-              [
-                '--profile',
-                'headless',
-                '--patch',
-                patch.file,
-                '--json',
-                '--permission-mode',
-                'workspace-write',
-                '--approval-policy',
-                'never',
-                ...(sessionId ? ['--session-id', sessionId] : []),
-                '-',
-              ],
-              {
-                cwd: runtimeRoot,
-                env: {
-                  ...stableEnv,
-                  AC_QUESTION_DIR: questionDirectory,
-                  AC_AGENT_PROMPT_FILE: promptFile,
-                },
-                stdio: 'pipe',
-              },
-            )
-            createInterface({ input: child.stdout }).on('line', (line) => {
-              let parsed: Record<string, any>
-              try {
-                parsed = JSON.parse(line) as Record<string, any>
-              } catch {
-                return
-              }
-              handlers.line(parsed)
+              plugin: 'agent-context',
+              directoryPrefix: 'ac-conversation-dsh-',
             })
-            child.stderr.on('data', (chunk: Buffer) => handlers.stderr(String(chunk)))
-            child.on('error', handlers.error)
-            child.on('close', handlers.exit)
-            child.stdin.write(`${args.message}\n`)
-            child.stdin.end()
+            const { child } = spawnDshTurn({
+              command: args.connection.command,
+              patchFile: patch.file,
+              ...(sessionId ? { sessionId } : {}),
+              cwd: runtimeRoot,
+              env: {
+                ...stableEnv,
+                AC_QUESTION_DIR: questionDirectory,
+                AC_AGENT_PROMPT_FILE: promptFile,
+              },
+              message: args.message,
+              handlers,
+            })
             return {
               child,
               end: () => undefined,

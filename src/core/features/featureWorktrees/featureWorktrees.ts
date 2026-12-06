@@ -1,11 +1,8 @@
-import { execFile } from 'node:child_process'
 import { access, mkdir } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
-import { promisify } from 'node:util'
 
+import { runGitOrThrow } from '../../git/runGit/runGit'
 import { linkWorkspaceDependencies } from '../../repositories/workspaceDependencies/workspaceDependencies'
-
-const execFileAsync = promisify(execFile)
 
 export type FeatureWorktree = {
   path: string
@@ -14,12 +11,8 @@ export type FeatureWorktree = {
   isolated: boolean
 }
 
-const runGit = async (root: string, args: string[]): Promise<string> => {
-  const { stdout } = await execFileAsync('git', ['-C', root, ...args], {
-    maxBuffer: 8 * 1024 * 1024,
-  })
-  return stdout.trim()
-}
+const runGit = (root: string, args: string[]): Promise<string> =>
+  runGitOrThrow({ root, args, maxBuffer: 8 * 1024 * 1024 })
 
 const gitWorks = (root: string, args: string[]): Promise<boolean> =>
   runGit(root, args).then(

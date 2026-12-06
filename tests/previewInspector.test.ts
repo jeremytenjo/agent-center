@@ -108,7 +108,10 @@ test('adds the Vite inspector config to a Vite preview', async () => {
 })
 
 test('adds the Next.js inspector config to a Next preview', async () => {
-  const root = await project({ 'next.config.js': 'module.exports = {}' }, { next: '15.1.0' })
+  const root = await project(
+    { 'next.config.js': 'module.exports = {}' },
+    { next: '15.1.0' },
+  )
   try {
     const result = await preparePreviewInspector({ root, agentCenterUrl })
     assert.equal(result.framework, 'next')
@@ -122,7 +125,7 @@ test('adds the Next.js inspector config to a Next preview', async () => {
       root,
       wrapperPath: result.nextWrapperPath!,
     })
-  try {
+    try {
       assert.ok(existsSync(join(root, 'next.config.mjs')))
       const installed = await readFile(join(root, 'next.config.mjs'), 'utf8')
       assert.match(installed, /agent-center-next-inspector/)

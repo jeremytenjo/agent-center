@@ -1,12 +1,12 @@
-import { execFile } from 'node:child_process'
 import { readFile, stat } from 'node:fs/promises'
-import { promisify } from 'node:util'
 
+import {
+  runGit as runGitCommand,
+  runGitBuffer as runGitBytes,
+} from '../git/runGit/runGit'
 import { resolveProjectFile } from '../repositories/projectFiles/projectFiles'
 import { getProjectMedia, type ProjectMedia } from '../../lib/projectMedia/projectMedia'
 import { buildGitRemoteLink, type GitRemoteLink } from '../../lib/gitRemote/gitRemote'
-
-const execFileAsync = promisify(execFile)
 
 const maxMediaBytes = 25 * 1024 * 1024
 
@@ -38,52 +38,24 @@ export type SourceControlStatus = {
   remoteLink: GitRemoteLink | null
 }
 
-type GitResult = { ok: boolean; stdout: string; stderr: string }
-
 const runGit = async (props: {
   root: string
   args: string[]
   allowFailure?: boolean
-}): Promise<GitResult> => {
-  try {
-    const result = await execFileAsync('git', props.args, {
-      cwd: props.root,
-      env: process.env,
-      maxBuffer: 12 * 1024 * 1024,
-    })
-    return { ok: true, stdout: result.stdout, stderr: result.stderr }
-  } catch (error) {
-    const failure = error as Error & { stdout?: string; stderr?: string; code?: number }
-    const result = {
-      ok: false,
-      stdout: failure.stdout ?? '',
-      stderr: failure.stderr ?? failure.message,
-    }
-    if (props.allowFailure) return result
-    throw new Error(result.stderr.trim() || result.stdout.trim() || 'Git command failed.')
-  }
+}): Promise<{ ok: boolean; stdout: string; stderr: string }> => {
+  const result = await runGitCommand({
+    root: props.root,
+    args: props.args,
+    trim: false,
+    maxBuffer: 12 * 1024 * 1024,
+  })
+  if (!result.ok && !props.allowFailure)
+    throw new Error(result.stderr || result.stdout.trim() || 'Git command failed.')
+  return result
 }
 
 const runGitBuffer = (props: { root: string; args: string[] }): Promise<Buffer> =>
-  new Promise((resolve, reject) => {
-    execFile(
-      'git',
-      props.args,
-      {
-        cwd: props.root,
-        env: process.env,
-        encoding: 'buffer',
-        maxBuffer: maxMediaBytes,
-      },
-      (error, stdout, stderr) => {
-        if (error) {
-          reject(new Error(String(stderr).trim() || error.message))
-          return
-        }
-        resolve(Buffer.from(stdout))
-      },
-    )
-  })
+  runGitBytes({ ...props, maxBuffer: maxMediaBytes })
 
 const fileLetter = (status: string, untracked: boolean): string => {
   if (untracked) return 'U'

@@ -1,0 +1,10 @@
+# Review evidence media (screenshots and recordings) is stored with Git LFS so
+# the repository does not grow with every verification run.
+review/**/*.png filter=lfs diff=lfs merge=lfs -text
+review/**/*.jpg filter=lfs diff=lfs merge=lfs -text
+review/**/*.jpeg filter=lfs diff=lfs merge=lfs -text
+review/**/*.gif filter=lfs diff=lfs merge=lfs -text
+review/**/*.webp filter=lfs diff=lfs merge=lfs -text
+review/**/*.webm filter=lfs diff=lfs merge=lfs -text
+review/**/*.mp4 filter=lfs diff=lfs merge=lfs -text
+review/**/*.mov filter=lfs diff=lfs merge=lfs -text

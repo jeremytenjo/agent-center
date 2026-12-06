@@ -200,7 +200,12 @@ test('activity, working state, and interaction cards share one thread view', () 
         header: 'Plan',
         options: [{ label: 'Plan A', description: 'The small one' }, { label: 'Plan B' }],
       },
-      { id: 'q2', question: 'Which tools?', multiSelect: true, options: [{ label: 'Lint' }] },
+      {
+        id: 'q2',
+        question: 'Which tools?',
+        multiSelect: true,
+        options: [{ label: 'Lint' }],
+      },
     ],
   }
   const question = renderToStaticMarkup(
@@ -363,7 +368,11 @@ test('the agent plan is pinned once at the end, with its active step in the work
       type: 'agentPlan',
       plan: [
         { text: 'Remove packages', status: 'completed' },
-        { text: 'Clean up editor', status: 'in_progress', activeText: 'Cleaning up editor' },
+        {
+          text: 'Clean up editor',
+          status: 'in_progress',
+          activeText: 'Cleaning up editor',
+        },
         { text: 'Run tests', status: 'pending' },
       ],
     },

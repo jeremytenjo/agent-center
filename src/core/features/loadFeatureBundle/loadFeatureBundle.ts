@@ -7,6 +7,7 @@ import { resolveFeatureDirectory } from '../../repositories/featureRepository/re
 import { resolveFeaturesRoot } from '../../repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { readFeatureState } from '../../repositories/stateRepository/stateRepository'
 import { computePlanVersion } from '../../version/computePlanVersion/computePlanVersion'
+import { readBoundFeature } from '../../runtime/boundFeature/boundFeature'
 
 /**
  * A feature agent runs against one feature. The spawn wrapper exports
@@ -14,7 +15,7 @@ import { computePlanVersion } from '../../version/computePlanVersion/computePlan
  * fails at the core boundary instead of relying on prompt discipline.
  */
 export function enforceFeatureScope(props: { featureId: string }): void {
-  const bound = process.env.AC_FEATURE_ID?.trim()
+  const bound = readBoundFeature().featureId
   if (bound && bound !== props.featureId) {
     throw new AgentCenterError({
       code: ERROR_CODES.featureScope,

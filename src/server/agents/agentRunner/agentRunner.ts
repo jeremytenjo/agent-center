@@ -12,11 +12,9 @@ import {
   codexSignInRequiredMessage,
 } from '../../../lib/projectSetup/providerSetupSteps'
 import {
-  claudeTurnArgs,
   isClaudeSignInFailure,
   resumableSessionId,
   storedPerTurnSessionId,
-  translateClaudeLine,
   type PerTurnEvent,
 } from '../claudeStream/claudeStream'
 import {
@@ -38,15 +36,21 @@ import {
 } from '../gitChanges/gitChanges'
 import type { ProviderActivity } from '../../../schemas/providerEvent.schema'
 import { decodeAttachments } from '../attachments/attachments'
-import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { createHash, randomUUID } from 'node:crypto'
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { runGit } from '../../../core/git/runGit/runGit'
+import {
+  createRuntimeTurnHandlers,
+  type RuntimeTurnEvent,
+} from '../turnEngine/runtimeTurnHandlers/runtimeTurnHandlers'
+import { spawnDshTurn } from '../turnEngine/spawnDshTurn/spawnDshTurn'
+import { startClaudeTurn } from '../turnEngine/startClaudeTurn/startClaudeTurn'
+import { writeDshPatch } from '../turnEngine/writeDshPatch/writeDshPatch'
+import { randomUUID } from 'node:crypto'
 import { realpathSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { createInterface } from 'node:readline'
-import { promisify } from 'node:util'
-import { pathToFileURL } from 'node:url'
 
 import { reserveRun, updateRun } from '../../../core/agents/agentRuns/agentRuns'
 import { describeCodexTurnFailure } from '../runtimeFailures/runtimeFailures'
@@ -75,10 +79,7 @@ import {
 } from '../../../core/agents/agentModelSettings/agentModelSettings'
 import { buildFeatureBriefing } from '../../../core/agents/featureBriefing/buildFeatureBriefing'
 import { buildBriefingNote } from '../../../core/agents/featureBriefing/buildBriefingNote/buildBriefingNote'
-import {
-  createClaudeProcessPool,
-  type ClaudeTurnHandlers,
-} from '../claudeProcessPool/createClaudeProcessPool'
+import { createClaudeProcessPool } from '../claudeProcessPool/createClaudeProcessPool'
 import { loadFeatureBundle } from '../../../core/features/loadFeatureBundle/loadFeatureBundle'
 import { resolveFeaturesRoot } from '../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { agentNameFromMessage } from '../../../lib/agentName'
@@ -135,19 +136,7 @@ type DshJob = {
   questionDirectory?: string
   stopped?: boolean
 }
-type DshEvent = {
-  type?: string
-  sessionId?: string
-  phase?: string
-  text?: string
-  callId?: string
-  tool?: string
-  input?: unknown
-  status?: string
-  result?: string
-  error?: string
-  reason?: { kind?: string; error?: { message?: string } }
-}
+type DshEvent = RuntimeTurnEvent
 type PendingAttachment = { name: string; data: string }
 type TranscriptRole = 'user' | 'agent' | 'error'
 type ResolvedAgent = {
@@ -157,7 +146,6 @@ type ResolvedAgent = {
   activeAgentId: string
 }
 
-const execFileAsync = promisify(execFile)
 const sandboxTempRoot = realpathSync(tmpdir())
 const agentRunId = (agentId: string): string => `agent:${agentId}`
 /** The identity Browser panel tabs are scoped to for one feature agent. */
@@ -176,27 +164,21 @@ const planFileChanges = async (props: {
   root: string
   featureId: string
 }): Promise<string[]> => {
-  try {
-    const { featuresPath } = await resolveFeaturesRoot({ root: props.root })
-    const { stdout } = await execFileAsync(
-      'git',
-      [
-        '-C',
-        props.root,
-        'status',
-        '--porcelain',
-        '--',
-        `${featuresPath}/${props.featureId}`,
-      ],
-      { maxBuffer: 1024 * 1024 },
-    )
-    return stdout
-      .split('\n')
-      .map((line) => line.slice(3).trim())
-      .filter((path) => path && !path.includes('/.agent-center/'))
-  } catch {
-    return []
-  }
+  const { featuresPath } = await resolveFeaturesRoot({ root: props.root }).catch(() => ({
+    featuresPath: null,
+  }))
+  if (featuresPath === null) return []
+  const result = await runGit({
+    root: props.root,
+    args: ['status', '--porcelain', '--', `${featuresPath}/${props.featureId}`],
+    trim: false,
+    maxBuffer: 1024 * 1024,
+  })
+  if (!result.ok) return []
+  return result.stdout
+    .split('\n')
+    .map((line) => line.slice(3).trim())
+    .filter((path) => path && !path.includes('/.agent-center/'))
 }
 type ThreadItem = {
   id?: string
@@ -459,34 +441,14 @@ export function createAgentRunner(props: {
         : model.defaultEffort && supported.includes(model.defaultEffort)
           ? model.defaultEffort
           : undefined
-    const directory = await mkdtemp(join(tmpdir(), 'ac-dsh-'))
-    const file = join(directory, 'model.yml')
-    const effortLine = safeEffort
-      ? `    reasoningEffort: ${JSON.stringify(safeEffort)}\n`
-      : ''
-    const bridgeUrl = pathToFileURL(
-      join(
-        props.root,
-        'integrations',
-        'agent-center',
-        'dsh-plugins',
-        'feature-context',
-        'index.js',
-      ),
-    ).href
-    const { launch: dshCapabilities } = await prepareRuntimeCapabilities({
-      runtime: 'dsh',
+    return writeDshPatch({
+      root: props.root,
+      model,
+      ...(safeEffort ? { effort: safeEffort } : {}),
       browserAgentId,
+      plugin: 'feature-context',
+      directoryPrefix: 'ac-dsh-',
     })
-    const capabilityPatch = dshCapabilities.dshPatchLines.length
-      ? `${dshCapabilities.dshPatchLines.join('\n')}\n`
-      : ''
-    await writeFile(
-      file,
-      `- id: agent-default-model\n  name: "@deepseek-ai/dsh-agent-default-model"\n  config:\n    provider: deepseek-official\n    model: ${JSON.stringify(model.model)}\n${effortLine}- insert:\n    - id: agent-center-feature-context\n      name: ${JSON.stringify(bridgeUrl)}\n${capabilityPatch}`,
-      { mode: 0o600 },
-    )
-    return { directory, file }
   }
   const readDshQuestion = async (directory?: string): Promise<PendingQuestion | null> => {
     if (!directory) return null
@@ -627,23 +589,15 @@ export function createAgentRunner(props: {
       ),
     }
     const turnDirectories: string[] = []
-    let stderr = ''
     let finished = false
     let sessionWrite = Promise.resolve()
-    const claudeState = { text: '' }
-    const handlers: ClaudeTurnHandlers = {
-      line: (parsed) => {
-        if (runtime === 'claude')
-          translateClaudeLine({ line: parsed, state: claudeState }).forEach(handleEvent)
-        else handleEvent(parsed as DshEvent)
-      },
-      stderr: (chunk) => {
-        stderr = (stderr + chunk).slice(-4000)
-      },
-      error: (error) => {
+    const { handlers } = createRuntimeTurnHandlers({
+      runtime,
+      onEvent: (event) => handleEvent(event),
+      onError: (error) => {
         void finish({ error: error.message })
       },
-      exit: (code) => {
+      onExit: ({ code, stderr }) => {
         if (!finished)
           void finish({
             error: job.stopped
@@ -651,7 +605,7 @@ export function createAgentRunner(props: {
               : stderr.trim() || `${runtimeLabel} exited with code ${String(code)}.`,
           })
       },
-    }
+    })
     const startAcpTurn = async () => {
       const directory = await mkdtemp(join(tmpdir(), 'ac-antigravity-feature-'))
       turnDirectories.push(directory)
@@ -712,67 +666,38 @@ export function createAgentRunner(props: {
               readOnly: Boolean(args.agent.worktreePrunedAt),
               addDirs: [featureDirectory, sandboxTempRoot, ...sandboxDirectories],
             }
-            const turn = await claudePool.turn({
+            return startClaudeTurn({
+              pool: claudePool,
               key: jobKey,
-              signature: createHash('sha256')
-                .update(
-                  JSON.stringify({
-                    command: args.connection.command,
-                    claudeOptions,
-                    runtimeRoot,
-                    systemPrompt,
-                    mcpServers: capabilities.mcpServers,
-                    stableEnv,
-                  }),
-                )
-                .digest('hex'),
-              ...(sessionId ? { sessionId } : {}),
-              launch: async ({ directory }) => {
-                const systemPromptFile = join(directory, 'system.md')
-                await writeFile(systemPromptFile, systemPrompt, { mode: 0o600 })
-                const { launch } = await prepareRuntimeCapabilities({
-                  runtime: 'claude',
-                  capabilities,
-                  tempDirectory: directory,
-                })
-                return {
-                  command: args.connection.command,
-                  args: claudeTurnArgs({
-                    ...claudeOptions,
-                    systemPromptFile,
-                    streamInput: true,
-                    ...(launch.mcpConfigFile
-                      ? { mcpConfigFile: launch.mcpConfigFile }
-                      : {}),
-                    ...(sessionId ? { sessionId } : {}),
-                  }),
-                  cwd: runtimeRoot,
-                  env: {
-                    ...stableEnv,
-                    AC_QUESTION_DIR: join(directory, 'questions'),
-                    AC_AGENT_SESSION: sessionId ?? args.agent.id,
-                    // The version when the process started; the briefing holds the current one.
-                    AC_PLAN_VERSION: planVersion,
-                    AC_BRIEFING: join(directory, 'briefing.md'),
-                  },
-                }
+              signature: {
+                command: args.connection.command,
+                claudeOptions,
+                runtimeRoot,
+                systemPrompt,
+                mcpServers: capabilities.mcpServers,
+                stableEnv,
               },
+              ...(sessionId ? { sessionId } : {}),
+              command: args.connection.command,
+              claudeOptions,
+              systemPrompt,
+              systemPromptFileName: 'system.md',
+              capabilities: { capabilities },
+              cwd: runtimeRoot,
+              env: ({ directory }) => ({
+                ...stableEnv,
+                AC_QUESTION_DIR: join(directory, 'questions'),
+                AC_AGENT_SESSION: sessionId ?? args.agent.id,
+                // The version when the process started; the briefing holds the current one.
+                AC_PLAN_VERSION: planVersion,
+                AC_BRIEFING: join(directory, 'briefing.md'),
+              }),
               beforeSend: async ({ directory }) => {
-                // Each turn starts with no pending questions, as a fresh directory would.
-                await rm(join(directory, 'questions'), { recursive: true, force: true })
-                await mkdir(join(directory, 'questions'), { recursive: true })
-                await writeFile(join(directory, 'briefing.md'), briefing, {
-                  mode: 0o600,
-                })
+                await writeFile(join(directory, 'briefing.md'), briefing, { mode: 0o600 })
               },
               message: task,
               handlers,
             })
-            return {
-              child: turn.child,
-              end: turn.end,
-              questionDirectory: join(turn.directory, 'questions'),
-            }
           })()
         : (async () => {
             const patch = await writeDshModelPatch(
@@ -785,52 +710,23 @@ export function createAgentRunner(props: {
             const briefingPath = join(briefingDirectory, 'briefing.md')
             await writeFile(briefingPath, briefing, { mode: 0o600 })
             turnDirectories.push(patch.directory, questionDirectory, briefingDirectory)
-            const child = spawn(
-              args.connection.command,
-              [
-                '--profile',
-                'headless',
-                '--patch',
-                patch.file,
-                '--json',
-                '--permission-mode',
-                args.agent.worktreePrunedAt ? 'read-only' : 'workspace-write',
-                '--approval-policy',
-                'never',
-                '--add-dir',
-                featureDirectory,
-                '--add-dir',
-                sandboxTempRoot,
-                ...sandboxDirectories.flatMap((directory) => ['--add-dir', directory]),
-                ...(sessionId ? ['--session-id', sessionId] : []),
-                '-',
-              ],
-              {
-                cwd: runtimeRoot,
-                env: {
-                  ...stableEnv,
-                  AC_QUESTION_DIR: questionDirectory,
-                  AC_AGENT_SESSION: sessionId ?? args.agent.id,
-                  AC_PLAN_VERSION: planVersion,
-                  AC_BRIEFING: briefingPath,
-                },
-                stdio: 'pipe',
+            const { child } = spawnDshTurn({
+              command: args.connection.command,
+              patchFile: patch.file,
+              readOnly: Boolean(args.agent.worktreePrunedAt),
+              addDirs: [featureDirectory, sandboxTempRoot, ...sandboxDirectories],
+              ...(sessionId ? { sessionId } : {}),
+              cwd: runtimeRoot,
+              env: {
+                ...stableEnv,
+                AC_QUESTION_DIR: questionDirectory,
+                AC_AGENT_SESSION: sessionId ?? args.agent.id,
+                AC_PLAN_VERSION: planVersion,
+                AC_BRIEFING: briefingPath,
               },
-            )
-            createInterface({ input: child.stdout }).on('line', (line) => {
-              let parsed: Record<string, any>
-              try {
-                parsed = JSON.parse(line) as Record<string, any>
-              } catch {
-                return
-              }
-              handlers.line(parsed)
+              message: task,
+              handlers,
             })
-            child.stderr.on('data', (chunk: Buffer) => handlers.stderr(String(chunk)))
-            child.on('error', handlers.error)
-            child.on('close', handlers.exit)
-            child.stdin.write(`${task}\n`)
-            child.stdin.end()
             return {
               child,
               end: () => undefined,

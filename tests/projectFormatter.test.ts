@@ -21,10 +21,7 @@ async function writeJson(props: {
   value: unknown
 }): Promise<void> {
   await mkdir(join(props.root, props.path, '..'), { recursive: true })
-  await writeFile(
-    join(props.root, props.path),
-    JSON.stringify(props.value, null, 2),
-  )
+  await writeFile(join(props.root, props.path), JSON.stringify(props.value, null, 2))
 }
 
 test('detects the formatter and config path from a project script', async () => {
@@ -154,12 +151,14 @@ process.stdin.on('end', () => {
 })
 
 test('config saves follow the project formatter and leave projects without one alone', async () => {
-  const { updateProjectConfig } = await import(
-    '../src/core/repositories/projectConfig/projectConfig'
-  )
+  const { updateProjectConfig } =
+    await import('../src/core/repositories/projectConfig/projectConfig')
   const root = await createRoot()
   try {
-    await writeFile(join(root, 'agent-center.config.ts'), `export default { features: { path: 'features' } }\n`)
+    await writeFile(
+      join(root, 'agent-center.config.ts'),
+      `export default { features: { path: 'features' } }\n`,
+    )
     await writeJson({ root, path: 'package.json', value: {} })
     await updateProjectConfig({ root, patch: { preview: { npmScript: 'dev' } } })
     const unformatted = await readFile(join(root, 'agent-center.config.ts'), 'utf8')
@@ -170,7 +169,11 @@ test('config saves follow the project formatter and leave projects without one a
       path: 'package.json',
       value: { scripts: { format: 'oxfmt --write .' } },
     })
-    await writeJson({ root, path: '.oxfmtrc.json', value: { singleQuote: true, semi: false } })
+    await writeJson({
+      root,
+      path: '.oxfmtrc.json',
+      value: { singleQuote: true, semi: false },
+    })
     await updateProjectConfig({ root, patch: { preview: { npmScript: 'web' } } })
     const formatted = await readFile(join(root, 'agent-center.config.ts'), 'utf8')
     assert.match(formatted, /npmScript: 'web',/)

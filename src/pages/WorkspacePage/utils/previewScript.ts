@@ -41,7 +41,8 @@ export function resolvePreviewScript(props: {
     return {
       script: null,
       command: null,
-      error: 'Set the preview npm script in Project settings before starting the dev server.',
+      error:
+        'Set the preview npm script in Project settings before starting the dev server.',
       fix: 'npm-script',
     }
   }

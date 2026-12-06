@@ -1,13 +1,9 @@
-import { spawnSync } from 'node:child_process'
+import { runGitSync } from '../../git/runGit/runGit'
 import process from 'node:process'
 
 function gitConfig(props: { root: string; key: string }): string | undefined {
-  const result = spawnSync('git', ['-C', props.root, 'config', '--get', props.key], {
-    encoding: 'utf8',
-  })
-  if (result.error || result.status !== 0) return undefined
-  const value = result.stdout.trim()
-  return value || undefined
+  const result = runGitSync({ root: props.root, args: ['config', '--get', props.key] })
+  return (result.ok && result.stdout) || undefined
 }
 
 export function resolveGitIdentity(props: { root: string }): {

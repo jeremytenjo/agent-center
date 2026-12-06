@@ -1,8 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
-import { PublishingInspector } from '../../src/components/ContentStudio/Publishing/PublishingInspector'
-import { PublishingView } from '../../src/components/ContentStudio/Publishing/PublishingView'
+import { PublishingInspector } from '../../src/modules/content/ui/ContentStudio/Publishing/PublishingInspector'
+import { PublishingView } from '../../src/modules/content/ui/ContentStudio/Publishing/PublishingView'
 import { contentMetadataSchema } from '../../src/schemas/content.schema'
 
 const projectId = 'project-one'

@@ -1,11 +1,8 @@
-import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { realpath } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
-import { promisify } from 'node:util'
+import { runGit, runGitOrThrow } from '../../git/runGit/runGit'
 import { discoverFeatures } from '../../features/discoverFeatures/discoverFeatures'
-
-const git = promisify(execFile)
 
 export type ProjectWorkspace = {
   /** Stable handle for the workspace across reloads; `main` is the checkout. */
@@ -30,14 +27,10 @@ export async function listProjectWorkspaces(props: { root: string }): Promise<{
   name: string
   workspaces: ProjectWorkspace[]
 }> {
-  const { stdout } = await git('git', [
-    '-C',
-    props.root,
-    'worktree',
-    'list',
-    '--porcelain',
-    '-z',
-  ])
+  const stdout = await runGitOrThrow({
+    root: props.root,
+    args: ['worktree', 'list', '--porcelain', '-z'],
+  })
   const root = await realpath(props.root)
   const records = stdout.split('\0\0').filter(Boolean)
   const featureBranches = records.some((record) =>
@@ -64,9 +57,8 @@ export async function listProjectWorkspaces(props: { root: string }): Promise<{
       if (head && !/^0+$/.test(head)) {
         const date =
           commitDates.get(head) ??
-          git('git', ['-C', props.root, 'show', '-s', '--format=%cI', head]).then(
-            ({ stdout }) => stdout.trim() || null,
-            () => null,
+          runGit({ root: props.root, args: ['show', '-s', '--format=%cI', head] }).then(
+            (result) => (result.ok && result.stdout) || null,
           )
         commitDates.set(head, date)
         lastModified = await date

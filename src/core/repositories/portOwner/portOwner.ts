@@ -5,6 +5,7 @@ import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { z } from 'zod'
 
+import { runGit } from '../../git/runGit/runGit'
 import { settingsRootFor } from '../../agents/providerSource/providerSource'
 
 const run = promisify(execFile)
@@ -67,18 +68,11 @@ async function listeningProcess(props: {
 
 /** The shared git directory of a checkout, which every worktree of it shares. */
 async function gitCommonDir(props: { path: string }): Promise<string | null> {
-  try {
-    const { stdout } = await run('git', [
-      '-C',
-      props.path,
-      'rev-parse',
-      '--path-format=absolute',
-      '--git-common-dir',
-    ])
-    return stdout.trim() ? resolve(stdout.trim()) : null
-  } catch {
-    return null
-  }
+  const result = await runGit({
+    root: props.path,
+    args: ['rev-parse', '--path-format=absolute', '--git-common-dir'],
+  })
+  return result.ok && result.stdout ? resolve(result.stdout) : null
 }
 
 /**
@@ -122,8 +116,7 @@ export async function findFreePort(props: {
 }): Promise<{ port: number | null }> {
   const last = Math.min(65535, props.from + (props.span ?? 50))
   for (let port = props.from + 1; port <= last; port++) {
-    if ((await isPortFree(port)) && !(await listeningProcess({ port })))
-      return { port }
+    if ((await isPortFree(port)) && !(await listeningProcess({ port }))) return { port }
   }
   return { port: null }
 }

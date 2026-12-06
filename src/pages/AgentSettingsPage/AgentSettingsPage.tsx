@@ -126,7 +126,10 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
           <ProviderSourceSettings />
           {/* Remount when the account source changes so the providers reload. */}
           <AgentModelsPage key={providerSource?.providerRoot} view='ai-providers' />
-          <AgentModelsPage key={`defaults:${providerSource?.providerRoot}`} view='defaults' />
+          <AgentModelsPage
+            key={`defaults:${providerSource?.providerRoot}`}
+            view='defaults'
+          />
         </TabsContent>
         <TabsContent value='config' className='flex flex-col gap-6'>
           <ProjectConfigSettings />

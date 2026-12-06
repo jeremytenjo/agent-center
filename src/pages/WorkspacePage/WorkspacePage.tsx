@@ -57,7 +57,7 @@ import {
 } from '../../components/DockableWorkspace/layoutStorage'
 
 const ContentStudio = lazy(() =>
-  import('../../components/ContentStudio/ContentStudio').then((module) => ({
+  import('../../modules/content/ui').then((module) => ({
     default: module.ContentStudio,
   })),
 )

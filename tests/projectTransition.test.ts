@@ -21,7 +21,9 @@ test('mirrors the main workspace while the project loads', () => {
   assert.match(html, /class="search-skeleton"/)
   assert.equal(html.match(/class="conversation"/g)?.length, 3)
   // Workspace panel tabs are skeletons, with the first (Browser) in front.
-  const tabs = [...html.matchAll(/<span class="panel-tab( active)?"><span class="tab-icon">/g)]
+  const tabs = [
+    ...html.matchAll(/<span class="panel-tab( active)?"><span class="tab-icon">/g),
+  ]
   assert.equal(tabs.length, 6)
   assert.equal(tabs[0]?.[1], ' active')
   assert.equal(tabs.filter((tab) => tab[1]).length, 1)

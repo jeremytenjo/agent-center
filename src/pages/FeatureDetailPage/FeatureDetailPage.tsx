@@ -11,7 +11,6 @@ import {
   Trash2Icon,
 } from 'lucide-react'
 import { LayoutGroup, MotionConfig, motion } from 'motion/react'
-
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,8 +29,6 @@ import {
   AlertTitle,
 } from '../../components/ui/alert'
 import { Button } from '../../components/ui/button'
-import { Card, CardContent, CardHeader } from '../../components/ui/card'
-import { Skeleton } from '../../components/ui/skeleton'
 import {
   Dialog,
   DialogClose,
@@ -52,12 +49,16 @@ import { useApiResource } from '../../hooks/useApiResource'
 import { apiDelete, apiGet, apiPost } from '../../utils/api'
 import { FEATURE_TABS, type FeatureTab } from '../../hooks/useHashRoute'
 import { writeAgentCenterParams } from '../../lib/agentFeatureUrl'
-
 import { DecisionsTab } from './tabs/DecisionsTab'
 import { EvalsTab } from './tabs/EvalsTab'
 import { ImplementTab } from './tabs/ImplementTab'
 import { RubricsTab } from './tabs/RubricsTab'
 import { SummaryTab } from './tabs/SummaryTab'
+import {
+  FeatureDetailSkeleton,
+  TabLoadingSkeleton,
+} from './FeatureDetailSkeleton/FeatureDetailSkeleton'
+import { changedSectionDescriptions, findingExplanation } from './utils/featureDetailText'
 
 const FlowTab = lazy(() =>
   import('./tabs/FlowTab').then((module) => ({ default: module.FlowTab })),
@@ -92,91 +93,6 @@ type AgentSummary = {
 }
 
 type FeatureAgentsResponse = { agents: AgentSummary[] }
-
-function TabLoadingSkeleton(props: { tab: FeatureTab }) {
-  const rows = props.tab === 'architecture' || props.tab === 'tasks'
-  return (
-    <div
-      role='status'
-      aria-label={`Loading ${props.tab} tab`}
-      className='flex flex-col gap-4'
-    >
-      <span className='sr-only'>Loading {props.tab} tab…</span>
-      <div aria-hidden='true' className='flex flex-wrap gap-2'>
-        {[0, 1, 2, 3].map((item) => (
-          <Skeleton key={item} className='h-5 w-24' />
-        ))}
-      </div>
-      <Card aria-hidden='true'>
-        <CardHeader>
-          <Skeleton className='h-4 w-40' />
-        </CardHeader>
-        <CardContent className='flex flex-col gap-3'>
-          {rows ? (
-            [0, 1, 2, 3, 4, 5].map((item) => (
-              <div
-                key={item}
-                className='flex items-center gap-4 border-b border-border py-2'
-              >
-                <Skeleton className='h-4 min-w-0 flex-1' />
-                <Skeleton className='h-4 w-20' />
-                <Skeleton className='h-4 w-24' />
-              </div>
-            ))
-          ) : (
-            <Skeleton className='h-80 w-full' />
-          )}
-        </CardContent>
-      </Card>
-    </div>
-  )
-}
-
-function FeatureDetailSkeleton(props: { tab: FeatureTab }) {
-  return (
-    <div role='status' aria-label='Loading feature' className='flex flex-col gap-6 pb-24'>
-      <span className='sr-only'>Loading feature…</span>
-      <div aria-hidden='true' className='flex flex-col gap-3'>
-        <Skeleton className='h-3 w-44' />
-        <Skeleton className='h-9 w-72 max-w-full' />
-        <Skeleton className='h-4 w-full max-w-xl' />
-      </div>
-      <div
-        aria-hidden='true'
-        className='flex gap-2 overflow-hidden rounded-xl bg-muted p-2'
-      >
-        {[0, 1, 2, 3, 4, 5, 6, 7].map((item) => (
-          <Skeleton key={item} className='h-12 min-w-24 flex-1' />
-        ))}
-      </div>
-      <TabLoadingSkeleton tab={props.tab} />
-    </div>
-  )
-}
-
-const changedSectionDescriptions: Record<string, string> = {
-  'Tasks and file scope': 'which files each task may create, modify, or reuse',
-  Evaluations: 'what must be tested and what evidence the review must capture',
-  Discovery: 'the problem, users, evidence, assumptions, or constraints',
-  Requirements: 'what the feature must do',
-  'Acceptance criteria': 'the concrete checks that prove the behavior',
-  Screens: 'the planned pages and states',
-  Rubric: 'the quality bar used during review',
-  Decisions: 'the approved implementation choices',
-}
-
-function findingExplanation(finding: { code: string; message: string }): string {
-  if (finding.code === 'AC211') {
-    return 'This task was implemented against an earlier plan. The implementation is not automatically invalid, but it must be reworked or re-claimed and re-reviewed against the current plan before it can be verified.'
-  }
-  if (finding.code === 'AC242') {
-    return 'This draft still has an unanswered planning question. Answer or remove it before requesting approval.'
-  }
-  if (finding.code === 'AC226') {
-    return 'The plan changed after the last human approval. Review the changed sections and record a new approval.'
-  }
-  return finding.message
-}
 
 export function FeatureDetailPage(props: {
   featureId: string

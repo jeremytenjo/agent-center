@@ -17,6 +17,7 @@ import {
   redactActivityText,
 } from '../../activity/conversationContext/conversationContext'
 import { gitObjectId } from '../../activity/gitActivity/contract'
+import { readBoundFeature } from '../../runtime/boundFeature/boundFeature'
 
 export function getKnowledgeContext(props: {
   project: ActivityProject
@@ -28,10 +29,8 @@ export function getKnowledgeContext(props: {
     .get(props.project.projectId, knowledgeContextId.parse(props.contextId))
   if (!row) throw new Error('Development context was not found in this project.')
   const featureId = row.feature_id === null ? undefined : String(row.feature_id)
-  if (
-    process.env.AC_FEATURE_ID?.trim() &&
-    props.contextId !== 'feature:' + process.env.AC_FEATURE_ID.trim()
-  )
+  const { featureId: boundFeatureId } = readBoundFeature()
+  if (boundFeatureId && props.contextId !== 'feature:' + boundFeatureId)
     throw new Error(
       'This agent can access only its feature’s primary development context.',
     )
@@ -53,7 +52,7 @@ export async function createKnowledgeContext(props: {
   featureId?: string
 }) {
   if (props.featureId) enforceFeatureScope({ featureId: props.featureId })
-  else if (process.env.AC_FEATURE_ID?.trim())
+  else if (readBoundFeature().featureId)
     throw new Error('Standalone contexts are outside this agent’s feature scope.')
   const feature = props.featureId
     ? await loadFeatureBundle({
@@ -163,7 +162,7 @@ export function linkKnowledgeConversation(props: {
     throw new Error(
       'Use a separate development context to associate conversations across feature scopes.',
     )
-  const bound = process.env.AC_FEATURE_ID?.trim()
+  const bound = readBoundFeature().featureId
   if (bound && bound !== props.featureId)
     throw new Error('Conversation is outside this agent’s feature scope.')
   z.string().min(1).max(512).parse(props.conversationId)
@@ -204,7 +203,7 @@ export function linkKnowledgeRevision(props: {
   repositoryId?: string
 }) {
   getKnowledgeContext(props)
-  if (process.env.AC_FEATURE_ID?.trim())
+  if (readBoundFeature().featureId)
     throw new Error('Explicit project Git associations require project access.')
   if (!gitObjectId.test(props.revision)) throw new Error('Expected a full Git revision.')
   const { database } = getDatabase({ repositoryRoot: props.project.repositoryRoot })

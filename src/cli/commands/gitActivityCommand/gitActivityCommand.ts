@@ -11,12 +11,13 @@ import {
   readGitRevisionReachability,
 } from '../../../core/activity/gitActivity/readGitActivity/readGitActivity'
 import { decideGitCorrelation } from '../../../core/activity/gitActivity/gitCorrelation/gitCorrelation'
+import { readBoundFeature } from '../../../core/runtime/boundFeature/boundFeature'
 
 export async function runGitActivityCommand(props: {
   root: string
   args: ParsedArgs
 }): Promise<CommandResult> {
-  const { repository } = process.env.AC_FEATURE_ID
+  const { repository } = readBoundFeature().featureId
     ? {}
     : await resolveGitActivityRepository({ root: props.root })
   if (!repository)

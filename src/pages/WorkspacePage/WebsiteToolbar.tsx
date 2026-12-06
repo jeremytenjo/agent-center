@@ -215,7 +215,8 @@ export function WebsiteToolbar(props: {
     if (!existing) return
     const hostname = new URL(existing.url).hostname
     const currentTitle = pageTitle.trim().slice(0, 500)
-    const title = currentTitle && currentTitle !== hostname ? currentTitle : existing.title
+    const title =
+      currentTitle && currentTitle !== hostname ? currentTitle : existing.title
     const favicon = safeFavicon(pageFavicon) ?? existing.favicon
     if (title === existing.title && favicon === existing.favicon) return
     void setBrowserFavorite({

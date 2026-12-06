@@ -31,7 +31,10 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center, the featur
 - The UI, CLI, and MCP server must call the same core functions. Do not duplicate validation, readiness, approval, or context logic in a handler.
 - Handlers stay thin: validate input, call core, return a bounded response, map errors.
 - `src/server/` contains the Vite API plugin. It may use Node APIs and core, but not React.
-- `src/components/`, `src/pages/`, and `src/hooks/` contain the standalone UI.
+- API routes live in route tables under `src/server/api/routes/<area>Routes/`, listed in dispatch order by `src/server/api/apiRoutes`. A route is `{ method, path, when?, handle }` and receives the request scope and shared services from `RouteContext`; add a route to its area's table, never to `agentCenterApi.ts`. `tests/apiContract.test.ts` fails when the UI calls a path no route serves.
+- Only `src/core/git/runGit` starts the `git` binary, and only `src/core/runtime/boundFeature` reads or sets `AC_FEATURE_ID`. `tests/architecture.test.ts` enforces both.
+- Feature modules that are not part of the planning core live under `src/modules/<name>/{core,server,ui,cli}`. Code outside a module imports it only through its layer entry points (`core/index.ts`, `server/index.ts`, `ui/index.ts`, `cli/index.ts`, plus `core/databaseSchemas.ts` for the database registry); a module's core never imports its server, UI or CLI. Content, publishing and writing are the `content` module.
+- `src/components/`, `src/pages/`, and `src/hooks/` contain the standalone UI. Fetch through `src/utils/api` (or `useApiResource`) and pass a Zod `schema` when one exists for the response.
 
 ## Feature definitions
 
@@ -108,3 +111,4 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center, the featur
 - Run `npm run test` and `npm run typecheck` in this integration.
 - Add tests for core behavior, CLI response shapes, MCP tools, repository boundaries, conditional claims, stale versions, approvals, and planned-versus-actual comparisons.
 - Do not claim a check passed unless it ran. Keep generated screenshots, recordings, and test artifacts out of feature definition directories.
+- Review evidence media under `review/` is tracked with Git LFS (`.gitattributes`); install `git lfs` before committing screenshots or recordings.

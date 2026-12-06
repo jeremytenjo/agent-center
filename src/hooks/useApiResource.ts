@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import useSWR from 'swr'
+import type { ZodType } from 'zod'
 
 import {
   matchesApiEvent,
@@ -38,10 +39,12 @@ export function useApiResource<T>(props: {
   refreshKey?: number
   events?: ApiEventFilter
   pollMs?: number
+  /** Validates the response at runtime. */
+  schema?: ZodType<T>
 }): ApiResourceState<T> {
   const { data, error, isLoading, mutate } = useSWR<T>(
     props.path === null ? null : [props.path, props.refreshKey],
-    ([path]: [string, number | undefined]) => apiGet<T>({ path }),
+    ([path]: [string, number | undefined]) => apiGet<T>({ path, schema: props.schema }),
     { revalidateOnFocus: false, keepPreviousData: true },
   )
   const refresh = useCallback(() => {

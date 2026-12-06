@@ -2,8 +2,10 @@ import { z } from 'zod'
 import { featureIdSchema } from '../../../schemas/ids'
 import { knowledgeContextId } from '../../../schemas/knowledge.schema'
 import { flushActivityQueue } from '../../activity/activityQueue/activityQueue'
-import { resolveContentProjects } from '../../content/resolveContentProjects/resolveContentProjects'
-import { contentError } from '../../content/contentRepository/utils/contentFiles'
+import {
+  resolveContentProjects,
+  contentError,
+} from '../../../modules/content/core/coreHooks'
 import {
   createKnowledgeContext,
   associateKnowledgeFeature,

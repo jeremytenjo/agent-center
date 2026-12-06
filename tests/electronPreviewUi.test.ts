@@ -45,20 +45,41 @@ test('panel points map into the app through the letterboxed frame', () => {
   // An 800x600 app shown in a 1000x600 panel is scaled to 800x600 and centered.
   const rect = { left: 100, top: 50, width: 1000, height: 600 }
   const frame = { width: 800, height: 600 }
-  assert.deepEqual(mirrorPoint({ clientX: 200, clientY: 50, rect, frame }), { x: 0, y: 0 })
-  assert.deepEqual(mirrorPoint({ clientX: 600, clientY: 350, rect, frame }), { x: 400, y: 300 })
+  assert.deepEqual(mirrorPoint({ clientX: 200, clientY: 50, rect, frame }), {
+    x: 0,
+    y: 0,
+  })
+  assert.deepEqual(mirrorPoint({ clientX: 600, clientY: 350, rect, frame }), {
+    x: 400,
+    y: 300,
+  })
   // The letterbox is outside the app.
   assert.equal(mirrorPoint({ clientX: 150, clientY: 350, rect, frame }), null)
   // A panel half the app's size halves the scale.
   assert.deepEqual(
-    mirrorPoint({ clientX: 200, clientY: 150, rect: { left: 0, top: 0, width: 400, height: 300 }, frame }),
+    mirrorPoint({
+      clientX: 200,
+      clientY: 150,
+      rect: { left: 0, top: 0, width: 400, height: 300 },
+      frame,
+    }),
     { x: 400, y: 300 },
   )
-  assert.equal(mirrorPoint({ clientX: 1, clientY: 1, rect, frame: { width: 0, height: 0 } }), null)
+  assert.equal(
+    mirrorPoint({ clientX: 1, clientY: 1, rect, frame: { width: 0, height: 0 } }),
+    null,
+  )
 })
 
 test('keys become DevTools input with text only for printable keys', () => {
-  const base = { code: 'KeyA', keyCode: 65, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false }
+  const base = {
+    code: 'KeyA',
+    keyCode: 65,
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+  }
   assert.deepEqual(keyInput('down', { ...base, key: 'a' }), {
     type: 'key',
     action: 'keyDown',
@@ -68,20 +89,41 @@ test('keys become DevTools input with text only for printable keys', () => {
     keyCode: 65,
     modifiers: 0,
   })
-  const save = keyInput('down', { ...base, key: 's', code: 'KeyS', keyCode: 83, metaKey: true })
+  const save = keyInput('down', {
+    ...base,
+    key: 's',
+    code: 'KeyS',
+    keyCode: 83,
+    metaKey: true,
+  })
   assert.equal(save.type === 'key' && save.action, 'rawKeyDown')
   assert.equal(save.type === 'key' && save.text, undefined)
   assert.equal(save.type === 'key' && save.modifiers, 4)
   const enter = keyInput('down', { ...base, key: 'Enter', code: 'Enter', keyCode: 13 })
   assert.equal(enter.type === 'key' && enter.text, '\r')
-  assert.equal(keyInput('up', { ...base, key: 'a' }).type === 'key' && (keyInput('up', { ...base, key: 'a' }) as { action: string }).action, 'keyUp')
-  assert.equal(modifierBits({ altKey: true, ctrlKey: true, metaKey: true, shiftKey: true }), 15)
+  assert.equal(
+    keyInput('up', { ...base, key: 'a' }).type === 'key' &&
+      (keyInput('up', { ...base, key: 'a' }) as { action: string }).action,
+    'keyUp',
+  )
+  assert.equal(
+    modifierBits({ altKey: true, ctrlKey: true, metaKey: true, shiftKey: true }),
+    15,
+  )
 })
 
 test('the panel explains projects it cannot preview', () => {
-  assert.match(render({ app: { electron: false }, preview: preview() }), /Not an Electron app/)
+  assert.match(
+    render({ app: { electron: false }, preview: preview() }),
+    /Not an Electron app/,
+  )
   const markup = render({
-    app: { electron: true, name: 'x', launch: null, message: 'Add an npm script that starts Electron.' },
+    app: {
+      electron: true,
+      name: 'x',
+      launch: null,
+      message: 'Add an npm script that starts Electron.',
+    },
     preview: preview(),
   })
   assert.match(markup, /cannot start this app/)
@@ -121,7 +163,11 @@ test('a running preview shows the mirror and its controls', () => {
 test('a starting preview shows progress and output over the mirror', () => {
   const markup = render({
     app: electron,
-    preview: preview({ status: 'starting', message: 'Waiting for a window…', log: '$ npm run desktop\n' }),
+    preview: preview({
+      status: 'starting',
+      message: 'Waiting for a window…',
+      log: '$ npm run desktop\n',
+    }),
   })
   assert.match(markup, /Waiting for a window…/)
   assert.match(markup, /\$ npm run desktop/)
@@ -131,7 +177,11 @@ test('a starting preview shows progress and output over the mirror', () => {
 test('a failed preview shows why, its output, and Restart', () => {
   const markup = render({
     app: electron,
-    preview: preview({ status: 'error', message: 'The app exited with code 1.', log: 'Error: boom' }),
+    preview: preview({
+      status: 'error',
+      message: 'The app exited with code 1.',
+      log: 'Error: boom',
+    }),
   })
   assert.match(markup, /The preview stopped/)
   assert.match(markup, /The app exited with code 1\./)
@@ -142,8 +192,26 @@ test('a failed preview shows why, its output, and Restart', () => {
 test('project startup restores preview availability until live detection returns', () => {
   assert.equal(projectElectronPanelAvailability({ savedPanel: false }).available, false)
   assert.equal(projectElectronPanelAvailability({ savedPanel: true }).available, true)
-  assert.equal(projectElectronPanelAvailability({ savedCapability: true, savedPanel: false }).available, true)
-  assert.equal(projectElectronPanelAvailability({ savedCapability: false, savedPanel: true }).available, false)
-  assert.equal(projectElectronPanelAvailability({ detected: false, savedCapability: true, savedPanel: true }).available, false)
-  assert.equal(projectElectronPanelAvailability({ detected: true, savedPanel: false }).available, true)
+  assert.equal(
+    projectElectronPanelAvailability({ savedCapability: true, savedPanel: false })
+      .available,
+    true,
+  )
+  assert.equal(
+    projectElectronPanelAvailability({ savedCapability: false, savedPanel: true })
+      .available,
+    false,
+  )
+  assert.equal(
+    projectElectronPanelAvailability({
+      detected: false,
+      savedCapability: true,
+      savedPanel: true,
+    }).available,
+    false,
+  )
+  assert.equal(
+    projectElectronPanelAvailability({ detected: true, savedPanel: false }).available,
+    true,
+  )
 })

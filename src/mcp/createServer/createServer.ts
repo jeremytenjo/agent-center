@@ -5,6 +5,7 @@ import { resolveWorktreeRoot } from '../../core/repositories/resolveWorktreeRoot
 import { registerDecisionTools } from '../tools/decisionTools'
 import { registerMutationTools } from '../tools/mutationTools'
 import { registerReadTools } from '../tools/readTools'
+import { bindFeature } from '../../core/runtime/boundFeature/boundFeature'
 
 export async function createAgentCenterServer(props: {
   root?: string
@@ -20,13 +21,7 @@ export async function createAgentCenterServer(props: {
   })
 
   if (props.featureId) {
-    const bound = process.env.AC_FEATURE_ID?.trim()
-    if (bound && bound !== props.featureId) {
-      throw new Error(
-        `This MCP server is already scoped to feature "${bound}" and cannot serve "${props.featureId}".`,
-      )
-    }
-    process.env.AC_FEATURE_ID = props.featureId
+    bindFeature({ featureId: props.featureId })
   }
 
   const server = new McpServer(

@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process'
+import { runGitSync, type GitResult } from '../../git/runGit/runGit'
 
 export type MainIntegration = {
   integrated: boolean
@@ -7,22 +7,8 @@ export type MainIntegration = {
   reason: string
 }
 
-function git(props: { root: string; args: string[] }): {
-  ok: boolean
-  status: number | null
-  output: string
-  error: string
-} {
-  const result = spawnSync('git', ['-C', props.root, ...props.args], {
-    encoding: 'utf8',
-    maxBuffer: 1024 * 1024,
-  })
-  return {
-    ok: !result.error && result.status === 0,
-    status: result.status,
-    output: (result.stdout ?? '').trim(),
-    error: (result.stderr ?? '').trim(),
-  }
+function git(props: { root: string; args: string[] }): GitResult {
+  return runGitSync({ ...props, maxBuffer: 1024 * 1024 })
 }
 
 /**
@@ -42,7 +28,7 @@ export async function integrateMainIntoWorktree(props: {
     root: props.worktree,
     args: ['rev-parse', '--is-inside-work-tree'],
   })
-  if (!inside.ok || inside.output !== 'true')
+  if (!inside.ok || inside.stdout !== 'true')
     return {
       integrated: false,
       blocked: false,
@@ -64,7 +50,7 @@ export async function integrateMainIntoWorktree(props: {
       blocked: true,
       reason: 'The verification checkout status could not be read.',
     }
-  if (status.output)
+  if (status.stdout)
     return {
       integrated: false,
       blocked: true,
@@ -96,7 +82,7 @@ export async function integrateMainIntoWorktree(props: {
     return {
       integrated: false,
       blocked: true,
-      reason: `Local main does not merge cleanly: ${merge.error || merge.output}`,
+      reason: `Local main does not merge cleanly: ${merge.stderr || merge.stdout}`,
     }
   }
   return {

@@ -23,7 +23,6 @@ const skipDirectories = new Set([
   'node_modules',
   '.git',
   'dist',
-  'dist-embed',
   'release',
   '.build',
 ])

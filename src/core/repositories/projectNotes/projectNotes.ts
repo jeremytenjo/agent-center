@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path'
 
 import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { readProjectConfig } from '../projectConfig/projectConfig'
-import { checkMediaBytes } from '../../content/contentRepository/utils/contentMarkdown'
+import { checkMediaBytes } from '../../../modules/content/core/coreHooks'
 import { uniqueMediaName } from '../../../lib/uniqueMediaName/uniqueMediaName'
 
 export const PROJECT_NOTES_FILE_NAME = 'agent-center.notes.md'

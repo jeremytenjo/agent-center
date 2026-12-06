@@ -32,6 +32,7 @@ import type {
   TerminalProcessStatus,
   TerminalProcessesView,
 } from '../../../../schemas/terminalProcess.schema'
+import { terminalProcessesViewSchema } from '../../../../schemas/terminalProcess.schema'
 import { apiGet, apiPost } from '../../../../utils/api'
 import { formatTerminalProcessAge } from './utils/formatTerminalProcess'
 
@@ -64,7 +65,7 @@ export function TerminalProcessesSettings() {
   const { now } = useNow()
   const { data, error, isLoading, isValidating, mutate } = useSWR<TerminalProcessesView>(
     processesKey,
-    (path: string) => apiGet<TerminalProcessesView>({ path }),
+    (path: string) => apiGet({ path, schema: terminalProcessesViewSchema }),
     { refreshInterval: 2500, revalidateOnFocus: true, shouldRetryOnError: false },
   )
   const [pending, setPending] = useState<TerminalProcess | null>(null)

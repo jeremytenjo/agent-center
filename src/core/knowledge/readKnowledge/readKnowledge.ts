@@ -17,6 +17,7 @@ import { getDatabase } from '../../database/databaseConnection/databaseConnectio
 import type { ActivityProject } from '../../activity/projectActivity/projectActivity'
 import { enforceFeatureScope } from '../../features/loadFeatureBundle/loadFeatureBundle'
 import { gitObjectId } from '../../activity/gitActivity/contract'
+import { readBoundFeature } from '../../runtime/boundFeature/boundFeature'
 
 export function knowledgeCompleteness(props: { coverage: ConversationCompleteness }): {
   completeness: KnowledgeCompleteness
@@ -58,7 +59,7 @@ export function readKnowledge(props: {
   query: KnowledgeQuery
 }) {
   const query = querySchema.parse(props.query)
-  const bound = process.env.AC_FEATURE_ID?.trim()
+  const bound = readBoundFeature().featureId
   if (bound && query.featureId) enforceFeatureScope({ featureId: query.featureId })
   const { database } = getDatabase({ repositoryRoot: props.project.repositoryRoot })
   const values: SQLInputValue[] = [props.project.projectId]

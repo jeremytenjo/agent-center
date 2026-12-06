@@ -1,13 +1,10 @@
-import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { realpath } from 'node:fs/promises'
 import { devNull } from 'node:os'
 import { basename, dirname, isAbsolute, relative } from 'node:path'
-import { promisify } from 'node:util'
 
+import { runGit } from '../../../core/git/runGit/runGit'
 import type { ProviderActivity } from '../../../schemas/providerEvent.schema'
-
-const run = promisify(execFile)
 
 /**
  * Agent Center writes its own state (conversations, runtime records, feature
@@ -45,61 +42,57 @@ function parseChanges(output: string): GitChange[] {
 
 /** Resolve the commit a turn started from so committed work is included. */
 export async function readGitRevision(props: { root: string }): Promise<string | null> {
-  try {
-    const { stdout } = await run('git', ['-C', props.root, 'rev-parse', 'HEAD'])
-    return stdout.trim() || null
-  } catch {
-    return null
-  }
+  const result = await runGit({ root: props.root, args: ['rev-parse', 'HEAD'] })
+  return (result.ok && result.stdout) || null
+}
+
+const diffBuffer = 4 * 1024 * 1024
+
+/** `git diff --no-index` exits 1 when the files differ, so its output is read whatever the status. */
+async function diffNewFile(props: {
+  root: string
+  path: string
+  unified?: boolean
+}): Promise<string> {
+  const result = await runGit({
+    root: props.root,
+    args: [
+      'diff',
+      '--no-index',
+      '--no-color',
+      '--no-ext-diff',
+      ...(props.unified ? ['--unified=3'] : []),
+      devNull,
+      props.path,
+    ],
+    trim: false,
+    maxBuffer: diffBuffer,
+  })
+  return result.stdout
 }
 
 async function readUntrackedChanges(root: string): Promise<GitChange[]> {
-  try {
-    const { stdout } = await run(
-      'git',
-      [
-        '-C',
-        root,
-        'ls-files',
-        '--others',
-        '--exclude-standard',
-        '-z',
-        '--',
-        '.',
-        agentCenterStatePathspec,
-      ],
-      { maxBuffer: 4 * 1024 * 1024 },
-    )
-    const changes: GitChange[] = []
-    for (const path of stdout.split('\0').filter(Boolean).slice(0, 25)) {
-      let diff = ''
-      try {
-        const result = await run(
-          'git',
-          [
-            '-C',
-            root,
-            'diff',
-            '--no-index',
-            '--no-color',
-            '--no-ext-diff',
-            '--unified=3',
-            devNull,
-            path,
-          ],
-          { maxBuffer: 4 * 1024 * 1024 },
-        )
-        diff = result.stdout
-      } catch (error) {
-        diff = (error as { stdout?: string }).stdout ?? ''
-      }
-      if (!diff) continue
-      changes.push({ path, kind: 'A', diff })
-    }
-    return changes
-  } catch {
-    return []
+  const listed = await runGit({
+    root,
+    args: [
+      'ls-files',
+      '--others',
+      '--exclude-standard',
+      '-z',
+      '--',
+      '.',
+      agentCenterStatePathspec,
+    ],
+    maxBuffer: diffBuffer,
+  })
+  if (!listed.ok) return []
+  const changes: GitChange[] = []
+  for (const path of listed.stdout.split('\0').filter(Boolean).slice(0, 25)) {
+    const diff = await diffNewFile({ root, path, unified: true })
+    if (!diff) continue
+    changes.push({ path, kind: 'A', diff })
   }
+  return changes
 }
 
 /** Read the tracked changes an agent left behind, optionally since a revision. */
@@ -107,28 +100,23 @@ export async function readGitChanges(props: {
   root: string
   revision?: string
 }): Promise<GitChange[]> {
-  try {
-    const { stdout } = await run(
-      'git',
-      [
-        '-C',
-        props.root,
-        'diff',
-        '--no-color',
-        '--no-ext-diff',
-        '--unified=3',
-        props.revision ?? 'HEAD',
-        '--',
-        '.',
-        agentCenterStatePathspec,
-      ],
-      { maxBuffer: 4 * 1024 * 1024 },
-    )
-    const tracked = parseChanges(stdout)
-    return [...tracked, ...(await readUntrackedChanges(props.root))]
-  } catch {
-    return []
-  }
+  const result = await runGit({
+    root: props.root,
+    args: [
+      'diff',
+      '--no-color',
+      '--no-ext-diff',
+      '--unified=3',
+      props.revision ?? 'HEAD',
+      '--',
+      '.',
+      agentCenterStatePathspec,
+    ],
+    trim: false,
+    maxBuffer: diffBuffer,
+  })
+  if (!result.ok) return []
+  return [...parseChanges(result.stdout), ...(await readUntrackedChanges(props.root))]
 }
 
 const fileEditTools = new Set(['Edit', 'MultiEdit', 'Write', 'NotebookEdit'])
@@ -161,18 +149,11 @@ export function outsideEditedPaths(props: {
 async function readOutsideChanges(paths: string[]): Promise<GitChange[]> {
   const changes: GitChange[] = []
   for (const path of paths) {
-    let repo: string
-    try {
-      const { stdout } = await run('git', [
-        '-C',
-        dirname(path),
-        'rev-parse',
-        '--show-toplevel',
-      ])
-      repo = stdout.trim()
-    } catch {
-      continue
-    }
+    const topLevel = await runGit({
+      root: dirname(path),
+      args: ['rev-parse', '--show-toplevel'],
+    })
+    const repo = topLevel.ok ? topLevel.stdout : ''
     if (!repo) continue
     // git reports the resolved top level (for example /private/var on macOS).
     const resolved = await realpath(path).catch(() => path)
@@ -181,62 +162,25 @@ async function readOutsideChanges(paths: string[]): Promise<GitChange[]> {
       ...change,
       path: label,
     })
-    try {
-      const { stdout } = await run(
-        'git',
-        [
-          '-C',
-          repo,
-          'diff',
-          '--no-color',
-          '--no-ext-diff',
-          '--unified=3',
-          'HEAD',
-          '--',
-          path,
-        ],
-        { maxBuffer: 4 * 1024 * 1024 },
-      )
-      const tracked = parseChanges(stdout)
-      if (tracked.length > 0) {
-        changes.push(...tracked.map(relabel))
-        continue
-      }
-      const { stdout: untracked } = await run('git', [
-        '-C',
-        repo,
-        'ls-files',
-        '--others',
-        '--exclude-standard',
-        '--',
-        path,
-      ])
-      if (!untracked.trim()) continue
-      let diff = ''
-      try {
-        diff = (
-          await run(
-            'git',
-            [
-              '-C',
-              repo,
-              'diff',
-              '--no-index',
-              '--no-color',
-              '--no-ext-diff',
-              devNull,
-              path,
-            ],
-            { maxBuffer: 4 * 1024 * 1024 },
-          )
-        ).stdout
-      } catch (error) {
-        diff = (error as { stdout?: string }).stdout ?? ''
-      }
-      if (diff) changes.push({ path: label, kind: 'A', diff })
-    } catch {
+    const tracked = await runGit({
+      root: repo,
+      args: ['diff', '--no-color', '--no-ext-diff', '--unified=3', 'HEAD', '--', path],
+      trim: false,
+      maxBuffer: diffBuffer,
+    })
+    if (!tracked.ok) continue
+    const trackedChanges = parseChanges(tracked.stdout)
+    if (trackedChanges.length > 0) {
+      changes.push(...trackedChanges.map(relabel))
       continue
     }
+    const untracked = await runGit({
+      root: repo,
+      args: ['ls-files', '--others', '--exclude-standard', '--', path],
+    })
+    if (!untracked.ok || !untracked.stdout) continue
+    const diff = await diffNewFile({ root: repo, path })
+    if (diff) changes.push({ path: label, kind: 'A', diff })
   }
   return changes
 }

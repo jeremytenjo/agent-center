@@ -5,7 +5,7 @@ import {
 } from './components/PreviewWorkspace/PreviewWorkspace'
 import { lazy, useEffect, useState } from 'react'
 
-import { AgentSidebar } from './pages/AgentCenterPage/AgentCenterPage'
+import { AgentSidebar } from './pages/AgentCenterPage/AgentSidebar/AgentSidebar'
 import { CommandBar, type WorkspaceTabPanelId } from './components/CommandBar/CommandBar'
 import { NewFeatureDialog } from './components/NewFeatureDialog/NewFeatureDialog'
 import { AppShell } from './components/AppShell/AppShell'

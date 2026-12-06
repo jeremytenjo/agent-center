@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react'
 import useSWR, { mutate as mutateSwr } from 'swr'
 import { FileCode2Icon, PlusIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
 
@@ -22,7 +29,10 @@ import {
 } from '../../../components/ui/select'
 import { Skeleton } from '../../../components/ui/skeleton'
 import { Textarea } from '../../../components/ui/textarea'
-import type { ProjectConfigPatch, ProjectConfigView } from '../../../schemas/projectConfig.schema'
+import type {
+  ProjectConfigPatch,
+  ProjectConfigView,
+} from '../../../schemas/projectConfig.schema'
 import { dispatchWorkspaceProjectFileChanged } from '../../../lib/workspaceProjectFile/workspaceProjectFile'
 import { withAgentCenterParams } from '../../../lib/agentFeatureUrl'
 import { useProjectConfigFileChange } from '../../../hooks/useProjectConfigFileChange/useProjectConfigFileChange'
@@ -32,14 +42,10 @@ import { apiGet, apiPost } from '../../../utils/api'
 type EnvRow = { key: string; value: string }
 type AgentWorktreesChoice = 'unset' | 'on' | 'off'
 
-function OptionalFieldLabel(props: {
-  htmlFor?: string
-  label: string
-}): ReactElement {
+function OptionalFieldLabel(props: { htmlFor?: string; label: string }): ReactElement {
   return (
     <FieldLabel htmlFor={props.htmlFor}>
-      {props.label}{' '}
-      <span className='font-normal text-muted-foreground'>(optional)</span>
+      {props.label} <span className='font-normal text-muted-foreground'>(optional)</span>
     </FieldLabel>
   )
 }
@@ -74,8 +80,7 @@ const snapshotFromView = (data: ProjectConfigView): FormSnapshot => {
     envFile: preview.envFile ?? '',
     envRows: preview.envKeys.map((key) => ({ key, value: '' })),
     featuresPath: data.config.features.path,
-    agentWorktrees:
-      worktrees === null ? 'unset' : worktrees ? 'on' : 'off',
+    agentWorktrees: worktrees === null ? 'unset' : worktrees ? 'on' : 'off',
     logoPath: data.config.project.logoPath ?? '',
   }
 }
@@ -117,7 +122,12 @@ const envRowsDirty = (rows: EnvRow[], baselineRows: EnvRow[]): boolean =>
       row.key !== baselineRows[index]?.key || row.value !== baselineRows[index]?.value,
   )
 
-type ConfigSaveErrorSection = 'preview' | 'project' | 'features' | 'workspaces' | 'general'
+type ConfigSaveErrorSection =
+  | 'preview'
+  | 'project'
+  | 'features'
+  | 'workspaces'
+  | 'general'
 
 const configSaveErrorSection = (message: string): ConfigSaveErrorSection => {
   const normalized = message.toLowerCase()
@@ -143,13 +153,23 @@ const previewRunnerFromForm = (props: {
   npmScript: string
   command: string
   argsText: string
-}): { npmScript: string | null; command: string | null; args: string[] | null; error: string | null } => {
+}): {
+  npmScript: string | null
+  command: string | null
+  args: string[] | null
+  error: string | null
+} => {
   const npmScript = props.npmScript.trim() || null
   const args = argsFromText(props.argsText)
   const commandRaw = props.command.trim() || null
   const command = args ? commandRaw : null
   if (npmScript && command)
-    return { npmScript, command, args, error: 'Set only one of preview.npmScript or preview.command.' }
+    return {
+      npmScript,
+      command,
+      args,
+      error: 'Set only one of preview.npmScript or preview.command.',
+    }
   if (args && !command)
     return {
       npmScript,
@@ -405,8 +425,8 @@ export function ProjectConfigSettings() {
           <CardTitle>Preview</CardTitle>
           <CardDescription>
             Maps to <code className='text-xs'>preview</code> in{' '}
-            <code className='text-xs'>agent-center.config.ts</code>. Set only one runner: npm
-            script or command with args.
+            <code className='text-xs'>agent-center.config.ts</code>. Set only one runner:
+            npm script or command with args.
           </CardDescription>
         </CardHeader>
         <CardContent className='flex flex-col gap-4'>
@@ -425,7 +445,8 @@ export function ProjectConfigSettings() {
               onChange={(event) => setNpmScript(event.target.value)}
             />
             <FieldDescription>
-              Runs <code className='text-xs'>npm run &lt;script&gt;</code> in the main checkout.
+              Runs <code className='text-xs'>npm run &lt;script&gt;</code> in the main
+              checkout.
             </FieldDescription>
           </Field>
           <Field>
@@ -447,7 +468,9 @@ export function ProjectConfigSettings() {
               placeholder={'run\ndev:nextjs\n--\n-p\n{port}'}
               onChange={(event) => setArgsText(event.target.value)}
             />
-            <FieldDescription>One argument per line. Use {'{port}'} for the preview port.</FieldDescription>
+            <FieldDescription>
+              One argument per line. Use {'{port}'} for the preview port.
+            </FieldDescription>
           </Field>
           <Field>
             <OptionalFieldLabel htmlFor='preview-port' label='Port' />
@@ -464,8 +487,8 @@ export function ProjectConfigSettings() {
               onChange={(event) => setPort(event.target.value)}
             />
             <FieldDescription>
-              Browser address for the main checkout. Omit from the file when it matches the
-              project default ({defaultPort ?? 'unavailable'}).
+              Browser address for the main checkout. Omit from the file when it matches
+              the project default ({defaultPort ?? 'unavailable'}).
             </FieldDescription>
           </Field>
           <Field>
@@ -514,7 +537,9 @@ export function ProjectConfigSettings() {
                     variant='outline'
                     size='icon-sm'
                     aria-label='Remove environment variable'
-                    onClick={() => setEnvRows(envRows.filter((_, rowIndex) => rowIndex !== index))}
+                    onClick={() =>
+                      setEnvRows(envRows.filter((_, rowIndex) => rowIndex !== index))
+                    }
                   >
                     <Trash2Icon className='size-4' />
                   </Button>
@@ -580,9 +605,7 @@ export function ProjectConfigSettings() {
             />
             <Select
               value={agentWorktrees}
-              onValueChange={(value) =>
-                setAgentWorktrees(value as AgentWorktreesChoice)
-              }
+              onValueChange={(value) => setAgentWorktrees(value as AgentWorktreesChoice)}
             >
               <SelectTrigger id='workspaces-agent-worktrees' className='w-full sm:w-96'>
                 <SelectValue />

@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process'
+import { runGitSync } from '../../core/git/runGit/runGit'
 import { resolve } from 'node:path'
 
 import { loadFeatureDetail } from '../../core/features/loadFeatureDetail/loadFeatureDetail'
@@ -18,8 +18,7 @@ import {
 import { runStatusCommand } from '../commands/statusCommands'
 import { runBranchCommand } from '../commands/branchCommands'
 import { runExternalActivityCommand } from '../commands/externalActivityCommands'
-import { runContentCommand } from '../commands/contentCommand/contentCommand'
-import { runWritingCommand } from '../commands/writingCommand/writingCommand'
+import { runContentCommand, runWritingCommand } from '../../modules/content/cli'
 import { runKnowledgeCommand } from '../commands/knowledgeCommand/knowledgeCommand'
 import { runActivityCommand } from '../commands/activityCommands'
 import { runGitActivityCommand } from '../commands/gitActivityCommand/gitActivityCommand'
@@ -294,14 +293,11 @@ export async function runCli(props: {
         // Outside an Agent Center project, still keep the database out of the
         // Git repository the command runs in.
         () => {
-          const git = spawnSync(
-            'git',
-            ['-C', props.cwd, 'rev-parse', '--show-toplevel'],
-            {
-              encoding: 'utf8',
-            },
-          )
-          return git.status === 0 ? git.stdout.trim() || undefined : undefined
+          const git = runGitSync({
+            root: props.cwd,
+            args: ['rev-parse', '--show-toplevel'],
+          })
+          return (git.ok && git.stdout) || undefined
         },
       )
       const result = await runDatabaseCommand({ args, repositoryRoot })
@@ -317,13 +313,9 @@ export async function runCli(props: {
       (command === 'knowledge' || command === 'content' || command === 'writing') &&
       !explicitRoot &&
       !process.env.AC_ROOT
-        ? spawnSync('git', ['-C', props.cwd, 'rev-parse', '--show-toplevel'], {
-            encoding: 'utf8',
-          })
+        ? runGitSync({ root: props.cwd, args: ['rev-parse', '--show-toplevel'] })
         : undefined
-    const commandRoot =
-      explicitRoot ??
-      (projectGit?.status === 0 ? projectGit.stdout.trim() : undefined)
+    const commandRoot = explicitRoot ?? (projectGit?.ok ? projectGit.stdout : undefined)
     const repository = await resolveRepositoryRoot({
       cwd: props.cwd,
       ...(commandRoot ? { root: commandRoot } : {}),

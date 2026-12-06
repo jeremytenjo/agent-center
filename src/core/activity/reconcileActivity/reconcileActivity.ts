@@ -1,6 +1,8 @@
-import { discoverContentOpportunities } from '../../content/discoverContentOpportunities/discoverContentOpportunities'
-import { processAutomaticChangelog } from '../../content/contentGenerationPolicy/contentGenerationPolicy'
-import { reconcileContent } from '../../content/contentIndex/contentIndex'
+import {
+  discoverContentOpportunities,
+  processAutomaticChangelog,
+  reconcileContent,
+} from '../../../modules/content/core/coreHooks'
 import { randomUUID } from 'node:crypto'
 import { readdir, realpath, stat } from 'node:fs/promises'
 import { isAbsolute, join, relative, sep } from 'node:path'
@@ -27,6 +29,7 @@ import {
 } from '../activityProjection/activityProjection'
 import { ingestActivity } from '../activityStorage/activityStorage'
 import { resolveActivityProject } from '../projectActivity/projectActivity'
+import { readBoundFeature } from '../../runtime/boundFeature/boundFeature'
 
 async function sourceStamp(props: {
   root: string
@@ -181,7 +184,7 @@ export async function reconcileActivity(props: {
         return []
       },
     )
-  const boundFeature = process.env.AC_FEATURE_ID?.trim()
+  const boundFeature = readBoundFeature().featureId
   try {
     if (!boundFeature) {
       const directory = join(project.repositoryRoot, '.agent-center', 'conversations')
@@ -360,10 +363,13 @@ export function scheduleActivityReconciliation(props: {
     full = false
     paths.clear()
     try {
-      if (!changed || changed.some((file) => {
-        const path = relative(props.root, file).split(sep).join('/')
-        return /(?:^|\/)content(?:\/|$)|(?:^|\/)agent-center\.config\.ts$/.test(path)
-      })) {
+      if (
+        !changed ||
+        changed.some((file) => {
+          const path = relative(props.root, file).split(sep).join('/')
+          return /(?:^|\/)content(?:\/|$)|(?:^|\/)agent-center\.config\.ts$/.test(path)
+        })
+      ) {
         try {
           const { project } = await resolveActivityProject({ root: props.root })
           await reconcileContent({ project })
@@ -376,7 +382,7 @@ export function scheduleActivityReconciliation(props: {
         paths: changed,
       })
       if (failures) reportActivityFailure()
-      if (!deferred && !process.env.AC_FEATURE_ID?.trim()) {
+      if (!deferred && !readBoundFeature().featureId) {
         const { project } = await resolveActivityProject({ root: props.root })
         discoverContentOpportunities({ project })
         void processAutomaticChangelog({ project }).catch(() => reportActivityFailure())

@@ -34,7 +34,9 @@ async function withPreload(script: string, cwd: string): Promise<string> {
 }
 
 test('the inspector preload is appended to NODE_OPTIONS once', () => {
-  const first = withInspectorPreload({ nodeOptions: '--max-old-space-size=4096' }).nodeOptions
+  const first = withInspectorPreload({
+    nodeOptions: '--max-old-space-size=4096',
+  }).nodeOptions
   assert.match(first, /^--max-old-space-size=4096 --import=file:.*register\.mjs$/)
   assert.equal(withInspectorPreload({ nodeOptions: first }).nodeOptions, first)
 })
@@ -42,13 +44,22 @@ test('the inspector preload is appended to NODE_OPTIONS once', () => {
 test('the main preview environment carries the inspector preload', async () => {
   const root = await mkdtemp(join(tmpdir(), 'main-preview-inspector-'))
   try {
-    await writeFile(join(root, 'package.json'), JSON.stringify({ dependencies: { next: '16' } }))
+    await writeFile(
+      join(root, 'package.json'),
+      JSON.stringify({ dependencies: { next: '16' } }),
+    )
     await writeFile(
       join(root, 'agent-center.config.ts'),
       "export default { preview: { port: 3003, env: { NODE_OPTIONS: '--enable-source-maps' } } }",
     )
-    const { env } = await readPreviewEnvironment({ root, agentCenterUrl: 'http://127.0.0.1:5199' })
-    assert.match(env.NODE_OPTIONS ?? '', /^--enable-source-maps --import=file:.*register\.mjs$/)
+    const { env } = await readPreviewEnvironment({
+      root,
+      agentCenterUrl: 'http://127.0.0.1:5199',
+    })
+    assert.match(
+      env.NODE_OPTIONS ?? '',
+      /^--enable-source-maps --import=file:.*register\.mjs$/,
+    )
     const { hotKeys } = JSON.parse(env.AGENT_CENTER_INSPECTOR_PRELOAD ?? '') as {
       hotKeys: string[]
     }
@@ -65,9 +76,15 @@ test('the main preview environment carries the inspector preload', async () => {
 test('an Expo main preview also gets the Metro config override', async () => {
   const root = await mkdtemp(join(tmpdir(), 'main-preview-expo-'))
   try {
-    await writeFile(join(root, 'package.json'), JSON.stringify({ dependencies: { expo: '58' } }))
+    await writeFile(
+      join(root, 'package.json'),
+      JSON.stringify({ dependencies: { expo: '58' } }),
+    )
     await writeFile(join(root, 'App.tsx'), 'export default function App() {}')
-    const { env } = await readPreviewEnvironment({ root, agentCenterUrl: 'http://127.0.0.1:5199' })
+    const { env } = await readPreviewEnvironment({
+      root,
+      agentCenterUrl: 'http://127.0.0.1:5199',
+    })
     assert.ok(env.EXPO_OVERRIDE_METRO_CONFIG)
     const config = await readFile(env.EXPO_OVERRIDE_METRO_CONFIG, 'utf8')
     // Expo require()s this file, which rejects top-level await.
@@ -94,7 +111,10 @@ test('the preload adds Code Inspector to a Vite dev config as Vite loads it', as
       console.log(JSON.stringify(loaded.config.plugins.flat(Infinity).map((plugin) => plugin.name)))
     `
     const serve = JSON.parse(await withPreload(load('serve'), root)) as string[]
-    assert.ok(serve.some((name) => name.includes('code-inspector')), serve.join(', '))
+    assert.ok(
+      serve.some((name) => name.includes('code-inspector')),
+      serve.join(', '),
+    )
     assert.ok(serve.includes('project-plugin'))
     const build = JSON.parse(await withPreload(load('build'), root)) as string[]
     assert.deepEqual(build, ['project-plugin'])
@@ -138,7 +158,10 @@ test('the preload adds Code Inspector to a Next.js dev config from inside the pr
     // Turbopack only imports the injected client from inside the project.
     assert.ok(
       existsSync(
-        join(root, 'node_modules/.cache/agent-center/code-inspector-plugin/dist/index.js'),
+        join(
+          root,
+          'node_modules/.cache/agent-center/code-inspector-plugin/dist/index.js',
+        ),
       ),
     )
   } finally {

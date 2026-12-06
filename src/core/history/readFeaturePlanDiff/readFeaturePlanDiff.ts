@@ -1,9 +1,5 @@
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
-
+import { runGit } from '../../git/runGit/runGit'
 import { resolveFeaturesRoot } from '../../repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
-
-const run = promisify(execFile)
 
 export async function readFeaturePlanDiff(props: {
   root: string
@@ -16,36 +12,21 @@ export async function readFeaturePlanDiff(props: {
 
   let baseCommit: string | null = null
   if (props.approvedAt) {
-    const found = await run(
-      'git',
-      [
-        '-C',
-        props.root,
-        'log',
-        '-1',
-        '--before',
-        props.approvedAt,
-        '--format=%H',
-        '--',
-        featurePath,
-      ],
-      { maxBuffer: 1024 * 1024 },
-    ).catch(() => ({ stdout: '' }))
-    baseCommit = found.stdout.trim() || null
+    const found = await runGit({
+      root: props.root,
+      maxBuffer: 1024 * 1024,
+      args: ['log', '-1', '--before', props.approvedAt, '--format=%H', '--', featurePath],
+    })
+    baseCommit = (found.ok && found.stdout) || null
   }
 
-  const args = [
-    '-C',
-    props.root,
-    'diff',
-    ...(baseCommit ? [baseCommit] : []),
-    '--',
-    featurePath,
-    exclude,
-  ]
-  const result = await run('git', args, { maxBuffer: 5 * 1024 * 1024 }).catch(() => ({
-    stdout: '',
-  }))
+  const args = ['diff', ...(baseCommit ? [baseCommit] : []), '--', featurePath, exclude]
+  const result = await runGit({
+    root: props.root,
+    args,
+    trim: false,
+    maxBuffer: 5 * 1024 * 1024,
+  })
 
-  return { baseCommit, diff: result.stdout }
+  return { baseCommit, diff: result.ok ? result.stdout : '' }
 }

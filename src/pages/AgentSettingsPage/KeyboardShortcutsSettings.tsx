@@ -23,11 +23,12 @@ import type {
   KeyboardShortcutsResponse,
 } from '../../schemas/keyboardShortcut.schema'
 import { apiGet, apiPost } from '../../utils/api'
+import { keyboardShortcutsResponseSchema } from '../../schemas/keyboardShortcut.schema'
 
 export function KeyboardShortcutsSettings() {
   const { data, isLoading, mutate } = useSWR<KeyboardShortcutsResponse>(
     KEYBOARD_SHORTCUTS_PATH,
-    (path: string) => apiGet<KeyboardShortcutsResponse>({ path }),
+    (path: string) => apiGet({ path, schema: keyboardShortcutsResponseSchema }),
   )
   const overrides = data?.shortcuts ?? {}
   const bindings = resolveKeyboardShortcuts({ overrides })
@@ -51,7 +52,8 @@ export function KeyboardShortcutsSettings() {
       setSaving(true)
       setError('')
       try {
-        const result = await apiPost<KeyboardShortcutsResponse>({
+        const result = await apiPost({
+          schema: keyboardShortcutsResponseSchema,
           path: KEYBOARD_SHORTCUTS_PATH,
           body: { shortcuts: next },
         })

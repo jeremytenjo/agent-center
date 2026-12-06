@@ -6,24 +6,27 @@ import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 
 import { resolveActivityProject } from '../src/core/activity/projectActivity/projectActivity'
-import { loadContent, mutateContent } from '../src/core/content/contentIndex/contentIndex'
+import {
+  loadContent,
+  mutateContent,
+} from '../src/modules/content/core/content/contentIndex/contentIndex'
 import {
   closeDatabase,
   getDatabase,
 } from '../src/core/database/databaseConnection/databaseConnection'
-import { publishingAccounts } from '../src/core/publishing/publishingAccounts/publishingAccounts'
+import { publishingAccounts } from '../src/modules/content/core/publishing/publishingAccounts/publishingAccounts'
 import {
   PublishingFailure,
   publishingRegistry,
   type PublishingAccount,
   type PublishingAdapter,
-} from '../src/core/publishing/publishingAdapters/publishingAdapters'
-import { xAdapter } from '../src/core/publishing/publishingAdapters/x/x'
-import { linkedInAdapter } from '../src/core/publishing/publishingAdapters/linkedIn/linkedIn'
-import { githubReleasesAdapter } from '../src/core/publishing/publishingAdapters/githubReleases/githubReleases'
-import { publishingPreview } from '../src/core/publishing/publishingPreview/publishingPreview'
-import { publishingQueue } from '../src/core/publishing/publishingQueue/publishingQueue'
-import { publishingRequest } from '../src/core/publishing/publishingRequest/publishingRequest'
+} from '../src/modules/content/core/publishing/publishingAdapters/publishingAdapters'
+import { xAdapter } from '../src/modules/content/core/publishing/publishingAdapters/x/x'
+import { linkedInAdapter } from '../src/modules/content/core/publishing/publishingAdapters/linkedIn/linkedIn'
+import { githubReleasesAdapter } from '../src/modules/content/core/publishing/publishingAdapters/githubReleases/githubReleases'
+import { publishingPreview } from '../src/modules/content/core/publishing/publishingPreview/publishingPreview'
+import { publishingQueue } from '../src/modules/content/core/publishing/publishingQueue/publishingQueue'
+import { publishingRequest } from '../src/modules/content/core/publishing/publishingRequest/publishingRequest'
 import { publicationSelection } from '../src/schemas/publishing.schema'
 
 const token = 'mock-access-token'
@@ -689,7 +692,7 @@ test('the existing scheduler command processes approved jobs with Electron close
     legacyFile: join(profile, 'project.json'),
   })
   const { websiteAdapter } =
-    await import('../src/core/publishing/publishingAdapters/website/website')
+    await import('../src/modules/content/core/publishing/publishingAdapters/website/website')
   const { entries: adapters } = publishingRegistry({ adapters: [websiteAdapter] })
   const queue = publishingQueue({ project: result.project, adapters })
   const { preview } = await publishingPreview({
@@ -739,7 +742,7 @@ test('publishing upgrades its first migration without replacing queued records',
   const { migrateDatabase } =
     await import('../src/core/database/migrateDatabase/migrateDatabase')
   const { publishingDatabaseSchema } =
-    await import('../src/core/publishing/publishingDatabaseSchema/publishingDatabaseSchema')
+    await import('../src/modules/content/core/publishing/publishingDatabaseSchema/publishingDatabaseSchema')
   const database = new DatabaseSync(':memory:')
   try {
     const initial = {

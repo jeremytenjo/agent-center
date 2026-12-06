@@ -22,6 +22,7 @@ import {
 } from './utils/prepareKnowledgeBatch'
 import type { KnowledgeInput } from './utils/knowledgeInputs'
 import type { DatabaseSync } from 'node:sqlite'
+import { readBoundFeature } from '../../runtime/boundFeature/boundFeature'
 
 const leaseDuration = 120_000
 
@@ -56,7 +57,7 @@ export async function processKnowledge(props: {
   inputBudget?: number
   model: KnowledgeModel
 }) {
-  if (!props.authorizeModelUse || process.env.AC_FEATURE_ID?.trim())
+  if (!props.authorizeModelUse || readBoundFeature().featureId)
     throw new Error(
       'Knowledge model processing requires explicit project-level authorization.',
     )

@@ -684,7 +684,8 @@ async function fakeOutdatedSupervisor(props: {
     socket.once('data', (data) => {
       const message = JSON.parse(data.toString()) as { method: string }
       methods.push(message.method)
-      if (message.method === 'ping') socket.end(`${JSON.stringify({ value: props.root })}\n`)
+      if (message.method === 'ping')
+        socket.end(`${JSON.stringify({ value: props.root })}\n`)
       else if (message.method === 'stamp')
         socket.end(`${JSON.stringify({ value: 'built-from-older-code' })}\n`)
       else if (message.method === 'restart' && !props.busy)
@@ -702,7 +703,9 @@ async function fakeOutdatedSupervisor(props: {
     methods,
     directory,
     close: () =>
-      new Promise<void>((resolve) => (server.listening ? server.close(() => resolve()) : resolve())),
+      new Promise<void>((resolve) =>
+        server.listening ? server.close(() => resolve()) : resolve(),
+      ),
   }
 }
 

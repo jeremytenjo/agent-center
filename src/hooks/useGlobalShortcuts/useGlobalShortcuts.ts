@@ -14,6 +14,7 @@ import type {
   KeyboardShortcutsResponse,
 } from '../../schemas/keyboardShortcut.schema'
 import { apiGet } from '../../utils/api'
+import { keyboardShortcutsResponseSchema } from '../../schemas/keyboardShortcut.schema'
 
 export type GlobalShortcutHandlers = Partial<Record<KeyboardShortcutActionId, () => void>>
 
@@ -26,7 +27,7 @@ export function useGlobalShortcuts(props: GlobalShortcutHandlers): void {
   handlers.current = props
   const { data } = useSWR<KeyboardShortcutsResponse>(
     KEYBOARD_SHORTCUTS_PATH,
-    (path: string) => apiGet<KeyboardShortcutsResponse>({ path }),
+    (path: string) => apiGet({ path, schema: keyboardShortcutsResponseSchema }),
   )
   useEffect(() => {
     const bindings = resolveKeyboardShortcuts({ overrides: data?.shortcuts })

@@ -23,16 +23,16 @@ import {
   reassociateActivityProject,
   type ActivityProject,
 } from '../src/core/activity/projectActivity/projectActivity'
-import { contentEvidence } from '../src/core/content/contentEvidence/contentEvidence'
+import { contentEvidence } from '../src/modules/content/core/content/contentEvidence/contentEvidence'
 import {
   loadContent,
   mutateContent,
   queryContentIndex,
   reconcileContent,
-} from '../src/core/content/contentIndex/contentIndex'
-import { contentRequest } from '../src/core/content/contentRequest/contentRequest'
-import type { ContentMutation } from '../src/core/content/contentRepository/contentRepository'
-import { replaceContentFile } from '../src/core/content/contentRepository/utils/contentFiles'
+} from '../src/modules/content/core/content/contentIndex/contentIndex'
+import { contentRequest } from '../src/modules/content/core/content/contentRequest/contentRequest'
+import type { ContentMutation } from '../src/modules/content/core/content/contentRepository/contentRepository'
+import { replaceContentFile } from '../src/modules/content/core/content/contentRepository/utils/contentFiles'
 import {
   getDatabase,
   closeDatabase,

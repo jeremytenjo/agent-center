@@ -1,19 +1,14 @@
-import { isEditorialContentPath } from '../../../content/isEditorialContentPath/isEditorialContentPath'
+import { isEditorialContentPath } from '../../../../modules/content/core/coreHooks'
 import { createHash } from 'node:crypto'
-import { execFile } from 'node:child_process'
 import { constants } from 'node:fs'
 import { open, realpath, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
+import { runGitOrThrow } from '../../../git/runGit/runGit'
 import { activityKey } from '../../projectActivity/projectActivity'
 import { withinDirectory } from '../../externalActivity/externalProjects/externalProjects'
 import { gitObjectId, type GitCommit, type GitObservation } from '../contract'
 
-const execGit = promisify(execFile)
 const gitEnv = {
-  ...Object.fromEntries(
-    Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
-  ),
   GIT_NO_LAZY_FETCH: '1',
   GIT_OPTIONAL_LOCKS: '0',
   GIT_TERMINAL_PROMPT: '0',
@@ -26,23 +21,16 @@ export async function readGit(props: {
   maxBuffer?: number
   input?: string
 }) {
-  const command = execGit(
-    'git',
-    [
-      '--no-replace-objects',
-      '-C',
-      props.root,
-      '-c',
-      'log.showSignature=false',
-      ...props.args,
-    ],
-    { env: gitEnv, timeout: 8_000, maxBuffer: props.maxBuffer ?? 8 * 1024 * 1024 },
-  )
-  if (props.input !== undefined) {
-    command.child.stdin?.on('error', () => {})
-    command.child.stdin?.end(props.input)
-  }
-  const { stdout } = await command
+  const stdout = await runGitOrThrow({
+    root: props.root,
+    args: ['--no-replace-objects', '-c', 'log.showSignature=false', ...props.args],
+    env: gitEnv,
+    isolateEnv: true,
+    trim: false,
+    timeoutMs: 8_000,
+    maxBuffer: props.maxBuffer ?? 8 * 1024 * 1024,
+    input: props.input,
+  })
   return { stdout }
 }
 
@@ -325,7 +313,8 @@ export function classifyGitPaths(props: {
   if (!props.paths.length) return { classification: 'empty' }
   const types = new Set(
     props.paths.map((path) => {
-      if (isEditorialContentPath({ path, featuresPath: props.featuresPath }).editorial) return 'content'
+      if (isEditorialContentPath({ path, featuresPath: props.featuresPath }).editorial)
+        return 'content'
       const featurePrefix = props.featuresPath ? props.featuresPath + '/' : ''
       const scoped =
         featurePrefix && path.startsWith(featurePrefix)

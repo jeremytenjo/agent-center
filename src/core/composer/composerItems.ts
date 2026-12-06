@@ -1,9 +1,6 @@
-import { execFile } from 'node:child_process'
 import { readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
-
-const execFileAsync = promisify(execFile)
+import { runGit } from '../git/runGit/runGit'
 
 export type ComposerFile = { path: string }
 export type ComposerSkill = { name: string; description: string }
@@ -12,17 +9,12 @@ export async function listComposerFiles(props: {
   root: string
   query?: string
 }): Promise<ComposerFile[]> {
-  let stdout = ''
-  try {
-    const result = await execFileAsync(
-      'git',
-      ['ls-files', '--cached', '--others', '--exclude-standard', '-z'],
-      { cwd: props.root, maxBuffer: 16 * 1024 * 1024 },
-    )
-    stdout = result.stdout
-  } catch {
-    return []
-  }
+  const result = await runGit({
+    root: props.root,
+    args: ['ls-files', '--cached', '--others', '--exclude-standard', '-z'],
+  })
+  if (!result.ok) return []
+  const stdout = result.stdout
   const needle = props.query?.trim().toLowerCase() ?? ''
   const files = stdout
     .split('\0')

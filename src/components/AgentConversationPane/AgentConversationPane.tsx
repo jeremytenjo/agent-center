@@ -51,11 +51,7 @@ import {
   encodeAttachments,
 } from '../../lib/chatAttachments/chatAttachments'
 import { apiUrl } from '../../utils/api'
-import {
-  isEmbedded,
-  standaloneAppUrl,
-  withAgentCenterParams,
-} from '../../lib/agentFeatureUrl'
+import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { composerFocusEvent } from '../../lib/composerFocus/composerFocus'
 import { useSetupProviderCta } from '../../hooks/useSetupProviderCta/useSetupProviderCta'
 import { SetupConversationProgress } from '../ProjectSetup/SetupConversationProgress/SetupConversationProgress'
@@ -462,13 +458,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   }
 
   const openProjectSettings = (): void => {
-    if (isEmbedded())
-      window.open(
-        standaloneAppUrl('#/agent-center/settings/general'),
-        '_blank',
-        'noopener',
-      )
-    else window.location.hash = withAgentCenterParams('#/agent-center/settings/general')
+    window.location.hash = withAgentCenterParams('#/agent-center/settings/general')
   }
 
   const handleCta = (cta: AgentConversationCta): void => {
@@ -862,8 +852,8 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
           sendDisabled={
             !(inspection.data?.question && draft.trim()) &&
             (!queueReady ||
-            !attachmentsReady ||
-            (!draft.trim() && attachments.length === 0) ||
+              !attachmentsReady ||
+              (!draft.trim() && attachments.length === 0) ||
               Boolean(inspection.data?.ownershipUncertain))
           }
           composerDisabled={sending || !attachmentsReady}

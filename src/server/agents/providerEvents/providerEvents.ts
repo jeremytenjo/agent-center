@@ -279,15 +279,15 @@ export function providerActivityItems(props: { activities: ProviderActivity[] })
       activity.kind === 'update'
         ? { id: activity.id, type: 'agentUpdate', text: activity.text }
         : activity.kind === 'plan'
-        ? { id: activity.id, type: 'agentPlan', plan: activity.items }
-        : activity.kind === 'reasoning'
-        ? {
-            id: activity.id,
-            type: 'reasoning',
-            summary: activity.text,
-            content: activity.text,
-          }
-        : { ...activity, id: `provider-${activity.id}`, type: activity.type },
+          ? { id: activity.id, type: 'agentPlan', plan: activity.items }
+          : activity.kind === 'reasoning'
+            ? {
+                id: activity.id,
+                type: 'reasoning',
+                summary: activity.text,
+                content: activity.text,
+              }
+            : { ...activity, id: `provider-${activity.id}`, type: activity.type },
     ),
   }
 }

@@ -414,7 +414,10 @@ test('writes project.logoPath to the config file', async () => {
   const root = await createRoot()
   try {
     await writeFile(join(root, 'logo.png'), 'logo')
-    await writeFile(join(root, 'agent-center.config.ts'), `export default { features: { path: 'features' } }\n`)
+    await writeFile(
+      join(root, 'agent-center.config.ts'),
+      `export default { features: { path: 'features' } }\n`,
+    )
     await updateProjectConfig({
       root,
       patch: { project: { logoPath: 'logo.png' } },
@@ -557,7 +560,10 @@ export default defineAgentCenterConfig({
     source = await readFile(path, 'utf8')
     assert.match(source, /\/\/ Agent Center develops itself in Agent Center\./)
     assert.match(source, /\/\/ Vite serves the preview\.\n    command: 'npx',/)
-    assert.match(source, /args: \['vite', '--host', host, '--port', '\{port\}'\],\n    port: 4173,/)
+    assert.match(
+      source,
+      /args: \['vite', '--host', host, '--port', '\{port\}'\],\n    port: 4173,/,
+    )
     assert.match(source, /features: \{ path: 'features' \}, \/\/ keep plans here/)
 
     // Switching to an npm script removes only the runner keys it replaces.
@@ -571,7 +577,10 @@ export default defineAgentCenterConfig({
     await updateProjectConfig({ root, patch: { project: { logoPath: null } } })
     source = await readFile(path, 'utf8')
     assert.doesNotMatch(source, /project:|logoPath/)
-    assert.match(source, /features: \{ path: 'features' \}, \/\/ keep plans here\n  workspaces: \{\n    agentWorktrees: true,\n  \},\n\}\)\n$/)
+    assert.match(
+      source,
+      /features: \{ path: 'features' \}, \/\/ keep plans here\n  workspaces: \{\n    agentWorktrees: true,\n  \},\n\}\)\n$/,
+    )
     const result = await readProjectConfig({ root, refresh: true })
     assert.equal(result.diagnostics.length, 0)
     assert.deepEqual(result.config.preview, { port: 4173, npmScript: 'dev' })

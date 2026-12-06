@@ -3,7 +3,13 @@ import { useState, type ReactElement } from 'react'
 import { FileSearch } from '../../../components/FileSearch/FileSearch'
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert'
 import { Button } from '../../../components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../components/ui/card'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '../../../components/ui/card'
 import { Field, FieldDescription, FieldLabel } from '../../../components/ui/field'
 import { apiUrl } from '../../../utils/api'
 
@@ -18,7 +24,9 @@ export function ProjectLogoSettings(props: {
   const [pickerOpen, setPickerOpen] = useState(false)
   const [previewError, setPreviewError] = useState(false)
   const preview = props.logoPath
-    ? apiUrl(`/api/project/media?path=${encodeURIComponent(props.logoPath)}&workspace=main`)
+    ? apiUrl(
+        `/api/project/media?path=${encodeURIComponent(props.logoPath)}&workspace=main`,
+      )
     : undefined
 
   return (
@@ -63,7 +71,9 @@ export function ProjectLogoSettings(props: {
           >
             <span className='truncate'>{props.logoPath || 'Choose a project image'}</span>
           </Button>
-          <FieldDescription>PNG, ICO, JPG, WebP, or SVG from this project.</FieldDescription>
+          <FieldDescription>
+            PNG, ICO, JPG, WebP, or SVG from this project.
+          </FieldDescription>
         </Field>
         <FileSearch
           open={pickerOpen}

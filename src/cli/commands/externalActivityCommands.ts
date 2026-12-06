@@ -1,4 +1,4 @@
-import { runPublishingWorker } from '../../core/publishing/runPublishingWorker/runPublishingWorker'
+import { runPublishingWorker } from '../../modules/content/core'
 import { pollGitActivity } from '../../core/activity/gitActivity/gitActivityPolicy/gitActivityPolicy'
 import { gitActivityPolicyId } from '../../core/activity/gitActivity/contract'
 import { createRequire } from 'node:module'
@@ -28,6 +28,7 @@ import {
   type ParsedArgs,
 } from '../parseArgs/parseArgs'
 import type { CommandResult } from './types'
+import { readBoundFeature } from '../../core/runtime/boundFeature/boundFeature'
 
 const gitPolicy: ExternalActivityAdapter = {
   version: 1,
@@ -144,8 +145,13 @@ export async function runExternalActivityCommand(props: {
   }
   if (action === 'poll') {
     const external = await pollExternalIntegrations({ adapters })
-    const publishing = props.args.flags.scheduled === true ? await runPublishingWorker() : undefined
-    const result = { ...external, ...(await pollGitActivity({})), ...(publishing ? { publishing } : {}) }
+    const publishing =
+      props.args.flags.scheduled === true ? await runPublishingWorker() : undefined
+    const result = {
+      ...external,
+      ...(await pollGitActivity({})),
+      ...(publishing ? { publishing } : {}),
+    }
     if (
       props.args.flags.scheduled === true &&
       (result.git.some((report) => report.result.state !== 'enabled') ||
@@ -197,7 +203,7 @@ export async function runExternalActivityCommand(props: {
   }
   if (
     id === gitActivityPolicyId &&
-    (process.env.AC_FEATURE_ID ||
+    (readBoundFeature().featureId ||
       !['status', 'enable', 'disable', 'authorize', 'revoke', 'policy'].includes(action))
   )
     invalid({

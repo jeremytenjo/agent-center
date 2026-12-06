@@ -31,6 +31,7 @@ import {
   type ParsedArgs,
 } from '../../parseArgs/parseArgs'
 import type { CommandResult } from '../types'
+import { readBoundFeature } from '../../../core/runtime/boundFeature/boundFeature'
 
 function invalid(props: { message: string }): never {
   throw new AgentCenterError({
@@ -50,7 +51,7 @@ export async function runKnowledgeCommand(props: {
   const id = props.args.positionals[2]
   const featureId = flag('feature')
   if (
-    process.env.AC_FEATURE_ID?.trim() &&
+    readBoundFeature().featureId &&
     process.env.AC_ROOT &&
     (await realpath(process.env.AC_ROOT)) !== props.root
   )

@@ -837,7 +837,10 @@ test('an answer to agent questions is kept in the thread without restarting the 
       messages: [{ role: 'user', text: record.text, answers: record.answers }],
     })
     assert.equal(answered.workingSince, working.workingSince)
-    const reloaded = await getAgentConversation({ root: fixture.root, id: conversation.id })
+    const reloaded = await getAgentConversation({
+      root: fixture.root,
+      id: conversation.id,
+    })
     assert.deepEqual(reloaded.messages[1]?.answers, record.answers)
   } finally {
     await fixture.cleanup()

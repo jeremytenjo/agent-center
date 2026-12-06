@@ -1,6 +1,7 @@
-import { spawnSync } from 'node:child_process'
 import { access, readFile, realpath } from 'node:fs/promises'
 import path from 'node:path'
+
+import { runGitSync } from '../../git/runGit/runGit'
 
 /**
  * Agent Center can open its own repository as a project. The host app runs
@@ -9,13 +10,11 @@ import path from 'node:path'
  */
 
 function gitCommonDirectory(props: { root: string }): string | null {
-  const result = spawnSync(
-    'git',
-    ['-C', props.root, 'rev-parse', '--path-format=absolute', '--git-common-dir'],
-    { encoding: 'utf8' },
-  )
-  if (result.error || result.status !== 0) return null
-  return result.stdout.trim() || null
+  const result = runGitSync({
+    root: props.root,
+    args: ['rev-parse', '--path-format=absolute', '--git-common-dir'],
+  })
+  return (result.ok && result.stdout) || null
 }
 
 const exists = (file: string): Promise<boolean> =>

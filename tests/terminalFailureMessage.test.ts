@@ -19,7 +19,7 @@ test('terminalFailureMessage prefers npm error lines', () => {
   ].join('\n')
   assert.equal(
     terminalFailureMessage({ output, fallback: 'Terminal session ended.' }),
-  'npm error Missing script: "dev"\nnpm error\nnpm error To see a list of scripts, run:\nnpm error   npm run',
+    'npm error Missing script: "dev"\nnpm error\nnpm error To see a list of scripts, run:\nnpm error   npm run',
   )
 })
 
@@ -46,7 +46,9 @@ test('terminalFailureMessage preserves full error message and stack trace', () =
     '    at frame9 (a.js:9:1)',
   ].join('\n')
   const result = terminalFailureMessage({ output, fallback: 'Terminal session ended.' })
-  assert.ok(result.startsWith('TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected a string'))
+  assert.ok(
+    result.startsWith('TypeError [ERR_INVALID_RETURN_PROPERTY_VALUE]: Expected a string'),
+  )
   assert.ok(result.includes('    at frame1 (a.js:1:1)'))
   assert.ok(result.includes('    at frame9 (a.js:9:1)'))
 })

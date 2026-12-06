@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { execFileSync } from 'node:child_process'
+
+import { runGitOrThrowSync, runGitSync } from '../../src/core/git/runGit/runGit'
 
 import {
   readProjectConfig,
@@ -242,15 +243,12 @@ function createProject(
   const directory = path.resolve(props.directory)
   if (fs.existsSync(directory))
     throw new Error('That path already exists. Choose a new folder name.')
-  try {
-    execFileSync('git', ['var', 'GIT_AUTHOR_IDENT'], { stdio: 'pipe' })
-  } catch {
+  if (!runGitSync({ root: process.cwd(), args: ['var', 'GIT_AUTHOR_IDENT'] }).ok)
     throw new Error('Configure your Git name and email before creating a project.')
-  }
   props.onStep?.('folder')
   fs.mkdirSync(directory)
   props.onStep?.('git')
-  execFileSync('git', ['init', directory], { stdio: 'pipe' })
+  runGitOrThrowSync({ root: directory, args: ['init'] })
   props.onStep?.('files')
   fs.writeFileSync(path.join(directory, 'README.md'), `# ${path.basename(directory)}\n`)
   fs.writeFileSync(
@@ -268,15 +266,12 @@ function createProject(
       '',
     ].join('\n'),
   )
-  execFileSync(
-    'git',
-    ['-C', directory, 'add', 'README.md', '.gitignore', 'agent-center.config.ts'],
-    { stdio: 'pipe' },
-  )
-  props.onStep?.('commit')
-  execFileSync('git', ['-C', directory, 'commit', '-m', 'Initial commit'], {
-    stdio: 'pipe',
+  runGitOrThrowSync({
+    root: directory,
+    args: ['add', 'README.md', '.gitignore', 'agent-center.config.ts'],
   })
+  props.onStep?.('commit')
+  runGitOrThrowSync({ root: directory, args: ['commit', '-m', 'Initial commit'] })
   return registerProject({ file: props.file, legacyFile: props.legacyFile, directory })
 }
 export {

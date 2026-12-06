@@ -23,7 +23,6 @@
     "test:browser": "vitest run",
     "ac": "tsx src/cli/ac.ts",
     "mcp": "tsx src/mcp/server.ts",
-    "embed": "vite build --config vite.embed.config.ts",
     "desktop": "tsx desktop/start.ts",
     "desktop:source": "tsx desktop/start.ts --source",
     "host:status": "tsx desktop/hostSnapshot/hostSnapshot.ts status",

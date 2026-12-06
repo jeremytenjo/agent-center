@@ -1,18 +1,13 @@
-import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
-import { promisify } from 'node:util'
 
+import { runGitOrThrow } from '../../git/runGit/runGit'
 import { resolveFeatureDirectory } from '../../repositories/featureRepository/resolveFeatureDirectory/resolveFeatureDirectory'
 import { resolveFeaturesRoot } from '../../repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { listProjectWorkspaces } from '../../repositories/listProjectWorkspaces/listProjectWorkspaces'
 import { ERROR_CODES, AgentCenterError } from '../../errors/AgentCenterError'
 
-const git = promisify(execFile)
-const run = async (props: { root: string; args: string[] }) =>
-  (
-    await git('git', ['-C', props.root, ...props.args], { maxBuffer: 16 * 1024 * 1024 })
-  ).stdout.trim()
+const run = (props: { root: string; args: string[] }) => runGitOrThrow(props)
 
 export async function inspectFeatureRemoval(props: { root: string; featureId: string }) {
   const { featuresRoot } = await resolveFeaturesRoot({ root: props.root })

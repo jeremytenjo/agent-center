@@ -4,22 +4,22 @@ import test from 'node:test'
 import type {
   PublishingAccount,
   PublishingPayload,
-} from '../src/core/publishing/publishingAdapters/publishingAdapters'
+} from '../src/modules/content/core/publishing/publishingAdapters/publishingAdapters'
 import {
   blueskyAdapter,
   blueskyFacets,
   blueskyTextLength,
-} from '../src/core/publishing/publishingAdapters/bluesky/bluesky'
+} from '../src/modules/content/core/publishing/publishingAdapters/bluesky/bluesky'
 import {
   mastodonAdapter,
   mastodonServer,
   mastodonTextLength,
-} from '../src/core/publishing/publishingAdapters/mastodon/mastodon'
+} from '../src/modules/content/core/publishing/publishingAdapters/mastodon/mastodon'
 import {
   devToAdapter,
   devToTags,
-} from '../src/core/publishing/publishingAdapters/devTo/devTo'
-import { defaultPublishingRegistry } from '../src/core/publishing/defaultPublishingRegistry/defaultPublishingRegistry'
+} from '../src/modules/content/core/publishing/publishingAdapters/devTo/devTo'
+import { defaultPublishingRegistry } from '../src/modules/content/core/publishing/defaultPublishingRegistry/defaultPublishingRegistry'
 
 type Call = { method: string; url: string; headers: Headers; body: string }
 const recorder = (respond: (call: Call) => Response) => {

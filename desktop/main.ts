@@ -1,6 +1,8 @@
-import { defaultPublishingRegistry } from '../src/core/publishing/defaultPublishingRegistry/defaultPublishingRegistry'
-import { publishingOAuth } from '../src/core/publishing/publishingOAuth/publishingOAuth'
-import { writePublishingCredential } from '../src/core/publishing/publishingCredentials/publishingCredentials'
+import {
+  defaultPublishingRegistry,
+  publishingOAuth,
+  writePublishingCredential,
+} from '../src/modules/content/core'
 import {
   app,
   BrowserWindow,
@@ -173,7 +175,8 @@ async function openAgentBrowserTab(
   target: AppWindow,
   url: string,
 ): Promise<{ tabId: string }> {
-  if (target.closing || target.window.isDestroyed()) throw new Error('The window is closing.')
+  if (target.closing || target.window.isDestroyed())
+    throw new Error('The window is closing.')
   const panelId = randomUUID()
   const view = new WebContentsView({
     webPreferences: {
@@ -342,10 +345,7 @@ async function waitForAppPaint(target: AppWindow): Promise<void> {
       })`,
     )
     .catch(() => undefined)
-  await Promise.race([
-    painted,
-    new Promise((resolve) => setTimeout(resolve, 15000)),
-  ])
+  await Promise.race([painted, new Promise((resolve) => setTimeout(resolve, 15000))])
 }
 
 function clearProjectTransition(target: AppWindow) {
@@ -379,13 +379,20 @@ async function showProjectTransition(target: AppWindow, props: { projectName: st
     view.setBounds({ x: 0, y: 0, width: bounds.width, height: bounds.height })
     window.contentView.addChildView(view)
     target.projectTransition = view
-    target.projectTransitionTimer = setTimeout(() => clearProjectTransition(target), 15000)
+    target.projectTransitionTimer = setTimeout(
+      () => clearProjectTransition(target),
+      15000,
+    )
   } catch (error) {
     view.webContents.close()
     throw error
   }
 }
-function applyPreviewEmulation(target: AppWindow, id: string, view: WebContentsView): void {
+function applyPreviewEmulation(
+  target: AppWindow,
+  id: string,
+  view: WebContentsView,
+): void {
   const emulation = target.previewEmulations.get(id)
   if (!emulation) {
     view.webContents.disableDeviceEmulation()
@@ -757,11 +764,14 @@ async function openHostNotification(item: HostNotification): Promise<void> {
 }
 
 /** Sends the steps of adding or creating a project to the Projects page. */
-function createProjectInit(target: AppWindow, props: {
-  flow: ProjectInitProgress['flow']
-  projectName: string
-  steps: Omit<ProjectInitStep, 'status'>[]
-}): ProjectInit {
+function createProjectInit(
+  target: AppWindow,
+  props: {
+    flow: ProjectInitProgress['flow']
+    projectName: string
+    steps: Omit<ProjectInitStep, 'status'>[]
+  },
+): ProjectInit {
   return createProjectInitTracker({
     ...props,
     send: (progress) => {
@@ -894,7 +904,9 @@ async function loadProject(
         AC_ROOT: directory,
         AGENT_CENTER_HOME: home,
         AGENT_CENTER_DESKTOP: '1',
-        ...(publishingHostToken ? { AGENT_CENTER_PUBLISHING_HOST_TOKEN: publishingHostToken } : {}),
+        ...(publishingHostToken
+          ? { AGENT_CENTER_PUBLISHING_HOST_TOKEN: publishingHostToken }
+          : {}),
         AGENT_CENTER_SETTINGS_ROOT: settingsRoot,
         AGENT_CENTER_GLOBAL_SETTINGS_ROOT: globalSettingsRoot(),
         AGENT_CENTER_PROJECT_SETTINGS_DIR: path.join(userData, 'project-settings'),
@@ -1346,7 +1358,8 @@ function createAppWindow(props: {
     show: true,
     backgroundColor: '#070708',
     title: props.projectsScreen ? 'Agent Center' : path.basename(props.directory),
-    alwaysOnTop: readWindowPreferences({ directory: app.getPath('userData') }).alwaysOnTop,
+    alwaysOnTop: readWindowPreferences({ directory: app.getPath('userData') })
+      .alwaysOnTop,
     ...(process.platform === 'darwin'
       ? {
           titleBarStyle: 'hiddenInset' as const,
@@ -1633,16 +1646,24 @@ if (hasSingleInstanceLock)
     })
     ipcMain.handle('publishing:confirm', async (event, input: unknown) => {
       const target = appFrame(event)
-      if (!target?.publishingHostToken || !target.serverUrl ||
-          event.senderFrame !== event.sender.mainFrame || !target.window.isFocused())
-        throw new Error('Open and focus an Agent Center project window to confirm publication.')
+      if (
+        !target?.publishingHostToken ||
+        !target.serverUrl ||
+        event.senderFrame !== event.sender.mainFrame ||
+        !target.window.isFocused()
+      )
+        throw new Error(
+          'Open and focus an Agent Center project window to confirm publication.',
+        )
       const url = target.serverUrl
       const key = target.publishingHostToken
       const body = JSON.stringify(input)
-      if (!body || body.length > 512 * 1024) throw new Error('Invalid publishing request.')
+      if (!body || body.length > 512 * 1024)
+        throw new Error('Invalid publishing request.')
       const request = async (stage: 'describe' | 'execute') => {
         const response = await fetch(url + '/api/content/publishing', {
-          method: 'POST', body,
+          method: 'POST',
+          body,
           headers: {
             'content-type': 'application/json',
             'x-agent-center-publishing': key,
@@ -1651,55 +1672,96 @@ if (hasSingleInstanceLock)
           signal: AbortSignal.timeout(35_000),
         })
         const result = await response.json()
-        if (!response.ok) throw new Error(result.error?.message ?? 'Publishing action failed.')
+        if (!response.ok)
+          throw new Error(result.error?.message ?? 'Publishing action failed.')
         return result
       }
       const { confirmation } = await request('describe')
-      if (!confirmation?.title || typeof confirmation.detail !== 'string') throw new Error('Invalid publishing confirmation.')
-      if (target.serverUrl !== url || target.publishingHostToken !== key || target.closing)
+      if (!confirmation?.title || typeof confirmation.detail !== 'string')
+        throw new Error('Invalid publishing confirmation.')
+      if (
+        target.serverUrl !== url ||
+        target.publishingHostToken !== key ||
+        target.closing
+      )
         throw new Error('The project changed before publication could be confirmed.')
       const answer = await dialog.showMessageBox(target.window, {
-        type: 'question', message: confirmation.title, detail: confirmation.detail,
-        buttons: ['Cancel', 'Confirm'], defaultId: 0, cancelId: 0,
+        type: 'question',
+        message: confirmation.title,
+        detail: confirmation.detail,
+        buttons: ['Cancel', 'Confirm'],
+        defaultId: 0,
+        cancelId: 0,
       })
       if (answer.response !== 1) return { cancelled: true }
-      if (target.serverUrl !== url || target.publishingHostToken !== key || target.closing)
+      if (
+        target.serverUrl !== url ||
+        target.publishingHostToken !== key ||
+        target.closing
+      )
         throw new Error('The project changed before publication could be confirmed.')
       return request('execute')
     })
     ipcMain.handle('publishing:oauth', async (event, input: unknown) => {
       const target = appFrame(event)
-      if (process.platform !== 'darwin' || !target?.publishingHostToken || !target.serverUrl ||
-          event.senderFrame !== event.sender.mainFrame || !target.window.isFocused())
-        throw new Error('Open and focus Agent Center on macOS to connect a publishing account.')
-      const parsed = z.strictObject({
-        destination: z.string().max(80),
-        projectId: z.string().min(1).max(256).optional(),
-        clientId: z.string().regex(/^[a-zA-Z0-9._-]{6,180}$/),
-        media: z.boolean(),
-        ownership: z.enum(['personal', 'project']),
-      }).parse(input)
+      if (
+        process.platform !== 'darwin' ||
+        !target?.publishingHostToken ||
+        !target.serverUrl ||
+        event.senderFrame !== event.sender.mainFrame ||
+        !target.window.isFocused()
+      )
+        throw new Error(
+          'Open and focus Agent Center on macOS to connect a publishing account.',
+        )
+      const parsed = z
+        .strictObject({
+          destination: z.string().max(80),
+          projectId: z.string().min(1).max(256).optional(),
+          clientId: z.string().regex(/^[a-zA-Z0-9._-]{6,180}$/),
+          media: z.boolean(),
+          ownership: z.enum(['personal', 'project']),
+        })
+        .parse(input)
       const adapter = defaultPublishingRegistry.get(parsed.destination)
-      if (!adapter?.oauth) throw new Error('Browser authorization is unavailable for this destination.')
+      if (!adapter?.oauth)
+        throw new Error('Browser authorization is unavailable for this destination.')
       const key = target.publishingHostToken
       const serverUrl = target.serverUrl
       const answer = await dialog.showMessageBox(target.window, {
-        type: 'question', message: 'Connect to ' + adapter.label + '?',
+        type: 'question',
+        message: 'Connect to ' + adapter.label + '?',
         detail: [
           'Continue in your browser with the account you want to connect.',
-          parsed.ownership === 'personal' ? 'This account is available across projects.' : 'This account is limited to the selected project.',
-          parsed.media ? 'Request publishing and media upload permissions.' : 'Request publishing permissions.',
+          parsed.ownership === 'personal'
+            ? 'This account is available across projects.'
+            : 'This account is limited to the selected project.',
+          parsed.media
+            ? 'Request publishing and media upload permissions.'
+            : 'Request publishing permissions.',
         ].join('\n'),
-        buttons: ['Cancel', 'Open browser'], defaultId: 0, cancelId: 0,
+        buttons: ['Cancel', 'Open browser'],
+        defaultId: 0,
+        cancelId: 0,
       })
       if (answer.response !== 1) return { cancelled: true }
-      if (target.serverUrl !== serverUrl || target.publishingHostToken !== key || target.closing)
+      if (
+        target.serverUrl !== serverUrl ||
+        target.publishingHostToken !== key ||
+        target.closing
+      )
         throw new Error('The project changed before account authorization.')
       const { credential } = await publishingOAuth({
-        config: adapter.oauth, clientId: parsed.clientId, media: parsed.media,
+        config: adapter.oauth,
+        clientId: parsed.clientId,
+        media: parsed.media,
         openBrowser: (url) => shell.openExternal(url),
       })
-      if (target.serverUrl !== serverUrl || target.publishingHostToken !== key || target.closing)
+      if (
+        target.serverUrl !== serverUrl ||
+        target.publishingHostToken !== key ||
+        target.closing
+      )
         throw new Error('The project changed during account authorization.')
       const reference = 'oauth-' + randomBytes(16).toString('hex')
       await writePublishingCredential({ destination: adapter.id, reference, credential })
@@ -1707,13 +1769,19 @@ if (hasSingleInstanceLock)
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-agent-center-publishing': key },
         body: JSON.stringify({
-          operation: 'connect', destination: adapter.id, projectId: parsed.projectId,
-          credential: reference, ownership: parsed.ownership,
+          operation: 'connect',
+          destination: adapter.id,
+          projectId: parsed.projectId,
+          credential: reference,
+          ownership: parsed.ownership,
         }),
         signal: AbortSignal.timeout(35_000),
       })
       const result = await response.json()
-      if (!response.ok) throw new Error(result.error?.message ?? 'Could not connect the publishing account.')
+      if (!response.ok)
+        throw new Error(
+          result.error?.message ?? 'Could not connect the publishing account.',
+        )
       return result
     })
     ipcMain.handle('project:startup-save', (event, snapshot: unknown) => {
@@ -1831,11 +1899,7 @@ if (hasSingleInstanceLock)
     })
     ipcMain.handle('project:set-pinned', (event, directory: unknown, pinned: unknown) => {
       const target = windowFor(event.sender)
-      if (
-        !target ||
-        typeof directory !== 'string' ||
-        typeof pinned !== 'boolean'
-      )
+      if (!target || typeof directory !== 'string' || typeof pinned !== 'boolean')
         throw new Error('Invalid project pin request.')
       const { window, views, pendingPopups, previewEmulations, project } = target
       const result = setProjectPinned({ ...projectFiles(), directory, pinned })
@@ -1989,20 +2053,13 @@ if (hasSingleInstanceLock)
     })
     ipcMain.handle('browser-history:load', (event) => {
       const target = appFrame(event)
-      if (
-        !target
-      )
-        throw new Error('Project is switching.')
+      if (!target) throw new Error('Project is switching.')
       const { window, views, pendingPopups, previewEmulations, project } = target
       return { entries: readBrowserHistory(project) }
     })
     ipcMain.on('preview:page-menu', (event, props) => {
       const target = appFrame(event)
-      if (
-        !target ||
-        typeof props?.id !== 'string'
-      )
-        return
+      if (!target || typeof props?.id !== 'string') return
       const { window, views, pendingPopups, previewEmulations, project } = target
       const view = views.get(props.id)
       if (!view) return
@@ -2010,11 +2067,7 @@ if (hasSingleInstanceLock)
     })
     ipcMain.handle('preview:capture', async (event, id) => {
       const target = appFrame(event)
-      if (
-        !target ||
-        typeof id !== 'string'
-      )
-        throw new Error('Invalid sender')
+      if (!target || typeof id !== 'string') throw new Error('Invalid sender')
       const { window, views, pendingPopups, previewEmulations, project } = target
       const view = views.get(id)
       if (!view) return ''
@@ -2023,33 +2076,27 @@ if (hasSingleInstanceLock)
     })
     ipcMain.handle('browser-history:record', (event, props) => {
       const target = appFrame(event)
-      if (
-        !target
-      )
-        throw new Error('Project is switching.')
+      if (!target) throw new Error('Project is switching.')
       const { window, views, pendingPopups, previewEmulations, project } = target
       const entry = normalizeBrowserHistoryEntry(
         (props as { entry?: unknown } | undefined)?.entry,
       )
       if (!entry) throw new Error('Invalid history entry')
-      writeBrowserHistory(project, mergeBrowserHistory(readBrowserHistory(project), [entry]))
+      writeBrowserHistory(
+        project,
+        mergeBrowserHistory(readBrowserHistory(project), [entry]),
+      )
       return null
     })
     ipcMain.handle('browser-favorites:load', (event) => {
       const target = appFrame(event)
-      if (
-        !target
-      )
-        throw new Error('Project is switching.')
+      if (!target) throw new Error('Project is switching.')
       const { window, views, pendingPopups, previewEmulations, project } = target
       return { entries: readBrowserFavorites(project) }
     })
     ipcMain.handle('browser-favorites:set', (event, props) => {
       const target = appFrame(event)
-      if (
-        !target
-      )
-        throw new Error('Project is switching.')
+      if (!target) throw new Error('Project is switching.')
       const { window, views, pendingPopups, previewEmulations, project } = target
       const entry = normalizeBrowserHistoryEntry(props?.entry)
       if (!entry || typeof props?.favorite !== 'boolean')
@@ -2067,11 +2114,7 @@ if (hasSingleInstanceLock)
     })
     ipcMain.handle('preview:create', async (event, props) => {
       const target = appFrame(event)
-      if (
-        !target ||
-        typeof props.id !== 'string'
-      )
-        throw new Error('Invalid preview')
+      if (!target || typeof props.id !== 'string') throw new Error('Invalid preview')
       const { window, views, pendingPopups, previewEmulations, project } = target
       const url = new URL(props.url)
       if (url.href !== 'about:blank' && !['http:', 'https:'].includes(url.protocol))
@@ -2312,11 +2355,7 @@ if (hasSingleInstanceLock)
     })
     ipcMain.handle('preview:navigate', async (event, props) => {
       const target = appFrame(event)
-      if (
-        !target ||
-        typeof props?.id !== 'string' ||
-        typeof props.url !== 'string'
-      )
+      if (!target || typeof props?.id !== 'string' || typeof props.url !== 'string')
         throw new Error('Invalid preview')
       const { window, views, pendingPopups, previewEmulations, project } = target
       const view = views.get(props.id)
@@ -2329,11 +2368,7 @@ if (hasSingleInstanceLock)
     })
     ipcMain.on('preview:back', (event, props) => {
       const target = appFrame(event)
-      if (
-        !target ||
-        typeof props?.id !== 'string'
-      )
-        return
+      if (!target || typeof props?.id !== 'string') return
       const { window, views, pendingPopups, previewEmulations, project } = target
       const content = views.get(props.id)?.webContents
       if (content && content.navigationHistory.getActiveIndex() > 0)
@@ -2341,33 +2376,21 @@ if (hasSingleInstanceLock)
     })
     ipcMain.on('preview:forward', (event, props) => {
       const target = appFrame(event)
-      if (
-        !target ||
-        typeof props?.id !== 'string'
-      )
-        return
+      if (!target || typeof props?.id !== 'string') return
       const { window, views, pendingPopups, previewEmulations, project } = target
       const content = views.get(props.id)?.webContents
       if (content?.navigationHistory.canGoForward()) content.navigationHistory.goForward()
     })
     ipcMain.on('preview:toggle-devtools', (event, props) => {
       const target = appFrame(event)
-      if (
-        !target ||
-        typeof props?.id !== 'string'
-      )
-        return
+      if (!target || typeof props?.id !== 'string') return
       const { window, views, pendingPopups, previewEmulations, project } = target
       const content = views.get(props.id)?.webContents
       if (content) togglePreviewDevTools(content)
     })
     ipcMain.on('preview:zoom', (event, props) => {
       const target = appFrame(event)
-      if (
-        !target ||
-        typeof props?.id !== 'string'
-      )
-        return
+      if (!target || typeof props?.id !== 'string') return
       const { window, views, pendingPopups, previewEmulations, project } = target
       const content = views.get(props.id)?.webContents
       if (!content) return
@@ -2379,11 +2402,7 @@ if (hasSingleInstanceLock)
     })
     ipcMain.on('preview:find', (event, props) => {
       const target = appFrame(event)
-      if (
-        !target ||
-        typeof props?.id !== 'string' ||
-        typeof props.text !== 'string'
-      )
+      if (!target || typeof props?.id !== 'string' || typeof props.text !== 'string')
         return
       const { window, views, pendingPopups, previewEmulations, project } = target
       const content = views.get(props.id)?.webContents
@@ -2400,32 +2419,20 @@ if (hasSingleInstanceLock)
     })
     ipcMain.on('preview:stop-find', (event, props) => {
       const target = appFrame(event)
-      if (
-        !target ||
-        typeof props?.id !== 'string'
-      )
-        return
+      if (!target || typeof props?.id !== 'string') return
       const { window, views, pendingPopups, previewEmulations, project } = target
       views.get(props.id)?.webContents.stopFindInPage('clearSelection')
     })
     ipcMain.on('preview:open-external', (event, props) => {
       const target = appFrame(event)
-      if (
-        !target ||
-        typeof props?.id !== 'string'
-      )
-        return
+      if (!target || typeof props?.id !== 'string') return
       const { window, views, pendingPopups, previewEmulations, project } = target
       const address = views.get(props.id)?.webContents.getURL()
       if (address && /^https?:/i.test(address)) void shell.openExternal(address)
     })
     ipcMain.handle('preview:clear-storage', async (event, props) => {
       const target = appFrame(event)
-      if (
-        !target ||
-        typeof props?.id !== 'string'
-      )
-        throw new Error('Invalid preview')
+      if (!target || typeof props?.id !== 'string') throw new Error('Invalid preview')
       const { window, views, pendingPopups, previewEmulations, project } = target
       const view = views.get(props.id)
       if (!view) throw new Error('Preview is not available')
@@ -2440,10 +2447,7 @@ if (hasSingleInstanceLock)
     })
     ipcMain.on('preview:bounds', (event, props) => {
       const target = appFrame(event)
-      if (
-        !target
-      )
-        return
+      if (!target) return
       const { window, views, pendingPopups, previewEmulations, project } = target
       const view = views.get(props.id)
       if (!view) return
@@ -2467,11 +2471,7 @@ if (hasSingleInstanceLock)
     })
     ipcMain.on('preview:emulate', (event, props) => {
       const target = appFrame(event)
-      if (
-        !target ||
-        typeof props?.id !== 'string'
-      )
-        return
+      if (!target || typeof props?.id !== 'string') return
       const { window, views, pendingPopups, previewEmulations, project } = target
       const view = views.get(props.id)
       if (!view) return
@@ -2496,20 +2496,13 @@ if (hasSingleInstanceLock)
     })
     ipcMain.on('preview:reload', (event, id) => {
       const target = appFrame(event)
-      if (
-        !target ||
-        typeof id !== 'string'
-      )
-        return
+      if (!target || typeof id !== 'string') return
       const { window, views, pendingPopups, previewEmulations, project } = target
       views.get(id)?.webContents.reload()
     })
     ipcMain.on('preview:remove', (event, id) => {
       const target = appFrame(event)
-      if (
-        !target
-      )
-        return
+      if (!target) return
       const { window, views, pendingPopups, previewEmulations, project } = target
       previewEmulations.delete(id)
       const view = views.get(id)
@@ -2528,7 +2521,9 @@ if (hasSingleInstanceLock)
         // After Reload, the project windows that were open come back.
         await reloaded.reduce(
           (previous, directory) =>
-            previous.then(() => openRegisteredProject({ directory }).catch(() => undefined)),
+            previous.then(() =>
+              openRegisteredProject({ directory }).catch(() => undefined),
+            ),
           Promise.resolve(),
         )
       else await openProjectsWindow()

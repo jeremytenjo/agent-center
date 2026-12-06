@@ -478,7 +478,10 @@ test('the feature’s own review evidence does not count against task scope', as
       root: fixture.root,
     })
     await mkdir(join(fixture.root, 'src'), { recursive: true })
-    await writeFile(join(fixture.root, 'src', 'workflow.ts'), 'export const workflow = true\n')
+    await writeFile(
+      join(fixture.root, 'src', 'workflow.ts'),
+      'export const workflow = true\n',
+    )
     const evidence = join(fixture.root, 'review', fixture.feature.id, 'T-01')
     await mkdir(evidence, { recursive: true })
     await writeFile(join(evidence, 'test.log'), 'ok\n')

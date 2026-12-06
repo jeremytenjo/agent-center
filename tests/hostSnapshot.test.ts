@@ -136,10 +136,7 @@ test('updating refuses while an agent runs and installs when the lock file chang
     })
     assert.deepEqual(installed, [state.current!.path])
 
-    await assert.rejects(
-      rollbackHostSnapshot(fixture),
-      /no earlier Agent Center version/,
-    )
+    await assert.rejects(rollbackHostSnapshot(fixture), /no earlier Agent Center version/)
   } finally {
     await fixture.cleanup()
   }

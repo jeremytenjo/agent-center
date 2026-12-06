@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react'
 
-import { AgentSidebar } from '../../pages/AgentCenterPage/AgentCenterPage'
+import { AgentSidebar } from '../../pages/AgentCenterPage/AgentSidebar/AgentSidebar'
 import { useAgentRailOpen } from '../../hooks/useAgentRailOpen/useAgentRailOpen'
 import { useSetupConversationBootstrap } from '../../hooks/useSetupConversationBootstrap/useSetupConversationBootstrap'
 import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'

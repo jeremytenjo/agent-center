@@ -169,9 +169,7 @@ test('complete agent narration becomes ordered update items between tool activit
     { type: 'text', text: 'Root cause confirmed.' },
     { type: 'text', text: 'Root cause confirmed.' },
     { type: 'text', text: '   ' },
-  ].flatMap(
-    (input) => translateProviderEvent({ provider: 'claude', input }).events,
-  )
+  ].flatMap((input) => translateProviderEvent({ provider: 'claude', input }).events)
   const { activities } = applyProviderEvents({ activities: [], events })
   const items = providerActivityItems({ activities }).items
   assert.deepEqual(
@@ -195,12 +193,18 @@ test('Claude TodoWrite becomes one replaceable plan and stays out of tool activi
     translateClaudeLine({
       line: {
         type: 'assistant',
-        message: { content: [{ type: 'tool_use', id, name: 'TodoWrite', input: { todos } }] },
+        message: {
+          content: [{ type: 'tool_use', id, name: 'TodoWrite', input: { todos } }],
+        },
       },
       state,
     })
   const first = write('t1', [
-    { content: 'Remove packages', activeForm: 'Removing packages', status: 'in_progress' },
+    {
+      content: 'Remove packages',
+      activeForm: 'Removing packages',
+      status: 'in_progress',
+    },
     { content: 'Run tests', activeForm: 'Running tests', status: 'pending' },
   ])
   const result = translateClaudeLine({
@@ -218,7 +222,9 @@ test('Claude TodoWrite becomes one replaceable plan and stays out of tool activi
   const events = [...first, ...second].flatMap(
     (input) => translateProviderEvent({ provider: 'claude', input }).events,
   )
-  events.forEach((event) => assert.equal(providerEventSchema.safeParse(event).success, true))
+  events.forEach((event) =>
+    assert.equal(providerEventSchema.safeParse(event).success, true),
+  )
   const items = providerActivityItems({
     activities: applyProviderEvents({ activities: [], events }).activities,
   }).items

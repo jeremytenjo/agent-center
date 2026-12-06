@@ -1,6 +1,7 @@
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 
 import { createAgentCenterServer } from './createServer/createServer'
+import { readBoundFeature } from '../core/runtime/boundFeature/boundFeature'
 
 function readArg(props: { argv: string[]; name: string }): string | undefined {
   const index = props.argv.findIndex((argument) => argument === `--${props.name}`)
@@ -11,7 +12,8 @@ function readArg(props: { argv: string[]; name: string }): string | undefined {
 
 const root = readArg({ argv: process.argv.slice(2), name: 'root' }) ?? process.env.AC_ROOT
 const featureId =
-  readArg({ argv: process.argv.slice(2), name: 'feature' }) ?? process.env.AC_FEATURE_ID
+  readArg({ argv: process.argv.slice(2), name: 'feature' }) ??
+  readBoundFeature().featureId
 
 const { server, root: repositoryRoot } = await createAgentCenterServer({
   cwd: process.cwd(),

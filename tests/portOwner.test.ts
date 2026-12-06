@@ -34,33 +34,37 @@ test('only local http addresses have a port to check', () => {
   assert.equal(localPortOf({ url: 'about:blank' }).port, null)
 })
 
-test('a port served from another repository is reported with its owner', {
-  skip: process.platform === 'win32',
-}, async () => {
-  const other = await mkdtemp(join(tmpdir(), 'agent-center-port-owner-'))
-  const { server, port } = await listen()
-  try {
-    execFileSync('git', ['init', '-q'], { cwd: other })
-    const repository = execFileSync('git', ['rev-parse', '--show-toplevel'], {
-      encoding: 'utf8',
-    }).trim()
+test(
+  'a port served from another repository is reported with its owner',
+  {
+    skip: process.platform === 'win32',
+  },
+  async () => {
+    const other = await mkdtemp(join(tmpdir(), 'agent-center-port-owner-'))
+    const { server, port } = await listen()
+    try {
+      execFileSync('git', ['init', '-q'], { cwd: other })
+      const repository = execFileSync('git', ['rev-parse', '--show-toplevel'], {
+        encoding: 'utf8',
+      }).trim()
 
-    // This test process listens from this repository.
-    const own = await readPortOwnership({ root: process.cwd(), port })
-    assert.equal(own.owner?.pid, process.pid)
-    assert.equal(own.sameProject, true)
+      // This test process listens from this repository.
+      const own = await readPortOwnership({ root: process.cwd(), port })
+      assert.equal(own.owner?.pid, process.pid)
+      assert.equal(own.sameProject, true)
 
-    const foreign = await readPortOwnership({ root: other, port })
-    assert.equal(foreign.sameProject, false)
-    assert.equal(foreign.owner?.name, basename(repository))
+      const foreign = await readPortOwnership({ root: other, port })
+      assert.equal(foreign.sameProject, false)
+      assert.equal(foreign.owner?.name, basename(repository))
 
-    const free = await findFreePort({ from: port - 1, span: 5 })
-    assert.ok(free.port && free.port !== port)
-  } finally {
-    await close(server)
-    await rm(other, { recursive: true, force: true })
-  }
-})
+      const free = await findFreePort({ from: port - 1, span: 5 })
+      assert.ok(free.port && free.port !== port)
+    } finally {
+      await close(server)
+      await rm(other, { recursive: true, force: true })
+    }
+  },
+)
 
 test('nothing listening reports no owner', async () => {
   const { server, port } = await listen()
@@ -81,7 +85,10 @@ test('a moved main preview keeps its host and changes only the port', async () =
       (await writeMainPreviewPort({ root, port: 3001, fallback })).url,
       'http://127.0.0.1:3001',
     )
-    assert.equal((await readMainPreviewUrl({ root, fallback })).url, 'http://127.0.0.1:3001')
+    assert.equal(
+      (await readMainPreviewUrl({ root, fallback })).url,
+      'http://127.0.0.1:3001',
+    )
     assert.equal(
       (await writeMainPreviewPort({ root, port: 3000, fallback })).url,
       fallback,

@@ -8,7 +8,11 @@ import { fileEditLanguage } from '../src/components/FileEdit/fileEditLanguage'
 test('requested file types receive language parsing and labels', () => {
   const fixtures = [
     { path: 'test.ts', text: 'const value: number = 1', label: 'TypeScript' },
-    { path: 'test.tsx', text: 'export const App = () => <div />', label: 'TypeScript JSX' },
+    {
+      path: 'test.tsx',
+      text: 'export const App = () => <div />',
+      label: 'TypeScript JSX',
+    },
     { path: 'test.js', text: 'const value = 1', label: 'JavaScript' },
     { path: 'test.cjs', text: 'module.exports = 1', label: 'JavaScript' },
     { path: 'test.mjs', text: 'export const value = 1', label: 'JavaScript' },

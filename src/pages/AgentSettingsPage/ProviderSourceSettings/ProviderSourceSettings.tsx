@@ -172,8 +172,8 @@ export function ProviderSourceSettings() {
               </span>
               {data.ownSettingsSaved ? (
                 <span>
-                  This project has its own providers saved from before. Choose
-                  This project&apos;s own accounts above to use them again.
+                  This project has its own providers saved from before. Choose This
+                  project&apos;s own accounts above to use them again.
                 </span>
               ) : null}
               {data.source.type === 'global' ? (

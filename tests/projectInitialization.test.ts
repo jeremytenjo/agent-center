@@ -43,7 +43,9 @@ test('the init tracker reports every step change, then the result', () => {
   })
   init.start('git')
   init.start('framework')
-  init.update([{ id: 'framework', label: 'Detect framework', status: 'done', detail: 'Vite' }])
+  init.update([
+    { id: 'framework', label: 'Detect framework', status: 'done', detail: 'Vite' },
+  ])
   init.start('open')
   init.finish()
   assert.deepEqual(
@@ -92,7 +94,10 @@ test('inspector setup prepares each supported framework without project changes'
     packageJson: { devDependencies: { vite: '8' } },
     files: { 'vite.config.js': 'module.exports = {}' },
   })
-  const next = await project({ packageJson: { dependencies: { next: '16' } }, nodeModules: true })
+  const next = await project({
+    packageJson: { dependencies: { next: '16' } },
+    nodeModules: true,
+  })
   const expo = await project({
     packageJson: { dependencies: { expo: '58' } },
     files: { 'App.tsx': 'export default function App() {}' },
@@ -106,7 +111,10 @@ test('inspector setup prepares each supported framework without project changes'
     assert.equal(await run(next), 'framework:done inspector:done')
     assert.ok(
       existsSync(
-        join(next, 'node_modules/.cache/agent-center/code-inspector-plugin/dist/index.js'),
+        join(
+          next,
+          'node_modules/.cache/agent-center/code-inspector-plugin/dist/index.js',
+        ),
       ),
     )
     assert.equal(await run(expo), 'framework:done inspector:done')

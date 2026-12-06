@@ -1,8 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
-import { ContentStudio } from '../../src/components/ContentStudio/ContentStudio'
-import { StudioMarkdown } from '../../src/components/ContentStudio/StudioControls'
+import { ContentStudio } from '../../src/modules/content/ui/ContentStudio/ContentStudio'
+import { StudioMarkdown } from '../../src/modules/content/ui/ContentStudio/StudioControls'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -171,7 +171,7 @@ test('generation asks for model authorization after showing its evidence', async
     }),
   )
   const { ContentGeneration } =
-    await import('../../src/components/ContentStudio/ContentGeneration')
+    await import('../../src/modules/content/ui/ContentStudio/ContentGeneration')
   const screen = await render(
     <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
       <ContentGeneration

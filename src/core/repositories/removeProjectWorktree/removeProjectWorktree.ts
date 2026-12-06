@@ -1,14 +1,12 @@
-import { execFile } from 'node:child_process'
 import { relative, resolve, sep } from 'node:path'
-import { promisify } from 'node:util'
 
+import { runGitOrThrow } from '../../git/runGit/runGit'
 import { ERROR_CODES, AgentCenterError } from '../../errors/AgentCenterError'
 import { loadFeatureBundle } from '../../features/loadFeatureBundle/loadFeatureBundle'
 import { readFeatureAgents } from '../../agents/featureAgents/featureAgents'
 import { listProjectWorkspaces } from '../listProjectWorkspaces/listProjectWorkspaces'
 import { pruneMergedWorktrees } from '../pruneMergedWorktrees/pruneMergedWorktrees'
 
-const git = promisify(execFile)
 const conflict = (message: string): AgentCenterError =>
   new AgentCenterError({ code: ERROR_CODES.conflict, message })
 
@@ -55,7 +53,10 @@ export async function removeProjectWorktree(props: {
       throw conflict('Archive the feature before removing its shared workspace.')
   }
   try {
-    await git('git', ['-C', props.root, 'worktree', 'remove', '--force', workspace.path])
+    await runGitOrThrow({
+      root: props.root,
+      args: ['worktree', 'remove', '--force', workspace.path],
+    })
   } catch (error) {
     if (error instanceof AgentCenterError) throw error
     throw conflict(

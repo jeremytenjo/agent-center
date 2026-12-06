@@ -69,9 +69,11 @@ async function withDesktopSettings(
       firstFeatureId: first.featureId,
     })
   } finally {
-    if (previous.global === undefined) delete process.env.AGENT_CENTER_GLOBAL_SETTINGS_ROOT
+    if (previous.global === undefined)
+      delete process.env.AGENT_CENTER_GLOBAL_SETTINGS_ROOT
     else process.env.AGENT_CENTER_GLOBAL_SETTINGS_ROOT = previous.global
-    if (previous.projects === undefined) delete process.env.AGENT_CENTER_PROJECT_SETTINGS_DIR
+    if (previous.projects === undefined)
+      delete process.env.AGENT_CENTER_PROJECT_SETTINGS_DIR
     else process.env.AGENT_CENTER_PROJECT_SETTINGS_DIR = previous.projects
     await rm(directory, { recursive: true, force: true })
     await rm(first.root, { recursive: true, force: true })
@@ -84,7 +86,11 @@ test('projects without their own providers use the global accounts and keep thei
     assert.deepEqual(readProviderSource({ root: props.first }).source, { type: 'global' })
     assert.equal(resolveProviderRoot({ root: props.first }).providerRoot, props.global)
 
-    await setProviderApiKey({ root: props.first, providerName: 'DeepSeek', apiKey: 'sk-test' })
+    await setProviderApiKey({
+      root: props.first,
+      providerName: 'DeepSeek',
+      apiKey: 'sk-test',
+    })
     const global = await listAgentModelSettings({ root: props.global })
     assert.ok(global.configuredProviders.includes('DeepSeek'))
     const second = await listAgentModelSettings({ root: props.second })
@@ -93,7 +99,10 @@ test('projects without their own providers use the global accounts and keep thei
     const deepseek = global.models.find((model) => model.providerName === 'DeepSeek')
     assert.ok(deepseek)
     await setDefaultAgentModel({ root: props.first, id: deepseek.id })
-    assert.equal((await listAgentModelSettings({ root: props.first })).defaultModelId, deepseek.id)
+    assert.equal(
+      (await listAgentModelSettings({ root: props.first })).defaultModelId,
+      deepseek.id,
+    )
     assert.equal(
       (await listAgentModelSettings({ root: props.global })).defaultModelId,
       global.defaultModelId,
@@ -104,16 +113,20 @@ test('projects without their own providers use the global accounts and keep thei
 test('projects can keep their own accounts or share another project’s accounts', async () => {
   await withDesktopSettings(async (props) => {
     await writeProviderSource({ root: props.first, source: { type: 'own' } })
-    await setProviderApiKey({ root: props.first, providerName: 'DeepSeek', apiKey: 'sk-own' })
+    await setProviderApiKey({
+      root: props.first,
+      providerName: 'DeepSeek',
+      apiKey: 'sk-own',
+    })
     assert.ok(
-      !(await listAgentModelSettings({ root: props.global })).configuredProviders.includes(
-        'DeepSeek',
-      ),
+      !(
+        await listAgentModelSettings({ root: props.global })
+      ).configuredProviders.includes('DeepSeek'),
     )
     assert.ok(
-      !(await listAgentModelSettings({ root: props.second })).configuredProviders.includes(
-        'DeepSeek',
-      ),
+      !(
+        await listAgentModelSettings({ root: props.second })
+      ).configuredProviders.includes('DeepSeek'),
     )
 
     const shared = await writeProviderSource({
@@ -128,11 +141,17 @@ test('projects can keep their own accounts or share another project’s accounts
     )
 
     await assert.rejects(
-      writeProviderSource({ root: props.first, source: { type: 'project', path: props.second } }),
+      writeProviderSource({
+        root: props.first,
+        source: { type: 'project', path: props.second },
+      }),
       /already uses this project/,
     )
     await assert.rejects(
-      writeProviderSource({ root: props.first, source: { type: 'project', path: props.first } }),
+      writeProviderSource({
+        root: props.first,
+        source: { type: 'project', path: props.first },
+      }),
       /itself/,
     )
     await assert.rejects(
@@ -149,15 +168,26 @@ test('without the desktop global accounts every project keeps its own providers'
 
 test('removing a project’s last own provider falls back to the global accounts', async () => {
   await withDesktopSettings(async (props) => {
-    await setProviderApiKey({ root: props.global, providerName: 'DeepSeek', apiKey: 'sk-global' })
+    await setProviderApiKey({
+      root: props.global,
+      providerName: 'DeepSeek',
+      apiKey: 'sk-global',
+    })
     await writeProviderSource({ root: props.first, source: { type: 'own' } })
-    await setProviderApiKey({ root: props.first, providerName: 'DeepSeek', apiKey: 'sk-own' })
+    await setProviderApiKey({
+      root: props.first,
+      providerName: 'DeepSeek',
+      apiKey: 'sk-own',
+    })
     assert.deepEqual(
       (await listAgentModelSettings({ root: props.first })).configuredProviders,
       ['DeepSeek'],
     )
 
-    const after = await deleteAgentProvider({ root: props.first, providerName: 'DeepSeek' })
+    const after = await deleteAgentProvider({
+      root: props.first,
+      providerName: 'DeepSeek',
+    })
     assert.deepEqual(readProviderSource({ root: props.first }).source, { type: 'global' })
     assert.deepEqual(after.configuredProviders, ['DeepSeek'])
 
@@ -166,7 +196,10 @@ test('removing a project’s last own provider falls back to the global accounts
       deleteAgentProvider({ root: props.first, providerName: 'DeepSeek' }),
       /last Agent Center provider/,
     )
-    const global = await deleteAgentProvider({ root: props.global, providerName: 'DeepSeek' })
+    const global = await deleteAgentProvider({
+      root: props.global,
+      providerName: 'DeepSeek',
+    })
     assert.deepEqual(global.configuredProviders, [])
   })
 })
@@ -176,12 +209,19 @@ test('in the desktop app a conversation does not run on a provider that was neve
     const fallback = await resolveAgentModelConfig({ root: props.first, id: undefined })
     assert.equal(agentModelRuntimeError({ model: fallback }), aiProviderRequiredMessage)
 
-    await setProviderApiKey({ root: props.global, providerName: 'DeepSeek', apiKey: 'sk-global' })
+    await setProviderApiKey({
+      root: props.global,
+      providerName: 'DeepSeek',
+      apiKey: 'sk-global',
+    })
     const { settings } = await readAgentModelSettings({ root: props.first })
     const deepseek = settings.models.find((model) => model.providerName === 'DeepSeek')
     const openai = settings.models.find((model) => model.providerName === 'OpenAI')
     assert.ok(deepseek && openai)
-    assert.notEqual(agentModelRuntimeError({ model: deepseek }), aiProviderRequiredMessage)
+    assert.notEqual(
+      agentModelRuntimeError({ model: deepseek }),
+      aiProviderRequiredMessage,
+    )
     assert.equal(agentModelRuntimeError({ model: openai }), aiProviderRequiredMessage)
   })
 })
@@ -200,7 +240,11 @@ test('a conversation on a model the accounts never connected uses the Agent Cent
       { modelId: 'gpt-6.1-terra', effort: 'medium' },
     )
 
-    await setProviderApiKey({ root: props.global, providerName: 'DeepSeek', apiKey: 'sk-global' })
+    await setProviderApiKey({
+      root: props.global,
+      providerName: 'DeepSeek',
+      apiKey: 'sk-global',
+    })
     const view = await listAgentModelSettings({ root: props.first })
     const created = await resolveAgentTypeModelDefault({
       root: props.first,
@@ -217,7 +261,11 @@ test('a conversation on a model the accounts never connected uses the Agent Cent
     // A connected model keeps its own choice.
     const { settings } = await readAgentModelSettings({ root: props.first })
     assert.deepEqual(
-      connectedModelChoice({ settings, modelId: created.modelId, effort: created.effort }),
+      connectedModelChoice({
+        settings,
+        modelId: created.modelId,
+        effort: created.effort,
+      }),
       created,
     )
   })
@@ -225,7 +273,11 @@ test('a conversation on a model the accounts never connected uses the Agent Cent
 
 test('built-in types start on the project default; custom types keep their own model', async () => {
   await withDesktopSettings(async (props) => {
-    await setProviderApiKey({ root: props.global, providerName: 'DeepSeek', apiKey: 'sk-global' })
+    await setProviderApiKey({
+      root: props.global,
+      providerName: 'DeepSeek',
+      apiKey: 'sk-global',
+    })
     await createAgentModel({
       root: props.global,
       input: {
@@ -266,7 +318,11 @@ test('built-in types start on the project default; custom types keep their own m
     )
 
     // A per-type default still wins over the project default.
-    await setAgentTypeDefault({ root: props.first, typeId: 'task', modelId: typeModel.id })
+    await setAgentTypeDefault({
+      root: props.first,
+      typeId: 'task',
+      modelId: typeModel.id,
+    })
     assert.equal(
       (await resolveAgentTypeModelDefault({ ...input, builtIn: true })).modelId,
       typeModel.id,
@@ -276,11 +332,18 @@ test('built-in types start on the project default; custom types keep their own m
 
 test('feature agents and model lookups move off a provider that was never connected', async () => {
   await withDesktopSettings(async (props) => {
-    await setProviderApiKey({ root: props.global, providerName: 'DeepSeek', apiKey: 'sk-global' })
+    await setProviderApiKey({
+      root: props.global,
+      providerName: 'DeepSeek',
+      apiKey: 'sk-global',
+    })
     const view = await listAgentModelSettings({ root: props.first })
 
     // A saved or requested OpenAI model resolves to the connected default.
-    const resolved = await resolveAgentModelConfig({ root: props.first, id: 'gpt-6.1-terra' })
+    const resolved = await resolveAgentModelConfig({
+      root: props.first,
+      id: 'gpt-6.1-terra',
+    })
     assert.equal(resolved.id, view.defaultModelId)
     assert.equal(resolved.providerName, 'DeepSeek')
 
@@ -311,10 +374,17 @@ test('a project whose own accounts have no provider runs on the Agent Center acc
     const none = await resolveAgentModelConfig({ root: props.first, id: undefined })
     assert.equal(agentModelRuntimeError({ model: none }), aiProviderRequiredMessage)
 
-    await setProviderApiKey({ root: props.global, providerName: 'DeepSeek', apiKey: 'sk-global' })
+    await setProviderApiKey({
+      root: props.global,
+      providerName: 'DeepSeek',
+      apiKey: 'sk-global',
+    })
     const view = await listAgentModelSettings({ root: props.first })
     assert.deepEqual(view.configuredProviders, ['DeepSeek'])
-    const model = await resolveAgentModelConfig({ root: props.first, id: 'gpt-6.1-terra' })
+    const model = await resolveAgentModelConfig({
+      root: props.first,
+      id: 'gpt-6.1-terra',
+    })
     assert.equal(model.providerName, 'DeepSeek')
     assert.notEqual(agentModelRuntimeError({ model }), aiProviderRequiredMessage)
   })
@@ -336,10 +406,10 @@ test('a saved choice shows the connected model it runs on, and no provider only 
     modelId: 'claude-opus-5-5',
     effort: 'medium',
   })
-  assert.deepEqual(
-    connectedModelFor({ ...input, models, modelId: 'gpt-6.1-terra' }),
-    { modelId: 'gpt-6.1-terra', effort: 'high' },
-  )
+  assert.deepEqual(connectedModelFor({ ...input, models, modelId: 'gpt-6.1-terra' }), {
+    modelId: 'gpt-6.1-terra',
+    effort: 'high',
+  })
 })
 
 test('a legacy feature agent with no saved model follows the connected default', async () => {
@@ -349,7 +419,11 @@ test('a legacy feature agent with no saved model follows the connected default',
     }).agents[0]
     assert.equal(legacy.modelId, followDefaultModelId)
 
-    await setProviderApiKey({ root: props.global, providerName: 'DeepSeek', apiKey: 'sk-global' })
+    await setProviderApiKey({
+      root: props.global,
+      providerName: 'DeepSeek',
+      apiKey: 'sk-global',
+    })
     const view = await listAgentModelSettings({ root: props.first })
     const model = await resolveAgentModelConfig({ root: props.first, id: legacy.modelId })
     assert.equal(model.id, view.defaultModelId)
@@ -358,16 +432,20 @@ test('a legacy feature agent with no saved model follows the connected default',
 
 test('projects inherit each Agent Center default until they override that one', async () => {
   await withDesktopSettings(async (props) => {
-    await setProviderApiKey({ root: props.global, providerName: 'DeepSeek', apiKey: 'sk-global' })
+    await setProviderApiKey({
+      root: props.global,
+      providerName: 'DeepSeek',
+      apiKey: 'sk-global',
+    })
     await setCommitMessageEffort({ root: props.global, effort: 'low' })
     await setAgentTypeDefault({ root: props.global, typeId: 'task', effort: 'max' })
 
     await setCommitMessageEffort({ root: props.first, effort: 'high' })
     await setAgentTypeDefault({ root: props.first, typeId: 'reviewer', effort: 'low' })
-    assert.deepEqual((await listProjectDefaultOverrides({ root: props.first })).overrides, [
-      'commitMessageEffort',
-      'typeDefaults:reviewer',
-    ])
+    assert.deepEqual(
+      (await listProjectDefaultOverrides({ root: props.first })).overrides,
+      ['commitMessageEffort', 'typeDefaults:reviewer'],
+    )
 
     // Later Agent Center changes still reach the defaults the project did not set.
     await setPlanningEffort({ root: props.global, effort: 'max' })
@@ -381,30 +459,43 @@ test('projects inherit each Agent Center default until they override that one', 
     const reset = await resetProjectDefaults({ root: props.first })
     assert.equal(reset.commitMessageEffort, 'max')
     assert.equal(reset.typeDefaults.reviewer, undefined)
-    assert.deepEqual((await listProjectDefaultOverrides({ root: props.first })).overrides, [])
+    assert.deepEqual(
+      (await listProjectDefaultOverrides({ root: props.first })).overrides,
+      [],
+    )
   })
 })
 
 test('a project that switches to its own accounts starts from the ones it used', async () => {
   await withDesktopSettings(async (props) => {
-    await setProviderApiKey({ root: props.global, providerName: 'DeepSeek', apiKey: 'sk-global' })
+    await setProviderApiKey({
+      root: props.global,
+      providerName: 'DeepSeek',
+      apiKey: 'sk-global',
+    })
     await changeProviderSource({ root: props.first, source: { type: 'own' } })
-    assert.deepEqual((await listAgentModelSettings({ root: props.first })).configuredProviders, [
-      'DeepSeek',
-    ])
+    assert.deepEqual(
+      (await listAgentModelSettings({ root: props.first })).configuredProviders,
+      ['DeepSeek'],
+    )
 
     await deleteAgentProvider({ root: props.first, providerName: 'DeepSeek' })
     // The project's change never reaches the Agent Center accounts it copied.
-    assert.deepEqual((await listAgentModelSettings({ root: props.global })).configuredProviders, [
-      'DeepSeek',
-    ])
+    assert.deepEqual(
+      (await listAgentModelSettings({ root: props.global })).configuredProviders,
+      ['DeepSeek'],
+    )
   })
 })
 
 test('projects with saved providers use Agent Center until they choose their own again', async () => {
   await withDesktopSettings(async (props) => {
     await writeProviderSource({ root: props.first, source: { type: 'own' } })
-    await setProviderApiKey({ root: props.first, providerName: 'DeepSeek', apiKey: 'sk-own' })
+    await setProviderApiKey({
+      root: props.first,
+      providerName: 'DeepSeek',
+      apiKey: 'sk-own',
+    })
     // Forget the choice, as for a project set up before Agent Center accounts.
     await rm(
       join(
@@ -416,11 +507,15 @@ test('projects with saved providers use Agent Center until they choose their own
     )
     assert.deepEqual(readProviderSource({ root: props.first }).source, { type: 'global' })
     assert.equal(hasOwnProviderSettings({ root: props.first }).saved, true)
-    assert.deepEqual((await listAgentModelSettings({ root: props.first })).configuredProviders, [])
+    assert.deepEqual(
+      (await listAgentModelSettings({ root: props.first })).configuredProviders,
+      [],
+    )
 
     await changeProviderSource({ root: props.first, source: { type: 'own' } })
-    assert.deepEqual((await listAgentModelSettings({ root: props.first })).configuredProviders, [
-      'DeepSeek',
-    ])
+    assert.deepEqual(
+      (await listAgentModelSettings({ root: props.first })).configuredProviders,
+      ['DeepSeek'],
+    )
   })
 })

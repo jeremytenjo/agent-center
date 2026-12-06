@@ -17,11 +17,15 @@ test('only the built-in Feature Agent resolves the feature profile', async () =>
   assert.equal(builtIn.instructionProfile, 'feature')
   assert.equal(resolveAgentInstructionProfile({ type: builtIn }), 'feature')
   assert.equal(
-    resolveAgentInstructionProfile({ type: { id: 'custom', builtIn: false, requiresFeature: false } }),
+    resolveAgentInstructionProfile({
+      type: { id: 'custom', builtIn: false, requiresFeature: false },
+    }),
     'general',
   )
   assert.equal(
-    resolveAgentInstructionProfile({ type: { id: 'custom', builtIn: false, requiresFeature: true } }),
+    resolveAgentInstructionProfile({
+      type: { id: 'custom', builtIn: false, requiresFeature: true },
+    }),
     'general',
   )
   assert.equal(

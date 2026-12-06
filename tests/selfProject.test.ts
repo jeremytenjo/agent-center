@@ -20,7 +20,8 @@ async function repository(props: { base: string; name: string; agentCenter: bool
     JSON.stringify({ name: props.agentCenter ? 'agent-center' : props.name }),
   )
   await writeFile(join(root, 'src', 'cli', 'ac.ts'), 'export {}\n')
-  const git = (...args: string[]) => execFileSync('git', args, { cwd: root, stdio: 'ignore' })
+  const git = (...args: string[]) =>
+    execFileSync('git', args, { cwd: root, stdio: 'ignore' })
   git('init', '-q', '-b', 'main')
   git('config', 'user.email', 'test@example.com')
   git('config', 'user.name', 'Test')
@@ -34,7 +35,9 @@ test('finds the Agent Center repository a host snapshot comes from', async () =>
   try {
     const repo = await repository({ base, name: 'agent-center', agentCenter: true })
     const snapshot = join(base, 'host', 'abc123')
-    execFileSync('git', ['worktree', 'add', '-q', '--detach', snapshot, 'main'], { cwd: repo })
+    execFileSync('git', ['worktree', 'add', '-q', '--detach', snapshot, 'main'], {
+      cwd: repo,
+    })
 
     assert.deepEqual(await findAgentCenterRepository({ hostHome: snapshot }), { repo })
     // Source mode: the host runs from the checkout itself.
@@ -45,9 +48,12 @@ test('finds the Agent Center repository a host snapshot comes from', async () =>
     assert.equal(await isAgentCenterRepository({ root: other }), false)
     assert.equal(await isHostRepository({ root: other, hostHome: snapshot }), false)
     assert.deepEqual(await findAgentCenterRepository({ hostHome: other }), { repo: null })
-    assert.deepEqual(await findAgentCenterRepository({ hostHome: join(base, 'missing') }), {
-      repo: null,
-    })
+    assert.deepEqual(
+      await findAgentCenterRepository({ hostHome: join(base, 'missing') }),
+      {
+        repo: null,
+      },
+    )
   } finally {
     await rm(base, { recursive: true, force: true })
   }

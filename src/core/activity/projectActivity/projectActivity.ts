@@ -1,10 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { execFile } from 'node:child_process'
 import { statSync } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { promisify } from 'node:util'
 
+import { runGit } from '../../git/runGit/runGit'
 import { getDatabase } from '../../database/databaseConnection/databaseConnection'
 import { runTransaction } from '../../database/runTransaction/runTransaction'
 import { resolveRepositoryRoot } from '../../repositories/featureRepository/resolveRepositoryRoot/resolveRepositoryRoot'
@@ -21,7 +20,6 @@ export function activityKey(props: { parts: readonly (string | number)[] }): str
   return createHash('sha256').update(JSON.stringify(props.parts)).digest('hex')
 }
 
-const execGit = promisify(execFile)
 const locations = new Map<string, { location: ProjectLocation; checkedAt: number }>()
 
 export async function activityDirectoryWitness(props: {
@@ -60,11 +58,12 @@ export async function inspectActivityLocation(props: {
   const { fingerprint: gitWitness } = await activityDirectoryWitness({ path: gitPath })
   const remote =
     gitWitness &&
-    (await execGit(
-      'git',
-      ['-C', root, 'config', '--local', '--get-regexp', '^remote\\..*\\.url$'],
-      { timeout: 1000, maxBuffer: 32_768 },
-    ).catch(() => undefined))
+    (await runGit({
+      root,
+      args: ['config', '--local', '--get-regexp', '^remote\\..*\\.url$'],
+      timeoutMs: 1000,
+      maxBuffer: 32_768,
+    }).then((result) => (result.ok ? result : undefined)))
   const location = {
     root,
     checkoutWitness,

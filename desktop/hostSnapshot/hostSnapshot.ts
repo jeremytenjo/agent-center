@@ -5,6 +5,7 @@ import { access, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises
 import path from 'node:path'
 import { promisify } from 'node:util'
 
+import { runGitOrThrow } from '../../src/core/git/runGit/runGit'
 import { resolveUserDataDirectory } from '../../src/core/storage/resolveUserDataDirectory/resolveUserDataDirectory'
 
 const execFileAsync = promisify(execFile)
@@ -53,11 +54,11 @@ const exists = (file: string): Promise<boolean> =>
   )
 
 async function git(props: { repo: string; args: string[] }): Promise<string> {
-  const { stdout } = await execFileAsync('git', props.args, {
-    cwd: props.repo,
+  return runGitOrThrow({
+    root: props.repo,
+    args: props.args,
     maxBuffer: 10 * 1024 * 1024,
   })
-  return stdout.trim()
 }
 
 export async function readHostState(props: { userData: string }): Promise<HostState> {

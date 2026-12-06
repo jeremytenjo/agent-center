@@ -11,14 +11,14 @@ import {
   generateContentDraft,
   previewContentGeneration,
   readContentGeneration,
-} from '../../src/core/content/generateContentDraft/generateContentDraft'
+} from '../../src/modules/content/core/content/generateContentDraft/generateContentDraft'
 import {
   closeAllDatabases,
   getDatabase,
 } from '../../src/core/database/databaseConnection/databaseConnection'
 import { createKnowledgeContext } from '../../src/core/knowledge/manageKnowledgeContext/manageKnowledgeContext'
 import { writeKnowledgeRecord } from '../../src/core/knowledge/writeKnowledgeRecord/writeKnowledgeRecord'
-import { writingRequest } from '../../src/core/writing/writingRequest/writingRequest'
+import { writingRequest } from '../../src/modules/content/core/writing/writingRequest/writingRequest'
 import { generationInput } from '../../src/schemas/contentGeneration.schema'
 
 const args = process.argv.slice(2)

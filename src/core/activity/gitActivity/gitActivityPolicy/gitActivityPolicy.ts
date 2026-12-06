@@ -27,6 +27,7 @@ import {
 import { correlateGitActivity } from '../gitCorrelation/gitCorrelation'
 
 import { gitActivityPolicyId } from '../contract'
+import { readBoundFeature } from '../../../runtime/boundFeature/boundFeature'
 
 async function authorizedCheckout(props: {
   root: string
@@ -107,7 +108,7 @@ export async function resolveGitActivityRepository(props: {
 }
 
 export async function pollGitActivity(props: { root?: string; limit?: number }) {
-  if (process.env.AC_FEATURE_ID) return { git: [], gitCapped: false }
+  if (readBoundFeature().featureId) return { git: [], gitCapped: false }
   const preferences = (await readExternalSettings()).settings.integrations[
     gitActivityPolicyId
   ]

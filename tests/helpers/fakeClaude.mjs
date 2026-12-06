@@ -95,7 +95,8 @@ const runPlan = async (stepMs) => {
     const todos = PLAN_STEPS.map(([content, activeForm], index) => ({
       content,
       activeForm,
-      status: index < current ? 'completed' : index === current ? 'in_progress' : 'pending',
+      status:
+        index < current ? 'completed' : index === current ? 'in_progress' : 'pending',
     }))
     emit({
       type: 'assistant',
@@ -109,7 +110,8 @@ const runPlan = async (stepMs) => {
         content: [{ type: 'tool_result', tool_use_id: id, content: 'Todos updated' }],
       },
     })
-    if (current < PLAN_STEPS.length) await new Promise((resolve) => setTimeout(resolve, stepMs))
+    if (current < PLAN_STEPS.length)
+      await new Promise((resolve) => setTimeout(resolve, stepMs))
   }
 }
 

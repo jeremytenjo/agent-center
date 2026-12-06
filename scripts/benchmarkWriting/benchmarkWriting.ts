@@ -7,7 +7,7 @@ import {
   closeDatabase,
   getDatabase,
 } from '../../src/core/database/databaseConnection/databaseConnection'
-import { writingRequest } from '../../src/core/writing/writingRequest/writingRequest'
+import { writingRequest } from '../../src/modules/content/core/writing/writingRequest/writingRequest'
 
 async function timeSamples(props: {
   count: number

@@ -1,7 +1,7 @@
 import {
   contentGenerationPolicy,
   processAutomaticChangelog,
-} from '../src/core/content/contentGenerationPolicy/contentGenerationPolicy'
+} from '../src/modules/content/core/content/contentGenerationPolicy/contentGenerationPolicy'
 import {
   purgeActivityContext,
   writeActivityContext,
@@ -17,23 +17,26 @@ import {
   resolveActivityProject,
 } from '../src/core/activity/projectActivity/projectActivity'
 import { createAgentModel } from '../src/core/agents/agentModelSettings/agentModelSettings'
-import { contentGenerationRequest } from '../src/core/content/contentGenerationRequest/contentGenerationRequest'
-import { contentDraftRecovery } from '../src/core/content/contentDraftRecovery/contentDraftRecovery'
+import { contentGenerationRequest } from '../src/modules/content/core/content/contentGenerationRequest/contentGenerationRequest'
+import { contentDraftRecovery } from '../src/modules/content/core/content/contentDraftRecovery/contentDraftRecovery'
 import {
   generateContentDraft,
   previewContentGeneration,
   saveContentGeneration,
-} from '../src/core/content/generateContentDraft/generateContentDraft'
+} from '../src/modules/content/core/content/generateContentDraft/generateContentDraft'
 import {
   discoverContentOpportunities,
   isSmallChangeTitle,
-} from '../src/core/content/discoverContentOpportunities/discoverContentOpportunities'
-import { loadContent, mutateContent } from '../src/core/content/contentIndex/contentIndex'
-import { validateGeneratedClaims } from '../src/core/content/validateGeneratedClaims/validateGeneratedClaims'
+} from '../src/modules/content/core/content/discoverContentOpportunities/discoverContentOpportunities'
+import {
+  loadContent,
+  mutateContent,
+} from '../src/modules/content/core/content/contentIndex/contentIndex'
+import { validateGeneratedClaims } from '../src/modules/content/core/content/validateGeneratedClaims/validateGeneratedClaims'
 import { getDatabase } from '../src/core/database/databaseConnection/databaseConnection'
 import { createKnowledgeContext } from '../src/core/knowledge/manageKnowledgeContext/manageKnowledgeContext'
 import { writeKnowledgeRecord } from '../src/core/knowledge/writeKnowledgeRecord/writeKnowledgeRecord'
-import { writingRequest } from '../src/core/writing/writingRequest/writingRequest'
+import { writingRequest } from '../src/modules/content/core/writing/writingRequest/writingRequest'
 import {
   generationInput,
   type GenerationFact,

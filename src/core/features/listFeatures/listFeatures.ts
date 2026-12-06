@@ -7,6 +7,7 @@ import { loadFeatureBundle } from '../loadFeatureBundle/loadFeatureBundle'
 import { isFeatureArchived } from '../deriveFeatureStage/deriveFeatureStage'
 import { validateFeature } from '../../validation/validateFeature/validateFeature'
 import { inspectMergeGate } from '../mergeGate/mergeGate'
+import { readBoundFeature } from '../../runtime/boundFeature/boundFeature'
 
 type FeatureListOptions = {
   root: string
@@ -28,7 +29,7 @@ export async function listFeatureEntries(props: FeatureListOptions): Promise<{
   diagnostics: { code: string; message: string; file: string }[]
 }> {
   const discovery = await discoverFeatures({ root: props.root })
-  const bound = process.env.AC_FEATURE_ID?.trim()
+  const bound = readBoundFeature().featureId
   const features = bound
     ? discovery.features.filter((feature) => feature.id === bound)
     : discovery.features

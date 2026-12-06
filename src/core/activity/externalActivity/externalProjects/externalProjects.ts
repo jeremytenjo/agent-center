@@ -1,16 +1,9 @@
-import { execFile } from 'node:child_process'
 import { realpath } from 'node:fs/promises'
 import { isAbsolute, relative, resolve } from 'node:path'
-import { promisify } from 'node:util'
+import { runGit } from '../../../git/runGit/runGit'
 import { inspectActivityLocation } from '../../projectActivity/projectActivity'
 
-const git = promisify(execFile)
-const gitEnv = {
-  ...Object.fromEntries(
-    Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
-  ),
-  LC_ALL: 'C',
-}
+const gitEnv = { LC_ALL: 'C' }
 
 export function withinDirectory(props: { directory: string; path: string }): {
   relativePath?: string
@@ -35,28 +28,22 @@ export async function findExternalCheckout(props: {
     return {}
   const path = await realpath(props.cwd).catch(() => undefined)
   if (!path) return {}
-  const result = await git(
-    'git',
-    [
-      '-C',
-      path,
-      'rev-parse',
-      '--path-format=absolute',
-      '--show-toplevel',
-      '--git-common-dir',
-    ],
-    {
-      env: gitEnv,
-      timeout: 700,
-      maxBuffer: 16_384,
-    },
-  ).then(
-    (result) => ({ stdout: result.stdout, notRepository: false }),
-    (error: { code?: number | string; stderr?: string }) => ({
-      stdout: undefined,
-      notRepository:
-        error.code === 128 && /^fatal: not a git repository\b/.test(error.stderr ?? ''),
-    }),
+  const result = await runGit({
+    root: path,
+    args: ['rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir'],
+    env: gitEnv,
+    isolateEnv: true,
+    trim: false,
+    timeoutMs: 700,
+    maxBuffer: 16_384,
+  }).then((git) =>
+    git.ok
+      ? { stdout: git.stdout, notRepository: false }
+      : {
+          stdout: undefined,
+          notRepository:
+            git.status === 128 && /^fatal: not a git repository\b/.test(git.stderr),
+        },
   )
   if (!result.stdout && (!props.explicit || !result.notRepository))
     return { notRepository: result.notRepository }
@@ -72,29 +59,32 @@ export async function findExternalCheckout(props: {
 }
 
 export async function externalWorktreeBranch(props: { root: string }) {
-  const result = await git('git', ['-C', props.root, 'symbolic-ref', '--short', 'HEAD'], {
+  const result = await runGit({
+    root: props.root,
+    args: ['symbolic-ref', '--short', 'HEAD'],
     env: gitEnv,
-    timeout: 700,
+    isolateEnv: true,
+    timeoutMs: 700,
     maxBuffer: 4096,
-  }).catch(() => undefined)
-  return { branch: result?.stdout.trim() }
+  })
+  return { branch: result.ok ? result.stdout : undefined }
 }
 
 export async function externalWorktreeList(props: { root: string }) {
-  const result = await git(
-    'git',
-    ['-C', props.root, 'worktree', 'list', '--porcelain', '-z'],
-    {
-      env: gitEnv,
-      timeout: 700,
-      maxBuffer: 131_072,
-    },
-  ).catch(() => undefined)
+  const result = await runGit({
+    root: props.root,
+    args: ['worktree', 'list', '--porcelain', '-z'],
+    env: gitEnv,
+    isolateEnv: true,
+    timeoutMs: 700,
+    maxBuffer: 131_072,
+  })
   return {
-    roots:
-      result?.stdout
-        .split('\0')
-        .filter((entry) => entry.startsWith('worktree '))
-        .map((entry) => entry.slice('worktree '.length)) ?? [],
+    roots: result.ok
+      ? result.stdout
+          .split('\0')
+          .filter((entry) => entry.startsWith('worktree '))
+          .map((entry) => entry.slice('worktree '.length))
+      : [],
   }
 }

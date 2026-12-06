@@ -5,15 +5,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { resolveActivityProject } from '../../src/core/activity/projectActivity/projectActivity'
-import { mutateContent } from '../../src/core/content/contentIndex/contentIndex'
+import { mutateContent } from '../../src/modules/content/core/content/contentIndex/contentIndex'
 import { closeAllDatabases } from '../../src/core/database/databaseConnection/databaseConnection'
-import { publishingAccounts } from '../../src/core/publishing/publishingAccounts/publishingAccounts'
+import { publishingAccounts } from '../../src/modules/content/core/publishing/publishingAccounts/publishingAccounts'
 import {
   publishingRegistry,
   type PublishingAdapter,
-} from '../../src/core/publishing/publishingAdapters/publishingAdapters'
-import { publishingPreview } from '../../src/core/publishing/publishingPreview/publishingPreview'
-import { publishingQueue } from '../../src/core/publishing/publishingQueue/publishingQueue'
+} from '../../src/modules/content/core/publishing/publishingAdapters/publishingAdapters'
+import { publishingPreview } from '../../src/modules/content/core/publishing/publishingPreview/publishingPreview'
+import { publishingQueue } from '../../src/modules/content/core/publishing/publishingQueue/publishingQueue'
 import { publicationSelection } from '../../src/schemas/publishing.schema'
 
 const directory = await mkdtemp(join(tmpdir(), 'ac-publishing-benchmark-'))

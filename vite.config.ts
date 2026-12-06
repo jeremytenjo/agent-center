@@ -12,6 +12,12 @@ import type { TerminalRuntime } from './src/server/terminalPlugin/terminalRuntim
 
 const integrationDirectory = dirname(fileURLToPath(import.meta.url))
 
+/**
+ * MagicDNS names, for `tailscale serve` in front of the loopback server. IPs and
+ * localhost pass Vite's host check already.
+ */
+const tailnetHosts = ['.ts.net']
+
 async function projectPlugins(props: { mode: string }) {
   const [{ agentCenterApiPlugin }, { terminalPlugin }, { createWorkspaceRoots }] =
     await Promise.all([
@@ -81,7 +87,7 @@ function desktopPreview(props: { mode: string }): Plugin {
           response.writeHead(204).end()
           return
         }
-        if (!pathname.startsWith('/api/') && !pathname.startsWith('/embed/')) {
+        if (!pathname.startsWith('/api/')) {
           next()
           return
         }
@@ -123,10 +129,12 @@ export default defineConfig(async ({ mode, isPreview }) => {
     server: {
       host: '127.0.0.1',
       port: 5174,
+      allowedHosts: tailnetHosts,
     },
     preview: {
       host: '127.0.0.1',
       port: 5174,
+      allowedHosts: tailnetHosts,
     },
     resolve: { alias },
     build,

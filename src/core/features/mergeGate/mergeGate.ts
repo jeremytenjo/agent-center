@@ -1,25 +1,16 @@
-import { spawnSync } from 'node:child_process'
-
+import { runGitSync, type GitResult } from '../../git/runGit/runGit'
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
 import type { FeatureState } from '../../../schemas/state.schema'
 
 type MergeGate = { status: 'merged' | 'unmerged' | 'unknown'; reason: string }
 
-function git(props: { root: string; args: string[] }): {
-  ok: boolean
-  output: string
-  status: number | null
-} {
-  const result = spawnSync('git', ['-C', props.root, ...props.args], {
-    encoding: 'utf8',
+/** Read-only checks: never take git's optional index lock. */
+function git(props: { root: string; args: string[] }): GitResult {
+  return runGitSync({
+    ...props,
     maxBuffer: 1024 * 1024,
-    env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
+    env: { GIT_OPTIONAL_LOCKS: '0' },
   })
-  return {
-    ok: !result.error && result.status === 0,
-    output: (result.stdout ?? '').trim(),
-    status: result.status,
-  }
 }
 
 function writablePaths(props: { task: FeatureDefinition['tasks'][number] }): string[] {
@@ -44,7 +35,7 @@ function safePaths(props: { paths: string[] }): boolean {
 /** True when the path is inside a git worktree, so verification can record a revision. */
 export function isGitWorktree(props: { root: string }): boolean {
   const result = git({ root: props.root, args: ['rev-parse', '--is-inside-work-tree'] })
-  return result.ok && result.output === 'true'
+  return result.ok && result.stdout === 'true'
 }
 
 /** Capture only a committed, clean snapshot of the exact task files being verified. */
@@ -59,37 +50,37 @@ export function captureVerifiedRevision(props: {
     root: props.root,
     args: ['status', '--porcelain', '--untracked-files=all', '--', ...paths],
   })
-  if (!status.ok || status.output) return {}
+  if (!status.ok || status.stdout) return {}
   const head = git({ root: props.root, args: ['rev-parse', '--verify', 'HEAD^{commit}'] })
-  if (!head.ok || !/^[0-9a-f]{40,64}$/.test(head.output)) return {}
+  if (!head.ok || !/^[0-9a-f]{40,64}$/.test(head.stdout)) return {}
   if (
     !props.baseRevision ||
     !/^[0-9a-f]{40,64}$/.test(props.baseRevision) ||
-    props.baseRevision === head.output
+    props.baseRevision === head.stdout
   )
     return {}
   if (
     !git({
       root: props.root,
-      args: ['merge-base', '--is-ancestor', props.baseRevision, head.output],
+      args: ['merge-base', '--is-ancestor', props.baseRevision, head.stdout],
     }).ok
   )
     return {}
   if (
     git({
       root: props.root,
-      args: ['diff', '--quiet', props.baseRevision, head.output, '--', ...paths],
+      args: ['diff', '--quiet', props.baseRevision, head.stdout, '--', ...paths],
     }).status !== 1
   )
     return {}
   if (
     !paths.every(
       (path) =>
-        git({ root: props.root, args: ['cat-file', '-e', `${head.output}:${path}`] }).ok,
+        git({ root: props.root, args: ['cat-file', '-e', `${head.stdout}:${path}`] }).ok,
     )
   )
     return {}
-  return { revision: head.output }
+  return { revision: head.stdout }
 }
 
 /** Unknown evidence never counts as a merge; no fetch or repository mutation occurs. */
@@ -146,7 +137,7 @@ export function inspectMergeGate(props: {
           status: 'unknown',
           reason: `Could not inspect ${task.id} working files.`,
         }
-      if (status.output)
+      if (status.stdout)
         return {
           status: 'unknown',
           reason: `${task.id} has uncommitted changes. Commit and verify them before completing the feature.`,
@@ -162,7 +153,7 @@ export function inspectMergeGate(props: {
         }
       const ancestor = git({
         root: props.root,
-        args: ['merge-base', '--is-ancestor', current.verifiedRevision, main.output],
+        args: ['merge-base', '--is-ancestor', current.verifiedRevision, main.stdout],
       })
       if (!ancestor.ok)
         return ancestor.status === 1
@@ -176,7 +167,7 @@ export function inspectMergeGate(props: {
             }
       const diff = git({
         root: props.root,
-        args: ['diff', '--quiet', current.verifiedRevision, main.output, '--', ...paths],
+        args: ['diff', '--quiet', current.verifiedRevision, main.stdout, '--', ...paths],
       })
       if (!diff.ok)
         return {

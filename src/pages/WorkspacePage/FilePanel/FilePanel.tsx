@@ -1,0 +1,139 @@
+import { lazy, Suspense, useContext, useEffect, useState } from 'react'
+import { type IDockviewPanelHeaderProps, type IDockviewPanelProps } from 'dockview-react'
+import { FileIcon, XIcon } from 'lucide-react'
+import { FileBreadcrumbs } from '../../../components/FileEdit/FileBreadcrumbs'
+import { Button } from '../../../components/ui/button'
+import { PinStateIcon } from '../../../components/ui/PinStateIcon'
+import { apiUrl } from '../../../utils/api'
+import { getProjectMedia } from '../../../lib/projectMedia/projectMedia'
+import { Skeleton } from '../../../components/ui/skeleton'
+import { WorkspaceIdentityContext, closePanel } from '../workspaceDockContext'
+
+export const FileEdit = lazy(() =>
+  import('../../../components/FileEdit/FileEdit').then((module) => ({
+    default: module.FileEdit,
+  })),
+)
+
+export type FileParams = {
+  path: string
+  line?: number
+  column?: number
+  dirty?: boolean
+  pinned?: boolean
+}
+export function FilePanel(props: IDockviewPanelProps<FileParams>) {
+  const workspaceId = useContext(WorkspaceIdentityContext)
+  const { media } = getProjectMedia({ path: props.params.path })
+  const [failed, setFailed] = useState(false)
+  useEffect(() => setFailed(false), [props.params.path, workspaceId])
+  if (media) {
+    const source = apiUrl(
+      `/api/project/media?path=${encodeURIComponent(props.params.path)}&workspace=${encodeURIComponent(workspaceId)}`,
+    )
+    const filename = props.params.path.split('/').pop() ?? props.params.path
+    return (
+      <div className='flex size-full min-h-0 flex-col'>
+        <div className='border-b border-border px-3 py-2'>
+          <FileBreadcrumbs path={props.params.path} />
+        </div>
+        {failed ? (
+          <p role='alert' className='p-4 text-sm text-destructive'>
+            Could not preview this file.
+          </p>
+        ) : media.kind === 'pdf' ? (
+          <iframe
+            title={filename}
+            src={source}
+            className='min-h-0 w-full flex-1 border-0'
+          />
+        ) : (
+          <div className='flex min-h-0 flex-1 items-center justify-center overflow-auto p-4'>
+            {media.kind === 'image' ? (
+              <img
+                src={source}
+                alt={filename}
+                onError={() => setFailed(true)}
+                className='max-h-full max-w-full object-contain'
+              />
+            ) : media.kind === 'video' ? (
+              <video
+                src={source}
+                controls
+                preload='metadata'
+                onError={() => setFailed(true)}
+                className='max-h-full max-w-full'
+                aria-label={filename}
+              />
+            ) : (
+              <audio
+                src={source}
+                controls
+                preload='metadata'
+                onError={() => setFailed(true)}
+                className='w-full max-w-xl'
+                aria-label={filename}
+              />
+            )}
+          </div>
+        )}
+      </div>
+    )
+  }
+  return (
+    <Suspense fallback={<Skeleton className='m-3 h-8' aria-label='Loading editor' />}>
+      <FileEdit
+        path={props.params.path}
+        line={props.params.line}
+        column={props.params.column}
+        onDirtyChange={(dirty) => {
+          if (((props.api.getParameters() as FileParams).dirty ?? false) !== dirty)
+            props.api.updateParameters({ ...props.api.getParameters(), dirty })
+        }}
+      />
+    </Suspense>
+  )
+}
+export function FileTab(props: IDockviewPanelHeaderProps<FileParams>) {
+  const [dirty, setDirty] = useState(false)
+  const [pinned, setPinned] = useState(props.params.pinned === true)
+  useEffect(() => {
+    setDirty(props.params.dirty === true)
+    setPinned(props.params.pinned === true)
+    const subscription = props.api.onDidParametersChange((params) => {
+      setDirty((params as FileParams).dirty === true)
+      setPinned((params as FileParams).pinned === true)
+    })
+    return () => subscription.dispose()
+  }, [props.api, props.params.dirty, props.params.pinned])
+  return (
+    <div className='flex h-full items-center gap-1 pr-0.5 pl-2'>
+      {pinned ? (
+        <PinStateIcon
+          pinned
+          label='Pinned'
+          className='size-3 shrink-0 text-muted-foreground'
+        />
+      ) : null}
+      <FileIcon className='size-3.5 text-muted-foreground' />
+      <span className='max-w-48 truncate text-sm' title={props.params.path}>
+        {props.api.title}
+        {dirty ? ' •' : ''}
+      </span>
+      {!pinned ? (
+        <Button
+          variant='ghost'
+          size='icon-xs'
+          aria-label={`Close ${props.api.title}`}
+          onClick={(event) => {
+            event.stopPropagation()
+            const panel = props.containerApi.getPanel(props.api.id)
+            if (panel) closePanel({ panel })
+          }}
+        >
+          <XIcon />
+        </Button>
+      ) : null}
+    </div>
+  )
+}

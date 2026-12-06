@@ -136,8 +136,16 @@ test('completion resolves imported module members for unsaved editor text', asyn
       position: text.length,
     })
     assert.ok(result)
-    assert.ok(result!.options.some((option) => option.label === 'port' && option.type === 'property'))
-    assert.ok(result!.options.some((option) => option.label === 'host' && option.type === 'property'))
+    assert.ok(
+      result!.options.some(
+        (option) => option.label === 'port' && option.type === 'property',
+      ),
+    )
+    assert.ok(
+      result!.options.some(
+        (option) => option.label === 'host' && option.type === 'property',
+      ),
+    )
 
     const prefixText =
       "import appConfig from './app.config'\nconst myLocalHelper = () => 1\nmyLoc"

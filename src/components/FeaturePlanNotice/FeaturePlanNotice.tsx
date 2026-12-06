@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert'
-import { isEmbedded, withAgentCenterParams } from '../../lib/agentFeatureUrl'
+import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { apiGet } from '../../utils/api'
 
 type ApprovalNotice = {
@@ -62,8 +62,6 @@ export function FeaturePlanNotice(props: { featureId: string }) {
               href={withAgentCenterParams(
                 `#/features/${encodeURIComponent(props.featureId)}/summary`,
               )}
-              target={isEmbedded() ? '_blank' : undefined}
-              rel={isEmbedded() ? 'noreferrer' : undefined}
             >
               Review the plan changes
             </a>
@@ -77,8 +75,6 @@ export function FeaturePlanNotice(props: { featureId: string }) {
               href={withAgentCenterParams(
                 `#/features/${encodeURIComponent(props.featureId)}/decisions`,
               )}
-              target={isEmbedded() ? '_blank' : undefined}
-              rel={isEmbedded() ? 'noreferrer' : undefined}
             >
               Open decisions
             </a>

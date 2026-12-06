@@ -1,3 +1,5 @@
+import type { ZodType } from 'zod'
+
 import { getActiveProviderScope } from '../lib/providerScope/providerScope'
 import { getActiveWorkspaceId } from '../lib/workspaceScope/workspaceScope'
 
@@ -5,8 +7,7 @@ export type ApiErrorBody = {
   error?: { code?: string; message?: string }
 }
 
-// The standalone app serves its API from the same origin. An embedded build
-// points at the Agent Center server explicitly instead.
+// The app serves its API from the same origin. Tests point at a server explicitly.
 let apiBase = ''
 
 export function setApiBase(base: string): void {
@@ -37,9 +38,33 @@ async function readError(response: Response): Promise<string> {
   }
 }
 
+/**
+ * Reads a JSON response. With a schema, the body is validated at runtime, so a
+ * server change that breaks the client fails here with a clear message instead
+ * of as an undefined field somewhere in a component.
+ */
+async function readJson<T>(props: {
+  response: Response
+  path: string
+  schema?: ZodType<T>
+}): Promise<T> {
+  const body: unknown = await props.response.json()
+  if (!props.schema) return body as T
+  const parsed = props.schema.safeParse(body)
+  if (!parsed.success)
+    throw new Error(
+      `The server answered ${props.path} with an unexpected shape: ${parsed.error.issues
+        .slice(0, 3)
+        .map((issue) => `${issue.path.join('.') || '(root)'} ${issue.message}`)
+        .join('; ')}`,
+    )
+  return parsed.data
+}
+
 export async function apiGet<T>(props: {
   path: string
   signal?: AbortSignal
+  schema?: ZodType<T>
 }): Promise<T> {
   const response = await fetch(apiUrl(props.path), {
     method: 'GET',
@@ -47,10 +72,14 @@ export async function apiGet<T>(props: {
     signal: props.signal,
   })
   if (!response.ok) throw new Error(await readError(response))
-  return (await response.json()) as T
+  return readJson({ response, path: props.path, schema: props.schema })
 }
 
-export async function apiPost<T>(props: { path: string; body: unknown }): Promise<T> {
+export async function apiPost<T>(props: {
+  path: string
+  body: unknown
+  schema?: ZodType<T>
+}): Promise<T> {
   const response = await fetch(apiUrl(props.path), {
     method: 'POST',
     headers: {
@@ -61,10 +90,14 @@ export async function apiPost<T>(props: { path: string; body: unknown }): Promis
     body: JSON.stringify(props.body),
   })
   if (!response.ok) throw new Error(await readError(response))
-  return (await response.json()) as T
+  return readJson({ response, path: props.path, schema: props.schema })
 }
 
-export async function apiDelete<T>(props: { path: string; body: unknown }): Promise<T> {
+export async function apiDelete<T>(props: {
+  path: string
+  body: unknown
+  schema?: ZodType<T>
+}): Promise<T> {
   const response = await fetch(apiUrl(props.path), {
     method: 'DELETE',
     headers: {
@@ -75,5 +108,5 @@ export async function apiDelete<T>(props: { path: string; body: unknown }): Prom
     body: JSON.stringify(props.body),
   })
   if (!response.ok) throw new Error(await readError(response))
-  return (await response.json()) as T
+  return readJson({ response, path: props.path, schema: props.schema })
 }

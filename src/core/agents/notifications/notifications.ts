@@ -9,6 +9,7 @@ import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { discoverFeatures } from '../../features/discoverFeatures/discoverFeatures'
 import { loadFeatureBundle } from '../../features/loadFeatureBundle/loadFeatureBundle'
 import { readFeatureAgents } from '../featureAgents/featureAgents'
+import { readBoundFeature } from '../../runtime/boundFeature/boundFeature'
 
 /**
  * Notifications are repository-local execution state. They live next to the
@@ -351,7 +352,7 @@ export async function syncAgentActivityNotifications(props: {
   root: string
 }): Promise<{ created: AgentNotification[] }> {
   const discovered = await discoverFeatures({ root: props.root })
-  const boundFeatureId = process.env.AC_FEATURE_ID?.trim()
+  const boundFeatureId = readBoundFeature().featureId
   const features = boundFeatureId
     ? discovered.features.filter((feature) => feature.id === boundFeatureId)
     : discovered.features

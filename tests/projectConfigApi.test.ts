@@ -48,7 +48,11 @@ test('serves the project config without exposing environment values', async () =
           file: string | null
           configFile: string | null
           config: {
-            preview: { envKeys: string[]; script: string | null; npmScript: string | null }
+            preview: {
+              envKeys: string[]
+              script: string | null
+              npmScript: string | null
+            }
             features: { path: string; fullPath: string; exists: boolean }
             workspaces: { agentWorktrees: boolean | null }
           }
@@ -135,7 +139,11 @@ test('accepts a full preview patch from the project configuration form', async (
         const read = await fetch(`${base}/api/project/config?refresh=1`)
         const body = (await read.json()) as {
           config: {
-            preview: { command: string | null; envFile: string | null; port: number | null }
+            preview: {
+              command: string | null
+              envFile: string | null
+              port: number | null
+            }
             workspaces: { agentWorktrees: boolean | null }
           }
         }

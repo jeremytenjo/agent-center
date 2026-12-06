@@ -1,6 +1,5 @@
-import { spawnSync } from 'node:child_process'
-
-import { isEditorialContentPath } from '../../content/isEditorialContentPath/isEditorialContentPath'
+import { runGitSync } from '../../git/runGit/runGit'
+import { isEditorialContentPath } from '../../../modules/content/core/coreHooks'
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
 
 export type TaskScopeResult = {
@@ -8,17 +7,6 @@ export type TaskScopeResult = {
   baseRevision?: string
   changedFiles: string[]
   outOfScopeFiles: string[]
-}
-
-function runGit(props: { root: string; args: string[] }): {
-  ok: boolean
-  stdout: string
-} {
-  const result = spawnSync('git', ['-C', props.root, ...props.args], { encoding: 'utf8' })
-  return {
-    ok: !result.error && result.status === 0,
-    stdout: props.args.includes('-z') ? result.stdout : result.stdout.trim(),
-  }
 }
 
 function normalizePath(value: string): string {
@@ -38,7 +26,7 @@ export function inspectTaskScope(props: {
   featureId?: string
   featuresPath?: string
 }): TaskScopeResult {
-  const insideWorkTree = runGit({
+  const insideWorkTree = runGitSync({
     root: props.root,
     args: ['rev-parse', '--is-inside-work-tree'],
   })
@@ -46,13 +34,13 @@ export function inspectTaskScope(props: {
     return { checked: false, changedFiles: [], outOfScopeFiles: [] }
   }
 
-  const head = runGit({ root: props.root, args: ['rev-parse', 'HEAD'] })
+  const head = runGitSync({ root: props.root, args: ['rev-parse', 'HEAD'] })
   const baseRevision = props.baseRevision ?? (head.ok ? head.stdout : undefined)
   const baseline = new Set((props.claimChangedFiles ?? []).map(normalizePath))
   const changed = new Set<string>()
 
   if (baseRevision) {
-    const diff = runGit({
+    const diff = runGitSync({
       root: props.root,
       args: ['diff', '--name-only', '--no-renames', '-z', baseRevision, '--'],
     })
@@ -64,7 +52,7 @@ export function inspectTaskScope(props: {
         .forEach((file) => changed.add(file))
     }
   }
-  const untracked = runGit({
+  const untracked = runGitSync({
     root: props.root,
     args: ['ls-files', '--others', '--exclude-standard', '-z'],
   })

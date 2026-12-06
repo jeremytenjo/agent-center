@@ -6,12 +6,12 @@ import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 
 import { resolveActivityProject } from '../src/core/activity/projectActivity/projectActivity'
-import { mutateContent } from '../src/core/content/contentIndex/contentIndex'
+import { mutateContent } from '../src/modules/content/core/content/contentIndex/contentIndex'
 import { getDatabase } from '../src/core/database/databaseConnection/databaseConnection'
-import { publishingAccounts } from '../src/core/publishing/publishingAccounts/publishingAccounts'
-import { devToAdapter } from '../src/core/publishing/publishingAdapters/devTo/devTo'
-import { redditAdapter } from '../src/core/publishing/publishingAdapters/reddit/reddit'
-import { publishingRequest } from '../src/core/publishing/publishingRequest/publishingRequest'
+import { publishingAccounts } from '../src/modules/content/core/publishing/publishingAccounts/publishingAccounts'
+import { devToAdapter } from '../src/modules/content/core/publishing/publishingAdapters/devTo/devTo'
+import { redditAdapter } from '../src/modules/content/core/publishing/publishingAdapters/reddit/reddit'
+import { publishingRequest } from '../src/modules/content/core/publishing/publishingRequest/publishingRequest'
 import { publishingRequestSchema } from '../src/schemas/publishing.schema'
 
 async function fixture(props: { t: TestContext }) {

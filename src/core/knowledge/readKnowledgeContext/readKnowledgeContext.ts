@@ -4,6 +4,7 @@ import { visibleGitSession } from '../../activity/gitActivity/gitCorrelation/git
 import type { ActivityProject } from '../../activity/projectActivity/projectActivity'
 import { getKnowledgeContext } from '../manageKnowledgeContext/manageKnowledgeContext'
 import { readKnowledge } from '../readKnowledge/readKnowledge'
+import { readBoundFeature } from '../../runtime/boundFeature/boundFeature'
 
 export function listKnowledgeContexts(props: {
   project: ActivityProject
@@ -11,7 +12,7 @@ export function listKnowledgeContexts(props: {
   conversationId?: string
 }) {
   const { database } = getDatabase({ repositoryRoot: props.project.repositoryRoot })
-  const bound = process.env.AC_FEATURE_ID?.trim()
+  const bound = readBoundFeature().featureId
   const rows = database
     .prepare(`
     SELECT id, title, feature_id, created_at, updated_at FROM knowledge_contexts

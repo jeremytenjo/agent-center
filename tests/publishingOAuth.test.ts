@@ -5,8 +5,8 @@ import test from 'node:test'
 import {
   publishingOAuth,
   publishingOauthRedirect,
-} from '../src/core/publishing/publishingOAuth/publishingOAuth'
-import { scheduledPublicationTime } from '../src/components/ContentStudio/Publishing/utils/scheduledPublicationTime'
+} from '../src/modules/content/core/publishing/publishingOAuth/publishingOAuth'
+import { scheduledPublicationTime } from '../src/modules/content/ui/ContentStudio/Publishing/utils/scheduledPublicationTime'
 
 function callback(props: { url: URL }) {
   return new Promise<number | undefined>((resolve, reject) => {

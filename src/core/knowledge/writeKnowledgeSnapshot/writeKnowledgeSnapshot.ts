@@ -14,7 +14,7 @@ import {
 import { dirname, join, relative, sep } from 'node:path'
 import { z } from 'zod'
 import { getDatabase } from '../../database/databaseConnection/databaseConnection'
-import { checkContentDirectory } from '../../content/checkContentDirectory/checkContentDirectory'
+import { checkContentDirectory } from '../../../modules/content/core/coreHooks'
 import { runTransaction } from '../../database/runTransaction/runTransaction'
 import type { ActivityProject } from '../../activity/projectActivity/projectActivity'
 import { resolveFeaturesRoot } from '../../repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
@@ -25,6 +25,7 @@ import {
   knowledgeSourceSchema,
   knowledgeContextId,
 } from '../../../schemas/knowledge.schema'
+import { readBoundFeature } from '../../runtime/boundFeature/boundFeature'
 
 const sha256 = (props: { text: string }) =>
   createHash('sha256').update(props.text).digest('hex')
@@ -169,7 +170,7 @@ export async function writeKnowledgeSnapshot(props: {
   recordIds?: string[]
   approvedDigest?: string
 }) {
-  if (props.approvedDigest && process.env.AC_FEATURE_ID?.trim())
+  if (props.approvedDigest && readBoundFeature().featureId)
     throw new Error('Writing tracked context requires project-level authorization.')
   const { context } = getKnowledgeContext(props)
   const location = await snapshotLocation({
@@ -196,7 +197,11 @@ export async function writeKnowledgeSnapshot(props: {
         throw new Error(
           'The snapshot changed. Preview it again before authorizing a repository write.',
         )
-      checkContentDirectory({ root: location.root, path: location.directory, create: true })
+      checkContentDirectory({
+        root: location.root,
+        path: location.directory,
+        create: true,
+      })
       const existing = lstatSync(location.file, { throwIfNoEntry: false })
       if (existing && !existing.isFile())
         throw new Error('Context snapshot must be a regular Markdown file.')
@@ -274,7 +279,7 @@ export async function readKnowledgeSnapshot(props: {
   reindex?: boolean
 }) {
   const contextId = knowledgeContextId.parse(props.contextId)
-  const bound = process.env.AC_FEATURE_ID?.trim()
+  const bound = readBoundFeature().featureId
   if (bound && (props.featureId !== bound || contextId !== 'feature:' + bound))
     throw new Error('Snapshot is outside this agent’s feature scope.')
   const location = await snapshotLocation({

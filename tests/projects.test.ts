@@ -168,7 +168,10 @@ test('the project logo comes only from project.logoPath in agent-center.config.t
       directory: project,
       logoPath: 'assets/brand/logo[1].png',
     })
-    assert.match(readFileSync(configFile, 'utf8'), /logoPath: "assets\/brand\/logo\[1\]\.png"/)
+    assert.match(
+      readFileSync(configFile, 'utf8'),
+      /logoPath: "assets\/brand\/logo\[1\]\.png"/,
+    )
     assert.doesNotMatch(readFileSync(file, 'utf8'), /logoPath|logoPattern/)
     assert.equal((await listed())?.logoPath, 'assets/brand/logo[1].png')
     assert.equal((await listed())?.favicon, dataUrl('image/png', 'chosen'))
@@ -199,7 +202,12 @@ test('the project logo comes only from project.logoPath in agent-center.config.t
     assert.equal((await listed())?.favicon, dataUrl('image/png', 'favicon'))
 
     await assert.rejects(
-      setProjectLogoPath({ file, legacyFile, directory: project, logoPath: '../outside.png' }),
+      setProjectLogoPath({
+        file,
+        legacyFile,
+        directory: project,
+        logoPath: '../outside.png',
+      }),
       /inside the project/,
     )
     await assert.rejects(

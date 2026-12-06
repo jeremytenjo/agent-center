@@ -30,7 +30,6 @@ const EXCLUDED_DIRECTORIES = new Set([
   'build',
   'coverage',
   'dist',
-  'dist-embed',
   'node_modules',
   'release',
 ])

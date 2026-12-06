@@ -109,15 +109,13 @@ test('pasting an image attaches it to the message', async () => {
   )
   const data = new DataTransfer()
   data.items.add(new File([png], '', { type: 'image/png' }))
-  input
-    .element()
-    .dispatchEvent(
-      new ClipboardEvent('paste', {
-        clipboardData: data,
-        bubbles: true,
-        cancelable: true,
-      }),
-    )
+  input.element().dispatchEvent(
+    new ClipboardEvent('paste', {
+      clipboardData: data,
+      bubbles: true,
+      cancelable: true,
+    }),
+  )
   await expect.poll(() => vi.mocked(handlers.onAddAttachments).mock.calls.length).toBe(1)
   const [files] = vi.mocked(handlers.onAddAttachments).mock.calls[0]!
   expect(files[0]?.name).toMatch(/^pasted-\d+-1\.png$/)

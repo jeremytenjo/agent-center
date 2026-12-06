@@ -157,7 +157,11 @@ test('the setup chat starts with the Agent Center Assistant type default', () =>
     id: 'claude-haiku-5-5',
     defaultEffort: 'high',
   }
-  const opus: AgentModelSummary = { ...model, id: 'claude-opus-5-5', defaultEffort: 'high' }
+  const opus: AgentModelSummary = {
+    ...model,
+    id: 'claude-opus-5-5',
+    defaultEffort: 'high',
+  }
   const withTypeDefault: AgentModelSettingsView = {
     ...settings,
     defaultModelId: opus.id,

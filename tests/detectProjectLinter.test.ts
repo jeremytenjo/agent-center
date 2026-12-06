@@ -58,7 +58,11 @@ test('diagnoseProjectFile runs the project eslint CLI when configured', async ()
     await mkdir(join(eslintDir, 'bin'), { recursive: true })
     await writeFile(
       join(eslintDir, 'package.json'),
-      JSON.stringify({ name: 'eslint', version: '9.0.0', bin: { eslint: 'bin/eslint.js' } }),
+      JSON.stringify({
+        name: 'eslint',
+        version: '9.0.0',
+        bin: { eslint: 'bin/eslint.js' },
+      }),
     )
     await writeFile(
       join(eslintDir, 'bin', 'eslint.js'),

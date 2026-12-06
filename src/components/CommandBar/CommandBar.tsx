@@ -36,6 +36,7 @@ import type {
   KeyboardShortcutsResponse,
 } from '../../schemas/keyboardShortcut.schema'
 import { apiGet } from '../../utils/api'
+import { keyboardShortcutsResponseSchema } from '../../schemas/keyboardShortcut.schema'
 import {
   readCommandBarRecents,
   recordCommandBarRecent,
@@ -124,7 +125,7 @@ export function CommandBar(props: {
 }) {
   const { data } = useSWR<KeyboardShortcutsResponse>(
     KEYBOARD_SHORTCUTS_PATH,
-    (path: string) => apiGet<KeyboardShortcutsResponse>({ path }),
+    (path: string) => apiGet({ path, schema: keyboardShortcutsResponseSchema }),
   )
   const bindings = resolveKeyboardShortcuts({ overrides: data?.shortcuts })
   const mac = isMacPlatform()

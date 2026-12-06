@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { markdownToPlainText } from '../src/core/publishing/markdownToPlainText/markdownToPlainText'
-import { splitPostForLength } from '../src/core/publishing/splitPostForLength/splitPostForLength'
-import { formatXText, xTextLength } from '../src/core/publishing/publishingAdapters/x/x'
-import { formatLinkedInText } from '../src/core/publishing/publishingAdapters/linkedIn/linkedIn'
-import { defaultPublishingRegistry } from '../src/core/publishing/defaultPublishingRegistry/defaultPublishingRegistry'
+import { markdownToPlainText } from '../src/modules/content/core/publishing/markdownToPlainText/markdownToPlainText'
+import { splitPostForLength } from '../src/modules/content/core/publishing/splitPostForLength/splitPostForLength'
+import {
+  formatXText,
+  xTextLength,
+} from '../src/modules/content/core/publishing/publishingAdapters/x/x'
+import { formatLinkedInText } from '../src/modules/content/core/publishing/publishingAdapters/linkedIn/linkedIn'
+import { defaultPublishingRegistry } from '../src/modules/content/core/publishing/defaultPublishingRegistry/defaultPublishingRegistry'
 
 test('Markdown becomes the plain text social platforms display', () => {
   const { text, removedImages } = markdownToPlainText({

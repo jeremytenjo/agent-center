@@ -6,21 +6,21 @@ import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 import { runCli } from '../src/cli/runCli/runCli'
 import { resolveActivityProject } from '../src/core/activity/projectActivity/projectActivity'
-import { contentRequest } from '../src/core/content/contentRequest/contentRequest'
+import { contentRequest } from '../src/modules/content/core/content/contentRequest/contentRequest'
 import { backupDatabase } from '../src/core/database/backupDatabase/backupDatabase'
 import {
   closeDatabase,
   getDatabase,
 } from '../src/core/database/databaseConnection/databaseConnection'
-import type { resolveWritingContext } from '../src/core/writing/writingContext/writingContext'
-import type { readFeedback } from '../src/core/writing/writingEditorial/writingEditorial'
-import type { readExample } from '../src/core/writing/writingExamples/writingExamples'
+import type { resolveWritingContext } from '../src/modules/content/core/writing/writingContext/writingContext'
+import type { readFeedback } from '../src/modules/content/core/writing/writingEditorial/writingEditorial'
+import type { readExample } from '../src/modules/content/core/writing/writingExamples/writingExamples'
 import type {
   Profile,
   ProfileVersion,
-} from '../src/core/writing/writingProfiles/writingProfiles'
-import type { readStrategy } from '../src/core/writing/writingStrategies/writingStrategies'
-import { writingRequest } from '../src/core/writing/writingRequest/writingRequest'
+} from '../src/modules/content/core/writing/writingProfiles/writingProfiles'
+import type { readStrategy } from '../src/modules/content/core/writing/writingStrategies/writingStrategies'
+import { writingRequest } from '../src/modules/content/core/writing/writingRequest/writingRequest'
 import type { WritingPortable } from '../src/schemas/writing.schema'
 
 async function fixture(props: { t: TestContext }) {
