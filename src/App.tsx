@@ -13,10 +13,17 @@ import { ProjectShell } from './components/ProjectShell/ProjectShell'
 import { ProjectSettingsHeader } from './components/ProjectSettingsHeader/ProjectSettingsHeader'
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts/useGlobalShortcuts'
 import { useHashRoute } from './hooks/useHashRoute'
-import { withAgentCenterParams, writeAgentCenterParams } from './lib/agentFeatureUrl'
-import { toggleAgentRail } from './hooks/useAgentRailOpen/useAgentRailOpen'
+import {
+  withAgentCenterParams,
+  writeAgentCenterParams,
+  writeAgentConversationParam,
+  writeStoredAgentConversation,
+} from './lib/agentFeatureUrl'
+import { openAgentRail, toggleAgentRail } from './hooks/useAgentRailOpen/useAgentRailOpen'
+import { requestComposerFocus } from './lib/composerFocus/composerFocus'
 import { resolveMainAppUrl } from './lib/mainAppUrl/mainAppUrl'
 import { NEW_FEATURE_EVENT } from './lib/newFeatureEvent'
+import { apiPost } from './utils/api'
 
 const ProjectsPage = lazy(() =>
   import('./pages/ProjectsPage/ProjectsPage').then((module) => ({
@@ -160,6 +167,26 @@ export function App() {
     writeAgentCenterParams({ featureId, agentId: null })
   }
 
+  const createAgentConversation = (props: { typeId: string }): void => {
+    void (async () => {
+      try {
+        const result = await apiPost<{ conversation: { id: string } }>({
+          path: '/api/agent-conversations',
+          body: { typeId: props.typeId },
+        })
+        const conversationId = result.conversation.id
+        setAgentsOpen(true)
+        openAgentRail()
+        requestComposerFocus()
+        writeStoredAgentConversation({ conversationId })
+        writeAgentCenterParams({ featureId: null, agentId: null }, { replace: true })
+        writeAgentConversationParam({ conversationId })
+      } catch (error) {
+        console.error('Could not create agent conversation.', error)
+      }
+    })()
+  }
+
   if (route.name === 'projects')
     return <ProjectsPage onCurrentProject={() => navigate({ to: '#/' })} />
   if (route.name === 'content-studio') return <ContentStudioPage />
@@ -212,6 +239,7 @@ export function App() {
           onFocusTab={focusWorkspaceTab}
           onToggleAgents={toggleAgents}
           onNewFeature={() => setCreateFeatureOpen(true)}
+          onCreateAgent={createAgentConversation}
           onProjectHome={goHome}
           onRefresh={refresh}
         />
@@ -328,6 +356,7 @@ export function App() {
         onFocusTab={focusWorkspaceTab}
         onToggleAgents={toggleAgents}
         onNewFeature={() => setCreateFeatureOpen(true)}
+        onCreateAgent={createAgentConversation}
         onProjectHome={goHome}
         onRefresh={refresh}
       />

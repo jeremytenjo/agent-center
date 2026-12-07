@@ -1,13 +1,14 @@
 import { Fragment, useEffect, useState } from 'react'
 import useSWR from 'swr'
 import {
+  BotIcon,
   CodeIcon,
   FolderIcon,
   GlobeIcon,
   HomeIcon,
+  LayersIcon,
   ListChecksIcon,
   PanelLeftIcon,
-  PlusIcon,
   RefreshCwIcon,
   SettingsIcon,
   PenLineIcon,
@@ -31,6 +32,7 @@ import {
   isMacPlatform,
   resolveKeyboardShortcuts,
 } from '../../lib/keyboardShortcuts/keyboardShortcuts'
+import type { AgentType } from '../../schemas/agentType.schema'
 import type {
   KeyboardShortcutActionId,
   KeyboardShortcutsResponse,
@@ -41,6 +43,7 @@ import {
   readCommandBarRecents,
   recordCommandBarRecent,
 } from '../../lib/commandBarRecents/commandBarRecents'
+import { buildAgentTypeCommands } from './utils/buildAgentTypeCommands/buildAgentTypeCommands'
 
 export type WorkspaceTabPanelId =
   | 'main'
@@ -106,12 +109,16 @@ export const WORKSPACE_TAB_COMMANDS: TabCommand[] = [
 
 type CommandEntry = {
   id: string
-  group: 'tabs' | 'actions'
+  group: 'tabs' | 'agents' | 'actions'
   label: string
   value: string
   icon: typeof GlobeIcon
   shortcut: string | null
   onSelect: () => void
+}
+
+type AgentTypesResponse = {
+  types: AgentType[]
 }
 
 export function CommandBar(props: {
@@ -120,6 +127,7 @@ export function CommandBar(props: {
   onFocusTab: (panelId: WorkspaceTabPanelId) => void
   onToggleAgents: () => void
   onNewFeature: () => void
+  onCreateAgent: (props: { typeId: string }) => void
   onProjectHome: () => void
   onRefresh: () => void
 }) {
@@ -127,20 +135,31 @@ export function CommandBar(props: {
     KEYBOARD_SHORTCUTS_PATH,
     (path: string) => apiGet({ path, schema: keyboardShortcutsResponseSchema }),
   )
+  const { data: agentTypesData, mutate: mutateAgentTypes } = useSWR<AgentTypesResponse>(
+    '/api/agent-types',
+    (path: string) => apiGet<AgentTypesResponse>({ path }),
+    { revalidateOnFocus: true, shouldRetryOnError: false },
+  )
   const bindings = resolveKeyboardShortcuts({ overrides: data?.shortcuts })
   const mac = isMacPlatform()
   const [recents, setRecents] = useState<string[]>([])
 
-  // Re-read on open: the project scope can change while the bar is mounted.
+  // Re-read on open: the project scope or agent types can change while the bar is mounted.
   useEffect(() => {
-    if (props.open) setRecents(readCommandBarRecents())
-  }, [props.open])
+    if (!props.open) return
+    setRecents(readCommandBarRecents())
+    void mutateAgentTypes()
+  }, [mutateAgentTypes, props.open])
 
   const shortcutFor = (actionId: KeyboardShortcutActionId): string | null => {
     const binding = bindings[actionId]
     if (!binding) return null
     return formatShortcut({ binding, mac })
   }
+
+  const { commands: agentTypeCommands } = buildAgentTypeCommands({
+    types: agentTypesData?.types ?? [],
+  })
 
   const commands: CommandEntry[] = [
     ...WORKSPACE_TAB_COMMANDS.map((item): CommandEntry => ({
@@ -161,6 +180,17 @@ export function CommandBar(props: {
       shortcut: null,
       onSelect: () => props.onFocusTab('content-studio'),
     },
+    ...agentTypeCommands.map((item): CommandEntry => ({
+      id: item.id,
+      group: 'agents',
+      label: item.label,
+      value: item.value,
+      icon: item.isFeatureAgent ? LayersIcon : BotIcon,
+      shortcut: item.isFeatureAgent ? shortcutFor('new-feature') : null,
+      onSelect: item.isFeatureAgent
+        ? props.onNewFeature
+        : () => props.onCreateAgent({ typeId: item.typeId }),
+    })),
     {
       id: 'toggle-agents',
       group: 'actions',
@@ -169,15 +199,6 @@ export function CommandBar(props: {
       icon: PanelLeftIcon,
       shortcut: shortcutFor('toggle-agents'),
       onSelect: props.onToggleAgents,
-    },
-    {
-      id: 'new-feature',
-      group: 'actions',
-      label: 'New feature',
-      value: 'New feature',
-      icon: PlusIcon,
-      shortcut: shortcutFor('new-feature'),
-      onSelect: props.onNewFeature,
     },
     {
       id: 'refresh',
@@ -208,6 +229,9 @@ export function CommandBar(props: {
   const tabCommands = commands.filter(
     (command) => command.group === 'tabs' && !recentIds.has(command.id),
   )
+  const agentCommands = commands.filter(
+    (command) => command.group === 'agents' && !recentIds.has(command.id),
+  )
   const actionCommands = commands.filter(
     (command) => command.group === 'actions' && !recentIds.has(command.id),
   )
@@ -232,6 +256,7 @@ export function CommandBar(props: {
   const groups = [
     { heading: 'Recent', items: recentCommands },
     { heading: 'Focus tab', items: tabCommands },
+    { heading: 'New agent', items: agentCommands },
     { heading: 'Actions', items: actionCommands },
   ].filter((group) => group.items.length > 0)
 

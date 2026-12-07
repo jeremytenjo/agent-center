@@ -12,6 +12,7 @@ import {
 } from './appBundle/disclaimedLauncher/disclaimedLauncher'
 import { desktopBuildOptions } from './desktopBuildOptions/desktopBuildOptions'
 import {
+  buildDesktopRenderer,
   ensureDesktopRenderer,
   defaultUserData,
   hostReloadExitCode,
@@ -76,7 +77,8 @@ async function runFromSnapshot(
 }
 
 if (await runFromSnapshot()) process.exit()
-if (!fromSource) await ensureDesktopRenderer({ path: path.join(__dirname, '..') })
+const checkout = path.resolve(__dirname, '..')
+if (!fromSource) await buildDesktopRenderer({ path: checkout })
 
 let child: ReturnType<typeof spawn> | undefined
 let restarting = false
@@ -115,15 +117,27 @@ const watcher = await context({
 
 /** Starts Electron from this checkout; Reload in the app starts it again the same way. */
 function startChild(): void {
-  child = spawn(app.command, [...app.args, ...electronArgs], {
-    cwd: path.resolve(__dirname, '..'),
+  const started = spawn(app.command, [...app.args, ...electronArgs], {
+    cwd: checkout,
     stdio: 'inherit',
     env,
   })
-  child.once('exit', (code) => {
+  child = started
+  started.once('exit', (code) => {
     if (restarting || stopping) return
     if (code === hostReloadExitCode) {
-      startChild()
+      restartQueue = restartQueue
+        .then(async () => {
+          if (stopping || child !== started) return
+          if (!fromSource) await buildDesktopRenderer({ path: checkout })
+          if (!stopping) startChild()
+        })
+        .catch((error: unknown) => {
+          console.error('Could not rebuild the Agent Center renderer.', error)
+          stopping = true
+          process.exitCode = 1
+          void watcher.dispose()
+        })
       return
     }
     stopping = true
