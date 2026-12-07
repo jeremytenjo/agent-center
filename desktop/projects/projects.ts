@@ -232,23 +232,101 @@ const CREATE_PROJECT_STEPS = [
   { id: 'git', label: 'Initialize Git' },
   { id: 'files', label: 'Write starter files' },
   { id: 'commit', label: 'Create first commit' },
+  { id: 'register', label: 'Add to Agent Center' },
 ] as const
+
+const starterFiles = ['README.md', '.gitignore', 'agent-center.config.ts']
+
+function projectCreationGitEnv(): { env: Record<string, string>; isolateEnv: true } {
+  const keys = [
+    'GIT_CONFIG_GLOBAL',
+    'GIT_CONFIG_SYSTEM',
+    'GIT_CONFIG_NOSYSTEM',
+    'GIT_AUTHOR_NAME',
+    'GIT_AUTHOR_EMAIL',
+    'GIT_COMMITTER_NAME',
+    'GIT_COMMITTER_EMAIL',
+  ]
+  const env = Object.fromEntries(
+    keys.flatMap((key) => {
+      const value = process.env[key]
+      return value === undefined ? [] : [[key, value]]
+    }),
+  )
+  return { env, isolateEnv: true }
+}
+
+function hasProjectCreationCommit(props: { directory: string }): { committed: boolean } {
+  return {
+    committed: runGitSync({
+      root: props.directory,
+      args: ['rev-parse', '--verify', 'HEAD'],
+      ...projectCreationGitEnv(),
+    }).ok,
+  }
+}
+
+function finishProjectCreation(
+  props: ProjectInput & {
+    onStep?: (id: 'commit' | 'register') => void
+  },
+) {
+  const root = props.directory
+  if (!hasProjectCreationCommit({ directory: root }).committed) {
+    props.onStep?.('commit')
+    const staged = runGitOrThrowSync({
+      root,
+      args: ['diff', '--cached', '--name-only', '-z'],
+      ...projectCreationGitEnv(),
+    })
+      .split('\0')
+      .filter(Boolean)
+    if (
+      staged.length !== starterFiles.length ||
+      !starterFiles.every((file) => staged.includes(file))
+    )
+      throw new Error(
+        'Stage only the three starter files before retrying the initial commit.',
+      )
+    runGitOrThrowSync({
+      root,
+      args: ['commit', '-m', 'Initial commit'],
+      ...projectCreationGitEnv(),
+    })
+  }
+  props.onStep?.('register')
+  return registerProject(props)
+}
 
 function createProject(
   props: ProjectInput & {
     /** Called as each step starts, with the id of a CREATE_PROJECT_STEPS entry. */
     onStep?: (id: (typeof CREATE_PROJECT_STEPS)[number]['id']) => void
+    onFolder?: (props: { directory: string }) => void
+    onStaged?: (props: { directory: string }) => void
   },
 ) {
   const directory = path.resolve(props.directory)
   if (fs.existsSync(directory))
     throw new Error('That path already exists. Choose a new folder name.')
-  if (!runGitSync({ root: process.cwd(), args: ['var', 'GIT_AUTHOR_IDENT'] }).ok)
-    throw new Error('Configure your Git name and email before creating a project.')
+  if (
+    !['GIT_AUTHOR_IDENT', 'GIT_COMMITTER_IDENT'].every(
+      (identity) =>
+        runGitSync({
+          root: path.dirname(directory),
+          args: ['--git-dir', path.join(directory, '.git'), 'var', identity],
+          ...projectCreationGitEnv(),
+        }).ok,
+    )
+  )
+    throw new Error(
+      'Set your Git name and email, then try again. Git uses user.name and user.email for the initial commit.',
+    )
   props.onStep?.('folder')
   fs.mkdirSync(directory)
+  props.onFolder?.({ directory })
   props.onStep?.('git')
-  runGitOrThrowSync({ root: directory, args: ['init'] })
+  runGitOrThrowSync({ root: directory, args: ['init'], ...projectCreationGitEnv() })
   props.onStep?.('files')
   fs.writeFileSync(path.join(directory, 'README.md'), `# ${path.basename(directory)}\n`)
   fs.writeFileSync(
@@ -268,11 +346,16 @@ function createProject(
   )
   runGitOrThrowSync({
     root: directory,
-    args: ['add', 'README.md', '.gitignore', 'agent-center.config.ts'],
+    args: ['add', '--', ...starterFiles],
+    ...projectCreationGitEnv(),
   })
-  props.onStep?.('commit')
-  runGitOrThrowSync({ root: directory, args: ['commit', '-m', 'Initial commit'] })
-  return registerProject({ file: props.file, legacyFile: props.legacyFile, directory })
+  props.onStaged?.({ directory })
+  return finishProjectCreation({
+    file: props.file,
+    legacyFile: props.legacyFile,
+    directory,
+    onStep: props.onStep,
+  })
 }
 export {
   CREATE_PROJECT_STEPS,
@@ -281,6 +364,8 @@ export {
   readProjectLogo,
   registerProject,
   createProject,
+  finishProjectCreation,
+  hasProjectCreationCommit,
   setProjectLogoPath,
   setProjectPinned,
   removeProject,

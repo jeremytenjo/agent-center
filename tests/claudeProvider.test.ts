@@ -370,7 +370,7 @@ test('a signed-out Claude setup conversation replies with provider setup steps',
     const reply = [...saved.messages]
       .reverse()
       .find((message) => message.role === 'agent')
-    assert.match(reply?.text ?? '', /1\. Open General settings\./)
+    assert.match(reply?.text ?? '', /Connect an AI provider/)
     assert.doesNotMatch(reply?.text ?? '', /\/login/)
     assert.equal(
       saved.messages.some((message) => message.role === 'error'),

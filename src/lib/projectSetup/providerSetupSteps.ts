@@ -14,30 +14,27 @@ export const projectSettingsCta: AgentConversationCta = {
   action: 'settings:general',
 }
 
-/**
- * The first thing a new project sees in the Project setup conversation when no
- * provider is connected, and the reply the assistant gives when the user writes
- * before connecting one. It never tells the user to run a CLI command.
- */
-export const providerSetupMessage: { text: string; ctas: AgentConversationCta[] } = {
-  text: [
-    'Add an AI provider in General settings to use the Agent Center Assistant and every agent conversation.',
-    '',
-    'To set up this project:',
-    '',
-    '1. Open General settings.',
-    '2. Under AI providers, choose Add provider. Choose Claude or OpenAI to sign in, DeepSeek to add an API key, or Antigravity to use your CLI sign-in.',
-    '3. Come back to this conversation and send a message. I’ll walk you through the rest of the setup.',
-  ].join('\n'),
-  ctas: [projectSettingsCta],
+export const connectProviderCta: AgentConversationCta = {
+  id: 'connect-provider',
+  label: 'Connect an AI provider',
+  action: 'setup-provider:choose',
 }
 
-/** Earlier provider reminders; hidden so existing conversations show one copy. */
-export function isLegacyProviderSetupMessage(text: string): boolean {
+export const providerSetupMessage: { text: string; ctas: AgentConversationCta[] } = {
+  text: 'Connect an AI provider to start chatting with agents in this project.',
+  ctas: [connectProviderCta],
+}
+
+/** Setup progress supplies these controls even in conversations saved by older versions. */
+export function isProviderSetupMessage(props: { role: string; text: string }): boolean {
+  const { role, text } = props
+  if (role !== 'agent') return false
   return (
+    text === providerSetupMessage.text ||
     text.startsWith('Which AI provider should this project use?') ||
-    text ===
-      'Add an AI provider in General settings to use the Agent Center Assistant and every agent conversation.'
+    text.startsWith(
+      'Add an AI provider in General settings to use the Agent Center Assistant',
+    )
   )
 }
 

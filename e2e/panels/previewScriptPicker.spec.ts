@@ -56,19 +56,17 @@ test.describe('choosing the dev command from the preview', () => {
   test('picking a script saves it to the config and starts the preview', async () => {
     const window = launched.window
     await window.getByRole('tab', { name: 'Browser', exact: true }).click()
-    const status = window.getByRole('log', { name: 'Development server status' })
-    await expect(status).toContainText('Set the preview npm script in Project settings')
-    await expect(status).toContainText(
-      'Choose the package.json script that starts the dev server.',
-    )
+    await expect(window.getByText('Set up the browser preview')).toBeVisible()
     await expect(
-      status.getByRole('button', { name: 'Open project settings' }),
+      window.getByRole('button', { name: 'Open project settings' }),
     ).toBeVisible()
-    await expect(status.getByRole('button', { name: 'Retry' })).toHaveCount(0)
+    await expect(window.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(
+      0,
+    )
 
-    const picker = status.getByRole('combobox', { name: 'Dev command' })
+    const picker = window.getByRole('combobox', { name: 'Dev command' })
     await expect(picker).toContainText('dev')
-    await status.getByRole('button', { name: 'Save and start' }).click()
+    await window.getByRole('button', { name: 'Save and start' }).click()
 
     await expect((await preview()).getByRole('heading')).toHaveText('Picked dev server')
     const config = await readFile(

@@ -55,7 +55,7 @@ import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { composerFocusEvent } from '../../lib/composerFocus/composerFocus'
 import { useSetupProviderCta } from '../../hooks/useSetupProviderCta/useSetupProviderCta'
 import { SetupConversationProgress } from '../ProjectSetup/SetupConversationProgress/SetupConversationProgress'
-import { isLegacyProviderSetupMessage } from '../../lib/projectSetup/projectSetup'
+import { isProviderSetupMessage } from '../../lib/projectSetup/projectSetup'
 import { aiProviderRequiredMessage } from '../../lib/projectSetup/providerSetupSteps'
 
 export type AgentConversationPaneProps = {
@@ -140,9 +140,12 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     { shouldRetryOnError: false },
   )
   const conversation = inspection.data?.conversation
+  const isProjectSetup =
+    conversation?.title === 'Project setup' &&
+    (conversation.typeId === 'setup-assistant' || conversation.typeId === 'task')
   const setupCta = useSetupProviderCta({
     conversationId: props.conversationId,
-    isSetupConversation: conversation?.title === 'Project setup',
+    isSetupConversation: isProjectSetup,
   })
   const busy = Boolean(inspection.data?.busy)
   const onSettled = useRef(props.onSettled)
@@ -213,7 +216,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     () =>
       groupConversationItems([
         ...(conversation?.messages ?? [])
-          .filter((message) => !isLegacyProviderSetupMessage(message.text))
+          .filter((message) => !isProjectSetup || !isProviderSetupMessage(message))
           .flatMap((message): ConversationItem[] => [
             {
               id: message.id,
@@ -242,7 +245,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
           ]),
         ...(inspection.data?.activities ?? []),
       ]),
-    [conversation?.messages, inspection.data?.activities],
+    [conversation?.messages, inspection.data?.activities, isProjectSetup],
   )
   const attachmentsFor = useCallback(
     (item: ConversationItem) => {
@@ -659,16 +662,8 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     : false
   const progress = inspection.data?.progress ?? ''
   const runtimeError = inspection.data?.runtimeError ?? null
-  const isSetupConversation =
-    conversation.typeId === 'setup-assistant' ||
-    (conversation.typeId === 'task' && conversation.title === 'Project setup')
   const showRuntimeError =
-    runtimeError &&
-    !(
-      isSetupConversation &&
-      conversation.title === 'Project setup' &&
-      runtimeError === aiProviderRequiredMessage
-    )
+    runtimeError && !(isProjectSetup && runtimeError === aiProviderRequiredMessage)
   const workingSince = conversation.workingSince
 
   return (
@@ -708,10 +703,11 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
         </p>
       ) : null}
 
-      {isSetupConversation ? (
+      {conversation.typeId === 'setup-assistant' || isProjectSetup ? (
         <SetupConversationProgress
           canSend={canSend}
           onStart={(message) => void send({ text: message, files: [] })}
+          onConnect={isProjectSetup ? setupCta.openPicker : undefined}
         />
       ) : null}
 
@@ -768,7 +764,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
           />
         </div>
       ) : null}
-      <div className='shrink-0'>
+      <div className='shrink-0' hidden={setupCta.waiting}>
         <AgentComposer
           variant='compact'
           value={draft}
@@ -861,7 +857,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
           stopAvailable={busy}
           stopping={stopping}
           onStop={() => void stop()}
-          autoFocus={props.autoFocus !== false}
+          autoFocus={!setupCta.waiting && props.autoFocus !== false}
           textareaRef={composerRef}
           ariaLabel='Message this agent'
           placeholder={

@@ -24,7 +24,7 @@ export type SetupMessage = {
 }
 
 export {
-  isLegacyProviderSetupMessage,
+  isProviderSetupMessage,
   projectSettingsCta,
   providerSetupMessage,
 } from './providerSetupSteps'

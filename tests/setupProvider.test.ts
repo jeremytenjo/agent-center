@@ -138,15 +138,15 @@ test('welcomes support questions when project setup is complete', () => {
   assert.match(result.messages[0]!, /updates, migrations/)
 })
 
-test('the provider reminder points to project settings', () => {
-  assert.match(providerSetupMessage.text, /Add an AI provider in General settings/)
+test('the provider reminder opens the provider picker', () => {
+  assert.match(providerSetupMessage.text, /Connect an AI provider/)
   assert.deepEqual(
     providerSetupMessage.ctas?.map((cta) => cta.action),
-    ['settings:general'],
+    ['setup-provider:choose'],
   )
   assert.deepEqual(
     providerSetupMessage.ctas?.map((cta) => cta.label),
-    ['Open General settings'],
+    ['Connect an AI provider'],
   )
 })
 

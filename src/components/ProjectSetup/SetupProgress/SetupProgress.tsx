@@ -26,6 +26,7 @@ export function SetupProgress(props: {
   providerReady: boolean
   canSend: boolean
   onStart: (message: string) => void
+  onConnect?: () => void
 }) {
   const completedChecks = checks.filter(
     (check) => !props.issues.some((issue) => issue.id === check.id),
@@ -99,6 +100,24 @@ export function SetupProgress(props: {
           </span>
         </li>
       </ul>
+      {props.onConnect && !props.providerReady ? (
+        <div className='flex flex-wrap items-center gap-2'>
+          <Button size='sm' onClick={props.onConnect}>
+            Connect an AI provider
+          </Button>
+          <Button
+            size='sm'
+            variant='ghost'
+            onClick={() =>
+              window.dispatchEvent(
+                new CustomEvent('workspace-show-panel', { detail: 'files' }),
+              )
+            }
+          >
+            Browse files
+          </Button>
+        </div>
+      ) : null}
     </section>
   )
 }

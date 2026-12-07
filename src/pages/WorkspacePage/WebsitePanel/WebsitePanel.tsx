@@ -11,6 +11,8 @@ import {
   type PreviewScriptOption,
 } from '../../../components/PreviewScriptPicker/PreviewScriptPicker'
 import { Button } from '../../../components/ui/button'
+import { ProjectPreviewEmpty } from './ProjectPreviewEmpty/ProjectPreviewEmpty'
+import { useProjectConfigFileChange } from '../../../hooks/useProjectConfigFileChange/useProjectConfigFileChange'
 import { PinStateIcon } from '../../../components/ui/PinStateIcon'
 import { apiGet } from '../../../utils/api'
 import {
@@ -263,6 +265,7 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   const [previewScript, setPreviewScript] = useState('')
   const [previewCommand, setPreviewCommand] = useState('')
   const [previewSetupError, setPreviewSetupError] = useState<string | null>(null)
+  const [previewConfigured, setPreviewConfigured] = useState<boolean | null>(null)
   // Set when picking a package.json script fixes the setup error in place.
   const [previewScriptFix, setPreviewScriptFix] = useState<{
     scripts: PreviewScriptOption[]
@@ -290,6 +293,12 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     props.params.project ? 'checking' : 'running',
   )
   const [attempt, setAttempt] = useState(0)
+  const recheckConfig = () => {
+    if (props.params.project && workspaceId === MAIN_WORKSPACE_ID)
+      setAttempt((value) => value + 1)
+  }
+  useProjectConfigFileChange('package.json', recheckConfig)
+  useProjectConfigFileChange('agent-center.config.ts', recheckConfig)
   const checkedKey = useRef<string | null>(null)
   useEffect(() => {
     if (
@@ -319,6 +328,7 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
         if (cancelled) return
         setPreviewScriptFix(null)
         if (config.diagnostics.length > 0) {
+          setPreviewConfigured(true)
           setPreviewSetupError(
             config.diagnostics[0]?.message ??
               'Fix agent-center.config.ts in Project settings before starting the preview.',
@@ -329,6 +339,9 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
         }
         const preview = config.config?.preview
         const configured = preview?.npmScript ?? preview?.script ?? null
+        setPreviewConfigured(
+          Boolean(configured || preview?.command || scripts.scripts.length),
+        )
         const resolved = resolvePreviewScript({
           configured,
           customCommand: preview?.command ?? null,
@@ -351,6 +364,7 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
       })
       .catch(() => {
         if (!cancelled) {
+          setPreviewConfigured(true)
           setPreviewScriptFix(null)
           setPreviewSetupError('Could not load project configuration.')
           setPreviewScript('')
@@ -638,9 +652,19 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   if (status !== 'running') {
     const workspaceId = props.params.workspaceId
     const isWorktree = Boolean(workspaceId && workspaceId !== MAIN_WORKSPACE_ID)
+    if (
+      !isWorktree &&
+      (previewConfigured === false || (previewScriptFix && !previewScriptFix.current))
+    )
+      return (
+        <ProjectPreviewEmpty
+          scripts={previewScriptFix?.scripts}
+          onSaved={restartPreview}
+        />
+      )
     return (
       <div className='flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground'>
-        {status === 'checking' ? (
+        {status === 'checking' || (!isWorktree && previewConfigured === null) ? (
           <>
             <p>Checking project preview…</p>
             <ProcessLogsCard
@@ -732,53 +756,18 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
                     </Button>
                   ) : null}
                   {isWorktree ? (
-                    <Button
-                      size='sm'
-                      onClick={() => {
-                        if (workspaceId)
-                          void restartWorkspaceDevServer(workspaceId).catch(
-                            () => undefined,
-                          )
-                        setAttempt((value) => value + 1)
-                      }}
-                    >
+                    <Button size='sm' onClick={restartPreview}>
                       <PlayIcon />
                       Restart dev server
                     </Button>
                   ) : null}
                   {!isWorktree && !previewSetupError && previewCommand ? (
-                    <Button
-                      size='sm'
-                      onClick={() => {
-                        // Same path as the automatic start: it replaces the earlier
-                        // preview terminal, so a stopped or stale dev server never
-                        // holds the port or swallows the command.
-                        autoStartRequested.current = true
-                        setPreviewStartError(null)
-                        setManualPreviewStarting(true)
-                        requestPreviewTerminalRun({
-                          workspaceId: MAIN_WORKSPACE_ID,
-                          title: previewCommand,
-                          command: previewCommand,
-                          script: previewScript,
-                        })
-                        setAttempt((value) => value + 1)
-                      }}
-                    >
+                    <Button size='sm' onClick={restartPreview}>
                       <PlayIcon />
                       Run dev command
                     </Button>
                   ) : previewSetupError && previewScriptFix ? null : (
-                    <Button
-                      variant='outline'
-                      size='sm'
-                      onClick={() => {
-                        autoStartRequested.current = false
-                        setManualPreviewStarting(false)
-                        setPreviewStartError(null)
-                        setAttempt((value) => value + 1)
-                      }}
-                    >
+                    <Button variant='outline' size='sm' onClick={restartPreview}>
                       Retry
                     </Button>
                   )}

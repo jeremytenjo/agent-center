@@ -74,6 +74,11 @@ export function ProjectInitProgress(props: {
             </span>
           )}
         </div>
+        {props.progress.error && !steps.some((step) => step.status === 'failed') ? (
+          <p role='alert' className='text-sm text-destructive'>
+            {props.progress.error}
+          </p>
+        ) : null}
         <Progress
           value={(settled / Math.max(steps.length, 1)) * 100}
           aria-label={`${title}: ${settled} of ${steps.length} steps`}

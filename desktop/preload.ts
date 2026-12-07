@@ -48,7 +48,14 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   setProjectLogoPath: (path: string) => ipcRenderer.invoke('project:set-logo-path', path),
   openProject: (directory: string, options?: { keepCaller?: boolean }) =>
     ipcRenderer.invoke('project:open', directory, options),
-  createProject: () => ipcRenderer.invoke('project:create'),
+  projectCreationLocation: () => ipcRenderer.invoke('project:create-location'),
+  browseProjectCreationLocation: () => ipcRenderer.invoke('project:create-browse'),
+  checkProjectDestination: (name: string) =>
+    ipcRenderer.invoke('project:create-check', name),
+  createProject: (name: string, retry: boolean) =>
+    ipcRenderer.invoke('project:create', name, retry),
+  revealProjectCreationFolder: (name: string) =>
+    ipcRenderer.invoke('project:create-reveal', name),
   showProjects: () => ipcRenderer.invoke('project:home'),
   removeProject: () => ipcRenderer.invoke('project:remove'),
   revealProject: () => ipcRenderer.invoke('project:reveal'),

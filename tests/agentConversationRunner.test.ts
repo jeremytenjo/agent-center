@@ -1223,12 +1223,11 @@ test('a signed-out setup conversation replies with provider setup steps instead 
     const reply = [...saved.messages]
       .reverse()
       .find((message) => message.role === 'agent')
-    assert.match(reply?.text ?? '', /1\. Open General settings\./)
-    assert.match(reply?.text ?? '', /Add provider/)
+    assert.match(reply?.text ?? '', /Connect an AI provider/)
     assert.doesNotMatch(reply?.text ?? '', /codex login/)
     assert.deepEqual(
       reply?.ctas?.map((cta) => cta.action),
-      ['settings:general'],
+      ['setup-provider:choose'],
     )
 
     const { conversation: other } = await createConversationFixture({

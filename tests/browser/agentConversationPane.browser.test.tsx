@@ -76,7 +76,7 @@ test.each([
     await expect.element(alert).toBeVisible()
   } else {
     await expect
-      .element(screen.getByRole('button', { name: /Open General settings/ }))
+      .element(screen.getByRole('button', { name: 'Connect an AI provider' }))
       .toBeVisible()
     await expect
       .element(screen.getByRole('progressbar', { name: 'Setup progress' }))

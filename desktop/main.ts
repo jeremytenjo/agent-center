@@ -56,21 +56,19 @@ import {
   watchSessionCookies,
 } from './sessionPersistence/sessionPersistence'
 import {
-  CREATE_PROJECT_STEPS,
   listProjects,
   readProjects,
   registerProject,
   readProjectLogo,
-  createProject,
   setProjectLogoPath,
   setProjectPinned,
   removeProject,
 } from './projects/projects'
 import { prepareProjectSettings } from './projects/projectSettings'
-import {
-  waitingInspectorSteps,
-  type ProjectInitProgress,
-  type ProjectInitStep,
+import { registerProjectCreation } from './projects/registerProjectCreation/registerProjectCreation'
+import type {
+  ProjectInitProgress,
+  ProjectInitStep,
 } from '../src/lib/projectInitialization/projectInitialization'
 import { createProjectInitTracker, type ProjectInit } from './projectInit/projectInit'
 import { projectArgument } from './projectArgument/projectArgument'
@@ -1982,45 +1980,10 @@ if (hasSingleInstanceLock)
       const target = windowFor(event.sender)
       if (target) clearProjectTransition(target)
     })
-    ipcMain.handle('project:create', async (event) => {
-      const target = windowFor(event.sender)
-      if (!target) throw new Error('Invalid sender')
-      const { window, views, pendingPopups, previewEmulations, project } = target
-      const result = await dialog.showSaveDialog(window, {
-        title: 'Create project',
-        buttonLabel: 'Create project',
-        nameFieldLabel: 'Project name',
-        defaultPath: path.join(app.getPath('documents'), 'new-project'),
-      })
-      if (result.canceled || !result.filePath) return null
-      const inspector = waitingInspectorSteps().steps
-      const init = createProjectInit(target, {
-        flow: 'create',
-        projectName: path.basename(result.filePath),
-        steps: [
-          ...CREATE_PROJECT_STEPS,
-          { id: 'register', label: 'Add to Agent Center' },
-          ...inspector,
-        ],
-      })
-      try {
-        const created = createProject({
-          ...projectFiles(),
-          directory: result.filePath,
-          onStep: (id) => init.start(id),
-        })
-        refreshDockMenu()
-        init.start('register')
-        // A new project has no framework yet; its preview sets up inspect
-        // element once the project adds Vite, Next.js, or Expo.
-        init.start('framework')
-        init.update(inspector)
-        init.finish()
-        return created
-      } catch (error) {
-        init.fail(error)
-        throw error
-      }
+    registerProjectCreation({
+      windowFor: (event) => appFrame(event)?.window,
+      projectFiles,
+      onCreated: refreshDockMenu,
     })
     ipcMain.handle('project:choose', async (event) => {
       const target = windowFor(event.sender)

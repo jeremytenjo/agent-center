@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { NotificationItem } from '../NotificationPopover/NotificationPopover'
 import type { BrowserHistoryEntry } from '../../lib/browserHistory'
+import type {
+  ProjectCreationResult,
+  ProjectDestination,
+} from '../../lib/projectCreation/projectCreation'
 
 import type {
   ProjectStartup,
@@ -111,7 +115,11 @@ declare global {
        * window keeps its page and stays open.
        */
       openProject: (path: string, options?: { keepCaller?: boolean }) => Promise<void>
-      createProject: () => Promise<unknown>
+      projectCreationLocation: () => Promise<string>
+      browseProjectCreationLocation: () => Promise<string | null>
+      checkProjectDestination: (name: string) => Promise<ProjectDestination>
+      createProject: (name: string, retry: boolean) => Promise<ProjectCreationResult>
+      revealProjectCreationFolder: (name: string) => Promise<void>
       showProjects: () => Promise<void>
       removeProject: () => Promise<{ removed: string }>
       revealProject: () => Promise<void>

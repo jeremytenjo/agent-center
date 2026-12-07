@@ -946,7 +946,7 @@ test('records each setup issue as one assistant message', async () => {
   }
 })
 
-test('starts the setup chat without a provider and points to project settings', async () => {
+test('starts the setup chat without a provider and offers the provider picker', async () => {
   const fixture = await createTempRepository()
   try {
     await withServer({
@@ -976,12 +976,12 @@ test('starts the setup chat without a provider and points to project settings', 
             false,
           )
           const providerMessage = body.conversation.messages.find((message) =>
-            message.text.startsWith('Add an AI provider'),
+            message.text.startsWith('Connect an AI provider'),
           )
           assert.ok(providerMessage)
           assert.deepEqual(
             providerMessage.ctas?.map((cta) => cta.action),
-            ['settings:general'],
+            ['setup-provider:choose'],
           )
           assert.equal(
             body.conversation.messages.some((message) =>

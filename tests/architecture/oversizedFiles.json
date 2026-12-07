@@ -1,7 +1,7 @@
 {
   "desktop/browserControl/executeBrowserAction/executeBrowserAction.ts": 804,
-  "desktop/main.ts": 2536,
-  "src/components/AgentConversationPane/AgentConversationPane.tsx": 879,
+  "desktop/main.ts": 2499,
+  "src/components/AgentConversationPane/AgentConversationPane.tsx": 875,
   "src/components/FileEdit/FileEdit.tsx": 1073,
   "src/components/SourceControl/SourceControlPanel.tsx": 825,
   "src/core/agents/agentModelSettings/agentModelSettings.ts": 1614,
@@ -20,7 +20,7 @@
   "src/pages/FeatureDetailPage/FeatureDetailPage.tsx": 978,
   "src/pages/FeatureDetailPage/tabs/DecisionsTab.tsx": 1002,
   "src/pages/FeatureDetailPage/tabs/SummaryTab.tsx": 869,
-  "src/pages/WorkspacePage/WebsitePanel/WebsitePanel.tsx": 896,
+  "src/pages/WorkspacePage/WebsitePanel/WebsitePanel.tsx": 885,
   "src/pages/WorkspacePage/WebsiteToolbar.tsx": 850,
   "src/server/agents/agentRunner/agentRunner.ts": 2467,
   "src/server/agents/conversationRunner/conversationRunner.ts": 1352,

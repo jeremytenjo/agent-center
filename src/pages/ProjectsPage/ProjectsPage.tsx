@@ -24,6 +24,8 @@ import { EmptyState } from '../../components/ui/Ui'
 import { apiGet } from '../../utils/api'
 import { ProjectInitProgress } from '../../components/ProjectInitProgress/ProjectInitProgress'
 import type { ProjectInitProgress as InitProgress } from '../../lib/projectInitialization/projectInitialization'
+import { CreateProjectDialog } from './CreateProjectDialog/CreateProjectDialog'
+import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
 
 type Project = {
   name: string
@@ -57,6 +59,11 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [initProgress, setInitProgress] = useState<InitProgress | null>(null)
+  const [createOpen, setCreateOpen] = useState(false)
+  const [createdProject, setCreatedProject] = useState<{
+    path: string
+    name: string
+  } | null>(null)
   useEffect(
     () =>
       window.agentCenterDesktop?.onProjectInitProgress?.((progress) =>
@@ -73,19 +80,14 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
   )
   const availableProjects = matchingProjects.filter((project) => project.available)
 
-  const create = async (): Promise<void> => {
-    setBusy(true)
+  const projectCreated = (project: { path: string; name: string }): void => {
+    setCreateOpen(false)
+    setCreatedProject(project)
     setError(null)
     setInitProgress(null)
-    try {
-      await window.agentCenterDesktop?.createProject()
-      await mutate()
-      void refreshLogos()
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure))
-    } finally {
-      setBusy(false)
-    }
+    void mutate()
+    void refreshLogos()
+    void open(project.path)
   }
   const addExisting = async (): Promise<void> => {
     setBusy(true)
@@ -168,13 +170,21 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
               <FolderOpenIcon data-icon='inline-start' />
               Add existing project
             </Button>
-            <Button onClick={() => void create()} disabled={busy}>
+            <Button
+              onClick={() => setCreateOpen(true)}
+              disabled={busy || !window.agentCenterDesktop}
+            >
               <PlusIcon data-icon='inline-start' />
               Create project
             </Button>
           </div>
         </div>
       </header>
+      <CreateProjectDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        onCreated={projectCreated}
+      />
       <main className='flex w-full flex-col gap-7 px-6 py-10'>
         <div className='flex flex-col gap-2'>
           <h1 className='text-3xl font-medium tracking-tight'>Projects</h1>
@@ -219,6 +229,25 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
             progress={initProgress}
             onDismiss={() => setInitProgress(null)}
           />
+        ) : null}
+        {createdProject ? (
+          <Alert>
+            <AlertTitle>Created {createdProject.name}</AlertTitle>
+            <AlertDescription>
+              <div className='flex flex-wrap gap-2'>
+                <Button
+                  size='sm'
+                  disabled={busy}
+                  onClick={() => void open(createdProject.path)}
+                >
+                  {busy ? 'Opening…' : 'Open project'}
+                </Button>
+                <Button size='sm' variant='ghost' onClick={() => setCreatedProject(null)}>
+                  Dismiss
+                </Button>
+              </div>
+            </AlertDescription>
+          </Alert>
         ) : null}
         {/* The progress card already shows an add or create failure. */}
         {(error && !(initProgress?.error && error.includes(initProgress.error))) ||

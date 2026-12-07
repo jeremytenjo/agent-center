@@ -6,17 +6,17 @@ import { SetupProgress } from '../SetupProgress/SetupProgress'
 export function SetupConversationProgress(props: {
   canSend: boolean
   onStart: (message: string) => void
+  onConnect?: () => void
 }) {
   const setup = useProjectSetup()
   const provider = useSetupProvider()
   return (
-    <div className='shrink-0 border-b border-border pb-3'>
-      <SetupProgress
-        issues={setup.issues}
-        providerReady={provider.ready && !provider.loading}
-        canSend={props.canSend}
-        onStart={props.onStart}
-      />
-    </div>
+    <SetupProgress
+      issues={setup.issues}
+      providerReady={provider.ready && !provider.loading}
+      canSend={props.canSend}
+      onStart={props.onStart}
+      onConnect={provider.loading ? undefined : props.onConnect}
+    />
   )
 }

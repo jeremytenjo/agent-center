@@ -2,10 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { SetupProviderDialog } from '../../components/ProjectSetup/SetupProviderDialog/SetupProviderDialog'
 import type { SetupProviderChoice } from '../../components/ProjectSetup/SetupProviderConnect/SetupProviderConnect'
-import {
-  appendSetupMessages,
-  projectSettingsCta,
-} from '../../lib/projectSetup/projectSetup'
+import { appendSetupMessages } from '../../lib/projectSetup/projectSetup'
+import { requestComposerFocus } from '../../lib/composerFocus/composerFocus'
 import type { AgentConversationCta } from '../../schemas/agentType.schema'
 import { apiPost } from '../../utils/api'
 import { useSetupProvider } from '../useSetupProvider/useSetupProvider'
@@ -19,9 +17,15 @@ import { useSetupProvider } from '../useSetupProvider/useSetupProvider'
 export function useSetupProviderCta(props: {
   conversationId: string
   isSetupConversation: boolean
-}): { onCta: (cta: AgentConversationCta) => void; dialog: ReactNode } {
+}): {
+  onCta: (cta: AgentConversationCta) => void
+  openPicker: () => void
+  waiting: boolean
+  dialog: ReactNode
+} {
   const provider = useSetupProvider()
   const [choice, setChoice] = useState<SetupProviderChoice | null>(null)
+  const [choosing, setChoosing] = useState(false)
   const expectConfirmation = useRef(false)
 
   useEffect(() => {
@@ -41,11 +45,11 @@ export function useSetupProviderCta(props: {
         conversationId: props.conversationId,
         messages: [
           {
-            text: 'Provider connected. Agent Center will use it for the Agent Center Assistant and every agent conversation.',
-            ctas: [projectSettingsCta],
+            text: 'Provider connected. Send a message to get started.',
           },
         ],
-      })
+      }).catch(() => undefined)
+      requestComposerFocus()
     })()
   }, [
     props.conversationId,
@@ -55,7 +59,9 @@ export function useSetupProviderCta(props: {
     provider.ready,
   ])
 
+  const openPicker = (): void => setChoosing(true)
   const onCta = (cta: AgentConversationCta): void => {
+    if (cta.action === 'setup-provider:choose') return openPicker()
     if (
       cta.action !== 'setup-provider:openai' &&
       cta.action !== 'setup-provider:deepseek'
@@ -67,12 +73,21 @@ export function useSetupProviderCta(props: {
 
   return {
     onCta,
+    openPicker,
+    waiting: props.isSetupConversation && !provider.loading && !provider.ready,
     dialog: (
       <SetupProviderDialog
         provider={choice}
+        choosing={choosing}
+        onChoose={(choice) => {
+          expectConfirmation.current = true
+          setChoosing(false)
+          setChoice(choice)
+        }}
         onOpenChange={(open) => {
           if (open) return
           expectConfirmation.current = false
+          setChoosing(false)
           setChoice(null)
         }}
         onChanged={provider.refresh}
