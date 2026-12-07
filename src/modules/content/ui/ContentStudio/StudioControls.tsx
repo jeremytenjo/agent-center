@@ -43,6 +43,7 @@ export function StudioSelect(props: {
   onChange: (value: string) => void
   disabled?: boolean
   hideLabel?: boolean
+  placeholder?: string
 }) {
   const id = useId()
   return (
@@ -56,7 +57,7 @@ export function StudioSelect(props: {
         disabled={props.disabled}
       >
         <SelectTrigger id={id} size='sm' className='w-full'>
-          <SelectValue />
+          <SelectValue placeholder={props.placeholder} />
         </SelectTrigger>
         <SelectContent>
           <SelectGroup>

@@ -15,10 +15,41 @@ import {
 } from '../../../../core/database/databaseConnection/databaseConnection'
 import { inspectDatabase } from '../../../../core/database/inspectDatabase/inspectDatabase'
 import { resolveDatabasePath } from '../../../../core/database/resolveDatabasePath/resolveDatabasePath'
+import {
+  readComputerUseStatus,
+  writeComputerUseSettings,
+} from '../../../../core/agents/computerUse/computerUse'
+import { updateComputerUseSchema } from '../../../../schemas/computerUse.schema'
 import { readBody, sendJson } from '../../http/http'
 import type { Route } from '../../routeContext/routeContext'
 
+const agentCenterHome = (): string => process.env.AGENT_CENTER_HOME ?? process.cwd()
+
 export const systemRoutes: Route[] = [
+  {
+    method: 'GET',
+    path: '/api/computer-use',
+    handle: ({ response }) => {
+      sendJson({
+        response,
+        status: 200,
+        body: readComputerUseStatus({ home: agentCenterHome() }).status,
+      })
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/computer-use',
+    handle: async ({ request, response }) => {
+      const settings = updateComputerUseSchema.parse(await readBody({ request }))
+      await writeComputerUseSettings({ settings })
+      sendJson({
+        response,
+        status: 200,
+        body: readComputerUseStatus({ home: agentCenterHome() }).status,
+      })
+    },
+  },
   {
     method: 'POST',
     path: '/api/desktop/shutdown',

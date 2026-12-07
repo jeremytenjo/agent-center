@@ -27,55 +27,20 @@ const base: ProjectConfigView = {
   warnings: [],
 }
 
-test('reports every setup issue for an unconfigured project', () => {
-  const issues = deriveProjectSetupIssues({
-    config: base,
-    isRepo: false,
-    scripts: [],
-  })
+test('reports Git and configuration issues for an unconfigured project', () => {
+  const issues = deriveProjectSetupIssues({ config: base, isRepo: false })
   assert.deepEqual(
     issues.map((issue) => issue.id),
-    ['git', 'config', 'dev'],
+    ['git', 'config'],
   )
 })
 
-test('asks for a dev script only when the project has a package.json', () => {
-  const configured: ProjectConfigView = {
-    ...base,
-    source: 'config',
-    config: {
-      ...base.config,
-      features: { path: 'features', fullPath: '/repo/features', exists: true },
-    },
-  }
-  const ids = (hasPackageJson: boolean) =>
-    deriveProjectSetupIssues({
-      config: configured,
-      isRepo: true,
-      scripts: [],
-      hasPackageJson,
-    }).map((issue) => issue.id)
-  assert.deepEqual(ids(true), ['dev'])
-  assert.deepEqual(ids(false), [])
+test('reports no setup issues for a Git project configured without a preview command', () => {
+  const config: ProjectConfigView = { ...base, source: 'config' }
+  assert.deepEqual(deriveProjectSetupIssues({ config, isRepo: true }), [])
 })
 
-test('reports nothing for a configured project', () => {
-  const issues = deriveProjectSetupIssues({
-    config: {
-      ...base,
-      source: 'config',
-      config: {
-        ...base.config,
-        features: { path: 'features', fullPath: '/repo/features', exists: true },
-      },
-    },
-    isRepo: true,
-    scripts: [{ name: 'dev' }],
-  })
-  assert.deepEqual(issues, [])
-})
-
-test('reports config diagnostics and accepts a configured preview command', () => {
+test('reports config diagnostics', () => {
   const issues = deriveProjectSetupIssues({
     config: {
       ...base,
@@ -83,55 +48,12 @@ test('reports config diagnostics and accepts a configured preview command', () =
       diagnostics: [
         { code: 'AC105', message: 'Unexpected token', file: 'agent-center.config.ts' },
       ],
-      config: {
-        ...base.config,
-        features: { path: 'features', fullPath: '/repo/features', exists: true },
-        preview: { ...base.config.preview, command: 'npm run preview' },
-      },
     },
     isRepo: true,
-    scripts: [],
   })
   assert.deepEqual(
     issues.map((issue) => issue.id),
     ['config'],
   )
   assert.match(issues[0]?.detail ?? '', /Unexpected token/)
-})
-
-test('accepts an explicitly configured npm script and reports a missing one', () => {
-  const config: ProjectConfigView = {
-    ...base,
-    source: 'config',
-    config: {
-      ...base.config,
-      preview: { ...base.config.preview, npmScript: 'start-web' },
-    },
-  }
-  assert.deepEqual(
-    deriveProjectSetupIssues({ config, isRepo: true, scripts: [{ name: 'start-web' }] }),
-    [],
-  )
-  assert.deepEqual(
-    deriveProjectSetupIssues({ config, isRepo: true, scripts: [{ name: 'dev' }] }).map(
-      (issue) => issue.id,
-    ),
-    ['dev'],
-  )
-})
-
-test('accepts the web script fallback for previews', () => {
-  const issues = deriveProjectSetupIssues({
-    config: {
-      ...base,
-      source: 'config',
-      config: {
-        ...base.config,
-        features: { path: 'features', fullPath: '/repo/features', exists: true },
-      },
-    },
-    isRepo: true,
-    scripts: [{ name: 'web' }],
-  })
-  assert.deepEqual(issues, [])
 })

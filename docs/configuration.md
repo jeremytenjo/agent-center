@@ -4,6 +4,8 @@ The Agent Center Assistant can help with configuration, Agent Center questions, 
 
 A project is configured by one tracked `agent-center.config.ts`. Add it at the project root or anywhere inside the project, including a vendored integration such as `integrations/agent-center/agent-center.config.ts`. Agent Center finds it recursively, skips generated folders, and requires exactly one config file. Relative paths always resolve from the project root, not the config file's directory.
 
+A dev command is optional for project setup. You can configure one later in project settings for browser previews.
+
 ```ts
 import { defineAgentCenterConfig } from '@agent-center/schemas/define'
 

@@ -1,6 +1,6 @@
 {
   "desktop/browserControl/executeBrowserAction/executeBrowserAction.ts": 804,
-  "desktop/main.ts": 2559,
+  "desktop/main.ts": 2555,
   "src/components/AgentConversationPane/AgentConversationPane.tsx": 879,
   "src/components/FileEdit/FileEdit.tsx": 1073,
   "src/components/SourceControl/SourceControlPanel.tsx": 825,

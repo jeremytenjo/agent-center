@@ -71,16 +71,20 @@ const initialFilters = {
   sort: 'updated',
 }
 
-/** Content Studio always shows the project this window has open. */
 export function ContentStudio(props: {
-  workspaceId: string
-  onOpenFile: (path: string) => void
+  scope?: 'global'
+  workspaceId?: string
+  onOpenFile?: (path: string) => void
 }) {
+  const global = props.scope === 'global'
+  const onOpenFile = props.onOpenFile
   const visible = useDockPanelVisibility()
   const { mutate } = useSWRConfig()
   const [view, setView] = useState('posts')
   const [generation, setGeneration] = useState<GenerationTarget>()
-  const workspace = props.workspaceId
+  const [projectScope, setProjectScope] = useState('all')
+  const selectedProjectId = global && projectScope !== 'all' ? projectScope : undefined
+  const all = global && !selectedProjectId
   const [filters, setFilters] = useState(initialFilters)
   const [searchFilters, setSearchFilters] = useState(initialFilters)
   const [offset, setOffset] = useState(0)
@@ -110,19 +114,23 @@ export function ContentStudio(props: {
     setOffset(0)
   }, [view])
   const catalog = useSWR<StudioList>(
-    visible ? ['studio-projects'] : null,
+    visible ? ['studio-projects', global] : null,
     () =>
       contentApi({
-        body: { operation: 'projects' },
+        body: { operation: 'projects', all: global },
       }),
     { revalidateOnFocus: false },
   )
   const list = useSWR<StudioList>(
-    visible && isEditorial ? ['studio-list', view, searchFilters, offset] : null,
+    visible && isEditorial
+      ? ['studio-list', all, selectedProjectId, view, searchFilters, offset]
+      : null,
     () =>
       contentApi({
         body: {
           operation: 'list',
+          all,
+          projectId: selectedProjectId,
           filters: {
             category: view,
             associatedFeatureId: searchFilters.featureId.trim() || undefined,
@@ -171,13 +179,18 @@ export function ContentStudio(props: {
     return () => window.clearTimeout(timer)
   }, [change, mutate, visible])
   const projects = catalog.data?.projects ?? []
-  const currentProjectId = catalog.data?.currentProjectId
+  const currentProjectId = global ? undefined : catalog.data?.currentProjectId
+  const targetProjectId = selectedProjectId ?? currentProjectId
+  const projectOptions = projects.map(({ projectId, name }) => ({
+    value: projectId,
+    label: name,
+  }))
   const openCreate = () => {
     if (!isEditorial) return
     setTitle('')
     setType(view === 'changelog' ? 'release-note' : 'article')
     setCreateError(undefined)
-    setTarget(currentProjectId ?? '')
+    setTarget(targetProjectId ?? '')
     setCreateTarget({ category: view })
   }
   const create = async () => {
@@ -261,6 +274,20 @@ export function ContentStudio(props: {
               ))}
             </TabsList>
           </div>
+          {global && view !== 'publishing' && (
+            <div className='w-full @sm:w-56'>
+              <StudioSelect
+                label='Project scope'
+                hideLabel
+                value={projectScope}
+                onChange={(value) => {
+                  setProjectScope(value)
+                  setOffset(0)
+                }}
+                options={[{ value: 'all', label: 'All projects' }, ...projectOptions]}
+              />
+            </div>
+          )}
         </header>
         {catalog.error && (
           <div className='p-3'>
@@ -294,7 +321,7 @@ export function ContentStudio(props: {
                     setEditors((previous) => ({ ...previous, [category]: undefined }))
                   }
                   onOpenFile={
-                    editor.projectId === currentProjectId ? props.onOpenFile : undefined
+                    editor.projectId === currentProjectId ? onOpenFile : undefined
                   }
                   onChanged={() => {
                     void mutate(
@@ -326,7 +353,7 @@ export function ContentStudio(props: {
                         <Button
                           size='sm'
                           onClick={openCreate}
-                          disabled={!currentProjectId}
+                          disabled={global ? !projects.length : !currentProjectId}
                         >
                           <PlusIcon />
                           {category === 'posts' ? 'New post' : 'New changelog entry'}
@@ -489,17 +516,24 @@ export function ContentStudio(props: {
                                           {item.message}
                                         </div>
                                       ))}
-                                    {!id && row.projectId === currentProjectId && (
-                                      <Button
-                                        size='sm'
-                                        variant='link'
-                                        onClick={() =>
-                                          props.onOpenFile(row.path + '/index.md')
-                                        }
-                                      >
-                                        Open Markdown file
-                                      </Button>
+                                    {global && (
+                                      <div className='text-xs text-muted-foreground'>
+                                        {currentName(row.projectId)}
+                                      </div>
                                     )}
+                                    {!id &&
+                                      onOpenFile &&
+                                      row.projectId === currentProjectId && (
+                                        <Button
+                                          size='sm'
+                                          variant='link'
+                                          onClick={() =>
+                                            onOpenFile(row.path + '/index.md')
+                                          }
+                                        >
+                                          Open Markdown file
+                                        </Button>
+                                      )}
                                   </TableCell>
                                   <TableCell>{row.featureId ?? 'Project'}</TableCell>
                                   <TableCell>{row.type ?? '—'}</TableCell>
@@ -573,14 +607,16 @@ export function ContentStudio(props: {
         <TabsContent value='publishing' className='min-h-0 overflow-auto'>
           <PublishingView
             active={visible && view === 'publishing'}
+            global={global}
             onOpen={openGenerated}
           />
         </TabsContent>
         <TabsContent value='opportunities' className='min-h-0 overflow-auto'>
           <ContentOpportunities
-            key={workspace}
+            key={selectedProjectId ?? props.workspaceId}
             active={visible && view === 'opportunities'}
-            global={false}
+            global={all}
+            projectId={selectedProjectId}
             currentProjectId={currentProjectId}
             projects={projects}
             onGenerate={setGeneration}
@@ -588,12 +624,19 @@ export function ContentStudio(props: {
           />
         </TabsContent>
         <TabsContent value='conversations' className='min-h-0 overflow-auto'>
-          <ContentConversations
-            key={workspace}
-            active={visible && view === 'conversations'}
-            currentProjectId={currentProjectId}
-            projects={projects}
-          />
+          {all ? (
+            <p className='p-6 text-muted-foreground'>
+              Select a project to see its conversations.
+            </p>
+          ) : (
+            <ContentConversations
+              key={selectedProjectId ?? props.workspaceId}
+              active={visible && view === 'conversations'}
+              projectId={selectedProjectId}
+              currentProjectId={currentProjectId}
+              projects={projects}
+            />
+          )}
         </TabsContent>
         <TabsContent
           value='knowledge'
@@ -602,8 +645,10 @@ export function ContentStudio(props: {
           className='min-h-0 overflow-auto data-[state=inactive]:hidden'
         >
           <DevelopmentContext
+            key={selectedProjectId}
             active={visible && view === 'knowledge'}
-            global={false}
+            global={all}
+            projectId={selectedProjectId}
             currentProjectId={currentProjectId}
             projects={projects}
             onGenerate={(context) =>
@@ -638,9 +683,10 @@ export function ContentStudio(props: {
             className='min-h-0 overflow-auto data-[state=inactive]:hidden'
           >
             <WritingStudio
+              key={selectedProjectId}
               mode={mode === 'profiles' ? 'profiles' : 'strategies'}
               active={visible && view === mode}
-              projectId={currentProjectId}
+              projectId={targetProjectId}
               projects={projects}
             />
           </TabsContent>
@@ -686,6 +732,16 @@ export function ContentStudio(props: {
               void create()
             }}
           >
+            {global && !createTarget?.contextId && (
+              <StudioSelect
+                label='Project'
+                placeholder='Select a project'
+                value={target}
+                onChange={setTarget}
+                options={projectOptions}
+                disabled={busy}
+              />
+            )}
             <StudioText label='Title' value={title} onChange={setTitle} disabled={busy} />
             <StudioText
               label='Content type'

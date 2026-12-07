@@ -878,7 +878,7 @@ async function loadProject(
   target.projectsScreen = isHome
   const browserControlToken = isHome ? undefined : randomBytes(24).toString('hex')
   target.browserControlToken = browserControlToken
-  const publishingHostToken = isHome ? undefined : randomBytes(32).toString('hex')
+  const publishingHostToken = randomBytes(32).toString('hex')
   target.publishingHostToken = publishingHostToken
   const port = await freePort()
   const renderer = path.join('desktop', '.build', 'renderer')
@@ -905,9 +905,7 @@ async function loadProject(
         AC_ROOT: directory,
         AGENT_CENTER_HOME: home,
         AGENT_CENTER_DESKTOP: '1',
-        ...(publishingHostToken
-          ? { AGENT_CENTER_PUBLISHING_HOST_TOKEN: publishingHostToken }
-          : {}),
+        AGENT_CENTER_PUBLISHING_HOST_TOKEN: publishingHostToken,
         AGENT_CENTER_SETTINGS_ROOT: settingsRoot,
         AGENT_CENTER_GLOBAL_SETTINGS_ROOT: globalSettingsRoot(),
         AGENT_CENTER_PROJECT_SETTINGS_DIR: path.join(userData, 'project-settings'),
@@ -1652,9 +1650,7 @@ if (hasSingleInstanceLock)
         event.senderFrame !== event.sender.mainFrame ||
         !target.window.isFocused()
       )
-        throw new Error(
-          'Open and focus an Agent Center project window to confirm publication.',
-        )
+        throw new Error('Open and focus Agent Center to confirm publication.')
       const url = target.serverUrl
       const key = target.publishingHostToken
       const body = JSON.stringify(input)

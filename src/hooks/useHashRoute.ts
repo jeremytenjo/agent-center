@@ -28,12 +28,13 @@ export type DebugSection = 'terminal-processes'
 
 export type Route =
   | { name: 'projects' }
+  | { name: 'content-studio' }
   | { name: 'app-settings'; tab: 'ai-providers' }
   | { name: 'app-settings'; tab: 'agent-types'; typeId?: string }
   | { name: 'app-settings'; tab: 'permissions' }
   | { name: 'app-settings'; tab: 'debug'; section: DebugSection }
   | { name: 'home' }
-  | { name: 'workspace'; studioScope?: 'active' | 'global' }
+  | { name: 'workspace'; studioScope?: 'active' }
   | { name: 'features' }
   | { name: 'agent-settings'; tab: 'general' | 'config' | 'shortcuts' | 'danger' }
   | { name: 'agent-types'; typeId?: string }
@@ -59,12 +60,14 @@ export function parseHash(hash: string): Route {
   if (segments.length === 0) return { name: 'home' }
   if (segments[0] === 'workspace') {
     const studio = new URLSearchParams(query).get('studio')
+    if (studio === 'global') return { name: 'content-studio' }
     return {
       name: 'workspace',
-      ...(studio === 'active' || studio === 'global' ? { studioScope: studio } : {}),
+      ...(studio === 'active' ? { studioScope: studio } : {}),
     }
   }
   if (segments[0] === 'projects') return { name: 'projects' }
+  if (segments[0] === 'content-studio') return { name: 'content-studio' }
   if (segments[0] === 'settings')
     return segments[1] === 'debug'
       ? { name: 'app-settings', tab: 'debug', section: 'terminal-processes' }

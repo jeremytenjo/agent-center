@@ -3,6 +3,15 @@ import test from 'node:test'
 
 import { parseHash } from '../src/hooks/useHashRoute'
 
+test('root Content Studio links stay outside the project workspace', () => {
+  assert.deepEqual(parseHash('#/content-studio'), { name: 'content-studio' })
+  assert.deepEqual(parseHash('#/workspace?studio=global'), { name: 'content-studio' })
+  assert.deepEqual(parseHash('#/workspace?studio=active'), {
+    name: 'workspace',
+    studioScope: 'active',
+  })
+})
+
 test('settings and agent type routes win over the agents root', () => {
   assert.deepEqual(parseHash('#/agent-center/settings/general'), {
     name: 'agent-settings',

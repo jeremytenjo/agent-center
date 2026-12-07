@@ -12,15 +12,8 @@ import {
 import { apiGet } from '../../utils/api'
 
 type SourceControlStatus = { isRepo: boolean }
-type NpmScripts = {
-  hasPackageJson?: boolean
-  scripts: { name: string; command: string }[]
-}
 
-/**
- * The checks that keep an Agent Center project from planning, previewing, or
- * opening a setup chat. Any issue makes the setup agent available.
- */
+/** The Git and configuration checks that determine whether setup is needed. */
 export function useProjectSetup(): {
   issues: ProjectSetupIssue[]
   needsSetup: boolean
@@ -38,25 +31,17 @@ export function useProjectSetup(): {
     (path: string) => apiGet<SourceControlStatus>({ path }),
     { shouldRetryOnError: false },
   )
-  const scripts = useSWR<NpmScripts>(
-    scopedProjectPath('/api/project/npm-scripts', workspaceId),
-    (path: string) => apiGet<NpmScripts>({ path }),
-    { shouldRetryOnError: false },
-  )
   const issues = deriveProjectSetupIssues({
     config: config.data,
     isRepo: source.data?.isRepo,
-    scripts: scripts.data?.scripts,
-    hasPackageJson: scripts.data?.hasPackageJson,
   })
   return {
     issues,
     needsSetup: issues.length > 0,
-    loading: !config.data || !source.data || !scripts.data,
+    loading: !config.data || !source.data,
     refresh: () => {
       void config.mutate()
       void source.mutate()
-      void scripts.mutate()
     },
   }
 }

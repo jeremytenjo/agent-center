@@ -1,10 +1,65 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
+import { App } from '../../src/App'
 import { ContentStudio } from '../../src/modules/content/ui/ContentStudio/ContentStudio'
 import { StudioMarkdown } from '../../src/modules/content/ui/ContentStudio/StudioControls'
 
 afterEach(() => vi.unstubAllGlobals())
+
+test('the Projects link opens a standalone studio with cross-project content', async () => {
+  const initialUrl = window.location.href
+  window.history.replaceState(null, '', '#/projects')
+  const requests: { operation: string; all?: boolean; projectId?: string }[] = []
+  const catalog = {
+    currentProjectId: 'project-one',
+    projects: [
+      { projectId: 'project-one', name: 'Project one' },
+      { projectId: 'project-two', name: 'Project two' },
+    ],
+    diagnostics: [],
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, request?: RequestInit) => {
+      if (url === '/api/health') return Response.json({ root: '/project-one' })
+      const body = JSON.parse(String(request?.body))
+      requests.push(body)
+      return Response.json({ ...catalog, entries: [] })
+    }),
+  )
+
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
+      <App />
+    </SWRConfig>,
+  )
+  try {
+    await screen.getByRole('link', { name: 'Content Studio' }).click()
+    await expect
+      .element(screen.getByRole('heading', { name: 'Content Studio' }))
+      .toBeVisible()
+    expect(window.location.hash).toBe('#/content-studio')
+    await expect
+      .poll(() => requests.some((body) => body.operation === 'list' && body.all))
+      .toBe(true)
+    await screen.getByRole('combobox', { name: 'Project scope' }).click()
+    await screen.getByRole('option', { name: 'Project two' }).click()
+    await expect
+      .poll(() =>
+        requests.some(
+          (body) =>
+            body.operation === 'list' && body.projectId === 'project-two' && !body.all,
+        ),
+      )
+      .toBe(true)
+    await screen.getByRole('link', { name: 'Projects', exact: true }).click()
+    await expect.element(screen.getByRole('heading', { name: 'Projects' })).toBeVisible()
+  } finally {
+    await screen.unmount()
+    window.history.replaceState(null, '', initialUrl)
+  }
+})
 
 test('switching editorial tabs and reopening keeps an unsaved draft bound to its project', async () => {
   const writes: unknown[] = []

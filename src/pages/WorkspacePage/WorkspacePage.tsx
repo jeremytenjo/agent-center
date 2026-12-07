@@ -117,7 +117,7 @@ export function WorkspacePage(props: {
   featureRoute?: Extract<Route, { name: 'feature' | 'feature-history' }>
   /** Set while the settings route is open; it brings the Settings panel forward. */
   settingsTab?: AgentSettingsTab
-  studioScope?: 'global' | 'active'
+  studioScope?: 'active'
   refreshKey: number
   onRefresh: () => void
   navigate: (props: { to: string }) => void

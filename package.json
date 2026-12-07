@@ -89,6 +89,7 @@
     "micromark-extension-gfm": "3.0.0",
     "motion": "14.6.0",
     "node-pty": "1.1.0",
+    "open-computer-use": "1.1.6",
     "radix-ui": "1.8.1",
     "react": "19.2.3",
     "react-dom": "19.2.3",

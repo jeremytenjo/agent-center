@@ -57,9 +57,8 @@ test.each([
       runtimeError: props.runtimeError,
     },
     '/api/agent-models': { models: [] },
-    '/api/project/config': { source: 'file', diagnostics: [], config: { preview: {} } },
-    '/api/project/npm-scripts': { scripts: [{ name: 'dev' }] },
-    '/api/source-control/status': { isRepo: true },
+    '/api/project/config': { source: 'config', diagnostics: [], config: { preview: {} } },
+    '/api/project/git-checkout': { isRepo: true },
   }
   vi.stubGlobal(
     'fetch',
@@ -80,8 +79,8 @@ test.each([
       .element(screen.getByRole('button', { name: /Open General settings/ }))
       .toBeVisible()
     await expect
-      .element(screen.getByRole('region', { name: 'Setup progress' }))
-      .toBeVisible()
+      .element(screen.getByRole('progressbar', { name: 'Setup progress' }))
+      .toHaveAttribute('aria-valuetext', '2 of 3 complete')
     await expect.element(alert).not.toBeInTheDocument()
   }
 })

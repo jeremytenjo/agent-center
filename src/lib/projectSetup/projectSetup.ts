@@ -12,7 +12,7 @@ import type {
 import { projectSettingsCta, providerSetupMessage } from './providerSetupSteps'
 
 export type ProjectSetupIssue = {
-  id: 'git' | 'config' | 'dev'
+  id: 'git' | 'config'
   title: string
   detail: string
 }
@@ -43,11 +43,10 @@ export function projectSetupMessages(props: { issues: ProjectSetupIssue[] }): {
         'I can create a minimal `agent-center.config.ts` for this project. To set it up I need:',
         '',
         '1. Where should the file live? The project root is the default.',
-        '2. Which npm script starts the dev server? The default is `dev` (`npm run dev`).',
-        '3. Should agents use separate worktrees? The default is a shared workspace.',
-        '4. Which code formatter should Agent Center use when it writes files: oxfmt, Prettier, Biome, or none? The default is the one this project already sets up; I’ll check it and help set one up if it’s missing.',
+        '2. Should agents use separate worktrees? The default is a shared workspace.',
+        '3. Which code formatter should Agent Center use when it writes files: oxfmt, Prettier, Biome, or none? The default is the one this project already sets up; I’ll check it and help set one up if it’s missing.',
         '',
-        'I’ll use `preview.npmScript` for an npm script that serves the port in `PORT`, or `preview.command` + `preview.args` with `{port}` when the script uses a fixed port. I’ll set `workspaces.agentWorktrees` only when you choose separate worktrees.',
+        'A dev command is optional. If you want a browser preview, tell me how to start your dev server. I’ll use `preview.npmScript` for an npm script that serves the port in `PORT`, or `preview.command` + `preview.args` with `{port}` when the script uses a fixed port. I’ll set `workspaces.agentWorktrees` only when you choose separate worktrees.',
         '',
         "I’ll write the file with Agent Center’s helper so it gets types and editor support: `import { defineAgentCenterConfig } from '@agent-center/schemas/define'`, then `export default defineAgentCenterConfig({ ... })`.",
         '',
@@ -127,7 +126,7 @@ export async function startProjectSetupChat(props: {
   )
   const messages: SetupMessage[] = baseMessages.map((text) => {
     const issue = props.issues.find((candidate) => text.includes(candidate.title))
-    const actionable = issue?.id === 'config' || issue?.id === 'dev'
+    const actionable = issue?.id === 'config'
     return {
       text,
       ...(text === setupCompleteMessage || actionable
@@ -183,9 +182,6 @@ export async function startProjectSetupChat(props: {
 export function deriveProjectSetupIssues(props: {
   config: ProjectConfigView | undefined
   isRepo: boolean | undefined
-  scripts: { name: string }[] | undefined
-  /** False when the project has no package.json; it then needs no dev script. */
-  hasPackageJson?: boolean
 }): ProjectSetupIssue[] {
   const issues: ProjectSetupIssue[] = []
   if (props.isRepo === false) {
@@ -201,8 +197,7 @@ export function deriveProjectSetupIssues(props: {
       issues.push({
         id: 'config',
         title: 'No agent-center.config.ts',
-        detail:
-          'Add a project config so Agent Center knows the feature and preview settings.',
+        detail: 'Add a config file for this project’s Agent Center settings.',
       })
     } else if (props.config.diagnostics.length > 0) {
       issues.push({
@@ -213,30 +208,6 @@ export function deriveProjectSetupIssues(props: {
           .join(' '),
       })
     }
-  }
-  const configuredScript =
-    props.config?.config.preview.npmScript ?? props.config?.config.preview.script
-  // Previews prefer the project's `web` script and fall back to `dev`.
-  const fallbackScript = props.scripts?.some((script) => script.name === 'web')
-    ? 'web'
-    : 'dev'
-  const hasDevScript = Boolean(
-    props.scripts?.some((script) => script.name === (configuredScript ?? fallbackScript)),
-  )
-  const hasPreviewCommand = Boolean(props.config?.config.preview.command)
-  if (
-    props.config &&
-    props.scripts &&
-    props.hasPackageJson !== false &&
-    !hasDevScript &&
-    !hasPreviewCommand
-  ) {
-    issues.push({
-      id: 'dev',
-      title: 'No dev or preview script',
-      detail:
-        'Add a dev script or configure preview.command so the project can run in the browser.',
-    })
   }
   return issues
 }

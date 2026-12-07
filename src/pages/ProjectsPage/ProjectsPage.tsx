@@ -153,7 +153,7 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
           </div>
           <div className='flex flex-wrap items-center gap-2'>
             <Button variant='outline' asChild>
-              <a href='#/workspace?studio=global'>
+              <a href='#/content-studio'>
                 <PenLineIcon data-icon='inline-start' />
                 Content Studio
               </a>

@@ -105,7 +105,7 @@ test('turns each missing setup item into one assistant message', () => {
   ])
   assert.equal(result.messages.length, 2)
   assert.match(result.messages[1]!, /Where should the file live\?/)
-  assert.match(result.messages[1]!, /Which npm script starts the dev server\?/)
+  assert.match(result.messages[1]!, /A dev command is optional/)
   assert.match(result.messages[1]!, /preview\.npmScript/)
   assert.match(result.messages[1]!, /Should agents use separate worktrees\?/)
   assert.doesNotMatch(result.messages[1]!, /features/i)
@@ -119,10 +119,9 @@ test('does not ask config questions when only other setup work remains', () => {
   const result = projectSetupMessages({
     issues: [
       {
-        id: 'dev',
-        title: 'No dev or preview script',
-        detail:
-          'Add a dev script or configure preview.command so the project can run in the browser.',
+        id: 'git',
+        title: 'Not a Git repository',
+        detail: 'Initialize Git at the project root.',
       },
     ],
   })

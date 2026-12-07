@@ -32,6 +32,7 @@ import type { PublishingPayload } from '../../../core/publishing/publishingAdapt
 import { StudioError, StudioSelect, StudioText } from '../StudioControls'
 import { contentApi, type StudioList } from '../studioApi'
 import { scheduledPublicationTime } from './utils/scheduledPublicationTime'
+import { getPublishingProjectScope } from './utils/getPublishingProjectScope/getPublishingProjectScope'
 import { PublicationEvidenceFields } from './PublicationEvidenceFields'
 import {
   confirmPublishing,
@@ -62,13 +63,14 @@ const allOption = { value: 'all', label: 'All' }
 
 export function PublishingView(props: {
   active: boolean
+  global?: boolean
   onOpen: (target: {
     projectId: string
     id: string
     category: 'posts' | 'changelog'
   }) => void
 }) {
-  const [scope, setScope] = useState('current')
+  const [scope, setScope] = useState(props.global ? 'all' : 'current')
   const [destination, setDestination] = useState('all')
   const [account, setAccount] = useState('all')
   const [feature, setFeature] = useState('')
@@ -88,13 +90,19 @@ export function PublishingView(props: {
   const [feedback, setFeedback] = useState('')
   const dateId = useId()
   const scheduleId = useId()
-  const selection = scope === 'all' || scope === 'current' ? undefined : scope
   const catalog = useSWR<PublishingCatalog>(
-    props.active ? ['publishing-view', scope] : null,
+    props.active ? ['publishing-view', scope, props.global] : null,
     () => publishingApi({ body: { operation: 'catalog', all: true } }),
     { refreshInterval: 4000 },
   )
-  const projectId = selection ?? catalog.data?.currentProjectId
+  const { projectId, options, accountDestination, needsProject } =
+    getPublishingProjectScope({
+      scope,
+      global: props.global,
+      catalog: catalog.data,
+      accountAdapter,
+      ownership,
+    })
   const ready = useSWR<StudioList>(
     props.active && catalog.data ? ['publishing-ready', scope, feature] : null,
     () =>
@@ -127,9 +135,6 @@ export function PublishingView(props: {
   const capabilities = (item: PublishingJob) =>
     catalog.data?.destinations.find((entry) => entry.id === item.destination)
       ?.capabilities ?? []
-  const accountDestination = catalog.data?.destinations.find(
-    (item) => item.id === accountAdapter,
-  )
   const label = (id: string) =>
     catalog.data?.destinations.find((item) => item.id === id)?.label ?? id
   const projectName = (id: string) =>
@@ -168,7 +173,6 @@ export function PublishingView(props: {
         (active(left) ? left.dueAt - right.dueAt : right.createdAt - left.createdAt)
       )
     })
-
   async function action(props: { request: PublishingRequest }) {
     setWorking(true)
     setFailure(undefined)
@@ -328,13 +332,7 @@ export function PublishingView(props: {
               label='Project scope'
               value={scope}
               onChange={setScope}
-              options={[
-                { value: 'current', label: 'Current project' },
-                { value: 'all', label: 'All projects' },
-                ...(catalog.data?.projects
-                  .filter((item) => item.projectId !== catalog.data?.currentProjectId)
-                  .map((item) => ({ value: item.projectId, label: item.name })) ?? []),
-              ]}
+              options={options}
             />
             <StudioSelect
               label='Destination'
@@ -624,6 +622,7 @@ export function PublishingView(props: {
             className='self-start'
             disabled={
               !native ||
+              needsProject ||
               working ||
               !reference.trim() ||
               Boolean(accountDestination?.accountTarget && !target.trim())
@@ -673,6 +672,7 @@ export function PublishingView(props: {
                 className='self-start'
                 disabled={
                   working ||
+                  needsProject ||
                   !clientId.trim() ||
                   !window.agentCenterDesktop.connectPublishingOAuth
                 }
