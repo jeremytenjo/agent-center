@@ -360,6 +360,7 @@ export async function createAgentConversation(props: {
     typeId: type.id,
     // Snapshot the type so later edits apply only to new conversations.
     typeName: type.name,
+    ...(type.builtIn ? { typeBuiltIn: true } : {}),
     systemPrompt: type.systemPrompt,
     modelId: input.modelId ?? resolved.modelId,
     effort: input.effort ?? resolved.effort,

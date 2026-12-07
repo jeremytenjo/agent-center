@@ -162,6 +162,13 @@ If there is no backup, step 3 is starting with no database: Agent Center
 creates a new empty one on next use. Repository data is unaffected.
 
 
+## Agent handoffs
+
+The `handoffs` schema stores Manager initiatives, their authorizations,
+handoffs, revisions, runs, deliveries and events. These are non-rebuildable
+operational records that `db:backup` covers. They refer to conversations by id
+and never copy transcripts. See [Agent handoffs](./agent-handoffs.md).
+
 ## Development activity
 
 ### Project identity

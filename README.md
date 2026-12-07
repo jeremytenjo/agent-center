@@ -48,6 +48,7 @@ npm run migrate:agent-center -- --root <project-path>
 - [External agent integrations](./docs/external-agent-integrations.md) covers local activity capture, historical imports, and provider compatibility.
 - [Git activity and correlation](./docs/git-activity.md) covers workspace authorization, evidence, and Git queries.
 - [Development knowledge](./docs/usage.md#development-knowledge) covers context, extraction, retrieval, and repository snapshots.
+- [Agent handoffs](./docs/agent-handoffs.md) covers the built-in Manager type, initiative authorization, and the handoff records. Automatic delegation is not available yet.
 - [Feature-model reference](./docs/agent-center-reference.md): features, tasks, rubrics, evaluations, and decisions
 
 ## Development

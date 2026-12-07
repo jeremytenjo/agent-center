@@ -1,0 +1,307 @@
+import { timingSafeEqual } from 'node:crypto'
+import type { IncomingMessage } from 'node:http'
+
+import { z } from 'zod'
+
+import { readBody, sendJson } from '../../../../server/api/http/http'
+import type { Route, RouteProps } from '../../../../server/api/routeContext/routeContext'
+import { initiativeHumanActionInputSchema } from '../../../../schemas/handoff.schema'
+import { AgentCenterError, ERROR_CODES } from '../../../../core/errors/AgentCenterError'
+import {
+  assignHandoffDestination,
+  authorizeInitiative,
+  cancelHandoff,
+  cancelInitiative,
+  createHandoff,
+  createHandoffRevision,
+  createInitiative,
+  getHandoff,
+  getInitiative,
+  listHandoffs,
+  listInitiativeHistory,
+  listInitiatives,
+  pauseInitiative,
+  requestInitiativeAuthorization,
+  resumeInitiative,
+  reviseInitiativeScope,
+  revokeInitiativeAuthorization,
+} from '../../core'
+
+/**
+ * Initiative and handoff endpoints. Handlers validate, call the shared core,
+ * and broadcast `handoffs-changed`. There are no execution endpoints and no
+ * free-form status mutations: every change is a named domain operation.
+ *
+ * Trust: the local API has no user authentication, and agents can reach it.
+ * Authorizing or resuming an initiative therefore requires the desktop host
+ * token, which only the Electron main process holds (it is removed from this
+ * process's environment, so agents never inherit it). A `confirmHuman` flag or
+ * a name in the body is recorded but is not treated as proof of a human.
+ */
+
+const uuid = '([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})'
+const initiativePath = (suffix = '') => new RegExp(`^/api/initiatives/${uuid}${suffix}$`)
+const handoffPath = (suffix = '') => new RegExp(`^/api/handoffs/${uuid}${suffix}$`)
+
+const HOST_HEADER = 'x-agent-center-host'
+
+/** Whether the request carries the desktop host token. */
+export function isTrustedHostRequest(props: {
+  request: IncomingMessage
+  hostToken: string | undefined
+}): { trusted: boolean } {
+  const token = props.request.headers[HOST_HEADER]
+  return {
+    trusted: Boolean(
+      props.hostToken &&
+      typeof token === 'string' &&
+      Buffer.byteLength(token) === Buffer.byteLength(props.hostToken) &&
+      timingSafeEqual(Buffer.from(token), Buffer.from(props.hostToken)),
+    ),
+  }
+}
+
+const trustedHost = (props: RouteProps): boolean =>
+  isTrustedHostRequest({ request: props.request, hostToken: props.publishingHostToken })
+    .trusted
+
+const queryOf = (props: { url: URL }): Record<string, string> =>
+  Object.fromEntries(props.url.searchParams.entries())
+
+const changed = (props: RouteProps): void =>
+  props.broadcast({ type: 'handoffs-changed', at: new Date().toISOString() })
+
+const expectedScopeBodySchema = z
+  .object({ expectedScopeVersion: z.number().int().min(1) })
+  .strict()
+
+const parseBody = <T>(props: { schema: z.ZodType<T, unknown>; value: unknown }): T => {
+  const result = props.schema.safeParse(props.value)
+  if (!result.success)
+    throw new AgentCenterError({
+      code: ERROR_CODES.invalidArguments,
+      message: result.error.issues[0]?.message ?? 'The request is invalid.',
+    })
+  return result.data
+}
+
+const historyQuery = (props: { url: URL }) => ({
+  afterSequence: Number(props.url.searchParams.get('after') ?? 0) || 0,
+  limit: Number(props.url.searchParams.get('limit') ?? 100) || 100,
+})
+
+type HumanAction = typeof pauseInitiative
+
+const humanInitiativeRoute = (props: { suffix: string; action: HumanAction }): Route => ({
+  method: 'POST',
+  path: initiativePath(props.suffix),
+  handle: async (route) => {
+    const body = await props.action({
+      root: route.options.root,
+      initiativeId: route.match[1],
+      input: await readBody({ request: route.request }),
+      trustedHost: trustedHost(route),
+    })
+    changed(route)
+    sendJson({ response: route.response, status: 200, body })
+  },
+})
+
+export const handoffRoutes: Route[] = [
+  {
+    method: 'GET',
+    path: '/api/initiatives',
+    handle: async ({ response, url, options }) => {
+      sendJson({
+        response,
+        status: 200,
+        body: await listInitiatives({ root: options.root, query: queryOf({ url }) }),
+      })
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/initiatives',
+    handle: async (route) => {
+      const body = await createInitiative({
+        root: route.options.root,
+        input: await readBody({ request: route.request }),
+      })
+      changed(route)
+      sendJson({ response: route.response, status: 201, body })
+    },
+  },
+  {
+    method: 'GET',
+    path: initiativePath(),
+    handle: async ({ response, options, match }) => {
+      sendJson({
+        response,
+        status: 200,
+        body: await getInitiative({ root: options.root, initiativeId: match[1] }),
+      })
+    },
+  },
+  {
+    method: 'GET',
+    path: initiativePath('/history'),
+    handle: async ({ response, options, match, url }) => {
+      const query = historyQuery({ url })
+      sendJson({
+        response,
+        status: 200,
+        body: await listInitiativeHistory({
+          root: options.root,
+          initiativeId: match[1],
+          afterSequence: query.afterSequence,
+          limit: query.limit,
+        }),
+      })
+    },
+  },
+  {
+    method: 'POST',
+    path: initiativePath('/scope'),
+    handle: async (route) => {
+      const body = await reviseInitiativeScope({
+        root: route.options.root,
+        initiativeId: route.match[1],
+        input: await readBody({ request: route.request }),
+      })
+      changed(route)
+      sendJson({ response: route.response, status: 201, body })
+    },
+  },
+  {
+    method: 'POST',
+    path: initiativePath('/authorization-request'),
+    handle: async (route) => {
+      const input = parseBody({
+        schema: expectedScopeBodySchema,
+        value: await readBody({ request: route.request }),
+      })
+      const body = await requestInitiativeAuthorization({
+        root: route.options.root,
+        initiativeId: route.match[1],
+        expectedScopeVersion: input.expectedScopeVersion,
+      })
+      changed(route)
+      sendJson({ response: route.response, status: 200, body })
+    },
+  },
+  {
+    method: 'POST',
+    path: initiativePath('/authorize'),
+    handle: async (route) => {
+      const body = await authorizeInitiative({
+        root: route.options.root,
+        initiativeId: route.match[1],
+        input: await readBody({ request: route.request }),
+        trustedHost: trustedHost(route),
+      })
+      changed(route)
+      sendJson({ response: route.response, status: 200, body })
+    },
+  },
+  humanInitiativeRoute({ suffix: '/pause', action: pauseInitiative }),
+  humanInitiativeRoute({ suffix: '/resume', action: resumeInitiative }),
+  humanInitiativeRoute({ suffix: '/revoke', action: revokeInitiativeAuthorization }),
+  humanInitiativeRoute({ suffix: '/cancel', action: cancelInitiative }),
+  {
+    method: 'GET',
+    path: '/api/handoffs',
+    handle: async ({ response, url, options }) => {
+      sendJson({
+        response,
+        status: 200,
+        body: await listHandoffs({ root: options.root, query: queryOf({ url }) }),
+      })
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/handoffs',
+    handle: async (route) => {
+      const body = await createHandoff({
+        root: route.options.root,
+        input: await readBody({ request: route.request }),
+      })
+      changed(route)
+      sendJson({ response: route.response, status: 201, body })
+    },
+  },
+  {
+    method: 'GET',
+    path: handoffPath(),
+    handle: async ({ response, options, match }) => {
+      sendJson({
+        response,
+        status: 200,
+        body: await getHandoff({ root: options.root, handoffId: match[1] }),
+      })
+    },
+  },
+  {
+    method: 'GET',
+    path: handoffPath('/history'),
+    handle: async ({ response, options, match, url }) => {
+      const { handoff } = await getHandoff({ root: options.root, handoffId: match[1] })
+      const query = historyQuery({ url })
+      sendJson({
+        response,
+        status: 200,
+        body: await listInitiativeHistory({
+          root: options.root,
+          initiativeId: handoff.initiativeId,
+          handoffId: handoff.id,
+          afterSequence: query.afterSequence,
+          limit: query.limit,
+        }),
+      })
+    },
+  },
+  {
+    method: 'POST',
+    path: handoffPath('/revisions'),
+    handle: async (route) => {
+      const body = await createHandoffRevision({
+        root: route.options.root,
+        handoffId: route.match[1],
+        input: await readBody({ request: route.request }),
+      })
+      changed(route)
+      sendJson({ response: route.response, status: 201, body })
+    },
+  },
+  {
+    method: 'POST',
+    path: handoffPath('/destination'),
+    handle: async (route) => {
+      const body = await assignHandoffDestination({
+        root: route.options.root,
+        handoffId: route.match[1],
+        input: await readBody({ request: route.request }),
+      })
+      changed(route)
+      sendJson({ response: route.response, status: 200, body })
+    },
+  },
+  {
+    method: 'POST',
+    path: handoffPath('/cancel'),
+    handle: async (route) => {
+      const input = parseBody({
+        schema: initiativeHumanActionInputSchema,
+        value: await readBody({ request: route.request }),
+      })
+      const body = await cancelHandoff({
+        root: route.options.root,
+        handoffId: route.match[1],
+        actor: { kind: 'human', name: input.actedBy, trusted: trustedHost(route) },
+        reason: input.reason,
+      })
+      changed(route)
+      sendJson({ response: route.response, status: 200, body })
+    },
+  },
+]

@@ -509,6 +509,8 @@ Agent Center runs two kinds of conversation:
 
 Types and conversations are local and are not committed: types live in `.agent-center/agent-types.json`, conversations in `.agent-center/conversations/<id>.json`. Editing a type is forward-only — a conversation stores the type name, prompt, model, and effort it started with, so an edit only affects conversations created afterward. A type referenced by a conversation can be archived but not deleted, and the built-in Agent Center type can never be edited, archived, or deleted.
 
+The built-in Manager type (`manager`) plans and coordinates delegated work. Only conversations started from it can originate initiatives and handoffs, which are stored in the local database rather than in conversation files. See [Agent handoffs](./agent-handoffs.md) for the domain, the API, the trust boundary, and what is not automated yet.
+
 A type's system prompt is configuration, not a permission boundary. It can guide the agent, but it cannot restrict what the agent reads or writes; there is no per-type tool allowlist or sandbox in this slice. Model and effort changes are validated against the enabled models and their runtimes before they are saved, and an unavailable model keeps the conversation's previous settings.
 
 ## UI

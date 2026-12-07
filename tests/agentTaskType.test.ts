@@ -27,7 +27,7 @@ test('the built-in Task type is startable without a feature and owns the task pr
       .filter((type) => type.builtIn)
       .map((type) => type.id)
       .sort()
-    assert.deepEqual(ids, ['content-creator', 'feature-agent', 'setup-assistant', 'task'])
+    assert.deepEqual(ids, ['content-creator', 'feature-agent', 'manager', 'setup-assistant', 'task'])
     assert.match(TASK_AGENT_BASE, /one scoped task/)
     assert.match(taskAgentBoundary({ featuresPath: 'features' }), /features\/\*\*/)
   } finally {

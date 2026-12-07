@@ -10,6 +10,7 @@ import {
   CONTENT_CREATOR_AGENT_TYPE_PROMPT,
   LEGACY_AGENT_CENTER_ASSISTANT_NAME,
   LEGACY_AGENT_CENTER_ASSISTANT_TYPE_ID,
+  MANAGER_AGENT_TYPE_ID,
   SETUP_ASSISTANT_AGENT_TYPE_ID,
   SETUP_ASSISTANT_AGENT_TYPE_PROMPT,
   agentTypeInputSchema,
@@ -29,6 +30,10 @@ import {
   agentTypeConversationCounts,
   referencedAgentTypeIds,
 } from '../agentConversations/agentConversations'
+import {
+  buildManagerAgentPrompt,
+  managerAgentPhaseOneCapabilities,
+} from '../managerAgentPrompt/managerAgentPrompt'
 import { globalProviderRoot } from '../providerSource/providerSource'
 import { readProjects } from '../../repositories/readProjects/readProjects'
 import { resolveUserDataDirectory } from '../../storage/resolveUserDataDirectory/resolveUserDataDirectory'
@@ -133,12 +138,48 @@ export function builtInContentCreatorAgentType(): AgentType {
   })
 }
 
+export function builtInManagerAgentType(): AgentType {
+  return agentTypeSchema.parse({
+    id: MANAGER_AGENT_TYPE_ID,
+    name: 'Manager',
+    description: 'Plan, delegate, coordinate, and review implementations.',
+    systemPrompt: buildManagerAgentPrompt({
+      capabilities: managerAgentPhaseOneCapabilities,
+    }).prompt,
+    defaultModelId: defaultAgentModelSettings.defaultModelId,
+    defaultEffort: defaultAgentModelSettings.defaultEffort,
+    builtIn: true,
+    instructionProfile: 'general' as const,
+    requiresFeature: false,
+    createdAt: builtInTimestamp,
+    updatedAt: builtInTimestamp,
+  })
+}
+
 const builtInAgentTypes = (): AgentType[] => [
   builtInFeatureAgentType(),
   builtInSetupAssistantAgentType(),
   builtInTaskAgentType(),
   builtInContentCreatorAgentType(),
+  builtInManagerAgentType(),
 ]
+
+/**
+ * The id a stored custom type that used `manager` before the built-in existed
+ * moves to. It keeps its name, prompt, and settings, and the next save writes
+ * it under this id, so the user's type is never dropped. It never gains the
+ * built-in Manager's capabilities.
+ */
+export const RELOCATED_CUSTOM_MANAGER_TYPE_ID = 'custom-manager'
+
+const relocateCustomManager = (props: { types: AgentType[] }): AgentType[] => {
+  if (!props.types.some((type) => type.id === MANAGER_AGENT_TYPE_ID)) return props.types
+  const ids = new Set(props.types.map((type) => type.id))
+  const id = nextTypeId({ ids, candidate: RELOCATED_CUSTOM_MANAGER_TYPE_ID })
+  return props.types.map((type) =>
+    type.id === MANAGER_AGENT_TYPE_ID ? { ...type, id } : type,
+  )
+}
 
 /** Every type but the Feature Agent starts from New Agent without a feature. */
 export function isStartableAgentType(props: { type: AgentType }): boolean {
@@ -172,7 +213,11 @@ export type AgentTypeOrigins = Record<
 const customTypes = (props: { types: AgentType[] }): AgentType[] => {
   const builtInIds = new Set(builtInAgentTypes().map((type) => type.id))
   const seen = new Set<string>()
-  return keepCustom({ types: props.types, builtInIds, seen }).map((type) =>
+  return keepCustom({
+    types: relocateCustomManager({ types: props.types }),
+    builtInIds,
+    seen,
+  }).map((type) =>
     type.requiresFeature || type.builtIn || type.instructionProfile === 'feature'
       ? {
           ...type,

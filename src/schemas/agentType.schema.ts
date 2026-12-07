@@ -58,6 +58,13 @@ export const CONTENT_CREATOR_AGENT_TYPE_PROMPT = [
   '- Do not change application code unless the user asks. Your output is ideas, outlines, and drafts.',
 ].join('\n')
 
+/**
+ * The built-in Manager plans, delegates, coordinates, and reviews
+ * implementations. Only a conversation started from this built-in type (see
+ * `typeBuiltIn` on the conversation) may originate initiatives and handoffs.
+ */
+export const MANAGER_AGENT_TYPE_ID = 'manager'
+
 /** The type this built-in absorbed; stored copies are dropped on read. */
 export const LEGACY_AGENT_CENTER_ASSISTANT_TYPE_ID = 'agent-center-assistant'
 
@@ -256,6 +263,12 @@ export const agentConversationSchema = z
     id: agentConversationIdSchema,
     typeId: agentTypeIdSchema.transform(migrateAgentTypeId),
     typeName: agentTypeNameSchema,
+    /**
+     * Set when the conversation started from a built-in type. A custom type
+     * that once used a built-in id never gets it, so a stored type id alone
+     * cannot grant built-in capabilities such as the Manager's.
+     */
+    typeBuiltIn: z.boolean().optional(),
     systemPrompt: agentPromptSchema,
     modelId: agentModelIdSchema,
     effort: agentEffortSchema,

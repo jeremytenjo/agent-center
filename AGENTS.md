@@ -88,6 +88,13 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center, the featur
 - Feature conversations and custom agent conversations share one sidebar conversation list (`D-06`): feature rows open their agents, agent rows open their chat, and the New conversation action belongs to the list header. Do not reintroduce a separate Agent conversations section.
 - The Agent Center Assistant is a chat inside the project-wide agents rail; there is no separate setup panel. Manually added assistant messages may carry persisted CTAs (`ctas` on the message) that render as actions in the thread. The setup progress renders inside the Project setup conversation. Provider CTAs open the connection flow from the chat.
 
+## Agent handoffs
+
+- The handoffs module (`src/modules/handoffs`) owns initiatives, initiative authorizations, handoffs, revisions, runs, deliveries and their events in SQLite. Conversation files stay authoritative; handoff records reference conversations and messages by id and never copy transcripts. An initiative is not a feature, and a handoff is not a feature task.
+- Only a conversation whose snapshot has the built-in `manager` type identity (`typeId` plus `typeBuiltIn`) originates initiatives and handoffs. Never grant that from a title, type name, prompt or caller-supplied label.
+- Authorizing or resuming an initiative requires the desktop host token; `confirmHuman` and names are recorded, not trusted. Do not expose authorization over MCP or to agents, and do not enable autonomous dispatch until agent-facing calls are bound to the calling conversation. Initiative authorization never authorizes merges, deployments, or feature approvals.
+- Change handoff state only through the named core operations; do not add free-form status mutations. See `docs/agent-handoffs.md`.
+
 ## UI
 
 - Use Tailwind CSS v4 utilities and the shadcn/ui components in `src/components/ui/`. Do not add a second styling system or hand-written CSS for component visuals.

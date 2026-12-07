@@ -4,6 +4,7 @@ import {
   writingDatabaseSchema,
   contentDatabaseSchema,
 } from '../../../modules/content/core/databaseSchemas'
+import { handoffsDatabaseSchema } from '../../../modules/handoffs/core/databaseSchemas'
 
 import { knowledgeDatabaseSchema } from '../../knowledge/knowledgeDatabaseSchema/knowledgeDatabaseSchema'
 import { activityDatabaseSchema } from '../../activity/activityDatabaseSchema/activityDatabaseSchema'
@@ -46,6 +47,7 @@ export const databaseSchemas: DatabaseSchema[] = [
   editorialGenerationDatabaseSchema,
   writingDatabaseSchema,
   publishingDatabaseSchema,
+  handoffsDatabaseSchema,
 ]
 
 const ownerPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/

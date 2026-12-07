@@ -11,6 +11,8 @@ const builtInNotes: Record<string, string> = {
   task: 'Start it from New Agent. It works in the project with the normal shell and file tools, and cannot change feature definitions.',
   'content-creator':
     'Start it from Explore in Content Studio’s Conversations tab, or from New Agent. It reads the attached conversation and the repository, and cannot change feature definitions.',
+  manager:
+    'Start it from New Agent for planning and discussion. Each conversation keeps its own objective. Automatic delegation to implementation agents is not available yet, so it writes handoffs for you to pass on.',
 }
 
 /** How a type is started and what it can touch. */
