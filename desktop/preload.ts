@@ -63,6 +63,7 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   updateHost: () => ipcRenderer.invoke('host:update'),
   rollbackHost: () => ipcRenderer.invoke('host:rollback'),
   chooseProject: () => ipcRenderer.invoke('project:choose'),
+  initGitAndOpenProject: () => ipcRenderer.invoke('project:init-git'),
   onProjectInitProgress: (callback: (progress: unknown) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, progress: unknown) =>
       callback(progress)

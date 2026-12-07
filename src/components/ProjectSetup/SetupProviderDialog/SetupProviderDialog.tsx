@@ -9,43 +9,40 @@ import {
   SetupProviderConnect,
   type SetupProviderChoice,
 } from '../SetupProviderConnect/SetupProviderConnect'
+import {
+  ProviderSetupSteps,
+  providerConnectDescription,
+} from '../ProviderSetupSteps/ProviderSetupSteps'
 import { useProviderScope } from '../../ProviderScope/ProviderScope'
-import { Button } from '../../ui/button'
-import { ProviderLogo } from '../../ProviderLogo/ProviderLogo'
+import { useProviderOwner } from '../../../hooks/useProviderOwner/useProviderOwner'
+import type { QuestionAnswerRecord } from '../../../schemas/agentType.schema'
 
-const providers = [
-  { choice: 'openai', logo: 'openai', label: 'OpenAI' },
-  { choice: 'claude', logo: 'anthropic', label: 'Claude' },
-  { choice: 'deepseek', logo: 'deepseek', label: 'DeepSeek' },
-  { choice: 'antigravity', logo: 'google', label: 'Antigravity' },
-] as const
+const titles: Record<SetupProviderChoice, string> = {
+  openai: 'Connect OpenAI',
+  claude: 'Connect Claude',
+  deepseek: 'Connect DeepSeek',
+  antigravity: 'Connect Antigravity',
+}
 
-/** Completes the provider connection the setup chat offered as a CTA. */
+/**
+ * Connects a provider in a dialog: one named provider (AI providers settings),
+ * or the same steps the setup conversation asks when `choosing`.
+ */
 export function SetupProviderDialog(props: {
   provider: SetupProviderChoice | null
   choosing?: boolean
-  onChoose?: (choice: SetupProviderChoice) => void
   onOpenChange: (open: boolean) => void
   onChanged: () => void
-  onConnected: () => void
+  onConnected: (answers?: QuestionAnswerRecord[], provider?: SetupProviderChoice) => void
 }) {
-  const { owner, scope } = useProviderScope()
-  const title =
-    props.provider === 'deepseek'
-      ? 'Connect DeepSeek'
-      : props.provider === 'claude'
-        ? 'Connect Claude'
-        : props.provider === 'antigravity'
-          ? 'Connect Antigravity'
-          : 'Connect OpenAI'
-  const description =
-    props.provider === 'deepseek'
-      ? `Add a DeepSeek API key for ${owner}. It stays local and is never returned to the browser.`
-      : props.provider === 'claude'
-        ? `Choose a signed-in Claude account or sign in to a new one. Claude becomes the ${scope === 'global' ? 'Agent Center' : 'project'} default.`
-        : props.provider === 'antigravity'
-          ? `Use your Antigravity CLI sign-in to load your models. Antigravity becomes the ${scope === 'global' ? 'Agent Center' : 'project'} default.`
-          : `Choose a signed-in Codex account or sign in to a new one. OpenAI becomes the ${scope === 'global' ? 'Agent Center' : 'project'} default.`
+  const { scope } = useProviderScope()
+  const { owner, target, shared } = useProviderOwner()
+  const chooseDescription =
+    scope === 'project' && shared
+      ? 'Connect once and every project on the Agent Center accounts can use it. To give this project its own provider, change it in General settings.'
+      : scope === 'global'
+        ? 'Choose a provider for Agent Center.'
+        : 'Choose a provider to use in this project.'
   return (
     <Dialog
       open={Boolean(props.provider || props.choosing)}
@@ -53,31 +50,30 @@ export function SetupProviderDialog(props: {
     >
       <DialogContent className='sm:max-w-md'>
         <DialogHeader>
-          <DialogTitle>{props.choosing ? 'Connect an AI provider' : title}</DialogTitle>
+          <DialogTitle>
+            {props.choosing || !props.provider
+              ? 'Connect an AI provider'
+              : titles[props.provider]}
+          </DialogTitle>
           <DialogDescription>
-            {props.choosing ? 'Choose a provider to use in this project.' : description}
+            {props.choosing || !props.provider
+              ? chooseDescription
+              : providerConnectDescription({ provider: props.provider, owner, target })}
           </DialogDescription>
         </DialogHeader>
         {props.choosing ? (
-          <div className='grid gap-2'>
-            {providers.map(({ choice, logo, label }) => (
-              <Button
-                key={choice}
-                className='justify-start'
-                variant='outline'
-                onClick={() => props.onChoose?.(choice)}
-              >
-                <ProviderLogo provider={logo} />
-                {label}
-              </Button>
-            ))}
-          </div>
+          <ProviderSetupSteps
+            autoFocus
+            onChanged={props.onChanged}
+            onConnected={(provider, answers) => props.onConnected(answers, provider)}
+          />
         ) : props.provider ? (
           <SetupProviderConnect
             key={props.provider}
             provider={props.provider}
+            owner={owner}
             onChanged={props.onChanged}
-            onConnected={props.onConnected}
+            onConnected={() => props.onConnected()}
           />
         ) : null}
       </DialogContent>

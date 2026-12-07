@@ -30,6 +30,7 @@ import {
   updateProviderConnection,
 } from '../../../../core/agents/agentModelSettings/agentModelSettings'
 import { readProviderUsage } from '../../../../core/agents/providerUsage/providerUsage'
+import { checkProviderApiKey } from '../../../../core/agents/providerKeyCheck/providerKeyCheck'
 import {
   readClaudeAuthStatus,
   resolveClaudeConfigDir,
@@ -610,6 +611,8 @@ export const agentModelRoutes: Route[] = [
           message: 'Enter an API key for this provider.',
         })
       try {
+        // Refuse a key the provider rejects here, not on the first message.
+        await checkProviderApiKey({ root: modelRoot, ...parsed.data })
         sendJson({
           response,
           status: 200,

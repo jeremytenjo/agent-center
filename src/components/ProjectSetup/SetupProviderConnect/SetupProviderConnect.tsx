@@ -44,10 +44,13 @@ async function selectProjectModel(props: {
  */
 export function SetupProviderConnect(props: {
   provider: SetupProviderChoice
+  /** Who the connection is saved for, when it differs from the provider scope. */
+  owner?: string
   onChanged: () => void
   onConnected: () => void
 }) {
-  const { owner } = useProviderScope()
+  const scoped = useProviderScope()
+  const owner = props.owner ?? scoped.owner
   const [apiKey, setApiKey] = useState('')
   const [busy, setBusy] = useState(false)
   const [connected, setConnected] = useState(false)

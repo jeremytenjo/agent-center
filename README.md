@@ -62,3 +62,7 @@ npm run migrate:agent-center -- --root <project-path>
 | `npm run format:check` / `npm run format` | Check or write formatting with Oxfmt       |
 
 The formatter skips `features/` so a repository-wide format never rewrites authored feature plans. Read [AGENTS.md](./AGENTS.md) and [CODING_PRACTICES.md](./CODING_PRACTICES.md) before changing the code.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

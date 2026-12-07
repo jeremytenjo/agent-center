@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Agent-first feature discovery, planning, implementation, and verification system.",
+  "license": "MIT",
   "bin": {
     "ac": "./src/cli/ac.ts"
   },

@@ -7,6 +7,7 @@ import {
   SETUP_ASSISTANT_AGENT_TYPE_ID,
   agentConversationCtaSchema,
   agentConversationTitleSchema,
+  questionAnswerRecordSchema,
 } from '../../../../schemas/agentType.schema'
 import { AgentCenterError, ERROR_CODES } from '../../../../core/errors/AgentCenterError'
 import { loadFeatureBundle } from '../../../../core/features/loadFeatureBundle/loadFeatureBundle'
@@ -333,6 +334,8 @@ export const conversationRoutes: Route[] = [
                   .object({
                     text: z.string().trim().min(1).max(4_000),
                     ctas: z.array(agentConversationCtaSchema).max(4).optional(),
+                    // A setup step the human answered, shown as its "Answered" line.
+                    answers: z.array(questionAnswerRecordSchema).max(10).optional(),
                   })
                   .strict(),
               ]),
@@ -366,6 +369,7 @@ export const conversationRoutes: Route[] = [
       const added: {
         text: string
         ctas?: z.infer<typeof agentConversationCtaSchema>[]
+        answers?: z.infer<typeof questionAnswerRecordSchema>[]
       }[] = []
       for (const message of parsed.data.messages) {
         const incoming = typeof message === 'string' ? { text: message } : message
@@ -395,6 +399,7 @@ export const conversationRoutes: Route[] = [
             role: 'agent',
             text: message.text,
             ...(message.ctas?.length ? { ctas: message.ctas } : {}),
+            ...(message.answers?.length ? { answers: message.answers } : {}),
           })),
         })
         await updateAgentConversationInbox({

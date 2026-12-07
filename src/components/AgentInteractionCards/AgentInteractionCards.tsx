@@ -101,7 +101,8 @@ export function AgentQuestionCard(props: {
   error: string | null
   onAnswer: (answer: unknown) => void
   /** Set while the card is shown: answers the current question with typed text. */
-  typedAnswerRef?: MutableRefObject<((text: string) => void) | null>
+  /** Returns true: while the card is open, everything typed answers it. */
+  typedAnswerRef?: MutableRefObject<((text: string) => boolean) | null>
   autoFocus?: boolean
 }) {
   const questions = props.question.questions
@@ -171,10 +172,11 @@ export function AgentQuestionCard(props: {
     if (!props.typedAnswerRef) return
     const ref = props.typedAnswerRef
     ref.current = (text: string) => {
-      if (!item || props.busy) return
+      if (!item || props.busy) return true
       const next = { selected, custom: { ...custom, [item.id]: text } }
       setCustom(next.custom)
       advance(next)
+      return true
     }
     return () => {
       ref.current = null
@@ -360,7 +362,13 @@ export function AgentQuestionCard(props: {
             Previous
           </Button>
         ) : null}
-        <Button type='button' size='sm' variant='outline' disabled={props.busy} onClick={skip}>
+        <Button
+          type='button'
+          size='sm'
+          variant='outline'
+          disabled={props.busy}
+          onClick={skip}
+        >
           Skip
         </Button>
         <Button

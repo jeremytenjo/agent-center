@@ -129,7 +129,12 @@ declare global {
       updateHost?: () => Promise<unknown>
       /** Restores the previous snapshot and restarts; refused while an agent runs. */
       rollbackHost?: () => Promise<unknown>
-      chooseProject: () => Promise<void>
+      chooseProject: () => Promise<
+        | import('../../../desktop/projects/projectChooser/projectChooser').ChooseProjectResult
+        | void
+      >
+      /** Runs git init in the folder Add existing project just picked, then opens it. */
+      initGitAndOpenProject?: () => Promise<void>
       /** Steps of adding or creating a project, while it initializes. */
       onProjectInitProgress?: (
         callback: (

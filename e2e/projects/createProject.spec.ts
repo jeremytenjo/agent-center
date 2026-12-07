@@ -82,19 +82,21 @@ test('creation opens a blank workspace and provider setup brings the composer ba
     await expect(
       project.getByRole('tab', { name: 'Files', exact: true }),
     ).toHaveAttribute('aria-selected', 'true')
-    await chat.getByRole('button', { name: 'Connect an AI provider' }).click()
-    const picker = project.getByRole('dialog', { name: 'Connect an AI provider' })
-    await picker.getByRole('button', { name: 'Claude', exact: true }).click()
-    const claude = project.getByRole('dialog', { name: 'Connect Claude' })
+    // The provider steps are cards in the setup conversation: one click each.
+    await chat.getByRole('button', { name: /A subscription/ }).click()
+    await chat.getByRole('button', { name: /^Claude/ }).click()
+    const claude = chat.getByRole('region', { name: 'Connect Claude' })
     await claude
       .getByRole('button', { name: /Signed in/ })
       .first()
       .click()
     await expect(claude).toBeHidden()
-    const composer = chat.getByRole('textbox', { name: 'Message this agent' })
-    await expect(composer).toBeFocused()
-    await composer.fill('Help me get started')
-    await expect(chat.getByRole('button', { name: 'Send message' })).toBeEnabled()
+    const answered = chat.getByRole('list', { name: 'Answered questions' })
+    await expect(answered).toContainText('A subscription')
+    await expect(answered).toContainText('Claude')
+    // With setup done, the assistant is handed the conversation and speaks first.
+    await expect(chat.getByText(/^Setup is done\./)).toBeVisible()
+    await expect(chat.getByRole('textbox', { name: 'Message this agent' })).toBeVisible()
     expect(await readFile(join(destination, 'Trail Notes', 'README.md'), 'utf8')).toBe(
       '# Trail Notes\n',
     )

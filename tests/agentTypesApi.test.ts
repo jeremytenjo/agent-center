@@ -7,7 +7,11 @@ import { createServer } from 'vite'
 import { appendAgentConversationMessages } from '../src/core/agents/agentConversations/agentConversations'
 import { importProviderModel } from '../src/core/agents/agentModelSettings/agentModelSettings'
 import { agentCenterApiPlugin } from '../src/server/agentCenterApi'
-import { startProjectSetupChat } from '../src/lib/projectSetup/projectSetup'
+import {
+  configCreatedMessage,
+  setupIntroMessage,
+  startProjectSetupChat,
+} from '../src/lib/projectSetup/projectSetup'
 import { setApiBase } from '../src/utils/api'
 import { createTempRepository } from './helpers/fixtures'
 
@@ -946,7 +950,7 @@ test('records each setup issue as one assistant message', async () => {
   }
 })
 
-test('starts the setup chat without a provider and offers the provider picker', async () => {
+test('starts the setup chat without a provider by saying why one is needed', async () => {
   const fixture = await createTempRepository()
   try {
     await withServer({
@@ -958,60 +962,50 @@ test('starts the setup chat without a provider and offers the provider picker', 
             issues: [],
             needsProvider: true,
           })
-          const response = await fetch(
-            `${base}/api/agent-conversations/${result.conversationId}`,
-          )
-          assert.equal(response.status, 200)
-          const body = (await response.json()) as {
-            conversation: {
-              typeId: string
-              messages: { text: string; ctas?: { action: string }[] }[]
-            }
-          }
-          assert.equal(body.conversation.typeId, 'setup-assistant')
-          assert.equal(
-            body.conversation.messages.some((message) =>
-              message.text.startsWith('Which AI provider'),
-            ),
-            false,
-          )
-          const providerMessage = body.conversation.messages.find((message) =>
-            message.text.startsWith('Connect an AI provider'),
-          )
-          assert.ok(providerMessage)
+          const read = async () =>
+            (
+              (await (
+                await fetch(`${base}/api/agent-conversations/${result.conversationId}`)
+              ).json()) as {
+                conversation: {
+                  typeId: string
+                  messages: {
+                    text: string
+                    ctas?: { action: string }[]
+                    answers?: { question: string; answer: string }[]
+                  }[]
+                }
+              }
+            ).conversation
+          const conversation = await read()
+          assert.equal(conversation.typeId, 'setup-assistant')
+          // The provider steps are cards under the thread, not message buttons.
           assert.deepEqual(
-            providerMessage.ctas?.map((cta) => cta.action),
-            ['setup-provider:choose'],
+            conversation.messages.map((message) => message.text),
+            [setupIntroMessage],
           )
+          assert.equal(conversation.messages[0]?.ctas, undefined)
+
+          // A step answered on a card leaves its "Answered" record.
+          const answers = [
+            { question: 'How should your agents run?', answer: 'An API key' },
+          ]
+          const recorded = await postJson(
+            `${base}/api/agent-conversations/${result.conversationId}/setup-messages`,
+            { messages: [{ text: 'DeepSeek is connected.', answers }] },
+          )
+          assert.equal(recorded.status, 200)
+          const after = await read()
+          assert.deepEqual(after.messages.at(-1)?.answers, answers)
+
+          // Starting again with only a written config adds its notice once.
+          await startProjectSetupChat({ issues: [], configCreated: true })
+          await startProjectSetupChat({ issues: [], configCreated: true })
+          const final = await read()
           assert.equal(
-            body.conversation.messages.some((message) =>
-              message.text.startsWith('Everything is set up'),
-            ),
-            false,
-          )
-          await startProjectSetupChat({
-            issues: [
-              {
-                id: 'config',
-                title: 'No agent-center.config.ts',
-                detail: 'Add a project config.',
-              },
-            ],
-            needsProvider: true,
-          })
-          const refreshed = (await (
-            await fetch(`${base}/api/agent-conversations/${result.conversationId}`)
-          ).json()) as {
-            conversation: {
-              messages: { text: string; ctas?: { action: string }[] }[]
-            }
-          }
-          const configMessage = refreshed.conversation.messages.find((message) =>
-            message.text.startsWith('**No agent-center.config.ts**'),
-          )
-          assert.deepEqual(
-            configMessage?.ctas?.map((cta) => cta.action),
-            ['settings:general'],
+            final.messages.filter((message) => message.text === configCreatedMessage)
+              .length,
+            1,
           )
         } finally {
           setApiBase('')

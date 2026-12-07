@@ -1,4 +1,5 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -33,7 +34,9 @@ test.describe('adding an existing project', () => {
   let notGit: string
 
   test.beforeAll(async () => {
-    launched = (await launchApp({ openProject: false })).launched
+    launched = (
+      await launchApp({ openProject: false, env: { AGENT_CENTER_SOURCE: '1' } })
+    ).launched
     notGit = await mkdtemp(join(tmpdir(), 'agent-center-e2e-not-git-'))
   })
 
@@ -42,12 +45,18 @@ test.describe('adding an existing project', () => {
     await rm(notGit, { recursive: true, force: true })
   })
 
-  test('a folder that is not a Git repository is refused and not listed', async () => {
+  test('a folder without Git is offered git init, and Cancel adds nothing', async () => {
     await chooseFolder({ launched, directory: notGit })
     await launched.window.getByRole('button', { name: 'Add existing project' }).click()
+    const name = notGit.split('/').at(-1) ?? ''
     await expect(
-      launched.window.getByText('Choose a Git project directory.'),
+      launched.window.getByText(`${name} isn’t a Git repository yet`),
     ).toBeVisible()
+    await launched.window.getByRole('button', { name: 'Cancel' }).click()
+    await expect(
+      launched.window.getByText(`${name} isn’t a Git repository yet`),
+    ).toBeHidden()
+    expect(existsSync(join(notGit, '.git'))).toBe(false)
     expect(await listedProjects({ launched })).not.toContain(notGit)
     // No project window opened for it.
     expect(
@@ -69,4 +78,25 @@ test.describe('adding an existing project', () => {
     // Opening a project replaces the Projects window.
     await expect.poll(() => launched.window.isClosed()).toBe(true)
   })
+})
+
+test('Initialize Git and open runs git init in the chosen folder and opens it', async () => {
+  const { launched } = await launchApp({
+    openProject: false,
+    env: { AGENT_CENTER_SOURCE: '1' },
+  })
+  const folder = await realpath(
+    await mkdtemp(join(tmpdir(), 'agent-center-e2e-init-git-')),
+  )
+  try {
+    await chooseFolder({ launched, directory: folder })
+    await launched.window.getByRole('button', { name: 'Add existing project' }).click()
+    await launched.window.getByRole('button', { name: 'Initialize Git and open' }).click()
+    await waitForProjectPage({ pages: () => launched.app.windows(), screen: 'project' })
+    expect(existsSync(join(folder, '.git'))).toBe(true)
+    expect(await listedProjects({ launched })).toContain(folder)
+  } finally {
+    await launched.close()
+    await rm(folder, { recursive: true, force: true })
+  }
 })

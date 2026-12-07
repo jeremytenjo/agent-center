@@ -31,7 +31,7 @@ test('reports Git and configuration issues for an unconfigured project', () => {
   const issues = deriveProjectSetupIssues({ config: base, isRepo: false })
   assert.deepEqual(
     issues.map((issue) => issue.id),
-    ['git', 'config'],
+    ['git', 'config-missing'],
   )
 })
 
@@ -53,7 +53,7 @@ test('reports config diagnostics', () => {
   })
   assert.deepEqual(
     issues.map((issue) => issue.id),
-    ['config'],
+    ['config-invalid'],
   )
   assert.match(issues[0]?.detail ?? '', /Unexpected token/)
 })

@@ -169,7 +169,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   const pendingTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [stopping, setStopping] = useState(false)
   const [questionBusy, setQuestionBusy] = useState(false)
-  const typedAnswerRef = useRef<((text: string) => void) | null>(null)
+  const typedAnswerRef = useRef<((text: string) => boolean) | null>(null)
   const [questionError, setQuestionError] = useState<string | null>(null)
   const [approvalBusy, setApprovalBusy] = useState<
     'accept' | 'acceptForSession' | 'decline' | null
@@ -370,9 +370,8 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   }, [canSend, props.onSendAvailabilityChange])
 
   const submitMessage = (): void => {
-    // While a question is open, what is typed answers it.
-    if (inspection.data?.question && typedAnswerRef.current && draft.trim()) {
-      typedAnswerRef.current(draft.trim())
+    // While a question or setup step is open, typed text it can answer goes there.
+    if (draft.trim() && typedAnswerRef.current?.(draft.trim()) === true) {
       setDraft('')
       clearAgentDraft('conversation', props.conversationId)
       return
@@ -703,14 +702,6 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
         </p>
       ) : null}
 
-      {conversation.typeId === 'setup-assistant' || isProjectSetup ? (
-        <SetupConversationProgress
-          canSend={canSend}
-          onStart={(message) => void send({ text: message, files: [] })}
-          onConnect={isProjectSetup ? setupCta.openPicker : undefined}
-        />
-      ) : null}
-
       <ConversationThread
         compact
         className='min-h-0 flex-1 gap-4 overflow-y-auto px-1 pb-2'
@@ -751,6 +742,15 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
       />
 
       <SourceControlPanel open={sourceControlOpen} onOpenChange={setSourceControlOpen} />
+      {isProjectSetup && !inspection.data?.question ? (
+        <SetupConversationProgress
+          conversationId={props.conversationId}
+          canSend={canSend}
+          onStart={(message) => void send({ text: message, files: [] })}
+          onProviderConnected={setupCta.connected}
+          typedAnswerRef={typedAnswerRef}
+        />
+      ) : null}
       {inspection.data?.question ? (
         <div className='-m-[3px] max-h-[45%] min-h-0 shrink-0 overflow-y-auto p-[3px]'>
           <AgentQuestionCard

@@ -129,7 +129,7 @@ export function AgentCenterPage(props: {
   >(null)
   const [approvalError, setApprovalError] = useState<string | null>(null)
   const [questionBusy, setQuestionBusy] = useState(false)
-  const typedAnswerRef = useRef<((text: string) => void) | null>(null)
+  const typedAnswerRef = useRef<((text: string) => boolean) | null>(null)
   const [questionError, setQuestionError] = useState<string | null>(null)
   const [delivery, setDelivery] = useState('')
   useEffect(() => {

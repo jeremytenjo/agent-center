@@ -39,6 +39,8 @@ import {
   isAgentCenterError,
 } from '../../../../core/errors/AgentCenterError'
 import { readGitCheckout } from '../../../../core/sourceControl/sourceControl'
+import { initializeGitRepository } from '../../../../core/sourceControl/initializeGitRepository'
+import { ensureDefaultProjectConfig } from '../../../../core/repositories/projectConfig/ensureDefaultProjectConfig'
 import {
   findFreePort,
   localPortOf,
@@ -160,6 +162,32 @@ export const projectRoutes: Route[] = [
               : 'Could not update the project configuration.',
         })
       }
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/project/config/default',
+    // Setup belongs to the project, so the default goes to the canonical checkout.
+    handle: async ({ response, options, broadcast }) => {
+      const result = await ensureDefaultProjectConfig({ root: options.root })
+      if (result.created && result.file)
+        broadcast({
+          type: 'project-file-changed',
+          path: result.file,
+          at: new Date().toISOString(),
+        })
+      sendJson({ response, status: 200, body: result })
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/project/git-init',
+    handle: async ({ response, options }) => {
+      sendJson({
+        response,
+        status: 200,
+        body: await initializeGitRepository({ root: options.root }),
+      })
     },
   },
   // Notes belong to the project, not a workspace: they always use the

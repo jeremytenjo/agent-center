@@ -1,0 +1,30 @@
+import useSWR from 'swr'
+
+import { useProviderScope } from '../../components/ProviderScope/ProviderScope'
+import { apiGet } from '../../utils/api'
+
+/**
+ * Who a provider connection made here is saved for. A project on the Agent
+ * Center accounts saves it there, so every project using them gets it; the
+ * copy must say so instead of naming the project.
+ */
+export function useProviderOwner(): {
+  /** The connection lands on the Agent Center accounts. */
+  shared: boolean
+  /** "Agent Center" or "this project", for sentences. */
+  owner: string
+  /** "Agent Center" or "project", before "default". */
+  target: string
+} {
+  const { scope } = useProviderScope()
+  const { data } = useSWR<{ usesGlobal: boolean }>(
+    scope === 'project' ? '/api/provider-source' : null,
+    (path: string) => apiGet<{ usesGlobal: boolean }>({ path }),
+  )
+  const shared = scope === 'global' || data?.usesGlobal === true
+  return {
+    shared,
+    owner: shared ? 'Agent Center' : 'this project',
+    target: shared ? 'Agent Center' : 'project',
+  }
+}

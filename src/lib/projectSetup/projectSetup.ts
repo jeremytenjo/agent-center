@@ -4,15 +4,16 @@ import type { ProjectConfigView } from '../../schemas/projectConfig.schema'
 import {
   SETUP_ASSISTANT_AGENT_TYPE_ID,
   type AgentConversationCta,
+  type QuestionAnswerRecord,
 } from '../../schemas/agentType.schema'
 import type {
   AgentModelSettingsView,
   AgentModelSummary,
 } from '../../schemas/agentModel.schema'
-import { projectSettingsCta, providerSetupMessage } from './providerSetupSteps'
 
 export type ProjectSetupIssue = {
-  id: 'git' | 'config'
+  /** A missing config is written with the defaults; an invalid one is the person's to fix. */
+  id: 'git' | 'config-missing' | 'config-invalid'
   title: string
   detail: string
 }
@@ -21,6 +22,8 @@ export type ProjectSetupIssue = {
 export type SetupMessage = {
   text: string
   ctas?: AgentConversationCta[]
+  /** A setup step the human answered, shown as its "Answered" line. */
+  answers?: QuestionAnswerRecord[]
 }
 
 export {
@@ -29,40 +32,46 @@ export {
   providerSetupMessage,
 } from './providerSetupSteps'
 
+/** The first thing a setup conversation says when no provider is connected. */
+export const setupIntroMessage =
+  'Agents need an AI provider to work. That’s the only thing Agent Center requires. Pick how you’d like to connect below.'
+
+/** The first thing it says when only project steps remain. */
+export const setupStepsMessage =
+  'This project needs a little setup before agents can work in it. Pick an option below.'
+
+export const configCreatedMessage =
+  'I added `agent-center.config.ts` with the default settings. Ask me if you want to change anything, like a browser preview or a separate workspace for each agent.'
+
 export const setupCompleteMessage =
   'Everything is set up. Have fun! The Agent Center Assistant stays in your agents list whenever you need help with updates, migrations, or anything else in Agent Center.'
 
-/** One assistant message per missing setup item, then the config questions. */
-export function projectSetupMessages(props: { issues: ProjectSetupIssue[] }): {
-  messages: string[]
-} {
-  const messages = props.issues.map((issue) => `**${issue.title}**\n\n${issue.detail}`)
-  if (props.issues.some((issue) => issue.title === 'No agent-center.config.ts'))
-    messages.push(
-      [
-        'I can create a minimal `agent-center.config.ts` for this project. To set it up I need:',
-        '',
-        '1. Where should the file live? The project root is the default.',
-        '2. Should agents use separate worktrees? The default is a shared workspace.',
-        '3. Which code formatter should Agent Center use when it writes files: oxfmt, Prettier, Biome, or none? The default is the one this project already sets up; I’ll check it and help set one up if it’s missing.',
-        '',
-        'A dev command is optional. If you want a browser preview, tell me how to start your dev server. I’ll use `preview.npmScript` for an npm script that serves the port in `PORT`, or `preview.command` + `preview.args` with `{port}` when the script uses a fixed port. I’ll set `workspaces.agentWorktrees` only when you choose separate worktrees.',
-        '',
-        "I’ll write the file with Agent Center’s helper so it gets types and editor support: `import { defineAgentCenterConfig } from '@agent-center/schemas/define'`, then `export default defineAgentCenterConfig({ ... })`.",
-        '',
-        'Reply with your answers. I’ll create the config at that location, verify that Agent Center loads it and formats with your formatter, and tell you what I wrote.',
-      ].join('\n'),
-    )
+/**
+ * Sent as the person's own message once setup is done, so the assistant speaks
+ * first with one question instead of leaving them to work out what to ask.
+ */
+export const setupHandoffMessage =
+  'Setup is done. I’m new to Agent Center, so keep it short. Look at what this project already has, then ask me one question where I can pick several options about what to do first, and include an option to leave it for later.'
+
+/** What the setup conversation says when it starts: a lead sentence, never a list of problems. */
+export function projectSetupMessages(props: {
+  issues: ProjectSetupIssue[]
+  needsProvider?: boolean
+  configCreated?: boolean
+}): { messages: string[] } {
+  const messages: string[] = []
+  if (props.needsProvider) messages.push(setupIntroMessage)
+  else if (props.issues.length > 0) messages.push(setupStepsMessage)
+  if (props.configCreated) messages.push(configCreatedMessage)
   if (messages.length === 0) messages.push(setupCompleteMessage)
   return { messages }
 }
 
-export async function recordSetupCompletion(props: {
-  conversationId: string
-}): Promise<void> {
+/** Hands the finished setup to the assistant, which answers with its first question. */
+export async function sendSetupHandoff(props: { conversationId: string }): Promise<void> {
   await apiPost({
-    path: `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/setup-messages`,
-    body: { messages: [{ text: setupCompleteMessage, ctas: [projectSettingsCta] }] },
+    path: `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/messages`,
+    body: { message: setupHandoffMessage, attachments: [] },
   })
 }
 
@@ -106,11 +115,13 @@ export function setupModelChoice(settings: AgentModelSettingsView): {
   }
 }
 
-/** Finds the existing setup conversation or starts a new Task agent for it. */
+/** Finds the existing setup conversation or starts a new one for it. */
 export async function startProjectSetupChat(props: {
   issues: ProjectSetupIssue[]
   fresh?: boolean
   needsProvider?: boolean
+  /** The default config was just written; say so once. */
+  configCreated?: boolean
 }): Promise<{ conversationId: string }> {
   const settings = await apiGet<AgentModelSettingsView>({
     path: '/api/agent-models',
@@ -121,21 +132,10 @@ export async function startProjectSetupChat(props: {
     )
   }
   const { modelId, effort } = setupModelChoice(settings)
-  const baseMessages = projectSetupMessages({ issues: props.issues }).messages.filter(
-    (text) => !(props.needsProvider && text === setupCompleteMessage),
-  )
-  const messages: SetupMessage[] = baseMessages.map((text) => {
-    const issue = props.issues.find((candidate) => text.includes(candidate.title))
-    const actionable = issue?.id === 'config'
-    return {
-      text,
-      ...(text === setupCompleteMessage || actionable
-        ? { ctas: [projectSettingsCta] }
-        : {}),
-    }
-  })
-  // Without a provider the assistant cannot reply, so the steps come first.
-  if (props.needsProvider) messages.unshift(providerSetupMessage)
+  // The steps themselves are cards under the thread; messages only lead in.
+  const messages: SetupMessage[] = projectSetupMessages(props).messages.map((text) => ({
+    text,
+  }))
   const existing = props.fresh
     ? { conversations: [] }
     : await apiGet<{
@@ -179,6 +179,33 @@ export async function startProjectSetupChat(props: {
   return { conversationId }
 }
 
+/**
+ * Once a provider is connected from the setup conversation: run the
+ * conversation on it and record the answers that led there.
+ */
+export async function finishProviderSetup(props: {
+  conversationId: string
+  modelId: string | null
+  effort: string | null
+  answers: QuestionAnswerRecord[]
+  provider: string
+}): Promise<void> {
+  if (props.modelId)
+    await apiPost({
+      path: `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/model`,
+      body: { modelId: props.modelId, ...(props.effort ? { effort: props.effort } : {}) },
+    }).catch(() => undefined)
+  await appendSetupMessages({
+    conversationId: props.conversationId,
+    messages: [
+      {
+        text: `${props.provider} is connected.`,
+        ...(props.answers.length ? { answers: props.answers } : {}),
+      },
+    ],
+  })
+}
+
 export function deriveProjectSetupIssues(props: {
   config: ProjectConfigView | undefined
   isRepo: boolean | undefined
@@ -189,19 +216,20 @@ export function deriveProjectSetupIssues(props: {
       id: 'git',
       title: 'Not a Git repository',
       detail:
-        'Agent Center needs Git at the project root for branches, worktrees, and features.',
+        'Agent Center uses Git for branches, worktrees, and features. This runs git init in the project folder; nothing is committed.',
     })
   }
   if (props.config) {
     if (props.config.source === 'default') {
       issues.push({
-        id: 'config',
+        id: 'config-missing',
         title: 'No agent-center.config.ts',
-        detail: 'Add a config file for this project’s Agent Center settings.',
+        detail:
+          'Agent Center couldn’t add the default config file. The assistant can create it.',
       })
     } else if (props.config.diagnostics.length > 0) {
       issues.push({
-        id: 'config',
+        id: 'config-invalid',
         title: 'Invalid agent-center.config.ts',
         detail: props.config.diagnostics
           .map((diagnostic) => diagnostic.message)

@@ -2,8 +2,13 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  configCreatedMessage,
+  deriveProjectSetupIssues,
   projectSetupMessages,
   providerSetupMessage,
+  setupHandoffMessage,
+  setupIntroMessage,
+  setupStepsMessage,
   readSetupProvider,
   setupModelChoice,
 } from '../src/lib/projectSetup/projectSetup'
@@ -11,6 +16,7 @@ import type {
   AgentModelSettingsView,
   AgentModelSummary,
 } from '../src/schemas/agentModel.schema'
+import type { ProjectConfigView } from '../src/schemas/projectConfig.schema'
 
 const model: AgentModelSummary = {
   id: 'deepseek-flash',
@@ -90,52 +96,69 @@ test('requires a provider when the default model is missing or not ready', () =>
   )
 })
 
-test('turns each missing setup item into one assistant message', () => {
+test('setup leads with why a provider is needed, never a list of problems', () => {
   const result = projectSetupMessages({
-    issues: [
-      {
-        id: 'config',
-        title: 'No agent-center.config.ts',
-        detail: 'Add a project config so Agent Center knows the preview settings.',
-      },
-    ],
+    issues: [{ id: 'git', title: 'Not a Git repository', detail: 'Run git init.' }],
+    needsProvider: true,
   })
-  assert.deepEqual(result.messages.slice(0, 1), [
-    '**No agent-center.config.ts**\n\nAdd a project config so Agent Center knows the preview settings.',
-  ])
-  assert.equal(result.messages.length, 2)
-  assert.match(result.messages[1]!, /Where should the file live\?/)
-  assert.match(result.messages[1]!, /A dev command is optional/)
-  assert.match(result.messages[1]!, /preview\.npmScript/)
-  assert.match(result.messages[1]!, /Should agents use separate worktrees\?/)
-  assert.doesNotMatch(result.messages[1]!, /features/i)
-  assert.match(result.messages[1]!, /I’ll create the config/)
-  assert.match(result.messages[1]!, /defineAgentCenterConfig/)
-  assert.match(result.messages[1]!, /PORT/)
-  assert.match(result.messages[1]!, /@agent-center\/schemas\/define/)
+  assert.deepEqual(result.messages, [setupIntroMessage])
+  assert.match(setupIntroMessage, /only thing Agent Center requires/)
+  assert.doesNotMatch(result.messages.join('\n'), /Not a Git repository/)
 })
 
-test('does not ask config questions when only other setup work remains', () => {
+test('a written default config is announced once, without asking questions', () => {
+  const result = projectSetupMessages({ issues: [], configCreated: true })
+  assert.deepEqual(result.messages, [configCreatedMessage])
+  assert.match(configCreatedMessage, /agent-center\.config\.ts/)
+  for (const jargon of [
+    /preview\.npmScript/,
+    /PORT/,
+    /oxfmt/,
+    /Where should the file live/,
+  ])
+    assert.doesNotMatch(configCreatedMessage, jargon)
+})
+
+test('remaining project steps get a short lead-in for their cards', () => {
   const result = projectSetupMessages({
-    issues: [
-      {
-        id: 'git',
-        title: 'Not a Git repository',
-        detail: 'Initialize Git at the project root.',
-      },
-    ],
+    issues: [{ id: 'git', title: 'Not a Git repository', detail: 'Run git init.' }],
   })
-  assert.equal(result.messages.length, 1)
-  assert.doesNotMatch(result.messages[0]!, /Where should the file live/)
+  assert.deepEqual(result.messages, [setupStepsMessage])
 })
 
 test('welcomes support questions when project setup is complete', () => {
   const result = projectSetupMessages({ issues: [] })
   assert.equal(result.messages.length, 1)
-  assert.match(result.messages[0]!, /Agent Center/)
   assert.match(result.messages[0]!, /Everything is set up/)
-  assert.match(result.messages[0]!, /agents list/)
   assert.match(result.messages[0]!, /updates, migrations/)
+})
+
+test('the handoff asks the assistant to lead with one multi-select question', () => {
+  assert.match(setupHandoffMessage, /one question/)
+  assert.match(setupHandoffMessage, /pick several/)
+  assert.match(setupHandoffMessage, /leave it for later/)
+})
+
+test('a missing config is set up without asking; a broken one is not overwritten', () => {
+  const base = { diagnostics: [], config: {} } as unknown as ProjectConfigView
+  assert.deepEqual(
+    deriveProjectSetupIssues({
+      config: { ...base, source: 'default' } as ProjectConfigView,
+      isRepo: true,
+    }).map((issue) => issue.id),
+    ['config-missing'],
+  )
+  assert.deepEqual(
+    deriveProjectSetupIssues({
+      config: {
+        ...base,
+        source: 'config',
+        diagnostics: [{ code: 'AC1', message: 'Bad export.', file: 'x' }],
+      } as unknown as ProjectConfigView,
+      isRepo: false,
+    }).map((issue) => issue.id),
+    ['git', 'config-invalid'],
+  )
 })
 
 test('the provider reminder opens the provider picker', () => {

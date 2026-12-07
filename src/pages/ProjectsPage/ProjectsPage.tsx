@@ -25,6 +25,7 @@ import { apiGet } from '../../utils/api'
 import { ProjectInitProgress } from '../../components/ProjectInitProgress/ProjectInitProgress'
 import type { ProjectInitProgress as InitProgress } from '../../lib/projectInitialization/projectInitialization'
 import { CreateProjectDialog } from './CreateProjectDialog/CreateProjectDialog'
+import { ProviderOnboarding } from './ProviderOnboarding/ProviderOnboarding'
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
 
 type Project = {
@@ -89,12 +90,18 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
     void refreshLogos()
     void open(project.path)
   }
-  const addExisting = async (): Promise<void> => {
+  // A folder picked without Git waits here for one click on Initialize Git.
+  const [needsGit, setNeedsGit] = useState<string | null>(null)
+  const addExisting = async (initGit = false): Promise<void> => {
     setBusy(true)
     setError(null)
     setInitProgress(null)
     try {
-      await window.agentCenterDesktop?.chooseProject()
+      const desktop = window.agentCenterDesktop
+      const result = initGit
+        ? await desktop?.initGitAndOpenProject?.()
+        : await desktop?.chooseProject()
+      setNeedsGit(result && result.status === 'needs-git' ? result.name : null)
       await mutate()
       void refreshLogos()
     } catch (failure) {
@@ -192,6 +199,7 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
             Choose a project to open its agents and workspace.
           </p>
         </div>
+        <ProviderOnboarding />
         <Input
           ref={searchRef}
           type='search'
@@ -229,6 +237,25 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
             progress={initProgress}
             onDismiss={() => setInitProgress(null)}
           />
+        ) : null}
+        {needsGit ? (
+          <Alert>
+            <AlertTitle>{needsGit} isn’t a Git repository yet</AlertTitle>
+            <AlertDescription className='flex flex-col items-start gap-2'>
+              <p className='text-pretty'>
+                Agent Center uses Git for branches, worktrees, and features. Initialize
+                Git runs git init in the folder; your files stay uncommitted.
+              </p>
+              <div className='flex flex-wrap gap-2'>
+                <Button size='sm' disabled={busy} onClick={() => void addExisting(true)}>
+                  {busy ? 'Opening…' : 'Initialize Git and open'}
+                </Button>
+                <Button size='sm' variant='ghost' onClick={() => setNeedsGit(null)}>
+                  Cancel
+                </Button>
+              </div>
+            </AlertDescription>
+          </Alert>
         ) : null}
         {createdProject ? (
           <Alert>

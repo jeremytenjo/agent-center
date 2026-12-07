@@ -66,6 +66,7 @@ import {
 } from './projects/projects'
 import { prepareProjectSettings } from './projects/projectSettings'
 import { registerProjectCreation } from './projects/registerProjectCreation/registerProjectCreation'
+import { createProjectChooser } from './projects/projectChooser/projectChooser'
 import type {
   ProjectInitProgress,
   ProjectInitStep,
@@ -1160,40 +1161,20 @@ async function openRegisteredProject(props: { directory: string }) {
     throw new Error('Project is not registered or is unavailable.')
   await openProjectWindow({ directory: props.directory })
 }
-async function chooseProject(target: AppWindow) {
-  const result = await dialog.showOpenDialog(target.window, {
-    title: 'Open project',
-    properties: ['openDirectory'],
-  })
-  const directory = result.filePaths[0]
-  if (result.canceled || !directory) return
-  // The Projects page shows the steps while the project opens in its own
-  // window; the new window shows the loading skeleton.
-  const init = target.projectsScreen
-    ? createProjectInit(target, {
-        flow: 'add',
-        projectName: path.basename(directory),
-        steps: [
-          { id: 'git', label: 'Check Git repository' },
-          { id: 'server', label: 'Start project server' },
-          { id: 'framework', label: 'Detect framework' },
-          { id: 'inspector', label: 'Prepare inspect element' },
-          { id: 'open', label: 'Open project' },
-        ],
-      })
-    : undefined
-  try {
-    await openProjectWindow({ directory, init, keepProjectsWindow: Boolean(init) })
-    const project = projectWindow(directory)
-    if (init && project?.serverUrl)
-      await prepareInspector({ url: project.serverUrl, init })
-    init?.finish()
-    if (init) closeProjectsWindow()
-  } catch (error) {
-    init?.fail(error)
-    throw error
-  }
-}
+const projectChooser = createProjectChooser<AppWindow>({
+  showOpenDialog: async (window) => {
+    const picked = await dialog.showOpenDialog(window, {
+      title: 'Open project',
+      properties: ['openDirectory'],
+    })
+    return picked.canceled ? null : (picked.filePaths[0] ?? null)
+  },
+  createProjectInit,
+  openProjectWindow,
+  projectWindow,
+  prepareInspector,
+  closeProjectsWindow,
+})
 async function showTrayMenu() {
   // Servers belong to the project window used last.
   const current = recentProjectWindow()
@@ -1988,8 +1969,12 @@ if (hasSingleInstanceLock)
     ipcMain.handle('project:choose', async (event) => {
       const target = windowFor(event.sender)
       if (!target) throw new Error('Invalid sender')
-      const { window, views, pendingPopups, previewEmulations, project } = target
-      await chooseProject(target)
+      return projectChooser.chooseProject(target)
+    })
+    ipcMain.handle('project:init-git', async (event) => {
+      const target = windowFor(event.sender)
+      if (!target?.projectsScreen) throw new Error('Invalid sender')
+      await projectChooser.initGitAndOpen(target)
     })
     ipcMain.handle('browser-history:load', (event) => {
       const target = appFrame(event)

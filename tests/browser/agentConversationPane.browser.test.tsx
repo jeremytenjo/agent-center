@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
+import { userEvent } from 'vitest/browser'
 import { SWRConfig } from 'swr'
 
 import { AgentConversationPane } from '../../src/components/AgentConversationPane/AgentConversationPane'
@@ -76,11 +77,103 @@ test.each([
     await expect.element(alert).toBeVisible()
   } else {
     await expect
-      .element(screen.getByRole('button', { name: 'Connect an AI provider' }))
+      .element(screen.getByRole('group', { name: 'How should your agents run?' }))
       .toBeVisible()
     await expect
-      .element(screen.getByRole('progressbar', { name: 'Setup progress' }))
-      .toHaveAttribute('aria-valuetext', '2 of 3 complete')
+      .element(screen.getByRole('button', { name: /A subscription/ }))
+      .toBeVisible()
     await expect.element(alert).not.toBeInTheDocument()
   }
+})
+
+const setupConversation = {
+  conversation: {
+    id: 'conversation',
+    title: 'Project setup',
+    typeId: 'setup-assistant',
+    typeName: 'Agent Center Assistant',
+    modelId: 'deepseek-flash',
+    effort: 'medium',
+    messages: [],
+  },
+}
+
+const readyModels = {
+  defaultModelId: 'deepseek-flash',
+  defaultEffort: 'medium',
+  providerDefaults: {},
+  typeDefaults: {},
+  configuredProviders: ['DeepSeek'],
+  models: [
+    {
+      id: 'deepseek-flash',
+      label: 'DeepSeek Flash',
+      shortName: 'Flash',
+      providerName: 'DeepSeek',
+      provider: 'deepseek',
+      runtime: 'dsh',
+      enabled: true,
+      ready: true,
+      efforts: ['medium'],
+    },
+  ],
+}
+
+test('a setup step picks on one click and Back returns to the previous step', async () => {
+  const responses: Record<string, unknown> = {
+    '/api/agent-conversations/conversation': setupConversation,
+    '/api/agent-models': { models: [] },
+    '/api/project/config': { source: 'config', diagnostics: [], config: { preview: {} } },
+    '/api/project/git-checkout': { isRepo: true },
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (path: string) => Response.json(responses[path] ?? {})),
+  )
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <AgentConversationPane conversationId='conversation' />
+    </SWRConfig>,
+  )
+  await screen.getByRole('button', { name: /An API key/ }).click()
+  await expect.element(screen.getByLabelText('DeepSeek API key')).toBeVisible()
+  await screen.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect
+    .element(screen.getByRole('group', { name: 'How should your agents run?' }))
+    .toBeVisible()
+  await screen.getByRole('button', { name: /A subscription/ }).click()
+  await expect
+    .element(screen.getByRole('group', { name: 'Which subscription?' }))
+    .toBeVisible()
+})
+
+test('typing part of a setup option in the composer picks it', async () => {
+  const posted: string[] = []
+  const responses: Record<string, unknown> = {
+    '/api/agent-conversations/conversation': setupConversation,
+    '/api/agent-models': readyModels,
+    '/api/project/config': { source: 'config', diagnostics: [], config: { preview: {} } },
+    '/api/project/git-checkout': { isRepo: false },
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (path: string, init?: RequestInit) => {
+      if (init?.method === 'POST') posted.push(path)
+      return Response.json(responses[path] ?? {})
+    }),
+  )
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <AgentConversationPane conversationId='conversation' />
+    </SWRConfig>,
+  )
+  await expect
+    .element(screen.getByRole('group', { name: 'Set up Git for this folder?' }))
+    .toBeVisible()
+  const composer = screen.getByRole('textbox', { name: 'Message this agent' })
+  await composer.fill('init')
+  await composer.click()
+  await userEvent.keyboard('{Enter}')
+  await expect.poll(() => posted).toContain('/api/project/git-init')
+  expect(posted.some((path) => path.endsWith('/messages'))).toBe(false)
 })
