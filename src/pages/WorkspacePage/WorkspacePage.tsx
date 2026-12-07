@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
 import {
-  CodeIcon,
   GlobeIcon,
   FolderIcon,
   ListChecksIcon,
@@ -15,6 +14,7 @@ import {
 import { WorkspaceDock } from './WorkspaceDock'
 import { TerminalDock } from '../../components/WorkspaceTerminal/TerminalDock'
 import { TerminalTabTitle } from '../../components/WorkspaceTerminal/TerminalTabTitle/TerminalTabTitle'
+import { SourceControlTabTitle } from '../../components/SourceControl/SourceControlTabTitle'
 import { openAgentRail } from '../../hooks/useAgentRailOpen/useAgentRailOpen'
 import type { ElectronPreviewState } from '../../components/ElectronPreview/ElectronPreviewPanel'
 import DockableWorkspace, {
@@ -604,12 +604,7 @@ export function WorkspacePage(props: {
           },
           {
             id: 'source-code',
-            title: (
-              <span className='inline-flex items-center gap-2'>
-                <CodeIcon aria-hidden='true' className='size-3.5' />
-                Source Code
-              </span>
-            ),
+            title: <SourceControlTabTitle />,
             label: 'Source Code',
             mountOnFirstShow: true,
             content: (
