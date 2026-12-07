@@ -1,11 +1,16 @@
 import { useState } from 'react'
 import useSWR from 'swr'
 import {
-  noAiProviderLabel,
-  useConnectedModelLabel,
-} from '../../hooks/useConnectedModelLabel/useConnectedModelLabel'
-import { ArrowUpRightIcon, BotIcon, LayersIcon, Loader2Icon } from 'lucide-react'
-import { cn } from 'cn'
+  ArrowUpRightIcon,
+  BotIcon,
+  LayersIcon,
+  LifeBuoyIcon,
+  Loader2Icon,
+  PenLineIcon,
+  SquareCheckIcon,
+  WorkflowIcon,
+  type LucideIcon,
+} from 'lucide-react'
 
 import {
   Dialog,
@@ -15,9 +20,14 @@ import {
   DialogTitle,
 } from '../ui/dialog'
 import { EmptyState, ErrorState } from '../ui/Ui'
-import { Button, buttonVariants } from '../ui/button'
+import { Button } from '../ui/button'
 import { Skeleton } from '../ui/skeleton'
-import type { AgentType } from '../../schemas/agentType.schema'
+import {
+  CONTENT_CREATOR_AGENT_TYPE_ID,
+  MANAGER_AGENT_TYPE_ID,
+  SETUP_ASSISTANT_AGENT_TYPE_ID,
+  type AgentType,
+} from '../../schemas/agentType.schema'
 import { apiGet, apiPost } from '../../utils/api'
 import { capitalizeName } from '../../lib/formatName'
 
@@ -31,18 +41,15 @@ export type AgentTypePickerProps = {
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : 'The agent type request failed.'
 
-const effortLabel = (value: string): string =>
-  `${value.charAt(0).toUpperCase()}${value.slice(1)}`
-
-// The card is the control, so the Start affordance is visual only and must not
-// become a second focusable target.
 const cardClassName =
   'flex w-full cursor-pointer items-start gap-2 rounded-xl border border-border/70 bg-card/40 p-3 text-left transition-colors hover:border-border hover:bg-card/70 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-60'
 
-const startChipClassName = cn(
-  buttonVariants({ variant: 'outline', size: 'sm' }),
-  'shrink-0',
-)
+const agentTypeIcons: Record<string, LucideIcon> = {
+  task: SquareCheckIcon,
+  [SETUP_ASSISTANT_AGENT_TYPE_ID]: LifeBuoyIcon,
+  [CONTENT_CREATOR_AGENT_TYPE_ID]: PenLineIcon,
+  [MANAGER_AGENT_TYPE_ID]: WorkflowIcon,
+}
 
 // A built-in type can be startable too: Task has no feature and no editing.
 const isStartable = (props: { type: AgentType }): boolean =>
@@ -54,21 +61,14 @@ const isStartable = (props: { type: AgentType }): boolean =>
  * feature.
  */
 export function AgentTypePicker(props: AgentTypePickerProps) {
-  const { connectedModel } = useConnectedModelLabel()
   type TypesResponse = {
     types: AgentType[]
-    startDefaults?: Record<string, { modelId: string; effort: string }>
   }
   const typesResource = useSWR<TypesResponse>(
     props.open ? '/api/agent-types' : null,
     (path: string) => apiGet<TypesResponse>({ path }),
     { revalidateOnFocus: true, shouldRetryOnError: false },
   )
-  const startModelFor = (type: AgentType): { modelId: string; effort: string } =>
-    typesResource.data?.startDefaults?.[type.id] ?? {
-      modelId: type.defaultModelId,
-      effort: type.defaultEffort,
-    }
   const [startingId, setStartingId] = useState<string | null>(null)
   const [startError, setStartError] = useState<string | null>(null)
   const types = (typesResource.data?.types ?? []).filter((type) => isStartable({ type }))
@@ -143,7 +143,7 @@ export function AgentTypePicker(props: AgentTypePickerProps) {
                     <li key='feature'>
                       <button
                         type='button'
-                        aria-labelledby='agent-feature-title agent-feature-action'
+                        aria-labelledby='agent-feature-title'
                         aria-describedby='agent-feature-description'
                         disabled={startingId !== null}
                         onClick={() => {
@@ -170,12 +170,6 @@ export function AgentTypePicker(props: AgentTypePickerProps) {
                             Plan, implement, and verify work with a feature agent.
                           </span>
                         </div>
-                        <span id='agent-feature-action' className='sr-only'>
-                          Start
-                        </span>
-                        <span aria-hidden='true' className={startChipClassName}>
-                          Start
-                        </span>
                       </button>
                     </li>
                   )
@@ -183,22 +177,21 @@ export function AgentTypePicker(props: AgentTypePickerProps) {
 
                 const id = `agent-type-${entry.type.id}`
                 const starting = startingId === entry.type.id
+                const TypeIcon = agentTypeIcons[entry.type.id] ?? BotIcon
                 return (
                   <li key={entry.type.id}>
                     <button
                       type='button'
-                      aria-labelledby={`${id}-name ${id}-action`}
+                      aria-labelledby={`${id}-name`}
                       aria-describedby={
-                        entry.type.description
-                          ? `${id}-description ${id}-meta`
-                          : `${id}-meta`
+                        entry.type.description ? `${id}-description` : undefined
                       }
                       aria-busy={starting}
                       disabled={startingId !== null && !starting}
                       onClick={() => void start(entry.type)}
                       className={cardClassName}
                     >
-                      <BotIcon
+                      <TypeIcon
                         aria-hidden='true'
                         className='mt-0.5 size-4 shrink-0 text-muted-foreground'
                       />
@@ -217,28 +210,13 @@ export function AgentTypePicker(props: AgentTypePickerProps) {
                             {entry.type.description}
                           </span>
                         ) : null}
-                        <span
-                          id={`${id}-meta`}
-                          className='text-[11px] text-muted-foreground'
-                        >
-                          {(() => {
-                            const start = startModelFor(entry.type)
-                            const running = connectedModel(start.modelId, start.effort)
-                            return running
-                              ? `${running.modelId} · ${effortLabel(running.effort)} effort`
-                              : noAiProviderLabel
-                          })()}
-                        </span>
                       </div>
-                      <span id={`${id}-action`} className='sr-only'>
-                        {starting ? 'Starting' : 'Start'}
-                      </span>
-                      <span aria-hidden='true' className={startChipClassName}>
-                        {starting ? (
-                          <Loader2Icon aria-hidden='true' className='animate-spin' />
-                        ) : null}
-                        {starting ? 'Starting…' : 'Start'}
-                      </span>
+                      {starting ? (
+                        <Loader2Icon
+                          aria-hidden='true'
+                          className='mt-0.5 size-4 shrink-0 animate-spin text-muted-foreground'
+                        />
+                      ) : null}
                     </button>
                   </li>
                 )
