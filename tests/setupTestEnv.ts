@@ -2,8 +2,13 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-// Keep test projects from creating Codex accounts in the user's home.
+// A shell launched by Agent Center inherits desktop storage paths. Give the
+// test process its own profile and let explicit desktop fixtures set their roots.
 const directory = mkdtempSync(join(tmpdir(), 'agent-center-test-runtime-'))
+delete process.env.AGENT_CENTER_GLOBAL_SETTINGS_ROOT
+delete process.env.AGENT_CENTER_SETTINGS_ROOT
+delete process.env.AGENT_CENTER_PROJECT_SETTINGS_DIR
+process.env.AGENT_CENTER_USER_DATA = join(directory, 'user-data')
 process.env.AGENT_CENTER_CODEX_ACCOUNTS = join(directory, 'codex-accounts')
 process.env.AGENT_CENTER_CLAUDE_ACCOUNTS = join(directory, 'claude-accounts')
 process.env.AGENT_CENTER_ACTIVITY_SPOOL = join(directory, 'activity-spool.sqlite')
@@ -56,4 +61,4 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
 `,
 )
 chmodSync(fakeCodex, 0o755)
-process.env.AC_CODEX_COMMAND ??= fakeCodex
+process.env.AC_CODEX_COMMAND = fakeCodex

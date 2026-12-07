@@ -96,6 +96,8 @@ export async function createTestProject(
       ),
     ),
     AGENT_CENTER_USER_DATA: userData,
+    AGENT_CENTER_CODEX_ACCOUNTS: join(userData, 'codex-accounts'),
+    AGENT_CENTER_CLAUDE_ACCOUNTS: join(userData, 'claude-accounts'),
   }
   return {
     project: {

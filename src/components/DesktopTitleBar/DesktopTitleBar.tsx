@@ -150,6 +150,8 @@ export function DesktopTitleBar() {
     return window.agentCenterDesktop?.onTitleBarMenuAction?.((action) => {
       if (action === 'toggle-pin') void togglePinRef.current()
       if (action === 'toggle-agents') toggleAgentsRef.current()
+      if (action === 'open-app-settings')
+        window.location.hash = withAgentCenterParams('#/settings/ai-providers')
     })
   }, [])
   const { data, error: loadError } = useWorkspaces()

@@ -38,6 +38,7 @@ import {
   type BrowserControlView,
 } from './browserControl/createBrowserControlServer/createBrowserControlServer'
 import { buildDockMenu } from './buildDockMenu/buildDockMenu'
+import { buildTitleBarMenu } from './buildTitleBarMenu/buildTitleBarMenu'
 import { buildTrayMenu, trayCountTitle } from './tray/tray'
 import { readInspectorRequest } from './inspectorRequest/inspectorRequest'
 import { launchScreenHtml } from './launchScreenHtml/launchScreenHtml'
@@ -1532,34 +1533,14 @@ if (hasSingleInstanceLock)
       (event, props?: { pinned?: boolean; agentsOpen?: boolean }) => {
         const window = windowFor(event.sender)?.window
         if (!window) return
-        const menu = Menu.buildFromTemplate([
-          // Only shown where the page has an agents sidebar to toggle.
-          ...(typeof props?.agentsOpen === 'boolean'
-            ? [
-                {
-                  label: props.agentsOpen ? 'Hide Agents Sidebar' : 'Show Agents Sidebar',
-                  // The renderer owns ⌘B; this only displays the shortcut.
-                  accelerator: 'CmdOrCtrl+B',
-                  registerAccelerator: false,
-                  click: () =>
-                    window.webContents.send('window:title-menu-action', 'toggle-agents'),
-                },
-                { type: 'separator' as const },
-              ]
-            : []),
-          ...(props?.pinned
-            ? []
-            : [
-                {
-                  label: 'Pin to Top',
-                  click: () =>
-                    window.webContents.send('window:title-menu-action', 'toggle-pin'),
-                },
-                { type: 'separator' as const },
-              ]),
-          { label: 'Reload', click: () => void reloadHost({ window }) },
-        ])
-        menu.popup({ window })
+        const { items } = buildTitleBarMenu({
+          agentsOpen: props?.agentsOpen,
+          pinned: props?.pinned,
+          onAction: (action) =>
+            window.webContents.send('window:title-menu-action', action),
+          onReload: () => void reloadHost({ window }),
+        })
+        Menu.buildFromTemplate(items).popup({ window })
       },
     )
     ipcMain.on('app:editable-focus', (event, editable) => {
