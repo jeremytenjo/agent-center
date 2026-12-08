@@ -1,24 +1,28 @@
 # Agent handoffs
 
 A Manager conversation plans work with you, gets your authorization for an
-initiative, and coordinates implementation conversations within it. This page
-describes the foundation that exists today (Phase 1) and what is still missing.
+initiative, and delegates implementation to other conversations. Agent Center
+dispatches each handoff, delivers its instructions, collects a structured
+report, and brings the report back to the Manager as a new turn. You authorize
+and control the work from the Manager conversation.
 
-**What works now:** the built-in Manager agent type, plus persisted, validated
-records for initiatives, authorizations, handoffs, revisions, assignments,
-execution attempts, deliveries, and their history, with an HTTP API.
+**What works now:** the built-in Manager type; initiatives, scope versions,
+authorizations, handoffs, revisions, assignments, runs, deliveries, reports, and
+their history in SQLite; agent tools bound to the calling conversation;
+automatic assignment and durable dispatch; report routing and Manager
+continuation; pause, resume, revoke, and cancel from an authorization card in
+the Manager conversation (desktop app); recovery after a runtime restart; and
+provenance on every message Agent Center delivers between conversations.
 
-**What does not exist yet:** Agent Center does not start implementation agents,
-dispatch handoffs, route reports, retry, or review on its own. There are no MCP
-handoff tools, no Handoffs panel, and no inline handoff cards. The Manager's
-prompt says so, and it writes handoffs into its conversation for you to pass on.
+**What does not exist yet:** a Handoffs panel or dashboard, cost and token
+budgets, and autonomous merging or deployment (which no authorization covers).
 
 ## The Manager agent type
 
 `manager` (Manager) is a built-in type: "Plan, delegate, coordinate, and review
 implementations." Start it from New Agent like any other type. Each conversation
-keeps its own objective, model, effort, and history, and you can run as many as
-you like. There are no Manager subtypes.
+keeps its own objective, model, effort, and history, and any number of Managers
+can run at once. Each one sees and controls only its own initiatives.
 
 Only a conversation started from the built-in type can originate initiatives and
 handoffs. At creation a conversation from any built-in type stores
@@ -27,236 +31,304 @@ handoffs. At creation a conversation from any built-in type stores
 "Manager" never grants the capability. If a project already stored a custom type
 with the id `manager`, it is kept under the id `custom-manager` with its name and
 prompt intact. Conversations created from it keep `typeId: manager`, have no
-built-in marker, and are not Managers. They are still listed in the Manager group.
+built-in marker, and are not Managers. The sidebar lists them under the
+relocated custom type (or a legacy group with their snapshot name), never under
+the built-in Manager. That is presentation only: their snapshots are not
+rewritten.
 
-The prompt is assembled by `buildManagerAgentPrompt`
-(`src/core/agents/managerAgentPrompt`) from capability flags. All of them are off
-in Phase 1. Conversations snapshot the prompt, so turning a capability on later
-affects only new Manager conversations. The Manager's delegation-first behavior
-comes from the prompt alone: it has the normal shell and file tools, and its
-prompt is not a security boundary.
+An archived Manager cannot create, revise, or dispatch anything. Archiving or
+deleting it pauses its executable initiatives and revokes its tool credential.
+Unarchiving does not resume them; you resume each one from the card.
+
+### Prompt and runtime guidance
+
+`buildManagerAgentPrompt` (`src/core/agents/managerAgentPrompt`) describes how a
+Manager works and defers tool availability to a runtime capabilities section.
+Conversations snapshot their prompt, so the capabilities cannot live in it.
+Instead, every turn appends guidance for the tools that turn actually has
+(`resolveHandoffCapability`): the Manager tools, "tools unavailable" when the
+runtime cannot serve them, or "archived". Resumed Codex threads get the same
+guidance prefixed to the message, because the thread keeps its first
+instructions. Existing Manager conversations from Phase 1 therefore pick up the
+tools without being rewritten. The prompt is not a security boundary: the
+Manager has the normal shell and file tools.
 
 ## Domain
 
 The domain lives in the `handoffs` module (`src/modules/handoffs/{core,server}`).
-Its contracts are in `src/schemas/handoff.schema.ts`. The UI, the API, and future
+Its contracts are in `src/schemas/handoff.schema.ts` and
+`src/schemas/handoffTools.schema.ts`. The UI, the API, the coordinator, and the
 agent tools call the same core operations.
 
 - An **initiative** belongs to one project and one Manager conversation. It has a
   title, an objective, and a list of immutable **scope versions**. Each version
   holds the scope, requirements, constraints, acceptance criteria, exclusions,
-  and execution limits. A Manager can own many initiatives.
+  and execution limits.
 - An **authorization** approves one exact scope version and copies its limits.
   At most one authorization is active per initiative. A new scope version is
-  never covered by an earlier authorization. Authorizing it supersedes the old
-  authorization, and the old record is kept.
-- A **handoff** belongs to one initiative, and through it to that project and
-  Manager. Storage rejects moving it to another initiative. Handoffs can relate to
-  an earlier handoff (`relatedHandoffId`).
-- A **revision** holds the complete instructions: objective, instructions,
-  requirements, constraints, acceptance criteria, verification, the scope version
-  it was written under, and an optional source message id. Revisions are append
-  only. The first run that reserves a revision commits it, and storage refuses
-  any later change. Editing instructions means writing a new revision.
-- An **assignment** records which conversation a handoff is sent to. Replacing
-  the destination ends the current assignment and keeps it in the history.
-- A **run** is one execution attempt of one revision. It records the
-  authorization, scope version, assignment, and destination it used, and refers
-  to existing activity session, provider session or turn, workspace, branch, and
-  report message ids. It does not copy them.
+  never covered by an earlier authorization.
+- A **handoff** belongs to one initiative. It can relate to an earlier handoff
+  (`relatedHandoffId`) so the work continues in the same conversation.
+- A **revision** holds the complete instructions and the scope version it was
+  written under. Revisions are append only and freeze when first dispatched.
+- An **assignment** records which conversation a handoff goes to.
+- A **run** is one execution attempt of one revision.
+- A **report** is the implementation agent's structured account of one run
+  (`handoff_reports`, one per run, immutable).
 - A **delivery** records one logical message between the Manager and an
-  implementation conversation, with a purpose, a status, an attempt count, and a
-  unique idempotency key.
-- **Events** form an append-only history of every transition. Each one records
-  its actor, scope version, revision, authorization, run, or delivery. An event is
-  written in the same transaction as its state change.
+  implementation conversation, with a unique idempotency key.
+- **Events** form an append-only history, written in the same transaction as
+  each state change.
 
 ### Lifecycles
 
 Initiative: `draft → awaiting_authorization → authorized → active`, with
 `awaiting_decision` and `paused` side states, ending in `completed`, `failed`,
-or `cancelled`. Authorization status is separate: `active`, `superseded`,
-`revoked`, or `closed`. Pausing keeps the authorization. Revoking it, or changing
-the scope, sends the initiative back to `awaiting_authorization`.
+or `cancelled`. Revoking the authorization, or changing the scope, sends it back
+to `awaiting_authorization`.
 
-Handoff: `draft → ready → queued → implementing → awaiting_review →
-accepted`, plus `clarification_required`, `changes_requested`, `failed`, and
-`cancelled`. A handoff becomes `ready` once it has a revision and a destination.
-There is no approval for individual handoffs. `accepted` and `cancelled` are
-final, and storage refuses to reopen them. Accepting a handoff accepts its
-delegated outcome only. It never merges, deploys, or approves a feature plan.
+Handoff: `draft | ready → queued → implementing → awaiting_review → accepted`,
+plus `clarification_required`, `changes_requested`, `failed`, and `cancelled`.
+`queued` with no active run is the durable dispatch request. `accepted` and
+`cancelled` are final. Accepting a handoff never merges, deploys, or approves a
+feature plan.
 
 Run: `reserved → running → completed | failed | interrupted`, or
 `reserved → cancelled` when the reservation is released.
 
-Both transition tables live in `handoffLifecycle`. Every change goes through a
-named operation, and no operation sets an arbitrary status.
+## The loop
 
-### Reserving a run
+1. **Plan.** The Manager creates an initiative (`initiative_create`) and asks for
+   authorization (`initiative_request_authorization`). The card above the
+   composer shows the title, objective, scope, and limits.
+2. **Authorize.** You press Authorize. The desktop host shows a native
+   confirmation and records your OS user name. Nothing runs before this.
+3. **Delegate.** The Manager writes handoffs (`handoff_create`) and dispatches
+   them (`handoff_dispatch`). Dispatch validates the request, moves the handoff
+   to `queued`, and returns at once; the Manager ends its turn instead of
+   polling.
+4. **Assign.** The coordinator picks a destination deterministically
+   (`planHandoffAssignment`), in this order: the handoff's current destination;
+   the conversation that ran its previous revision; the conversation of the
+   related handoff; otherwise a new Task conversation with the Task defaults.
+   `newConversation: true` skips continuity. A preferred conversation that is
+   busy with another handoff makes this one wait instead of starting a parallel
+   conversation. New conversations get a stable id derived from the handoff and
+   its assignment count, so a retry after a crash finds the one it made.
+5. **Dispatch.** Under the destination's conversation lock, the coordinator
+   re-checks authorization and eligibility, reserves the run, records the
+   instruction delivery, and starts a turn with the instructions. A conversation
+   that is answering someone else keeps its turn; the handoff waits.
+6. **Report.** The implementation agent calls `handoff_submit_report` once.
+   If the turn ends without a report, Agent Center asks once
+   (`report_request`); if it still has none, the run fails with "ended without a
+   report".
+7. **Return.** The outcome goes back to the Manager as a new turn: the report,
+   plus evidence Agent Center recorded itself (how the turn ended, the runtime
+   error, the files the runtime saw change). Agent-reported content and runtime
+   evidence are labeled separately. If the initiative is no longer executable,
+   the Manager is archived, or its runtime cannot run, the outcome is kept as a
+   message without starting a turn.
+8. **Review.** The Manager accepts the handoff or requests changes
+   (`handoff_review`), writes a new revision (`handoff_revise`), and dispatches
+   again. The new run goes to the same conversation and its instructions
+   include the previous report and the feedback.
 
-`reserveHandoffRun` is the gate that the Phase 2 dispatcher will call. It
-requires all of the following:
+### Clarifications
 
-- an initiative in `authorized` or `active` state, with an active authorization
-  of the current scope version
-- a current revision written under that authorized scope version, so stale
-  scope references are rejected
-- an existing Manager conversation, so deleting the Manager stops new work
-- an existing, unarchived, eligible destination: a Task or custom-type
-  conversation that is not the Manager or another Manager, not a feature agent,
-  and not the setup assistant or content creator
-- no other reserved or running run on that destination; a partial unique index
-  enforces this in storage as well
-- room under the authorized limits
+When an implementation turn stops on a question or a permission request, the
+handoff moves to `clarification_required` and the Manager thread gets a notice
+with a link. You answer in the implementation conversation, through the
+existing question or approval card; the handoff returns to `implementing`.
+Agents never answer for you.
 
-A failed attempt keeps its record. A retry is a new run.
+### Notices and provenance
 
-### Execution limits
+Messages Agent Center delivers carry a `handoff` marker (`instructions`,
+`report_request`, `report`, `failure`, `notices`). The thread shows where each
+came from and links to the other conversation, so a delivered message never
+reads as something you typed. Lifecycle changes (authorized, paused, revoked,
+destination assigned, run started, clarification requested, attention
+required, interrupted, and so on) appear as compact notices in an idle Manager
+thread. Notices are written only while the Manager is idle and under its lock,
+so they never race a running turn.
 
-Each scope version has limits: `maxConcurrentRuns` (default 1),
-`maxAttemptsPerHandoff` (3), `maxRevisionCycles` (3, counted as revisions written
-after the first dispatch), and `maxTotalAttempts` (20). The optional
-`maxDurationMinutes` is stored but not measured. Agent Center does not track
-cost or tokens. Limits change only through a new scope version, which needs a new
-human authorization, so a Manager cannot raise its own limits. Reaching an
-attempt or revision limit records `execution_limit_reached` and moves the
-initiative to `awaiting_decision`. Reaching the concurrency limit only refuses
-the reservation. These limits are separate from provider subscription limits and
-from runtime permission prompts.
+## Agent tools
+
+Agent tools are an MCP stdio server (`agent-center-handoffs`,
+`src/mcp/handoffServer.ts`) that Agent Center adds to a conversation's runtime.
+
+- **Manager:** `initiative_create`, `initiative_get`, `initiative_list`,
+  `initiative_revise_scope`, `initiative_request_authorization`,
+  `initiative_request_decision`, `initiative_complete`, `handoff_create`,
+  `handoff_get`, `handoff_list`, `handoff_revise`, `handoff_dispatch`,
+  `handoff_review`.
+- **Implementation:** `handoff_get_assignment`, `handoff_submit_report`. A Task
+  or custom-type conversation gets these once it has been assigned a handoff.
+
+No tool takes a caller identity, a conversation to act as, a repository root, or
+a human approval. There is no tool to authorize, resume, merge, or deploy.
+
+### Caller identity
+
+The runtime supervisor issues each eligible conversation a random credential per
+role. It keeps only the hash in memory and writes the credential to a `0600`
+file in its private directory. The MCP server gets the file path and the local
+socket path through its environment (never argv), reads the credential per
+call, and sends it with each request over the socket (`h.sock`). The supervisor
+maps the credential to the conversation and role, and every tool checks
+ownership: a Manager sees only its own initiatives and handoffs, and an
+implementation conversation sees only its own run. Credentials never appear in
+transcripts, logs, or tool results. They are revoked when the conversation is
+archived or deleted and cleared when the supervisor stops.
+
+**Threat model.** This binds tool calls to the conversation the runtime started.
+It is not a boundary against a deliberate process running as the same OS user,
+which can read the supervisor's files. Agents have shell access, so the human
+actions do not rely on it: they need the desktop host token.
+
+### Providers
+
+The handoff server is passed to every runtime the conversation runner drives:
+Claude Code (`--mcp-config`; the warm process pool restarts when the server set
+changes), Codex (app server restart when the capability key changes),
+DeepSeek (DSH), and Antigravity. Feature agents are unaffected and get no
+handoff tools.
+
+Antigravity (`agy acp`) asks permission before every MCP tool call. The client
+allows calls to the handoff server's own tools once, without asking
+(`isAgentCenterHandoffTool`), and only when that server is in the session.
+Every other permission request still goes to you.
+
+What has been checked against real providers:
+
+- `tests/handoffRoundTrip.test.ts` runs the whole loop with the deterministic
+  fake Claude Code CLI, in `npm run test`.
+- `tests/handoffRealProviders.test.ts` is opt-in
+  (`AC_REAL_PROVIDERS=claude,codex,antigravity`) and spends from your plans. A
+  real implementation agent reads its assignment and submits a report through
+  the tools, and the report reaches the Manager. Claude Code and Antigravity
+  passed on 2026-12-07.
+- Codex: the CLI parses the generated `-c mcp_servers…` overrides exactly
+  (`codex mcp get`), but no real Codex turn has run yet.
+- DSH: `tests/dshHandoffPatch.test.ts` checks the generated YAML patch. No real
+  DeepSeek turn has run.
 
 ## Authorization and trust
 
-The local API has no user authentication, and agents run with shell access on
-the same machine. A `confirmHuman` flag or a name in the request body is
-therefore recorded but never trusted as proof that a human acted.
+The local API has no user authentication, and agents can reach it. So:
 
-- **Authorize** and **resume** can raise or restore what a Manager is allowed to
-  do. They require the desktop host token in the `x-agent-center-host` header.
-  It is the same secret the Electron main process already uses for publishing.
-  The main process mints it, the server removes it from its environment at
-  startup, and agents never inherit it. Without the token these operations fail
-  with `E_REPOSITORY_BOUNDARY` (403). Outside the desktop app there is no token,
-  so authorization is unavailable.
-- **Pause**, **revoke**, and **cancel** only restrict what a Manager can do. They
-  accept `confirmHuman` and record whether the token was present
-  (`actor.trusted`).
-- Creating initiatives, revising scope, requesting authorization, creating
-  handoffs and revisions, and assigning destinations validate the referenced
-  Manager conversation by its built-in identity. The API does not yet
-  authenticate which conversation made the call. Phase 2 must bind agent-facing
-  tools to the calling conversation before any autonomous mutation is enabled.
-- Initiative authorization never authorizes Git merges, deployments,
-  destructive repository operations, feature plan or rubric approvals, or
-  provider permission bypasses. The feature workflow is unchanged.
+- **Every initiative and handoff mutation over HTTP needs the desktop host
+  token** (`x-agent-center-host`). Agents change state only through their
+  tools. Reads stay open for the UI.
+- **The authorization card** calls the `handoffs:control` IPC
+  (`desktop/handoffControl`). The main process checks the request came from the
+  focused project page, shows a native confirmation for authorize, resume,
+  revoke, and cancel (pause needs none), and calls the API with the token. The
+  name recorded is the OS user name; a body flag or a name is never proof.
+- **There is no fallback.** Outside the desktop app the card explains that
+  these actions are only available in the desktop app.
+- Authorization never covers Git merges, deployments, destructive repository
+  operations, feature plan or rubric approvals, or provider permission
+  bypasses. The feature workflow is unchanged.
 
-No desktop UI sends the host token yet. Phase 1 therefore has no way for a
-person to authorize an initiative from the app. That arrives with the
-authorization UI and a main-process IPC bridge. Tests call the core directly or
-send the token.
+## Execution limits
 
-## Storage and deletion
+Each scope version has limits: `maxConcurrentRuns` (default 1),
+`maxAttemptsPerHandoff` (3), `maxRevisionCycles` (3), `maxTotalAttempts` (20),
+and an optional `maxDurationMinutes`. Limits change only through a new scope
+version and a new authorization.
+
+- Reaching the concurrency limit makes the next handoff wait.
+- Reaching an attempt or revision limit moves the initiative to
+  `awaiting_decision`.
+- `maxDurationMinutes` bounds one run. The coordinator checks it every cycle
+  (about every two seconds) and stops a run that has been running longer,
+  recording it as interrupted.
+- Agent Center does not track cost or tokens.
+
+## Pause, resume, revoke, cancel
+
+- **Pause** stops new dispatches. Runs that already started finish their turn
+  and report.
+- **Resume** needs the host and continues with the same authorization.
+- **Revoke** stops running turns at once, interrupts their runs, and returns the
+  initiative to `awaiting_authorization`.
+- **Cancel** closes the initiative, cancels its open handoffs, and stops running
+  turns. Cancelling a single handoff stops its run too.
+
+Stopped work is routed to the Manager as a kept message, not a new turn, because
+the initiative can no longer continue on its own.
+
+## Recovery
+
+The coordinator (`handoffCoordinator`) runs inside the detached runtime
+supervisor, the process that owns every conversation turn, so it keeps working
+when no window is open. It acts only from durable records, every cycle:
+
+1. stop runs that must not continue (revoked, cancelled, closed, over time)
+2. settle runs whose turn ended
+3. record an outcome delivery for each finished run
+4. deliver outcomes to Managers
+5. assign and reserve queued handoffs
+6. deliver reserved runs' instructions
+7. add notices to idle Manager threads
+
+Each send is marked (`submitted_at`) before it starts. After a crash, a marked
+delivery is looked up in the destination thread by its marker before anything
+is sent again, so a message is never delivered twice. Conversation ownership
+that the supervisor cannot confirm is skipped, not guessed. A delivery that
+fails three times releases the run and flags the handoff for attention
+(`attention_reason`); dispatching again clears it.
+
+Deleting an implementation conversation cancels a reserved run (the handoff
+stays queued for a new destination) or interrupts a running one (the handoff
+fails, keeping its history). An archived destination keeps its tools while it
+finishes a running run, then gets no new work. Nothing in this module deletes
+conversations, worktrees, or branches.
+
+## Storage
 
 The records live in the shared local SQLite database under the schema owner
-`handoffs` (tables `initiatives`, `initiative_scope_versions`,
-`initiative_authorizations`, `handoffs`, `handoff_revisions`,
-`handoff_assignments`, `handoff_runs`, `handoff_deliveries`, `handoff_events`).
-They are operational records that cannot be rebuilt, so `npm run db:backup`
-covers them. Every row carries or inherits the permanent activity project id,
-and every query filters by it.
-
-Conversation files stay authoritative for transcripts, and handoff records refer
-to conversations and messages only by id. Deleting a conversation through the
-existing actions does not touch handoff records. The handoff's instructions,
-authorizations, and history stay, so earlier work can still be explained. The
-conversation's messages are not copied anywhere. A deleted destination is no
-longer eligible and can be replaced. A deleted Manager stops every one of its
-initiatives from reserving new work. Cancelling or completing an initiative or
-handoff never deletes conversations, worktrees, or branches.
+`handoffs`. Migration v2 adds `handoff_reports` and the recovery columns
+(`handoffs.attention_reason`, `handoff_runs.report_requested_at`,
+`handoff_deliveries.submitted_at`). The records cannot be rebuilt, so
+`npm run db:backup` covers them; back up before upgrading. Conversation files
+stay authoritative for transcripts; handoff records refer to conversations and
+messages by id and never copy transcripts.
 
 ## HTTP API
 
 ```text
 GET  /api/initiatives?managerConversationId&status&limit&cursor
-POST /api/initiatives                         # create a draft with scope version 1
-GET  /api/initiatives/:id                     # initiative, scope versions, authorizations, handoffs
-GET  /api/initiatives/:id/history?after&limit # append-only events
-POST /api/initiatives/:id/scope               # { expectedScopeVersion, reason, scope }
-POST /api/initiatives/:id/authorization-request  # { expectedScopeVersion }
-POST /api/initiatives/:id/authorize           # host token; { confirmHuman, authorizedBy, expectedScopeVersion, note? }
-POST /api/initiatives/:id/pause               # { confirmHuman, actedBy, reason? }
-POST /api/initiatives/:id/resume              # host token; same body
-POST /api/initiatives/:id/revoke              # same body
-POST /api/initiatives/:id/cancel              # same body
+POST /api/initiatives                            # host token
+GET  /api/initiatives/:id                        # initiative, scope versions, authorizations, handoffs
+GET  /api/initiatives/:id/history?after&limit
+POST /api/initiatives/:id/scope                  # host token
+POST /api/initiatives/:id/authorization-request  # host token
+POST /api/initiatives/:id/authorize              # host token; { confirmHuman, authorizedBy, expectedScopeVersion, note? }
+POST /api/initiatives/:id/pause|resume|revoke|cancel  # host token; { confirmHuman, actedBy, reason? }
 GET  /api/handoffs?initiativeId&managerConversationId&destinationConversationId&status&limit&cursor
-POST /api/handoffs                            # { initiativeId, title, objective, relatedHandoffId?, revision? }
-GET  /api/handoffs/:id                        # handoff, revisions, assignments, runs, deliveries
+POST /api/handoffs                               # host token
+GET  /api/handoffs/:id
 GET  /api/handoffs/:id/history
-POST /api/handoffs/:id/revisions              # { expectedRevision, objective, instructions, ... }
-POST /api/handoffs/:id/destination            # { conversationId, expectedConversationId, reason? }
-POST /api/handoffs/:id/cancel                 # { confirmHuman, actedBy, reason? }
+POST /api/handoffs/:id/revisions                 # host token
+POST /api/handoffs/:id/destination               # host token
+POST /api/handoffs/:id/cancel                    # host token
 ```
 
-Lists are newest first, return at most 100 items, and continue from
-`nextCursor`. The destination filter matches every conversation a handoff was
-ever assigned to. Errors use the standard shape:
-
-- 400: invalid input, a non-Manager origin, or an ineligible destination
-- 403: missing host token
-- 404: not found in this project
-- 409: an invalid transition, a stale scope or revision, a destination that
-  changed, a busy destination, or a reached limit
-
-Every mutation broadcasts a `handoffs-changed` event on `/api/events`.
-
-Runs, reviews, deliveries, decision requests, and initiative completion are core
-operations only (`reserveHandoffRun`, `startHandoffRun`, `finishHandoffRun`,
-`releaseHandoffRun`, `reviewHandoff`, `recordHandoffDelivery`,
-`recordHandoffDeliveryOutcome`, `requestInitiativeDecision`, `closeInitiative`).
-They have no HTTP endpoints until the runtime phase.
+Errors: 400 invalid input or ineligible conversation, 403 missing host token,
+404 not found in this project, 409 invalid transition or stale version. HTTP
+mutations broadcast `handoffs-changed` on `/api/events`. Changes made in the
+supervisor (the coordinator and the agents' tools) do not, so the card polls
+every 3 seconds. `e2e/agents/initiativeAuthorization.spec.ts` checks that an
+open card picks up a Manager's request, and the native confirmation flow.
 
 ## Concurrency
 
-Every mutation runs in one `BEGIN IMMEDIATE` transaction. It re-reads state
-inside the transaction and writes the state change and its event together. Scope
-revisions, authorizations, and revisions carry the version the caller saw and
-fail when it is stale. Assignments carry the destination the caller saw. Storage
-backs the domain checks with these rules:
-
-- one active authorization per initiative
-- one open assignment per handoff
-- one active run per destination conversation and per handoff
-- unique delivery idempotency keys per project
-- composite foreign keys that tie handoffs, revisions, runs, and authorizations
-  to their initiative
-- triggers that keep immutable records immutable
-
-Conversation checks read files before the transaction. A conversation deleted in
-that window is caught at the next reservation. Records persist across restarts.
-The database records reserved and running runs and pending deliveries, so the
-runtime phase can reconcile work that was interrupted.
-
-## Next phase integration points
-
-- **Assignment service.** Decide between a new Task conversation and reuse from
-  `relatedHandoffId`, assignment history, and run outcomes. Create it with
-  `createAgentConversation`, then call `assignHandoffDestination`.
-- **Dispatch.** Take the destination with `reserveHandoffRun`. Record the
-  instructions with `recordHandoffDelivery` (key
-  `instructions:<handoff>:<revision>`), then send the message through
-  `conversationRunner` (`src/server/agents/conversationRunner`). After that, call
-  `startHandoffRun` with the activity and provider session ids. Call
-  `releaseHandoffRun` if sending fails. Respect the conversation's existing
-  `workingSince` busy state as well as the reservation.
-- **Completion.** Use the runner's turn-end hook to call `finishHandoffRun` with
-  the report message id. Route the report with an `implementation_report`
-  delivery.
-- **Agent tools.** Expose the Manager and implementation operations through MCP
-  or the CLI only after the caller is bound to its own conversation by a
-  server-issued per-conversation credential. Never accept the caller's
-  conversation id as given.
-- **Recovery.** At startup, reconcile `reserved` and `running` runs and `pending`
-  or `failed` deliveries against `runtimeRecovery`. Revocation and cancellation
-  leave running runs alone today. The supervisor must interrupt them and call
-  `finishHandoffRun` with `interrupted`.
-- **Authorization UI.** Add a main-process IPC call that sends
-  `x-agent-center-host`, in the same way publishing does.
+Every mutation runs in one `BEGIN IMMEDIATE` transaction and writes its event
+with the state change. Storage enforces one active authorization per
+initiative, one open assignment per handoff, one active run per destination and
+per handoff, unique delivery keys, one report per run, and immutability of
+frozen records. Every coordinator action on a conversation runs under the same
+per-conversation lock as sends, archiving, and deletion.

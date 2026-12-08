@@ -291,5 +291,42 @@ export const handoffsDatabaseSchema: DatabaseSchema = {
       END;
     `,
     },
+    {
+      version: 2,
+      name: 'add implementation reports and dispatch recovery markers',
+      sql: `
+      CREATE TABLE handoff_reports (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL REFERENCES activity_projects(id),
+        initiative_id TEXT NOT NULL,
+        handoff_id TEXT NOT NULL,
+        revision INTEGER NOT NULL,
+        run_id TEXT NOT NULL UNIQUE REFERENCES handoff_runs(id),
+        conversation_id TEXT NOT NULL,
+        outcome TEXT NOT NULL CHECK (outcome IN ('completed', 'partial', 'blocked', 'failed')),
+        report_json TEXT NOT NULL,
+        submitted_at TEXT NOT NULL,
+        FOREIGN KEY (handoff_id, initiative_id) REFERENCES handoffs(id, initiative_id),
+        FOREIGN KEY (handoff_id, revision) REFERENCES handoff_revisions(handoff_id, revision)
+      ) STRICT;
+      CREATE INDEX handoff_reports_by_handoff ON handoff_reports(handoff_id, submitted_at);
+      CREATE TRIGGER handoff_reports_immutable_update
+      BEFORE UPDATE ON handoff_reports
+      BEGIN
+        SELECT RAISE(ABORT, 'Implementation reports are immutable.');
+      END;
+      CREATE TRIGGER handoff_reports_immutable_delete
+      BEFORE DELETE ON handoff_reports
+      BEGIN
+        SELECT RAISE(ABORT, 'Implementation reports are immutable.');
+      END;
+
+      ALTER TABLE handoffs ADD COLUMN attention_reason TEXT;
+      ALTER TABLE handoff_runs ADD COLUMN report_requested_at TEXT;
+      ALTER TABLE handoff_deliveries ADD COLUMN submitted_at TEXT;
+      CREATE INDEX handoffs_awaiting_dispatch ON handoffs(project_id, status) WHERE status = 'queued';
+      CREATE INDEX handoff_runs_active ON handoff_runs(project_id, status) WHERE status IN ('reserved', 'running');
+    `,
+    },
   ],
 }

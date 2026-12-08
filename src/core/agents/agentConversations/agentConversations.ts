@@ -26,6 +26,7 @@ import {
   agentConversationSchema,
   migrateAgentTypeId,
   agentConversationUpdateInputSchema,
+  MANAGER_AGENT_TYPE_ID,
   conversationChangeDiffLimit,
   type AgentConversation,
   type AgentConversationInput,
@@ -36,7 +37,10 @@ import {
 } from '../../../schemas/agentType.schema'
 import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { resolveAgentTypeModelDefault } from '../agentModelSettings/agentModelSettings'
-import { readAgentTypes } from '../agentTypes/agentTypes'
+import {
+  readAgentTypes,
+  RELOCATED_CUSTOM_MANAGER_TYPE_ID,
+} from '../agentTypes/agentTypes'
 import { readProjectConfig } from '../../repositories/projectConfig/projectConfig'
 
 import type { z } from 'zod'
@@ -64,6 +68,8 @@ export type AgentConversationSummary = {
   id: string
   typeId: string
   typeName: string
+  /** Set when the conversation was started from a built-in type. */
+  typeBuiltIn?: boolean
   title?: string
   modelId: string
   effort: string
@@ -313,12 +319,24 @@ export async function getAgentConversation(props: {
 export async function createAgentConversation(props: {
   root: string
   input: AgentConversationInput | unknown
+  /**
+   * A server-chosen id, so a creation retried after a crash finds the
+   * conversation it already made instead of making a second one.
+   */
+  id?: string
 }): Promise<AgentConversation> {
   const input = parseOrThrow({
     schema: agentConversationInputSchema,
     value: props.input,
     fallbackMessage: 'The conversation is invalid.',
   })
+  if (props.id) {
+    assertConversationId({ id: props.id })
+    const existing = await readConversation({ root: props.root, id: props.id }).catch(
+      () => null,
+    )
+    if (existing) return existing
+  }
   const { types } = await readAgentTypes({ root: props.root })
   const type = types.find((candidate) => candidate.id === input.typeId)
   if (!type) {
@@ -356,7 +374,7 @@ export async function createAgentConversation(props: {
   })
   const conversation = agentConversationSchema.parse({
     schemaVersion: 1,
-    id: randomUUID(),
+    id: props.id ?? randomUUID(),
     typeId: type.id,
     // Snapshot the type so later edits apply only to new conversations.
     typeName: type.name,
@@ -416,6 +434,7 @@ export async function appendAgentConversationMessages(props: {
     ctas?: AgentConversationMessage['ctas']
     answers?: AgentConversationMessage['answers']
     changes?: { path: string; kind?: string; diff?: string }[]
+    handoff?: AgentConversationMessage['handoff']
   }[]
 }): Promise<AgentConversation> {
   if (props.messages.length === 0) {
@@ -430,6 +449,7 @@ export async function appendAgentConversationMessages(props: {
     ...(message.attachments?.length ? { attachments: message.attachments } : {}),
     ...(message.ctas?.length ? { ctas: message.ctas } : {}),
     ...(message.answers?.length ? { answers: message.answers } : {}),
+    ...(message.handoff ? { handoff: message.handoff } : {}),
     ...(message.changes?.length
       ? {
           changes: message.changes.slice(0, 50).map((change) => ({
@@ -640,6 +660,7 @@ export function summarizeAgentConversation(props: {
     id: conversation.id,
     typeId: conversation.typeId,
     typeName: conversation.typeName,
+    ...(conversation.typeBuiltIn ? { typeBuiltIn: true } : {}),
     ...(conversation.title ? { title: conversation.title } : {}),
     modelId: conversation.modelId,
     effort: conversation.effort,
@@ -678,6 +699,27 @@ export function groupAgentConversationsByType(props: {
   })
 }
 
+/**
+ * A conversation started from a custom type that used the `manager` id before
+ * the built-in Manager existed has no `typeBuiltIn` snapshot. It belongs with
+ * the relocated custom type (or, if that is gone, its own legacy group), never
+ * under the built-in Manager. This is presentation only: the conversation's
+ * snapshot and capabilities are unchanged.
+ */
+const LEGACY_MANAGER_GROUP_ID = 'legacy-manager'
+
+const groupKeyFor = (props: {
+  summary: AgentConversationSummary
+  groups: Map<string, AgentConversationGroup>
+}): string => {
+  const { summary } = props
+  if (summary.typeId !== MANAGER_AGENT_TYPE_ID || summary.typeBuiltIn)
+    return summary.typeId
+  return props.groups.has(RELOCATED_CUSTOM_MANAGER_TYPE_ID)
+    ? RELOCATED_CUSTOM_MANAGER_TYPE_ID
+    : LEGACY_MANAGER_GROUP_ID
+}
+
 export function groupAgentConversationSummaries(props: {
   types: AgentType[]
   summaries: AgentConversationSummary[]
@@ -693,14 +735,15 @@ export function groupAgentConversationSummaries(props: {
     })
   }
   for (const summary of props.summaries) {
-    const group = groups.get(summary.typeId) ?? {
-      typeId: summary.typeId,
+    const key = groupKeyFor({ summary, groups })
+    const group = groups.get(key) ?? {
+      typeId: key,
       typeName: summary.typeName,
       archived: true,
       conversations: [],
     }
     group.conversations.push(summary)
-    groups.set(summary.typeId, group)
+    groups.set(key, group)
   }
   return [...groups.values()].filter((group) => group.conversations.length > 0)
 }

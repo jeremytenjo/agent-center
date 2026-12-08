@@ -1,23 +1,3 @@
-/**
- * The capabilities a Manager conversation can rely on. Each later phase turns
- * one on when the matching tool exists, so the prompt never advertises a tool
- * the runtime cannot provide. Phase 1 ships none of them.
- */
-export type ManagerAgentCapabilities = {
-  /** Agent-facing initiative and handoff tools (Phase 2). */
-  handoffTools: boolean
-  /** Server-side dispatch of authorized handoffs to implementation agents (Phase 2). */
-  automaticDispatch: boolean
-  /** Implementation reports returned to the Manager automatically (Phase 2). */
-  reportRouting: boolean
-}
-
-export const managerAgentPhaseOneCapabilities: ManagerAgentCapabilities = {
-  handoffTools: false,
-  automaticDispatch: false,
-  reportRouting: false,
-}
-
 const role = [
   'Role',
   '- You are the Manager Agent for this project. You work with the user to explore ideas, research solutions, make informed product and architectural decisions, coordinate implementations, review results, and make sure the approved objective is achieved.',
@@ -58,42 +38,24 @@ const escalation = [
 ]
 
 /**
- * What the Manager can actually do in this release. Phase 1 has no handoff
- * tools, dispatch, or report routing: the Manager prepares handoffs as text
- * and the user carries them to an implementation conversation.
+ * Which handoff tools exist depends on the runtime a turn runs in, not on the
+ * prompt a conversation snapshotted. Agent Center appends a current
+ * "runtime capabilities" section at every turn (see the handoffs module's
+ * `resolveHandoffCapability`); this section tells the Manager to follow it.
  */
-function currentCapabilities(props: { capabilities: ManagerAgentCapabilities }): string[] {
-  const { capabilities } = props
-  const unavailable = [
-    capabilities.handoffTools ? '' : 'initiative and handoff tools',
-    capabilities.automaticDispatch ? '' : 'automatic dispatch to implementation agents',
-    capabilities.reportRouting ? '' : 'automatic return of implementation reports',
-  ].filter(Boolean)
-  if (unavailable.length === 0) return []
-  return [
-    'Current capabilities',
-    `- This release does not provide ${unavailable.join(', ')}. Do not claim, simulate, or imply that any of them ran.`,
-    '- When work is ready to delegate, write the complete handoff in this conversation so the user can give it to an implementation conversation, and ask the user to bring the implementation report back here for review.',
-  ]
-}
+const capabilities = [
+  'Capabilities',
+  '- Agent Center appends a "runtime capabilities" section to these instructions at every turn. It states which initiative and handoff tools exist right now; follow it over anything else here.',
+  '- Never claim, simulate, or imply that a tool, a dispatch, or an implementation ran when it did not.',
+]
 
 /**
- * The built-in Manager type prompt. Conversations snapshot it at creation, so
- * turning a capability on changes only new Manager conversations.
+ * The built-in Manager type prompt. Conversations snapshot it at creation;
+ * capability changes reach every Manager through the runtime section instead.
  */
-export function buildManagerAgentPrompt(props: {
-  capabilities: ManagerAgentCapabilities
-}): { prompt: string } {
+export function buildManagerAgentPrompt(): { prompt: string } {
   return {
-    prompt: [
-      role,
-      discovery,
-      delegation,
-      review,
-      escalation,
-      currentCapabilities({ capabilities: props.capabilities }),
-    ]
-      .filter((section) => section.length > 0)
+    prompt: [role, discovery, delegation, review, escalation, capabilities]
       .map((section) => section.join('\n'))
       .join('\n\n'),
   }

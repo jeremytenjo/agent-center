@@ -29,6 +29,10 @@ const call = async (props: {
   return { status: response.status, body: await response.json() }
 }
 
+/** A mutation from the desktop host, which holds the host token. */
+const host = (props: { url: string; method?: string; body?: unknown }) =>
+  call({ ...props, headers: { 'x-agent-center-host': hostToken } })
+
 async function withServer(props: { root: string; run: (base: string) => Promise<void> }) {
   const server = await createServer({
     configFile: false,
@@ -46,18 +50,35 @@ async function withServer(props: { root: string; run: (base: string) => Promise<
   }
 }
 
-test('initiative and handoff endpoints enforce Manager origin and the human boundary', async () => {
+test('initiative and handoff endpoints require the desktop host and enforce Manager origin', async () => {
   const fixture = await createTempRepository()
   try {
     const manager = await createAgentConversation({
       root: fixture.root,
       input: { typeId: MANAGER_AGENT_TYPE_ID, title: 'Plan' },
     })
-    const task = await createAgentConversation({ root: fixture.root, input: { typeId: 'task' } })
+    const task = await createAgentConversation({
+      root: fixture.root,
+      input: { typeId: 'task' },
+    })
     await withServer({
       root: fixture.root,
       run: async (base) => {
-        const notManager = await call({
+        // Agents can reach the local API, so a body naming a real Manager is not
+        // proof of anything: every mutation needs the host token.
+        const forged = await call({
+          url: `${base}/api/initiatives`,
+          body: {
+            managerConversationId: manager.id,
+            title: 'Forged',
+            objective: 'Forged.',
+            scope: { scope: 'Forged.' },
+          },
+        })
+        assert.equal(forged.status, 403)
+        assert.match(forged.body.error.message, /desktop host/)
+
+        const notManager = await host({
           url: `${base}/api/initiatives`,
           body: {
             managerConversationId: task.id,
@@ -69,10 +90,13 @@ test('initiative and handoff endpoints enforce Manager origin and the human boun
         assert.equal(notManager.status, 400)
         assert.match(notManager.body.error.message, /built-in Manager type/)
 
-        const invalid = await call({ url: `${base}/api/initiatives`, body: { title: '' } })
+        const invalid = await host({
+          url: `${base}/api/initiatives`,
+          body: { title: '' },
+        })
         assert.equal(invalid.status, 400)
 
-        const created = await call({
+        const created = await host({
           url: `${base}/api/initiatives`,
           body: {
             managerConversationId: manager.id,
@@ -81,11 +105,11 @@ test('initiative and handoff endpoints enforce Manager origin and the human boun
             scope: { scope: 'Queries only.', requirements: ['Add indexes'] },
           },
         })
-        assert.equal(created.status, 201)
+        assert.equal(created.status, 201, JSON.stringify(created.body))
         const id = created.body.initiative.id
         assert.equal(created.body.initiative.status, 'draft')
 
-        const requested = await call({
+        const requested = await host({
           url: `${base}/api/initiatives/${id}/authorization-request`,
           body: { expectedScopeVersion: 1 },
         })
@@ -93,8 +117,15 @@ test('initiative and handoff endpoints enforce Manager origin and the human boun
         assert.equal(requested.body.initiative.status, 'awaiting_authorization')
 
         // A confirmHuman flag and a name are not enough: agents can send those too.
-        const authorizeBody = { confirmHuman: true, authorizedBy: 'Jordan', expectedScopeVersion: 1 }
-        const untrusted = await call({ url: `${base}/api/initiatives/${id}/authorize`, body: authorizeBody })
+        const authorizeBody = {
+          confirmHuman: true,
+          authorizedBy: 'Jordan',
+          expectedScopeVersion: 1,
+        }
+        const untrusted = await call({
+          url: `${base}/api/initiatives/${id}/authorize`,
+          body: authorizeBody,
+        })
         assert.equal(untrusted.status, 403)
         const wrongToken = await call({
           url: `${base}/api/initiatives/${id}/authorize`,
@@ -111,7 +142,7 @@ test('initiative and handoff endpoints enforce Manager origin and the human boun
         assert.equal(authorized.body.authorization.scopeVersion, 1)
         assert.equal(authorized.body.authorization.authorizedBy.trusted, true)
 
-        const handoff = await call({
+        const handoff = await host({
           url: `${base}/api/handoffs`,
           body: {
             initiativeId: id,
@@ -123,12 +154,12 @@ test('initiative and handoff endpoints enforce Manager origin and the human boun
         assert.equal(handoff.status, 201)
         const handoffId = handoff.body.handoff.id
 
-        const toManager = await call({
+        const toManager = await host({
           url: `${base}/api/handoffs/${handoffId}/destination`,
           body: { conversationId: manager.id, expectedConversationId: null },
         })
         assert.equal(toManager.status, 400)
-        const assigned = await call({
+        const assigned = await host({
           url: `${base}/api/handoffs/${handoffId}/destination`,
           body: { conversationId: task.id, expectedConversationId: null },
         })
@@ -137,14 +168,20 @@ test('initiative and handoff endpoints enforce Manager origin and the human boun
 
         // Two concurrent revisions from the same view: exactly one wins.
         const revise = () =>
-          call({
+          host({
             url: `${base}/api/handoffs/${handoffId}/revisions`,
-            body: { expectedRevision: 1, objective: 'Index.', instructions: 'Add the index and measure.' },
+            body: {
+              expectedRevision: 1,
+              objective: 'Index.',
+              instructions: 'Add the index and measure.',
+            },
           })
         const results = await Promise.all([revise(), revise()])
         assert.deepEqual(results.map((result) => result.status).sort(), [201, 409])
 
-        const listed = await call({ url: `${base}/api/handoffs?initiativeId=${id}&status=ready&limit=10` })
+        const listed = await call({
+          url: `${base}/api/handoffs?initiativeId=${id}&status=ready&limit=10`,
+        })
         assert.equal(listed.status, 200)
         assert.equal(listed.body.handoffs.length, 1)
         const badFilter = await call({ url: `${base}/api/handoffs?status=done` })
@@ -154,10 +191,19 @@ test('initiative and handoff endpoints enforce Manager origin and the human boun
         assert.equal(details.body.revisions.length, 2)
         assert.equal(details.body.runs.length, 0)
         const history = await call({ url: `${base}/api/handoffs/${handoffId}/history` })
-        assert.ok(history.body.events.some((event: { type: string }) => event.type === 'destination_assigned'))
+        assert.ok(
+          history.body.events.some(
+            (event: { type: string }) => event.type === 'destination_assigned',
+          ),
+        )
 
-        // Restrictive human actions work without the host token; resuming does not.
-        const paused = await call({
+        // Even restrictive human actions come through the host.
+        const pauseUntrusted = await call({
+          url: `${base}/api/initiatives/${id}/pause`,
+          body: { confirmHuman: true, actedBy: 'Jordan' },
+        })
+        assert.equal(pauseUntrusted.status, 403)
+        const paused = await host({
           url: `${base}/api/initiatives/${id}/pause`,
           body: { confirmHuman: true, actedBy: 'Jordan' },
         })
@@ -176,24 +222,31 @@ test('initiative and handoff endpoints enforce Manager origin and the human boun
         assert.equal(resumed.body.initiative.status, 'authorized')
 
         // No arbitrary status mutation or execution endpoint exists.
-        const status = await call({
+        const status = await host({
           url: `${base}/api/handoffs/${handoffId}`,
           method: 'PATCH',
           body: { status: 'accepted' },
         })
         assert.equal(status.status, 404)
-        const dispatch = await call({ url: `${base}/api/handoffs/${handoffId}/dispatch`, body: {} })
+        const dispatch = await host({
+          url: `${base}/api/handoffs/${handoffId}/dispatch`,
+          body: {},
+        })
         assert.equal(dispatch.status, 404)
 
-        const cancelled = await call({
+        const cancelled = await host({
           url: `${base}/api/handoffs/${handoffId}/cancel`,
           body: { confirmHuman: true, actedBy: 'Jordan', reason: 'Not needed.' },
         })
         assert.equal(cancelled.body.handoff.status, 'cancelled')
 
-        const initiatives = await call({ url: `${base}/api/initiatives?managerConversationId=${manager.id}` })
+        const initiatives = await call({
+          url: `${base}/api/initiatives?managerConversationId=${manager.id}`,
+        })
         assert.equal(initiatives.body.initiatives.length, 1)
-        const missing = await call({ url: `${base}/api/initiatives/00000000-0000-4000-8000-000000000000` })
+        const missing = await call({
+          url: `${base}/api/initiatives/00000000-0000-4000-8000-000000000000`,
+        })
         assert.equal(missing.status, 404)
       },
     })

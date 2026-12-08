@@ -227,6 +227,15 @@ export const agentConversationMessageSchema = z
       )
       .max(50)
       .optional(),
+    /**
+     * Set when Agent Center delivered or recorded this message for a handoff
+     * (see `conversationHandoffMarkerSchema`). Such a user-role message was
+     * written by a Manager or by Agent Center, not typed by the human.
+     */
+    handoff: z
+      .object({ kind: z.string().max(40) })
+      .passthrough()
+      .optional(),
     createdAt: z.string(),
   })
   .passthrough()

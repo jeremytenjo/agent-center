@@ -55,7 +55,9 @@ import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { composerFocusEvent } from '../../lib/composerFocus/composerFocus'
 import { useSetupProviderCta } from '../../hooks/useSetupProviderCta/useSetupProviderCta'
 import { SetupConversationProgress } from '../ProjectSetup/SetupConversationProgress/SetupConversationProgress'
-import { isProviderSetupMessage } from '../../lib/projectSetup/projectSetup'
+import { conversationMessageItems } from './utils/conversationMessageItems/conversationMessageItems'
+import { InitiativeAuthorizationCard } from '../InitiativeAuthorizationCard/InitiativeAuthorizationCard'
+import { MANAGER_AGENT_TYPE_ID } from '../../schemas/agentType.schema'
 import { aiProviderRequiredMessage } from '../../lib/projectSetup/providerSetupSteps'
 
 export type AgentConversationPaneProps = {
@@ -215,34 +217,10 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   const groups = useMemo(
     () =>
       groupConversationItems([
-        ...(conversation?.messages ?? [])
-          .filter((message) => !isProjectSetup || !isProviderSetupMessage(message))
-          .flatMap((message): ConversationItem[] => [
-            {
-              id: message.id,
-              type:
-                message.role === 'user'
-                  ? 'userMessage'
-                  : message.role === 'agent'
-                    ? 'agentMessage'
-                    : 'errorMessage',
-              text: message.text,
-              ...(message.ctas?.length ? { ctas: message.ctas } : {}),
-              ...(message.answers?.length ? { answers: message.answers } : {}),
-              createdAt: message.createdAt,
-            },
-            // The turn's changes card sits right after the response that ended it.
-            ...(message.changes?.length
-              ? [
-                  {
-                    id: `${message.id}-changes`,
-                    type: 'fileChange',
-                    status: 'completed',
-                    changes: message.changes,
-                  } as ConversationItem,
-                ]
-              : []),
-          ]),
+        ...conversationMessageItems({
+          messages: conversation?.messages ?? [],
+          isProjectSetup,
+        }).items,
         ...(inspection.data?.activities ?? []),
       ]),
     [conversation?.messages, inspection.data?.activities, isProjectSetup],
@@ -763,6 +741,9 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
             autoFocus
           />
         </div>
+      ) : null}
+      {conversation?.typeId === MANAGER_AGENT_TYPE_ID && conversation.typeBuiltIn ? (
+        <InitiativeAuthorizationCard managerConversationId={conversation.id} />
       ) : null}
       <div className='shrink-0' hidden={setupCta.waiting}>
         <AgentComposer

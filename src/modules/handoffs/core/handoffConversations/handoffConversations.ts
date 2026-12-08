@@ -7,7 +7,7 @@ import {
   SETUP_ASSISTANT_AGENT_TYPE_ID,
   type AgentConversation,
 } from '../../../../schemas/agentType.schema'
-import { notFound, rejected } from '../utils/handoffStore'
+import { invalidTransition, notFound, rejected } from '../utils/handoffStore'
 
 /**
  * A Manager is identified by the canonical built-in type identity the
@@ -48,7 +48,9 @@ async function readConversation(props: {
 
 /**
  * The originating Manager conversation. Conversations are read from this
- * project's root only, so another project's conversation is never found.
+ * project's root only, so another project's conversation is never found. An
+ * archived Manager keeps its history but cannot start, dispatch, revise, or
+ * retry work; unarchiving it is the human's way back.
  */
 export async function requireManagerConversation(props: {
   root: string
@@ -63,7 +65,20 @@ export async function requireManagerConversation(props: {
     throw rejected(
       'Only a conversation started from the built-in Manager type can originate initiatives and handoffs.',
     )
+  if (conversation.archivedAt)
+    throw invalidTransition(
+      'This Manager conversation is archived, so it cannot start or continue autonomous work. Unarchive it first.',
+    )
   return { conversation }
+}
+
+/** The caller must be the Manager that owns the initiative or handoff it names. */
+export function assertOwnedByCaller(props: {
+  callerConversationId: string
+  managerConversationId: string
+}): void {
+  if (props.callerConversationId !== props.managerConversationId)
+    throw notFound('No initiative or handoff with this id belongs to this Manager.')
 }
 
 /**

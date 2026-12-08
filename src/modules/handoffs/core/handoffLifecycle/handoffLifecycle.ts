@@ -46,20 +46,25 @@ export const initiativeTransitions: Record<InitiativeStatus, InitiativeStatus[]>
 /** States in which an initiative's authorization can let new work start. */
 export const executableInitiativeStatuses: InitiativeStatus[] = ['authorized', 'active']
 
-export const closedInitiativeStatuses: InitiativeStatus[] = ['completed', 'failed', 'cancelled']
+export const closedInitiativeStatuses: InitiativeStatus[] = [
+  'completed',
+  'failed',
+  'cancelled',
+]
 
 /**
  * The only lifecycle moves a handoff can make. There is no per-handoff
  * approval: a handoff is executable through its initiative's authorization.
  */
 export const handoffTransitions: Record<HandoffStatus, HandoffStatus[]> = {
-  draft: ['ready', 'cancelled'],
+  // Automatic assignment lets a handoff with instructions be dispatched before it has a destination.
+  draft: ['ready', 'queued', 'cancelled'],
   ready: ['queued', 'cancelled'],
   queued: ['implementing', 'ready', 'cancelled'],
   implementing: ['clarification_required', 'awaiting_review', 'failed', 'cancelled'],
   clarification_required: ['implementing', 'ready', 'cancelled'],
   awaiting_review: ['accepted', 'changes_requested', 'cancelled'],
-  changes_requested: ['ready', 'cancelled'],
+  changes_requested: ['ready', 'queued', 'cancelled'],
   failed: ['queued', 'ready', 'cancelled'],
   accepted: [],
   cancelled: [],
@@ -74,6 +79,14 @@ export const revisableHandoffStatuses: HandoffStatus[] = [
   'clarification_required',
   'changes_requested',
   'failed',
+]
+
+/** States from which the Manager may ask Agent Center to dispatch the handoff. */
+export const dispatchableHandoffStatuses: HandoffStatus[] = [
+  'draft',
+  'ready',
+  'failed',
+  'changes_requested',
 ]
 
 /** Runs that hold their implementation conversation. */

@@ -1,0 +1,189 @@
+import { afterEach, expect, test, vi } from 'vitest'
+import { render } from 'vitest-browser-react'
+import { SWRConfig } from 'swr'
+
+import { AgentConversationPane } from '../../src/components/AgentConversationPane/AgentConversationPane'
+
+const initiativeId = '11111111-1111-4111-8111-111111111111'
+const implementationId = '22222222-2222-4222-8222-222222222222'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  delete (window as { agentCenterDesktop?: unknown }).agentCenterDesktop
+})
+
+const initiative = (status: string) => ({
+  id: initiativeId,
+  projectId: 'project',
+  managerConversationId: 'manager',
+  title: 'Speed up queries',
+  objective: 'Make the dashboard load under one second.',
+  status,
+  currentScopeVersion: 1,
+  authorizationId: null,
+  sourceMessageId: null,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+  closedAt: null,
+  closedReason: null,
+})
+
+const scopeVersion = {
+  initiativeId,
+  version: 1,
+  scope: 'Optimize the dashboard queries.',
+  requirements: ['Add indexes'],
+  constraints: [],
+  acceptanceCriteria: ['Dashboard loads under one second'],
+  exclusions: ['No schema redesign'],
+  limits: {
+    maxConcurrentRuns: 1,
+    maxAttemptsPerHandoff: 3,
+    maxRevisionCycles: 3,
+    maxTotalAttempts: 20,
+    maxDurationMinutes: 30,
+  },
+  reason: null,
+  sourceMessageId: null,
+  createdBy: { kind: 'conversation', conversationId: 'manager' },
+  createdAt: '2026-01-01T00:00:00.000Z',
+}
+
+function stubApi(props: { builtIn: boolean; status: string; messages?: unknown[] }) {
+  const conversation = {
+    id: 'manager',
+    title: 'Coordinate',
+    typeId: 'manager',
+    typeName: 'Manager',
+    ...(props.builtIn ? { typeBuiltIn: true } : {}),
+    modelId: 'claude-haiku-5-5',
+    effort: 'medium',
+    messages: props.messages ?? [],
+  }
+  const fetch = vi.fn(async (input: string) => {
+    const path = String(input)
+    if (path === '/api/agent-conversations/manager')
+      return Response.json({ conversation })
+    if (path.startsWith('/api/initiatives?'))
+      return Response.json({ initiatives: [initiative(props.status)], nextCursor: null })
+    if (path === `/api/initiatives/${initiativeId}`)
+      return Response.json({
+        initiative: initiative(props.status),
+        scopeVersions: [scopeVersion],
+        authorizations: [],
+        handoffs: [],
+      })
+    if (path === '/api/agent-models') return Response.json({ models: [] })
+    return Response.json({})
+  })
+  vi.stubGlobal('fetch', fetch)
+  return { fetch }
+}
+
+const renderPane = () =>
+  render(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <AgentConversationPane conversationId='manager' />
+    </SWRConfig>,
+  )
+
+test('a built-in Manager shows the initiative awaiting authorization and authorizes through the desktop host', async () => {
+  stubApi({ builtIn: true, status: 'awaiting_authorization' })
+  const controlInitiative = vi.fn(async () => ({ initiative: initiative('authorized') }))
+  ;(window as { agentCenterDesktop?: unknown }).agentCenterDesktop = {
+    isMac: true,
+    controlInitiative,
+  }
+  const screen = await renderPane()
+  const card = screen.getByTestId('initiative-authorization-card')
+  await expect.element(card).toBeVisible()
+  await expect.element(card.getByText('Speed up queries')).toBeVisible()
+  await expect.element(card.getByText('Awaiting authorization')).toBeVisible()
+  await expect.element(card.getByText(/30 min per run/)).toBeVisible()
+
+  await card.getByRole('button', { name: 'View complete scope' }).click()
+  await expect.element(screen.getByText('No schema redesign')).toBeVisible()
+  await expect.element(screen.getByText('Dashboard loads under one second')).toBeVisible()
+  await screen.getByRole('button', { name: 'Close' }).click()
+
+  await card.getByRole('button', { name: 'Authorize' }).click()
+  expect(controlInitiative).toHaveBeenCalledWith({
+    action: 'authorize',
+    initiativeId,
+    expectedScopeVersion: 1,
+  })
+})
+
+test('outside the desktop app the card explains where to authorize and offers no action', async () => {
+  stubApi({ builtIn: true, status: 'awaiting_authorization' })
+  const screen = await renderPane()
+  const card = screen.getByTestId('initiative-authorization-card')
+  await expect
+    .element(card.getByText(/available in the Agent Center desktop app/))
+    .toBeVisible()
+  await expect
+    .element(card.getByRole('button', { name: 'Authorize' }))
+    .not.toBeInTheDocument()
+})
+
+test('a paused initiative offers resume, revoke, and cancel', async () => {
+  stubApi({ builtIn: true, status: 'paused' })
+  ;(window as { agentCenterDesktop?: unknown }).agentCenterDesktop = {
+    isMac: true,
+    controlInitiative: vi.fn(),
+  }
+  const screen = await renderPane()
+  const card = screen.getByTestId('initiative-authorization-card')
+  await expect.element(card.getByRole('button', { name: 'Resume' })).toBeVisible()
+  await expect.element(card.getByRole('button', { name: 'Revoke' })).toBeVisible()
+  await expect
+    .element(card.getByRole('button', { name: 'Cancel initiative' }))
+    .toBeVisible()
+  await expect
+    .element(card.getByRole('button', { name: 'Pause' }))
+    .not.toBeInTheDocument()
+})
+
+test('a legacy custom "manager" conversation gets no initiative card', async () => {
+  const { fetch } = stubApi({ builtIn: false, status: 'awaiting_authorization' })
+  const screen = await renderPane()
+  await expect.element(screen.getByRole('textbox').first()).toBeVisible()
+  await expect
+    .element(screen.getByTestId('initiative-authorization-card'))
+    .not.toBeInTheDocument()
+  expect(
+    fetch.mock.calls.some(([path]) => String(path).startsWith('/api/initiatives')),
+  ).toBe(false)
+})
+
+test('handoff messages show their provenance and link to the other conversation', async () => {
+  stubApi({
+    builtIn: true,
+    status: 'completed',
+    messages: [
+      {
+        id: 'report',
+        role: 'user',
+        text: 'Implementation report for Index events.',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        handoff: {
+          kind: 'report',
+          deliveryId: 'delivery',
+          runId: 'run',
+          handoffId: 'handoff',
+          initiativeId,
+          revision: 1,
+          handoffTitle: 'Index events',
+          implementationConversationId: implementationId,
+          outcome: 'completed',
+        },
+      },
+    ],
+  })
+  const screen = await renderPane()
+  await expect
+    .element(screen.getByText('Implementation report · Index events (completed)'))
+    .toBeVisible()
+  await screen.getByRole('button', { name: 'Open implementation' }).click()
+  expect(window.location.hash).toContain(`conversation=${implementationId}`)
+})

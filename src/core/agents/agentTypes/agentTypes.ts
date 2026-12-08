@@ -32,7 +32,6 @@ import {
 } from '../agentConversations/agentConversations'
 import {
   buildManagerAgentPrompt,
-  managerAgentPhaseOneCapabilities,
 } from '../managerAgentPrompt/managerAgentPrompt'
 import { globalProviderRoot } from '../providerSource/providerSource'
 import { readProjects } from '../../repositories/readProjects/readProjects'
@@ -143,9 +142,7 @@ export function builtInManagerAgentType(): AgentType {
     id: MANAGER_AGENT_TYPE_ID,
     name: 'Manager',
     description: 'Plan, delegate, coordinate, and review implementations.',
-    systemPrompt: buildManagerAgentPrompt({
-      capabilities: managerAgentPhaseOneCapabilities,
-    }).prompt,
+    systemPrompt: buildManagerAgentPrompt().prompt,
     defaultModelId: defaultAgentModelSettings.defaultModelId,
     defaultEffort: defaultAgentModelSettings.defaultEffort,
     builtIn: true,

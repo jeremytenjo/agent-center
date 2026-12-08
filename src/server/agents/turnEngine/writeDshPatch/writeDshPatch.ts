@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 
 import { prepareRuntimeCapabilities } from '../../agentCapabilities/runtimeCapabilityAdapters/runtimeCapabilityAdapters'
 import type { AgentModelConfig } from '../../../../schemas/agentModel.schema'
+import type { AgentMcpServerSpec } from '../../agentCapabilities/resolveAgentCapabilities/resolveAgentCapabilities'
 
 /**
  * Writes the DeepSeek harness patch for one turn: the model and effort, the
@@ -18,6 +19,7 @@ export async function writeDshPatch(props: {
   /** Already resolved against the model's efforts; omitted to use the model default. */
   effort?: string
   browserAgentId: string
+  additionalServers?: AgentMcpServerSpec[]
   plugin: 'feature-context' | 'agent-context'
   directoryPrefix: string
 }): Promise<{ directory: string; file: string }> {
@@ -36,6 +38,7 @@ export async function writeDshPatch(props: {
   const { launch } = await prepareRuntimeCapabilities({
     runtime: 'dsh',
     browserAgentId: props.browserAgentId,
+    ...(props.additionalServers ? { additionalServers: props.additionalServers } : {}),
   })
   await writeFile(
     file,

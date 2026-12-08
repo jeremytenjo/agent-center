@@ -202,6 +202,7 @@ export async function ensureDesktopRenderer(props: { path: string }): Promise<vo
 export async function buildDesktop(props: { path: string }): Promise<void> {
   const { build } = await import('esbuild')
   const browserMcpEntry = path.join(props.path, 'src/mcp/browserServer.ts')
+  const handoffMcpEntry = path.join(props.path, 'src/mcp/handoffServer.ts')
   await ensureDesktopRenderer({ path: props.path })
   await build({
     absWorkingDir: props.path,
@@ -210,6 +211,7 @@ export async function buildDesktop(props: { path: string }): Promise<void> {
       preload: 'desktop/preload.ts',
       notificationWorker: 'desktop/notifications/notificationWorker.ts',
       ...(existsSync(browserMcpEntry) ? { browserMcp: 'src/mcp/browserServer.ts' } : {}),
+      ...(existsSync(handoffMcpEntry) ? { handoffMcp: 'src/mcp/handoffServer.ts' } : {}),
     },
     outdir: 'desktop/.build',
     outExtension: { '.js': '.cjs' },

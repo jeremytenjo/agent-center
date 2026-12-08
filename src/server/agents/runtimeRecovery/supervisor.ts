@@ -1,20 +1,10 @@
 import { flushActivityQueue } from '../../../core/activity/activityQueue/activityQueue'
 import { spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import {
-  access,
-  lstat,
-  mkdir,
-  readFile,
-  readdir,
-  realpath,
-  rename,
-  rm,
-  writeFile,
-} from 'node:fs/promises'
+import { access, lstat, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { createConnection, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
-import { dirname, isAbsolute, join, relative } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { loadFeatureBundle } from '../../../core/features/loadFeatureBundle/loadFeatureBundle'
@@ -30,6 +20,15 @@ import {
 } from '../../../core/agents/featureAgents/featureAgents'
 import { createAgentRunner } from '../agentRunner/agentRunner'
 import { createConversationRunner } from '../conversationRunner/conversationRunner'
+import { startHandoffRuntime } from './utils/startHandoffRuntime/startHandoffRuntime'
+import {
+  journalFor,
+  privateDirectory,
+  readJournal,
+  saveJournal,
+  transition,
+  type Journal,
+} from './runtimeJournal/runtimeJournal'
 
 const methods = [
   'launch',
@@ -62,17 +61,6 @@ type Supervisor = {
   ) => Promise<Awaited<ReturnType<Runner[K]>>>
 } & { close: () => void }
 type ConversationRunner = ReturnType<typeof createConversationRunner>
-type Journal = {
-  version: 1
-  runId: string
-  featureId: string
-  agentId: string
-  ownerPid: number
-  status: 'starting' | 'running' | 'completed' | 'failed' | 'interrupted'
-  startedAt: string
-  updatedAt: string
-  events: { type: string; at: string }[]
-}
 type Request = {
   method: Method | 'ping' | 'restart' | 'stamp' | 'bridge'
   args?: Record<string, unknown>
@@ -136,13 +124,6 @@ const directoryFor = (root: string): string =>
   join(tmpdir(), `ac-runtime-${process.getuid?.() ?? 'user'}-${digest(root)}`)
 const socketFor = (root: string): string => join(directoryFor(root), 'socket')
 const ownerFor = (root: string): string => join(directoryFor(root), 'owner.json')
-const journalFor = (root: string, featureId: string, agentId: string): string =>
-  join(
-    root,
-    '.agent-center',
-    'agent-runtime',
-    `${digest(`${featureId}/${agentId}`)}.json`,
-  )
 const alive = (pid: number): boolean => {
   try {
     process.kill(pid, 0)
@@ -157,107 +138,6 @@ const groupAlive = (pid: number): boolean => {
     return true
   } catch (error) {
     return (error as NodeJS.ErrnoException).code === 'EPERM'
-  }
-}
-
-async function privateDirectory(props: { path: string }): Promise<void> {
-  await mkdir(props.path, { recursive: true, mode: 0o700 })
-  const info = await lstat(props.path)
-  if (
-    !info.isDirectory() ||
-    info.isSymbolicLink() ||
-    (process.getuid && info.uid !== process.getuid()) ||
-    (info.mode & 0o077) !== 0
-  )
-    throw new Error('Agent runtime directory is not private or is owned by another user.')
-}
-
-async function checkJournalBoundary(props: {
-  root: string
-  create: boolean
-}): Promise<boolean> {
-  const base = join(props.root, '.agent-center')
-  try {
-    if (props.create) await mkdir(base, { recursive: true, mode: 0o700 })
-    const info = await lstat(base)
-    if (!info.isDirectory() || info.isSymbolicLink())
-      throw new Error(
-        'Agent runtime storage must be a real directory inside the repository.',
-      )
-    const relativePath = relative(await realpath(props.root), await realpath(base))
-    if (
-      relativePath === '..' ||
-      relativePath.startsWith('../') ||
-      isAbsolute(relativePath)
-    )
-      throw new Error('Agent runtime storage is outside the repository.')
-    return true
-  } catch (error) {
-    if (!props.create && (error as NodeJS.ErrnoException).code === 'ENOENT') return false
-    throw error
-  }
-}
-
-async function readJournal(props: {
-  root: string
-  featureId: string
-  agentId: string
-}): Promise<Journal | null> {
-  try {
-    if (!(await checkJournalBoundary({ root: props.root, create: false }))) return null
-    const directory = dirname(journalFor(props.root, props.featureId, props.agentId))
-    const info = await lstat(directory).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === 'ENOENT') return null
-      throw error
-    })
-    if (!info) return null
-    if (!info.isDirectory() || info.isSymbolicLink())
-      throw new Error('Agent runtime storage is not a real directory.')
-    const path = journalFor(props.root, props.featureId, props.agentId)
-    const journalInfo = await lstat(path)
-    if (!journalInfo.isFile() || journalInfo.isSymbolicLink())
-      throw new Error('Agent runtime journal is not a regular file.')
-    const value = JSON.parse(await readFile(path, 'utf8')) as Journal
-    if (
-      value.version !== 1 ||
-      value.featureId !== props.featureId ||
-      value.agentId !== props.agentId ||
-      !Number.isInteger(value.ownerPid) ||
-      value.ownerPid <= 1 ||
-      !['starting', 'running', 'completed', 'failed', 'interrupted'].includes(
-        value.status,
-      ) ||
-      typeof value.runId !== 'string' ||
-      !Array.isArray(value.events)
-    )
-      throw new Error('Invalid agent runtime journal.')
-    return value
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
-    throw new Error(
-      `Cannot read agent runtime journal: ${error instanceof Error ? error.message : String(error)}`,
-    )
-  }
-}
-async function saveJournal(props: { root: string; journal: Journal }): Promise<void> {
-  const path = journalFor(props.root, props.journal.featureId, props.journal.agentId)
-  await checkJournalBoundary({ root: props.root, create: true })
-  await privateDirectory({ path: dirname(path) })
-  const temp = `${path}.${randomUUID()}.tmp`
-  try {
-    await writeFile(temp, JSON.stringify(props.journal), { mode: 0o600, flag: 'wx' })
-    await rename(temp, path)
-  } finally {
-    await rm(temp, { force: true }).catch(() => undefined)
-  }
-}
-const transition = (journal: Journal, status: Journal['status']): Journal => {
-  const at = new Date().toISOString()
-  return {
-    ...journal,
-    status,
-    updatedAt: at,
-    events: [...journal.events, { type: status, at }].slice(-1000),
   }
 }
 
@@ -778,6 +658,87 @@ async function runSupervisor(props: {
         'Agent output could not be finalized. Check the conversation or stop the run.'
     }
   }
+  /** Starts a conversation turn with the run journal; the caller holds the conversation's lock. */
+  const startConversationTurn = async (
+    turn: Parameters<ConversationRunner['send']>[0],
+  ): Promise<{ delivered: boolean }> => {
+    const { conversationId } = turn
+    const before = await conversations.inspect({ conversationId })
+    const at = new Date().toISOString()
+    let next: Journal = {
+      version: 1,
+      runId: randomUUID(),
+      featureId: '@conversation',
+      agentId: conversationId,
+      ownerPid: process.pid,
+      status: 'starting',
+      startedAt: at,
+      updatedAt: at,
+      events: [{ type: 'starting', at }],
+    }
+    await saveJournal({ root: props.root, journal: next })
+    try {
+      const result = await conversations.send(turn)
+      next = transition(next, 'running')
+      genericActive.set(conversationId, {
+        journal: next,
+        baseline: before.conversation.messages.length,
+      })
+      await saveJournal({ root: props.root, journal: next })
+      return result
+    } catch (error) {
+      // A refused send never started a run, so nothing was interrupted.
+      await saveJournal({ root: props.root, journal: transition(next, 'failed') })
+      throw error
+    }
+  }
+  /** Another, still-living process may own this conversation's turn. */
+  const ownershipUncertain = async (conversationId: string): Promise<boolean> => {
+    const journal = await readJournal({
+      root: props.root,
+      featureId: '@conversation',
+      agentId: conversationId,
+    })
+    return Boolean(
+      journal &&
+      ['starting', 'running'].includes(journal.status) &&
+      journal.ownerPid !== process.pid &&
+      (alive(journal.ownerPid) || groupAlive(journal.ownerPid)),
+    )
+  }
+  const stopConversation = async (conversationId: string) => {
+    const result = await conversations.stop({ conversationId })
+    const journal = await readJournal({
+      root: props.root,
+      featureId: '@conversation',
+      agentId: conversationId,
+    })
+    if (journal)
+      await saveJournal({ root: props.root, journal: transition(journal, 'interrupted') })
+    genericActive.delete(conversationId)
+    return result
+  }
+  const handoffs = startHandoffRuntime({
+    root: props.root,
+    directory: directoryFor(props.root),
+    runtime: {
+      withConversationLock: (id, action) => withAgentLock(`conversation/${id}`, action),
+      inspect: async (id) => {
+        const state = await conversations.inspect({ conversationId: id })
+        return {
+          busy: state.busy || genericActive.has(id),
+          ownershipUncertain: await ownershipUncertain(id),
+          runtimeError: state.runtimeError,
+          question: state.question ?? state.approval ?? null,
+        }
+      },
+      send: (args) => startConversationTurn(args),
+      stop: (id) =>
+        withAgentLock(`conversation/${id}`, async () =>
+          conversations.busy({ conversationId: id }) ? stopConversation(id) : undefined,
+        ),
+    },
+  })
   const tick = setInterval(() => {
     active.forEach((entry) => {
       void monitor(entry)
@@ -941,13 +902,20 @@ async function runSupervisor(props: {
                   conversationId,
                   title: String(args.title ?? ''),
                 })
-              if (message.method === 'conversationInbox')
-                return conversations.inbox({
+              if (message.method === 'conversationInbox') {
+                const result = await conversations.inbox({
                   conversationId,
                   action: args.action as Parameters<
                     typeof conversations.inbox
                   >[0]['action'],
                 })
+                if (args.action === 'archive')
+                  await handoffs.conversationRetired({
+                    conversationId,
+                    reason: 'archived',
+                  })
+                return result
+              }
               if (message.method === 'conversationDelete') {
                 if (genericActive.has(conversationId))
                   throw new AgentCenterError({
@@ -955,6 +923,7 @@ async function runSupervisor(props: {
                     message:
                       'This conversation is still responding. Stop it before deleting.',
                   })
+                await handoffs.conversationRetired({ conversationId, reason: 'deleted' })
                 const removed = await conversations.remove({ conversationId })
                 await rm(journalFor(props.root, '@conversation', conversationId), {
                   force: true,
@@ -977,16 +946,8 @@ async function runSupervisor(props: {
                   approvalId: String(args.approvalId ?? ''),
                   decision: args.decision as 'accept' | 'acceptForSession' | 'decline',
                 })
-              if (message.method === 'conversationStop') {
-                const result = await conversations.stop({ conversationId })
-                if (journal)
-                  await saveJournal({
-                    root: props.root,
-                    journal: transition(journal, 'interrupted'),
-                  })
-                genericActive.delete(conversationId)
-                return result
-              }
+              if (message.method === 'conversationStop')
+                return stopConversation(conversationId)
               if (
                 genericActive.has(conversationId) ||
                 conversations.busy({ conversationId })
@@ -996,43 +957,13 @@ async function runSupervisor(props: {
                   message:
                     'This conversation is still responding. Try again when it finishes.',
                 })
-              const before = await conversations.inspect({ conversationId })
-              const at = new Date().toISOString()
-              let next: Journal = {
-                version: 1,
-                runId: randomUUID(),
-                featureId: '@conversation',
-                agentId: conversationId,
-                ownerPid: process.pid,
-                status: 'starting',
-                startedAt: at,
-                updatedAt: at,
-                events: [{ type: 'starting', at }],
-              }
-              await saveJournal({ root: props.root, journal: next })
-              try {
-                const result = await conversations.send({
-                  conversationId,
-                  message: String(args.message ?? ''),
-                  attachments: args.attachments as
-                    | { name: string; data: string }[]
-                    | undefined,
-                })
-                next = transition(next, 'running')
-                genericActive.set(conversationId, {
-                  journal: next,
-                  baseline: before.conversation.messages.length,
-                })
-                await saveJournal({ root: props.root, journal: next })
-                return result
-              } catch (error) {
-                // A refused send never started a run, so nothing was interrupted.
-                await saveJournal({
-                  root: props.root,
-                  journal: transition(next, 'failed'),
-                })
-                throw error
-              }
+              return startConversationTurn({
+                conversationId,
+                message: String(args.message ?? ''),
+                attachments: args.attachments as
+                  | { name: string; data: string }[]
+                  | undefined,
+              })
             })
           } else if (message.method === 'sendFeature' || message.method === 'launch') {
             const agentId = await resolveAgentId(args)
@@ -1304,6 +1235,7 @@ async function runSupervisor(props: {
       deadline.unref()
       await new Promise<void>((resolve) => server.close(() => resolve()))
       clearTimeout(deadline)
+      await handoffs.close()
       runner.close()
       conversations.close()
       await flushActivityQueue({ root: props.root }).flushed

@@ -113,7 +113,11 @@ function insertRevision(props: {
 }
 
 /** A handoff with instructions and a destination is ready to be dispatched. */
-function settleReadiness(props: { store: HandoffStore; handoffId: string; at: string }): void {
+function settleReadiness(props: {
+  store: HandoffStore
+  handoffId: string
+  at: string
+}): void {
   const handoff = readHandoffRow({ store: props.store, handoffId: props.handoffId })
   if (
     !['draft', 'changes_requested', 'clarification_required'].includes(handoff.status) ||
@@ -149,13 +153,18 @@ export async function createHandoff(props: {
     run: () => {
       const initiative = readInitiativeRow({ store, initiativeId: input.initiativeId })
       if (closedInitiativeStatuses.includes(initiative.status))
-        throw invalidTransition(`An initiative in the ${initiative.status} state cannot take new handoffs.`)
+        throw invalidTransition(
+          `An initiative in the ${initiative.status} state cannot take new handoffs.`,
+        )
       if (input.relatedHandoffId) {
         const related = readHandoffRow({ store, handoffId: input.relatedHandoffId })
         if (related.managerConversationId !== initiative.managerConversationId)
           throw rejected('A related handoff must belong to the same Manager.')
       }
-      const actor = { kind: 'conversation', conversationId: initiative.managerConversationId } as const
+      const actor = {
+        kind: 'conversation',
+        conversationId: initiative.managerConversationId,
+      } as const
       store.database
         .prepare(
           `INSERT INTO handoffs (id, initiative_id, project_id, manager_conversation_id, title, objective, status, related_handoff_id, source_message_id, created_at, updated_at)
@@ -213,9 +222,9 @@ export async function getHandoff(props: {
     assignments: all(
       'SELECT * FROM handoff_assignments WHERE handoff_id = ? ORDER BY assigned_at, id',
     ).map(toAssignment),
-    runs: all('SELECT * FROM handoff_runs WHERE handoff_id = ? ORDER BY created_at, id').map(
-      toRun,
-    ),
+    runs: all(
+      'SELECT * FROM handoff_runs WHERE handoff_id = ? ORDER BY created_at, id',
+    ).map(toRun),
     deliveries: all(
       'SELECT * FROM handoff_deliveries WHERE handoff_id = ? ORDER BY created_at, id',
     ).map(toDelivery),
@@ -281,7 +290,10 @@ export async function createHandoffRevision(props: {
   handoffId: string
   input: unknown
 }): Promise<{ handoff: Handoff; revision: HandoffRevision }> {
-  const input = parseInput({ schema: createHandoffRevisionInputSchema, value: props.input })
+  const input = parseInput({
+    schema: createHandoffRevisionInputSchema,
+    value: props.input,
+  })
   const { store } = await openHandoffStore({ root: props.root })
   const existing = readHandoffRow({ store, handoffId: props.handoffId })
   await requireManagerConversation({
@@ -295,7 +307,9 @@ export async function createHandoffRevision(props: {
       const handoff = readHandoffRow({ store, handoffId: props.handoffId })
       const initiative = readInitiativeRow({ store, initiativeId: handoff.initiativeId })
       if (closedInitiativeStatuses.includes(initiative.status))
-        throw invalidTransition(`An initiative in the ${initiative.status} state cannot take new revisions.`)
+        throw invalidTransition(
+          `An initiative in the ${initiative.status} state cannot take new revisions.`,
+        )
       if (!revisableHandoffStatuses.includes(handoff.status))
         throw invalidTransition(
           `A handoff in the ${handoff.status} state cannot take a new revision${handoff.status === 'queued' || handoff.status === 'implementing' ? ' while it is dispatched' : ''}.`,
@@ -311,7 +325,10 @@ export async function createHandoffRevision(props: {
           'SELECT MIN(revision) AS revision FROM handoff_revisions WHERE handoff_id = ? AND committed_at IS NOT NULL',
         )
         .get(handoff.id) as { revision: number | null }
-      const authorization = readActiveAuthorization({ store, initiativeId: initiative.id })
+      const authorization = readActiveAuthorization({
+        store,
+        initiativeId: initiative.id,
+      })
       const limits =
         authorization?.limits ??
         readScopeVersionRow({
@@ -320,7 +337,9 @@ export async function createHandoffRevision(props: {
           version: initiative.currentScopeVersion,
         }).limits
       const cycles =
-        firstCommitted.revision === null ? 0 : handoff.currentRevision - firstCommitted.revision
+        firstCommitted.revision === null
+          ? 0
+          : handoff.currentRevision - firstCommitted.revision
       if (firstCommitted.revision !== null && cycles + 1 > limits.maxRevisionCycles) {
         if (['authorized', 'active'].includes(initiative.status)) {
           store.database
@@ -381,8 +400,13 @@ export async function assignHandoffDestination(props: {
   root: string
   handoffId: string
   input: unknown
+  /** Defaults to the handoff's Manager; automatic assignment records the system. */
+  actor?: HandoffActor
 }): Promise<{ handoff: Handoff; assignment: HandoffAssignment }> {
-  const input = parseInput({ schema: assignHandoffDestinationInputSchema, value: props.input })
+  const input = parseInput({
+    schema: assignHandoffDestinationInputSchema,
+    value: props.input,
+  })
   const { store } = await openHandoffStore({ root: props.root })
   const existing = readHandoffRow({ store, handoffId: props.handoffId })
   await requireManagerConversation({
@@ -401,7 +425,9 @@ export async function assignHandoffDestination(props: {
     run: () => {
       const handoff = readHandoffRow({ store, handoffId: props.handoffId })
       if (closedHandoffStatuses.includes(handoff.status))
-        throw invalidTransition(`A handoff in the ${handoff.status} state cannot change its destination.`)
+        throw invalidTransition(
+          `A handoff in the ${handoff.status} state cannot change its destination.`,
+        )
       if (handoff.destinationConversationId !== input.expectedConversationId)
         throw conflict('The handoff destination changed. Reload it before assigning.', {
           destinationConversationId: handoff.destinationConversationId,
@@ -417,7 +443,7 @@ export async function assignHandoffDestination(props: {
         throw invalidTransition(
           'The destination cannot change while a run is reserved or running.',
         )
-      const actor = managerActor({ handoff })
+      const actor = props.actor ?? managerActor({ handoff })
       if (handoff.destinationConversationId)
         store.database
           .prepare(
@@ -437,7 +463,9 @@ export async function assignHandoffDestination(props: {
         store,
         initiativeId: handoff.initiativeId,
         handoffId: handoff.id,
-        type: handoff.destinationConversationId ? 'destination_replaced' : 'destination_assigned',
+        type: handoff.destinationConversationId
+          ? 'destination_replaced'
+          : 'destination_assigned',
         actor,
         occurredAt: at,
         details: {
@@ -452,7 +480,9 @@ export async function assignHandoffDestination(props: {
     },
   })
   const assignment = toAssignment(
-    store.database.prepare('SELECT * FROM handoff_assignments WHERE id = ?').get(id) as Row,
+    store.database
+      .prepare('SELECT * FROM handoff_assignments WHERE id = ?')
+      .get(id) as Row,
   )
   return { handoff: readHandoffRow({ store, handoffId: props.handoffId }), assignment }
 }
@@ -534,13 +564,16 @@ export async function reviewHandoff(props: {
       const handoff = readHandoffRow({ store, handoffId: props.handoffId })
       assertHandoffTransition({ from: handoff.status, to: props.decision })
       store.database
-        .prepare('UPDATE handoffs SET status = ?, updated_at = ?, closed_at = ? WHERE id = ?')
+        .prepare(
+          'UPDATE handoffs SET status = ?, updated_at = ?, closed_at = ? WHERE id = ?',
+        )
         .run(props.decision, at, props.decision === 'accepted' ? at : null, handoff.id)
       recordEvent({
         store,
         initiativeId: handoff.initiativeId,
         handoffId: handoff.id,
-        type: props.decision === 'accepted' ? 'implementation_accepted' : 'changes_requested',
+        type:
+          props.decision === 'accepted' ? 'implementation_accepted' : 'changes_requested',
         actor: managerActor({ handoff }),
         occurredAt: at,
         revision: handoff.currentRevision,

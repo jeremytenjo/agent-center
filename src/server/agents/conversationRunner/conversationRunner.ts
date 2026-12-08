@@ -22,7 +22,6 @@ import {
 } from '../../../schemas/agentType.schema'
 import {
   claudeSignInRequiredMessage,
-  codexSignInRequiredMessage,
   providerSetupMessage,
 } from '../../../lib/projectSetup/providerSetupSteps'
 import {
@@ -42,12 +41,11 @@ import {
   removeAgentWorktree,
   featureAgentWorktreeBranch,
 } from '../../../core/agents/agentWorktrees/agentWorktrees'
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createInterface } from 'node:readline'
 import {
   appendAgentConversationMessages,
   deleteAgentConversation,
@@ -62,13 +60,16 @@ import { resolveFeaturesRoot } from '../../../core/repositories/featureRepositor
 import { conversationInstructions } from '../conversationInstructions/conversationInstructions'
 import { deriveConversationTitle } from '../../../lib/conversationTitle/conversationTitle'
 import { refineConversationTitle } from './utils/refineConversationTitle'
+import {
+  CodexSignInRequiredError,
+  startCodexClient,
+} from './utils/startCodexClient/startCodexClient'
 import { decodeAttachments } from '../attachments/attachments'
 import {
   changedFeaturePaths,
   restoreFeatureTree,
   snapshotFeatureTree,
 } from '../featureWriteGuard/featureWriteGuard'
-import { describeCodexTurnFailure } from '../runtimeFailures/runtimeFailures'
 import {
   agentModelRuntimeError,
   createAgentModelConnection,
@@ -78,6 +79,11 @@ import {
   type AgentModelConnection,
 } from '../../../core/agents/agentModelSettings/agentModelSettings'
 import type { AgentModelConfig } from '../../../schemas/agentModel.schema'
+import type { ConversationHandoffMarker } from '../../../schemas/handoff.schema'
+import {
+  resolveHandoffCapability,
+  type HandoffCapability,
+} from '../../../modules/handoffs/server'
 import {
   type CodexClient,
   type ConversationInspection,
@@ -86,14 +92,6 @@ import {
   type PendingQuestion,
   type ResolvedConversation,
 } from './conversationRunnerTypes'
-
-type RpcMessage = {
-  id?: number | string
-  method?: string
-  params?: Record<string, any>
-  result?: any
-  error?: { message?: string }
-}
 
 /** After a turn, its file changes and its plan (collapsed in the UI) stay on screen. */
 const keepsAfterTurn = (activity: ProviderActivity): boolean =>
@@ -108,14 +106,6 @@ const errorMessage = (error: unknown): string =>
  * prompt, model, and effort. It has no feature briefing, Agent Center CLI, or
  * approval surface: a custom prompt is configuration, not a permission boundary.
  */
-/** The project's Codex account is signed out; setup answers with steps instead. */
-class CodexSignInRequiredError extends Error {
-  constructor() {
-    super(codexSignInRequiredMessage)
-    this.name = 'CodexSignInRequiredError'
-  }
-}
-
 /** The built-in Project setup conversation, including legacy Task-typed ones. */
 function isSetupConversation(conversation: { title?: string; typeId: string }): boolean {
   return (
@@ -194,13 +184,20 @@ export function createConversationRunner(props: {
       dshCommandOverride: props.dshCommand,
     })
 
-  const promptFor = (conversation: ResolvedConversation['conversation']) =>
+  const promptFor = (
+    conversation: ResolvedConversation['conversation'],
+    handoff: HandoffCapability,
+  ) =>
     conversationInstructions({
       root: props.root,
       typeId: conversation.typeId,
       typeName: conversation.typeName,
       systemPrompt: conversation.systemPrompt,
+      runtimeGuidance: handoff.guidance,
     })
+  // The handoff tools and guidance this turn gets, bound to the conversation by its credential.
+  const handoffFor = async (conversation: ResolvedConversation['conversation']) =>
+    (await resolveHandoffCapability({ root: props.root, conversation })).capability
 
   const finishDsh = (
     job: DshJob,
@@ -338,7 +335,9 @@ export function createConversationRunner(props: {
         : props.root
     const featureSnapshot = await snapshotFeatureTree({ root: props.root })
     const { featuresPath } = await resolveFeaturesRoot({ root: props.root })
-    const prompt = await promptFor(args.conversation)
+    const handoff = await handoffFor(args.conversation)
+    const additionalServers = handoff.server ? [handoff.server] : []
+    const prompt = await promptFor(args.conversation, handoff)
     const runtime = args.model.runtime
     if (runtime === 'codex') throw new Error('Codex requires its app server.')
     const runtimeLabel =
@@ -388,6 +387,7 @@ export function createConversationRunner(props: {
         const { launch } = await prepareRuntimeCapabilities({
           runtime,
           browserAgentId,
+          additionalServers,
         })
         const antigravity = antigravityTurn({
           command: args.connection.command,
@@ -433,6 +433,7 @@ export function createConversationRunner(props: {
                 runtimeRoot,
                 prompt,
                 browserAgentId,
+                additionalServers,
                 stableEnv,
               },
               ...(sessionId ? { sessionId } : {}),
@@ -443,7 +444,7 @@ export function createConversationRunner(props: {
               },
               systemPrompt: prompt,
               systemPromptFileName: 'prompt.md',
-              capabilities: { browserAgentId },
+              capabilities: { browserAgentId, additionalServers },
               cwd: runtimeRoot,
               env: ({ directory, systemPromptFile }) => ({
                 ...stableEnv,
@@ -469,6 +470,7 @@ export function createConversationRunner(props: {
               model: args.model,
               effort: args.conversation.effort,
               browserAgentId,
+              additionalServers,
               plugin: 'agent-context',
               directoryPrefix: 'ac-conversation-dsh-',
             })
@@ -589,270 +591,6 @@ export function createConversationRunner(props: {
     return { delivered: true }
   }
 
-  const startCodexClient = async (args: {
-    conversationId: string
-    typeName: string
-    connection: AgentModelConnection
-    runtimeRoot: string
-  }): Promise<CodexClient> => {
-    const runtimeRoot = args.runtimeRoot
-    const { launch: codexCapabilities } = await prepareRuntimeCapabilities({
-      runtime: 'codex',
-      browserAgentId: `conversation:${args.conversationId}`,
-    })
-    const child = spawn(
-      args.connection.command,
-      ['app-server', ...codexCapabilities.cliArgs, '--listen', 'stdio://'],
-      {
-        cwd: runtimeRoot,
-        env: {
-          ...args.connection.env,
-          AC_ROOT: props.root,
-          AC_CONVERSATION_ID: args.conversationId,
-          AC_AGENT_TYPE_NAME: args.typeName,
-        },
-        stdio: 'pipe',
-      },
-    )
-    let sequence = 0
-    let exited = false
-    const pending = new Map<
-      number,
-      {
-        resolve: (result: any) => void
-        reject: (error: Error) => void
-        timer: NodeJS.Timeout
-      }
-    >()
-    const client: CodexClient = {
-      child,
-      busy: false,
-      progress: '',
-      approvals: [],
-      activities: [],
-      runtimeRoot,
-      baseline: [],
-      startRevision: null,
-      call: (method, params) =>
-        new Promise((resolve, reject) => {
-          const id = ++sequence
-          const timer = setTimeout(() => {
-            pending.delete(id)
-            reject(new Error(`Codex ${method} timed out.`))
-          }, 30_000)
-          pending.set(id, { resolve, reject, timer })
-          child.stdin.write(`${JSON.stringify({ id, method, params })}\n`, (error) => {
-            if (error) {
-              clearTimeout(timer)
-              pending.delete(id)
-              reject(error)
-            }
-          })
-        }),
-      notify: (method, params = {}) => {
-        child.stdin.write(`${JSON.stringify({ method, params })}\n`)
-      },
-    }
-    const fail = (error: Error): void => {
-      if (exited) return
-      exited = true
-      pending.forEach((entry) => {
-        clearTimeout(entry.timer)
-        entry.reject(error)
-      })
-      pending.clear()
-      if (codexClients.get(args.conversationId) === client)
-        codexClients.delete(args.conversationId)
-      if (!client.busy) return
-      client.activity?.finish({ status: client.stopped ? 'interrupted' : 'failed' })
-      void enqueueSettle(() =>
-        appendAgentConversationMessages({
-          root: props.root,
-          id: args.conversationId,
-          messages: [{ role: 'error', text: error.message }],
-        }),
-      )
-        .catch(() => undefined)
-        .finally(() => {
-          client.busy = false
-        })
-    }
-    child.on('error', fail)
-    child.on('exit', () =>
-      fail(
-        new Error(
-          'Codex app-server exited. Check that Codex is installed and signed in.',
-        ),
-      ),
-    )
-    child.stderr.resume()
-    createInterface({ input: child.stdout }).on('line', (line) => {
-      let message: RpcMessage
-      try {
-        message = JSON.parse(line) as RpcMessage
-      } catch {
-        return
-      }
-      const normalized = translateProviderEvent({
-        provider: 'codex',
-        input: message,
-      }).events
-      client.activity?.observe({
-        normalized,
-        aggregateFileChanges: true,
-        providerTurnId:
-          typeof message.params?.turn?.id === 'string'
-            ? message.params.turn.id
-            : undefined,
-      })
-      client.activities = applyProviderEvents({
-        activities: client.activities,
-        events: normalized,
-      }).activities
-      if (message.id !== undefined && !message.method && typeof message.id === 'number') {
-        const entry = pending.get(message.id)
-        if (!entry) return
-        clearTimeout(entry.timer)
-        pending.delete(message.id)
-        if (message.error)
-          entry.reject(new Error(message.error.message ?? 'Codex request failed.'))
-        else entry.resolve(message.result)
-        return
-      }
-      if (message.id !== undefined && message.method) {
-        if (message.method.endsWith('/requestApproval')) {
-          const params = message.params ?? {}
-          const translatedApproval = normalized.find((item) => item.kind === 'approval')
-          if (translatedApproval?.kind !== 'approval') return
-          client.approvals.push({
-            id: translatedApproval.id,
-            requestId: message.id,
-            kind: translatedApproval.approvalKind,
-            title: translatedApproval.title,
-            ...(translatedApproval.command
-              ? { command: translatedApproval.command }
-              : {}),
-            ...(translatedApproval.cwd ? { cwd: translatedApproval.cwd } : {}),
-            ...(translatedApproval.reason ? { reason: translatedApproval.reason } : {}),
-            ...(params.permissions && typeof params.permissions === 'object'
-              ? { permissions: params.permissions as Record<string, unknown> }
-              : {}),
-          })
-          return
-        }
-        child.stdin.write(
-          `${JSON.stringify({ id: message.id, error: { code: -32601, message: 'This client cannot approve this request.' } })}\n`,
-        )
-        return
-      }
-      if (message.method === 'item/agentMessage/delta') {
-        const event = normalized.find((item) => item.kind === 'message')
-        client.progress = (
-          client.progress + (event?.kind === 'message' ? event.text : '')
-        ).slice(-30_000)
-        return
-      }
-      if (message.method === 'turn/completed') {
-        const turn = message.params?.turn as
-          | { status?: string; error?: { message?: string } }
-          | undefined
-        const status = turn?.status
-        // Codex reports the reason a turn failed; keep it instead of a generic status.
-        const failure = describeCodexTurnFailure({
-          message:
-            turn?.error?.message ??
-            (typeof message.params?.error?.message === 'string'
-              ? message.params.error.message
-              : ''),
-          status,
-        })
-        client.approvals = []
-        const stopped = Boolean(client.stopped)
-        const activity = client.activity
-        client.stopped = false
-        // Keep busy true until the turn's writes settle, then go idle.
-        void enqueueSettle(async () => {
-          try {
-            if (stopped) {
-              activity?.finish({ status: 'interrupted' })
-              await updateAgentConversationRuntime({
-                root: props.root,
-                id: args.conversationId,
-                patch: { workingSince: null },
-              }).catch(() => undefined)
-              return
-            }
-            if (!stopped) {
-              await appendWorkingTreeChanges({
-                root: client.runtimeRoot,
-                activities: client.activities,
-                baseline: client.baseline,
-                ...(client.startRevision ? { revision: client.startRevision } : {}),
-              }).catch(() => undefined)
-            }
-            // The final message keeps the turn's changes so its card survives later turns.
-            const changes = turnFileChanges(client.activities)
-            activity?.finish({
-              status:
-                status === 'completed' || status === 'interrupted' ? status : 'failed',
-              observedTurn: status === 'completed',
-              changes:
-                status === 'completed' && !client.progress.trim()
-                  ? changes.length
-                  : undefined,
-            })
-            if (status === 'completed') {
-              const text = client.progress.trim()
-              if (text) {
-                await appendAgentConversationMessages({
-                  root: props.root,
-                  id: args.conversationId,
-                  activitySession: activity?.session(),
-                  messages: [{ role: 'agent', text, changes }],
-                })
-                  .then(() => dropFileChangeActivities(client.activities))
-                  .catch(() => undefined)
-              } else {
-                await updateAgentConversationRuntime({
-                  root: props.root,
-                  id: args.conversationId,
-                  patch: { workingSince: null },
-                }).catch(() => undefined)
-              }
-              return
-            }
-            await appendAgentConversationMessages({
-              root: props.root,
-              id: args.conversationId,
-              activitySession: activity?.session(),
-              messages: [{ role: 'error', text: failure, changes }],
-            })
-              .then(() => dropFileChangeActivities(client.activities))
-              .catch(() => undefined)
-          } finally {
-            client.busy = false
-          }
-        })
-      }
-    })
-    try {
-      await client.call('initialize', {
-        clientInfo: { name: 'agent_center', title: 'Agent Center', version: '1.0.0' },
-        capabilities: {},
-      })
-      client.notify('initialized')
-      const account = await client.call('account/read', { refreshToken: false })
-      if (account?.requiresOpenaiAuth && !account.account)
-        throw new CodexSignInRequiredError()
-      if (exited) throw new Error('Codex app-server exited during startup.')
-      codexClients.set(args.conversationId, client)
-      return client
-    } catch (error) {
-      child.kill()
-      throw error
-    }
-  }
-
   const sendCodex = async (args: {
     activity: RuntimeActivity
     conversation: ResolvedConversation['conversation']
@@ -870,15 +608,28 @@ export function createConversationRunner(props: {
             })
           ).path
         : props.root
+    const handoff = await handoffFor(args.conversation)
+    const capabilityKey = JSON.stringify(handoff.server ?? null)
+    const previous = codexClients.get(args.conversation.id)
+    // The app server keeps its MCP servers for its lifetime; restart it when they change.
+    if (previous && !previous.busy && previous.capabilityKey !== capabilityKey) {
+      codexClients.delete(args.conversation.id)
+      previous.child.kill()
+    }
     const existing = codexClients.get(args.conversation.id)
     const client =
       existing ??
       (await startCodexClient({
+        root: props.root,
         conversationId: args.conversation.id,
         typeName: args.conversation.typeName,
         connection: args.connection,
         runtimeRoot,
+        additionalServers: handoff.server ? [handoff.server] : [],
+        codexClients,
+        enqueueSettle,
       }))
+    client.capabilityKey = capabilityKey
     try {
       if (args.conversation.threadId) {
         await client.call('thread/resume', {
@@ -892,7 +643,7 @@ export function createConversationRunner(props: {
           cwd: runtimeRoot,
           model: args.model.model,
           approvalPolicy: 'never',
-          developerInstructions: await promptFor(args.conversation),
+          developerInstructions: await promptFor(args.conversation, handoff),
         })
         const threadId = result?.thread?.id
         if (typeof threadId !== 'string' || !threadId)
@@ -922,7 +673,18 @@ export function createConversationRunner(props: {
         threadId: client.threadId,
         model: args.model.model,
         effort: args.conversation.effort,
-        input: [{ type: 'text', text: args.message, text_elements: [] }],
+        input: [
+          {
+            type: 'text',
+            // A resumed thread keeps the instructions it started with, so current
+            // handoff guidance rides along with each message instead.
+            text:
+              args.conversation.threadId && handoff.guidance
+                ? `${handoff.guidance}\n\n${args.message}`
+                : args.message,
+            text_elements: [],
+          },
+        ],
       })
       return { delivered: true }
     } catch (error) {
@@ -1063,6 +825,8 @@ export function createConversationRunner(props: {
       conversationId: string
       message: string
       attachments?: { name: string; data: string }[]
+      /** Marks a message Agent Center delivered for a handoff, so it is never shown as typed by the human. */
+      handoff?: ConversationHandoffMarker
     }): Promise<{ delivered: boolean }> => {
       const message = args.message.trim()
       if (!message && !args.attachments?.length)
@@ -1153,6 +917,7 @@ export function createConversationRunner(props: {
                 role: 'user',
                 text: message,
                 attachments: attachments.map(({ id, name }) => ({ id, name })),
+                ...(args.handoff ? { handoff: args.handoff } : {}),
               },
             ],
           })

@@ -7,6 +7,7 @@ import type {
   QuestionAnswerRecord,
 } from '../schemas/agentType.schema'
 import { apiGet } from '../utils/api'
+import type { HandoffProvenance } from '../lib/handoffProvenance/handoffProvenance'
 
 export type ConversationItem = {
   id: string
@@ -15,6 +16,8 @@ export type ConversationItem = {
   ctas?: AgentConversationCta[]
   /** Set on the human's answer to the agent's questions. */
   answers?: QuestionAnswerRecord[]
+  /** Set on messages Agent Center delivered between conversations for a handoff. */
+  provenance?: HandoffProvenance
   path?: string
   url?: string
   savedPath?: string

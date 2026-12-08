@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   connectPublishingOAuth: (input: unknown) =>
     ipcRenderer.invoke('publishing:oauth', input),
   confirmPublishing: (input: unknown) => ipcRenderer.invoke('publishing:confirm', input),
+  controlInitiative: (input: unknown) => ipcRenderer.invoke('handoffs:control', input),
   projectBootstrap: () => ipcRenderer.invoke('project:bootstrap'),
   saveProjectStartup: (snapshot: unknown) =>
     ipcRenderer.invoke('project:startup-save', snapshot),

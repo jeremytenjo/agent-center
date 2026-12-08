@@ -48,7 +48,9 @@ export function parseInput<T>(props: {
         result.error.issues
           .slice(0, 4)
           .map((issue) =>
-            issue.path.length ? `${issue.path.join('.')}: ${issue.message}` : issue.message,
+            issue.path.length
+              ? `${issue.path.join('.')}: ${issue.message}`
+              : issue.message,
           )
           .join('; ') || 'The request is invalid.',
     })
@@ -145,6 +147,7 @@ export const toHandoff = (row: Row): Handoff => ({
   destinationConversationId: text(row.destination_conversation_id),
   relatedHandoffId: text(row.related_handoff_id),
   sourceMessageId: text(row.source_message_id),
+  attentionReason: text(row.attention_reason),
   createdAt: String(row.created_at),
   updatedAt: String(row.updated_at),
   closedAt: text(row.closed_at),
@@ -152,7 +155,10 @@ export const toHandoff = (row: Row): Handoff => ({
 
 export const toRevision = (row: Row): HandoffRevision => {
   const details = json<
-    Pick<HandoffRevision, 'requirements' | 'constraints' | 'acceptanceCriteria' | 'verification'>
+    Pick<
+      HandoffRevision,
+      'requirements' | 'constraints' | 'acceptanceCriteria' | 'verification'
+    >
   >(row.details_json)
   return {
     handoffId: String(row.handoff_id),
@@ -198,6 +204,7 @@ export const toRun = (row: Row): HandoffRun => ({
   workspaceBranch: text(row.workspace_branch),
   reportMessageId: text(row.report_message_id),
   failure: text(row.failure),
+  reportRequestedAt: text(row.report_requested_at),
   createdAt: String(row.created_at),
   startedAt: text(row.started_at),
   completedAt: text(row.completed_at),
@@ -217,6 +224,7 @@ export const toDelivery = (row: Row): HandoffDelivery => ({
   idempotencyKey: String(row.idempotency_key),
   attemptCount: Number(row.attempt_count),
   failure: text(row.failure),
+  submittedAt: text(row.submitted_at),
   createdAt: String(row.created_at),
   updatedAt: String(row.updated_at),
 })
@@ -254,7 +262,10 @@ export function readInitiativeRow(props: {
   return toInitiative(row)
 }
 
-export function readHandoffRow(props: { store: HandoffStore; handoffId: string }): Handoff {
+export function readHandoffRow(props: {
+  store: HandoffStore
+  handoffId: string
+}): Handoff {
   const row = props.store.database
     .prepare(`${handoffSelect} WHERE h.id = ? AND h.project_id = ?`)
     .get(props.handoffId, props.store.projectId) as Row | undefined
@@ -268,7 +279,9 @@ export function readScopeVersionRow(props: {
   version: number
 }): InitiativeScopeVersion {
   const row = props.store.database
-    .prepare('SELECT * FROM initiative_scope_versions WHERE initiative_id = ? AND version = ?')
+    .prepare(
+      'SELECT * FROM initiative_scope_versions WHERE initiative_id = ? AND version = ?',
+    )
     .get(props.initiativeId, props.version) as Row | undefined
   if (!row) throw notFound('This scope version does not exist.')
   return toScopeVersion(row)
@@ -307,6 +320,7 @@ export type HandoffEventType =
   | 'dispatch_released'
   | 'implementation_started'
   | 'implementation_report_submitted'
+  | 'implementation_completed'
   | 'implementation_failed'
   | 'execution_interrupted'
   | 'review_requested'
@@ -318,6 +332,11 @@ export type HandoffEventType =
   | 'delivery_failed'
   | 'delivery_cancelled'
   | 'execution_limit_reached'
+  | 'report_requested'
+  | 'clarification_requested'
+  | 'clarification_resolved'
+  | 'attention_required'
+  | 'attention_cleared'
 
 /**
  * Appends one event. Callers run it inside the same transaction as the state

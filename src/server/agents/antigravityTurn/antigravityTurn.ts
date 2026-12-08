@@ -2,6 +2,22 @@ import { startAntigravity } from '../../../core/agents/startAntigravity/startAnt
 import type { ProviderEvent } from '../../../schemas/providerEvent.schema'
 import type { PerTurnEvent } from '../claudeStream/claudeStream'
 import type { AgentMcpServerSpec } from '../agentCapabilities/resolveAgentCapabilities/resolveAgentCapabilities'
+import { HANDOFF_MCP_SERVER_NAME } from '../../../modules/handoffs/server'
+
+/**
+ * Antigravity asks before every MCP tool call. Agent Center's own handoff
+ * tools are bound to this conversation by its credential and can only read
+ * its assignment or record its report, so asking the person would only stall
+ * the handoff. Every other tool still asks.
+ */
+export function isAgentCenterHandoffTool(props: {
+  title: string
+  mcpServers: AgentMcpServerSpec[] | undefined
+}): boolean {
+  if (!props.mcpServers?.some((server) => server.name === HANDOFF_MCP_SERVER_NAME))
+    return false
+  return new RegExp(`^Run mcp_${HANDOFF_MCP_SERVER_NAME}_[a-z_]+$`).test(props.title)
+}
 
 export function antigravityTurn(props: {
   command: string
@@ -26,6 +42,8 @@ export function antigravityTurn(props: {
     cwd: props.cwd,
     env: props.env,
     addDirs: props.addDirs,
+    autoApprove: (approval) =>
+      isAgentCenterHandoffTool({ title: approval.title, mcpServers: props.mcpServers }),
     onPermission: props.readOnly
       ? undefined
       : (approval) =>

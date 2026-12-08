@@ -59,6 +59,8 @@ export type CodexClient = {
   activities: ProviderActivity[]
   stopped?: boolean
   threadId?: string
+  /** The conversation-specific MCP servers the app server was started with. */
+  capabilityKey?: string
   runtimeRoot: string
   baseline: GitChange[]
   startRevision: string | null

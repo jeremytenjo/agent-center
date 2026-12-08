@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto'
 import { createInterface } from 'node:readline'
 import { z } from 'zod'
 
+import { antigravityEnvironment } from './utils/antigravityEnvironment/antigravityEnvironment'
+
 const wireObject = z.record(z.string(), z.unknown())
 const rpcId = z.union([z.number(), z.string()])
 const configOptions = z.array(
@@ -54,6 +56,8 @@ export function startAntigravity(props: {
   addDirs?: string[]
   onUpdate?: (update: Record<string, unknown>) => void
   onPermission?: (permission: AntigravityPermission) => void
+  /** Permission requests the client answers itself, allowing them once, instead of asking. */
+  autoApprove?: (permission: AntigravityPermission) => boolean
 }) {
   const child = spawn(
     props.command,
@@ -62,7 +66,11 @@ export function startAntigravity(props: {
       '--sandbox',
       ...(props.addDirs ?? []).flatMap((directory) => ['--add-dir', directory]),
     ],
-    { cwd: props.cwd, env: props.env, stdio: 'pipe' },
+    {
+      cwd: props.cwd,
+      env: antigravityEnvironment({ env: props.env ?? process.env }),
+      stdio: 'pipe',
+    },
   )
   const processId = randomUUID()
   let nextId = 0
@@ -181,6 +189,10 @@ export function startAntigravity(props: {
               : 'other',
       }
       permissions.set(approval.id, { approval, options })
+      if (props.autoApprove?.(approval)) {
+        respondToApproval({ id: approval.id, decision: 'accept' })
+        return
+      }
       props.onPermission(approval)
       return
     }

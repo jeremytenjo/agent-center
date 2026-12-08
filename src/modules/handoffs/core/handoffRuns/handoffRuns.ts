@@ -68,7 +68,8 @@ function readRunRow(props: { store: HandoffStore; runId: string }): HandoffRun {
 
 const count = (props: { store: HandoffStore; sql: string; values: string[] }): number =>
   Number(
-    (props.store.database.prepare(props.sql).get(...props.values) as { total: number }).total,
+    (props.store.database.prepare(props.sql).get(...props.values) as { total: number })
+      .total,
   )
 
 /**
@@ -89,7 +90,9 @@ export async function reserveHandoffRun(props: {
     conversationId: existing.managerConversationId,
   })
   if (!existing.destinationConversationId)
-    throw invalidTransition('A handoff needs a destination conversation before it can run.')
+    throw invalidTransition(
+      'A handoff needs a destination conversation before it can run.',
+    )
   await requireDestinationConversation({
     root: props.root,
     conversationId: existing.destinationConversationId,
@@ -106,16 +109,23 @@ export async function reserveHandoffRun(props: {
         throw invalidTransition(
           `An initiative in the ${initiative.status} state cannot start new implementation work.`,
         )
-      const authorization = readActiveAuthorization({ store, initiativeId: initiative.id })
+      const authorization = readActiveAuthorization({
+        store,
+        initiativeId: initiative.id,
+      })
       if (!authorization || authorization.scopeVersion !== initiative.currentScopeVersion)
         throw invalidTransition(
           'The initiative’s current scope version is not authorized.',
         )
       if (handoff.destinationConversationId !== existing.destinationConversationId)
         throw conflict('The handoff destination changed. Retry the reservation.')
-      assertHandoffTransition({ from: handoff.status, to: 'queued' })
+      // A queued handoff already holds a durable dispatch request; anything else moves to queued now.
+      if (handoff.status !== 'queued')
+        assertHandoffTransition({ from: handoff.status, to: 'queued' })
       const revision = store.database
-        .prepare('SELECT scope_version FROM handoff_revisions WHERE handoff_id = ? AND revision = ?')
+        .prepare(
+          'SELECT scope_version FROM handoff_revisions WHERE handoff_id = ? AND revision = ?',
+        )
         .get(handoff.id, handoff.currentRevision) as { scope_version: number } | undefined
       if (!revision) throw invalidTransition('The handoff has no instructions to run.')
       if (Number(revision.scope_version) !== authorization.scopeVersion)
@@ -130,6 +140,7 @@ export async function reserveHandoffRun(props: {
       if (busy)
         throw conflict(
           'The destination conversation is already reserved by another handoff run.',
+          { wait: true },
         )
       const { limits } = authorization
       const exceeded = [
@@ -161,14 +172,15 @@ export async function reserveHandoffRun(props: {
           }),
         },
       ].find((check) => check.used >= check.value)
+      // Concurrency frees itself when a run ends, so it is a wait, not a reached limit.
+      if (exceeded?.limit === 'maxConcurrentRuns') return { limit: exceeded.limit }
       if (exceeded) {
-        // Concurrency frees itself when a run ends; the attempt limits need a human.
-        if (exceeded.limit !== 'maxConcurrentRuns')
-          store.database
-            .prepare(
-              "UPDATE initiatives SET status = 'awaiting_decision', updated_at = ? WHERE id = ?",
-            )
-            .run(at, initiative.id)
+        // The attempt limits need a human.
+        store.database
+          .prepare(
+            "UPDATE initiatives SET status = 'awaiting_decision', updated_at = ? WHERE id = ?",
+          )
+          .run(at, initiative.id)
         recordEvent({
           store,
           initiativeId: initiative.id,
@@ -182,7 +194,9 @@ export async function reserveHandoffRun(props: {
         return { limit: exceeded.limit }
       }
       const assignment = store.database
-        .prepare('SELECT id FROM handoff_assignments WHERE handoff_id = ? AND ended_at IS NULL')
+        .prepare(
+          'SELECT id FROM handoff_assignments WHERE handoff_id = ? AND ended_at IS NULL',
+        )
         .get(handoff.id) as { id: string }
       store.database
         .prepare(
@@ -207,11 +221,15 @@ export async function reserveHandoffRun(props: {
         )
         .run(at, handoff.id, handoff.currentRevision)
       store.database
-        .prepare("UPDATE handoffs SET status = 'queued', updated_at = ? WHERE id = ?")
+        .prepare(
+          "UPDATE handoffs SET status = 'queued', attention_reason = NULL, updated_at = ? WHERE id = ?",
+        )
         .run(at, handoff.id)
       if (initiative.status === 'authorized')
         store.database
-          .prepare("UPDATE initiatives SET status = 'active', updated_at = ? WHERE id = ?")
+          .prepare(
+            "UPDATE initiatives SET status = 'active', updated_at = ? WHERE id = ?",
+          )
           .run(at, initiative.id)
       recordEvent({
         store,
@@ -229,6 +247,14 @@ export async function reserveHandoffRun(props: {
       return { limit: null }
     },
   })
+  if (result.limit === 'maxConcurrentRuns')
+    throw conflict(
+      'The initiative is already running as many implementations as it allows.',
+      {
+        limit: result.limit,
+        wait: true,
+      },
+    )
   if (result.limit)
     throw conflict(`The initiative reached its ${result.limit} limit.`, {
       limit: result.limit,
@@ -256,12 +282,17 @@ export async function startHandoffRun(props: {
       if (run.status !== 'reserved')
         throw invalidTransition(`A run in the ${run.status} state cannot start.`)
       const initiative = readInitiativeRow({ store, initiativeId: run.initiativeId })
-      const authorization = readActiveAuthorization({ store, initiativeId: initiative.id })
+      const authorization = readActiveAuthorization({
+        store,
+        initiativeId: initiative.id,
+      })
       if (
         !executableInitiativeStatuses.includes(initiative.status) ||
         authorization?.id !== run.authorizationId
       )
-        throw invalidTransition('The authorization this run was reserved under is no longer active.')
+        throw invalidTransition(
+          'The authorization this run was reserved under is no longer active.',
+        )
       const handoff = readHandoffRow({ store, handoffId: run.handoffId })
       assertHandoffTransition({ from: handoff.status, to: 'implementing' })
       store.database
@@ -279,7 +310,9 @@ export async function startHandoffRun(props: {
           run.id,
         )
       store.database
-        .prepare("UPDATE handoffs SET status = 'implementing', updated_at = ? WHERE id = ?")
+        .prepare(
+          "UPDATE handoffs SET status = 'implementing', updated_at = ? WHERE id = ?",
+        )
         .run(at, handoff.id)
       recordEvent({
         store,
@@ -330,7 +363,10 @@ export async function finishHandoffRun(props: {
         )
       const handoff = readHandoffRow({ store, handoffId: run.handoffId })
       const next = outcome.status === 'completed' ? 'awaiting_review' : 'failed'
-      if (handoff.status === 'implementing' || handoff.status === 'clarification_required') {
+      if (
+        handoff.status === 'implementing' ||
+        handoff.status === 'clarification_required'
+      ) {
         assertHandoffTransition({ from: 'implementing', to: next })
         store.database
           .prepare('UPDATE handoffs SET status = ?, updated_at = ? WHERE id = ?')
@@ -347,7 +383,7 @@ export async function finishHandoffRun(props: {
         runId: run.id,
         type:
           outcome.status === 'completed'
-            ? 'implementation_report_submitted'
+            ? 'implementation_completed'
             : outcome.status === 'failed'
               ? 'implementation_failed'
               : 'execution_interrupted',
@@ -356,7 +392,9 @@ export async function finishHandoffRun(props: {
         revision: run.revision,
         authorizationId: run.authorizationId,
         details: {
-          ...(outcome.reportMessageId ? { reportMessageId: outcome.reportMessageId } : {}),
+          ...(outcome.reportMessageId
+            ? { reportMessageId: outcome.reportMessageId }
+            : {}),
           ...(outcome.failure ? { failure: outcome.failure } : {}),
         },
       })
@@ -381,6 +419,8 @@ export async function releaseHandoffRun(props: {
   root: string
   runId: string
   reason: string
+  /** Keep the dispatch request so the coordinator assigns and reserves again. */
+  requeue?: boolean
 }): Promise<{ run: HandoffRun }> {
   const { store } = await openHandoffStore({ root: props.root })
   const at = now()
@@ -395,11 +435,12 @@ export async function releaseHandoffRun(props: {
           "UPDATE handoff_runs SET status = 'cancelled', completed_at = ?, failure = ? WHERE id = ?",
         )
         .run(at, props.reason, run.id)
-      store.database
-        .prepare(
-          "UPDATE handoffs SET status = 'ready', updated_at = ? WHERE id = ? AND status = 'queued'",
-        )
-        .run(at, run.handoffId)
+      if (!props.requeue)
+        store.database
+          .prepare(
+            "UPDATE handoffs SET status = 'ready', updated_at = ? WHERE id = ? AND status = 'queued'",
+          )
+          .run(at, run.handoffId)
       recordEvent({
         store,
         initiativeId: run.initiativeId,

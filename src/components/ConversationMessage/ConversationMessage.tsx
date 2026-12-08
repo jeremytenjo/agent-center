@@ -22,6 +22,7 @@ import type { OptimisticChatMessage } from '../../hooks/useOptimisticMessages/us
 import { cn } from '../../lib/utils'
 import { apiUrl } from '../../utils/api'
 import { openWorkspaceBrowser } from '../../lib/workspaceBrowser/workspaceBrowser'
+import { HandoffProvenanceLine } from './HandoffProvenanceLine/HandoffProvenanceLine'
 import {
   featureChatAttachmentToken,
   featureChatAttachmentUrl,
@@ -132,7 +133,11 @@ function CodeBlock({ children }: { children?: ReactNode }) {
   )
 }
 
-export function MessageText(props: { text: string; featureId: string; agentId: string | null }) {
+export function MessageText(props: {
+  text: string
+  featureId: string
+  agentId: string | null
+}) {
   return (
     <div className='chat-markdown min-w-0 max-w-full [overflow-wrap:anywhere]'>
       <Markdown
@@ -282,6 +287,9 @@ export function ConversationMessage(props: {
           {props.compact ? null : (
             <div className='mb-1 text-xs font-medium text-muted-foreground'>{label}</div>
           )}
+          {props.item.provenance ? (
+            <HandoffProvenanceLine provenance={props.item.provenance} />
+          ) : null}
           {displayText ? (
             parsedError ? (
               <ConversationErrorText error={parsedError} />

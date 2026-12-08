@@ -1,0 +1,206 @@
+import { readFileSync } from 'node:fs'
+import { mkdtemp } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import {
+  appendAgentConversationMessages,
+  createAgentConversation,
+} from '../../src/core/agents/agentConversations/agentConversations'
+import {
+  authorizeInitiative,
+  requestInitiativeAuthorization,
+} from '../../src/modules/handoffs/core'
+import {
+  configureHandoffCredentials,
+  executeHandoffTool,
+  issueHandoffCredential,
+  type HandoffRuntimePort,
+} from '../../src/modules/handoffs/server'
+import { MANAGER_AGENT_TYPE_ID } from '../../src/schemas/agentType.schema'
+import type { ConversationHandoffMarker } from '../../src/schemas/handoff.schema'
+
+/**
+ * A deterministic stand-in for the runtime supervisor and the agents it runs.
+ * `send` records the delivered message the way the runner does (a user
+ * message carrying the handoff marker), then plays the agent's turn with a
+ * scripted behavior that calls the real handoff tools with the conversation's
+ * real credential.
+ */
+
+export type ScriptedTurn = (props: {
+  conversationId: string
+  message: string
+  handoff: ConversationHandoffMarker
+  tool: (args: {
+    role: 'manager' | 'implementation'
+    tool: string
+    input: unknown
+  }) => Promise<{
+    ok: boolean
+    result?: any
+    error?: { code: string; message: string }
+  }>
+}) => Promise<{ reply: string | null; error?: string }>
+
+export async function configureTestCredentials(): Promise<void> {
+  const directory = await mkdtemp(join(tmpdir(), 'agent-center-handoff-credentials-'))
+  configureHandoffCredentials({
+    directory: join(directory, 'credentials'),
+    socketPath: join(directory, 'h.sock'),
+  })
+}
+
+export async function callTool(props: {
+  root: string
+  conversationId: string
+  role: 'manager' | 'implementation'
+  tool: string
+  input: unknown
+}) {
+  const issued = issueHandoffCredential({
+    root: props.root,
+    conversationId: props.conversationId,
+    role: props.role,
+  })
+  if (!issued) throw new Error('Handoff credentials are not configured.')
+  const credential = readFileSync(issued.file, 'utf8').trim()
+  const { response } = await executeHandoffTool({
+    root: props.root,
+    credential,
+    tool: props.tool,
+    input: props.input,
+  })
+  return response.ok
+    ? { ok: true, result: response.result as any }
+    : { ok: false, error: response.error }
+}
+
+export function createFakeRuntime(props: {
+  root: string
+  turns: { implementation: ScriptedTurn; manager: ScriptedTurn }
+}) {
+  const locks = new Map<string, Promise<unknown>>()
+  const busy = new Set<string>()
+  const sent: { conversationId: string; handoff: ConversationHandoffMarker }[] = []
+  const stopped: string[] = []
+  const runtimeErrors = new Map<string, string>()
+  /** A question or permission request a conversation is waiting on. */
+  const waiting = new Map<string, unknown>()
+
+  const port: HandoffRuntimePort = {
+    withConversationLock: async (conversationId, action) => {
+      const previous = locks.get(conversationId) ?? Promise.resolve()
+      const next = previous.then(action, action)
+      locks.set(
+        conversationId,
+        next.catch(() => undefined),
+      )
+      return next
+    },
+    inspect: async (conversationId) => ({
+      busy: busy.has(conversationId),
+      ownershipUncertain: false,
+      runtimeError: runtimeErrors.get(conversationId) ?? null,
+      question: waiting.get(conversationId) ?? null,
+    }),
+    send: async ({ conversationId, message, handoff }) => {
+      sent.push({ conversationId, handoff })
+      await appendAgentConversationMessages({
+        root: props.root,
+        id: conversationId,
+        messages: [{ role: 'user', text: message, handoff }],
+      })
+      const toManager = handoff.kind === 'report' || handoff.kind === 'failure'
+      const turn = toManager ? props.turns.manager : props.turns.implementation
+      const { reply, error } = await turn({
+        conversationId,
+        message,
+        handoff,
+        tool: (args) =>
+          callTool({
+            root: props.root,
+            conversationId,
+            role: args.role,
+            tool: args.tool,
+            input: args.input,
+          }),
+      })
+      if (reply || error)
+        await appendAgentConversationMessages({
+          root: props.root,
+          id: conversationId,
+          messages: [
+            error ? { role: 'error', text: error } : { role: 'agent', text: reply ?? '' },
+          ],
+        })
+      return {}
+    },
+    stop: async (conversationId) => {
+      stopped.push(conversationId)
+      busy.delete(conversationId)
+    },
+  }
+  return { port, sent, stopped, busy, runtimeErrors, waiting }
+}
+
+export async function setupManager(props: { root: string }) {
+  const manager = await createAgentConversation({
+    root: props.root,
+    input: { typeId: MANAGER_AGENT_TYPE_ID, title: 'Coordinate' },
+  })
+  return { manager }
+}
+
+/** Creates an initiative through the Manager's tools and authorizes it as the desktop host would. */
+export async function authorizedInitiativeViaTools(props: {
+  root: string
+  managerId: string
+  limits?: Record<string, number>
+}) {
+  const created = await callTool({
+    root: props.root,
+    conversationId: props.managerId,
+    role: 'manager',
+    tool: 'initiative_create',
+    input: {
+      title: 'Speed up queries',
+      objective: 'Make the dashboard fast.',
+      scope: {
+        scope: 'Optimize dashboard queries.',
+        requirements: ['Add indexes'],
+        acceptanceCriteria: ['Dashboard loads under one second'],
+        ...(props.limits ? { limits: props.limits } : {}),
+      },
+    },
+  })
+  if (!created.ok) throw new Error(created.error?.message)
+  const initiativeId = created.result.initiative.id as string
+  await requestInitiativeAuthorization({
+    root: props.root,
+    initiativeId,
+    expectedScopeVersion: 1,
+  })
+  await authorizeInitiative({
+    root: props.root,
+    initiativeId,
+    input: { confirmHuman: true, authorizedBy: 'Jordan', expectedScopeVersion: 1 },
+    trustedHost: true,
+  })
+  return { initiativeId }
+}
+
+export const completedReport = {
+  outcome: 'completed',
+  summary: 'Added the index and measured the dashboard.',
+  requirementsAddressed: ['Add indexes'],
+  acceptanceCriteria: [
+    {
+      criterion: 'Dashboard loads under one second',
+      status: 'met',
+      evidence: '0.4s locally',
+    },
+  ],
+  filesChanged: ['src/db/indexes.sql'],
+  tests: [{ command: 'npm run test', result: 'passed' }],
+}

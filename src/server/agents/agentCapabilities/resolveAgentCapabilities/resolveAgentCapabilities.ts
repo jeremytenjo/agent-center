@@ -104,6 +104,8 @@ export function resolveAgentCapabilities(props: {
   execPath?: string
   /** Scopes Browser panel tabs to this agent, e.g. `feature:<id>:agent:<id>` or `conversation:<id>`. */
   browserAgentId?: string
+  /** Conversation-specific servers, such as the handoff tools bound to one conversation. */
+  additionalServers?: AgentMcpServerSpec[]
 }): { capabilities: AgentCapabilities } {
   const env = props.env ?? process.env
   const home = props.home ?? env.AGENT_CENTER_HOME ?? process.cwd()
@@ -128,6 +130,8 @@ export function resolveAgentCapabilities(props: {
     mcpServers.push(computer.server)
     promptAddenda.push(COMPUTER_USE_PROMPT_NOTE)
   }
+
+  mcpServers.push(...(props.additionalServers ?? []))
 
   return {
     capabilities: {

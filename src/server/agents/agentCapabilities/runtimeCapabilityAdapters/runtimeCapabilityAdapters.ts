@@ -167,6 +167,7 @@ export async function prepareRuntimeCapabilities(props: {
   home?: string
   execPath?: string
   browserAgentId?: string
+  additionalServers?: AgentMcpServerSpec[]
 }): Promise<{
   capabilities: AgentCapabilities
   launch: RuntimeCapabilityLaunch
@@ -178,6 +179,7 @@ export async function prepareRuntimeCapabilities(props: {
       ...(props.home ? { home: props.home } : {}),
       ...(props.execPath ? { execPath: props.execPath } : {}),
       ...(props.browserAgentId ? { browserAgentId: props.browserAgentId } : {}),
+      ...(props.additionalServers ? { additionalServers: props.additionalServers } : {}),
     }).capabilities
   const adapter = runtimeCapabilityAdapters[props.runtime]
   const { launch } = await adapter.prepare({

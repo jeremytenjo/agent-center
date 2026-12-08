@@ -77,7 +77,8 @@ export const handoffDeliveryStatusSchema = z.enum([
 /**
  * Bounds on autonomous execution, approved with a scope version. Only a human
  * authorization of a new scope version can raise them. `maxDurationMinutes`
- * is recorded for the runtime phase; nothing measures it yet.
+ * bounds one implementation run: the runtime stops a run that has been
+ * running longer and records it as interrupted.
  */
 export const executionLimitsSchema = z
   .object({
@@ -213,6 +214,142 @@ export const handoffListQuerySchema = z
   })
   .strict()
 
+/**
+ * The outcome an implementation agent reports. `interrupted` is never
+ * reported by an agent: Agent Center records it from the runtime.
+ */
+export const handoffReportOutcomeSchema = z.enum([
+  'completed',
+  'partial',
+  'blocked',
+  'failed',
+])
+
+const shortItemsSchema = z.array(textSchema({ max: 1_000 })).max(50)
+
+/**
+ * A structured implementation report. Everything in it is the implementation
+ * agent's own account; Agent Center keeps it apart from the runtime evidence
+ * it records itself (turn outcome, files the runtime saw change).
+ */
+export const handoffReportInputSchema = z
+  .object({
+    outcome: handoffReportOutcomeSchema,
+    summary: textSchema({ max: 8_000 }),
+    requirementsAddressed: shortItemsSchema.default([]),
+    acceptanceCriteria: z
+      .array(
+        z
+          .object({
+            criterion: textSchema({ max: 1_000 }),
+            status: z.enum(['met', 'not_met', 'unverified']),
+            evidence: z.string().trim().max(2_000).optional(),
+          })
+          .strict(),
+      )
+      .max(50)
+      .default([]),
+    changes: shortItemsSchema.default([]),
+    filesChanged: z
+      .array(textSchema({ max: 500 }))
+      .max(200)
+      .default([]),
+    tests: z
+      .array(
+        z
+          .object({
+            command: textSchema({ max: 500 }),
+            result: z.enum(['passed', 'failed', 'not_run']),
+            details: z.string().trim().max(2_000).optional(),
+          })
+          .strict(),
+      )
+      .max(50)
+      .default([]),
+    decisions: shortItemsSchema.default([]),
+    deviations: shortItemsSchema.default([]),
+    limitations: shortItemsSchema.default([]),
+    blockers: shortItemsSchema.default([]),
+    artifacts: shortItemsSchema.default([]),
+    nextActions: shortItemsSchema.default([]),
+  })
+  .strict()
+
+/**
+ * Marks a conversation message that Agent Center delivered or recorded for a
+ * handoff, so the thread can show where it came from. A user-role message with
+ * this marker was written by the Manager or by Agent Center, never typed by
+ * the human. Conversations reference handoff records by id only.
+ */
+export const conversationHandoffMarkerSchema = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.enum(['instructions', 'report_request']),
+      deliveryId: z.string().max(80).optional(),
+      runId: z.string().max(80),
+      handoffId: z.string().max(80),
+      initiativeId: z.string().max(80),
+      revision: z.number().int().min(1),
+      handoffTitle: z.string().max(200),
+      managerConversationId: z.string().max(80),
+    })
+    .passthrough(),
+  z
+    .object({
+      kind: z.enum(['report', 'failure']),
+      deliveryId: z.string().max(80),
+      runId: z.string().max(80),
+      handoffId: z.string().max(80),
+      initiativeId: z.string().max(80),
+      revision: z.number().int().min(1),
+      handoffTitle: z.string().max(200),
+      implementationConversationId: z.string().max(80),
+      outcome: z.string().max(40),
+    })
+    .passthrough(),
+  z
+    .object({
+      kind: z.literal('notices'),
+      /** The last handoff event this notice covers; later notices continue after it. */
+      lastSequence: z.number().int().min(0),
+      items: z
+        .array(
+          z
+            .object({
+              type: z.string().max(80),
+              text: z.string().max(1_000),
+              initiativeId: z.string().max(80),
+              handoffId: z.string().max(80).optional(),
+              conversationId: z.string().max(80).optional(),
+            })
+            .passthrough(),
+        )
+        .max(50),
+    })
+    .passthrough(),
+])
+
+export type ConversationHandoffMarker = z.infer<typeof conversationHandoffMarkerSchema>
+export type HandoffReportInput = z.input<typeof handoffReportInputSchema>
+export type HandoffReportContent = z.infer<typeof handoffReportInputSchema>
+export type HandoffReportOutcome = z.infer<typeof handoffReportOutcomeSchema>
+
+export type HandoffReport = HandoffReportContent & {
+  id: string
+  initiativeId: string
+  handoffId: string
+  revision: number
+  runId: string
+  conversationId: string
+  submittedAt: string
+}
+
+/** Who is calling an agent-facing handoff tool, as proven by its runtime credential. */
+export type HandoffCaller = {
+  conversationId: string
+  role: 'manager' | 'implementation'
+}
+
 export type InitiativeStatus = z.infer<typeof initiativeStatusSchema>
 export type InitiativeAuthorizationStatus = z.infer<
   typeof initiativeAuthorizationStatusSchema
@@ -292,6 +429,8 @@ export type Handoff = {
   destinationConversationId: string | null
   relatedHandoffId: string | null
   sourceMessageId: string | null
+  /** Why Agent Center stopped dispatching this handoff on its own, until the Manager acts. */
+  attentionReason: string | null
   createdAt: string
   updatedAt: string
   closedAt: string | null
@@ -341,6 +480,8 @@ export type HandoffRun = {
   workspaceBranch: string | null
   reportMessageId: string | null
   failure: string | null
+  /** When Agent Center asked the agent once more for a missing report. */
+  reportRequestedAt: string | null
   createdAt: string
   startedAt: string | null
   completedAt: string | null
@@ -376,6 +517,8 @@ export type HandoffDelivery = {
   idempotencyKey: string
   attemptCount: number
   failure: string | null
+  /** Set just before a send starts; a pending delivery with it set may already be in the thread. */
+  submittedAt: string | null
   createdAt: string
   updatedAt: string
 }

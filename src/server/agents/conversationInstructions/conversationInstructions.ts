@@ -16,6 +16,8 @@ export async function conversationInstructions(props: {
   typeId: string
   typeName: string
   systemPrompt: string
+  /** Runtime guidance that overrides the snapshot, such as the current handoff tools. */
+  runtimeGuidance?: string | null
 }): Promise<string> {
   const { featuresPath } = await resolveFeaturesRoot({ root: props.root })
   const basePrompt = buildAgentPrompt({
@@ -25,5 +27,10 @@ export async function conversationInstructions(props: {
     featuresPath,
   })
   const { capabilities } = resolveAgentCapabilities({})
-  return appendCapabilityPrompts({ basePrompt, capabilities }).prompt
+  return [
+    appendCapabilityPrompts({ basePrompt, capabilities }).prompt,
+    props.runtimeGuidance?.trim(),
+  ]
+    .filter(Boolean)
+    .join('\n\n')
 }

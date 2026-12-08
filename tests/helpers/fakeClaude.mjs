@@ -8,8 +8,11 @@
 // <message>", after a delay when it is "wait:<ms>". "edit:<path>" writes that
 // file in the working directory, the way an agent edits a project file, and
 // "link:<url>" answers with a Markdown link to the URL. "plan:<ms>" at the end
-// of the message works through a three-step TodoWrite checklist, one step every <ms>. Every turn is
-// appended to FAKE_CLAUDE_RECORD.
+// of the message works through a three-step TodoWrite checklist, one step every <ms>. A call
+// may name another MCP server with "server" (for example "agent-center-handoffs"). A
+// message with Agent Center handoff instructions reads the assignment and submits a
+// completed report through the handoff tools, like a well-behaved implementation agent.
+// Every turn is appended to FAKE_CLAUDE_RECORD.
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { dirname, join } from 'node:path'
@@ -44,13 +47,13 @@ const sdk = (path) =>
     pathToFileURL(join(process.env.FAKE_CLAUDE_SDK_DIR ?? '', 'dist', 'esm', path)).href
   )
 
-let browser
-/** One MCP client per process, so tools keep their state across turns. */
-const connectBrowser = async () => {
-  if (browser) return browser
+const clients = new Map()
+/** One MCP client per server and process, so tools keep their state across turns. */
+const connect = async (name = 'agent-center-browser') => {
+  if (clients.has(name)) return clients.get(name)
   const config = JSON.parse(readFileSync(flag('--mcp-config') ?? '', 'utf8'))
-  const server = config.mcpServers['agent-center-browser']
-  if (!server) throw new Error('No agent-center-browser server in --mcp-config.')
+  const server = config.mcpServers[name]
+  if (!server) throw new Error(`No ${name} server in --mcp-config.`)
   const { Client } = await sdk('client/index.js')
   const { StdioClientTransport } = await sdk('client/stdio.js')
   const client = new Client({ name: 'fake-claude', version: '0.0.0' })
@@ -61,14 +64,14 @@ const connectBrowser = async () => {
       env: { ...process.env, ...server.env },
     }),
   )
-  browser = client
+  clients.set(name, client)
   return client
 }
 
 const runCalls = async (calls) => {
-  const client = await connectBrowser()
   const results = []
   for (const call of calls) {
+    const client = await connect(call.server)
     const result = await client.callTool({ name: call.tool, arguments: call.args ?? {} })
     results.push({
       tool: call.tool,
@@ -115,6 +118,13 @@ const runPlan = async (stepMs) => {
   }
 }
 
+const HANDOFF_REPORT = {
+  outcome: 'completed',
+  summary: 'Fake Claude implemented the handoff.',
+  acceptanceCriteria: [],
+  tests: [{ command: 'npm run test', result: 'not_run', details: 'Fake provider.' }],
+}
+
 const turn = async (input) => {
   let script
   try {
@@ -122,6 +132,17 @@ const turn = async (input) => {
   } catch {
     script = undefined
   }
+  if (input.includes('Agent Center handoff instructions'))
+    script = {
+      calls: [
+        { server: 'agent-center-handoffs', tool: 'handoff_get_assignment' },
+        {
+          server: 'agent-center-handoffs',
+          tool: 'handoff_submit_report',
+          args: { report: HANDOFF_REPORT },
+        },
+      ],
+    }
   // "wait:<ms>" keeps the turn busy, so a test can stop it mid-turn.
   const wait = /^wait:(\d+)$/.exec(input.trim())
   if (wait) await new Promise((resolve) => setTimeout(resolve, Number(wait[1])))

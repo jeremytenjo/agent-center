@@ -33,10 +33,13 @@ import {
  * free-form status mutations: every change is a named domain operation.
  *
  * Trust: the local API has no user authentication, and agents can reach it.
- * Authorizing or resuming an initiative therefore requires the desktop host
- * token, which only the Electron main process holds (it is removed from this
- * process's environment, so agents never inherit it). A `confirmHuman` flag or
- * a name in the body is recorded but is not treated as proof of a human.
+ * Every mutation here therefore requires the desktop host token, which only
+ * the Electron main process holds (it is removed from this process's
+ * environment, so agents never inherit it). Agents change initiatives and
+ * handoffs only through their handoff tools, which bind the caller's
+ * conversation identity; a conversation id in an HTTP body is never trusted.
+ * A `confirmHuman` flag or a name in the body is recorded but is not treated
+ * as proof of a human. Reads stay open so the UI can show state.
  */
 
 const uuid = '([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})'
@@ -62,8 +65,26 @@ export function isTrustedHostRequest(props: {
 }
 
 const trustedHost = (props: RouteProps): boolean =>
-  isTrustedHostRequest({ request: props.request, hostToken: props.publishingHostToken })
-    .trusted
+  isTrustedHostRequest({
+    request: props.request,
+    hostToken: props.publishingHostToken,
+  }).trusted
+
+const hostRequired = () =>
+  new AgentCenterError({
+    code: ERROR_CODES.repositoryBoundary,
+    message:
+      'Changing initiatives and handoffs over the local API needs the Agent Center desktop host. Agents use their handoff tools instead.',
+  })
+
+/** Wraps a mutation so it runs only for the trusted desktop host. */
+const hostOnly = (route: Route): Route => ({
+  ...route,
+  handle: async (props) => {
+    if (!trustedHost(props)) throw hostRequired()
+    await route.handle(props)
+  },
+})
 
 const queryOf = (props: { url: URL }): Record<string, string> =>
   Object.fromEntries(props.url.searchParams.entries())
@@ -92,22 +113,23 @@ const historyQuery = (props: { url: URL }) => ({
 
 type HumanAction = typeof pauseInitiative
 
-const humanInitiativeRoute = (props: { suffix: string; action: HumanAction }): Route => ({
-  method: 'POST',
-  path: initiativePath(props.suffix),
-  handle: async (route) => {
-    const body = await props.action({
-      root: route.options.root,
-      initiativeId: route.match[1],
-      input: await readBody({ request: route.request }),
-      trustedHost: trustedHost(route),
-    })
-    changed(route)
-    sendJson({ response: route.response, status: 200, body })
-  },
-})
+const humanInitiativeRoute = (props: { suffix: string; action: HumanAction }): Route =>
+  hostOnly({
+    method: 'POST',
+    path: initiativePath(props.suffix),
+    handle: async (route) => {
+      const body = await props.action({
+        root: route.options.root,
+        initiativeId: route.match[1],
+        input: await readBody({ request: route.request }),
+        trustedHost: trustedHost(route),
+      })
+      changed(route)
+      sendJson({ response: route.response, status: 200, body })
+    },
+  })
 
-export const handoffRoutes: Route[] = [
+const routes: Route[] = [
   {
     method: 'GET',
     path: '/api/initiatives',
@@ -115,7 +137,10 @@ export const handoffRoutes: Route[] = [
       sendJson({
         response,
         status: 200,
-        body: await listInitiatives({ root: options.root, query: queryOf({ url }) }),
+        body: await listInitiatives({
+          root: options.root,
+          query: queryOf({ url }),
+        }),
       })
     },
   },
@@ -138,7 +163,10 @@ export const handoffRoutes: Route[] = [
       sendJson({
         response,
         status: 200,
-        body: await getInitiative({ root: options.root, initiativeId: match[1] }),
+        body: await getInitiative({
+          root: options.root,
+          initiativeId: match[1],
+        }),
       })
     },
   },
@@ -205,7 +233,10 @@ export const handoffRoutes: Route[] = [
   },
   humanInitiativeRoute({ suffix: '/pause', action: pauseInitiative }),
   humanInitiativeRoute({ suffix: '/resume', action: resumeInitiative }),
-  humanInitiativeRoute({ suffix: '/revoke', action: revokeInitiativeAuthorization }),
+  humanInitiativeRoute({
+    suffix: '/revoke',
+    action: revokeInitiativeAuthorization,
+  }),
   humanInitiativeRoute({ suffix: '/cancel', action: cancelInitiative }),
   {
     method: 'GET',
@@ -214,7 +245,10 @@ export const handoffRoutes: Route[] = [
       sendJson({
         response,
         status: 200,
-        body: await listHandoffs({ root: options.root, query: queryOf({ url }) }),
+        body: await listHandoffs({
+          root: options.root,
+          query: queryOf({ url }),
+        }),
       })
     },
   },
@@ -245,7 +279,10 @@ export const handoffRoutes: Route[] = [
     method: 'GET',
     path: handoffPath('/history'),
     handle: async ({ response, options, match, url }) => {
-      const { handoff } = await getHandoff({ root: options.root, handoffId: match[1] })
+      const { handoff } = await getHandoff({
+        root: options.root,
+        handoffId: match[1],
+      })
       const query = historyQuery({ url })
       sendJson({
         response,
@@ -297,7 +334,11 @@ export const handoffRoutes: Route[] = [
       const body = await cancelHandoff({
         root: route.options.root,
         handoffId: route.match[1],
-        actor: { kind: 'human', name: input.actedBy, trusted: trustedHost(route) },
+        actor: {
+          kind: 'human',
+          name: input.actedBy,
+          trusted: trustedHost(route),
+        },
         reason: input.reason,
       })
       changed(route)
@@ -305,3 +346,7 @@ export const handoffRoutes: Route[] = [
     },
   },
 ]
+
+export const handoffRoutes: Route[] = routes.map((route) =>
+  route.method === 'GET' ? route : hostOnly(route),
+)

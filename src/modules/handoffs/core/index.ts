@@ -1,9 +1,10 @@
 /**
  * The handoffs module's public core API: Manager initiatives, their human
- * authorization, handoffs, revisions, execution attempts, and delivery
- * records. Code outside `src/modules/handoffs` imports the module only through
- * its layer entry points. Nothing here starts an agent, sends a message, or
- * merges anything; the runtime phases build on these operations.
+ * authorization, handoffs, revisions, execution attempts, deliveries,
+ * implementation reports, and the read models the runtime coordinator uses.
+ * Code outside `src/modules/handoffs` imports the module only through its
+ * layer entry points. Nothing here starts an agent or merges anything: the
+ * coordinator in the module's server layer drives the runtime.
  */
 export {
   createInitiative,
@@ -44,10 +45,59 @@ export {
   recordHandoffDeliveryOutcome,
 } from './handoffDeliveries/handoffDeliveries'
 export {
+  assertOwnedByCaller,
   isManagerConversation,
   requireDestinationConversation,
   requireManagerConversation,
 } from './handoffConversations/handoffConversations'
+export {
+  flagHandoffAttention,
+  markHandoffClarification,
+  markRunReportRequested,
+  requestHandoffDispatch,
+  type HandoffDispatchAck,
+} from './handoffDispatch/handoffDispatch'
+export {
+  planHandoffAssignment,
+  plannedConversationId,
+  type HandoffAssignmentPlan,
+} from './handoffAssignment/handoffAssignment'
+export {
+  getCallerAssignment,
+  getRunReport,
+  submitHandoffReport,
+  type HandoffAssignmentView,
+} from './handoffReports/handoffReports'
+export {
+  settleRemovedConversation,
+  suspendManagerInitiatives,
+} from './conversationRemoval/conversationRemoval'
+export {
+  hasHandoffAssignment,
+  initiativeExecutable,
+  instructionPurposes,
+  listDeliveries,
+  listManagerConversationIds,
+  listManagerEvents,
+  listQueuedHandoffs,
+  listRuns,
+  listUnroutedRuns,
+  managerBoundPurposes,
+  markDeliverySubmission,
+  openHandoffStore,
+  readInstructionDelivery,
+  readRunContext,
+  type HandoffRunContext,
+  type QueuedHandoff,
+} from './handoffWork/handoffWork'
+export {
+  buildInstructionMessage,
+  buildOutcomeMessage,
+  buildReportRequestMessage,
+  noticeEventTypes,
+  noticeText,
+  type RuntimeEvidence,
+} from './handoffMessages/handoffMessages'
 export {
   handoffTransitions,
   initiativeTransitions,

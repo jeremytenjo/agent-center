@@ -1,0 +1,312 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { homedir, tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+
+import {
+  createAgentConversation,
+  getAgentConversation,
+} from '../src/core/agents/agentConversations/agentConversations'
+import {
+  connectAntigravityProvider,
+  connectClaudeProvider,
+  importProviderModel,
+  readAgentModelSettings,
+  setCodexAccountId,
+} from '../src/core/agents/agentModelSettings/agentModelSettings'
+import {
+  assignHandoffDestination,
+  authorizeInitiative,
+  createHandoff,
+  createInitiative,
+  getHandoff,
+  getRunReport,
+  requestHandoffDispatch,
+  requestInitiativeAuthorization,
+} from '../src/modules/handoffs/core'
+import { createConversationRuntimeSupervisor } from '../src/server/agents/runtimeRecovery/supervisor'
+import { MANAGER_AGENT_TYPE_ID } from '../src/schemas/agentType.schema'
+import { createTempRepository } from './helpers/fixtures'
+
+/**
+ * Opt-in: runs one handoff on each real provider named in AC_REAL_PROVIDERS
+ * (comma list of claude, codex, antigravity), using this machine's own
+ * sign-ins. The provider's agent must call the handoff tools itself: read its
+ * assignment and submit a report. Skipped in `npm run test`. Uses small
+ * models and a one-line task, but it does spend from your plans.
+ *
+ *   AC_REAL_PROVIDERS=claude,codex,antigravity node --import tsx \
+ *     --import ./tests/setupTestEnv.ts --test tests/handoffRealProviders.test.ts
+ */
+
+const requested = (process.env.AC_REAL_PROVIDERS ?? '')
+  .split(',')
+  .map((value) => value.trim())
+  .filter(Boolean)
+
+const realCommand = (name: string): string =>
+  ({ codex: '/opt/homebrew/bin/codex', claude: join(homedir(), '.local/bin/claude') })[
+    name
+  ] ?? name
+
+async function waitFor(props: {
+  check: () => Promise<boolean>
+  label: string
+  ms: number
+}) {
+  const deadline = Date.now() + props.ms
+  while (Date.now() < deadline) {
+    if (await props.check()) return
+    await new Promise((done) => setTimeout(done, 500))
+  }
+  throw new Error(`Timed out waiting for ${props.label}.`)
+}
+
+async function stopSupervisor(props: { root: string }): Promise<void> {
+  const hash = createHash('sha256').update(props.root).digest('hex').slice(0, 24)
+  const owner = await readFile(
+    join(tmpdir(), `ac-runtime-${process.getuid?.() ?? 'user'}-${hash}`, 'owner.json'),
+    'utf8',
+  )
+    .then((data) => JSON.parse(data) as { root: string; pid: number })
+    .catch(() => null)
+  if (owner?.root === props.root && owner.pid > 1) {
+    try {
+      process.kill(owner.pid, 'SIGTERM')
+    } catch {
+      /* Already exited. */
+    }
+  }
+}
+
+/** Prepares the provider in the fixture project and returns the model to run. */
+async function prepareProvider(props: {
+  provider: string
+  root: string
+  scratch: string
+}): Promise<{ modelId: string; effort: string }> {
+  if (props.provider === 'claude') {
+    process.env.AC_CLAUDE_COMMAND = realCommand('claude')
+    delete process.env.AGENT_CENTER_CLAUDE_ACCOUNTS
+    await connectClaudeProvider({ root: props.root, account: 'machine' })
+    return { modelId: 'claude-haiku-5-5', effort: 'medium' }
+  }
+  if (props.provider === 'codex') {
+    // The project's Codex account points at this machine's own Codex home, so
+    // the CLI uses its existing sign-in. Agent Center never reads the token.
+    process.env.AC_CODEX_COMMAND = realCommand('codex')
+    process.env.AGENT_CENTER_CODEX_ACCOUNTS = props.scratch
+    const projectPath = await realpath(props.root)
+    await writeFile(
+      join(props.scratch, 'accounts.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        accounts: [
+          {
+            id: 'machine-home',
+            name: 'Machine',
+            home: process.env.CODEX_HOME ?? join(homedir(), '.codex'),
+            projectPath,
+            projectName: 'fixture',
+          },
+        ],
+      }),
+    )
+    await importProviderModel({
+      root: props.root,
+      providerName: 'OpenAI',
+      modelId: 'gpt-6.1-terra',
+      label: 'GPT-6.1 Terra',
+    })
+    await setCodexAccountId({ root: props.root, accountId: 'machine-home' })
+    return { modelId: 'gpt-6.1-terra', effort: 'low' }
+  }
+  if (props.provider === 'antigravity') {
+    await connectAntigravityProvider({ root: props.root })
+    const { settings } = await readAgentModelSettings({ root: props.root })
+    const model = settings.models.find((item) => item.runtime === 'antigravity')
+    assert.ok(model, 'Antigravity returned no models')
+    return { modelId: model.id, effort: 'medium' }
+  }
+  throw new Error(`Unknown provider ${props.provider}.`)
+}
+
+for (const provider of ['claude', 'codex', 'antigravity']) {
+  test(
+    `a real ${provider} agent reads its handoff and reports through the tools`,
+    { skip: !requested.includes(provider), timeout: 300_000 },
+    async () => {
+      const fixture = await createTempRepository()
+      const scratch = await mkdtemp(join(tmpdir(), `ac-real-${provider}-`))
+      const previous = { ...process.env }
+      // The Manager stays on the deterministic fake unless Claude itself is under test.
+      process.env.AC_CLAUDE_COMMAND = join(
+        import.meta.dirname,
+        'helpers',
+        'fakeClaude.mjs',
+      )
+      process.env.FAKE_CLAUDE_SDK_DIR = join(
+        import.meta.dirname,
+        '..',
+        'node_modules',
+        '@modelcontextprotocol',
+        'sdk',
+      )
+      const { root } = fixture
+      try {
+        const model = await prepareProvider({ provider, root, scratch })
+        if (provider !== 'claude')
+          await connectClaudeProvider({ root, account: 'project' })
+        const runtime = createConversationRuntimeSupervisor({ root })
+        try {
+          const manager = await createAgentConversation({
+            root,
+            input: {
+              typeId: MANAGER_AGENT_TYPE_ID,
+              title: 'Coordinate',
+              modelId: 'claude-haiku-5-5',
+              effort: 'low',
+            },
+          })
+          const implementation = await createAgentConversation({
+            root,
+            input: { typeId: 'task', title: `Implement on ${provider}`, ...model },
+          })
+          const { initiative } = await createInitiative({
+            root,
+            input: {
+              managerConversationId: manager.id,
+              title: 'Provider check',
+              objective: 'Confirm the handoff tools work.',
+              scope: { scope: 'Answer only. Do not change files.' },
+            },
+          })
+          await requestInitiativeAuthorization({
+            root,
+            initiativeId: initiative.id,
+            expectedScopeVersion: 1,
+          })
+          await authorizeInitiative({
+            root,
+            initiativeId: initiative.id,
+            input: {
+              confirmHuman: true,
+              authorizedBy: 'Verifier',
+              expectedScopeVersion: 1,
+            },
+            trustedHost: true,
+          })
+          const { handoff } = await createHandoff({
+            root,
+            input: {
+              initiativeId: initiative.id,
+              title: 'Say ready',
+              objective: 'Confirm you can read this handoff.',
+              revision: {
+                objective: 'Confirm you can read this handoff.',
+                instructions:
+                  'Do not run commands and do not change any files. Call handoff_get_assignment, then call handoff_submit_report with outcome "completed" and the summary "Handoff tools work.", then reply "Ready."',
+              },
+            },
+          })
+          await assignHandoffDestination({
+            root,
+            handoffId: handoff.id,
+            input: { conversationId: implementation.id, expectedConversationId: null },
+          })
+          await requestHandoffDispatch({
+            root,
+            callerConversationId: manager.id,
+            handoffId: handoff.id,
+          })
+          // Any request starts the supervisor, whose coordinator then dispatches.
+          await runtime.inspect({ conversationId: manager.id })
+
+          const dump = async () => {
+            const state = await runtime.inspect({ conversationId: implementation.id })
+            const details = await getHandoff({ root, handoffId: handoff.id })
+            return JSON.stringify(
+              {
+                handoff: details.handoff.status,
+                attention: details.handoff.attentionReason,
+                runs: details.runs.map((run) => ({ status: run.status, failure: run.failure })),
+                busy: state.busy,
+                runtimeError: (state as { runtimeError?: unknown }).runtimeError,
+                question: (state as { question?: unknown }).question,
+                approval: (state as { approval?: unknown }).approval,
+                messages: state.conversation.messages.map(
+                  (message) => `${message.role}: ${message.text.slice(0, 400)}`,
+                ),
+              },
+              null,
+              2,
+            )
+          }
+          await waitFor({
+            label: `the ${provider} run to finish`,
+            ms: Number(process.env.AC_REAL_PROVIDERS_WAIT_MS ?? 240_000),
+            check: async () => {
+              const { runs } = await getHandoff({ root, handoffId: handoff.id })
+              return Boolean(runs[0] && !['reserved', 'running'].includes(runs[0].status))
+            },
+          }).catch(async (error) => {
+            throw new Error(`${(error as Error).message}\n${await dump()}`)
+          })
+          const details = await getHandoff({ root, handoffId: handoff.id })
+          const thread = await getAgentConversation({ root, id: implementation.id })
+          const transcript = thread.messages
+            .map((message) => `${message.role}: ${message.text.slice(0, 300)}`)
+            .join('\n')
+          // The conversation really ran on the provider under test, not a fallback.
+          assert.equal(thread.modelId, model.modelId)
+          if (provider === 'codex') assert.ok(thread.threadId, 'no Codex thread')
+          else
+            assert.match(
+              thread.dshSessionId ?? '',
+              new RegExp(`^${provider}:(?!e2e-session)`),
+              'no native session',
+            )
+          assert.equal(details.runs[0].status, 'completed', transcript)
+          const { report } = await getRunReport({ root, runId: details.runs[0].id })
+          assert.equal(report?.outcome, 'completed')
+          assert.equal(report?.summary, 'Handoff tools work.')
+          assert.equal(report?.conversationId, implementation.id)
+          if (process.env.AC_REAL_PROVIDERS_VERBOSE)
+            console.log(
+              JSON.stringify(
+                {
+                  provider,
+                  report,
+                  transcript,
+                  thread: {
+                    threadId: thread.threadId,
+                    dshSessionId: thread.dshSessionId,
+                  },
+                },
+                null,
+                2,
+              ),
+            )
+          assert.equal(details.handoff.status, 'awaiting_review')
+          await waitFor({
+            label: 'the report to reach the Manager',
+            ms: 120_000,
+            check: async () =>
+              (await getAgentConversation({ root, id: manager.id })).messages.some(
+                (message) => message.handoff?.kind === 'report',
+              ),
+          })
+        } finally {
+          runtime.close()
+          await stopSupervisor({ root })
+        }
+      } finally {
+        process.env = previous
+        await rm(scratch, { recursive: true, force: true })
+        await fixture.cleanup()
+      }
+    },
+  )
+}

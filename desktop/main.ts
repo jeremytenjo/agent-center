@@ -77,6 +77,7 @@ import { saveReloadWindows, takeReloadWindows } from './reloadWindows/reloadWind
 import { createNotificationHub } from './notifications/notifications'
 import type { HostNotification } from './notifications/notificationProtocol'
 import { registerSystemPermissionHandlers } from './systemPermissions/systemPermissions'
+import { registerHandoffControl } from './handoffControl/handoffControl'
 import {
   hostReloadExitCode,
   hostRestartExitCode,
@@ -1470,6 +1471,7 @@ if (hasSingleInstanceLock)
     }
     installApplicationMenu()
     registerSystemPermissionHandlers()
+    registerHandoffControl({ appFrame })
     ipcMain.handle('window:toggle-always-on-top', (event) => {
       const target = windowFor(event.sender)
       if (!target) throw new Error('Invalid window')
@@ -1613,6 +1615,8 @@ if (hasSingleInstanceLock)
         throw new Error('Open and focus Agent Center to confirm publication.')
       const url = target.serverUrl
       const key = target.publishingHostToken
+      const projectChanged = () =>
+        target.serverUrl !== url || target.publishingHostToken !== key || target.closing
       const body = JSON.stringify(input)
       if (!body || body.length > 512 * 1024)
         throw new Error('Invalid publishing request.')
@@ -1635,11 +1639,7 @@ if (hasSingleInstanceLock)
       const { confirmation } = await request('describe')
       if (!confirmation?.title || typeof confirmation.detail !== 'string')
         throw new Error('Invalid publishing confirmation.')
-      if (
-        target.serverUrl !== url ||
-        target.publishingHostToken !== key ||
-        target.closing
-      )
+      if (projectChanged())
         throw new Error('The project changed before publication could be confirmed.')
       const answer = await dialog.showMessageBox(target.window, {
         type: 'question',
@@ -1650,11 +1650,7 @@ if (hasSingleInstanceLock)
         cancelId: 0,
       })
       if (answer.response !== 1) return { cancelled: true }
-      if (
-        target.serverUrl !== url ||
-        target.publishingHostToken !== key ||
-        target.closing
-      )
+      if (projectChanged())
         throw new Error('The project changed before publication could be confirmed.')
       return request('execute')
     })

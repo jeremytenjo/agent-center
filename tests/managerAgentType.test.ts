@@ -18,7 +18,6 @@ import {
 } from '../src/core/agents/agentTypes/agentTypes'
 import {
   buildManagerAgentPrompt,
-  managerAgentPhaseOneCapabilities,
 } from '../src/core/agents/managerAgentPrompt/managerAgentPrompt'
 import { resolveAgentInstructionProfile } from '../src/core/agents/agentProfiles/agentProfiles'
 import { isManagerConversation } from '../src/modules/handoffs/core'
@@ -52,21 +51,15 @@ test('the built-in Manager type is registered, startable, and general', async ()
   }
 })
 
-test('the Manager prompt never advertises tools Phase 1 does not have', () => {
-  const { prompt } = buildManagerAgentPrompt({
-    capabilities: managerAgentPhaseOneCapabilities,
-  })
+test('the Manager prompt defers tool availability to the runtime section', () => {
+  const { prompt } = buildManagerAgentPrompt()
   assert.equal(builtInManagerAgentType().systemPrompt, prompt)
   assert.match(prompt, /Manager Agent for this project/)
   assert.match(prompt, /Prefer delegation over directly modifying application code/)
   assert.match(prompt, /Never fabricate implementation results/)
-  assert.match(prompt, /does not provide initiative and handoff tools/)
-  assert.match(prompt, /automatic dispatch/)
-  // Turning every capability on removes the limitation block entirely.
-  const enabled = buildManagerAgentPrompt({
-    capabilities: { handoffTools: true, automaticDispatch: true, reportRouting: true },
-  }).prompt
-  assert.doesNotMatch(enabled, /Current capabilities/)
+  assert.match(prompt, /runtime capabilities/)
+  // The snapshot itself never claims or denies specific handoff tools.
+  assert.doesNotMatch(prompt, /handoff_dispatch|does not provide/)
 })
 
 test('Manager conversations are independent and snapshot the built-in identity', async () => {
@@ -109,9 +102,7 @@ test('a custom type named Manager or using a Manager prompt is not a Manager', a
       root: fixture.root,
       input: {
         name: 'Manager',
-        systemPrompt: buildManagerAgentPrompt({
-          capabilities: managerAgentPhaseOneCapabilities,
-        }).prompt,
+        systemPrompt: buildManagerAgentPrompt().prompt,
         defaultModelId: 'deepseek-flash',
         defaultEffort: 'medium',
       },
