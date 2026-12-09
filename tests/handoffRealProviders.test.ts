@@ -32,12 +32,14 @@ import { createTempRepository } from './helpers/fixtures'
 
 /**
  * Opt-in: runs one handoff on each real provider named in AC_REAL_PROVIDERS
- * (comma list of claude, codex, antigravity), using this machine's own
+ * (comma list of claude, codex, antigravity, deepseek), using this machine's own
  * sign-ins. The provider's agent must call the handoff tools itself: read its
  * assignment and submit a report. Skipped in `npm run test`. Uses small
- * models and a one-line task, but it does spend from your plans.
+ * models and a one-line task, but it does spend from your plans. DeepSeek
+ * needs `dsh` on PATH (or AC_DSH_COMMAND) and DEEPSEEK_API_KEY in the
+ * environment; the key is passed to dsh, never read or logged here.
  *
- *   AC_REAL_PROVIDERS=claude,codex,antigravity node --import tsx \
+ *   AC_REAL_PROVIDERS=claude,codex,antigravity,deepseek node --import tsx \
  *     --import ./tests/setupTestEnv.ts --test tests/handoffRealProviders.test.ts
  */
 
@@ -130,10 +132,15 @@ async function prepareProvider(props: {
     assert.ok(model, 'Antigravity returned no models')
     return { modelId: model.id, effort: 'medium' }
   }
+  if (props.provider === 'deepseek') {
+    assert.ok(process.env.DEEPSEEK_API_KEY, 'Set DEEPSEEK_API_KEY to run DeepSeek.')
+    // The default DeepSeek model reads its key from DEEPSEEK_API_KEY.
+    return { modelId: 'deepseek-flash', effort: 'low' }
+  }
   throw new Error(`Unknown provider ${props.provider}.`)
 }
 
-for (const provider of ['claude', 'codex', 'antigravity']) {
+for (const provider of ['claude', 'codex', 'antigravity', 'deepseek']) {
   test(
     `a real ${provider} agent reads its handoff and reports through the tools`,
     { skip: !requested.includes(provider), timeout: 300_000 },
@@ -231,7 +238,10 @@ for (const provider of ['claude', 'codex', 'antigravity']) {
               {
                 handoff: details.handoff.status,
                 attention: details.handoff.attentionReason,
-                runs: details.runs.map((run) => ({ status: run.status, failure: run.failure })),
+                runs: details.runs.map((run) => ({
+                  status: run.status,
+                  failure: run.failure,
+                })),
                 busy: state.busy,
                 runtimeError: (state as { runtimeError?: unknown }).runtimeError,
                 question: (state as { question?: unknown }).question,
@@ -262,6 +272,8 @@ for (const provider of ['claude', 'codex', 'antigravity']) {
           // The conversation really ran on the provider under test, not a fallback.
           assert.equal(thread.modelId, model.modelId)
           if (provider === 'codex') assert.ok(thread.threadId, 'no Codex thread')
+          else if (provider === 'deepseek')
+            assert.ok(thread.dshSessionId, 'no DeepSeek session')
           else
             assert.match(
               thread.dshSessionId ?? '',

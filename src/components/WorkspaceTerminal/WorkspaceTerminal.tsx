@@ -209,6 +209,9 @@ export function WorkspaceTerminal(props: {
         if (socket.readyState !== WebSocket.OPEN) return
         if (reattached || sentCommands.has(sessionId)) return
         sentCommands.add(sessionId)
+        // The command is the run. A short one can end before the server ever
+        // sees its process, and then only the idle shell is reported.
+        if (props.script) ranProcess = true
         // Scripts leave the shell open when they finish, so the output and a
         // prompt stay available instead of the session ending.
         socket.send(JSON.stringify({ type: 'input', data: `${command}\r` }))

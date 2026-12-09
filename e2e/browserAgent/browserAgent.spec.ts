@@ -123,7 +123,7 @@ test.describe('an agent conversation driving the Browser panel', () => {
     )
 
     // Both turns went to one warm Claude process that read stream-json input.
-    const turns = await launched.claudeTurns()
+    const turns = await launched.conversationTurns()
     expect(turns).toHaveLength(2)
     expect(turns[1]?.pid).toBe(turns[0]?.pid)
     expect(second.pid).toBe(first.pid)

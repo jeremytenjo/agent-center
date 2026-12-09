@@ -200,19 +200,32 @@ allows calls to the handoff server's own tools once, without asking
 (`isAgentCenterHandoffTool`), and only when that server is in the session.
 Every other permission request still goes to you.
 
+Deterministic verification, on the fake Claude Code CLI (it shows the loop
+works, not that each provider does):
+
+- `tests/handoffRoundTrip.test.ts` runs the whole loop through the real
+  runtime supervisor, in `npm run test`.
+- `e2e/agents/initiativeAuthorization.spec.ts` runs the basic workflow in the
+  desktop app: the Manager proposes an initiative, the person authorizes it
+  from the card through the native confirmation, the Manager dispatches a
+  handoff, Agent Center creates the Task conversation, the report returns to
+  the Manager as a turn, and a requested change runs again in the same
+  implementation conversation. Set `E2E_SCREENSHOT_DIR` to capture
+  screenshots.
+
 What has been checked against real providers:
 
-- `tests/handoffRoundTrip.test.ts` runs the whole loop with the deterministic
-  fake Claude Code CLI, in `npm run test`.
 - `tests/handoffRealProviders.test.ts` is opt-in
-  (`AC_REAL_PROVIDERS=claude,codex,antigravity`) and spends from your plans. A
+  (`AC_REAL_PROVIDERS=claude,codex,antigravity,deepseek`) and spends from your
+  plans. A
   real implementation agent reads its assignment and submits a report through
   the tools, and the report reaches the Manager. Claude Code and Antigravity
   passed on 2026-12-07.
 - Codex: the CLI parses the generated `-c mcp_servers…` overrides exactly
   (`codex mcp get`), but no real Codex turn has run yet.
 - DSH: `tests/dshHandoffPatch.test.ts` checks the generated YAML patch. No real
-  DeepSeek turn has run.
+  DeepSeek turn has run; the opt-in test runs one with `dsh` and
+  `DEEPSEEK_API_KEY`.
 
 ## Authorization and trust
 
@@ -322,7 +335,7 @@ Errors: 400 invalid input or ineligible conversation, 403 missing host token,
 mutations broadcast `handoffs-changed` on `/api/events`. Changes made in the
 supervisor (the coordinator and the agents' tools) do not, so the card polls
 every 3 seconds. `e2e/agents/initiativeAuthorization.spec.ts` checks that an
-open card picks up a Manager's request, and the native confirmation flow.
+open card picks up a Manager's request without a reload.
 
 ## Concurrency
 

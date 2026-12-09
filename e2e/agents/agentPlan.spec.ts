@@ -35,7 +35,7 @@ test.describe('the pinned plan in a conversation', () => {
     if (await back.isVisible()) await back.click()
     await newAgent.click()
     const picker = window.getByRole('dialog', { name: 'New agent' })
-    await picker.getByRole('button', { name: /^Task\b.*Start$/ }).click()
+    await picker.getByRole('button', { name: 'Task', exact: true }).click()
     await expect(picker).toBeHidden()
     const composer = rail.getByRole('textbox', { name: 'Message this agent' })
 
@@ -76,7 +76,7 @@ test.describe('the pinned plan in a conversation', () => {
     await shot(window, 'plan-done-expanded')
 
     // Test turns run on Haiku at medium effort, not the largest default model.
-    const turn = (await launched.claudeTurns()).find((candidate) =>
+    const turn = (await launched.conversationTurns()).find((candidate) =>
       candidate.input.includes('plan:4000'),
     )
     expect(turn?.args[turn.args.indexOf('--model') + 1]).toBe(E2E_AGENT_MODEL.modelId)
@@ -109,7 +109,9 @@ test.describe('the pinned plan in a conversation', () => {
     await window.goto(
       `${launched.serverUrl}/#/?agentFeature=${featureId}&agent=${created.activeAgentId}`,
     )
-    const card = window.locator('[data-slot="collapsible"]').filter({ hasText: /^Feature tasks/ })
+    const card = window
+      .locator('[data-slot="collapsible"]')
+      .filter({ hasText: /^Feature tasks/ })
     await expect(card).toContainText('0/1 done')
 
     await launched.api({
@@ -117,7 +119,9 @@ test.describe('the pinned plan in a conversation', () => {
       body: { message: 'plan:2500' },
     })
     // While the agent works, the task card is open with its real status.
-    await expect(card.getByText('T-01 · Implement workflow')).toBeVisible({ timeout: 30_000 })
+    await expect(card.getByText('T-01 · Implement workflow')).toBeVisible({
+      timeout: 30_000,
+    })
     await expect(card).toContainText('In progress')
     await shot(window, 'feature-tasks-working')
     // The agent's own checklist never appears in a feature chat.

@@ -22,7 +22,7 @@ test.describe('starting and running an agent from the app', () => {
     const rail = window.getByRole('complementary', { name: 'Agent conversations' })
     await rail.getByRole('button', { name: 'New Agent' }).first().click()
     const picker = window.getByRole('dialog', { name: 'New agent' })
-    await picker.getByRole('button', { name: /^Task\b.*Start$/ }).click()
+    await picker.getByRole('button', { name: 'Task', exact: true }).click()
     await expect(picker).toBeHidden()
 
     const composer = rail.getByRole('textbox', { name: 'Message this agent' })
@@ -43,7 +43,7 @@ test.describe('starting and running an agent from the app', () => {
     const window = launched.window
     const rail = window.getByRole('complementary', { name: 'Agent conversations' })
     const composer = rail.getByRole('textbox', { name: 'Message this agent' })
-    const turnsBefore = (await launched.claudeTurns()).length
+    const turnsBefore = (await launched.conversationTurns()).length
 
     await composer.fill('wait:60000')
     await composer.press('Enter')
@@ -58,7 +58,7 @@ test.describe('starting and running an agent from the app', () => {
     await expect(
       rail.getByText('Fake Claude received: Are you still there?'),
     ).toBeVisible()
-    const turns = await launched.claudeTurns()
+    const turns = await launched.conversationTurns()
     // The stopped turn never finished; the next one ran in a new process that
     // resumed the same Claude session.
     expect(turns).toHaveLength(turnsBefore + 1)

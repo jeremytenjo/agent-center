@@ -129,14 +129,20 @@ test('switching editorial tabs and reopening keeps an unsaved draft bound to its
 
   const screen = await renderStudio()
   await screen.getByRole('button', { name: 'Local draft' }).click()
+  // The body opens in the rich editor; the raw Markdown is on its own tab.
+  const markdownTab = (view: typeof screen) =>
+    view.getByRole('tab', { name: 'Markdown', exact: true }).click()
+  await markdownTab(screen)
   const editor = screen.getByRole('textbox', { name: 'Markdown body' })
   await editor.fill('Unsaved draft')
   await screen.getByRole('tab', { name: 'Changelog' }).click()
   await screen.getByRole('tab', { name: 'Posts' }).click()
+  await markdownTab(screen)
   await expect.element(editor).toHaveValue('Unsaved draft')
   await expect.element(screen.getByText('Project one / Project content')).toBeVisible()
   await screen.unmount()
   const reopened = await renderStudio()
+  await markdownTab(reopened)
   await expect
     .element(reopened.getByRole('textbox', { name: 'Markdown body' }))
     .toHaveValue('Unsaved draft')

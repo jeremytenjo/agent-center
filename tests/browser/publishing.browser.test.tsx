@@ -94,6 +94,8 @@ test('manual preview and confirmation preserve the approved payload', async () =
       />
     </SWRConfig>,
   )
+  // Publishing everywhere is the default; this flow posts to one destination.
+  await mount.getByRole('tab', { name: 'One Destination' }).click()
   await mount.getByRole('button', { name: 'Prepare preview' }).click()
   await expect.element(mount.getByText(entry.body)).toBeVisible()
   await expect.element(mount.getByText(preview.warnings[0])).toBeVisible()

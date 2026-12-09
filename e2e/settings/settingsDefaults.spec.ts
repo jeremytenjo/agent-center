@@ -78,7 +78,7 @@ test.describe('model and effort defaults from settings', () => {
     let turn: { args: string[] } | undefined
     await expect
       .poll(async () => {
-        turn = (await launched.claudeTurns()).find((candidate) =>
+        turn = (await launched.conversationTurns()).find((candidate) =>
           candidate.input.includes(message),
         )
         return Boolean(turn)

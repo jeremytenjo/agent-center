@@ -41,14 +41,19 @@ test.describe('NPM Scripts panel', () => {
     const window = launched.window
     await window.getByRole('button', { name: 'Run greet' }).click()
     await expect(window.getByRole('tab', { name: 'greet' })).toBeVisible()
-    // The script ends, and the tab keeps a readable copy of its output.
-    const ended = window
-      .getByRole('alert')
-      .filter({ has: window.getByRole('button', { name: 'Restart terminal' }) })
-    await expect(ended).toContainText('hello-from-script')
-    await expect(ended).toContainText('> greet')
-    // Escape-sequence leftovers and shell redraws, which a plain strip leaves behind.
-    await expect(ended).not.toContainText('(B')
-    await expect(ended).not.toContainText('exitnpm')
+    // The script's own terminal, the one that ran it.
+    const output = window.locator('.xterm-rows').filter({ hasText: 'npm run greet' })
+    await expect(output).toContainText('> greet')
+    await expect(output).toContainText('hello-from-script')
+    // The shell stays open at a prompt instead of the session ending, so the
+    // output stays where it was printed and no restart is offered.
+    await expect(window.getByRole('button', { name: 'Restart terminal' })).toHaveCount(0)
+    await expect(window.getByRole('textbox', { name: 'Terminal input' })).toBeVisible()
+    // The run ended: the script is listed as ready to run again, not running.
+    await window.getByRole('tab', { name: 'NPM Scripts', exact: true }).click()
+    await expect(window.getByRole('button', { name: 'Run greet' })).toBeVisible()
+    await expect(window.getByRole('button', { name: 'Open greet terminal' })).toHaveCount(
+      0,
+    )
   })
 })

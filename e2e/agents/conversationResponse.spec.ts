@@ -19,7 +19,7 @@ async function startTaskAgent(window: Page): Promise<{ rail: Locator; composer: 
   if (await back.isVisible()) await back.click()
   await newAgent.click()
   const picker = window.getByRole('dialog', { name: 'New agent' })
-  await picker.getByRole('button', { name: /^Task\b.*Start$/ }).click()
+  await picker.getByRole('button', { name: 'Task', exact: true }).click()
   await expect(picker).toBeHidden()
   return { rail, composer: rail.getByRole('textbox', { name: 'Message this agent' }) }
 }

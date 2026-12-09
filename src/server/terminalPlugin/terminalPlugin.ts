@@ -11,6 +11,13 @@ import {
   parseProcessList,
 } from './foregroundProcess/foregroundProcess'
 import {
+  COMMAND_SETTLE_MS,
+  noteCommandOutput,
+  resolveCommand,
+  startCommand,
+  type PendingCommand,
+} from './commandCompletion/commandCompletion'
+import {
   trackTerminalProcess,
   type TerminalProcessActivity,
 } from './processActivity/processActivity'
@@ -56,6 +63,8 @@ type TerminalSession = {
   script: string | null
   preview: boolean
   activity?: TerminalProcessActivity
+  /** A command line sent in one piece, until its end is known. */
+  command?: PendingCommand
   termination?: 'debug'
 }
 
@@ -140,6 +149,30 @@ export function terminalPlugin(props: {
               pid: session.terminal.pid,
               screenName: session.screenName,
             })
+            if (session.command) {
+              const resolved = resolveCommand({
+                command: session.command,
+                title,
+                now: Date.now(),
+              })
+              session.command = resolved.command ?? undefined
+              // It ran and ended between checks: report the idle shell so
+              // the run is over, though its process was never seen.
+              if (resolved.finished) {
+                session.activity = { title: null, longRunning: false }
+                session.clients.forEach((client) => {
+                  if (client.readyState === WebSocket.OPEN)
+                    client.send(
+                      JSON.stringify({
+                        type: 'process',
+                        title: null,
+                        longRunning: false,
+                      }),
+                    )
+                })
+                return
+              }
+            }
             const { activity, changed } = trackTerminalProcess({
               previous: session.activity,
               title,
@@ -355,6 +388,17 @@ export function terminalPlugin(props: {
             const current = session
             terminal.onData((data) => {
               current.history = (current.history + data).slice(-1_000_000)
+              if (current.command) {
+                const noted = noteCommandOutput({
+                  command: current.command,
+                  data,
+                  now: Date.now(),
+                })
+                current.command = noted.command
+                // Check soon after the shell starts it, not at the next poll.
+                if (noted.accepted)
+                  setTimeout(pollProcesses, COMMAND_SETTLE_MS + 50).unref()
+              }
               current.clients.forEach((peer) => {
                 if (peer.readyState === WebSocket.OPEN)
                   peer.send(JSON.stringify({ type: 'data', data }))
@@ -430,8 +474,11 @@ export function terminalPlugin(props: {
               input.type === 'input' &&
               typeof input.data === 'string' &&
               input.data.length <= 32768
-            )
+            ) {
+              current.command =
+                startCommand({ data: input.data, now: Date.now() }) ?? current.command
               terminal.write(input.data)
+            }
             if (
               input.type === 'resize' &&
               Number.isInteger(input.cols) &&

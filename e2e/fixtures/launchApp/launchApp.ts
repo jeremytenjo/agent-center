@@ -21,6 +21,11 @@ export type LaunchedApp = {
   project: { root: string; featureId: string }
   /** Every turn the fake Claude CLI answered, oldest first. */
   claudeTurns: () => Promise<{ pid: number; args: string[]; input: string }[]>
+  /**
+   * The same turns without the one-shot call that names a conversation from its
+   * first message, which runs in its own process on the naming model.
+   */
+  conversationTurns: () => Promise<{ pid: number; args: string[]; input: string }[]>
   /** Calls the project's Agent Center API and returns the parsed JSON body. */
   api: <T>(props: { path: string; method?: string; body?: unknown }) => Promise<T>
   close: () => Promise<void>
@@ -63,6 +68,11 @@ export async function launchApp(
       ...props.env,
     },
   })
+  const claudeTurns = async () =>
+    (await readFile(record, 'utf8').catch(() => ''))
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as { pid: number; args: string[]; input: string })
   const { page: window } = await waitForProjectPage({
     pages: () => app.windows(),
     screen: openProject ? 'project' : 'projects',
@@ -73,13 +83,11 @@ export async function launchApp(
       window,
       serverUrl: new URL(window.url()).origin,
       project: { root: project.root, featureId: project.featureId },
-      claudeTurns: async () =>
-        (await readFile(record, 'utf8').catch(() => ''))
-          .split('\n')
-          .filter(Boolean)
-          .map(
-            (line) => JSON.parse(line) as { pid: number; args: string[]; input: string },
-          ),
+      claudeTurns,
+      conversationTurns: async () =>
+        (await claudeTurns()).filter(
+          (turn) => !turn.input.startsWith('Name this conversation'),
+        ),
       api: async <T>(props: { path: string; method?: string; body?: unknown }) => {
         const response = await fetch(`${new URL(window.url()).origin}${props.path}`, {
           method: props.method ?? (props.body === undefined ? 'GET' : 'POST'),
