@@ -12,6 +12,7 @@ import {
 } from '../../../schemas/activity.schema'
 import type { AgentModelConfig } from '../../../schemas/agentModel.schema'
 import type { ProviderEvent } from '../../../schemas/providerEvent.schema'
+import { beginComputerUseTurn } from '../computerUseTurns/computerUseTurns'
 
 type TerminalStatus = 'completed' | 'interrupted' | 'failed'
 type RuntimeEvent = Pick<ActivityEventInput, 'type' | 'metadata' | 'reference'> & {
@@ -38,6 +39,9 @@ export function createRuntimeActivity(props: {
   let responseText = ''
   let ordinal = 0
   let timer: ReturnType<typeof setTimeout> | undefined
+  // Every runner creates one of these per turn and finishes it when the turn
+  // settles, so it also marks turns for restoring computer use windows.
+  const computerUseTurn = beginComputerUseTurn()
   const pending = new Map<string, ActivityEventInput>()
   const messages = new Map<string, PreservedActivityMessage>()
   const session = (): DevelopmentSession => ({
@@ -239,6 +243,7 @@ export function createRuntimeActivity(props: {
     }) => {
       if (finished) return
       finished = true
+      computerUseTurn.end()
       if (args.changes)
         record({
           key: 'changes',
