@@ -200,6 +200,10 @@ allows calls to the handoff server's own tools once, without asking
 (`isAgentCenterHandoffTool`), and only when that server is in the session.
 Every other permission request still goes to you.
 
+Codex turns run with `approvalPolicy: never`, which rejects any MCP call that
+needs approval. Agent Center sets `default_tools_approval_mode="approve"` on
+the handoff server only; every other server keeps Codex's own rule.
+
 Deterministic verification, on the fake Claude Code CLI (it shows the loop
 works, not that each provider does):
 
@@ -220,9 +224,7 @@ What has been checked against real providers:
   plans. A
   real implementation agent reads its assignment and submits a report through
   the tools, and the report reaches the Manager. Claude Code and Antigravity
-  passed on 2026-12-07.
-- Codex: the CLI parses the generated `-c mcp_servers…` overrides exactly
-  (`codex mcp get`), but no real Codex turn has run yet.
+  passed on 2026-12-07, Codex on 2026-12-10.
 - DSH: `tests/dshHandoffPatch.test.ts` checks the generated YAML patch. No real
   DeepSeek turn has run; the opt-in test runs one with `dsh` and
   `DEEPSEEK_API_KEY`.

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { z } from 'zod'
 
 import type { agentModelRuntimeSchema } from '../../../../schemas/agentModel.schema'
+import { HANDOFF_MCP_SERVER_NAME } from '../../../../modules/handoffs/server'
 import {
   resolveAgentCapabilities,
   type AgentCapabilities,
@@ -53,6 +54,12 @@ function formatCodexMcpArgs(props: { servers: AgentMcpServerSpec[] }): {
       '-c',
       `${key}.env={ ${envEntries} }`,
     )
+    // Codex turns run with approvalPolicy never, which rejects any MCP call
+    // that needs approval. Agent Center's handoff tools are bound to this
+    // conversation by its credential and only read its assignment or record
+    // its report, so they are approved; every other server keeps Codex's rule.
+    if (server.name === HANDOFF_MCP_SERVER_NAME)
+      args.push('-c', `${key}.default_tools_approval_mode="approve"`)
   })
   return { args }
 }
