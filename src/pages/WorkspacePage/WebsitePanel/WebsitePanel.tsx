@@ -65,6 +65,7 @@ import {
   shouldStartPreview,
   type PreviewStatus,
 } from '../utils/previewScript'
+import { probePreviewUrl } from '../utils/probePreviewUrl/probePreviewUrl'
 import { includeMainPreviewFavorite } from '../utils/mainPreviewFavorite'
 import {
   MainPreviewFavoriteContext,
@@ -423,6 +424,10 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
       props.api.updateParameters({ ...params, url: next.url })
     })
   }, [props.api, props.params.project, workspaceId])
+  // Another project may already serve this address; check before showing it.
+  const [conflict, setConflict] = useState<PortConflict | null>(null)
+  const [openedAnyway, setOpenedAnyway] = useState<string | null>(null)
+  const checksOwner = Boolean(props.params.project) && workspaceId === MAIN_WORKSPACE_ID
   useEffect(() => {
     if (!props.params.project || !props.params.url) return
     const controller = new AbortController()
@@ -435,17 +440,31 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     if (checkedKey.current !== key) {
       checkedKey.current = key
       setStatus('checking')
+      setConflict(null)
     }
     const check = (): void => {
-      void fetch(props.params.url, { mode: 'no-cors', signal: controller.signal })
-        .then(() => {
-          if (!disposed) setStatus('running')
-        })
-        .catch(() => {
+      void probePreviewUrl({
+        url: props.params.url,
+        checksOwner,
+        signal: controller.signal,
+      })
+        .then((result) => {
           if (disposed) return
+          if (result.running) {
+            setConflict(result.conflict)
+            setStatus('running')
+            return
+          }
+          setConflict(null)
           setStatus('unavailable')
           // A booting dev server and a freshly started npm script both need a
           // moment before the port answers.
+          if (previewBooting || devRunning) timer = setTimeout(check, 1500)
+        })
+        .catch(() => {
+          if (disposed) return
+          setConflict(null)
+          setStatus('unavailable')
           if (previewBooting || devRunning) timer = setTimeout(check, 1500)
         })
     }
@@ -455,7 +474,14 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
       controller.abort()
       if (timer) clearTimeout(timer)
     }
-  }, [props.params.project, props.params.url, previewBooting, devRunning, attempt])
+  }, [
+    props.params.project,
+    props.params.url,
+    checksOwner,
+    previewBooting,
+    devRunning,
+    attempt,
+  ])
   useEffect(() => {
     if (status !== 'running') return
     // Auto start is for opening a project whose server is down. Once the
@@ -495,36 +521,6 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     }, 120_000)
     return () => window.clearTimeout(timer)
   }, [manualPreviewStarting, status])
-  // Another project may already serve this address; check before showing it.
-  const [conflict, setConflict] = useState<PortConflict | null>(null)
-  const [openedAnyway, setOpenedAnyway] = useState<string | null>(null)
-  const checksOwner = Boolean(props.params.project) && workspaceId === MAIN_WORKSPACE_ID
-  const [ownerChecked, setOwnerChecked] = useState<string | null>(null)
-  useEffect(() => {
-    setConflict(null)
-    if (!checksOwner || status !== 'running') return
-    let disposed = false
-    void apiGet<{
-      port: number
-      owner: PortConflict['owner'] | null
-      sameProject: boolean
-      freePort: number | null
-    }>({
-      path: `/api/project/preview-port?url=${encodeURIComponent(props.params.url)}`,
-    })
-      .then((result) => {
-        if (disposed || !result.owner || result.sameProject) return
-        setConflict({ port: result.port, owner: result.owner, freePort: result.freePort })
-      })
-      // Without an answer, show the preview as before.
-      .catch(() => undefined)
-      .finally(() => {
-        if (!disposed) setOwnerChecked(props.params.url)
-      })
-    return () => {
-      disposed = true
-    }
-  }, [checksOwner, props.params.url, status, attempt])
   const frame = useRef<HTMLIFrameElement>(null)
   useEffect(() => {
     const refresh = (event: Event) => {
@@ -547,15 +543,8 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     return () => window.removeEventListener('workspace-refresh-preview', refresh)
   }, [props.api.id, status, workspaceId])
   const previewUrl = props.params.url
-  const checkSteps = (check: { checkingOwner: boolean }): ProcessLogStep[] => {
+  const checkSteps = (): ProcessLogStep[] => {
     const isMain = workspaceId === MAIN_WORKSPACE_ID
-    const port = (() => {
-      try {
-        return new URL(previewUrl).port
-      } catch {
-        return ''
-      }
-    })()
     const steps: ProcessLogStep[] = []
     if (isMain)
       steps.push(
@@ -580,21 +569,11 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
         : 'No dev server process running yet',
       state: 'info',
     })
-    steps.push(
-      check.checkingOwner
-        ? { id: 'probe', text: `${previewUrl} answered`, state: 'done' }
-        : {
-            id: 'probe',
-            text: `Waiting for ${previewUrl} to answer…`,
-            state: 'running',
-          },
-    )
-    if (check.checkingOwner)
-      steps.push({
-        id: 'owner',
-        text: `Checking which project serves port ${port || 'this port'}…`,
-        state: 'running',
-      })
+    steps.push({
+      id: 'probe',
+      text: `Waiting for ${previewUrl} to answer…`,
+      state: 'running',
+    })
     return steps
   }
   const restartPreview = (): void => {
@@ -669,7 +648,7 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
             <p>Checking project preview…</p>
             <ProcessLogsCard
               label='Preview check progress'
-              steps={checkSteps({ checkingOwner: false })}
+              steps={checkSteps()}
               output={bootLines}
               actions={restartButton}
             />
@@ -776,19 +755,6 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
             />
           </>
         )}
-      </div>
-    )
-  }
-  if (checksOwner && ownerChecked !== props.params.url) {
-    return (
-      <div className='flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground'>
-        <p>Checking project preview…</p>
-        <ProcessLogsCard
-          label='Preview check progress'
-          steps={checkSteps({ checkingOwner: true })}
-          output={bootLines}
-          actions={restartButton}
-        />
       </div>
     )
   }

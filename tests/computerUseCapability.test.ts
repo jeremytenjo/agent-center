@@ -87,7 +87,10 @@ test('computer use is off until enabled and then reaches every runtime', async (
       name: 'agent-center-computer',
       command: executable,
       args: ['mcp'],
-      env: { OPEN_COMPUTER_USE_DISABLE_APP_AGENT_PROXY: '1' },
+      env: {
+        OPEN_COMPUTER_USE_DISABLE_APP_AGENT_PROXY: '1',
+        OPEN_COMPUTER_USE_VIRTUAL_DISPLAY_ENABLED: 'true',
+      },
     },
   )
   assert.ok(on.promptAddenda.includes(COMPUTER_USE_PROMPT_NOTE))

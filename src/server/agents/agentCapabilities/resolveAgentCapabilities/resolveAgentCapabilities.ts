@@ -22,13 +22,19 @@ export const BROWSER_PANEL_PROMPT_NOTE =
   'The "agent-center-browser" MCP server controls the Browser panel in Agent Center; use it, not an external browser, to view or test pages and the dev server. Open your own tab with browser_tabs (action "open") instead of taking over the user\'s; other agents cannot see it. Read pages with browser_snapshot (element refs such as e42, browser_find on long pages) and act with those refs. Use browser_logs when a page misbehaves and browser_screenshot for visuals. A "skipped" result means the user changed that tab: snapshot again before acting.'
 
 export const COMPUTER_USE_PROMPT_NOTE =
-  "The \"agent-center-computer\" MCP server operates desktop apps on the user's computer, for example to click an app's menu bar or type into a native dialog. Use the agent-center-browser server for web pages instead. Start with list_apps and get_app_state, act on element_index values from the latest get_app_state, and call get_app_state again after the UI changes. This is the user's real session: leave password managers and unrelated private content alone, and ask before sending, deleting, purchasing or approving anything. If a call reports missing Accessibility or Screen Recording access, ask the user to grant it to Agent Center in Settings > Permissions and then reopen Agent Center."
+  "The \"agent-center-computer\" MCP server operates desktop apps on the user's computer, for example to click an app's menu bar or type into a native dialog. Use the agent-center-browser server for web pages instead. Start with list_apps and get_app_state, act on element_index values from the latest get_app_state, and call get_app_state again after the UI changes. A browser or Electron window that is covered (for example by Agent Center) hides its page content: if get_app_state shows no page content or a covered-window note, call get_app_state again with window_placement \"agent_display\" to work on it without the user rearranging windows, and call it with window_placement \"restore\" when you finish. This is the user's real session: leave password managers and unrelated private content alone, and ask before sending, deleting, purchasing or approving anything. If a call reports missing Accessibility or Screen Recording access, ask the user to grant it to Agent Center in Settings > Permissions and then reopen Agent Center."
 
 /**
  * Computer use runs the pinned open-computer-use MCP server. Its app agent
  * proxy is turned off so it acts inside the agent's own process tree and uses
  * the Screen Recording and Accessibility access granted to Agent Center,
  * instead of asking for a second grant for its helper app.
+ *
+ * Its virtual display is turned on. Chromium apps hide a covered window's page
+ * (no rendering, no web accessibility tree), and the server can keep a window
+ * live only when it is visible the first time the agent reads it. Agent Center
+ * itself usually covers the browser, so the agent needs `agent_display` to park
+ * the window on a temporary display where it renders, then restore it.
  */
 function resolveComputerUseServer(props: { env: NodeJS.ProcessEnv; home: string }): {
   server: AgentMcpServerSpec | null
@@ -42,7 +48,10 @@ function resolveComputerUseServer(props: { env: NodeJS.ProcessEnv; home: string 
       name: 'agent-center-computer',
       command: executable,
       args: ['mcp'],
-      env: { OPEN_COMPUTER_USE_DISABLE_APP_AGENT_PROXY: '1' },
+      env: {
+        OPEN_COMPUTER_USE_DISABLE_APP_AGENT_PROXY: '1',
+        OPEN_COMPUTER_USE_VIRTUAL_DISPLAY_ENABLED: 'true',
+      },
     },
   }
 }

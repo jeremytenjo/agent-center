@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
-import { createServer } from 'node:net'
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
+import { createConnection, createServer } from 'node:net'
+import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path'
 import { promisify } from 'node:util'
 import { z } from 'zod'
 
@@ -15,6 +15,8 @@ export type PortOwner = { pid: number; path: string; name: string }
 
 export type PortOwnership = {
   port: number
+  /** True when a local server is accepting connections on this port. */
+  listening: boolean
   /** null when no process listens or the system cannot say which one does. */
   owner: PortOwner | null
   /** True when the listener runs from this repository or one of its worktrees. */
@@ -75,6 +77,42 @@ async function gitCommonDir(props: { path: string }): Promise<string | null> {
   return result.ok && result.stdout ? resolve(result.stdout) : null
 }
 
+const canConnect = (props: {
+  host: string
+  port: number
+  timeoutMs: number
+}): Promise<boolean> =>
+  new Promise((done) => {
+    let settled = false
+    const finish = (connected: boolean): void => {
+      if (settled) return
+      settled = true
+      socket.destroy()
+      done(connected)
+    }
+    const socket = createConnection({ host: props.host, port: props.port })
+    socket.setTimeout(props.timeoutMs)
+    socket.once('connect', () => finish(true))
+    socket.once('timeout', () => finish(false))
+    socket.once('error', () => finish(false))
+  })
+
+/**
+ * Checks whether anything is accepting TCP connections on a local port, over
+ * either IPv4 or IPv6 loopback, without waiting for an HTTP response body.
+ */
+export async function isPortListening(props: {
+  port: number
+  timeoutMs?: number
+}): Promise<{ listening: boolean }> {
+  const timeoutMs = props.timeoutMs ?? 500
+  const [ipv4, ipv6] = await Promise.all([
+    canConnect({ host: '127.0.0.1', port: props.port, timeoutMs }),
+    canConnect({ host: '::1', port: props.port, timeoutMs }),
+  ])
+  return { listening: ipv4 || ipv6 }
+}
+
 /**
  * Which project serves a local port. A listener from another repository means
  * the project's preview address shows someone else's app.
@@ -83,13 +121,23 @@ export async function readPortOwnership(props: {
   root: string
   port: number
 }): Promise<PortOwnership> {
-  const listener = await listeningProcess({ port: props.port })
-  if (!listener) return { port: props.port, owner: null, sameProject: false }
+  const [listener, probe] = await Promise.all([
+    listeningProcess({ port: props.port }),
+    isPortListening({ port: props.port }),
+  ])
+  const listening = Boolean(listener) || probe.listening
+  if (!listener) return { port: props.port, listening, owner: null, sameProject: false }
   const [ownerGit, projectGit] = await Promise.all([
     gitCommonDir({ path: listener.cwd }),
     gitCommonDir({ path: props.root }),
   ])
-  const sameProject = ownerGit && projectGit ? ownerGit === projectGit : false
+  const resolvedRoot = resolve(props.root)
+  const resolvedOwner = resolve(listener.cwd)
+  const sameProject =
+    ownerGit && projectGit
+      ? ownerGit === projectGit
+      : resolvedOwner === resolvedRoot ||
+        resolvedOwner.startsWith(`${resolvedRoot}${sep}`)
   // Name the repository, not a subfolder the server happened to start in.
   const name =
     ownerGit && basename(ownerGit) === '.git'
@@ -97,6 +145,7 @@ export async function readPortOwnership(props: {
       : basename(listener.cwd)
   return {
     port: props.port,
+    listening,
     owner: { pid: listener.pid, path: listener.cwd, name },
     sameProject,
   }

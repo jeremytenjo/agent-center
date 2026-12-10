@@ -4,6 +4,7 @@ import {
   resolvePreviewScript,
   shouldStartPreview,
 } from '../src/pages/WorkspacePage/utils/previewScript'
+import { probePreviewUrl } from '../src/pages/WorkspacePage/utils/probePreviewUrl/probePreviewUrl'
 import { suggestPreviewScript } from '../src/components/PreviewScriptPicker/utils/suggestPreviewScript/suggestPreviewScript'
 import {
   requestPreviewTerminalRun,
@@ -144,4 +145,77 @@ test('suggests the configured, then a conventional, then the first preview scrip
     script: 'build',
   })
   assert.deepEqual(suggestPreviewScript({ scripts: [], current: null }), { script: null })
+})
+
+test('detects an already-listening local preview port without waiting on HTTP fetch', async () => {
+  let fetchCalled = false
+  const hangingFetch = (() => {
+    fetchCalled = true
+    return new Promise<Response>(() => undefined)
+  }) as unknown as typeof fetch
+
+  const sameProject = await probePreviewUrl({
+    url: 'http://127.0.0.1:3003',
+    checksOwner: true,
+    getPortStatus: async ({ path }) => {
+      assert.equal(path, '/api/project/preview-port?url=http%3A%2F%2F127.0.0.1%3A3003')
+      return {
+        port: 3003,
+        listening: true,
+        owner: { pid: 123, path: '/repo/social-seed', name: 'social-seed' },
+        sameProject: true,
+        freePort: null,
+      }
+    },
+    fetchUrl: hangingFetch,
+  })
+  assert.deepEqual(sameProject, { running: true, conflict: null })
+  assert.equal(fetchCalled, false)
+
+  const externalListener = await probePreviewUrl({
+    url: 'http://127.0.0.1:3003',
+    checksOwner: true,
+    getPortStatus: async () => ({
+      port: 3003,
+      listening: true,
+      owner: null,
+      sameProject: false,
+      freePort: null,
+    }),
+    fetchUrl: hangingFetch,
+  })
+  assert.deepEqual(externalListener, { running: true, conflict: null })
+
+  const foreignOwner = { pid: 456, path: '/repo/other-app', name: 'other-app' }
+  const conflict = await probePreviewUrl({
+    url: 'http://127.0.0.1:3003',
+    checksOwner: true,
+    getPortStatus: async () => ({
+      port: 3003,
+      listening: true,
+      owner: foreignOwner,
+      sameProject: false,
+      freePort: 3004,
+    }),
+    fetchUrl: hangingFetch,
+  })
+  assert.deepEqual(conflict, {
+    running: true,
+    conflict: { port: 3003, owner: foreignOwner, freePort: 3004 },
+  })
+
+  const closed = await probePreviewUrl({
+    url: 'http://127.0.0.1:3003',
+    checksOwner: true,
+    getPortStatus: async () => ({
+      port: 3003,
+      listening: false,
+      owner: null,
+      sameProject: false,
+      freePort: null,
+    }),
+    fetchUrl: hangingFetch,
+  })
+  assert.deepEqual(closed, { running: false, conflict: null })
+  assert.equal(fetchCalled, false)
 })

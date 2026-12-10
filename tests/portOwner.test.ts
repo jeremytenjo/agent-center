@@ -8,6 +8,7 @@ import test from 'node:test'
 
 import {
   findFreePort,
+  isPortListening,
   localPortOf,
   readMainPreviewUrl,
   readPortOwnership,
@@ -50,10 +51,12 @@ test(
 
       // This test process listens from this repository.
       const own = await readPortOwnership({ root: process.cwd(), port })
+      assert.equal(own.listening, true)
       assert.equal(own.owner?.pid, process.pid)
       assert.equal(own.sameProject, true)
 
       const foreign = await readPortOwnership({ root: other, port })
+      assert.equal(foreign.listening, true)
       assert.equal(foreign.sameProject, false)
       assert.equal(foreign.owner?.name, basename(repository))
 
@@ -68,8 +71,11 @@ test(
 
 test('nothing listening reports no owner', async () => {
   const { server, port } = await listen()
+  assert.equal((await isPortListening({ port })).listening, true)
   await close(server)
+  assert.equal((await isPortListening({ port })).listening, false)
   const result = await readPortOwnership({ root: process.cwd(), port })
+  assert.equal(result.listening, false)
   assert.equal(result.owner, null)
   assert.equal(result.sameProject, false)
 })
