@@ -134,7 +134,15 @@ async function prepareProvider(props: {
   }
   if (props.provider === 'deepseek') {
     assert.ok(process.env.DEEPSEEK_API_KEY, 'Set DEEPSEEK_API_KEY to run DeepSeek.')
-    // The default DeepSeek model reads its key from DEEPSEEK_API_KEY.
+    // The default DeepSeek model reads its key from DEEPSEEK_API_KEY. Connect
+    // the provider (without storing the key), or the conversation falls back
+    // to the connected Claude model once the Manager connects Claude.
+    await importProviderModel({
+      root: props.root,
+      providerName: 'DeepSeek',
+      modelId: 'deepseek-flash',
+      label: 'DeepSeek-V4.1 Flash',
+    })
     return { modelId: 'deepseek-flash', effort: 'low' }
   }
   throw new Error(`Unknown provider ${props.provider}.`)

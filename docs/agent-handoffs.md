@@ -224,10 +224,11 @@ What has been checked against real providers:
   plans. A
   real implementation agent reads its assignment and submits a report through
   the tools, and the report reaches the Manager. Claude Code and Antigravity
-  passed on 2026-12-07, Codex on 2026-12-10.
-- DSH: `tests/dshHandoffPatch.test.ts` checks the generated YAML patch. No real
-  DeepSeek turn has run; the opt-in test runs one with `dsh` and
+  passed on 2026-12-07, Codex and DeepSeek (DSH) on 2026-12-10. DeepSeek needs
+  `dsh` (on PATH, `AC_DSH_COMMAND`, or the DeepSeek Harness app) and
   `DEEPSEEK_API_KEY`.
+- DSH: `tests/dshHandoffPatch.test.ts` also checks the generated YAML patch in
+  `npm run test`.
 
 ## Authorization and trust
 
