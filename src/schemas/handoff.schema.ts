@@ -478,6 +478,12 @@ export type HandoffRun = {
   providerTurnId: string | null
   workspaceId: string | null
   workspaceBranch: string | null
+  baseCommitSha: string | null
+  headCommitSha: string | null
+  instructionMessageId: string | null
+  reportRequestMessageId: string | null
+  modelId: string | null
+  runtimeKind: string | null
   reportMessageId: string | null
   failure: string | null
   /** When Agent Center asked the agent once more for a missing report. */

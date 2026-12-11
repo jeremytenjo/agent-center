@@ -145,6 +145,13 @@ try {
     await record(`/api/handoffs/${enc(handoffId)}`)
     await record(`/api/handoffs/${enc(handoffId)}?evidence=1`)
     await record(`/api/handoffs/${enc(handoffId)}/history?limit=200`)
+    const detail = responses[`/api/handoffs/${enc(handoffId)}?evidence=1`] as
+      | { runs?: { id: string }[] }
+      | undefined
+    for (const r of detail?.runs ?? []) {
+      await record(`/api/handoffs/${enc(handoffId)}/runs/${enc(r.id)}/execution`)
+      await record(`/api/handoffs/${enc(handoffId)}/runs/${enc(r.id)}/artifacts`)
+    }
   }
 } finally {
   await server.close()

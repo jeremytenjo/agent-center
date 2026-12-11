@@ -3,7 +3,6 @@
   "desktop/main.ts": 2465,
   "src/components/AgentConversationPane/AgentConversationPane.tsx": 856,
   "src/components/FileEdit/FileEdit.tsx": 1073,
-  "src/components/SourceControl/SourceControlPanel.tsx": 825,
   "src/core/agents/agentModelSettings/agentModelSettings.ts": 1614,
   "src/core/agents/mergeReview/mergeReview.ts": 1109,
   "src/core/loading/staticModuleLoader/staticModuleLoader.ts": 845,
@@ -24,5 +23,5 @@
   "src/pages/WorkspacePage/WebsiteToolbar.tsx": 850,
   "src/server/agents/agentRunner/agentRunner.ts": 2467,
   "src/server/agents/conversationRunner/conversationRunner.ts": 1117,
-  "src/server/agents/runtimeRecovery/supervisor.ts": 1254
+  "src/server/agents/runtimeRecovery/supervisor.ts": 1163
 }

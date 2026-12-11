@@ -9,6 +9,7 @@ import {
   type Row,
 } from '../utils/handoffStore'
 import { releaseReservedRuns } from '../utils/releaseReservedRuns'
+import { purgeConversationRunSnapshots } from '../handoffRunSnapshots/handoffRunSnapshots'
 
 /**
  * What happens to coordination records when a conversation stops being
@@ -128,6 +129,7 @@ function endDestination(props: {
       )
       .run(at, props.reason, String(assignment.id))
   })
+  purgeConversationRunSnapshots({ store, conversationId: props.conversationId })
   return {
     released: runs.filter((run) => run.status === 'reserved').length,
     interrupted: runs.filter((run) => run.status === 'running').length,

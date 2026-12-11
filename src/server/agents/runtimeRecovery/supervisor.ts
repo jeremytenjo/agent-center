@@ -21,6 +21,11 @@ import {
 import { createAgentRunner } from '../agentRunner/agentRunner'
 import { createConversationRunner } from '../conversationRunner/conversationRunner'
 import { startHandoffRuntime } from './utils/startHandoffRuntime/startHandoffRuntime'
+import { createWorkspaceCoordinator } from './utils/workspaceCoordination/workspaceCoordination'
+import {
+  handleConversationMethod,
+  type ConversationMethodName,
+} from './utils/handleConversationMethod/handleConversationMethod'
 import {
   journalFor,
   privateDirectory,
@@ -718,6 +723,15 @@ async function runSupervisor(props: {
     genericActive.delete(conversationId)
     return result
   }
+  const workspace = createWorkspaceCoordinator({
+    root: props.root,
+    withLock: withAgentLock,
+    activeConversationIds: () => Array.from(genericActive.keys()),
+    isConversationBusy: (id) =>
+      genericActive.has(id) || conversations.busy({ conversationId: id }),
+    isOwnershipUncertain: ownershipUncertain,
+    startTurn: (args) => startConversationTurn(args),
+  })
   const handoffs = startHandoffRuntime({
     root: props.root,
     directory: directoryFor(props.root),
@@ -730,6 +744,9 @@ async function runSupervisor(props: {
           ownershipUncertain: await ownershipUncertain(id),
           runtimeError: state.runtimeError,
           question: state.question ?? state.approval ?? null,
+          activities: state.activities as Record<string, unknown>[],
+          model: state.model,
+          runtime: state.runtime,
         }
       },
       send: (args) => startConversationTurn(args),
@@ -737,8 +754,10 @@ async function runSupervisor(props: {
         withAgentLock(`conversation/${id}`, async () =>
           conversations.busy({ conversationId: id }) ? stopConversation(id) : undefined,
         ),
+      checkWorkspace: (args) => workspace.checkWorkspace(args),
     },
   })
+  void workspace.drainQueue()
   const tick = setInterval(() => {
     active.forEach((entry) => {
       void monitor(entry)
@@ -764,8 +783,11 @@ async function runSupervisor(props: {
           ),
         })
         genericActive.delete(id)
+        void workspace.drainQueue()
+        void handoffs.kick()
       }).catch(() => undefined)
     })
+    void workspace.drainQueue()
   }, 1500)
   tick.unref()
   let retiring = false
@@ -840,130 +862,17 @@ async function runSupervisor(props: {
             message.method === 'conversationAnswerQuestion' ||
             message.method === 'conversationRespondApproval'
           ) {
-            const conversationId = String(args.conversationId ?? '')
-            value = await withAgentLock(`conversation/${conversationId}`, async () => {
-              let journal = await readJournal({
-                root: props.root,
-                featureId: '@conversation',
-                agentId: conversationId,
-              })
-              const uncertain = Boolean(
-                journal &&
-                ['starting', 'running'].includes(journal.status) &&
-                journal.ownerPid !== process.pid &&
-                (alive(journal.ownerPid) || groupAlive(journal.ownerPid)),
-              )
-              if (
-                journal &&
-                ['starting', 'running'].includes(journal.status) &&
-                journal.ownerPid !== process.pid &&
-                !uncertain
-              ) {
-                journal = transition(journal, 'interrupted')
-                await saveJournal({ root: props.root, journal })
-              }
-              if (message.method === 'conversationInspect') {
-                const state = await conversations.inspect({ conversationId })
-                if (uncertain)
-                  return {
-                    ...state,
-                    busy: false,
-                    ownershipUncertain: true,
-                    runtimeError:
-                      'An earlier agent process may still be running. Wait for it to exit before sending another message.',
-                  }
-                const entry = genericActive.get(conversationId)
-                if (entry && !state.busy) {
-                  const result = state.conversation.messages
-                    .slice(entry.baseline)
-                    .filter((item) => item.role === 'agent' || item.role === 'error')
-                    .at(-1)
-                  if (!result)
-                    return { ...state, busy: true, progress: 'Finishing response…' }
-                  await saveJournal({
-                    root: props.root,
-                    journal: transition(
-                      entry.journal,
-                      result.role === 'agent' ? 'completed' : 'failed',
-                    ),
-                  })
-                  genericActive.delete(conversationId)
-                }
-                if (journal?.status === 'interrupted' && !state.busy)
-                  return {
-                    ...state,
-                    runtimeError:
-                      'The previous agent run was interrupted. Check its work before sending another message.',
-                  }
-                return state
-              }
-              if (message.method === 'conversationRename')
-                return conversations.rename({
-                  conversationId,
-                  title: String(args.title ?? ''),
-                })
-              if (message.method === 'conversationInbox') {
-                const result = await conversations.inbox({
-                  conversationId,
-                  action: args.action as Parameters<
-                    typeof conversations.inbox
-                  >[0]['action'],
-                })
-                if (args.action === 'archive')
-                  await handoffs.conversationRetired({
-                    conversationId,
-                    reason: 'archived',
-                  })
-                return result
-              }
-              if (message.method === 'conversationDelete') {
-                if (genericActive.has(conversationId))
-                  throw new AgentCenterError({
-                    code: ERROR_CODES.conflict,
-                    message:
-                      'This conversation is still responding. Stop it before deleting.',
-                  })
-                await handoffs.conversationRetired({ conversationId, reason: 'deleted' })
-                const removed = await conversations.remove({ conversationId })
-                await rm(journalFor(props.root, '@conversation', conversationId), {
-                  force: true,
-                }).catch(() => undefined)
-                return removed
-              }
-              if (uncertain)
-                throw new Error(
-                  'An earlier agent process may still own this conversation. Wait for it to exit before continuing.',
-                )
-              if (message.method === 'conversationAnswerQuestion')
-                return conversations.answerQuestion({
-                  conversationId,
-                  questionId: String(args.questionId ?? ''),
-                  answer: args.answer,
-                })
-              if (message.method === 'conversationRespondApproval')
-                return conversations.respondToApproval({
-                  conversationId,
-                  approvalId: String(args.approvalId ?? ''),
-                  decision: args.decision as 'accept' | 'acceptForSession' | 'decline',
-                })
-              if (message.method === 'conversationStop')
-                return stopConversation(conversationId)
-              if (
-                genericActive.has(conversationId) ||
-                conversations.busy({ conversationId })
-              )
-                throw new AgentCenterError({
-                  code: ERROR_CODES.conflict,
-                  message:
-                    'This conversation is still responding. Try again when it finishes.',
-                })
-              return startConversationTurn({
-                conversationId,
-                message: String(args.message ?? ''),
-                attachments: args.attachments as
-                  | { name: string; data: string }[]
-                  | undefined,
-              })
+            value = await handleConversationMethod({
+              root: props.root,
+              method: message.method as ConversationMethodName,
+              args,
+              conversations,
+              genericActive,
+              workspace,
+              withAgentLock,
+              isProcessAlive: (pid) => alive(pid) || groupAlive(pid),
+              stopConversation,
+              onConversationRetired: (retired) => handoffs.conversationRetired(retired),
             })
           } else if (message.method === 'sendFeature' || message.method === 'launch') {
             const agentId = await resolveAgentId(args)

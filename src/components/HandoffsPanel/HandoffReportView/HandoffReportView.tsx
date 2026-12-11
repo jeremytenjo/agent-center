@@ -76,11 +76,16 @@ export function HandoffReportView(props: { report: HandoffReport; compact?: bool
           <div className='text-[11px] font-medium'>Tests (reported)</div>
           <ul className='flex flex-col gap-0.5 text-[11px]'>
             {report.tests.map((check, index) => (
-              <li key={index} className='min-w-0'>
+              <li key={index} className='flex min-w-0 flex-col'>
                 <StatusText
                   label={`${check.result.replace('_', ' ')}: ${check.command}`}
                   tone={testTone[check.result]}
                 />
+                {check.details && !props.compact ? (
+                  <span className='pl-3 text-muted-foreground [overflow-wrap:anywhere]'>
+                    {check.details}
+                  </span>
+                ) : null}
               </li>
             ))}
           </ul>

@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import useSWRSubscription from 'swr/subscription'
-import { PatchDiff } from '@pierre/diffs/react'
 import {
   scopedProjectPath,
   useActiveWorkspaceId,
 } from '../../lib/workspaceScope/workspaceScope'
 
-import { registerAgentCenterDiffThemes } from './pierreTheme'
-import { BinaryView, type BinarySide } from './BinaryView'
+import { PatchDiffView } from '../PatchDiffView/PatchDiffView'
+import { type BinarySide } from './BinaryView'
 import { BranchLabel } from './BranchLabel'
 import { RemoteRepositoryLink } from './RemoteRepositoryLink'
 import {
@@ -100,106 +99,10 @@ function diffName(path: string): string {
   return path.split('/').pop() ?? path
 }
 
-registerAgentCenterDiffThemes()
-
 const statusTone = (letter: string): string => {
   if (letter === 'D') return 'text-destructive'
   if (letter === 'A' || letter === 'U') return 'text-success'
   return 'text-foreground'
-}
-
-function DiffView(props: {
-  path: string
-  diff: string
-  truncated: boolean
-  binary: boolean
-  media: ProjectMedia | null
-  workingAvailable: boolean
-  headAvailable: boolean
-  mediaUrl: (side: BinarySide) => string
-}) {
-  const [layout, setLayout] = useState<'unified' | 'split'>('unified')
-  const [dark, setDark] = useState(() =>
-    document.documentElement.classList.contains('dark'),
-  )
-  useEffect(() => {
-    const observer = new MutationObserver(() =>
-      setDark(document.documentElement.classList.contains('dark')),
-    )
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['class'],
-    })
-    return () => observer.disconnect()
-  }, [])
-  if (props.binary)
-    return (
-      <BinaryView
-        path={props.path}
-        media={props.media}
-        workingAvailable={props.workingAvailable}
-        headAvailable={props.headAvailable}
-        mediaUrl={props.mediaUrl}
-      />
-    )
-  if (!props.diff)
-    return (
-      <p className='text-sm text-muted-foreground'>
-        No textual diff is available for this file.
-      </p>
-    )
-  if (props.truncated)
-    return (
-      <div className='flex min-h-0 flex-1 flex-col gap-2'>
-        <p role='status' className='text-sm text-warning'>
-          This diff is truncated; only the first 500,000 characters are shown.
-        </p>
-        <pre className='min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-muted/20 p-3 font-mono text-xs'>
-          {props.diff}
-        </pre>
-      </div>
-    )
-  if (!/^@@ /m.test(props.diff))
-    return (
-      <pre className='overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-muted-foreground'>
-        {props.diff}
-      </pre>
-    )
-  return (
-    <div className='flex min-h-0 flex-1 flex-col gap-2'>
-      <div className='flex justify-end gap-1' role='group' aria-label='Diff layout'>
-        <Button
-          size='sm'
-          variant={layout === 'unified' ? 'secondary' : 'ghost'}
-          aria-pressed={layout === 'unified'}
-          onClick={() => setLayout('unified')}
-        >
-          Unified
-        </Button>
-        <Button
-          size='sm'
-          variant={layout === 'split' ? 'secondary' : 'ghost'}
-          aria-pressed={layout === 'split'}
-          onClick={() => setLayout('split')}
-        >
-          Side by side
-        </Button>
-      </div>
-      <div className='min-h-0 min-w-0 flex-1 overflow-auto rounded-lg border border-border'>
-        <PatchDiff
-          key={props.diff.length}
-          patch={props.diff}
-          options={{
-            diffStyle: layout,
-            theme: { dark: 'agent-center-dark', light: 'agent-center-light' },
-            themeType: dark ? 'dark' : 'light',
-            disableFileHeader: true,
-            overflow: 'scroll',
-          }}
-        />
-      </div>
-    </div>
-  )
 }
 
 export function SourceControlPanel(props: {
@@ -711,7 +614,7 @@ export function SourceControlPanel(props: {
               </Button>
             </div>
           ) : null}
-          <DiffView
+          <PatchDiffView
             path={tab.path}
             diff={tab.diff}
             truncated={tab.truncated}

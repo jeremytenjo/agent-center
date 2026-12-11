@@ -52,6 +52,8 @@ import {
   readRunTurn,
   runEvidence,
 } from './utils/threadEvidence'
+import { captureRunSnapshot, readHeadCommitSha } from './utils/runCorrelation'
+import { appendManagerNotices } from './utils/managerNotices'
 
 /**
  * What the coordinator needs from the runtime that owns conversations. The
@@ -70,6 +72,9 @@ export type HandoffRuntimePort = {
     runtimeError: string | null
     /** A question or permission request waiting on the user, if any. */
     question: unknown
+    activities?: Record<string, unknown>[]
+    model?: string
+    runtime?: string | null
   }>
   /** Starts a turn with this message; the caller holds the conversation's lock. */
   send: (args: {
@@ -78,6 +83,12 @@ export type HandoffRuntimePort = {
     handoff: ConversationHandoffMarker
   }) => Promise<unknown>
   stop: (conversationId: string) => Promise<unknown>
+  /** Checks whether the effective workspace for a conversation is busy with another active execution. */
+  checkWorkspace?: (args: {
+    conversationId?: string
+    usesWorktree: boolean
+    excludeHandoffId?: string
+  }) => Promise<{ busy: boolean; reason?: string }>
 }
 
 const MAX_DELIVERY_ATTEMPTS = 3
@@ -202,6 +213,13 @@ export function createHandoffCoordinator(props: {
       reason: UNCERTAIN_OWNERSHIP_REASON,
     })
     if (state.busy) {
+      await captureRunSnapshot({
+        root,
+        runId: run.id,
+        conversationId: run.destinationConversationId,
+        activities: state.activities,
+        runtimeError: state.runtimeError,
+      })
       await markHandoffClarification({
         root,
         runId: run.id,
@@ -209,6 +227,14 @@ export function createHandoffCoordinator(props: {
       })
       return
     }
+    await captureRunSnapshot({
+      root,
+      runId: run.id,
+      conversationId: run.destinationConversationId,
+      activities: state.activities,
+      runtimeError: state.runtimeError,
+    })
+    const { sha: headCommitSha } = await readHeadCommitSha({ root, conversation })
     const turn = readRunTurn({ conversation, runId: run.id })
     const { context } = await readRunContext({ root, runId: run.id })
     if (context.report) {
@@ -218,6 +244,7 @@ export function createHandoffCoordinator(props: {
         outcome: {
           status: 'completed',
           ...(turn.response ? { reportMessageId: turn.response.id } : {}),
+          ...(headCommitSha ? { headCommitSha } : {}),
         },
       })
       return
@@ -261,6 +288,7 @@ export function createHandoffCoordinator(props: {
         stopReason || turn.outcome === 'interrupted'
           ? {
               status: 'interrupted',
+              ...(headCommitSha ? { headCommitSha } : {}),
               failure:
                 stopReason ??
                 'The implementation turn was interrupted before it finished.',
@@ -268,12 +296,17 @@ export function createHandoffCoordinator(props: {
           : turn.outcome === 'failed'
             ? {
                 status: 'failed',
+                ...(headCommitSha ? { headCommitSha } : {}),
                 failure: (turn.response?.text ?? 'The implementation turn failed.').slice(
                   0,
                   4_000,
                 ),
               }
-            : { status: 'failed', failure: NO_REPORT_FAILURE },
+            : {
+                status: 'failed',
+                ...(headCommitSha ? { headCommitSha } : {}),
+                failure: NO_REPORT_FAILURE,
+              },
     })
   }
 
@@ -305,6 +338,23 @@ export function createHandoffCoordinator(props: {
     }
     if (plan.kind === 'blocked') {
       await flagHandoffAttention({ root, handoffId: handoff.id, reason: plan.reason })
+      return
+    }
+    const candidateUsesWorktree =
+      plan.kind === 'create'
+        ? (config.workspaces?.agentWorktrees ?? false)
+        : (await readConversation({ root, conversationId: plan.conversationId }))
+            ?.agentWorktree !== false
+    const workspaceCheck = await runtime.checkWorkspace?.({
+      conversationId: plan.kind === 'reuse' ? plan.conversationId : undefined,
+      usesWorktree: candidateUsesWorktree,
+      excludeHandoffId: handoff.id,
+    })
+    if (workspaceCheck?.busy) {
+      await waiting(
+        workspaceCheck.reason ??
+          'Another agent conversation is using the shared project checkout.',
+      )
       return
     }
     if (plan.kind === 'create')
@@ -400,6 +450,22 @@ export function createHandoffCoordinator(props: {
       }
       const state = await runtime.inspect(conversationId)
       if (state.busy || state.ownershipUncertain) return
+      const destConversation = await readConversation({ root, conversationId })
+      const workspaceCheck = await runtime.checkWorkspace?.({
+        conversationId,
+        usesWorktree: destConversation?.agentWorktree !== false,
+        excludeHandoffId: run.handoffId,
+      })
+      if (workspaceCheck?.busy) {
+        await noteHandoffWaiting({
+          root,
+          handoffId: run.handoffId,
+          reason:
+            workspaceCheck.reason ??
+            'Another agent conversation is using the shared project checkout.',
+        })
+        return
+      }
       if (state.runtimeError) {
         await release(state.runtimeError, true)
         await flagHandoffAttention({
@@ -409,6 +475,10 @@ export function createHandoffCoordinator(props: {
         })
         return
       }
+      const { sha: baseCommitSha } = await readHeadCommitSha({
+        root,
+        conversation: destConversation,
+      })
       const started = async (messageId: string) => {
         const conversation = await readConversation({ root, conversationId })
         await startHandoffRun({
@@ -424,6 +494,12 @@ export function createHandoffCoordinator(props: {
             ...(conversation?.threadId || conversation?.dshSessionId
               ? { providerSessionId: conversation.threadId ?? conversation.dshSessionId }
               : {}),
+            ...(baseCommitSha ? { baseCommitSha } : {}),
+            instructionMessageId: messageId,
+            ...(conversation?.modelId || state.model
+              ? { modelId: state.model ?? conversation?.modelId }
+              : {}),
+            ...(state.runtime ? { runtimeKind: state.runtime } : {}),
           },
         })
         await recordHandoffDeliveryOutcome({
@@ -635,64 +711,6 @@ export function createHandoffCoordinator(props: {
     })
   }
 
-  /** Step 6: compact lifecycle notices in an idle Manager thread. */
-  const addNotices = async (managerId: string): Promise<void> => {
-    const manager = await readConversation({ root, conversationId: managerId })
-    if (!manager) return
-    await runtime.withConversationLock(managerId, async () => {
-      if ((await runtime.inspect(managerId)).busy) return
-      const conversation = await readConversation({ root, conversationId: managerId })
-      if (!conversation) return
-      const after = Math.max(
-        0,
-        ...conversation.messages.map((message) => {
-          const marker = message.handoff as
-            | { kind?: string; lastSequence?: number }
-            | undefined
-          return marker?.kind === 'notices' ? Number(marker.lastSequence ?? 0) : 0
-        }),
-      )
-      const { events, lastSequence } = await listManagerEvents({
-        root,
-        managerConversationId: managerId,
-        afterSequence: after,
-        types: noticeEventTypes,
-      })
-      const items = events.flatMap((event) => {
-        const { text } = noticeText({ event })
-        if (!text) return []
-        const conversationId =
-          typeof event.details.conversationId === 'string'
-            ? event.details.conversationId
-            : event.actor.kind === 'conversation' &&
-                event.actor.conversationId !== managerId
-              ? event.actor.conversationId
-              : undefined
-        return [
-          {
-            type: event.type,
-            text,
-            initiativeId: event.initiativeId,
-            ...(event.handoffId ? { handoffId: event.handoffId } : {}),
-            ...(conversationId ? { conversationId } : {}),
-          },
-        ]
-      })
-      if (!items.length) return
-      await appendAgentConversationMessages({
-        root,
-        id: managerId,
-        messages: [
-          {
-            role: 'agent',
-            text: items.map((item) => `• ${item.text}`).join('\n'),
-            handoff: { kind: 'notices', lastSequence, items },
-          },
-        ],
-      })
-    })
-  }
-
   const cycle = async (): Promise<void> => {
     const { store } = await openHandoffStore({ root })
     const running = listRuns({ store, status: 'running' }).runs
@@ -709,7 +727,7 @@ export function createHandoffCoordinator(props: {
       await guard(() => deliverInstructions(run))
     for (const managerId of (await listManagerConversationIds({ root }))
       .managerConversationIds)
-      await guard(() => addNotices(managerId))
+      await guard(() => appendManagerNotices({ root, runtime, managerId }))
   }
 
   /** Runs one cycle now, or right after the one in progress. */

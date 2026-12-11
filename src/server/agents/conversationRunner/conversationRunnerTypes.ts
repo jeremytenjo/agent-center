@@ -78,6 +78,8 @@ export type ConversationInspection = {
   busy: boolean
   progress: string
   runtimeError: string | null
+  waitingReason?: string | null
+  queuedCount?: number
   approval: PendingApproval | null
   question: PendingQuestion | null
   model: string

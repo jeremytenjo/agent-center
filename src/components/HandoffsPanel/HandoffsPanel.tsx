@@ -111,11 +111,22 @@ export function HandoffsPanel() {
       setNotice(null)
       update({
         ...(request.filter ? { filter: request.filter } : {}),
-        ...(request.handoffId ? { selectedHandoffId: request.handoffId } : {}),
+        ...(request.handoffId
+          ? {
+              selectedHandoffId: request.handoffId,
+              selectedRevision: request.revision ?? null,
+              selectedRunId: request.runId ?? null,
+            }
+          : {}),
         ...(request.tab ? { tab: request.tab } : {}),
         // A filter request lists the whole project's matches.
         ...(request.filter && !request.handoffId
-          ? { selectedHandoffId: null, scope: 'project' }
+          ? {
+              selectedHandoffId: null,
+              selectedRevision: null,
+              selectedRunId: null,
+              scope: 'project',
+            }
           : {}),
       })
     }
@@ -188,11 +199,32 @@ export function HandoffsPanel() {
             key={state.selectedHandoffId}
             handoffId={state.selectedHandoffId}
             tab={state.tab}
+            selectedRevision={state.selectedRevision}
+            selectedRunId={state.selectedRunId}
             onTabChange={(tab) => update({ tab })}
-            onBack={() => update({ selectedHandoffId: null })}
+            onSelectRevision={(revision) =>
+              update({ selectedRevision: revision, selectedRunId: null })
+            }
+            onSelectRun={(runId, revision) =>
+              update({ selectedRunId: runId, selectedRevision: revision })
+            }
+            onResetSelection={() =>
+              update({ selectedRevision: null, selectedRunId: null })
+            }
+            onBack={() =>
+              update({
+                selectedHandoffId: null,
+                selectedRevision: null,
+                selectedRunId: null,
+              })
+            }
             onMissing={() => {
               setNotice('That handoff is no longer available in this project.')
-              update({ selectedHandoffId: null })
+              update({
+                selectedHandoffId: null,
+                selectedRevision: null,
+                selectedRunId: null,
+              })
             }}
           />
         </div>

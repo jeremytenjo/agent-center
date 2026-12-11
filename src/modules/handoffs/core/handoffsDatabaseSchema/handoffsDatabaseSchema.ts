@@ -328,5 +328,26 @@ export const handoffsDatabaseSchema: DatabaseSchema = {
       CREATE INDEX handoff_runs_active ON handoff_runs(project_id, status) WHERE status IN ('reserved', 'running');
     `,
     },
+    {
+      version: 3,
+      name: 'add run execution correlation and observability snapshots',
+      sql: `
+      ALTER TABLE handoff_runs ADD COLUMN base_commit_sha TEXT;
+      ALTER TABLE handoff_runs ADD COLUMN head_commit_sha TEXT;
+      ALTER TABLE handoff_runs ADD COLUMN instruction_message_id TEXT;
+      ALTER TABLE handoff_runs ADD COLUMN report_request_message_id TEXT;
+      ALTER TABLE handoff_runs ADD COLUMN model_id TEXT;
+      ALTER TABLE handoff_runs ADD COLUMN runtime_kind TEXT;
+
+      CREATE TABLE handoff_run_snapshots (
+        run_id TEXT PRIMARY KEY REFERENCES handoff_runs(id),
+        project_id TEXT NOT NULL REFERENCES activity_projects(id),
+        conversation_id TEXT NOT NULL,
+        snapshot_json TEXT NOT NULL,
+        captured_at TEXT NOT NULL
+      ) STRICT;
+      CREATE INDEX handoff_run_snapshots_by_conversation ON handoff_run_snapshots(project_id, conversation_id);
+    `,
+    },
   ],
 }

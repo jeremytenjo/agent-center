@@ -1,4 +1,9 @@
-import { ArrowLeftIcon, ChevronRightIcon, CircleAlertIcon } from 'lucide-react'
+import {
+  ArrowLeftIcon,
+  ChevronRightIcon,
+  CircleAlertIcon,
+  RotateCcwIcon,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { useHandoffHistory, useHandoffView } from '../../../hooks/useHandoffs/useHandoffs'
@@ -6,14 +11,24 @@ import type { HandoffsPanelTab } from '../../../lib/handoffsPanel/handoffsPanel'
 import { InitiativeControls } from '../../InitiativeControls/InitiativeControls'
 import { Button } from '../../ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../../ui/select'
 import { Skeleton } from '../../ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../ui/tabs'
 import { ConversationLink } from '../ConversationLink/ConversationLink'
 import { StatusText } from '../StatusText/StatusText'
 import {
+  formatTime,
   handoffStatusLabels,
   initiativeStatusLabels,
+  runStatusLabels,
 } from '../utils/handoffLabels/handoffLabels'
+import { resolveExecutionSelection } from '../utils/resolveExecutionSelection/resolveExecutionSelection'
 import { HandoffArtifacts } from './HandoffArtifacts'
 import { HandoffExchange } from './HandoffExchange'
 import { HandoffLiveOutput } from './HandoffLiveOutput'
@@ -21,14 +36,19 @@ import { HandoffTimeline } from './HandoffTimeline'
 
 /**
  * One handoff inside the Handoffs panel: who asked for it, where it runs,
- * why it waits or needs the person, and three tabs over its records. Nothing
- * here edits instructions, assigns conversations, or dispatches work; the
- * Manager stays responsible for that.
+ * shared revision and execution-attempt selectors, why it waits or needs the
+ * person, and three tabs over its records. Nothing here edits instructions,
+ * assigns conversations, or dispatches work; the Manager stays responsible.
  */
 export function HandoffDetail(props: {
   handoffId: string
   tab: HandoffsPanelTab
+  selectedRevision: number | null
+  selectedRunId: string | null
   onTabChange: (tab: HandoffsPanelTab) => void
+  onSelectRevision: (revision: number) => void
+  onSelectRun: (runId: string, revision: number) => void
+  onResetSelection: () => void
   onBack: () => void
   /** The handoff does not exist in this project (for example a stale restored selection). */
   onMissing: () => void
@@ -43,6 +63,7 @@ export function HandoffDetail(props: {
   useEffect(() => {
     if (missing) onMissing()
   }, [missing, onMissing])
+
   const back = (
     <Button
       type='button'
@@ -75,11 +96,29 @@ export function HandoffDetail(props: {
       </div>
     )
   }
+
+  const { selection } = resolveExecutionSelection({
+    view,
+    selectedRevision: props.selectedRevision,
+    selectedRunId: props.selectedRunId,
+  })
   const status = handoffStatusLabels[view.handoff.status]
   const manager = view.conversations[view.handoff.managerConversationId]
   const implementationId =
-    view.handoff.destinationConversationId ?? view.runs.at(-1)?.destinationConversationId
+    selection.run?.destinationConversationId ??
+    view.handoff.destinationConversationId ??
+    view.runs.at(-1)?.destinationConversationId
   const initiativeStatus = initiativeStatusLabels[view.initiative.status]
+
+  const inspectAttempt = (args: {
+    runId: string
+    revision: number
+    tab: HandoffsPanelTab
+  }) => {
+    props.onSelectRun(args.runId, args.revision)
+    props.onTabChange(args.tab)
+  }
+
   return (
     <div className='flex min-w-0 flex-col gap-3 p-3' data-testid='handoff-detail'>
       <div className='flex min-w-0 flex-col gap-1.5'>
@@ -136,6 +175,96 @@ export function HandoffDetail(props: {
             </CollapsibleContent>
           </Collapsible>
         </div>
+
+        {view.revisions.length > 0 ? (
+          <div
+            className='flex flex-col gap-1.5 rounded-md border border-border/70 bg-muted/20 p-2'
+            data-testid='handoff-execution-selectors'
+          >
+            <div className='flex flex-wrap items-center gap-1.5'>
+              <Select
+                value={String(selection.revision?.revision ?? view.handoff.currentRevision)}
+                onValueChange={(value) => props.onSelectRevision(Number(value))}
+              >
+                <SelectTrigger
+                  size='sm'
+                  className='h-7 min-w-0 flex-1 text-xs'
+                  aria-label='Select revision'
+                  data-testid='handoff-revision-select'
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {[...view.revisions].reverse().map((rev) => (
+                    <SelectItem
+                      key={rev.revision}
+                      value={String(rev.revision)}
+                      className='text-xs'
+                    >
+                      Rev {rev.revision}
+                      {rev.revision === view.handoff.currentRevision ? ' (Current)' : ''} ·
+                      Scope v{rev.scopeVersion} · {formatTime({ value: rev.createdAt }).text}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {selection.revisionRuns.length > 0 ? (
+                <Select
+                  value={selection.run?.id ?? ''}
+                  onValueChange={(runId) => {
+                    const matched = view.runs.find((item) => item.id === runId)
+                    if (matched) props.onSelectRun(matched.id, matched.revision)
+                  }}
+                >
+                  <SelectTrigger
+                    size='sm'
+                    className='h-7 min-w-0 flex-1 text-xs'
+                    aria-label='Select execution attempt'
+                    data-testid='handoff-attempt-select'
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {[...selection.revisionRuns].reverse().map((run) => {
+                      const num = view.runs.findIndex((item) => item.id === run.id) + 1
+                      const hasReport = view.reports.some((r) => r.runId === run.id)
+                      const convTitle =
+                        view.conversations[run.destinationConversationId]?.title ??
+                        'Implementation'
+                      return (
+                        <SelectItem key={run.id} value={run.id} className='text-xs'>
+                          Attempt {num} · {runStatusLabels[run.status].label} · {convTitle}
+                          {hasReport ? ' · Report' : ''}
+                        </SelectItem>
+                      )
+                    })}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <span className='text-[11px] text-muted-foreground'>
+                  No execution attempts yet
+                </span>
+              )}
+            </div>
+            {selection.isViewingHistorical ? (
+              <div className='flex items-center justify-between gap-2 text-[11px] text-muted-foreground'>
+                <span>Inspecting historical execution</span>
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='sm'
+                  className='h-6 px-1.5 text-[11px]'
+                  onClick={props.onResetSelection}
+                >
+                  <RotateCcwIcon data-icon='inline-start' aria-hidden />
+                  Return to current
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
         {view.attention ? (
           <p
             role='status'
@@ -164,7 +293,13 @@ export function HandoffDetail(props: {
           <TabsTrigger value='artifacts'>Artifacts</TabsTrigger>
         </TabsList>
         <TabsContent value='exchange' className='flex min-w-0 flex-col gap-4 pt-2'>
-          <HandoffExchange view={view} events={history.data?.events ?? []} />
+          <HandoffExchange
+            view={view}
+            events={history.data?.events ?? []}
+            selectedRevision={selection.revision?.revision ?? null}
+            selectedRunId={selection.run?.id ?? null}
+            onInspectAttempt={inspectAttempt}
+          />
           <Collapsible>
             <CollapsibleTrigger className='group flex items-center gap-1 text-xs font-semibold hover:underline'>
               <ChevronRightIcon
@@ -188,10 +323,20 @@ export function HandoffDetail(props: {
           </Collapsible>
         </TabsContent>
         <TabsContent value='live' className='pt-2'>
-          <HandoffLiveOutput view={view} />
+          <HandoffLiveOutput
+            view={view}
+            selection={selection}
+            activeTab={props.tab === 'live'}
+            onSelectRun={props.onSelectRun}
+            onOpenArtifacts={() => props.onTabChange('artifacts')}
+          />
         </TabsContent>
         <TabsContent value='artifacts' className='pt-2'>
-          <HandoffArtifacts view={view} />
+          <HandoffArtifacts
+            view={view}
+            selection={selection}
+            activeTab={props.tab === 'artifacts'}
+          />
         </TabsContent>
       </Tabs>
     </div>

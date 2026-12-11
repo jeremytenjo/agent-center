@@ -22,6 +22,8 @@ import { HandoffProvenanceLine } from '../HandoffProvenanceLine/HandoffProvenanc
 
 function ViewHandoff(props: {
   handoffId: string
+  revision?: number
+  runId?: string
   tab?: HandoffsPanelTab
   label?: string
 }) {
@@ -37,7 +39,14 @@ function ViewHandoff(props: {
       size='sm'
       variant='ghost'
       className='h-6 px-1.5 text-[11px]'
-      onClick={() => openHandoffsPanel({ handoffId: props.handoffId, tab: props.tab })}
+      onClick={() =>
+        openHandoffsPanel({
+          handoffId: props.handoffId,
+          ...(props.revision ? { revision: props.revision } : {}),
+          ...(props.runId ? { runId: props.runId } : {}),
+          ...(props.tab ? { tab: props.tab } : {}),
+        })
+      }
     >
       <ListTreeIcon data-icon='inline-start' aria-hidden />
       {props.label ?? 'View handoff'}
@@ -74,7 +83,12 @@ function AssignmentCard(props: {
     return (
       <div className='mb-1.5 flex flex-wrap items-center gap-2 text-[11px]'>
         <CurrentState handoffId={marker.handoffId} messageRevision={marker.revision} />
-        <ViewHandoff handoffId={marker.handoffId} />
+        <ViewHandoff
+          handoffId={marker.handoffId}
+          revision={marker.revision}
+          runId={marker.runId}
+          tab='live'
+        />
       </div>
     )
   return (
@@ -89,7 +103,12 @@ function AssignmentCard(props: {
         <span className='text-muted-foreground'>Revision {marker.revision} assigned</span>
         <CurrentState handoffId={marker.handoffId} messageRevision={marker.revision} />
         <span className='ml-auto'>
-          <ViewHandoff handoffId={marker.handoffId} />
+          <ViewHandoff
+            handoffId={marker.handoffId}
+            revision={marker.revision}
+            runId={marker.runId}
+            tab='live'
+          />
         </span>
       </div>
       {view ? (
@@ -119,12 +138,23 @@ function OutcomeCard(props: {
         </span>
         <span className='text-muted-foreground'>Revision {marker.revision}</span>
         <CurrentState handoffId={marker.handoffId} messageRevision={marker.revision} />
-        <span className='ml-auto'>
+        <span className='ml-auto flex items-center gap-1'>
           <ViewHandoff
             handoffId={marker.handoffId}
+            revision={marker.revision}
+            runId={marker.runId}
             tab='exchange'
             label='View exchange'
           />
+          {report?.filesChanged.length ? (
+            <ViewHandoff
+              handoffId={marker.handoffId}
+              revision={marker.revision}
+              runId={marker.runId}
+              tab='artifacts'
+              label='Artifacts'
+            />
+          ) : null}
         </span>
       </div>
       {report ? <HandoffReportView report={report} compact /> : null}

@@ -1,9 +1,11 @@
-import { ChevronRightIcon } from 'lucide-react'
+import { ChevronRightIcon, FolderGit2Icon, TerminalIcon } from 'lucide-react'
 
+import type { HandoffsPanelTab } from '../../../lib/handoffsPanel/handoffsPanel'
 import type { HandoffEvent, HandoffRevision } from '../../../schemas/handoff.schema'
 import type { HandoffView } from '../../../schemas/handoffView.schema'
 import { cn } from '../../../lib/utils'
 import { MessageText } from '../../ConversationMessage/ConversationMessage'
+import { Button } from '../../ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible'
 import { ConversationLink } from '../ConversationLink/ConversationLink'
 import { HandoffReportView } from '../HandoffReportView/HandoffReportView'
@@ -49,12 +51,22 @@ const deliveryLabel: Record<string, string> = {
 }
 
 /**
- * The exchange between the Manager and the implementation agent, by
- * revision: the instructions as written (immutable once dispatched), each
- * execution attempt with its structured report, and the Manager's review.
- * Only handoff records are shown, never either conversation's transcript.
+ * The complete handoff-specific communication timeline between the Manager and
+ * the implementation agent, organized by revision: immutable instructions,
+ * delivery provenance, report-recovery notices, clarifications, structured
+ * reports, failures, and Manager reviews.
  */
-export function HandoffExchange(props: { view: HandoffView; events: HandoffEvent[] }) {
+export function HandoffExchange(props: {
+  view: HandoffView
+  events: HandoffEvent[]
+  selectedRevision?: number | null
+  selectedRunId?: string | null
+  onInspectAttempt?: (args: {
+    runId: string
+    revision: number
+    tab: HandoffsPanelTab
+  }) => void
+}) {
   const { view } = props
   const revisions = [...view.revisions].reverse()
   return (
@@ -66,6 +78,7 @@ export function HandoffExchange(props: { view: HandoffView; events: HandoffEvent
       ) : null}
       {revisions.map((revision) => {
         const current = revision.revision === view.handoff.currentRevision
+        const selected = props.selectedRevision === revision.revision
         const runs = view.runs.filter((run) => run.revision === revision.revision)
         const reviews = props.events.filter(
           (event) =>
@@ -76,34 +89,46 @@ export function HandoffExchange(props: { view: HandoffView; events: HandoffEvent
         const clarifications = props.events.filter(
           (event) =>
             event.revision === revision.revision &&
-            event.type === 'clarification_requested',
+            (event.type === 'clarification_requested' ||
+              event.type === 'clarification_resolved'),
         )
+        const author = describeActor({
+          actor: revision.createdBy,
+          conversations: view.conversations,
+        }).label
+
         return (
           <section
             key={revision.revision}
             data-testid='handoff-revision'
-            className='flex min-w-0 flex-col gap-2 border-b border-border/60 pb-3 last:border-b-0'
+            data-selected={selected ? 'true' : undefined}
+            className={cn(
+              'flex min-w-0 flex-col gap-2 border-b border-border/60 pb-3 last:border-b-0',
+              selected && 'rounded-md bg-muted/20 p-2',
+            )}
           >
             <div className='flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs'>
               <span className='font-semibold'>Revision {revision.revision}</span>
               {current ? <span className='text-[11px] text-info'>Current</span> : null}
               <span className='text-[11px] text-muted-foreground'>
-                Scope v{revision.scopeVersion} ·{' '}
+                Scope v{revision.scopeVersion} · From {author} ·{' '}
                 {formatTime({ value: revision.createdAt }).text}
               </span>
             </div>
             {revision.reason ? (
               <p className='text-[11px] text-pretty text-muted-foreground'>
-                Why: {revision.reason}
+                Revision reason: {revision.reason}
               </p>
             ) : null}
-            <Collapsible defaultOpen={current}>
+            <Collapsible defaultOpen={selected || current}>
               <CollapsibleTrigger className='group flex items-center gap-1 text-[11px] font-medium hover:underline'>
                 <ChevronRightIcon
                   aria-hidden
                   className='size-3 transition-transform group-data-[state=open]:rotate-90 motion-reduce:transition-none'
                 />
-                Instructions from the Manager
+                {revision.revision > 1
+                  ? 'Revised instructions from the Manager'
+                  : 'Instructions from the Manager'}
               </CollapsibleTrigger>
               <CollapsibleContent>
                 <div className='mt-1 flex flex-col gap-2 rounded-md bg-muted/40 p-2'>
@@ -121,10 +146,18 @@ export function HandoffExchange(props: { view: HandoffView; events: HandoffEvent
                 </div>
               </CollapsibleContent>
             </Collapsible>
+
+            {runs.length === 0 ? (
+              <p className='text-[11px] text-muted-foreground'>
+                No execution attempts have started for Revision {revision.revision} yet.
+              </p>
+            ) : null}
+
             {runs.map((run) => {
               const attempt = view.runs.findIndex((item) => item.id === run.id) + 1
               const status = runStatusLabels[run.status]
               const report = view.reports.find((item) => item.runId === run.id)
+              const runSelected = props.selectedRunId === run.id
               const instructions = view.deliveries.find(
                 (delivery) =>
                   delivery.runId === run.id &&
@@ -140,14 +173,58 @@ export function HandoffExchange(props: { view: HandoffView; events: HandoffEvent
               return (
                 <div
                   key={run.id}
-                  className='flex min-w-0 flex-col gap-1.5 border-l-2 border-border pl-2'
+                  data-testid='handoff-exchange-attempt'
+                  data-selected={runSelected ? 'true' : undefined}
+                  className={cn(
+                    'flex min-w-0 flex-col gap-1.5 border-l-2 pl-2',
+                    runSelected ? 'border-info' : 'border-border',
+                  )}
                 >
-                  <div className='flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]'>
+                  <div className='flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]'>
                     <span className='font-medium'>Attempt {attempt}</span>
                     <StatusText label={status.label} tone={status.tone} />
                     <ConversationLink
                       conversation={view.conversations[run.destinationConversationId]}
                     />
+                    <span className='text-muted-foreground'>
+                      {formatTime({ value: run.startedAt ?? run.createdAt }).text}
+                    </span>
+                    {props.onInspectAttempt ? (
+                      <span className='ml-auto flex items-center gap-1'>
+                        <Button
+                          type='button'
+                          variant='ghost'
+                          size='sm'
+                          className='h-5 px-1.5 text-[10px]'
+                          onClick={() =>
+                            props.onInspectAttempt?.({
+                              runId: run.id,
+                              revision: run.revision,
+                              tab: 'live',
+                            })
+                          }
+                        >
+                          <TerminalIcon data-icon='inline-start' aria-hidden />
+                          Output
+                        </Button>
+                        <Button
+                          type='button'
+                          variant='ghost'
+                          size='sm'
+                          className='h-5 px-1.5 text-[10px]'
+                          onClick={() =>
+                            props.onInspectAttempt?.({
+                              runId: run.id,
+                              revision: run.revision,
+                              tab: 'artifacts',
+                            })
+                          }
+                        >
+                          <FolderGit2Icon data-icon='inline-start' aria-hidden />
+                          Artifacts
+                        </Button>
+                      </span>
+                    ) : null}
                   </div>
                   <div className='text-[11px] text-muted-foreground'>
                     Instructions{' '}
@@ -162,6 +239,12 @@ export function HandoffExchange(props: { view: HandoffView; events: HandoffEvent
                       ? ` · Outcome to the Manager ${deliveryLabel[outcome.status] ?? outcome.status}`
                       : ''}
                   </div>
+                  {run.reportRequestedAt ? (
+                    <p className='text-[11px] text-muted-foreground'>
+                      {formatTime({ value: run.reportRequestedAt }).text} · Agent Center
+                      requested a structured report after the turn ended without one.
+                    </p>
+                  ) : null}
                   {run.failure ? (
                     <p className='text-[11px] text-pretty text-destructive [overflow-wrap:anywhere]'>
                       {run.failure}
@@ -178,9 +261,19 @@ export function HandoffExchange(props: { view: HandoffView; events: HandoffEvent
               )
             })}
             {clarifications.map((event) => (
-              <p key={event.id} className='text-[11px] text-warning'>
-                {formatTime({ value: event.occurredAt }).text} · The implementation agent
-                asked a question or needed a permission in its conversation.
+              <p
+                key={event.id}
+                className={cn(
+                  'text-[11px]',
+                  event.type === 'clarification_requested'
+                    ? 'text-warning'
+                    : 'text-muted-foreground',
+                )}
+              >
+                {formatTime({ value: event.occurredAt }).text} ·{' '}
+                {event.type === 'clarification_requested'
+                  ? 'The implementation agent asked a question or needed a permission in its conversation.'
+                  : 'The clarification or permission request was resolved.'}
               </p>
             ))}
             {reviews.map((event) => {

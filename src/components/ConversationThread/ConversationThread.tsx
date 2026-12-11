@@ -124,7 +124,7 @@ function activityText(value: unknown): string {
   return value == null ? '' : String(value)
 }
 
-function ConversationActivity(props: { item: ConversationItem; compact: boolean }) {
+export function ConversationActivity(props: { item: ConversationItem; compact: boolean }) {
   const [open, setOpen] = useState(false)
   const { item } = props
   const activity = item.type
@@ -253,7 +253,7 @@ function ConversationActivity(props: { item: ConversationItem; compact: boolean 
   )
 }
 
-function ConversationActivityGroup(props: {
+export function ConversationActivityGroup(props: {
   items: ConversationItem[]
   compact: boolean
   working?: boolean

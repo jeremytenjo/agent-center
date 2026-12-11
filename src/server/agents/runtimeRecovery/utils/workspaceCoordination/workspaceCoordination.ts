@@ -1,0 +1,429 @@
+import { randomUUID } from 'node:crypto'
+import { existsSync, realpathSync } from 'node:fs'
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { dirname, join, resolve } from 'node:path'
+
+import { getAgentConversation } from '../../../../../core/agents/agentConversations/agentConversations'
+import { isAgentCenterError } from '../../../../../core/errors/AgentCenterError'
+import { listRuns, openHandoffStore } from '../../../../../modules/handoffs/core'
+import type { AgentConversation } from '../../../../../schemas/agentType.schema'
+
+export type QueuedWorkspaceTurn = {
+  id: string
+  conversationId: string
+  workspaceKey: string
+  message: string
+  attachments?: { name: string; data: string }[]
+  queuedAt: string
+  reason: string
+}
+
+export type WorkspaceBlocker =
+  | { blocked: false }
+  | {
+      blocked: true
+      reason: string
+      byHandoff: boolean
+      byConversationId: string
+    }
+
+const QUEUE_FILE = 'workspace-queue.json'
+const MAX_QUEUED_TURNS = 100
+
+const queuePathFor = (root: string): string =>
+  join(root, '.agent-center', 'agent-runtime', QUEUE_FILE)
+
+const canonicalPath = (target: string): string => {
+  try {
+    return realpathSync(target)
+  } catch {
+    return resolve(target)
+  }
+}
+
+/**
+ * Resolves the canonical filesystem workspace key a conversation executes in.
+ * Conversations with their own worktree get an isolated key; shared-checkout
+ * conversations (or non-git repos where worktrees fall back to root) share the
+ * canonical repository root key.
+ */
+export function canonicalWorkspaceKey(props: {
+  root: string
+  conversation: Pick<AgentConversation, 'id' | 'agentWorktree'>
+}): { workspaceKey: string; shared: boolean } {
+  const canonicalRoot = canonicalPath(props.root)
+  const hasGit = existsSync(join(props.root, '.git'))
+  if (props.conversation.agentWorktree !== false && hasGit) {
+    const worktreePath = join(
+      canonicalRoot,
+      '.agent-center',
+      'worktrees',
+      'conversations',
+      props.conversation.id,
+    )
+    return { workspaceKey: canonicalPath(worktreePath), shared: false }
+  }
+  return { workspaceKey: canonicalRoot, shared: true }
+}
+
+/** Canonical key for a prospective new conversation based on project worktree config. */
+export function prospectiveWorkspaceKey(props: {
+  root: string
+  conversationId: string
+  usesWorktree: boolean
+}): { workspaceKey: string; shared: boolean } {
+  return canonicalWorkspaceKey({
+    root: props.root,
+    conversation: { id: props.conversationId, agentWorktree: props.usesWorktree },
+  })
+}
+
+async function readConversationSafe(props: {
+  root: string
+  conversationId: string
+}): Promise<AgentConversation | null> {
+  try {
+    return await getAgentConversation({ root: props.root, id: props.conversationId })
+  } catch (error) {
+    if (isAgentCenterError(error)) return null
+    throw error
+  }
+}
+
+export async function readWorkspaceQueue(props: {
+  root: string
+}): Promise<{ entries: QueuedWorkspaceTurn[] }> {
+  try {
+    const raw = await readFile(queuePathFor(props.root), 'utf8')
+    const parsed = JSON.parse(raw) as unknown
+    if (!Array.isArray(parsed)) return { entries: [] }
+    const entries = parsed.filter(
+      (item): item is QueuedWorkspaceTurn =>
+        Boolean(item) &&
+        typeof item === 'object' &&
+        typeof (item as QueuedWorkspaceTurn).id === 'string' &&
+        typeof (item as QueuedWorkspaceTurn).conversationId === 'string' &&
+        typeof (item as QueuedWorkspaceTurn).workspaceKey === 'string' &&
+        typeof (item as QueuedWorkspaceTurn).message === 'string',
+    )
+    return { entries }
+  } catch {
+    return { entries: [] }
+  }
+}
+
+async function writeWorkspaceQueue(props: {
+  root: string
+  entries: QueuedWorkspaceTurn[]
+}): Promise<void> {
+  const target = queuePathFor(props.root)
+  await mkdir(dirname(target), { recursive: true, mode: 0o700 })
+  const temp = `${target}.${process.pid}.${randomUUID()}.tmp`
+  await writeFile(temp, JSON.stringify(props.entries.slice(-MAX_QUEUED_TURNS), null, 2), {
+    mode: 0o600,
+  })
+  await rename(temp, target)
+}
+
+export async function enqueueWorkspaceTurn(props: {
+  root: string
+  entry: Omit<QueuedWorkspaceTurn, 'id' | 'queuedAt'>
+}): Promise<{ queued: QueuedWorkspaceTurn; count: number }> {
+  const { entries } = await readWorkspaceQueue({ root: props.root })
+  const queued: QueuedWorkspaceTurn = {
+    ...props.entry,
+    id: randomUUID(),
+    queuedAt: new Date().toISOString(),
+  }
+  const next = [...entries, queued]
+  await writeWorkspaceQueue({ root: props.root, entries: next })
+  return {
+    queued,
+    count: next.filter((item) => item.conversationId === props.entry.conversationId).length,
+  }
+}
+
+export async function removeQueuedTurnsForConversation(props: {
+  root: string
+  conversationId: string
+}): Promise<{ removed: number }> {
+  const { entries } = await readWorkspaceQueue({ root: props.root })
+  const next = entries.filter((item) => item.conversationId !== props.conversationId)
+  const removed = entries.length - next.length
+  if (removed > 0) await writeWorkspaceQueue({ root: props.root, entries: next })
+  return { removed }
+}
+
+export async function waitingInfoForConversation(props: {
+  root: string
+  conversationId: string
+}): Promise<{ waitingReason: string | null; queuedCount: number }> {
+  const { entries } = await readWorkspaceQueue({ root: props.root })
+  const mine = entries.filter((item) => item.conversationId === props.conversationId)
+  return {
+    waitingReason: mine[0]?.reason ?? null,
+    queuedCount: mine.length,
+  }
+}
+
+/**
+ * Checks whether another active execution (handoff run or manual conversation)
+ * currently owns the same canonical workspace key.
+ */
+export async function findWorkspaceBlocker(props: {
+  root: string
+  targetWorkspaceKey: string
+  excludeConversationId?: string
+  excludeHandoffId?: string
+  activeConversationIds: string[]
+  uncertainConversationIds?: string[]
+}): Promise<{ blocker: WorkspaceBlocker }> {
+  const { store } = await openHandoffStore({ root: props.root })
+  const activeRuns = [
+    ...listRuns({ store, status: 'running' }).runs,
+    ...listRuns({ store, status: 'reserved' }).runs,
+  ]
+  const handoffConversationIds = new Set(
+    activeRuns
+      .filter((run) => run.handoffId !== props.excludeHandoffId)
+      .map((run) => run.destinationConversationId),
+  )
+
+  const candidates = Array.from(
+    new Set([
+      ...handoffConversationIds,
+      ...props.activeConversationIds,
+      ...(props.uncertainConversationIds ?? []),
+    ]),
+  ).filter((id) => id !== props.excludeConversationId)
+
+  const uncertainSet = new Set(props.uncertainConversationIds ?? [])
+  const loaded = await Promise.all(
+    candidates.map(async (id) => ({
+      id,
+      conversation: await readConversationSafe({ root: props.root, conversationId: id }),
+    })),
+  )
+
+  const matched = loaded.find((item) => {
+    if (!item.conversation) return false
+    const { workspaceKey } = canonicalWorkspaceKey({
+      root: props.root,
+      conversation: item.conversation,
+    })
+    return workspaceKey === props.targetWorkspaceKey
+  })
+
+  if (!matched) return { blocker: { blocked: false } }
+
+  if (uncertainSet.has(matched.id)) {
+    return {
+      blocker: {
+        blocked: true,
+        byHandoff: handoffConversationIds.has(matched.id),
+        byConversationId: matched.id,
+        reason:
+          'Another runtime process may still be using the shared project checkout.',
+      },
+    }
+  }
+  const byHandoff = handoffConversationIds.has(matched.id)
+  return {
+    blocker: {
+      blocked: true,
+      byHandoff,
+      byConversationId: matched.id,
+      reason: byHandoff
+        ? 'Another handoff is running in the shared project checkout.'
+        : 'Another agent conversation is using the shared project checkout.',
+    },
+  }
+}
+
+/**
+ * Coordinates shared-workspace safety inside the runtime supervisor across both
+ * manually initiated conversations and autonomous handoff runs.
+ */
+export function createWorkspaceCoordinator(props: {
+  root: string
+  withLock: <T>(key: string, action: () => Promise<T>) => Promise<T>
+  activeConversationIds: () => string[]
+  isConversationBusy: (conversationId: string) => boolean
+  isOwnershipUncertain: (conversationId: string) => Promise<boolean>
+  startTurn: (args: {
+    conversationId: string
+    message: string
+    attachments?: { name: string; data: string }[]
+  }) => Promise<{ delivered: boolean }>
+  onQueueDrained?: () => void
+}) {
+  let draining = false
+
+  const checkWorkspace = async (args: {
+    conversationId?: string
+    usesWorktree?: boolean
+    excludeHandoffId?: string
+  }): Promise<{ busy: boolean; reason?: string; workspaceKey: string }> => {
+    const conversation = args.conversationId
+      ? await readConversationSafe({
+          root: props.root,
+          conversationId: args.conversationId,
+        })
+      : null
+    const { workspaceKey } = conversation
+      ? canonicalWorkspaceKey({ root: props.root, conversation })
+      : prospectiveWorkspaceKey({
+          root: props.root,
+          conversationId: args.conversationId ?? 'prospective',
+          usesWorktree: args.usesWorktree ?? false,
+        })
+    const activeIds = props.activeConversationIds()
+    const uncertainChecks = await Promise.all(
+      activeIds.map(async (id) => ({
+        id,
+        uncertain: await props.isOwnershipUncertain(id).catch(() => false),
+      })),
+    )
+    const { blocker } = await findWorkspaceBlocker({
+      root: props.root,
+      targetWorkspaceKey: workspaceKey,
+      excludeConversationId: args.conversationId,
+      excludeHandoffId: args.excludeHandoffId,
+      activeConversationIds: activeIds,
+      uncertainConversationIds: uncertainChecks
+        .filter((item) => item.uncertain)
+        .map((item) => item.id),
+    })
+    return blocker.blocked
+      ? { busy: true, reason: blocker.reason, workspaceKey }
+      : { busy: false, workspaceKey }
+  }
+
+  const sendOrQueue = async (args: {
+    conversationId: string
+    message: string
+    attachments?: { name: string; data: string }[]
+  }): Promise<{
+    delivered: boolean
+    queued?: boolean
+    waitingReason?: string
+  }> => {
+    const conversation = await readConversationSafe({
+      root: props.root,
+      conversationId: args.conversationId,
+    })
+    const { workspaceKey } = conversation
+      ? canonicalWorkspaceKey({ root: props.root, conversation })
+      : { workspaceKey: canonicalPath(props.root) }
+
+    return props.withLock(`workspace/${workspaceKey}`, async () => {
+      const check = await checkWorkspace({ conversationId: args.conversationId })
+      if (check.busy) {
+        const reason =
+          check.reason ?? 'Another agent is using the shared project checkout.'
+        await enqueueWorkspaceTurn({
+          root: props.root,
+          entry: {
+            conversationId: args.conversationId,
+            workspaceKey,
+            message: args.message,
+            ...(args.attachments ? { attachments: args.attachments } : {}),
+            reason,
+          },
+        })
+        return { delivered: false, queued: true, waitingReason: reason }
+      }
+      return props.startTurn(args)
+    })
+  }
+
+  const drainQueue = async (): Promise<void> => {
+    if (draining) return
+    draining = true
+    try {
+      const { entries } = await readWorkspaceQueue({ root: props.root })
+      if (entries.length === 0) return
+
+      const remaining: QueuedWorkspaceTurn[] = []
+      const startedWorkspaces = new Set<string>()
+      let changed = false
+
+      const processNext = async (index: number): Promise<void> => {
+        if (index >= entries.length) return
+        const entry = entries[index]!
+        const conversation = await readConversationSafe({
+          root: props.root,
+          conversationId: entry.conversationId,
+        })
+        // Drop queued turns for deleted or archived conversations so they never leave locks.
+        if (!conversation || conversation.archivedAt) {
+          changed = true
+          await processNext(index + 1)
+          return
+        }
+        const { workspaceKey } = canonicalWorkspaceKey({
+          root: props.root,
+          conversation,
+        })
+        if (
+          startedWorkspaces.has(workspaceKey) ||
+          props.isConversationBusy(entry.conversationId)
+        ) {
+          remaining.push({ ...entry, workspaceKey })
+          await processNext(index + 1)
+          return
+        }
+        const started = await props.withLock(`workspace/${workspaceKey}`, async () => {
+          const check = await checkWorkspace({ conversationId: entry.conversationId })
+          if (check.busy) {
+            if (check.reason && check.reason !== entry.reason) {
+              changed = true
+              remaining.push({ ...entry, workspaceKey, reason: check.reason })
+            } else {
+              remaining.push({ ...entry, workspaceKey })
+            }
+            return false
+          }
+          await props.withLock(`conversation/${entry.conversationId}`, async () => {
+            if (props.isConversationBusy(entry.conversationId)) {
+              remaining.push({ ...entry, workspaceKey })
+              return
+            }
+            await props.startTurn({
+              conversationId: entry.conversationId,
+              message: entry.message,
+              ...(entry.attachments ? { attachments: entry.attachments } : {}),
+            })
+            startedWorkspaces.add(workspaceKey)
+            changed = true
+          })
+          return true
+        })
+        if (!started) {
+          // already pushed to remaining
+        }
+        await processNext(index + 1)
+      }
+
+      await processNext(0)
+      if (changed) {
+        await writeWorkspaceQueue({ root: props.root, entries: remaining })
+        props.onQueueDrained?.()
+      }
+    } finally {
+      draining = false
+    }
+  }
+
+  return {
+    checkWorkspace,
+    sendOrQueue,
+    drainQueue,
+    waitingFor: (conversationId: string) =>
+      waitingInfoForConversation({ root: props.root, conversationId }),
+    onConversationRetired: async (conversationId: string) => {
+      await removeQueuedTurnsForConversation({ root: props.root, conversationId })
+      void drainQueue()
+    },
+  }
+}

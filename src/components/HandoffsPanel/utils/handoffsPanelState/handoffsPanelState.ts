@@ -18,6 +18,8 @@ export type HandoffsPanelState = {
   collapsedManagers: string[]
   collapsedInitiatives: string[]
   selectedHandoffId: string | null
+  selectedRevision: number | null
+  selectedRunId: string | null
   tab: HandoffsPanelTab
 }
 
@@ -29,6 +31,8 @@ export const defaultHandoffsPanelState: HandoffsPanelState = {
   collapsedManagers: [],
   collapsedInitiatives: [],
   selectedHandoffId: null,
+  selectedRevision: null,
+  selectedRunId: null,
   tab: 'exchange',
 }
 
@@ -54,6 +58,17 @@ export function loadHandoffsPanelState(): { state: HandoffsPanelState } {
           typeof raw.selectedHandoffId === 'string' &&
           /^[0-9a-f-]{36}$/.test(raw.selectedHandoffId)
             ? raw.selectedHandoffId
+            : null,
+        selectedRevision:
+          typeof raw.selectedRevision === 'number' &&
+          Number.isInteger(raw.selectedRevision) &&
+          raw.selectedRevision >= 1
+            ? raw.selectedRevision
+            : null,
+        selectedRunId:
+          typeof raw.selectedRunId === 'string' &&
+          /^[0-9a-f-]{36}$/.test(raw.selectedRunId)
+            ? raw.selectedRunId
             : null,
         tab:
           raw.tab === 'live' || raw.tab === 'artifacts' || raw.tab === 'exchange'

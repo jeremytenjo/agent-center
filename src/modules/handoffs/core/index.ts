@@ -116,6 +116,12 @@ export {
   type HandoffChangeSignal,
 } from './handoffChanges/handoffChanges'
 export {
+  purgeConversationRunSnapshots,
+  readHandoffRunSnapshot,
+  saveHandoffRunSnapshot,
+  type HandoffRunSnapshot,
+} from './handoffRunSnapshots/handoffRunSnapshots'
+export {
   handoffTransitions,
   initiativeTransitions,
 } from './handoffLifecycle/handoffLifecycle'

@@ -206,19 +206,39 @@ interventions; routine coordination stays with the Manager.
   only when the reason changes.
 - **Detail.** Back returns to the list. The header shows status, revision, the
   Manager and implementation conversations (deleted ones are named, not
-  linked; archived ones are marked), the attention or waiting reason, and the
-  initiative with its controls. Three tabs:
-  - *Exchange*: every revision, newest first, with the Manager's instructions,
-    each attempt's delivery state and retries, failures, clarifications, the
-    reports, and review feedback; plus the lifecycle history with who acted
-    (you, an agent, or Agent Center).
-  - *Live Output*: the current or latest attempt (status, conversation, model,
-    revision, start, elapsed time, branch, session, failure), every attempt and
-    assignment, and a link to the implementation conversation, where the full
-    activity stays.
-  - *Artifacts*: per attempt, what the agent reported (files, tests, risks)
-    kept apart from what Agent Center recorded itself (turn outcome, runtime
-    error, files changed in the thread, branch).
+  linked; archived ones are marked), the attention or waiting reason, the
+  initiative with its controls, and shared **Revision** and **Execution attempt**
+  selectors. Selecting a historical revision or attempt stays pinned across new
+  activity until you click **Return to current**. Three tabs share this
+  execution context:
+  - *Exchange*: every revision, newest first, with the Manager's immutable
+    instructions, delivery provenance and retries, report-recovery notices,
+    clarifications, failures, structured implementation reports (separated from
+    Manager review feedback), quick jumps to each attempt's Output and
+    Artifacts, and the collapsible lifecycle history with who acted (you, an
+    agent, or Agent Center).
+  - *Live Output*: execution-attempt-specific inspection for both active and
+    historical runs. Active runs stream progress, recorded agent plans (reusing
+    `AgentPlanCard`), tool calls and terminal command outputs (reusing
+    `ConversationActivity`), and live pending questions or permission requests
+    (reusing `AgentQuestionCard` and `AgentApprovalCard` over the existing
+    authoritative endpoints). Historical runs display exact attributed turns
+    from the implementation conversation (excluding unrelated manual turns or
+    other runs in a reused conversation) plus bounded activity snapshots
+    captured at settlement, or an honest unavailable/partial notice when
+    evidence is missing.
+  - *Artifacts*: execution-attributed evidence with explicit provenance badges
+    (`Agent-reported`, `Runtime-observed`, `Repository-derived`,
+    `User-provided`). Deduplicates file changes, lazy-loads per-file Git diffs
+    via `PatchDiffView` (distinguishing commit-range `base..head` and
+    turn-recorded diffs from explicitly labeled current-worktree diffs),
+    correlates reported test commands with recorded process exit codes without
+    claiming independent verification, previews validated screenshots and
+    attachments (`ChatImage` / `ChatAttachment`), and opens validated preview
+    URLs in the existing Browser panel (`openWorkspaceBrowser`). Untrusted
+    report paths are validated against workspace boundaries, symlinks, and
+    unsafe URL schemes; active content (such as HTML/SVG/JS) is never rendered
+    inline.
 - **Initiative controls** are the same component as the Manager's card and use
   the same `handoffs:control` IPC with native confirmations. They appear
   inline when the initiative needs a decision and on request otherwise.
@@ -413,10 +433,17 @@ conversations, worktrees, or branches.
 The records live in the shared local SQLite database under the schema owner
 `handoffs`. Migration v2 adds `handoff_reports` and the recovery columns
 (`handoffs.attention_reason`, `handoff_runs.report_requested_at`,
-`handoff_deliveries.submitted_at`). The records cannot be rebuilt, so
-`npm run db:backup` covers them; back up before upgrading. Conversation files
-stay authoritative for transcripts; handoff records refer to conversations and
-messages by id and never copy transcripts.
+`handoff_deliveries.submitted_at`). Migration v3 adds run execution correlation
+columns (`base_commit_sha`, `head_commit_sha`, `instruction_message_id`,
+`report_request_message_id`, `model_id`, `runtime_kind`) and a companion
+`handoff_run_snapshots` table holding bounded normalized runtime activities
+(capped at 200 items, outputs clipped to 8 KB) for historical execution
+inspection. When a conversation is permanently deleted, its snapshots in
+`handoff_run_snapshots` are purged so deleted conversation content is never
+retained. The records cannot be rebuilt, so `npm run db:backup` covers them;
+back up before upgrading. Conversation files stay authoritative for
+transcripts; handoff records refer to conversations and messages by id and
+never copy full transcripts.
 
 ## HTTP API
 
@@ -433,6 +460,10 @@ GET  /api/handoffs?initiativeId&managerConversationId&destinationConversationId&
 POST /api/handoffs                               # host token
 GET  /api/handoffs/overview?conversationId&filter&limit&cursor   # panel read model
 GET  /api/handoffs/:id?evidence=1                # handoff, revisions, attempts, deliveries, reports, attention
+GET  /api/handoffs/:id/runs/:runId/execution     # run-scoped live or historical execution output, plan, tools, interactions
+GET  /api/handoffs/:id/runs/:runId/artifacts     # run-scoped files, tests, screenshots, attachments, previews with provenance
+GET  /api/handoffs/:id/runs/:runId/diff?path&source  # lazy-loaded per-file diff (turn_diff | commit_range | current_worktree)
+GET  /api/handoffs/:id/runs/:runId/artifact-file?path  # workspace-validated static artifact reader (nosniff + sandbox CSP)
 GET  /api/handoffs/:id/history
 POST /api/handoffs/:id/revisions                 # host token
 POST /api/handoffs/:id/destination               # host token
@@ -468,13 +499,27 @@ reconnect.
 ## Workspace safety
 
 Implementation conversations follow `workspaces.agentWorktrees`. With
-worktrees, each runs in its own checkout and initiatives run up to their own
-`maxConcurrentRuns`, independently of other Managers. Without them, every
-implementation edits the shared project checkout, so a handoff waits while any
-other handoff (of any Manager) is reserved or running in it ("Another handoff
-is running in the shared project checkout."). `tests/handoffMultiManager.test.ts`
-checks both. Limitation: ordinary conversations you run yourself in the shared
-checkout are not serialized against handoffs.
+worktrees, each runs in its own checkout (canonicalized per worktree path) and
+initiatives run up to their own `maxConcurrentRuns`, independently of other
+Managers and manual conversations. Without them, every shared-checkout
+conversation edits the same canonical project root, so the runtime supervisor
+coordinates both autonomous handoffs and manually initiated conversations:
+
+- A handoff waits while any other handoff or manual conversation is active in
+  the shared checkout (`dispatch_waiting` with the blocker reason).
+- A manually initiated turn sent to a shared-checkout conversation while
+  another conversation or handoff owns that checkout is durably queued in
+  `.agent-center/agent-runtime/workspace-queue.json` (with a visible waiting
+  reason) and drains automatically once the checkout becomes free or after
+  supervisor recovery. Archiving or deleting a queued conversation removes its
+  queued turns cleanly.
+- **Limitation:** coordination covers turns managed by Agent Center's runtime
+  supervisor; external terminals, editors, or processes started outside Agent
+  Center are not serialized against the shared checkout.
+
+`tests/handoffMultiManager.test.ts` and `tests/handoffObservability.test.ts`
+cover isolated worktrees, multi-Manager shared-checkout serialization, and
+manual-versus-handoff coordination.
 
 ## Concurrency
 

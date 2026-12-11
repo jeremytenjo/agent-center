@@ -44,6 +44,10 @@ const runReferencesSchema = z
     providerTurnId: z.string().trim().min(1).max(200).optional(),
     workspaceId: z.string().trim().min(1).max(200).optional(),
     workspaceBranch: z.string().trim().min(1).max(500).optional(),
+    baseCommitSha: z.string().trim().min(4).max(80).optional(),
+    instructionMessageId: z.string().trim().min(1).max(80).optional(),
+    modelId: z.string().trim().min(1).max(200).optional(),
+    runtimeKind: z.string().trim().min(1).max(80).optional(),
   })
   .strict()
 
@@ -51,6 +55,7 @@ const runOutcomeSchema = z
   .object({
     status: z.enum(['completed', 'failed', 'interrupted']),
     reportMessageId: z.string().trim().min(1).max(80).optional(),
+    headCommitSha: z.string().trim().min(4).max(80).optional(),
     failure: z.string().trim().min(1).max(4_000).optional(),
   })
   .strict()
@@ -297,7 +302,7 @@ export async function startHandoffRun(props: {
       assertHandoffTransition({ from: handoff.status, to: 'implementing' })
       store.database
         .prepare(
-          `UPDATE handoff_runs SET status = 'running', started_at = ?, activity_session_id = ?, provider_session_id = ?, provider_turn_id = ?, workspace_id = ?, workspace_branch = ?
+          `UPDATE handoff_runs SET status = 'running', started_at = ?, activity_session_id = ?, provider_session_id = ?, provider_turn_id = ?, workspace_id = ?, workspace_branch = ?, base_commit_sha = ?, instruction_message_id = ?, model_id = ?, runtime_kind = ?
            WHERE id = ?`,
         )
         .run(
@@ -307,6 +312,10 @@ export async function startHandoffRun(props: {
           references.providerTurnId ?? null,
           references.workspaceId ?? null,
           references.workspaceBranch ?? null,
+          references.baseCommitSha ?? null,
+          references.instructionMessageId ?? null,
+          references.modelId ?? null,
+          references.runtimeKind ?? null,
           run.id,
         )
       store.database
@@ -352,12 +361,13 @@ export async function finishHandoffRun(props: {
         throw invalidTransition(`A run in the ${run.status} state cannot finish.`)
       store.database
         .prepare(
-          'UPDATE handoff_runs SET status = ?, completed_at = ?, report_message_id = ?, failure = ? WHERE id = ?',
+          'UPDATE handoff_runs SET status = ?, completed_at = ?, report_message_id = ?, head_commit_sha = ?, failure = ? WHERE id = ?',
         )
         .run(
           outcome.status,
           at,
           outcome.reportMessageId ?? null,
+          outcome.headCommitSha ?? null,
           outcome.failure ?? null,
           run.id,
         )

@@ -171,17 +171,18 @@ test('deleting or archiving conversations settles handoff work without losing hi
   }
 })
 
-test('a populated Phase 1 database upgrades to v2 after a backup and keeps its records', async () => {
+test('a populated Phase 1 database upgrades through latest migrations after a backup and keeps its records', async () => {
   await configureTestCredentials()
-  const v2 = handoffsDatabaseSchema.migrations.at(-1)!
-  assert.equal(v2.version, 2)
+  const later = handoffsDatabaseSchema.migrations.slice(1)
+  assert.ok(later.length >= 2)
+  assert.equal(later.at(-1)!.version, 3)
   const fixture = await createTempRepository()
   const backups = mkdtempSync(path.join(tmpdir(), 'agent-center-handoff-backup-'))
   // A fresh database file, held at v1 as Phase 1 shipped it, then filled.
   const previousPath = process.env.AGENT_CENTER_DATABASE_PATH
   closeAllDatabases()
   process.env.AGENT_CENTER_DATABASE_PATH = path.join(backups, 'agent-center.sqlite')
-  ;(handoffsDatabaseSchema.migrations as unknown[]).pop()
+  ;(handoffsDatabaseSchema.migrations as unknown[]).splice(1)
   let initiativeId = ''
   let handoffId = ''
   try {
@@ -212,7 +213,7 @@ test('a populated Phase 1 database upgrades to v2 after a backup and keeps its r
     })
     closeAllDatabases()
   } finally {
-    ;(handoffsDatabaseSchema.migrations as unknown[]).push(v2)
+    ;(handoffsDatabaseSchema.migrations as unknown[]).push(...later)
   }
 
   try {

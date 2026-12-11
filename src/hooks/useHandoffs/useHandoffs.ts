@@ -7,9 +7,15 @@ import type {
 } from '../../schemas/handoff.schema'
 import {
   handoffOverviewSchema,
+  handoffRunArtifactsSchema,
+  handoffRunDiffSchema,
+  handoffRunExecutionSchema,
   handoffViewSchema,
   type HandoffFilter,
   type HandoffOverview,
+  type HandoffRunArtifacts,
+  type HandoffRunDiff,
+  type HandoffRunExecution,
   type HandoffView,
 } from '../../schemas/handoffView.schema'
 import type { ApiEventFilter } from '../../lib/apiEvents/matchesApiEvent/matchesApiEvent'
@@ -92,5 +98,53 @@ export function useManagerInitiatives(props: { managerConversationId: string }) 
   return useApiResource<{ initiatives: Initiative[] }>({
     path: `/api/initiatives?managerConversationId=${encodeURIComponent(props.managerConversationId)}&limit=20`,
     events: HANDOFF_EVENTS,
+  })
+}
+
+export function useHandoffRunExecution(props: {
+  handoffId: string | null
+  runId: string | null
+  active: boolean
+  enabled?: boolean
+}) {
+  return useApiResource<HandoffRunExecution>({
+    path:
+      props.enabled !== false && props.handoffId && props.runId
+        ? `/api/handoffs/${encodeURIComponent(props.handoffId)}/runs/${encodeURIComponent(props.runId)}/execution`
+        : null,
+    events: HANDOFF_EVENTS,
+    schema: handoffRunExecutionSchema,
+    pollMs: props.active && props.enabled !== false ? 1500 : undefined,
+  })
+}
+
+export function useHandoffRunArtifacts(props: {
+  handoffId: string | null
+  runId: string | null
+  enabled?: boolean
+}) {
+  return useApiResource<HandoffRunArtifacts>({
+    path:
+      props.enabled !== false && props.handoffId && props.runId
+        ? `/api/handoffs/${encodeURIComponent(props.handoffId)}/runs/${encodeURIComponent(props.runId)}/artifacts`
+        : null,
+    events: HANDOFF_EVENTS,
+    schema: handoffRunArtifactsSchema,
+  })
+}
+
+export function useHandoffRunDiff(props: {
+  handoffId: string | null
+  runId: string | null
+  path: string | null
+  source: 'turn_diff' | 'commit_range' | 'current_worktree'
+  enabled?: boolean
+}) {
+  return useApiResource<HandoffRunDiff>({
+    path:
+      props.enabled !== false && props.handoffId && props.runId && props.path
+        ? `/api/handoffs/${encodeURIComponent(props.handoffId)}/runs/${encodeURIComponent(props.runId)}/diff?path=${encodeURIComponent(props.path)}&source=${encodeURIComponent(props.source)}`
+        : null,
+    schema: handoffRunDiffSchema,
   })
 }

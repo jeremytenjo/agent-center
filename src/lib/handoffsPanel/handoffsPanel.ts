@@ -10,6 +10,8 @@ export type HandoffsPanelRequest = {
   handoffId?: string
   filter?: HandoffFilter
   tab?: HandoffsPanelTab
+  /** Selecting one revision inside the detail. */
+  revision?: number
   /** Selecting one run inside the detail (an execution attempt). */
   runId?: string
 }
