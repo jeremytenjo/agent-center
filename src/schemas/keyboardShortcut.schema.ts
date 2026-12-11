@@ -8,6 +8,7 @@ export const keyboardShortcutActionIds = [
   'focus-tab-source-code',
   'focus-tab-npm-scripts',
   'focus-tab-settings',
+  'focus-tab-handoffs',
   'toggle-agents',
   'new-feature',
   'open-workspace',

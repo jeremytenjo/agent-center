@@ -9,6 +9,10 @@ export type ApiEvent = {
   structural?: boolean
   line?: number
   column?: number
+  /** handoffs-changed: the newest handoff event sequence and the records it touched. */
+  sequence?: number
+  initiativeIds?: string[]
+  handoffIds?: string[]
   at?: string
 }
 

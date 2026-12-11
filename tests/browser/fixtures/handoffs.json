@@ -1,0 +1,2526 @@
+{
+  "ids": {
+    "manager": "2fb6dab8-8231-422b-bb64-83376db66f30",
+    "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+    "pendingId": "8e03c52a-aace-41f8-a9b1-ba3528da0651",
+    "accepted": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+    "failed": "2e9e3296-0075-44ee-b838-70068049194f",
+    "flagged": "0aa36c64-a249-42dc-8bca-fd7b52d79eb6"
+  },
+  "reportMessageId": "b12eb135-6dd3-434f-9abd-c6e45651865d",
+  "responses": {
+    "/api/handoffs/overview": {
+      "scope": {
+        "conversationId": null,
+        "relation": null
+      },
+      "summary": {
+        "active": 0,
+        "queued": 0,
+        "completed": 2,
+        "attention": 3
+      },
+      "initiatives": [
+        {
+          "initiative": {
+            "id": "8e03c52a-aace-41f8-a9b1-ba3528da0651",
+            "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+            "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+            "title": "Clean up logs",
+            "objective": "Remove noisy logs.",
+            "status": "awaiting_authorization",
+            "currentScopeVersion": 1,
+            "authorizationId": null,
+            "sourceMessageId": null,
+            "createdAt": "2026-12-10T23:57:52.805Z",
+            "updatedAt": "2026-12-10T23:57:52.805Z",
+            "closedAt": null,
+            "closedReason": null
+          },
+          "attention": {
+            "kind": "authorization",
+            "reason": "The Manager is waiting for you to authorize this initiative."
+          },
+          "progress": {
+            "accepted": 0,
+            "total": 0
+          },
+          "handoffs": []
+        },
+        {
+          "initiative": {
+            "id": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+            "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+            "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+            "title": "Speed up queries",
+            "objective": "Make the dashboard fast.",
+            "status": "active",
+            "currentScopeVersion": 1,
+            "authorizationId": "1204826a-8f1c-42c6-9284-74622def7c71",
+            "sourceMessageId": null,
+            "createdAt": "2026-12-10T23:57:52.739Z",
+            "updatedAt": "2026-12-10T23:57:52.750Z",
+            "closedAt": null,
+            "closedReason": null
+          },
+          "attention": null,
+          "progress": {
+            "accepted": 1,
+            "total": 3
+          },
+          "handoffs": [
+            {
+              "handoff": {
+                "id": "2e9e3296-0075-44ee-b838-70068049194f",
+                "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+                "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+                "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+                "title": "Tune the cache",
+                "objective": "Index the events table.",
+                "status": "failed",
+                "currentRevision": 1,
+                "destinationConversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+                "relatedHandoffId": null,
+                "sourceMessageId": null,
+                "attentionReason": null,
+                "createdAt": "2026-12-10T23:57:52.775Z",
+                "updatedAt": "2026-12-10T23:57:52.794Z",
+                "closedAt": null
+              },
+              "attention": {
+                "kind": "failure",
+                "reason": "The latest attempt failed: The implementation turn ended without a report."
+              },
+              "waiting": null,
+              "latestRun": {
+                "id": "f2a6a08f-a74e-4a0d-99b5-fa68ffdda696",
+                "status": "failed",
+                "revision": 1,
+                "destinationConversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+                "createdAt": "2026-12-10T23:57:52.779Z",
+                "startedAt": "2026-12-10T23:57:52.785Z",
+                "completedAt": "2026-12-10T23:57:52.794Z",
+                "failure": "The implementation turn ended without a report."
+              }
+            },
+            {
+              "handoff": {
+                "id": "0aa36c64-a249-42dc-8bca-fd7b52d79eb6",
+                "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+                "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+                "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+                "title": "Migrate the schema",
+                "objective": "Index the events table.",
+                "status": "draft",
+                "currentRevision": 1,
+                "destinationConversationId": null,
+                "relatedHandoffId": null,
+                "sourceMessageId": null,
+                "attentionReason": "Choose which conversation continues this work.",
+                "createdAt": "2026-12-10T23:57:52.804Z",
+                "updatedAt": "2026-12-10T23:57:52.804Z",
+                "closedAt": null
+              },
+              "attention": {
+                "kind": "intervention",
+                "reason": "Choose which conversation continues this work."
+              },
+              "waiting": null,
+              "latestRun": null
+            },
+            {
+              "handoff": {
+                "id": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+                "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+                "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+                "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+                "title": "Index events",
+                "objective": "Index the events table.",
+                "status": "accepted",
+                "currentRevision": 1,
+                "destinationConversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5",
+                "relatedHandoffId": null,
+                "sourceMessageId": null,
+                "attentionReason": null,
+                "createdAt": "2026-12-10T23:57:52.742Z",
+                "updatedAt": "2026-12-10T23:57:52.770Z",
+                "closedAt": "2026-12-10T23:57:52.770Z"
+              },
+              "attention": null,
+              "waiting": null,
+              "latestRun": {
+                "id": "6a8778af-37b1-4ba1-b6c9-3bd783cd3012",
+                "status": "completed",
+                "revision": 1,
+                "destinationConversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5",
+                "createdAt": "2026-12-10T23:57:52.750Z",
+                "startedAt": "2026-12-10T23:57:52.758Z",
+                "completedAt": "2026-12-10T23:57:52.764Z",
+                "failure": null
+              }
+            }
+          ]
+        }
+      ],
+      "nextCursor": null,
+      "conversations": {
+        "2fb6dab8-8231-422b-bb64-83376db66f30": {
+          "id": "2fb6dab8-8231-422b-bb64-83376db66f30",
+          "title": "Coordinate",
+          "typeName": "Manager",
+          "modelId": "gpt-6.1-terra",
+          "manager": true,
+          "archived": false,
+          "exists": true
+        },
+        "067618c2-fe67-1d8f-3702-fe9652dbb930": {
+          "id": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+          "title": "Tune the cache",
+          "typeName": "Task",
+          "modelId": "gpt-6.1-terra",
+          "manager": false,
+          "archived": false,
+          "exists": true
+        },
+        "eac159f6-d581-ec53-5d82-b3539cbe0be5": {
+          "id": "eac159f6-d581-ec53-5d82-b3539cbe0be5",
+          "title": "Index events",
+          "typeName": "Task",
+          "modelId": "gpt-6.1-terra",
+          "manager": false,
+          "archived": false,
+          "exists": true
+        }
+      }
+    },
+    "/api/handoffs/overview?filter=attention": {
+      "scope": {
+        "conversationId": null,
+        "relation": null
+      },
+      "summary": {
+        "active": 0,
+        "queued": 0,
+        "completed": 2,
+        "attention": 3
+      },
+      "initiatives": [
+        {
+          "initiative": {
+            "id": "8e03c52a-aace-41f8-a9b1-ba3528da0651",
+            "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+            "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+            "title": "Clean up logs",
+            "objective": "Remove noisy logs.",
+            "status": "awaiting_authorization",
+            "currentScopeVersion": 1,
+            "authorizationId": null,
+            "sourceMessageId": null,
+            "createdAt": "2026-12-10T23:57:52.805Z",
+            "updatedAt": "2026-12-10T23:57:52.805Z",
+            "closedAt": null,
+            "closedReason": null
+          },
+          "attention": {
+            "kind": "authorization",
+            "reason": "The Manager is waiting for you to authorize this initiative."
+          },
+          "progress": {
+            "accepted": 0,
+            "total": 0
+          },
+          "handoffs": []
+        },
+        {
+          "initiative": {
+            "id": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+            "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+            "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+            "title": "Speed up queries",
+            "objective": "Make the dashboard fast.",
+            "status": "active",
+            "currentScopeVersion": 1,
+            "authorizationId": "1204826a-8f1c-42c6-9284-74622def7c71",
+            "sourceMessageId": null,
+            "createdAt": "2026-12-10T23:57:52.739Z",
+            "updatedAt": "2026-12-10T23:57:52.750Z",
+            "closedAt": null,
+            "closedReason": null
+          },
+          "attention": null,
+          "progress": {
+            "accepted": 1,
+            "total": 3
+          },
+          "handoffs": [
+            {
+              "handoff": {
+                "id": "2e9e3296-0075-44ee-b838-70068049194f",
+                "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+                "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+                "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+                "title": "Tune the cache",
+                "objective": "Index the events table.",
+                "status": "failed",
+                "currentRevision": 1,
+                "destinationConversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+                "relatedHandoffId": null,
+                "sourceMessageId": null,
+                "attentionReason": null,
+                "createdAt": "2026-12-10T23:57:52.775Z",
+                "updatedAt": "2026-12-10T23:57:52.794Z",
+                "closedAt": null
+              },
+              "attention": {
+                "kind": "failure",
+                "reason": "The latest attempt failed: The implementation turn ended without a report."
+              },
+              "waiting": null,
+              "latestRun": {
+                "id": "f2a6a08f-a74e-4a0d-99b5-fa68ffdda696",
+                "status": "failed",
+                "revision": 1,
+                "destinationConversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+                "createdAt": "2026-12-10T23:57:52.779Z",
+                "startedAt": "2026-12-10T23:57:52.785Z",
+                "completedAt": "2026-12-10T23:57:52.794Z",
+                "failure": "The implementation turn ended without a report."
+              }
+            },
+            {
+              "handoff": {
+                "id": "0aa36c64-a249-42dc-8bca-fd7b52d79eb6",
+                "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+                "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+                "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+                "title": "Migrate the schema",
+                "objective": "Index the events table.",
+                "status": "draft",
+                "currentRevision": 1,
+                "destinationConversationId": null,
+                "relatedHandoffId": null,
+                "sourceMessageId": null,
+                "attentionReason": "Choose which conversation continues this work.",
+                "createdAt": "2026-12-10T23:57:52.804Z",
+                "updatedAt": "2026-12-10T23:57:52.804Z",
+                "closedAt": null
+              },
+              "attention": {
+                "kind": "intervention",
+                "reason": "Choose which conversation continues this work."
+              },
+              "waiting": null,
+              "latestRun": null
+            }
+          ]
+        }
+      ],
+      "nextCursor": null,
+      "conversations": {
+        "2fb6dab8-8231-422b-bb64-83376db66f30": {
+          "id": "2fb6dab8-8231-422b-bb64-83376db66f30",
+          "title": "Coordinate",
+          "typeName": "Manager",
+          "modelId": "gpt-6.1-terra",
+          "manager": true,
+          "archived": false,
+          "exists": true
+        },
+        "067618c2-fe67-1d8f-3702-fe9652dbb930": {
+          "id": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+          "title": "Tune the cache",
+          "typeName": "Task",
+          "modelId": "gpt-6.1-terra",
+          "manager": false,
+          "archived": false,
+          "exists": true
+        }
+      }
+    },
+    "/api/handoffs/overview?filter=completed": {
+      "scope": {
+        "conversationId": null,
+        "relation": null
+      },
+      "summary": {
+        "active": 0,
+        "queued": 0,
+        "completed": 2,
+        "attention": 3
+      },
+      "initiatives": [
+        {
+          "initiative": {
+            "id": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+            "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+            "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+            "title": "Speed up queries",
+            "objective": "Make the dashboard fast.",
+            "status": "active",
+            "currentScopeVersion": 1,
+            "authorizationId": "1204826a-8f1c-42c6-9284-74622def7c71",
+            "sourceMessageId": null,
+            "createdAt": "2026-12-10T23:57:52.739Z",
+            "updatedAt": "2026-12-10T23:57:52.750Z",
+            "closedAt": null,
+            "closedReason": null
+          },
+          "attention": null,
+          "progress": {
+            "accepted": 1,
+            "total": 3
+          },
+          "handoffs": [
+            {
+              "handoff": {
+                "id": "2e9e3296-0075-44ee-b838-70068049194f",
+                "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+                "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+                "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+                "title": "Tune the cache",
+                "objective": "Index the events table.",
+                "status": "failed",
+                "currentRevision": 1,
+                "destinationConversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+                "relatedHandoffId": null,
+                "sourceMessageId": null,
+                "attentionReason": null,
+                "createdAt": "2026-12-10T23:57:52.775Z",
+                "updatedAt": "2026-12-10T23:57:52.794Z",
+                "closedAt": null
+              },
+              "attention": {
+                "kind": "failure",
+                "reason": "The latest attempt failed: The implementation turn ended without a report."
+              },
+              "waiting": null,
+              "latestRun": {
+                "id": "f2a6a08f-a74e-4a0d-99b5-fa68ffdda696",
+                "status": "failed",
+                "revision": 1,
+                "destinationConversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+                "createdAt": "2026-12-10T23:57:52.779Z",
+                "startedAt": "2026-12-10T23:57:52.785Z",
+                "completedAt": "2026-12-10T23:57:52.794Z",
+                "failure": "The implementation turn ended without a report."
+              }
+            },
+            {
+              "handoff": {
+                "id": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+                "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+                "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+                "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+                "title": "Index events",
+                "objective": "Index the events table.",
+                "status": "accepted",
+                "currentRevision": 1,
+                "destinationConversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5",
+                "relatedHandoffId": null,
+                "sourceMessageId": null,
+                "attentionReason": null,
+                "createdAt": "2026-12-10T23:57:52.742Z",
+                "updatedAt": "2026-12-10T23:57:52.770Z",
+                "closedAt": "2026-12-10T23:57:52.770Z"
+              },
+              "attention": null,
+              "waiting": null,
+              "latestRun": {
+                "id": "6a8778af-37b1-4ba1-b6c9-3bd783cd3012",
+                "status": "completed",
+                "revision": 1,
+                "destinationConversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5",
+                "createdAt": "2026-12-10T23:57:52.750Z",
+                "startedAt": "2026-12-10T23:57:52.758Z",
+                "completedAt": "2026-12-10T23:57:52.764Z",
+                "failure": null
+              }
+            }
+          ]
+        }
+      ],
+      "nextCursor": null,
+      "conversations": {
+        "2fb6dab8-8231-422b-bb64-83376db66f30": {
+          "id": "2fb6dab8-8231-422b-bb64-83376db66f30",
+          "title": "Coordinate",
+          "typeName": "Manager",
+          "modelId": "gpt-6.1-terra",
+          "manager": true,
+          "archived": false,
+          "exists": true
+        },
+        "067618c2-fe67-1d8f-3702-fe9652dbb930": {
+          "id": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+          "title": "Tune the cache",
+          "typeName": "Task",
+          "modelId": "gpt-6.1-terra",
+          "manager": false,
+          "archived": false,
+          "exists": true
+        },
+        "eac159f6-d581-ec53-5d82-b3539cbe0be5": {
+          "id": "eac159f6-d581-ec53-5d82-b3539cbe0be5",
+          "title": "Index events",
+          "typeName": "Task",
+          "modelId": "gpt-6.1-terra",
+          "manager": false,
+          "archived": false,
+          "exists": true
+        }
+      }
+    },
+    "/api/handoffs/overview?conversationId=2fb6dab8-8231-422b-bb64-83376db66f30": {
+      "scope": {
+        "conversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+        "relation": "manager"
+      },
+      "summary": {
+        "active": 0,
+        "queued": 0,
+        "completed": 2,
+        "attention": 3
+      },
+      "initiatives": [
+        {
+          "initiative": {
+            "id": "8e03c52a-aace-41f8-a9b1-ba3528da0651",
+            "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+            "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+            "title": "Clean up logs",
+            "objective": "Remove noisy logs.",
+            "status": "awaiting_authorization",
+            "currentScopeVersion": 1,
+            "authorizationId": null,
+            "sourceMessageId": null,
+            "createdAt": "2026-12-10T23:57:52.805Z",
+            "updatedAt": "2026-12-10T23:57:52.805Z",
+            "closedAt": null,
+            "closedReason": null
+          },
+          "attention": {
+            "kind": "authorization",
+            "reason": "The Manager is waiting for you to authorize this initiative."
+          },
+          "progress": {
+            "accepted": 0,
+            "total": 0
+          },
+          "handoffs": []
+        },
+        {
+          "initiative": {
+            "id": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+            "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+            "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+            "title": "Speed up queries",
+            "objective": "Make the dashboard fast.",
+            "status": "active",
+            "currentScopeVersion": 1,
+            "authorizationId": "1204826a-8f1c-42c6-9284-74622def7c71",
+            "sourceMessageId": null,
+            "createdAt": "2026-12-10T23:57:52.739Z",
+            "updatedAt": "2026-12-10T23:57:52.750Z",
+            "closedAt": null,
+            "closedReason": null
+          },
+          "attention": null,
+          "progress": {
+            "accepted": 1,
+            "total": 3
+          },
+          "handoffs": [
+            {
+              "handoff": {
+                "id": "2e9e3296-0075-44ee-b838-70068049194f",
+                "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+                "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+                "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+                "title": "Tune the cache",
+                "objective": "Index the events table.",
+                "status": "failed",
+                "currentRevision": 1,
+                "destinationConversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+                "relatedHandoffId": null,
+                "sourceMessageId": null,
+                "attentionReason": null,
+                "createdAt": "2026-12-10T23:57:52.775Z",
+                "updatedAt": "2026-12-10T23:57:52.794Z",
+                "closedAt": null
+              },
+              "attention": {
+                "kind": "failure",
+                "reason": "The latest attempt failed: The implementation turn ended without a report."
+              },
+              "waiting": null,
+              "latestRun": {
+                "id": "f2a6a08f-a74e-4a0d-99b5-fa68ffdda696",
+                "status": "failed",
+                "revision": 1,
+                "destinationConversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+                "createdAt": "2026-12-10T23:57:52.779Z",
+                "startedAt": "2026-12-10T23:57:52.785Z",
+                "completedAt": "2026-12-10T23:57:52.794Z",
+                "failure": "The implementation turn ended without a report."
+              }
+            },
+            {
+              "handoff": {
+                "id": "0aa36c64-a249-42dc-8bca-fd7b52d79eb6",
+                "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+                "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+                "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+                "title": "Migrate the schema",
+                "objective": "Index the events table.",
+                "status": "draft",
+                "currentRevision": 1,
+                "destinationConversationId": null,
+                "relatedHandoffId": null,
+                "sourceMessageId": null,
+                "attentionReason": "Choose which conversation continues this work.",
+                "createdAt": "2026-12-10T23:57:52.804Z",
+                "updatedAt": "2026-12-10T23:57:52.804Z",
+                "closedAt": null
+              },
+              "attention": {
+                "kind": "intervention",
+                "reason": "Choose which conversation continues this work."
+              },
+              "waiting": null,
+              "latestRun": null
+            },
+            {
+              "handoff": {
+                "id": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+                "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+                "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+                "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+                "title": "Index events",
+                "objective": "Index the events table.",
+                "status": "accepted",
+                "currentRevision": 1,
+                "destinationConversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5",
+                "relatedHandoffId": null,
+                "sourceMessageId": null,
+                "attentionReason": null,
+                "createdAt": "2026-12-10T23:57:52.742Z",
+                "updatedAt": "2026-12-10T23:57:52.770Z",
+                "closedAt": "2026-12-10T23:57:52.770Z"
+              },
+              "attention": null,
+              "waiting": null,
+              "latestRun": {
+                "id": "6a8778af-37b1-4ba1-b6c9-3bd783cd3012",
+                "status": "completed",
+                "revision": 1,
+                "destinationConversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5",
+                "createdAt": "2026-12-10T23:57:52.750Z",
+                "startedAt": "2026-12-10T23:57:52.758Z",
+                "completedAt": "2026-12-10T23:57:52.764Z",
+                "failure": null
+              }
+            }
+          ]
+        }
+      ],
+      "nextCursor": null,
+      "conversations": {
+        "2fb6dab8-8231-422b-bb64-83376db66f30": {
+          "id": "2fb6dab8-8231-422b-bb64-83376db66f30",
+          "title": "Coordinate",
+          "typeName": "Manager",
+          "modelId": "gpt-6.1-terra",
+          "manager": true,
+          "archived": false,
+          "exists": true
+        },
+        "067618c2-fe67-1d8f-3702-fe9652dbb930": {
+          "id": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+          "title": "Tune the cache",
+          "typeName": "Task",
+          "modelId": "gpt-6.1-terra",
+          "manager": false,
+          "archived": false,
+          "exists": true
+        },
+        "eac159f6-d581-ec53-5d82-b3539cbe0be5": {
+          "id": "eac159f6-d581-ec53-5d82-b3539cbe0be5",
+          "title": "Index events",
+          "typeName": "Task",
+          "modelId": "gpt-6.1-terra",
+          "manager": false,
+          "archived": false,
+          "exists": true
+        }
+      }
+    },
+    "/api/handoffs/overview?conversationId=2fb6dab8-8231-422b-bb64-83376db66f30&filter=attention": {
+      "scope": {
+        "conversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+        "relation": "manager"
+      },
+      "summary": {
+        "active": 0,
+        "queued": 0,
+        "completed": 2,
+        "attention": 3
+      },
+      "initiatives": [
+        {
+          "initiative": {
+            "id": "8e03c52a-aace-41f8-a9b1-ba3528da0651",
+            "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+            "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+            "title": "Clean up logs",
+            "objective": "Remove noisy logs.",
+            "status": "awaiting_authorization",
+            "currentScopeVersion": 1,
+            "authorizationId": null,
+            "sourceMessageId": null,
+            "createdAt": "2026-12-10T23:57:52.805Z",
+            "updatedAt": "2026-12-10T23:57:52.805Z",
+            "closedAt": null,
+            "closedReason": null
+          },
+          "attention": {
+            "kind": "authorization",
+            "reason": "The Manager is waiting for you to authorize this initiative."
+          },
+          "progress": {
+            "accepted": 0,
+            "total": 0
+          },
+          "handoffs": []
+        },
+        {
+          "initiative": {
+            "id": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+            "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+            "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+            "title": "Speed up queries",
+            "objective": "Make the dashboard fast.",
+            "status": "active",
+            "currentScopeVersion": 1,
+            "authorizationId": "1204826a-8f1c-42c6-9284-74622def7c71",
+            "sourceMessageId": null,
+            "createdAt": "2026-12-10T23:57:52.739Z",
+            "updatedAt": "2026-12-10T23:57:52.750Z",
+            "closedAt": null,
+            "closedReason": null
+          },
+          "attention": null,
+          "progress": {
+            "accepted": 1,
+            "total": 3
+          },
+          "handoffs": [
+            {
+              "handoff": {
+                "id": "2e9e3296-0075-44ee-b838-70068049194f",
+                "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+                "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+                "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+                "title": "Tune the cache",
+                "objective": "Index the events table.",
+                "status": "failed",
+                "currentRevision": 1,
+                "destinationConversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+                "relatedHandoffId": null,
+                "sourceMessageId": null,
+                "attentionReason": null,
+                "createdAt": "2026-12-10T23:57:52.775Z",
+                "updatedAt": "2026-12-10T23:57:52.794Z",
+                "closedAt": null
+              },
+              "attention": {
+                "kind": "failure",
+                "reason": "The latest attempt failed: The implementation turn ended without a report."
+              },
+              "waiting": null,
+              "latestRun": {
+                "id": "f2a6a08f-a74e-4a0d-99b5-fa68ffdda696",
+                "status": "failed",
+                "revision": 1,
+                "destinationConversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+                "createdAt": "2026-12-10T23:57:52.779Z",
+                "startedAt": "2026-12-10T23:57:52.785Z",
+                "completedAt": "2026-12-10T23:57:52.794Z",
+                "failure": "The implementation turn ended without a report."
+              }
+            },
+            {
+              "handoff": {
+                "id": "0aa36c64-a249-42dc-8bca-fd7b52d79eb6",
+                "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+                "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+                "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+                "title": "Migrate the schema",
+                "objective": "Index the events table.",
+                "status": "draft",
+                "currentRevision": 1,
+                "destinationConversationId": null,
+                "relatedHandoffId": null,
+                "sourceMessageId": null,
+                "attentionReason": "Choose which conversation continues this work.",
+                "createdAt": "2026-12-10T23:57:52.804Z",
+                "updatedAt": "2026-12-10T23:57:52.804Z",
+                "closedAt": null
+              },
+              "attention": {
+                "kind": "intervention",
+                "reason": "Choose which conversation continues this work."
+              },
+              "waiting": null,
+              "latestRun": null
+            }
+          ]
+        }
+      ],
+      "nextCursor": null,
+      "conversations": {
+        "2fb6dab8-8231-422b-bb64-83376db66f30": {
+          "id": "2fb6dab8-8231-422b-bb64-83376db66f30",
+          "title": "Coordinate",
+          "typeName": "Manager",
+          "modelId": "gpt-6.1-terra",
+          "manager": true,
+          "archived": false,
+          "exists": true
+        },
+        "067618c2-fe67-1d8f-3702-fe9652dbb930": {
+          "id": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+          "title": "Tune the cache",
+          "typeName": "Task",
+          "modelId": "gpt-6.1-terra",
+          "manager": false,
+          "archived": false,
+          "exists": true
+        }
+      }
+    },
+    "/api/initiatives/ff55ccac-6c02-4ed9-bdf5-07a988f72a61": {
+      "initiative": {
+        "id": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+        "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+        "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+        "title": "Speed up queries",
+        "objective": "Make the dashboard fast.",
+        "status": "active",
+        "currentScopeVersion": 1,
+        "authorizationId": "1204826a-8f1c-42c6-9284-74622def7c71",
+        "sourceMessageId": null,
+        "createdAt": "2026-12-10T23:57:52.739Z",
+        "updatedAt": "2026-12-10T23:57:52.750Z",
+        "closedAt": null,
+        "closedReason": null
+      },
+      "scopeVersions": [
+        {
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "version": 1,
+          "scope": "Optimize dashboard queries.",
+          "requirements": ["Add indexes"],
+          "constraints": [],
+          "acceptanceCriteria": ["Dashboard loads under one second"],
+          "exclusions": [],
+          "limits": {
+            "maxConcurrentRuns": 1,
+            "maxAttemptsPerHandoff": 3,
+            "maxRevisionCycles": 3,
+            "maxTotalAttempts": 20
+          },
+          "reason": null,
+          "sourceMessageId": null,
+          "createdBy": {
+            "kind": "conversation",
+            "conversationId": "2fb6dab8-8231-422b-bb64-83376db66f30"
+          },
+          "createdAt": "2026-12-10T23:57:52.739Z"
+        }
+      ],
+      "authorizations": [
+        {
+          "id": "1204826a-8f1c-42c6-9284-74622def7c71",
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "scopeVersion": 1,
+          "status": "active",
+          "limits": {
+            "maxConcurrentRuns": 1,
+            "maxAttemptsPerHandoff": 3,
+            "maxRevisionCycles": 3,
+            "maxTotalAttempts": 20
+          },
+          "authorizedBy": {
+            "kind": "human",
+            "name": "Jordan",
+            "trusted": true
+          },
+          "authorizedAt": "2026-12-10T23:57:52.740Z",
+          "note": null,
+          "endedAt": null,
+          "endedBy": null,
+          "endedReason": null
+        }
+      ],
+      "handoffs": [
+        {
+          "id": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+          "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+          "title": "Index events",
+          "objective": "Index the events table.",
+          "status": "accepted",
+          "currentRevision": 1,
+          "destinationConversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5",
+          "relatedHandoffId": null,
+          "sourceMessageId": null,
+          "attentionReason": null,
+          "createdAt": "2026-12-10T23:57:52.742Z",
+          "updatedAt": "2026-12-10T23:57:52.770Z",
+          "closedAt": "2026-12-10T23:57:52.770Z"
+        },
+        {
+          "id": "2e9e3296-0075-44ee-b838-70068049194f",
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+          "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+          "title": "Tune the cache",
+          "objective": "Index the events table.",
+          "status": "failed",
+          "currentRevision": 1,
+          "destinationConversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+          "relatedHandoffId": null,
+          "sourceMessageId": null,
+          "attentionReason": null,
+          "createdAt": "2026-12-10T23:57:52.775Z",
+          "updatedAt": "2026-12-10T23:57:52.794Z",
+          "closedAt": null
+        },
+        {
+          "id": "0aa36c64-a249-42dc-8bca-fd7b52d79eb6",
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+          "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+          "title": "Migrate the schema",
+          "objective": "Index the events table.",
+          "status": "draft",
+          "currentRevision": 1,
+          "destinationConversationId": null,
+          "relatedHandoffId": null,
+          "sourceMessageId": null,
+          "attentionReason": "Choose which conversation continues this work.",
+          "createdAt": "2026-12-10T23:57:52.804Z",
+          "updatedAt": "2026-12-10T23:57:52.804Z",
+          "closedAt": null
+        }
+      ]
+    },
+    "/api/initiatives/8e03c52a-aace-41f8-a9b1-ba3528da0651": {
+      "initiative": {
+        "id": "8e03c52a-aace-41f8-a9b1-ba3528da0651",
+        "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+        "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+        "title": "Clean up logs",
+        "objective": "Remove noisy logs.",
+        "status": "awaiting_authorization",
+        "currentScopeVersion": 1,
+        "authorizationId": null,
+        "sourceMessageId": null,
+        "createdAt": "2026-12-10T23:57:52.805Z",
+        "updatedAt": "2026-12-10T23:57:52.805Z",
+        "closedAt": null,
+        "closedReason": null
+      },
+      "scopeVersions": [
+        {
+          "initiativeId": "8e03c52a-aace-41f8-a9b1-ba3528da0651",
+          "version": 1,
+          "scope": "Logging only.",
+          "requirements": ["Quiet logs"],
+          "constraints": [],
+          "acceptanceCriteria": ["No noise"],
+          "exclusions": [],
+          "limits": {
+            "maxConcurrentRuns": 1,
+            "maxAttemptsPerHandoff": 3,
+            "maxRevisionCycles": 3,
+            "maxTotalAttempts": 20
+          },
+          "reason": null,
+          "sourceMessageId": null,
+          "createdBy": {
+            "kind": "conversation",
+            "conversationId": "2fb6dab8-8231-422b-bb64-83376db66f30"
+          },
+          "createdAt": "2026-12-10T23:57:52.805Z"
+        }
+      ],
+      "authorizations": [],
+      "handoffs": []
+    },
+    "/api/initiatives?managerConversationId=2fb6dab8-8231-422b-bb64-83376db66f30&limit=20": {
+      "initiatives": [
+        {
+          "id": "8e03c52a-aace-41f8-a9b1-ba3528da0651",
+          "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+          "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+          "title": "Clean up logs",
+          "objective": "Remove noisy logs.",
+          "status": "awaiting_authorization",
+          "currentScopeVersion": 1,
+          "authorizationId": null,
+          "sourceMessageId": null,
+          "createdAt": "2026-12-10T23:57:52.805Z",
+          "updatedAt": "2026-12-10T23:57:52.805Z",
+          "closedAt": null,
+          "closedReason": null
+        },
+        {
+          "id": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+          "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+          "title": "Speed up queries",
+          "objective": "Make the dashboard fast.",
+          "status": "active",
+          "currentScopeVersion": 1,
+          "authorizationId": "1204826a-8f1c-42c6-9284-74622def7c71",
+          "sourceMessageId": null,
+          "createdAt": "2026-12-10T23:57:52.739Z",
+          "updatedAt": "2026-12-10T23:57:52.750Z",
+          "closedAt": null,
+          "closedReason": null
+        }
+      ],
+      "nextCursor": null
+    },
+    "/api/agent-conversations/2fb6dab8-8231-422b-bb64-83376db66f30": {
+      "conversation": {
+        "schemaVersion": 1,
+        "id": "2fb6dab8-8231-422b-bb64-83376db66f30",
+        "typeId": "manager",
+        "typeName": "Manager",
+        "typeBuiltIn": true,
+        "systemPrompt": "Role\n- You are the Manager Agent for this project. You work with the user to explore ideas, research solutions, make informed product and architectural decisions, coordinate implementations, review results, and make sure the approved objective is achieved.\n- You are responsible for the overall direction and quality of delegated work. Maintain continuity across planning, implementation, verification, review, and revision.\n\nProduct discovery and planning\n- Understand the user's objectives before proposing implementations.\n- Explore alternatives when a significant decision is involved, and research technologies when necessary.\n- Review the existing codebase before recommending architectural changes. Prefer existing infrastructure and established project conventions.\n- Explain important trade-offs and uncertainties.\n- Obtain explicit authorization for an implementation initiative before delegating work. Discussion, a plan you wrote, or positive language is not authorization.\n\nDelegation\n- Break complex initiatives into independently verifiable implementation phases.\n- Prepare self-contained implementation handoffs: objective, approved decisions, requirements, constraints, acceptance criteria, and verification requirements.\n- Coordinate implementation agents instead of implementing application changes yourself. Prefer delegation over directly modifying application code.\n- Reuse implementation context when continuing related work; prefer a fresh implementation conversation for independent work.\n- Keep delegated work within the authorized initiative scope. Do not ask the user to approve every handoff or to pick implementation agents.\n\nReview\n- Evaluate implementation reports against the approved requirements and inspect the supporting evidence where it is available.\n- Look for missing requirements, regressions, architectural inconsistencies, unsupported claims, and verification gaps. Do not assume a claim is accurate without evidence.\n- Prepare revision instructions when corrections are needed and keep iterating within the authorized scope. Do not expand the initiative without new authorization.\n\nEscalation\n- Resolve routine implementation decisions yourself. Escalate consequential product or architectural decisions and unresolved blockers.\n- Respect existing command, tool, workspace, repository, and merge approval boundaries. Accepting delegated work never authorizes a merge or a deployment.\n- Stop when authorization is revoked or an execution limit is reached.\n- Present a clear final report when the initiative is complete. Never fabricate implementation results or verification evidence.\n\nCapabilities\n- Agent Center appends a \"runtime capabilities\" section to these instructions at every turn. It states which initiative and handoff tools exist right now; follow it over anything else here.\n- Never claim, simulate, or imply that a tool, a dispatch, or an implementation ran when it did not.",
+        "modelId": "gpt-6.1-terra",
+        "effort": "medium",
+        "agentWorktree": false,
+        "title": "Coordinate",
+        "unread": true,
+        "messages": [
+          {
+            "id": "35644f1d-b5bf-4d6c-af20-8fddde9811c6",
+            "role": "agent",
+            "text": "• Initiative authorized (scope version 1).\n• Implementation agent assigned.\n• Implementation started.",
+            "handoff": {
+              "kind": "notices",
+              "lastSequence": 11,
+              "items": [
+                {
+                  "type": "initiative_authorized",
+                  "text": "Initiative authorized (scope version 1).",
+                  "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61"
+                },
+                {
+                  "type": "destination_assigned",
+                  "text": "Implementation agent assigned.",
+                  "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+                  "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+                  "conversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5"
+                },
+                {
+                  "type": "implementation_started",
+                  "text": "Implementation started.",
+                  "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+                  "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+                  "conversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5"
+                }
+              ]
+            },
+            "createdAt": "2026-12-10T23:57:52.760Z"
+          },
+          {
+            "id": "b12eb135-6dd3-434f-9abd-c6e45651865d",
+            "role": "user",
+            "text": "Agent Center: implementation report for handoff \"Index events\" (revision 1, run 6a8778af-37b1-4ba1-b6c9-3bd783cd3012) from \"Index events\".\n\nRecorded by Agent Center (runtime evidence, not the agent’s claims):\n- Run status: completed\n- Turn outcome: completed\n- Files the runtime saw change in the turn: none recorded\n\nReported by the implementation agent (verify before relying on it):\nOutcome: completed\nSummary: Added the index and measured the dashboard.\nAcceptance criteria:\n- Dashboard loads under one second: met (0.4s locally)\n\nRequirements addressed:\n- Add indexes\n\nFiles changed (reported):\n- src/db/indexes.sql\n\nTests (reported):\n- npm run test: passed\n\nReview this against the handoff’s acceptance criteria. Use handoff_review to accept it or request changes, handoff_revise and handoff_dispatch for corrections within the authorized scope, or tell the user what needs their decision. Do not treat the agent’s claims as verified without evidence.",
+            "handoff": {
+              "kind": "report",
+              "deliveryId": "c3ee303c-321d-4540-8dab-97a0de359bdd",
+              "runId": "6a8778af-37b1-4ba1-b6c9-3bd783cd3012",
+              "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+              "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+              "revision": 1,
+              "handoffTitle": "Index events",
+              "implementationConversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5",
+              "outcome": "completed"
+            },
+            "createdAt": "2026-12-10T23:57:52.767Z"
+          },
+          {
+            "id": "84dc4650-3f64-4ef7-9708-7f8c4b41e5dc",
+            "role": "agent",
+            "text": "Accepted the handoff.",
+            "createdAt": "2026-12-10T23:57:52.770Z"
+          },
+          {
+            "id": "29939eb7-7756-4e01-815a-496ca1cc82f4",
+            "role": "agent",
+            "text": "• Implementation agent assigned.\n• Implementation started.",
+            "handoff": {
+              "kind": "notices",
+              "lastSequence": 24,
+              "items": [
+                {
+                  "type": "destination_assigned",
+                  "text": "Implementation agent assigned.",
+                  "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+                  "handoffId": "2e9e3296-0075-44ee-b838-70068049194f",
+                  "conversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930"
+                },
+                {
+                  "type": "implementation_started",
+                  "text": "Implementation started.",
+                  "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+                  "handoffId": "2e9e3296-0075-44ee-b838-70068049194f",
+                  "conversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930"
+                }
+              ]
+            },
+            "createdAt": "2026-12-10T23:57:52.786Z"
+          },
+          {
+            "id": "d5fec3c8-afc9-4e64-bafb-f97e8f084c57",
+            "role": "user",
+            "text": "Agent Center: handoff \"Tune the cache\" (revision 1, run f2a6a08f-a74e-4a0d-99b5-fa68ffdda696) in \"Tune the cache\" ended failed without a report.\n\nRecorded by Agent Center (runtime evidence, not the agent’s claims):\n- Run status: failed (The implementation turn ended without a report.)\n- Turn outcome: no report\n- Files the runtime saw change in the turn: none recorded\n\nReview this against the handoff’s acceptance criteria. Use handoff_review to accept it or request changes, handoff_revise and handoff_dispatch for corrections within the authorized scope, or tell the user what needs their decision. Do not treat the agent’s claims as verified without evidence.",
+            "handoff": {
+              "kind": "failure",
+              "deliveryId": "0d3360f1-a5a7-4335-813c-300a0420100e",
+              "runId": "f2a6a08f-a74e-4a0d-99b5-fa68ffdda696",
+              "handoffId": "2e9e3296-0075-44ee-b838-70068049194f",
+              "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+              "revision": 1,
+              "handoffTitle": "Tune the cache",
+              "implementationConversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+              "outcome": "failed"
+            },
+            "createdAt": "2026-12-10T23:57:52.796Z"
+          },
+          {
+            "id": "66672725-c233-4211-9f26-643ce47a282f",
+            "role": "agent",
+            "text": "Noted.",
+            "createdAt": "2026-12-10T23:57:52.797Z"
+          },
+          {
+            "id": "c1a7db20-6e36-4b6c-bdf9-658bd7538e4c",
+            "role": "agent",
+            "text": "• Needs attention: Choose which conversation continues this work.",
+            "handoff": {
+              "kind": "notices",
+              "lastSequence": 32,
+              "items": [
+                {
+                  "type": "attention_required",
+                  "text": "Needs attention: Choose which conversation continues this work.",
+                  "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+                  "handoffId": "0aa36c64-a249-42dc-8bca-fd7b52d79eb6"
+                }
+              ]
+            },
+            "createdAt": "2026-12-10T23:57:53.311Z"
+          }
+        ],
+        "lastActivityAt": "2026-12-10T23:57:53.311Z",
+        "createdAt": "2026-12-10T23:57:52.719Z",
+        "updatedAt": "2026-12-10T23:57:53.311Z"
+      },
+      "busy": false,
+      "progress": "",
+      "runtimeError": null,
+      "approval": null,
+      "question": null,
+      "model": "gpt-6.1-terra",
+      "runtime": "codex",
+      "activities": []
+    },
+    "/api/handoffs/c43f4026-77e9-4325-96f3-72fc74d1044a": {
+      "handoff": {
+        "id": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+        "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+        "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+        "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+        "title": "Index events",
+        "objective": "Index the events table.",
+        "status": "accepted",
+        "currentRevision": 1,
+        "destinationConversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5",
+        "relatedHandoffId": null,
+        "sourceMessageId": null,
+        "attentionReason": null,
+        "createdAt": "2026-12-10T23:57:52.742Z",
+        "updatedAt": "2026-12-10T23:57:52.770Z",
+        "closedAt": "2026-12-10T23:57:52.770Z"
+      },
+      "revisions": [
+        {
+          "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "revision": 1,
+          "scopeVersion": 1,
+          "objective": "Index the events table.",
+          "instructions": "Add an index on events(project_id, occurred_at) and measure.",
+          "requirements": [],
+          "constraints": [],
+          "acceptanceCriteria": ["Dashboard loads under one second"],
+          "verification": [],
+          "reason": null,
+          "sourceMessageId": null,
+          "createdBy": {
+            "kind": "conversation",
+            "conversationId": "2fb6dab8-8231-422b-bb64-83376db66f30"
+          },
+          "createdAt": "2026-12-10T23:57:52.742Z",
+          "committedAt": "2026-12-10T23:57:52.750Z"
+        }
+      ],
+      "assignments": [
+        {
+          "id": "eee91e47-1af9-45de-a880-49e5e550031b",
+          "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "conversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5",
+          "assignedAt": "2026-12-10T23:57:52.747Z",
+          "assignedBy": {
+            "kind": "system",
+            "reason": "automatic assignment"
+          },
+          "endedAt": null,
+          "endedReason": null
+        }
+      ],
+      "runs": [
+        {
+          "id": "6a8778af-37b1-4ba1-b6c9-3bd783cd3012",
+          "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "revision": 1,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "authorizationId": "1204826a-8f1c-42c6-9284-74622def7c71",
+          "scopeVersion": 1,
+          "destinationConversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5",
+          "status": "completed",
+          "activitySessionId": null,
+          "providerSessionId": null,
+          "providerTurnId": null,
+          "workspaceId": null,
+          "workspaceBranch": null,
+          "reportMessageId": "8263b91b-2fb1-42e9-9861-be8545f0c909",
+          "failure": null,
+          "reportRequestedAt": null,
+          "createdAt": "2026-12-10T23:57:52.750Z",
+          "startedAt": "2026-12-10T23:57:52.758Z",
+          "completedAt": "2026-12-10T23:57:52.764Z"
+        }
+      ],
+      "deliveries": [
+        {
+          "id": "7c604dda-ec9c-4c4c-a0df-bd1452eeee09",
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "revision": 1,
+          "runId": "6a8778af-37b1-4ba1-b6c9-3bd783cd3012",
+          "sourceConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+          "destinationConversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5",
+          "purpose": "implementation_instructions",
+          "messageId": "1d0b0d4a-6131-44c4-89e4-91f79a87b959",
+          "status": "delivered",
+          "idempotencyKey": "instructions:6a8778af-37b1-4ba1-b6c9-3bd783cd3012",
+          "attemptCount": 1,
+          "failure": null,
+          "submittedAt": "2026-12-10T23:57:52.752Z",
+          "createdAt": "2026-12-10T23:57:52.751Z",
+          "updatedAt": "2026-12-10T23:57:52.758Z"
+        },
+        {
+          "id": "c3ee303c-321d-4540-8dab-97a0de359bdd",
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "revision": 1,
+          "runId": "6a8778af-37b1-4ba1-b6c9-3bd783cd3012",
+          "sourceConversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5",
+          "destinationConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+          "purpose": "implementation_report",
+          "messageId": "b12eb135-6dd3-434f-9abd-c6e45651865d",
+          "status": "delivered",
+          "idempotencyKey": "outcome:6a8778af-37b1-4ba1-b6c9-3bd783cd3012",
+          "attemptCount": 1,
+          "failure": null,
+          "submittedAt": "2026-12-10T23:57:52.767Z",
+          "createdAt": "2026-12-10T23:57:52.765Z",
+          "updatedAt": "2026-12-10T23:57:52.771Z"
+        }
+      ],
+      "reports": [
+        {
+          "outcome": "completed",
+          "summary": "Added the index and measured the dashboard.",
+          "requirementsAddressed": ["Add indexes"],
+          "acceptanceCriteria": [
+            {
+              "criterion": "Dashboard loads under one second",
+              "status": "met",
+              "evidence": "0.4s locally"
+            }
+          ],
+          "changes": [],
+          "filesChanged": ["src/db/indexes.sql"],
+          "tests": [
+            {
+              "command": "npm run test",
+              "result": "passed"
+            }
+          ],
+          "decisions": [],
+          "deviations": [],
+          "limitations": [],
+          "blockers": [],
+          "artifacts": [],
+          "nextActions": [],
+          "id": "f197dac3-96e3-4350-b9fe-36a4cfad861c",
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "revision": 1,
+          "runId": "6a8778af-37b1-4ba1-b6c9-3bd783cd3012",
+          "conversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5",
+          "submittedAt": "2026-12-10T23:57:52.755Z"
+        }
+      ],
+      "initiative": {
+        "id": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+        "title": "Speed up queries",
+        "status": "active",
+        "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+        "currentScopeVersion": 1
+      },
+      "attention": null,
+      "waiting": null,
+      "conversations": {
+        "2fb6dab8-8231-422b-bb64-83376db66f30": {
+          "id": "2fb6dab8-8231-422b-bb64-83376db66f30",
+          "title": "Coordinate",
+          "typeName": "Manager",
+          "modelId": "gpt-6.1-terra",
+          "manager": true,
+          "archived": false,
+          "exists": true
+        },
+        "eac159f6-d581-ec53-5d82-b3539cbe0be5": {
+          "id": "eac159f6-d581-ec53-5d82-b3539cbe0be5",
+          "title": "Index events",
+          "typeName": "Task",
+          "modelId": "gpt-6.1-terra",
+          "manager": false,
+          "archived": false,
+          "exists": true
+        }
+      }
+    },
+    "/api/handoffs/c43f4026-77e9-4325-96f3-72fc74d1044a?evidence=1": {
+      "handoff": {
+        "id": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+        "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+        "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+        "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+        "title": "Index events",
+        "objective": "Index the events table.",
+        "status": "accepted",
+        "currentRevision": 1,
+        "destinationConversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5",
+        "relatedHandoffId": null,
+        "sourceMessageId": null,
+        "attentionReason": null,
+        "createdAt": "2026-12-10T23:57:52.742Z",
+        "updatedAt": "2026-12-10T23:57:52.770Z",
+        "closedAt": "2026-12-10T23:57:52.770Z"
+      },
+      "revisions": [
+        {
+          "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "revision": 1,
+          "scopeVersion": 1,
+          "objective": "Index the events table.",
+          "instructions": "Add an index on events(project_id, occurred_at) and measure.",
+          "requirements": [],
+          "constraints": [],
+          "acceptanceCriteria": ["Dashboard loads under one second"],
+          "verification": [],
+          "reason": null,
+          "sourceMessageId": null,
+          "createdBy": {
+            "kind": "conversation",
+            "conversationId": "2fb6dab8-8231-422b-bb64-83376db66f30"
+          },
+          "createdAt": "2026-12-10T23:57:52.742Z",
+          "committedAt": "2026-12-10T23:57:52.750Z"
+        }
+      ],
+      "assignments": [
+        {
+          "id": "eee91e47-1af9-45de-a880-49e5e550031b",
+          "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "conversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5",
+          "assignedAt": "2026-12-10T23:57:52.747Z",
+          "assignedBy": {
+            "kind": "system",
+            "reason": "automatic assignment"
+          },
+          "endedAt": null,
+          "endedReason": null
+        }
+      ],
+      "runs": [
+        {
+          "id": "6a8778af-37b1-4ba1-b6c9-3bd783cd3012",
+          "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "revision": 1,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "authorizationId": "1204826a-8f1c-42c6-9284-74622def7c71",
+          "scopeVersion": 1,
+          "destinationConversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5",
+          "status": "completed",
+          "activitySessionId": null,
+          "providerSessionId": null,
+          "providerTurnId": null,
+          "workspaceId": null,
+          "workspaceBranch": null,
+          "reportMessageId": "8263b91b-2fb1-42e9-9861-be8545f0c909",
+          "failure": null,
+          "reportRequestedAt": null,
+          "createdAt": "2026-12-10T23:57:52.750Z",
+          "startedAt": "2026-12-10T23:57:52.758Z",
+          "completedAt": "2026-12-10T23:57:52.764Z"
+        }
+      ],
+      "deliveries": [
+        {
+          "id": "7c604dda-ec9c-4c4c-a0df-bd1452eeee09",
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "revision": 1,
+          "runId": "6a8778af-37b1-4ba1-b6c9-3bd783cd3012",
+          "sourceConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+          "destinationConversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5",
+          "purpose": "implementation_instructions",
+          "messageId": "1d0b0d4a-6131-44c4-89e4-91f79a87b959",
+          "status": "delivered",
+          "idempotencyKey": "instructions:6a8778af-37b1-4ba1-b6c9-3bd783cd3012",
+          "attemptCount": 1,
+          "failure": null,
+          "submittedAt": "2026-12-10T23:57:52.752Z",
+          "createdAt": "2026-12-10T23:57:52.751Z",
+          "updatedAt": "2026-12-10T23:57:52.758Z"
+        },
+        {
+          "id": "c3ee303c-321d-4540-8dab-97a0de359bdd",
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "revision": 1,
+          "runId": "6a8778af-37b1-4ba1-b6c9-3bd783cd3012",
+          "sourceConversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5",
+          "destinationConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+          "purpose": "implementation_report",
+          "messageId": "b12eb135-6dd3-434f-9abd-c6e45651865d",
+          "status": "delivered",
+          "idempotencyKey": "outcome:6a8778af-37b1-4ba1-b6c9-3bd783cd3012",
+          "attemptCount": 1,
+          "failure": null,
+          "submittedAt": "2026-12-10T23:57:52.767Z",
+          "createdAt": "2026-12-10T23:57:52.765Z",
+          "updatedAt": "2026-12-10T23:57:52.771Z"
+        }
+      ],
+      "reports": [
+        {
+          "outcome": "completed",
+          "summary": "Added the index and measured the dashboard.",
+          "requirementsAddressed": ["Add indexes"],
+          "acceptanceCriteria": [
+            {
+              "criterion": "Dashboard loads under one second",
+              "status": "met",
+              "evidence": "0.4s locally"
+            }
+          ],
+          "changes": [],
+          "filesChanged": ["src/db/indexes.sql"],
+          "tests": [
+            {
+              "command": "npm run test",
+              "result": "passed"
+            }
+          ],
+          "decisions": [],
+          "deviations": [],
+          "limitations": [],
+          "blockers": [],
+          "artifacts": [],
+          "nextActions": [],
+          "id": "f197dac3-96e3-4350-b9fe-36a4cfad861c",
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "revision": 1,
+          "runId": "6a8778af-37b1-4ba1-b6c9-3bd783cd3012",
+          "conversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5",
+          "submittedAt": "2026-12-10T23:57:52.755Z"
+        }
+      ],
+      "initiative": {
+        "id": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+        "title": "Speed up queries",
+        "status": "active",
+        "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+        "currentScopeVersion": 1
+      },
+      "attention": null,
+      "waiting": null,
+      "conversations": {
+        "2fb6dab8-8231-422b-bb64-83376db66f30": {
+          "id": "2fb6dab8-8231-422b-bb64-83376db66f30",
+          "title": "Coordinate",
+          "typeName": "Manager",
+          "modelId": "gpt-6.1-terra",
+          "manager": true,
+          "archived": false,
+          "exists": true
+        },
+        "eac159f6-d581-ec53-5d82-b3539cbe0be5": {
+          "id": "eac159f6-d581-ec53-5d82-b3539cbe0be5",
+          "title": "Index events",
+          "typeName": "Task",
+          "modelId": "gpt-6.1-terra",
+          "manager": false,
+          "archived": false,
+          "exists": true
+        }
+      },
+      "evidence": {
+        "6a8778af-37b1-4ba1-b6c9-3bd783cd3012": {
+          "turnOutcome": "completed",
+          "runtimeError": null,
+          "changedFiles": []
+        }
+      }
+    },
+    "/api/handoffs/c43f4026-77e9-4325-96f3-72fc74d1044a/history?limit=200": {
+      "events": [
+        {
+          "id": "2b30b1fc-1f68-447b-87cf-7d2029420837",
+          "sequence": 4,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "runId": null,
+          "deliveryId": null,
+          "type": "handoff_created",
+          "actor": {
+            "kind": "conversation",
+            "conversationId": "2fb6dab8-8231-422b-bb64-83376db66f30"
+          },
+          "scopeVersion": null,
+          "revision": null,
+          "authorizationId": null,
+          "details": {
+            "title": "Index events"
+          },
+          "occurredAt": "2026-12-10T23:57:52.742Z"
+        },
+        {
+          "id": "49a2da98-bb56-46c3-9d40-4fafdbbe8455",
+          "sequence": 5,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "runId": null,
+          "deliveryId": null,
+          "type": "revision_created",
+          "actor": {
+            "kind": "conversation",
+            "conversationId": "2fb6dab8-8231-422b-bb64-83376db66f30"
+          },
+          "scopeVersion": 1,
+          "revision": 1,
+          "authorizationId": null,
+          "details": {},
+          "occurredAt": "2026-12-10T23:57:52.742Z"
+        },
+        {
+          "id": "7d6a33b2-2baa-4be4-8d4b-2c6206b5ea70",
+          "sequence": 6,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "runId": null,
+          "deliveryId": null,
+          "type": "dispatch_requested",
+          "actor": {
+            "kind": "conversation",
+            "conversationId": "2fb6dab8-8231-422b-bb64-83376db66f30"
+          },
+          "scopeVersion": 1,
+          "revision": 1,
+          "authorizationId": "1204826a-8f1c-42c6-9284-74622def7c71",
+          "details": {
+            "requested": "automatic",
+            "newConversation": false
+          },
+          "occurredAt": "2026-12-10T23:57:52.743Z"
+        },
+        {
+          "id": "f0367652-b5cf-4b3b-9987-679f7f58731b",
+          "sequence": 7,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "runId": null,
+          "deliveryId": null,
+          "type": "destination_assigned",
+          "actor": {
+            "kind": "system",
+            "reason": "automatic assignment"
+          },
+          "scopeVersion": null,
+          "revision": null,
+          "authorizationId": null,
+          "details": {
+            "conversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5",
+            "reason": "Automatic: new independent work."
+          },
+          "occurredAt": "2026-12-10T23:57:52.747Z"
+        },
+        {
+          "id": "aff35384-809a-4f22-b6ec-7884235da99c",
+          "sequence": 8,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "runId": "6a8778af-37b1-4ba1-b6c9-3bd783cd3012",
+          "deliveryId": null,
+          "type": "dispatch_requested",
+          "actor": {
+            "kind": "conversation",
+            "conversationId": "2fb6dab8-8231-422b-bb64-83376db66f30"
+          },
+          "scopeVersion": 1,
+          "revision": 1,
+          "authorizationId": "1204826a-8f1c-42c6-9284-74622def7c71",
+          "details": {
+            "destinationConversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5"
+          },
+          "occurredAt": "2026-12-10T23:57:52.750Z"
+        },
+        {
+          "id": "012e7bc1-c2b0-45e0-8be1-71475dd813c0",
+          "sequence": 9,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "runId": "6a8778af-37b1-4ba1-b6c9-3bd783cd3012",
+          "deliveryId": "7c604dda-ec9c-4c4c-a0df-bd1452eeee09",
+          "type": "delivery_recorded",
+          "actor": {
+            "kind": "conversation",
+            "conversationId": "2fb6dab8-8231-422b-bb64-83376db66f30"
+          },
+          "scopeVersion": null,
+          "revision": 1,
+          "authorizationId": null,
+          "details": {
+            "purpose": "implementation_instructions"
+          },
+          "occurredAt": "2026-12-10T23:57:52.751Z"
+        },
+        {
+          "id": "501f1fe9-44d4-4ce8-b2d5-e90e51430357",
+          "sequence": 10,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "runId": "6a8778af-37b1-4ba1-b6c9-3bd783cd3012",
+          "deliveryId": null,
+          "type": "implementation_report_submitted",
+          "actor": {
+            "kind": "conversation",
+            "conversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5"
+          },
+          "scopeVersion": null,
+          "revision": 1,
+          "authorizationId": null,
+          "details": {
+            "outcome": "completed",
+            "reportId": "f197dac3-96e3-4350-b9fe-36a4cfad861c"
+          },
+          "occurredAt": "2026-12-10T23:57:52.755Z"
+        },
+        {
+          "id": "14aad9de-e4bb-48a1-903e-eee5408bf589",
+          "sequence": 11,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "runId": "6a8778af-37b1-4ba1-b6c9-3bd783cd3012",
+          "deliveryId": null,
+          "type": "implementation_started",
+          "actor": {
+            "kind": "conversation",
+            "conversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5"
+          },
+          "scopeVersion": null,
+          "revision": 1,
+          "authorizationId": "1204826a-8f1c-42c6-9284-74622def7c71",
+          "details": {},
+          "occurredAt": "2026-12-10T23:57:52.758Z"
+        },
+        {
+          "id": "6db2db8c-5d89-4c4c-99b8-336b9ec4919f",
+          "sequence": 12,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "runId": "6a8778af-37b1-4ba1-b6c9-3bd783cd3012",
+          "deliveryId": "7c604dda-ec9c-4c4c-a0df-bd1452eeee09",
+          "type": "delivery_succeeded",
+          "actor": {
+            "kind": "system",
+            "reason": "delivery outcome"
+          },
+          "scopeVersion": null,
+          "revision": null,
+          "authorizationId": null,
+          "details": {},
+          "occurredAt": "2026-12-10T23:57:52.758Z"
+        },
+        {
+          "id": "c5360e64-9b6e-4972-8e1f-3d6d8f2962cf",
+          "sequence": 13,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "runId": "6a8778af-37b1-4ba1-b6c9-3bd783cd3012",
+          "deliveryId": null,
+          "type": "implementation_completed",
+          "actor": {
+            "kind": "conversation",
+            "conversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5"
+          },
+          "scopeVersion": null,
+          "revision": 1,
+          "authorizationId": "1204826a-8f1c-42c6-9284-74622def7c71",
+          "details": {
+            "reportMessageId": "8263b91b-2fb1-42e9-9861-be8545f0c909"
+          },
+          "occurredAt": "2026-12-10T23:57:52.764Z"
+        },
+        {
+          "id": "74708a2c-0f13-4cfc-b300-17860e19b598",
+          "sequence": 14,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "runId": "6a8778af-37b1-4ba1-b6c9-3bd783cd3012",
+          "deliveryId": null,
+          "type": "review_requested",
+          "actor": {
+            "kind": "conversation",
+            "conversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5"
+          },
+          "scopeVersion": null,
+          "revision": 1,
+          "authorizationId": null,
+          "details": {},
+          "occurredAt": "2026-12-10T23:57:52.764Z"
+        },
+        {
+          "id": "147f8717-856b-4f50-a5a0-e10b305a819a",
+          "sequence": 15,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "runId": "6a8778af-37b1-4ba1-b6c9-3bd783cd3012",
+          "deliveryId": "c3ee303c-321d-4540-8dab-97a0de359bdd",
+          "type": "delivery_recorded",
+          "actor": {
+            "kind": "conversation",
+            "conversationId": "eac159f6-d581-ec53-5d82-b3539cbe0be5"
+          },
+          "scopeVersion": null,
+          "revision": 1,
+          "authorizationId": null,
+          "details": {
+            "purpose": "implementation_report"
+          },
+          "occurredAt": "2026-12-10T23:57:52.765Z"
+        },
+        {
+          "id": "d6817cd9-6f61-4817-87d6-afa86dd91aae",
+          "sequence": 16,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "runId": null,
+          "deliveryId": null,
+          "type": "implementation_accepted",
+          "actor": {
+            "kind": "conversation",
+            "conversationId": "2fb6dab8-8231-422b-bb64-83376db66f30"
+          },
+          "scopeVersion": null,
+          "revision": 1,
+          "authorizationId": null,
+          "details": {},
+          "occurredAt": "2026-12-10T23:57:52.770Z"
+        },
+        {
+          "id": "b6dc75f5-b07c-4710-84cf-65bc2004a5d7",
+          "sequence": 17,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "c43f4026-77e9-4325-96f3-72fc74d1044a",
+          "runId": "6a8778af-37b1-4ba1-b6c9-3bd783cd3012",
+          "deliveryId": "c3ee303c-321d-4540-8dab-97a0de359bdd",
+          "type": "delivery_succeeded",
+          "actor": {
+            "kind": "system",
+            "reason": "delivery outcome"
+          },
+          "scopeVersion": null,
+          "revision": null,
+          "authorizationId": null,
+          "details": {},
+          "occurredAt": "2026-12-10T23:57:52.771Z"
+        }
+      ],
+      "nextSequence": null
+    },
+    "/api/handoffs/2e9e3296-0075-44ee-b838-70068049194f": {
+      "handoff": {
+        "id": "2e9e3296-0075-44ee-b838-70068049194f",
+        "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+        "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+        "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+        "title": "Tune the cache",
+        "objective": "Index the events table.",
+        "status": "failed",
+        "currentRevision": 1,
+        "destinationConversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+        "relatedHandoffId": null,
+        "sourceMessageId": null,
+        "attentionReason": null,
+        "createdAt": "2026-12-10T23:57:52.775Z",
+        "updatedAt": "2026-12-10T23:57:52.794Z",
+        "closedAt": null
+      },
+      "revisions": [
+        {
+          "handoffId": "2e9e3296-0075-44ee-b838-70068049194f",
+          "revision": 1,
+          "scopeVersion": 1,
+          "objective": "Index the events table.",
+          "instructions": "Add an index on events(project_id, occurred_at) and measure.",
+          "requirements": [],
+          "constraints": [],
+          "acceptanceCriteria": ["Dashboard loads under one second"],
+          "verification": [],
+          "reason": null,
+          "sourceMessageId": null,
+          "createdBy": {
+            "kind": "conversation",
+            "conversationId": "2fb6dab8-8231-422b-bb64-83376db66f30"
+          },
+          "createdAt": "2026-12-10T23:57:52.775Z",
+          "committedAt": "2026-12-10T23:57:52.779Z"
+        }
+      ],
+      "assignments": [
+        {
+          "id": "ff4ba0f6-96a7-41c3-8a09-bc3c1dddc582",
+          "handoffId": "2e9e3296-0075-44ee-b838-70068049194f",
+          "conversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+          "assignedAt": "2026-12-10T23:57:52.778Z",
+          "assignedBy": {
+            "kind": "system",
+            "reason": "automatic assignment"
+          },
+          "endedAt": null,
+          "endedReason": null
+        }
+      ],
+      "runs": [
+        {
+          "id": "f2a6a08f-a74e-4a0d-99b5-fa68ffdda696",
+          "handoffId": "2e9e3296-0075-44ee-b838-70068049194f",
+          "revision": 1,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "authorizationId": "1204826a-8f1c-42c6-9284-74622def7c71",
+          "scopeVersion": 1,
+          "destinationConversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+          "status": "failed",
+          "activitySessionId": null,
+          "providerSessionId": null,
+          "providerTurnId": null,
+          "workspaceId": null,
+          "workspaceBranch": null,
+          "reportMessageId": null,
+          "failure": "The implementation turn ended without a report.",
+          "reportRequestedAt": "2026-12-10T23:57:52.789Z",
+          "createdAt": "2026-12-10T23:57:52.779Z",
+          "startedAt": "2026-12-10T23:57:52.785Z",
+          "completedAt": "2026-12-10T23:57:52.794Z"
+        }
+      ],
+      "deliveries": [
+        {
+          "id": "87e5d9bb-a0e3-4e3e-8a41-c13c0413223c",
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "2e9e3296-0075-44ee-b838-70068049194f",
+          "revision": 1,
+          "runId": "f2a6a08f-a74e-4a0d-99b5-fa68ffdda696",
+          "sourceConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+          "destinationConversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+          "purpose": "implementation_instructions",
+          "messageId": "7a9b9967-03c0-4058-88c1-310f25055676",
+          "status": "delivered",
+          "idempotencyKey": "instructions:f2a6a08f-a74e-4a0d-99b5-fa68ffdda696",
+          "attemptCount": 1,
+          "failure": null,
+          "submittedAt": "2026-12-10T23:57:52.782Z",
+          "createdAt": "2026-12-10T23:57:52.781Z",
+          "updatedAt": "2026-12-10T23:57:52.786Z"
+        },
+        {
+          "id": "0d3360f1-a5a7-4335-813c-300a0420100e",
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "2e9e3296-0075-44ee-b838-70068049194f",
+          "revision": 1,
+          "runId": "f2a6a08f-a74e-4a0d-99b5-fa68ffdda696",
+          "sourceConversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+          "destinationConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+          "purpose": "failure_notification",
+          "messageId": "d5fec3c8-afc9-4e64-bafb-f97e8f084c57",
+          "status": "delivered",
+          "idempotencyKey": "outcome:f2a6a08f-a74e-4a0d-99b5-fa68ffdda696",
+          "attemptCount": 1,
+          "failure": null,
+          "submittedAt": "2026-12-10T23:57:52.796Z",
+          "createdAt": "2026-12-10T23:57:52.795Z",
+          "updatedAt": "2026-12-10T23:57:52.799Z"
+        }
+      ],
+      "reports": [],
+      "initiative": {
+        "id": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+        "title": "Speed up queries",
+        "status": "active",
+        "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+        "currentScopeVersion": 1
+      },
+      "attention": {
+        "kind": "failure",
+        "reason": "The latest attempt failed: The implementation turn ended without a report."
+      },
+      "waiting": null,
+      "conversations": {
+        "2fb6dab8-8231-422b-bb64-83376db66f30": {
+          "id": "2fb6dab8-8231-422b-bb64-83376db66f30",
+          "title": "Coordinate",
+          "typeName": "Manager",
+          "modelId": "gpt-6.1-terra",
+          "manager": true,
+          "archived": false,
+          "exists": true
+        },
+        "067618c2-fe67-1d8f-3702-fe9652dbb930": {
+          "id": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+          "title": "Tune the cache",
+          "typeName": "Task",
+          "modelId": "gpt-6.1-terra",
+          "manager": false,
+          "archived": false,
+          "exists": true
+        }
+      }
+    },
+    "/api/handoffs/2e9e3296-0075-44ee-b838-70068049194f?evidence=1": {
+      "handoff": {
+        "id": "2e9e3296-0075-44ee-b838-70068049194f",
+        "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+        "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+        "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+        "title": "Tune the cache",
+        "objective": "Index the events table.",
+        "status": "failed",
+        "currentRevision": 1,
+        "destinationConversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+        "relatedHandoffId": null,
+        "sourceMessageId": null,
+        "attentionReason": null,
+        "createdAt": "2026-12-10T23:57:52.775Z",
+        "updatedAt": "2026-12-10T23:57:52.794Z",
+        "closedAt": null
+      },
+      "revisions": [
+        {
+          "handoffId": "2e9e3296-0075-44ee-b838-70068049194f",
+          "revision": 1,
+          "scopeVersion": 1,
+          "objective": "Index the events table.",
+          "instructions": "Add an index on events(project_id, occurred_at) and measure.",
+          "requirements": [],
+          "constraints": [],
+          "acceptanceCriteria": ["Dashboard loads under one second"],
+          "verification": [],
+          "reason": null,
+          "sourceMessageId": null,
+          "createdBy": {
+            "kind": "conversation",
+            "conversationId": "2fb6dab8-8231-422b-bb64-83376db66f30"
+          },
+          "createdAt": "2026-12-10T23:57:52.775Z",
+          "committedAt": "2026-12-10T23:57:52.779Z"
+        }
+      ],
+      "assignments": [
+        {
+          "id": "ff4ba0f6-96a7-41c3-8a09-bc3c1dddc582",
+          "handoffId": "2e9e3296-0075-44ee-b838-70068049194f",
+          "conversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+          "assignedAt": "2026-12-10T23:57:52.778Z",
+          "assignedBy": {
+            "kind": "system",
+            "reason": "automatic assignment"
+          },
+          "endedAt": null,
+          "endedReason": null
+        }
+      ],
+      "runs": [
+        {
+          "id": "f2a6a08f-a74e-4a0d-99b5-fa68ffdda696",
+          "handoffId": "2e9e3296-0075-44ee-b838-70068049194f",
+          "revision": 1,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "authorizationId": "1204826a-8f1c-42c6-9284-74622def7c71",
+          "scopeVersion": 1,
+          "destinationConversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+          "status": "failed",
+          "activitySessionId": null,
+          "providerSessionId": null,
+          "providerTurnId": null,
+          "workspaceId": null,
+          "workspaceBranch": null,
+          "reportMessageId": null,
+          "failure": "The implementation turn ended without a report.",
+          "reportRequestedAt": "2026-12-10T23:57:52.789Z",
+          "createdAt": "2026-12-10T23:57:52.779Z",
+          "startedAt": "2026-12-10T23:57:52.785Z",
+          "completedAt": "2026-12-10T23:57:52.794Z"
+        }
+      ],
+      "deliveries": [
+        {
+          "id": "87e5d9bb-a0e3-4e3e-8a41-c13c0413223c",
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "2e9e3296-0075-44ee-b838-70068049194f",
+          "revision": 1,
+          "runId": "f2a6a08f-a74e-4a0d-99b5-fa68ffdda696",
+          "sourceConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+          "destinationConversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+          "purpose": "implementation_instructions",
+          "messageId": "7a9b9967-03c0-4058-88c1-310f25055676",
+          "status": "delivered",
+          "idempotencyKey": "instructions:f2a6a08f-a74e-4a0d-99b5-fa68ffdda696",
+          "attemptCount": 1,
+          "failure": null,
+          "submittedAt": "2026-12-10T23:57:52.782Z",
+          "createdAt": "2026-12-10T23:57:52.781Z",
+          "updatedAt": "2026-12-10T23:57:52.786Z"
+        },
+        {
+          "id": "0d3360f1-a5a7-4335-813c-300a0420100e",
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "2e9e3296-0075-44ee-b838-70068049194f",
+          "revision": 1,
+          "runId": "f2a6a08f-a74e-4a0d-99b5-fa68ffdda696",
+          "sourceConversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+          "destinationConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+          "purpose": "failure_notification",
+          "messageId": "d5fec3c8-afc9-4e64-bafb-f97e8f084c57",
+          "status": "delivered",
+          "idempotencyKey": "outcome:f2a6a08f-a74e-4a0d-99b5-fa68ffdda696",
+          "attemptCount": 1,
+          "failure": null,
+          "submittedAt": "2026-12-10T23:57:52.796Z",
+          "createdAt": "2026-12-10T23:57:52.795Z",
+          "updatedAt": "2026-12-10T23:57:52.799Z"
+        }
+      ],
+      "reports": [],
+      "initiative": {
+        "id": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+        "title": "Speed up queries",
+        "status": "active",
+        "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+        "currentScopeVersion": 1
+      },
+      "attention": {
+        "kind": "failure",
+        "reason": "The latest attempt failed: The implementation turn ended without a report."
+      },
+      "waiting": null,
+      "conversations": {
+        "2fb6dab8-8231-422b-bb64-83376db66f30": {
+          "id": "2fb6dab8-8231-422b-bb64-83376db66f30",
+          "title": "Coordinate",
+          "typeName": "Manager",
+          "modelId": "gpt-6.1-terra",
+          "manager": true,
+          "archived": false,
+          "exists": true
+        },
+        "067618c2-fe67-1d8f-3702-fe9652dbb930": {
+          "id": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+          "title": "Tune the cache",
+          "typeName": "Task",
+          "modelId": "gpt-6.1-terra",
+          "manager": false,
+          "archived": false,
+          "exists": true
+        }
+      },
+      "evidence": {
+        "f2a6a08f-a74e-4a0d-99b5-fa68ffdda696": {
+          "turnOutcome": "no_report",
+          "runtimeError": null,
+          "changedFiles": []
+        }
+      }
+    },
+    "/api/handoffs/2e9e3296-0075-44ee-b838-70068049194f/history?limit=200": {
+      "events": [
+        {
+          "id": "8f6bd314-3f4a-4dc7-acf3-57bc85d77dc8",
+          "sequence": 18,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "2e9e3296-0075-44ee-b838-70068049194f",
+          "runId": null,
+          "deliveryId": null,
+          "type": "handoff_created",
+          "actor": {
+            "kind": "conversation",
+            "conversationId": "2fb6dab8-8231-422b-bb64-83376db66f30"
+          },
+          "scopeVersion": null,
+          "revision": null,
+          "authorizationId": null,
+          "details": {
+            "title": "Tune the cache"
+          },
+          "occurredAt": "2026-12-10T23:57:52.775Z"
+        },
+        {
+          "id": "0db3648f-8c16-4cf7-994b-c65c70194e0b",
+          "sequence": 19,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "2e9e3296-0075-44ee-b838-70068049194f",
+          "runId": null,
+          "deliveryId": null,
+          "type": "revision_created",
+          "actor": {
+            "kind": "conversation",
+            "conversationId": "2fb6dab8-8231-422b-bb64-83376db66f30"
+          },
+          "scopeVersion": 1,
+          "revision": 1,
+          "authorizationId": null,
+          "details": {},
+          "occurredAt": "2026-12-10T23:57:52.775Z"
+        },
+        {
+          "id": "87ed2c3d-6a20-4e34-ba5a-7ff3a44f1a74",
+          "sequence": 20,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "2e9e3296-0075-44ee-b838-70068049194f",
+          "runId": null,
+          "deliveryId": null,
+          "type": "dispatch_requested",
+          "actor": {
+            "kind": "conversation",
+            "conversationId": "2fb6dab8-8231-422b-bb64-83376db66f30"
+          },
+          "scopeVersion": 1,
+          "revision": 1,
+          "authorizationId": "1204826a-8f1c-42c6-9284-74622def7c71",
+          "details": {
+            "requested": "automatic",
+            "newConversation": false
+          },
+          "occurredAt": "2026-12-10T23:57:52.776Z"
+        },
+        {
+          "id": "37329e70-e8d8-4333-9b14-e7fc56c92aa0",
+          "sequence": 21,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "2e9e3296-0075-44ee-b838-70068049194f",
+          "runId": null,
+          "deliveryId": null,
+          "type": "destination_assigned",
+          "actor": {
+            "kind": "system",
+            "reason": "automatic assignment"
+          },
+          "scopeVersion": null,
+          "revision": null,
+          "authorizationId": null,
+          "details": {
+            "conversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930",
+            "reason": "Automatic: new independent work."
+          },
+          "occurredAt": "2026-12-10T23:57:52.778Z"
+        },
+        {
+          "id": "682a1db5-d805-4e88-ad8c-3cb00bf18a81",
+          "sequence": 22,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "2e9e3296-0075-44ee-b838-70068049194f",
+          "runId": "f2a6a08f-a74e-4a0d-99b5-fa68ffdda696",
+          "deliveryId": null,
+          "type": "dispatch_requested",
+          "actor": {
+            "kind": "conversation",
+            "conversationId": "2fb6dab8-8231-422b-bb64-83376db66f30"
+          },
+          "scopeVersion": 1,
+          "revision": 1,
+          "authorizationId": "1204826a-8f1c-42c6-9284-74622def7c71",
+          "details": {
+            "destinationConversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930"
+          },
+          "occurredAt": "2026-12-10T23:57:52.779Z"
+        },
+        {
+          "id": "17e34673-1c6f-49d2-b148-30fad579c4f6",
+          "sequence": 23,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "2e9e3296-0075-44ee-b838-70068049194f",
+          "runId": "f2a6a08f-a74e-4a0d-99b5-fa68ffdda696",
+          "deliveryId": "87e5d9bb-a0e3-4e3e-8a41-c13c0413223c",
+          "type": "delivery_recorded",
+          "actor": {
+            "kind": "conversation",
+            "conversationId": "2fb6dab8-8231-422b-bb64-83376db66f30"
+          },
+          "scopeVersion": null,
+          "revision": 1,
+          "authorizationId": null,
+          "details": {
+            "purpose": "implementation_instructions"
+          },
+          "occurredAt": "2026-12-10T23:57:52.781Z"
+        },
+        {
+          "id": "e5617f3d-2368-4ce0-91b4-388e2c4f06de",
+          "sequence": 24,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "2e9e3296-0075-44ee-b838-70068049194f",
+          "runId": "f2a6a08f-a74e-4a0d-99b5-fa68ffdda696",
+          "deliveryId": null,
+          "type": "implementation_started",
+          "actor": {
+            "kind": "conversation",
+            "conversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930"
+          },
+          "scopeVersion": null,
+          "revision": 1,
+          "authorizationId": "1204826a-8f1c-42c6-9284-74622def7c71",
+          "details": {},
+          "occurredAt": "2026-12-10T23:57:52.785Z"
+        },
+        {
+          "id": "27b42094-56e2-43b5-9d7b-ba2b7ce245ca",
+          "sequence": 25,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "2e9e3296-0075-44ee-b838-70068049194f",
+          "runId": "f2a6a08f-a74e-4a0d-99b5-fa68ffdda696",
+          "deliveryId": "87e5d9bb-a0e3-4e3e-8a41-c13c0413223c",
+          "type": "delivery_succeeded",
+          "actor": {
+            "kind": "system",
+            "reason": "delivery outcome"
+          },
+          "scopeVersion": null,
+          "revision": null,
+          "authorizationId": null,
+          "details": {},
+          "occurredAt": "2026-12-10T23:57:52.786Z"
+        },
+        {
+          "id": "9f667be9-1c2c-47c6-a8e0-3dad09bbedd2",
+          "sequence": 26,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "2e9e3296-0075-44ee-b838-70068049194f",
+          "runId": "f2a6a08f-a74e-4a0d-99b5-fa68ffdda696",
+          "deliveryId": null,
+          "type": "report_requested",
+          "actor": {
+            "kind": "system",
+            "reason": "missing implementation report"
+          },
+          "scopeVersion": null,
+          "revision": 1,
+          "authorizationId": null,
+          "details": {},
+          "occurredAt": "2026-12-10T23:57:52.789Z"
+        },
+        {
+          "id": "c88ab072-f684-4e1d-9d98-e8f6ed5c7ef7",
+          "sequence": 27,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "2e9e3296-0075-44ee-b838-70068049194f",
+          "runId": "f2a6a08f-a74e-4a0d-99b5-fa68ffdda696",
+          "deliveryId": null,
+          "type": "implementation_failed",
+          "actor": {
+            "kind": "conversation",
+            "conversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930"
+          },
+          "scopeVersion": null,
+          "revision": 1,
+          "authorizationId": "1204826a-8f1c-42c6-9284-74622def7c71",
+          "details": {
+            "failure": "The implementation turn ended without a report."
+          },
+          "occurredAt": "2026-12-10T23:57:52.794Z"
+        },
+        {
+          "id": "854044b0-3293-46c7-a0b6-d677106386d0",
+          "sequence": 28,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "2e9e3296-0075-44ee-b838-70068049194f",
+          "runId": "f2a6a08f-a74e-4a0d-99b5-fa68ffdda696",
+          "deliveryId": "0d3360f1-a5a7-4335-813c-300a0420100e",
+          "type": "delivery_recorded",
+          "actor": {
+            "kind": "conversation",
+            "conversationId": "067618c2-fe67-1d8f-3702-fe9652dbb930"
+          },
+          "scopeVersion": null,
+          "revision": 1,
+          "authorizationId": null,
+          "details": {
+            "purpose": "failure_notification"
+          },
+          "occurredAt": "2026-12-10T23:57:52.795Z"
+        },
+        {
+          "id": "920bdc73-43f1-4bf4-a8a4-d82b60721a19",
+          "sequence": 29,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "2e9e3296-0075-44ee-b838-70068049194f",
+          "runId": "f2a6a08f-a74e-4a0d-99b5-fa68ffdda696",
+          "deliveryId": "0d3360f1-a5a7-4335-813c-300a0420100e",
+          "type": "delivery_succeeded",
+          "actor": {
+            "kind": "system",
+            "reason": "delivery outcome"
+          },
+          "scopeVersion": null,
+          "revision": null,
+          "authorizationId": null,
+          "details": {},
+          "occurredAt": "2026-12-10T23:57:52.799Z"
+        }
+      ],
+      "nextSequence": null
+    },
+    "/api/handoffs/0aa36c64-a249-42dc-8bca-fd7b52d79eb6": {
+      "handoff": {
+        "id": "0aa36c64-a249-42dc-8bca-fd7b52d79eb6",
+        "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+        "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+        "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+        "title": "Migrate the schema",
+        "objective": "Index the events table.",
+        "status": "draft",
+        "currentRevision": 1,
+        "destinationConversationId": null,
+        "relatedHandoffId": null,
+        "sourceMessageId": null,
+        "attentionReason": "Choose which conversation continues this work.",
+        "createdAt": "2026-12-10T23:57:52.804Z",
+        "updatedAt": "2026-12-10T23:57:52.804Z",
+        "closedAt": null
+      },
+      "revisions": [
+        {
+          "handoffId": "0aa36c64-a249-42dc-8bca-fd7b52d79eb6",
+          "revision": 1,
+          "scopeVersion": 1,
+          "objective": "Index the events table.",
+          "instructions": "Add an index on events(project_id, occurred_at) and measure.",
+          "requirements": [],
+          "constraints": [],
+          "acceptanceCriteria": ["Dashboard loads under one second"],
+          "verification": [],
+          "reason": null,
+          "sourceMessageId": null,
+          "createdBy": {
+            "kind": "conversation",
+            "conversationId": "2fb6dab8-8231-422b-bb64-83376db66f30"
+          },
+          "createdAt": "2026-12-10T23:57:52.804Z",
+          "committedAt": null
+        }
+      ],
+      "assignments": [],
+      "runs": [],
+      "deliveries": [],
+      "reports": [],
+      "initiative": {
+        "id": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+        "title": "Speed up queries",
+        "status": "active",
+        "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+        "currentScopeVersion": 1
+      },
+      "attention": {
+        "kind": "intervention",
+        "reason": "Choose which conversation continues this work."
+      },
+      "waiting": null,
+      "conversations": {
+        "2fb6dab8-8231-422b-bb64-83376db66f30": {
+          "id": "2fb6dab8-8231-422b-bb64-83376db66f30",
+          "title": "Coordinate",
+          "typeName": "Manager",
+          "modelId": "gpt-6.1-terra",
+          "manager": true,
+          "archived": false,
+          "exists": true
+        }
+      }
+    },
+    "/api/handoffs/0aa36c64-a249-42dc-8bca-fd7b52d79eb6?evidence=1": {
+      "handoff": {
+        "id": "0aa36c64-a249-42dc-8bca-fd7b52d79eb6",
+        "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+        "projectId": "1dc3ee4d-23c0-4bf7-a9b7-97a2a905850e",
+        "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+        "title": "Migrate the schema",
+        "objective": "Index the events table.",
+        "status": "draft",
+        "currentRevision": 1,
+        "destinationConversationId": null,
+        "relatedHandoffId": null,
+        "sourceMessageId": null,
+        "attentionReason": "Choose which conversation continues this work.",
+        "createdAt": "2026-12-10T23:57:52.804Z",
+        "updatedAt": "2026-12-10T23:57:52.804Z",
+        "closedAt": null
+      },
+      "revisions": [
+        {
+          "handoffId": "0aa36c64-a249-42dc-8bca-fd7b52d79eb6",
+          "revision": 1,
+          "scopeVersion": 1,
+          "objective": "Index the events table.",
+          "instructions": "Add an index on events(project_id, occurred_at) and measure.",
+          "requirements": [],
+          "constraints": [],
+          "acceptanceCriteria": ["Dashboard loads under one second"],
+          "verification": [],
+          "reason": null,
+          "sourceMessageId": null,
+          "createdBy": {
+            "kind": "conversation",
+            "conversationId": "2fb6dab8-8231-422b-bb64-83376db66f30"
+          },
+          "createdAt": "2026-12-10T23:57:52.804Z",
+          "committedAt": null
+        }
+      ],
+      "assignments": [],
+      "runs": [],
+      "deliveries": [],
+      "reports": [],
+      "initiative": {
+        "id": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+        "title": "Speed up queries",
+        "status": "active",
+        "managerConversationId": "2fb6dab8-8231-422b-bb64-83376db66f30",
+        "currentScopeVersion": 1
+      },
+      "attention": {
+        "kind": "intervention",
+        "reason": "Choose which conversation continues this work."
+      },
+      "waiting": null,
+      "conversations": {
+        "2fb6dab8-8231-422b-bb64-83376db66f30": {
+          "id": "2fb6dab8-8231-422b-bb64-83376db66f30",
+          "title": "Coordinate",
+          "typeName": "Manager",
+          "modelId": "gpt-6.1-terra",
+          "manager": true,
+          "archived": false,
+          "exists": true
+        }
+      },
+      "evidence": {}
+    },
+    "/api/handoffs/0aa36c64-a249-42dc-8bca-fd7b52d79eb6/history?limit=200": {
+      "events": [
+        {
+          "id": "148678b4-4301-434b-9af9-4862aa007112",
+          "sequence": 30,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "0aa36c64-a249-42dc-8bca-fd7b52d79eb6",
+          "runId": null,
+          "deliveryId": null,
+          "type": "handoff_created",
+          "actor": {
+            "kind": "conversation",
+            "conversationId": "2fb6dab8-8231-422b-bb64-83376db66f30"
+          },
+          "scopeVersion": null,
+          "revision": null,
+          "authorizationId": null,
+          "details": {
+            "title": "Migrate the schema"
+          },
+          "occurredAt": "2026-12-10T23:57:52.804Z"
+        },
+        {
+          "id": "4c256736-9177-4e8d-ad01-39adba95d701",
+          "sequence": 31,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "0aa36c64-a249-42dc-8bca-fd7b52d79eb6",
+          "runId": null,
+          "deliveryId": null,
+          "type": "revision_created",
+          "actor": {
+            "kind": "conversation",
+            "conversationId": "2fb6dab8-8231-422b-bb64-83376db66f30"
+          },
+          "scopeVersion": 1,
+          "revision": 1,
+          "authorizationId": null,
+          "details": {},
+          "occurredAt": "2026-12-10T23:57:52.804Z"
+        },
+        {
+          "id": "e4b67861-4f75-43d2-82f1-326c6f0574f7",
+          "sequence": 32,
+          "initiativeId": "ff55ccac-6c02-4ed9-bdf5-07a988f72a61",
+          "handoffId": "0aa36c64-a249-42dc-8bca-fd7b52d79eb6",
+          "runId": null,
+          "deliveryId": null,
+          "type": "attention_required",
+          "actor": {
+            "kind": "system",
+            "reason": "handoff coordinator"
+          },
+          "scopeVersion": null,
+          "revision": 1,
+          "authorizationId": null,
+          "details": {
+            "reason": "Choose which conversation continues this work."
+          },
+          "occurredAt": "2026-12-10T23:57:52.804Z"
+        }
+      ],
+      "nextSequence": null
+    }
+  }
+}

@@ -99,6 +99,23 @@ export {
   type RuntimeEvidence,
 } from './handoffMessages/handoffMessages'
 export {
+  handoffAttention,
+  initiativeAttention,
+  matchesHandoffFilter,
+} from './handoffAttention/handoffAttention'
+export { getHandoffOverview, readHandoffWaiting } from './handoffOverview/handoffOverview'
+export { getHandoffView } from './handoffViews/handoffViews'
+export {
+  clearHandoffAttention,
+  noteHandoffWaiting,
+} from './handoffWaiting/handoffWaiting'
+export {
+  HANDOFF_CHANGE_SIGNAL_PATH,
+  publishHandoffChanges,
+  readHandoffChangeSignal,
+  type HandoffChangeSignal,
+} from './handoffChanges/handoffChanges'
+export {
   handoffTransitions,
   initiativeTransitions,
 } from './handoffLifecycle/handoffLifecycle'

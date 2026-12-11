@@ -29,7 +29,7 @@ export function conversationMessageItems(props: {
             text: message.text,
             ...(message.ctas?.length ? { ctas: message.ctas } : {}),
             ...(message.answers?.length ? { answers: message.answers } : {}),
-            ...(provenance ? { provenance } : {}),
+            ...(provenance ? { provenance, handoff: message.handoff } : {}),
             createdAt: message.createdAt,
           },
           ...(message.changes?.length

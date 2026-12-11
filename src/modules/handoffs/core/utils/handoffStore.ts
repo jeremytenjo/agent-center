@@ -337,6 +337,7 @@ export type HandoffEventType =
   | 'clarification_resolved'
   | 'attention_required'
   | 'attention_cleared'
+  | 'dispatch_waiting'
 
 /**
  * Appends one event. Callers run it inside the same transaction as the state

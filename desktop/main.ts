@@ -18,7 +18,6 @@ import {
   utilityProcess,
 } from 'electron'
 import type { ChildProcess } from 'node:child_process'
-import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
 import {
   existsSync,
@@ -38,6 +37,7 @@ import {
   type BrowserControlView,
 } from './browserControl/createBrowserControlServer/createBrowserControlServer'
 import { buildDockMenu } from './buildDockMenu/buildDockMenu'
+import { spawnProjectServer } from './spawnProjectServer/spawnProjectServer'
 import { buildTitleBarMenu } from './buildTitleBarMenu/buildTitleBarMenu'
 import { buildTrayMenu, trayCountTitle } from './tray/tray'
 import { readInspectorRequest } from './inspectorRequest/inspectorRequest'
@@ -886,41 +886,26 @@ async function loadProject(
   const prebuilt =
     process.env.AGENT_CENTER_SOURCE !== '1' &&
     existsSync(path.join(home, renderer, 'index.html'))
-  const server = spawn(
-    process.execPath,
-    [
-      path.join(home, 'node_modules/vite/bin/vite.js'),
-      ...(prebuilt ? ['preview', '--outDir', renderer, '--mode', 'development'] : []),
-      '--host',
-      '127.0.0.1',
-      '--port',
-      String(port),
-      '--strictPort',
-    ],
-    {
-      cwd: home,
-      detached: process.platform !== 'win32',
-      env: {
-        ...process.env,
-        ELECTRON_RUN_AS_NODE: '1',
-        AC_ROOT: directory,
-        AGENT_CENTER_HOME: home,
-        AGENT_CENTER_DESKTOP: '1',
-        AGENT_CENTER_PUBLISHING_HOST_TOKEN: publishingHostToken,
-        AGENT_CENTER_SETTINGS_ROOT: settingsRoot,
-        AGENT_CENTER_GLOBAL_SETTINGS_ROOT: globalSettingsRoot(),
-        AGENT_CENTER_PROJECT_SETTINGS_DIR: path.join(userData, 'project-settings'),
-        AGENT_CENTER_PROVIDER_SCOPE: isHome ? 'global' : 'project',
-        ...(browserControlUrl && browserControlToken
-          ? {
-              AGENT_CENTER_BROWSER_CONTROL_URL: browserControlUrl,
-              AGENT_CENTER_BROWSER_CONTROL_TOKEN: browserControlToken,
-            }
-          : {}),
-      },
-      stdio: 'inherit',
+  const { server } = spawnProjectServer({
+    home,
+    directory,
+    port,
+    prebuilt,
+    renderer,
+    hostToken: publishingHostToken,
+    env: {
+      AGENT_CENTER_SETTINGS_ROOT: settingsRoot,
+      AGENT_CENTER_GLOBAL_SETTINGS_ROOT: globalSettingsRoot(),
+      AGENT_CENTER_PROJECT_SETTINGS_DIR: path.join(userData, 'project-settings'),
+      AGENT_CENTER_PROVIDER_SCOPE: isHome ? 'global' : 'project',
+      ...(browserControlUrl && browserControlToken
+        ? {
+            AGENT_CENTER_BROWSER_CONTROL_URL: browserControlUrl,
+            AGENT_CENTER_BROWSER_CONTROL_TOKEN: browserControlToken,
+          }
+        : {}),
     },
-  )
+  })
   target.server = server
   const url = `http://127.0.0.1:${port}`
   target.serverUrl = url

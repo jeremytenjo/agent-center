@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import useSWR from 'swr'
 import {
+  ArrowRightLeftIcon,
   BotIcon,
   CodeIcon,
   FolderIcon,
@@ -51,6 +52,7 @@ export type WorkspaceTabPanelId =
   | 'files'
   | 'source-code'
   | 'npm-scripts'
+  | 'handoffs'
   | 'settings'
   | 'content-studio'
 
@@ -97,6 +99,13 @@ export const WORKSPACE_TAB_COMMANDS: TabCommand[] = [
     label: 'NPM Scripts',
     keywords: ['scripts', 'package', 'run', 'tab', 'focus'],
     icon: ListChecksIcon,
+  },
+  {
+    actionId: 'focus-tab-handoffs',
+    panelId: 'handoffs',
+    label: 'Handoffs',
+    keywords: ['manager', 'delegation', 'initiatives', 'implementation', 'tab', 'focus'],
+    icon: ArrowRightLeftIcon,
   },
   {
     actionId: 'focus-tab-settings',

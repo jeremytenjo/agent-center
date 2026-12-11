@@ -26,6 +26,8 @@ import {
   reviseInitiativeScope,
   revokeInitiativeAuthorization,
 } from '../../core'
+import { announceHandoffChanges } from '../handoffChangeEvents/handoffChangeEvents'
+import { handoffViewRoutes } from '../handoffViewRoutes/handoffViewRoutes'
 
 /**
  * Initiative and handoff endpoints. Handlers validate, call the shared core,
@@ -89,8 +91,9 @@ const hostOnly = (route: Route): Route => ({
 const queryOf = (props: { url: URL }): Record<string, string> =>
   Object.fromEntries(props.url.searchParams.entries())
 
-const changed = (props: RouteProps): void =>
-  props.broadcast({ type: 'handoffs-changed', at: new Date().toISOString() })
+/** Announces the committed change on `/api/events`, with the ids it touched. */
+const changed = (props: RouteProps): Promise<void> =>
+  announceHandoffChanges({ root: props.options.root, broadcast: props.broadcast })
 
 const expectedScopeBodySchema = z
   .object({ expectedScopeVersion: z.number().int().min(1) })
@@ -124,7 +127,7 @@ const humanInitiativeRoute = (props: { suffix: string; action: HumanAction }): R
         input: await readBody({ request: route.request }),
         trustedHost: trustedHost(route),
       })
-      changed(route)
+      await changed(route)
       sendJson({ response: route.response, status: 200, body })
     },
   })
@@ -152,7 +155,7 @@ const routes: Route[] = [
         root: route.options.root,
         input: await readBody({ request: route.request }),
       })
-      changed(route)
+      await changed(route)
       sendJson({ response: route.response, status: 201, body })
     },
   },
@@ -196,7 +199,7 @@ const routes: Route[] = [
         initiativeId: route.match[1],
         input: await readBody({ request: route.request }),
       })
-      changed(route)
+      await changed(route)
       sendJson({ response: route.response, status: 201, body })
     },
   },
@@ -213,7 +216,7 @@ const routes: Route[] = [
         initiativeId: route.match[1],
         expectedScopeVersion: input.expectedScopeVersion,
       })
-      changed(route)
+      await changed(route)
       sendJson({ response: route.response, status: 200, body })
     },
   },
@@ -227,7 +230,7 @@ const routes: Route[] = [
         input: await readBody({ request: route.request }),
         trustedHost: trustedHost(route),
       })
-      changed(route)
+      await changed(route)
       sendJson({ response: route.response, status: 200, body })
     },
   },
@@ -260,21 +263,12 @@ const routes: Route[] = [
         root: route.options.root,
         input: await readBody({ request: route.request }),
       })
-      changed(route)
+      await changed(route)
       sendJson({ response: route.response, status: 201, body })
     },
   },
-  {
-    method: 'GET',
-    path: handoffPath(),
-    handle: async ({ response, options, match }) => {
-      sendJson({
-        response,
-        status: 200,
-        body: await getHandoff({ root: options.root, handoffId: match[1] }),
-      })
-    },
-  },
+  // GET /api/handoffs/overview and /api/handoffs/:id are the read views.
+  ...handoffViewRoutes,
   {
     method: 'GET',
     path: handoffPath('/history'),
@@ -306,7 +300,7 @@ const routes: Route[] = [
         handoffId: route.match[1],
         input: await readBody({ request: route.request }),
       })
-      changed(route)
+      await changed(route)
       sendJson({ response: route.response, status: 201, body })
     },
   },
@@ -319,7 +313,7 @@ const routes: Route[] = [
         handoffId: route.match[1],
         input: await readBody({ request: route.request }),
       })
-      changed(route)
+      await changed(route)
       sendJson({ response: route.response, status: 200, body })
     },
   },
@@ -341,7 +335,7 @@ const routes: Route[] = [
         },
         reason: input.reason,
       })
-      changed(route)
+      await changed(route)
       sendJson({ response: route.response, status: 200, body })
     },
   },

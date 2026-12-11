@@ -57,6 +57,12 @@ export const KEYBOARD_SHORTCUT_ACTIONS: KeyboardShortcutAction[] = [
     defaultBinding: 'mod+6',
   },
   {
+    id: 'focus-tab-handoffs',
+    label: 'Focus Handoffs tab',
+    description: 'Switch focus to the Handoffs tab in the workspace.',
+    defaultBinding: 'mod+7',
+  },
+  {
     id: 'toggle-agents',
     label: 'Toggle agents sidebar',
     description: 'Show or hide the agents sidebar.',
@@ -110,6 +116,7 @@ export const DEFAULT_KEYBOARD_SHORTCUTS = {
   'focus-tab-source-code': 'mod+4',
   'focus-tab-npm-scripts': 'mod+5',
   'focus-tab-settings': 'mod+6',
+  'focus-tab-handoffs': 'mod+7',
   'toggle-agents': 'mod+b',
   'new-feature': 'mod+shift+n',
   'open-workspace': 'mod+shift+o',

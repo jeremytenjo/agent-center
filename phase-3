@@ -1,0 +1,2162 @@
+# Phase 3 — Handoffs Workspace Interface
+
+## Objective
+
+Implement Phase 3 of Agent Handoffs in Agent Center.
+
+Phase 1 established the Manager Agent type, initiative authorization, handoff persistence, lifecycle management, and domain architecture.
+
+Phase 2 activated autonomous agent collaboration, including automatic implementation agent creation and reuse, handoff dispatch, implementation report delivery, Manager reviews, and revision cycles.
+
+Phase 3 must introduce a native workspace interface that gives users visibility into autonomous implementations without requiring them to manually manage implementation agents.
+
+The primary deliverable is a dockable Handoffs workspace panel, supported by inline conversation cards, real-time state synchronization, initiative controls, and navigation between related conversations.
+
+**The user manages the Manager Agent. The Manager Agent manages implementation agents.**
+
+The interface should make autonomous collaboration understandable, observable, and controllable without adding unnecessary interaction requirements.
+
+Do not introduce a separate orchestration system, project management system, conversation interface, or execution engine.
+
+## 1. Approved product experience
+
+Agent Center should provide three complementary surfaces:
+
+### Existing Agents rail
+
+The existing project-wide Agents rail remains the primary navigation mechanism for agent conversations.
+
+It continues to display Manager Agents, Task agents, and other existing agent types.
+
+Do not replace the Agents rail or introduce a permanent Manager-to-implementation-agent hierarchy.
+
+Implementation conversations remain ordinary Agent Center conversations.
+
+### Manager conversation
+
+The Manager conversation remains the primary surface for:
+
+- Product discovery.
+- Research.
+- Architectural discussion.
+- Implementation planning.
+- Initiative authorization.
+- Delegation.
+- Implementation reviews.
+- User decisions.
+- Final initiative reports.
+
+Introduce compact inline handoff cards that communicate meaningful implementation activity without overwhelming the conversation with operational details.
+
+### Handoffs workspace panel
+
+Introduce a dedicated dockable panel that provides:
+
+- Current-agent and current-project scopes.
+- Multiple concurrent Manager conversations.
+- Initiatives grouped by originating Manager.
+- Handoffs grouped by initiative.
+- Implementation status.
+- Assigned implementation agents.
+- Execution progress at the lifecycle level.
+- Actionable attention indicators.
+- Handoff details.
+- Revision history.
+- Execution-attempt history.
+- Navigation to related conversations.
+- Initiative authorization and control actions.
+
+The Manager conversation and Handoffs panel must display the same underlying domain records.
+
+Do not introduce duplicate independently mutable lifecycle state.
+
+## 2. Repository review
+
+Repository:
+
+https://github.com/jeremytenjo/agent-center
+
+Before implementing anything, read:
+
+- AGENTS.md
+- CODING_PRACTICES.md
+- README.md
+- docs/agent-handoffs.md
+- docs/local-database.md
+- docs/usage.md
+- docs/agent-center-reference.md
+
+The reported implementation commits are:
+
+- Phase 1: `80e09e7`
+- Phase 2: `b94c942`
+- Phase 2 verification and test fixes: `980199b`
+
+Verify these commits and inspect the current checkout.
+
+Do not assume the current implementation exactly matches the previous reports.
+
+Preserve existing user changes and uncommitted work.
+
+Inspect the existing implementation of:
+
+- src/modules/handoffs/core/
+- src/modules/handoffs/server/
+- src/schemas/handoff.schema.ts
+- src/schemas/handoffTools.schema.ts
+- src/core/agents/agentConversations/
+- src/core/agents/agentTypes/
+- src/core/agents/agentWorktrees/
+- src/server/agents/runtimeRecovery/
+- src/server/agents/conversationRunner/
+- src/server/agents/runtimeActivity/
+- src/server/agents/providerEvents/
+- src/components/DockableWorkspace/
+- src/pages/WorkspacePage/
+- src/components/AgentConversationPane/
+- src/components/ConversationThread/
+- src/components/ConversationMessage/
+- src/components/AgentInteractionCards/
+- src/components/InitiativeAuthorizationCard/
+- src/components/HandoffProvenanceLine/
+- src/components/NotificationPopover/
+- src/lib/handoffProvenance/
+- src/lib/apiEvents/
+- Existing useConversation implementation.
+- Existing project and active conversation state.
+- Existing panel registration and workspace persistence.
+- Existing desktop handoff control IPC.
+- Existing API client and query hooks.
+- Existing browser and desktop end-to-end testing infrastructure.
+
+Adjust these paths if files have moved.
+
+Reuse existing architecture, components, utilities, schemas, and patterns.
+
+Preserve the module-based organization introduced during Phase 1.
+
+## 3. Phase 2 implementation baseline
+
+Phase 2 reportedly provides:
+
+- Built-in Manager Agent.
+- Initiative-level human authorization.
+- Trusted runtime-issued agent identity.
+- Agent-facing handoff MCP tools.
+- Automatic implementation conversation assignment.
+- Automatic implementation conversation reuse.
+- Durable handoff dispatch.
+- Existing conversation runner integration.
+- Structured implementation reports.
+- Automatic report routing.
+- Manager review and revision cycles.
+- Pause, resume, revocation, and cancellation.
+- Runtime recovery.
+- Execution limits.
+- Conversation message provenance.
+- InitiativeAuthorizationCard.
+- HandoffProvenanceLine.
+
+The reported verification results from December 8, 2026, are:
+
+- Type checking: passed.
+- Unit tests: 993 passed, 4 opt-in tests skipped.
+- Browser tests: 50 passed.
+- Desktop end-to-end tests: 47 passed.
+- Real Claude Code handoff: passed.
+- Real Antigravity handoff: passed.
+- Real Codex handoff: not verified.
+- Real DeepSeek Harness handoff: not verified.
+
+These are historical implementation results.
+
+Verify relevant behavior against the current checkout.
+
+Do not represent unverified provider integrations as fully validated.
+
+## 4. Phase 3 foundation hardening
+
+Address the following issues before building the complete interface.
+
+### 4.1 Supervisor-side event propagation
+
+Phase 2 reports that supervisor-side handoff mutations do not propagate through the existing `/api/events` stream.
+
+The InitiativeAuthorizationCard currently polls the API every three seconds.
+
+This is insufficient as the primary synchronization mechanism for a workspace containing multiple live implementations, inline cards, and attention counters.
+
+Extend the existing event infrastructure so meaningful supervisor-side handoff changes reach the frontend.
+
+Inspect:
+
+- The runtime journal.
+- Runtime supervisor communication.
+- Existing server-side event broadcasting.
+- Existing `/api/events` subscriptions.
+- Existing query invalidation mechanisms.
+- Existing runtime event reconciliation.
+
+Prefer extending the existing runtime journal or another established supervisor-to-server communication mechanism.
+
+Do not introduce another WebSocket server, event bus, or streaming infrastructure.
+
+The frontend should receive the existing `handoffs-changed` event or an appropriately extended version of it when relevant state changes occur.
+
+Relevant changes include:
+
+- Initiative creation.
+- Authorization requested.
+- Authorization granted.
+- Initiative paused.
+- Initiative resumed.
+- Authorization revoked.
+- Initiative cancelled.
+- Initiative completed.
+- Handoff creation.
+- Handoff queued.
+- Destination assigned.
+- Destination replaced.
+- Implementation started.
+- Clarification required.
+- Implementation report submitted.
+- Implementation report delivered.
+- Manager review recorded.
+- Revision created.
+- Handoff accepted.
+- Execution failed.
+- Execution interrupted.
+- Attention required.
+- Execution limit reached.
+
+Include enough project and entity identification to invalidate relevant queries without broadcasting sensitive implementation content unnecessarily.
+
+Avoid broadcasting repeated events on every coordinator cycle when no meaningful state has changed.
+
+Ensure events are emitted after successful persistence.
+
+Handle reconnects, missed events, and application reloads by refreshing authoritative API data.
+
+Do not assume the event stream itself is authoritative storage.
+
+### 4.2 Replace primary polling
+
+Update the existing InitiativeAuthorizationCard to use shared event-driven handoff data.
+
+The Handoffs panel, inline handoff cards, initiative authorization interface, and attention indicators should react to the same authoritative state.
+
+Remove continuous short-interval polling where reliable event propagation makes it unnecessary.
+
+A bounded reconciliation or fallback refresh mechanism is acceptable where needed.
+
+Do not introduce a separate polling loop for every rendered handoff card.
+
+### 4.3 Concurrent Manager verification
+
+Phase 2 supports concurrent Managers through domain ownership rules and storage constraints, but no dedicated multi-Manager end-to-end test was reported.
+
+Add a deterministic end-to-end test demonstrating two Manager conversations independently coordinating authorized initiatives.
+
+Verify:
+
+- Each Manager owns its own initiative.
+- Each Manager creates its own handoffs.
+- Automatic assignment operates correctly.
+- Implementations run concurrently when workspace configuration permits.
+- Reports return to their correct originating Managers.
+- No cross-Manager mutation is permitted.
+- Manager continuation remains isolated.
+- Execution limits remain independent.
+- The Handoffs panel presents both Managers accurately.
+- Current-agent filtering presents only the relevant relationships.
+
+Use existing deterministic provider fixtures.
+
+Do not require paid provider usage for the standard automated test suite.
+
+### 4.4 Shared workspace safety
+
+Phase 2 reports that implementation agents use normal Agent Center conversations and their worktrees.
+
+However, the report does not establish that concurrent implementations are safe when automatic worktree isolation is disabled.
+
+Inspect the existing workspace and worktree configuration mechanisms.
+
+Verify that independent implementations cannot accidentally execute conflicting write operations in the same shared workspace.
+
+When safe isolation cannot be established:
+
+- Serialize incompatible implementation executions.
+- Preserve queued handoffs.
+- Expose an understandable waiting reason.
+- Do not silently create worktrees contrary to project configuration.
+- Do not interrupt unrelated conversations.
+
+Prefer reusing existing runtime ownership and workspace coordination mechanisms.
+
+Do not introduce a competing worktree manager.
+
+Document the actual guarantees and limitations.
+
+Add regression tests for isolated and shared-workspace configurations.
+
+### 4.5 Targeted crash recovery verification
+
+Phase 2 implemented recovery but did not verify process termination at each critical execution boundary.
+
+Add targeted fault-injection or process-recovery tests for the highest-risk transitions.
+
+Prioritize:
+
+- Implementation conversation created before assignment persistence.
+- Execution reservation created before instruction submission.
+- Delivery marked submitted before provider invocation.
+- Provider invocation started before runtime acknowledgment.
+- Implementation report persisted before routing.
+- Report delivered before Manager continuation acknowledgment.
+
+Verify that recovery does not blindly duplicate provider turns, conversations, or reports.
+
+A conversation message marker may establish that a message was persisted, but it does not necessarily establish that the provider executed it.
+
+Inspect the actual runner and journal guarantees.
+
+Distinguish:
+
+- Message persisted.
+- Provider submission attempted.
+- Runtime execution confirmed.
+- Runtime execution completed.
+- Execution ownership uncertain.
+
+When a state cannot be reconciled safely, preserve the uncertainty and surface an actionable attention reason.
+
+Do not claim exactly-once provider execution unless it is actually guaranteed.
+
+Keep broader crash-window coverage and advanced recovery improvements available for Phase 6.
+
+### 4.6 Local authorization boundary review
+
+Phase 2 uses runtime-issued conversation credentials and a separate desktop host credential.
+
+Its documented same-OS-user limitation remains.
+
+Review the current implementation to verify that:
+
+- Agent-facing tools do not receive the desktop host credential.
+- Ordinary agent process environments do not inherit the desktop host credential.
+- Unauthenticated HTTP mutations cannot authorize or resume initiatives.
+- Agent-facing credentials cannot invoke human-only controls.
+- Desktop IPC exposes only narrow validated operations.
+- Initiative and project identifiers are validated.
+- Credentials do not appear in transcripts, UI responses, or ordinary logs.
+
+Do not claim complete isolation against arbitrary processes running under the same OS user.
+
+Document any unresolved security limitations.
+
+Do not introduce a new general-purpose sandbox architecture in Phase 3.
+
+If a consequential authorization flaw is discovered, correct it before enabling related interface actions.
+
+## 5. Handoffs workspace panel
+
+Introduce a new panel using Agent Center's existing dockable workspace infrastructure.
+
+Panel identifier:
+
+`handoffs`
+
+Display name:
+
+Handoffs
+
+Choose an appropriate existing icon, preferably one representing delegation or exchange, consistent with Agent Center's iconography.
+
+Register it alongside existing dockable workspace panels.
+
+The panel must support the existing workspace behavior, including:
+
+- Opening and closing.
+- Docking.
+- Resizing.
+- Existing layout persistence.
+- Existing panel placement mechanisms.
+- Existing panel activation conventions.
+- Existing project switching behavior.
+
+Inspect how Browser, Terminal, Files, Source Code, NPM Scripts, and other panels are registered.
+
+Reuse the existing panel registration mechanism.
+
+Do not create a separate dashboard route.
+
+Do not introduce a new docking library.
+
+Do not add another permanent sidebar.
+
+### Panel opening
+
+The panel should be accessible through the existing workspace panel controls.
+
+Support opening the panel directly from:
+
+- An inline handoff card.
+- A Manager conversation.
+- An implementation conversation.
+- Relevant attention indicators.
+
+Use the existing `workspace-show-panel` event or its current equivalent.
+
+Support selecting a specific handoff when the panel is opened through a contextual action.
+
+Do not require the user to manually search for a handoff after clicking View handoff.
+
+## 6. Panel header
+
+The panel header should remain compact and consistent with other workspace panels.
+
+Include:
+
+- Handoffs title.
+- Existing panel controls.
+- Scope selector.
+- Optional status or attention summary where space permits.
+
+Avoid a large dashboard-style header.
+
+Do not duplicate the main workspace's navigation.
+
+Use the available panel width efficiently.
+
+The panel must remain usable when docked in a narrow workspace column.
+
+## 7. Scope selection
+
+Support two scopes:
+
+- Current agent.
+- Current project.
+
+Use a compact segmented control or an equivalent existing control.
+
+### Current agent scope
+
+When the active conversation is a Manager:
+
+- Display initiatives owned by that Manager.
+- Display handoffs originating from that Manager.
+- Display associated implementation agents.
+- Include active and historical handoffs.
+
+When the active conversation is an implementation agent:
+
+- Display handoffs assigned to that conversation.
+- Display relevant previous assignments where supported.
+- Display the originating Manager.
+- Display the relevant initiative.
+- Include active and historical work.
+
+When the active conversation has no handoff relationships:
+
+- Show an appropriate empty state.
+- Provide a way to switch to current-project scope.
+- Do not expose unrelated handoffs automatically.
+
+Current-agent scope must update when the user changes the active conversation.
+
+Do not infer Manager identity from the conversation name.
+
+Use the canonical built-in Manager identity.
+
+### Current project scope
+
+Display all initiatives and handoffs belonging to the currently selected project.
+
+Support multiple Manager conversations and concurrent implementations.
+
+Do not expose records from other projects.
+
+When switching projects:
+
+- Clear invalid selections.
+- Fetch the appropriate project-scoped records.
+- Prevent stale data from a previous project appearing in the new project.
+
+### Default scope
+
+Prefer current-agent scope when the active conversation is a Manager or an implementation agent with handoff relationships.
+
+Otherwise, prefer current-project scope.
+
+Preserve an explicit user-selected scope according to existing workspace state conventions.
+
+Do not continuously override the user's selection when the active conversation changes.
+
+## 8. Summary and attention indicators
+
+Provide a compact summary of meaningful handoff activity.
+
+Suggested summary values:
+
+- Active.
+- Queued.
+- Needs attention.
+
+These values should help users understand what is happening without inspecting every Manager group.
+
+The exact presentation may be adapted to the existing workspace design.
+
+Avoid oversized metric cards inside a narrow dockable panel.
+
+### Attention classification
+
+Derive attention from existing persisted initiative, handoff, execution, and delivery state.
+
+Examples:
+
+- Initiative awaiting human authorization.
+- Initiative awaiting a significant decision.
+- Execution limit reached.
+- Handoff requiring clarification.
+- Failed execution requiring intervention.
+- Interrupted execution requiring intervention.
+- Unresolved delivery failure.
+- Uncertain runtime ownership.
+- Explicit `attention_reason`.
+- Unsupported or unavailable execution capability.
+
+Do not classify every queued handoff as requiring attention.
+
+Do not classify a routine Manager review as requiring human attention when the Manager can review autonomously.
+
+Do not treat every historical failed attempt as an active attention item when a subsequent retry resolved the problem.
+
+Do not double-count an initiative-level issue once for every associated handoff.
+
+Define a centralized attention derivation function or equivalent shared selector.
+
+The panel, toolbar counter, and inline cards should use consistent attention semantics.
+
+When attention state is resolved, associated indicators should clear automatically.
+
+Do not introduce a second independently editable attention status.
+
+## 9. Manager grouping
+
+In current-project scope, organize records hierarchically:
+
+Manager conversation  
+→ Initiative  
+→ Handoff
+
+This represents collaboration relationships, not permanent agent ownership.
+
+### Manager group
+
+Each Manager group should show:
+
+- Manager conversation name.
+- Existing Manager icon.
+- Relevant active handoff count.
+- Attention indicator when applicable.
+- Expand or collapse behavior.
+- Navigation to the Manager conversation.
+
+Support multiple Manager groups.
+
+Use the actual conversation title instead of a generic label such as Manager 1.
+
+If an originating Manager is archived or deleted:
+
+- Preserve accessible historical records according to existing retention policies.
+- Present its unavailable or archived status accurately.
+- Do not provide navigation to a nonexistent conversation.
+
+Do not place legacy custom Manager conversations in the built-in Manager group.
+
+### Initiative group
+
+Within each Manager group, display initiatives.
+
+Each initiative should show:
+
+- Initiative title.
+- Lifecycle status.
+- Authorization status when meaningful.
+- Handoff count.
+- Progress derived from actual handoff outcomes.
+- Attention state when applicable.
+
+An initiative awaiting authorization must remain visible even when it has no handoffs.
+
+An initiative should not disappear merely because all of its handoffs are completed.
+
+Do not display fabricated completion percentages.
+
+If progress is displayed, use a grounded representation such as accepted handoffs out of currently defined handoffs.
+
+Clearly distinguish that value from completion of the entire initiative scope.
+
+### Handoff item
+
+Within each initiative, display the associated handoffs.
+
+Each item should show:
+
+- Handoff title.
+- Current lifecycle status.
+- Current or relevant revision.
+- Assigned implementation conversation when available.
+- Relevant waiting or attention reason.
+- Meaningful timestamps where space permits.
+
+The visual hierarchy should prioritize:
+
+1. What work is being performed.
+2. Whether it is active, waiting, or complete.
+3. Which implementation conversation is responsible.
+4. Whether the user needs to intervene.
+
+Avoid showing internal identifiers as primary interface labels.
+
+## 10. Handoff list design
+
+Use Agent Center's existing dark and light theme conventions.
+
+The panel should feel like a native developer workspace.
+
+Prefer:
+
+- Compact rows.
+- Subtle dividers.
+- Existing status indicators.
+- Existing semantic colors.
+- Clear typography hierarchy.
+- Appropriate indentation.
+- Small, consistent icons.
+- Responsive text truncation.
+- Tooltips for truncated labels where needed.
+
+Avoid:
+
+- Large decorative cards for every list item.
+- Excessive borders.
+- Background gradients.
+- Glow effects.
+- Oversized metrics.
+- Multiple competing status badges.
+- Repeated redundant labels.
+- Decorative visual elements that reduce information density.
+
+Suggested structure:
+
+Handoffs
+
+Current agent | Current project
+
+Active: 2 · Queued: 1 · Needs attention: 1
+
+Filter: All handoffs
+
+Manager: Onboarding redesign
+
+  Initiative: New onboarding experience
+
+    Implement welcome screens
+    Implementing · Onboarding implementation
+
+    Integrate authentication
+    Queued · Authentication implementation
+
+    Create reusable components
+    Accepted · Onboarding implementation
+
+Manager: Database improvements
+
+  Initiative: Improve query performance
+
+    Optimize query execution
+    Awaiting review · Database implementation
+
+    Add missing indexes
+    Clarification required · Database implementation
+
+This is a conceptual structure, not a requirement to copy the exact visual layout.
+
+Adapt it to the current application design.
+
+## 11. Filtering and ordering
+
+Support meaningful status filters.
+
+Suggested filters:
+
+- All handoffs.
+- Active.
+- Queued.
+- Needs attention.
+- Completed.
+
+Additional filters may be introduced only if they materially improve usability.
+
+Use shared selectors or existing API filters rather than implementing inconsistent status interpretation in individual components.
+
+Define the exact membership of each filter.
+
+For example:
+
+- Active includes currently implementing work and other unresolved active execution states.
+- Queued includes work waiting for execution.
+- Needs attention uses the centralized actionable attention classification.
+- Completed includes accepted and appropriate terminal outcomes, clearly distinguishing success from failure or cancellation.
+
+Ensure filters operate consistently across Manager and initiative grouping.
+
+When a filter removes all matching handoffs from a group, hide the empty group unless an initiative-level attention state still matches the selected filter.
+
+### Ordering
+
+Prioritize actionable and active work.
+
+Suggested default ordering:
+
+1. Needs human attention.
+2. Implementing.
+3. Queued or waiting.
+4. Awaiting autonomous review.
+5. Recently completed.
+6. Older terminal work.
+
+Preserve stable ordering when records have equivalent priority.
+
+Avoid rearranging the entire panel every time a runtime event arrives.
+
+Use existing creation and update timestamps.
+
+Support cursor pagination according to existing API contracts.
+
+Do not fetch unbounded project history.
+
+Ensure summary counts remain accurate when list results are paginated.
+
+## 12. Handoff status presentation
+
+Use existing domain states as the authoritative source.
+
+Do not create a competing frontend lifecycle model.
+
+Support states including:
+
+- Draft.
+- Ready.
+- Queued.
+- Implementing.
+- Clarification required.
+- Awaiting review.
+- Changes requested.
+- Accepted.
+- Failed.
+- Cancelled.
+
+Also display relevant execution-attempt states, including reserved, running, completed, failed, and interrupted, where supported by the existing schema.
+
+Translate internal values into readable labels.
+
+Examples:
+
+- `clarification_required` → Clarification required
+- `awaiting_review` → Awaiting review
+- `changes_requested` → Changes requested
+
+Use the existing semantic color system.
+
+Color should supplement text, not replace it.
+
+Distinguish:
+
+- Active runtime execution.
+- Waiting for runtime availability.
+- Waiting for workspace availability.
+- Waiting for Manager review.
+- Waiting for human intervention.
+- Completed implementation.
+- Accepted implementation.
+- Failed or interrupted execution.
+
+An implementation agent submitting a completed report does not mean the Manager has accepted the handoff.
+
+Do not collapse those two states into one.
+
+## 13. Selected handoff detail experience
+
+Selecting a handoff opens its detail view inside the existing dockable Handoffs panel.
+
+Prefer a list-to-detail navigation pattern that remains usable at narrow widths.
+
+If the existing workspace supports an appropriate wider split-view pattern, reuse it without making it mandatory.
+
+Do not introduce a separate application page merely to display handoff details.
+
+The detail header should show:
+
+- Handoff title.
+- Originating Manager.
+- Initiative title.
+- Current status.
+- Current revision.
+- Assigned implementation conversation.
+- Relevant attention or waiting reason.
+- Navigation back to the handoff list.
+
+Provide contextual actions such as:
+
+- Open Manager conversation.
+- Open implementation conversation.
+- View initiative.
+- View relevant history.
+
+Actions should navigate using existing conversation and workspace mechanisms.
+
+Establish the eventual detail layout with three tabs:
+
+- Exchange.
+- Live output.
+- Artifacts.
+
+Phase 3 must establish the layout and provide useful foundational information.
+
+Phase 4 will implement richer observability, full execution stream integration, and artifact previews.
+
+Do not implement nonfunctional placeholder buttons or pretend future capabilities are operational.
+
+## 14. Exchange tab
+
+Implement a useful initial Exchange view using existing persisted handoff data.
+
+The Exchange tab represents communication between the Manager and implementation agent.
+
+Display available records such as:
+
+- Initial implementation instructions.
+- Subsequent revisions.
+- Implementation reports.
+- Manager review feedback.
+- Relevant clarification notices.
+- Report-recovery requests where meaningful.
+- Important failure or interruption notices.
+
+Group related records by revision or execution attempt where appropriate.
+
+Show:
+
+- Actual author or origin.
+- Destination where meaningful.
+- Message purpose.
+- Relevant timestamp.
+- Delivery status.
+- Revision or execution reference.
+
+Reuse existing Markdown rendering and conversation presentation components.
+
+Do not create another Markdown renderer.
+
+Preserve structured implementation report information.
+
+Show reported verification results separately from runtime-observed evidence.
+
+Do not reproduce the Manager's entire conversation.
+
+Do not reproduce the implementation agent's entire conversation.
+
+The Exchange view should display handoff-specific communication, not unrelated conversation messages.
+
+### Initial Exchange scope
+
+Phase 3 should provide:
+
+- Readable implementation instructions.
+- Readable structured reports.
+- Recorded Manager review outcomes.
+- Revision navigation.
+- Relevant delivery and lifecycle information.
+- Links to original conversation messages where supported.
+
+Phase 4 will expand the experience with richer evidence presentation, complete interaction rendering, and deeper observability.
+
+## 15. Live output tab
+
+Establish the Live output detail surface without introducing another execution-streaming system.
+
+During Phase 3, display available execution information such as:
+
+- Current implementation conversation.
+- Active execution attempt.
+- Runtime status.
+- Provider or model information where already available.
+- Start time.
+- Elapsed duration if accurately derived.
+- Relevant waiting or interruption reason.
+- Existing activity or runtime session references.
+
+Provide a working action to open the implementation conversation at the relevant execution context.
+
+If a small existing runtime component can be reused safely, it may be embedded.
+
+Do not build the complete live output streaming experience during Phase 3.
+
+Do not duplicate provider event data into handoff storage.
+
+Do not fabricate terminal output, tool calls, or execution progress.
+
+If detailed live output is not yet available within the panel, explain that the current implementation conversation contains the full execution activity.
+
+Phase 4 will integrate:
+
+- Existing provider event streams.
+- Existing tool call presentation.
+- Existing agent plans.
+- Existing terminal output.
+- Existing runtime activity.
+- Execution-attempt-specific filtering.
+
+## 16. Artifacts tab
+
+Establish a useful initial Artifacts surface using existing persisted references.
+
+Display available:
+
+- Reported files changed.
+- Existing artifact references.
+- Test result summaries.
+- Existing runtime-observed changed-file evidence.
+- Relevant attachments.
+- Existing Git or workspace references.
+
+Clearly distinguish:
+
+- Artifacts reported by the implementation agent.
+- Artifacts actually recorded by Agent Center.
+- Verification results reported by the agent.
+- Independently observed execution evidence.
+
+Use existing file-opening, attachment, and workspace navigation mechanisms where available.
+
+Do not invent paths or claim files exist merely because an implementation report references them.
+
+Validate project and workspace boundaries before opening file references.
+
+Do not automatically open arbitrary external URLs or execute artifact content.
+
+Phase 4 will implement richer integrations such as:
+
+- Git diff previews.
+- Screenshot previews.
+- Test evidence presentation.
+- Existing browser preview integration.
+- Rich artifact inspection.
+
+Do not implement an independent artifact storage system.
+
+## 17. Revision history
+
+Provide access to all existing handoff revisions.
+
+Each revision should display:
+
+- Revision number.
+- Creation time.
+- Revision reason.
+- Relevant scope version.
+- Instructions.
+- Associated execution attempts.
+- Review outcome where available.
+
+The current revision should be identifiable.
+
+Historical revisions must remain readable after new revisions are created.
+
+Do not allow previous immutable instructions to be edited through the interface.
+
+Do not expose a generic revision editor that bypasses Manager ownership and initiative authorization.
+
+The Manager remains responsible for preparing implementation revisions.
+
+The user should not need to manually coordinate revision instructions through the Handoffs panel.
+
+## 18. Execution-attempt history
+
+Provide an execution history for the selected handoff.
+
+Each execution attempt should display:
+
+- Attempt number or another readable identifier.
+- Associated revision.
+- Assigned implementation conversation.
+- Runtime status.
+- Started time.
+- Completed time where applicable.
+- Failure or interruption reason.
+- Report availability.
+- Relevant runtime activity reference.
+
+Support multiple attempts for the same revision.
+
+Distinguish a new execution attempt from a delivery retry.
+
+Do not display transient delivery retries as new implementations.
+
+Allow navigation to historical implementation conversations where they remain available.
+
+Preserve accurate historical assignment information even if the current destination changes.
+
+Do not assume all historical execution attempts used the current implementation conversation.
+
+## 19. Lifecycle timeline
+
+Display meaningful lifecycle history using existing append-only handoff events.
+
+Examples:
+
+- Handoff created.
+- Revision prepared.
+- Implementation agent assigned.
+- Implementation queued.
+- Execution started.
+- Implementation report submitted.
+- Report delivered.
+- Manager requested changes.
+- Revision dispatched.
+- Implementation accepted.
+
+Use readable descriptions instead of raw database event names.
+
+Include actor, timestamp, revision, and execution context when useful.
+
+Avoid flooding the timeline with internal coordinator activity.
+
+Distinguish system-generated events from agent-generated actions and user controls.
+
+Use existing event history endpoints.
+
+Do not duplicate event records into a new frontend-specific history model.
+
+## 20. Inline handoff cards
+
+Introduce compact inline handoff cards in existing conversation surfaces.
+
+Reuse:
+
+- Conversation message rendering.
+- Existing persisted handoff message markers.
+- HandoffProvenanceLine.
+- Existing conversation interaction card infrastructure.
+- Existing CTA mechanisms.
+- Existing Markdown rendering.
+- Existing shared handoff data hooks.
+
+Do not introduce a separate conversation transcript implementation.
+
+### Manager conversation cards
+
+Display cards for meaningful events such as:
+
+- Handoff created or dispatched.
+- Implementation agent assigned.
+- Implementation report received.
+- Revision requested.
+- Implementation accepted.
+- Implementation requires attention.
+
+The card should show:
+
+- Handoff title.
+- Current status.
+- Revision.
+- Assigned implementation conversation.
+- Concise relevant summary.
+- View handoff action.
+- Open implementation agent action where applicable.
+
+The card should reflect current authoritative handoff state.
+
+However, preserve historical event context.
+
+For example, an older dispatch card may indicate that revision 1 was dispatched, while separately showing that the current handoff is now accepted at revision 2.
+
+Do not rewrite historical message meaning when current state changes.
+
+Avoid rendering a new large card for every low-level lifecycle event.
+
+The Manager conversation must remain focused on planning, decisions, and results.
+
+### Implementation conversation cards
+
+Display compact assignment context in implementation conversations.
+
+Include:
+
+- Handoff title.
+- Originating Manager.
+- Initiative.
+- Current assignment or relevant revision.
+- View handoff action.
+- Open Manager action.
+
+The implementation agent still receives complete instructions through the existing conversation turn mechanism.
+
+The card supplements those instructions; it does not replace model context.
+
+Do not duplicate the same implementation instructions multiple times in the visible conversation.
+
+### Implementation report cards
+
+When a report returns to the Manager conversation, provide a concise structured summary where appropriate.
+
+Display:
+
+- Implementation outcome.
+- Summary.
+- Reported acceptance criteria results.
+- Reported test results.
+- Changed-file count when available.
+- Blockers or limitations.
+- Link to the complete Exchange view.
+- Link to the implementation conversation.
+
+Do not imply that reported test results have been independently verified unless corresponding evidence exists.
+
+Reuse the existing report contract.
+
+## 21. Initiative authorization integration
+
+Preserve the Phase 2 initiative authorization experience.
+
+The existing InitiativeAuthorizationCard should remain available in Manager conversations.
+
+Integrate relevant initiative controls into the Handoffs panel so the user can respond to important authorization and decision requirements without manually locating the Manager conversation.
+
+Support appropriate existing actions:
+
+- View proposed scope.
+- Authorize.
+- Pause.
+- Resume.
+- Revoke.
+- Cancel.
+
+Use the existing trusted desktop IPC boundary.
+
+Reuse:
+
+- `handoffs:control`
+- Existing native confirmation dialogs.
+- Existing host-token authorization.
+- Existing scope version validation.
+- Existing control response handling.
+
+Do not introduce another authorization mechanism.
+
+Do not send the desktop host credential to renderer code.
+
+Do not create a privileged generic request helper.
+
+Do not bypass stale scope rejection.
+
+### Human intervention policy
+
+The user authorizes initiatives, not individual handoffs.
+
+Do not add:
+
+- Approve handoff buttons for routine delegated work.
+- Manual implementation agent assignment.
+- Manual implementation model selection.
+- Manual revision dispatch requirements.
+- Manual report forwarding.
+- Manual implementation scheduling.
+
+Do not make the Handoffs panel another task management workflow that the user must continuously operate.
+
+The Manager should remain responsible for routine coordination.
+
+The interface exists to provide visibility and exceptional intervention.
+
+## 22. Workspace toolbar integration
+
+Add an appropriate Handoffs entry using the existing workspace toolbar or panel launcher.
+
+Use the same established interaction conventions as other dockable panels.
+
+Provide an actionable attention counter where appropriate.
+
+The counter should represent unresolved issues that may require user intervention.
+
+It should not represent:
+
+- Every active handoff.
+- Every completed implementation.
+- Every Manager review.
+- Every historical failure.
+- Every ordinary runtime event.
+
+Selecting the counter should open the Handoffs panel with the appropriate attention filter or selection.
+
+The counter must update when relevant state changes.
+
+Do not introduce a separate notification backend.
+
+Reuse existing notification infrastructure when notifications are necessary.
+
+Avoid duplicate notifications across the toolbar, conversation, and notification popover.
+
+## 23. Conversation navigation
+
+Reuse existing conversation navigation and routing.
+
+Support:
+
+- Opening the originating Manager.
+- Opening the current implementation conversation.
+- Opening a historical implementation conversation.
+- Opening the Handoffs panel for a specific record.
+- Navigating from a report to its originating handoff.
+- Navigating from a handoff to its associated initiative.
+
+Use existing conversation identifiers and routing conventions, including the current equivalent of `#/?conversation=<id>`.
+
+Do not introduce another conversation routing system.
+
+Where existing message-level navigation is supported, use it to open relevant instructions or reports.
+
+Do not invent unsupported message deep-link behavior.
+
+When a referenced conversation is archived or deleted:
+
+- Display the relevant state.
+- Disable invalid navigation.
+- Preserve accessible historical handoff information.
+
+Switching conversations should not unnecessarily close the Handoffs panel.
+
+Current-agent scope should react appropriately to the new active conversation.
+
+## 24. Shared frontend data architecture
+
+Introduce or extend shared data hooks for initiative and handoff queries.
+
+Follow Agent Center's established frontend data-fetching conventions.
+
+Suggested logical hooks:
+
+- useInitiatives
+- useInitiative
+- useHandoffs
+- useHandoff
+- useHandoffHistory
+- useHandoffAttention
+
+These names are illustrative.
+
+Inspect existing hooks and API client patterns before choosing the implementation.
+
+Avoid unnecessary wrappers or abstractions.
+
+The data layer should support:
+
+- Project-scoped initiative queries.
+- Manager conversation filtering.
+- Implementation conversation filtering.
+- Handoff status filtering.
+- Cursor pagination.
+- Handoff detail retrieval.
+- Initiative detail retrieval.
+- Revision history.
+- Execution history.
+- Lifecycle history.
+- Event-driven invalidation.
+- Shared loading and error handling.
+
+Reuse existing Zod response contracts.
+
+Do not introduce another global state-management framework.
+
+Do not introduce a second cache system if the existing frontend already has an appropriate query cache.
+
+Use a shared authoritative data source across:
+
+- InitiativeAuthorizationCard.
+- Handoffs panel.
+- Inline handoff cards.
+- Toolbar attention counter.
+- Related conversation context.
+
+Avoid:
+
+- Duplicate network requests for the same record.
+- Repeated per-card polling.
+- Unbounded historical queries.
+- Excessive event-driven refetches.
+- Request loops caused by component mounting.
+- Stale data after project switching.
+
+Deduplicate or batch invalidations where appropriate.
+
+## 25. API integration
+
+Reuse the existing initiative and handoff APIs.
+
+The reported Phase 2 endpoints include:
+
+- `GET /api/initiatives`
+- `GET /api/initiatives/:id`
+- `GET /api/initiatives/:id/history`
+- `GET /api/handoffs`
+- `GET /api/handoffs/:id`
+- `GET /api/handoffs/:id/history`
+
+Existing supported filters reportedly include:
+
+- managerConversationId
+- destinationConversationId
+- initiativeId
+- status
+- cursor
+
+Verify actual contracts against the current repository.
+
+Use the existing response schemas in `src/schemas/handoff.schema.ts`.
+
+The reported detail endpoints provide:
+
+- Initiative scope versions.
+- Authorizations.
+- Associated handoffs.
+- Handoff revisions.
+- Assignment history.
+- Execution attempts.
+- Deliveries.
+- Implementation reports.
+
+Do not create duplicate endpoints solely for individual UI components.
+
+If the existing APIs cannot efficiently provide project-wide counts, grouped summaries, historical assignment filters, or other necessary information, introduce the smallest appropriate extension.
+
+Prefer server-derived aggregate values when client-side pagination would otherwise produce inaccurate counts.
+
+Do not compute global attention counts from a single incomplete page of results.
+
+Preserve project isolation.
+
+Maintain existing host-token requirements for mutations.
+
+Do not expose unrestricted status mutation endpoints.
+
+## 26. Loading, empty, and error states
+
+Provide native loading and empty states.
+
+### Loading
+
+Reuse existing skeletons, loading indicators, or placeholder conventions.
+
+Avoid replacing the complete panel with a loading screen during routine background refreshes.
+
+Retain previously loaded valid data while refreshing when appropriate.
+
+### Empty project
+
+Example:
+
+No handoffs yet.
+
+Start a Manager conversation to plan and delegate implementation work.
+
+Provide an appropriate existing action to open or create a Manager conversation if supported.
+
+### Empty current agent
+
+Example:
+
+This conversation has no associated handoffs.
+
+Provide a way to switch to current-project scope.
+
+### Empty filter
+
+Example:
+
+No handoffs match this filter.
+
+Provide a clear way to reset the filter.
+
+### Errors
+
+Display meaningful errors when:
+
+- The handoff API is unavailable.
+- A record has been deleted.
+- Authorization becomes stale.
+- A control action is rejected.
+- The desktop authorization mechanism is unavailable.
+- Historical evidence cannot be resolved.
+
+Use existing error presentation mechanisms.
+
+Do not silently display stale data as current.
+
+Do not expose internal stack traces or credentials.
+
+## 27. Workspace state persistence
+
+Integrate panel state into existing workspace persistence mechanisms.
+
+Where consistent with current conventions, preserve:
+
+- Whether the Handoffs panel is open.
+- Docked position.
+- Panel dimensions.
+- Selected scope.
+- Selected status filter.
+- Expanded Manager groups.
+- Expanded initiative groups.
+- Selected handoff.
+- Selected detail tab.
+
+Do not persist authoritative handoff lifecycle state in local UI storage.
+
+Do not introduce another workspace state store.
+
+Validate restored selections against the currently active project.
+
+If a restored selection is unavailable, recover gracefully to the list view.
+
+Avoid restoring references belonging to another project.
+
+## 28. Responsive and accessible behavior
+
+The Handoffs panel must remain usable across existing supported desktop window sizes.
+
+Support narrow docked layouts.
+
+Avoid horizontal overflow.
+
+Use appropriate:
+
+- Text truncation.
+- Tooltips.
+- Scroll containers.
+- Responsive action placement.
+- Keyboard navigation.
+- Focus management.
+- Accessible labels.
+- Existing accessible dialog behavior.
+
+The panel should preserve a readable hierarchy when width is constrained.
+
+Status must remain understandable without relying on color alone.
+
+Interactive rows and controls should have clear focus indicators.
+
+Use existing accessibility primitives.
+
+Do not introduce another component accessibility framework.
+
+## 29. Design and implementation conventions
+
+Follow AGENTS.md and CODING_PRACTICES.md.
+
+Use existing Agent Center design conventions.
+
+Reuse:
+
+- Tailwind CSS v4.
+- shadcn/ui components.
+- Existing semantic theme tokens.
+- Existing panel components.
+- Existing typography.
+- Existing spacing.
+- Existing icon conventions.
+- Existing button variants.
+- Existing dialogs.
+- Existing status indicators.
+- Existing conversation cards.
+- Existing scroll containers.
+
+Support both existing light and dark themes.
+
+Do not hardcode a separate dark-only palette.
+
+Do not introduce unnecessary gradients, shadows, glow effects, or decorative styling.
+
+Prefer compact, information-dense developer tooling.
+
+Keep components focused and reusable where appropriate.
+
+Follow existing TypeScript, component organization, props, naming, and utility conventions.
+
+Do not introduce unrelated UI refactors.
+
+## 30. Architecture and storage boundaries
+
+Preserve existing ownership boundaries.
+
+### Handoff module owns
+
+- Initiatives.
+- Authorization records.
+- Scope versions.
+- Handoffs.
+- Revisions.
+- Assignments.
+- Execution attempts.
+- Reports.
+- Delivery records.
+- Handoff lifecycle events.
+
+### Conversation infrastructure owns
+
+- Conversation transcripts.
+- Agent messages.
+- Provider sessions.
+- Existing attachments.
+- Conversation navigation.
+- Agent identity.
+
+### Runtime and activity infrastructure owns
+
+- Runtime execution.
+- Provider events.
+- Tool calls.
+- Terminal output.
+- Existing activity sessions.
+- Runtime recovery.
+- Existing execution evidence.
+
+### Workspace infrastructure owns
+
+- Docking.
+- Panel registration.
+- Workspace layout.
+- Project selection.
+- Active conversation selection.
+- Existing workspace persistence.
+
+The Handoffs interface consumes these existing authoritative records.
+
+Do not create a separate operational database for the interface.
+
+Do not duplicate transcripts or provider event streams.
+
+Do not persist a second frontend representation of handoff status.
+
+Any required database changes must be justified and implemented through forward-only migrations.
+
+Avoid database changes for purely presentational requirements.
+
+## 31. Explicitly out of scope
+
+Do not implement:
+
+- A separate Manager dashboard.
+- A replacement Agents rail.
+- A permanent Manager-to-agent hierarchy.
+- Manual implementation agent assignment workflows.
+- Individual handoff approval workflows.
+- A new execution engine.
+- A new orchestration framework.
+- A new database.
+- A new provider integration.
+- Specialized Manager subtypes.
+- A separate Implementation Agent type.
+- Automatic Git merging.
+- Automatic production deployment.
+- Automatic implementation conversation deletion.
+- Automatic worktree deletion.
+- A competing notification backend.
+- A competing runtime event system.
+- A competing conversation renderer.
+- Complete provider event streaming inside the Handoffs panel.
+- Rich terminal output integration.
+- Full Git diff and screenshot preview integration.
+- Advanced artifact inspection.
+- Comprehensive automatic Manager clarification routing.
+- Independent reviewer orchestration.
+- Advanced multi-agent dependency scheduling.
+- Unrelated application redesigns.
+
+The richer observability experience belongs to Phase 4.
+
+Advanced clarification collaboration belongs to Phase 5.
+
+Comprehensive reliability and polish remain Phase 6, except for the targeted foundation corrections required by this phase.
+
+## 32. Testing
+
+Follow existing repository testing conventions.
+
+Use existing unit, browser, desktop end-to-end, and deterministic provider testing infrastructure.
+
+### Event propagation tests
+
+Verify:
+
+- Supervisor-side mutations reach existing API event subscribers.
+- Relevant project and entity identities are included.
+- Events are emitted after successful persistence.
+- Repeated coordinator cycles do not produce meaningless duplicate updates.
+- Relevant queries are invalidated.
+- Reconnection refreshes authoritative state.
+- Project boundaries remain intact.
+
+### Shared data tests
+
+Verify:
+
+- Initiative queries.
+- Handoff queries.
+- Manager filtering.
+- Implementation conversation filtering.
+- Status filtering.
+- Cursor pagination.
+- Accurate attention counts.
+- Shared query invalidation.
+- Project switching.
+- Missing record handling.
+- No stale cross-project data.
+
+### Attention classification tests
+
+Verify:
+
+- Awaiting authorization requires attention.
+- Significant unresolved decisions require attention.
+- Clarification requirements are represented accurately.
+- Execution limit exhaustion requires attention.
+- Unresolved failures require attention.
+- Uncertain execution ownership requires attention.
+- Ordinary queued work does not require attention.
+- Ordinary Manager review does not require human attention.
+- Resolved historical failures are excluded.
+- Initiative-level issues are not double-counted.
+- Attention clears after resolution.
+
+### Panel registration tests
+
+Verify:
+
+- Handoffs is registered through the existing workspace system.
+- The panel opens and closes.
+- Existing docked placement behavior is preserved.
+- Existing resize behavior is preserved.
+- Panel layout can be restored.
+- Contextual actions open the panel.
+- Contextual actions select the correct handoff.
+
+### Panel rendering tests
+
+Verify:
+
+- Manager grouping.
+- Initiative grouping.
+- Multiple handoffs per initiative.
+- Multiple concurrent Managers.
+- Current-agent scope.
+- Current-project scope.
+- Active implementation conversation filtering.
+- Historical relationships where supported.
+- Status filtering.
+- Empty states.
+- Loading states.
+- Error states.
+- Archived or deleted conversation presentation.
+- Narrow-width layout behavior.
+
+### Handoff detail tests
+
+Verify:
+
+- Handoff detail selection.
+- Exchange rendering.
+- Original instruction rendering.
+- Structured report rendering.
+- Manager review feedback.
+- Revision history.
+- Execution-attempt history.
+- Assignment history.
+- Lifecycle history.
+- Live output summary.
+- Artifact reference presentation.
+- Navigation to related conversations.
+- Accurate unavailable-record behavior.
+- No fabricated runtime or artifact information.
+
+### Inline conversation card tests
+
+Verify:
+
+- Manager conversation handoff cards.
+- Implementation conversation assignment cards.
+- Implementation report summaries.
+- Correct provenance.
+- Historical event context preservation.
+- Current status synchronization.
+- View handoff navigation.
+- Open implementation conversation navigation.
+- Open Manager navigation.
+- No duplicated conversation transcript content.
+
+### Initiative control tests
+
+Verify:
+
+- Existing authorization card remains functional.
+- Authorization through the Handoffs panel uses the trusted desktop boundary.
+- Exact scope version validation.
+- Stale authorization rejection.
+- Pause and resume.
+- Revocation.
+- Cancellation.
+- Unsupported non-desktop control behavior.
+- No bypass through agent-facing credentials.
+- No unauthorized cross-project control.
+
+### Workspace safety tests
+
+Verify:
+
+- Independent work in isolated worktrees.
+- Unsafe concurrent execution in a shared workspace is prevented.
+- Waiting work remains durably queued.
+- Runtime ownership remains correct.
+- Existing workspace policies are preserved.
+
+### Targeted recovery tests
+
+Verify critical interruption scenarios involving:
+
+- Conversation creation.
+- Assignment persistence.
+- Execution reservation.
+- Provider submission.
+- Runtime acknowledgment.
+- Report persistence.
+- Report routing.
+- Manager continuation.
+
+Verify that uncertain outcomes are surfaced rather than blindly retried.
+
+### Multi-Manager end-to-end test
+
+Add a deterministic desktop end-to-end workflow containing two Manager conversations within one project.
+
+The test should demonstrate:
+
+1. Manager A creates an initiative.
+2. Manager B creates a separate initiative.
+3. Both initiatives receive human authorization through the existing trusted application boundary.
+4. Both Managers dispatch independent handoffs.
+5. Agent Center automatically creates appropriate implementation conversations.
+6. Both implementations become active concurrently when safe workspace isolation permits.
+7. The Handoffs panel displays both Manager groups.
+8. Current-agent scope correctly filters Manager A.
+9. Switching to Manager B updates the relevant scope.
+10. Each implementation report returns to its correct Manager.
+11. The panel reflects updated lifecycle state without manual refresh.
+12. Manager A requests a revision.
+13. The revision reuses the appropriate implementation conversation.
+14. Manager B accepts its implementation.
+15. The Handoffs panel displays correct independent outcomes.
+16. No manual prompt or report transfer is required.
+
+Do not introduce paid provider dependencies into the standard end-to-end suite.
+
+### Existing regression coverage
+
+Verify existing behavior remains unaffected:
+
+- Ordinary agent conversations.
+- Existing Agent Center feature management workflow.
+- Existing provider execution.
+- Existing conversation navigation.
+- Existing workspace panels.
+- Existing project switching.
+- Existing terminal behavior.
+- Existing worktree management.
+- Existing authorization boundaries.
+
+### Verification commands
+
+Inspect the actual available package scripts.
+
+Run the repository's required checks, including:
+
+- `npm run typecheck`
+- `npm run test`
+- `npm run test:browser`
+- Relevant desktop Playwright end-to-end tests.
+
+Where practical, run the complete existing desktop end-to-end suite.
+
+Do not claim a command passed unless it was actually executed successfully.
+
+Report environment-dependent failures separately from implementation regressions.
+
+Do not represent deterministic provider verification as real-provider verification.
+
+## 33. Visual verification
+
+Launch the application if the environment supports it.
+
+Capture actual implementation screenshots showing:
+
+1. Handoffs panel in current-project scope.
+2. Multiple Manager groups.
+3. Multiple initiatives and handoffs.
+4. Current-agent scope for a Manager.
+5. Current-agent scope for an implementation conversation.
+6. Active and queued handoff states.
+7. Needs-attention filtering.
+8. Selected handoff detail.
+9. Exchange tab with instructions and implementation report.
+10. Live output summary.
+11. Artifacts summary.
+12. Revision and execution history.
+13. Inline handoff card in a Manager conversation.
+14. Assignment context in an implementation conversation.
+15. Initiative authorization or control actions.
+16. Narrow docked panel layout.
+17. Existing light theme where supported.
+
+Use deterministic test data or existing development fixtures.
+
+Do not fabricate screenshots.
+
+If the application cannot be launched, report the blocker explicitly.
+
+Store verification artifacts according to existing repository conventions.
+
+Do not commit temporary screenshots or test output unless repository conventions or the user explicitly require it.
+
+## 34. Documentation
+
+Update relevant existing documentation, including `docs/agent-handoffs.md`.
+
+Document:
+
+- Opening the Handoffs panel.
+- Workspace integration.
+- Current-agent scope.
+- Current-project scope.
+- Manager grouping.
+- Initiative grouping.
+- Status filtering.
+- Attention indicators.
+- Handoff details.
+- Exchange view.
+- Live output summary.
+- Artifacts summary.
+- Revision history.
+- Execution-attempt history.
+- Inline conversation cards.
+- Related conversation navigation.
+- Initiative controls.
+- Event-driven updates.
+- Workspace safety behavior.
+- Recovery limitations.
+- Provider verification status.
+
+Explain which detailed observability capabilities remain planned for Phase 4.
+
+Update AGENTS.md only where durable architectural or ownership rules genuinely need to change.
+
+Avoid duplicating architectural instructions across documentation.
+
+Do not advertise unsupported features as implemented.
+
+## 35. Acceptance criteria
+
+Phase 3 is complete when:
+
+- Existing Phase 1 and Phase 2 behavior remains functional.
+- Supervisor-side handoff changes propagate through the existing event infrastructure.
+- The initiative authorization interface uses shared authoritative handoff data.
+- Continuous per-component polling is no longer the primary synchronization mechanism.
+- Handoffs is available as a native dockable workspace panel.
+- Existing workspace layout behavior is preserved.
+- Users can open the panel from existing workspace controls.
+- Users can open a specific handoff from contextual conversation actions.
+- Current-agent scope works for Manager conversations.
+- Current-agent scope works for implementation conversations.
+- Current-project scope displays relevant project-wide handoffs.
+- Multiple Manager conversations are represented independently.
+- Initiatives are grouped under their originating Managers.
+- Handoffs are grouped under their initiatives.
+- Initiatives awaiting authorization remain visible even without handoffs.
+- Handoff status accurately reflects authoritative domain state.
+- Filtering works consistently.
+- Actionable attention indicators are accurate.
+- Attention counts do not double-count unresolved issues.
+- Attention counts remain accurate with paginated data.
+- Routine Manager review does not unnecessarily request human intervention.
+- Selecting a handoff opens its detail view.
+- Exchange displays persisted instructions, reports, and review information.
+- Live output displays accurate foundational execution information and navigation.
+- Artifacts displays existing references without fabricating evidence.
+- Revision history remains accessible.
+- Execution-attempt history remains accessible.
+- Historical assignment relationships remain accessible.
+- Inline Manager conversation cards are available.
+- Implementation conversation assignment context is available.
+- Inline cards and panel details share the same authoritative records.
+- Users can navigate between related Manager and implementation conversations.
+- Existing initiative authorization controls remain secure.
+- The user does not need to approve individual routine handoffs.
+- The user does not need to manually assign implementation agents.
+- Shared workspace execution safety is verified.
+- Targeted crash recovery tests cover critical ambiguity windows.
+- Multi-Manager end-to-end behavior is verified.
+- Existing conversation and activity storage remain authoritative.
+- No competing execution, event, or workspace system is introduced.
+- Required automated checks pass.
+- Actual visual verification is performed where the environment permits.
+- Remaining provider verification limitations are documented.
+- Full Phase 4 observability functionality is not prematurely implemented.
+
+The essential product outcome is that the user can observe autonomous work across multiple Managers and implementation agents, understand its current status, inspect handoff history, and intervene when necessary without becoming responsible for routine agent coordination.
+
+## 36. Implementation report
+
+After completing Phase 3, provide a comprehensive implementation report suitable for independent review by the Manager Agent.
+
+### Executive summary
+
+Explain:
+
+- What was implemented.
+- Whether Phase 3 satisfies its acceptance criteria.
+- What is operational.
+- What remains incomplete.
+
+### Foundation corrections
+
+Document:
+
+- Supervisor event propagation.
+- Polling replacement.
+- Multi-Manager verification.
+- Shared workspace safety.
+- Targeted recovery verification.
+- Local authorization boundary review.
+
+Explain any unresolved limitations.
+
+### Workspace integration
+
+Document:
+
+- Panel registration.
+- Panel identifier.
+- Opening and closing behavior.
+- Contextual panel opening.
+- Docking.
+- Workspace persistence.
+- Navigation behavior.
+
+### Interface implementation
+
+Document:
+
+- Current-agent scope.
+- Current-project scope.
+- Manager grouping.
+- Initiative grouping.
+- Status filters.
+- Summary counts.
+- Attention classification.
+- Loading states.
+- Empty states.
+- Error states.
+- Responsive layout.
+
+### Handoff detail experience
+
+Document:
+
+- Exchange tab.
+- Live output tab.
+- Artifacts tab.
+- Revision history.
+- Execution-attempt history.
+- Assignment history.
+- Lifecycle timeline.
+
+Clearly identify the functionality deferred to Phase 4.
+
+### Conversation integration
+
+Document:
+
+- Manager inline handoff cards.
+- Implementation assignment cards.
+- Implementation report summaries.
+- Message provenance.
+- Historical context preservation.
+- Shared status synchronization.
+- Navigation to related records.
+
+### Shared data architecture
+
+Document:
+
+- New or reused query hooks.
+- API contracts.
+- Query caching.
+- Event-driven invalidation.
+- Pagination.
+- Aggregate counts.
+- Project isolation.
+- Reconnection behavior.
+
+### Initiative controls
+
+Explain:
+
+- Existing controls reused.
+- Panel control integration.
+- Trusted desktop IPC.
+- Scope version validation.
+- Existing human authorization guarantees.
+
+### Architecture
+
+List:
+
+- Existing infrastructure reused.
+- New modules.
+- New components.
+- New hooks.
+- New utilities.
+- API changes.
+- Event changes.
+- Database changes, if any.
+
+Explain why any newly introduced abstraction was necessary.
+
+### Testing and verification
+
+Include:
+
+- Tests added.
+- Commands executed.
+- Actual test results.
+- Browser test results.
+- Desktop end-to-end results.
+- Multi-Manager end-to-end results.
+- Workspace safety results.
+- Crash recovery results.
+- Real-provider verification status.
+- Environmental limitations.
+
+### Screenshots
+
+Include actual screenshots of the implemented interface.
+
+Identify which screenshots correspond to each deliverable.
+
+### End-to-end workflow example
+
+Describe a concrete example showing:
+
+- Two Manager conversations.
+- Independent authorized initiatives.
+- Multiple implementation handoffs.
+- Automatic implementation agent assignment.
+- Real-time panel updates.
+- Automatic report routing.
+- A Manager requesting a revision.
+- Another Manager accepting an implementation.
+- Attention indicators.
+- Navigation between related conversations.
+
+Explain which actions require user intervention and which happen automatically.
+
+### Architectural decisions
+
+Document meaningful implementation decisions and their rationale.
+
+### Deviations
+
+List deviations from this handoff.
+
+Explain why they were necessary.
+
+Do not silently change approved product behavior.
+
+### Known limitations and blockers
+
+Identify:
+
+- Unsupported or unverified provider capabilities.
+- Unresolved recovery limitations.
+- Remaining security limitations.
+- Performance considerations.
+- Interface limitations.
+- Anything that could not be verified.
+
+### Recommended Phase 4 integration points
+
+Identify the concrete components, APIs, data hooks, runtime references, and existing activity infrastructure that Phase 4 should reuse.
+
+Include recommendations for:
+
+- Rich Exchange presentation.
+- Existing provider event stream integration.
+- Execution-attempt-specific live output.
+- Existing tool call rendering.
+- Existing terminal output rendering.
+- Existing agent plan rendering.
+- Git diff previews.
+- Screenshot previews.
+- Test evidence presentation.
+- Browser preview integration.
+- Historical execution inspection.
+- Artifact validation and navigation.
+
+Do not begin Phase 4.
+
+## 37. Final instructions
+
+Implement Phase 3 directly using the existing repository architecture.
+
+Do not invoke the optional structured feature management workflow unless the user explicitly requests it.
+
+Preserve all Phase 1 and Phase 2 implementation work.
+
+Keep the implementation focused.
+
+Reuse existing infrastructure.
+
+Avoid speculative abstractions.
+
+Avoid unnecessary dependencies.
+
+Avoid unrelated refactors.
+
+Do not replace the existing Agents rail.
+
+Do not introduce a new dashboard.
+
+Do not introduce manual implementation agent management.
+
+Do not make the user responsible for coordinating routine handoffs or revisions.
+
+Treat approved product behavior, authorization boundaries, autonomous agent management, authoritative data ownership, and workspace integration as requirements.
+
+Treat suggested component names, visual arrangements, hook names, API extensions, and module organization as guidance that must be validated against the current checkout.
+
+Prefer simpler implementations when they preserve the approved experience.
+
+The expected result of Phase 3 is a native, responsive, event-driven Handoffs workspace that makes autonomous Manager-led collaboration visible and understandable while preserving the automated workflow established in Phase 2.
+
+Do not begin Phase 4.

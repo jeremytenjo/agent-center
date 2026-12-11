@@ -146,6 +146,7 @@ export function App() {
     'focus-tab-source-code': () => focusWorkspaceTab('source-code'),
     'focus-tab-npm-scripts': () => focusWorkspaceTab('npm-scripts'),
     'focus-tab-settings': () => focusWorkspaceTab('settings'),
+    'focus-tab-handoffs': () => focusWorkspaceTab('handoffs'),
     'toggle-agents': toggleAgents,
     'new-feature': () => setCreateFeatureOpen(true),
     'open-workspace': () => {

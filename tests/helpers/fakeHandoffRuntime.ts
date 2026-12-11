@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -203,4 +204,73 @@ export const completedReport = {
   ],
   filesChanged: ['src/db/indexes.sql'],
   tests: [{ command: 'npm run test', result: 'passed' }],
+}
+
+export const revision = {
+  objective: 'Index the events table.',
+  instructions: 'Add an index on events(project_id, occurred_at) and measure.',
+  acceptanceCriteria: ['Dashboard loads under one second'],
+}
+
+export async function createAndDispatch(props: {
+  root: string
+  managerId: string
+  initiativeId: string
+  title?: string
+}) {
+  const created = await callTool({
+    root: props.root,
+    conversationId: props.managerId,
+    role: 'manager',
+    tool: 'handoff_create',
+    input: {
+      initiativeId: props.initiativeId,
+      title: props.title ?? 'Index events',
+      revision,
+    },
+  })
+  assert.ok(created.ok, created.error?.message ?? '')
+  const handoffId = created.result.handoff.id as string
+  const dispatched = await callTool({
+    root: props.root,
+    conversationId: props.managerId,
+    role: 'manager',
+    tool: 'handoff_dispatch',
+    input: { id: handoffId },
+  })
+  assert.ok(dispatched.ok, dispatched.error?.message ?? '')
+  return { handoffId }
+}
+
+/** Runs coordinator cycles until nothing changes or the limit is reached. */
+export async function settle(props: { kick: () => Promise<void>; cycles?: number }) {
+  for (let index = 0; index < (props.cycles ?? 6); index += 1) await props.kick()
+}
+
+export const reportingImplementation: ScriptedTurn = async ({ tool }) => {
+  const assignment = await tool({
+    role: 'implementation',
+    tool: 'handoff_get_assignment',
+    input: {},
+  })
+  assert.ok(assignment.ok)
+  assert.ok(assignment.result.assignment, 'the implementation sees its assignment')
+  const submitted = await tool({
+    role: 'implementation',
+    tool: 'handoff_submit_report',
+    input: { report: completedReport },
+  })
+  assert.ok(submitted.ok, submitted.error?.message ?? '')
+  return { reply: 'Done: index added.' }
+}
+
+export const acceptingManager: ScriptedTurn = async ({ handoff, tool }) => {
+  if (handoff.kind !== 'report') return { reply: 'Noted.' }
+  const reviewed = await tool({
+    role: 'manager',
+    tool: 'handoff_review',
+    input: { id: handoff.handoffId, decision: 'accepted' },
+  })
+  assert.ok(reviewed.ok, reviewed.error?.message ?? '')
+  return { reply: 'Accepted the handoff.' }
 }

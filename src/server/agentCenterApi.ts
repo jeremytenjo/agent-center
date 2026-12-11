@@ -25,6 +25,9 @@ import { fileURLToPath } from 'node:url'
 import type { Connect, Plugin, PreviewServer } from 'vite'
 
 import { createProjectFileWatcher } from './projectFileWatcher/projectFileWatcher'
+import { readHostToken } from './hostToken/readHostToken/readHostToken'
+import { HANDOFF_CHANGE_SIGNAL_PATH } from '../modules/handoffs/core'
+import { announceHandoffChangeSignal } from '../modules/handoffs/server'
 import {
   globalProviderRoot,
   resolveProviderRoot,
@@ -45,8 +48,7 @@ type PreviewApiOptions = {
   mount: (handle: Connect.NextHandleFunction) => unknown
 }
 
-const publishingHostToken = process.env.AGENT_CENTER_PUBLISHING_HOST_TOKEN
-delete process.env.AGENT_CENTER_PUBLISHING_HOST_TOKEN
+const publishingHostToken = readHostToken().token
 
 export function agentCenterApiPlugin(props: AgentCenterApiOptions): Plugin & {
   startPreview: (options: PreviewApiOptions) => void
@@ -142,9 +144,15 @@ export function agentCenterApiPlugin(props: AgentCenterApiOptions): Plugin & {
         )
         if (conversationChanged)
           broadcast({ type: 'agent-conversations-changed', at: new Date().toISOString() })
+        if (change.paths.includes(HANDOFF_CHANGE_SIGNAL_PATH))
+          void announceHandoffChangeSignal({ root: props.root, broadcast }).catch(
+            () => undefined,
+          )
         const paths = change.paths.filter(
           (path) =>
-            !/^\.agent-center\/(conversations(?:\/|$)|agent-types\.json$)/.test(path),
+            !/^\.agent-center\/(conversations(?:\/|$)|agent-types\.json$|handoffs\/)/.test(
+              path,
+            ),
         )
         if (
           paths.some((path) => path.endsWith('agent-center.config.ts')) ||

@@ -4,6 +4,7 @@ import { getAgentConversation } from '../../../../../core/agents/agentConversati
 import {
   isManagerConversation,
   listRuns,
+  publishHandoffChanges,
   openHandoffStore,
   settleRemovedConversation,
   suspendManagerInitiatives,
@@ -37,6 +38,8 @@ export function startHandoffRuntime(props: {
   const coordinator = createHandoffCoordinator({
     root: props.root,
     runtime: props.runtime,
+    // Changes made here reach the server's live events through this signal.
+    onCycle: () => publishHandoffChanges({ root: props.root }),
     onError: (error) =>
       process.stderr.write(
         `Handoff coordinator: ${error instanceof Error ? error.message : String(error)}\n`,

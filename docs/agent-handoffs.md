@@ -11,11 +11,13 @@ authorizations, handoffs, revisions, assignments, runs, deliveries, reports, and
 their history in SQLite; agent tools bound to the calling conversation;
 automatic assignment and durable dispatch; report routing and Manager
 continuation; pause, resume, revoke, and cancel from an authorization card in
-the Manager conversation (desktop app); recovery after a runtime restart; and
-provenance on every message Agent Center delivers between conversations.
+the Manager conversation or the Handoffs panel (desktop app); recovery after a
+runtime restart; provenance and compact cards on every message Agent Center
+delivers between conversations; and the Handoffs workspace panel, which
+follows every Manager's work live.
 
-**What does not exist yet:** a Handoffs panel or dashboard, cost and token
-budgets, and autonomous merging or deployment (which no authorization covers).
+**What does not exist yet:** cost and token budgets, a cross-project view,
+and autonomous merging or deployment (which no authorization covers).
 
 ## The Manager agent type
 
@@ -153,6 +155,79 @@ required, interrupted, and so on) appear as compact notices in an idle Manager
 thread. Notices are written only while the Manager is idle and under its lock,
 so they never race a running turn.
 
+Each delivered message also shows a compact card built from the shared handoff
+record, next to what the message recorded at the time:
+
+- **Instructions** (implementation thread): the handoff title, the revision
+  this message assigned, the handoff's current status ("Now: …", with the
+  current revision when it moved on), and the initiative.
+- **Report or failure** (Manager thread): the structured report for that run,
+  labelled as reported by the agent and not verified by Agent Center. The full
+  delivered text, which is the Manager's model context, is collapsed under it
+  so the thread does not show the report twice.
+- **Notices**: each handoff the notice is about, with its current status.
+
+In the desktop app, "View handoff" or "View exchange" opens the handoff in the
+Handoffs panel.
+
+## The Handoffs panel
+
+A workspace panel (`handoffs`, "Handoffs", `mod+7`) in the desktop dock. It
+reads the same records the coordinator writes and offers only exceptional
+interventions; routine coordination stays with the Manager.
+
+- **Scopes.** *Current Agent* shows the open Manager's initiatives, or for an
+  implementation conversation the handoffs assigned to it. *Current Project*
+  shows every Manager in the project. The panel starts in *Current Agent* when
+  the open conversation is a Manager or an implementation, otherwise in
+  *Current Project*; an explicit choice is kept.
+- **Grouping.** Manager → initiative → handoff. Groups that need attention come
+  first; within an initiative, handoffs are ordered attention, implementing,
+  queued, in review, draft, accepted, then the rest. Initiatives page by cursor
+  ("Load older initiatives").
+- **Filters and counts.** All, Active (implementing, clarification required,
+  awaiting review, changes requested), Queued (ready, queued), Needs attention,
+  and Completed (accepted, failed, cancelled; failure stays distinct from
+  success). The server applies the filters and counts the summary over every
+  record in scope, not over the loaded page.
+- **Attention** is classified once, in `handoffAttention`
+  (`src/modules/handoffs/core/handoffAttention`), and the same lists drive the
+  item badges, the attention filter's SQL, and the counts:
+  - initiative: awaiting authorization, awaiting decision (counted once, on the
+    initiative);
+  - handoff: an intervention flag (`attention_reason`), clarification
+    required, or failed.
+  A closed initiative's handoffs and accepted or cancelled handoffs never need
+  attention. The workspace tab shows the project's attention count; clicking it
+  opens the panel filtered to attention.
+- **Waiting.** A queued handoff says why it is not running: the concurrency
+  limit, a busy or uncertain implementation conversation, the shared checkout,
+  or a paused initiative. The coordinator records a `dispatch_waiting` event
+  only when the reason changes.
+- **Detail.** Back returns to the list. The header shows status, revision, the
+  Manager and implementation conversations (deleted ones are named, not
+  linked; archived ones are marked), the attention or waiting reason, and the
+  initiative with its controls. Three tabs:
+  - *Exchange*: every revision, newest first, with the Manager's instructions,
+    each attempt's delivery state and retries, failures, clarifications, the
+    reports, and review feedback; plus the lifecycle history with who acted
+    (you, an agent, or Agent Center).
+  - *Live Output*: the current or latest attempt (status, conversation, model,
+    revision, start, elapsed time, branch, session, failure), every attempt and
+    assignment, and a link to the implementation conversation, where the full
+    activity stays.
+  - *Artifacts*: per attempt, what the agent reported (files, tests, risks)
+    kept apart from what Agent Center recorded itself (turn outcome, runtime
+    error, files changed in the thread, branch).
+- **Initiative controls** are the same component as the Manager's card and use
+  the same `handoffs:control` IPC with native confirmations. They appear
+  inline when the initiative needs a decision and on request otherwise.
+- **State.** Scope, filter, collapsed groups, the selected handoff, and the
+  tab are kept per project in local storage. A selected handoff that no longer
+  exists returns to the list with a notice.
+- Outside the desktop app there is no dock, so the panel and its "View"
+  buttons are absent; the cards still show the current state.
+
 ## Agent tools
 
 Agent tools are an MCP stdio server (`agent-center-handoffs`,
@@ -244,6 +319,19 @@ The local API has no user authentication, and agents can reach it. So:
   name recorded is the OS user name; a body flag or a name is never proof.
 - **There is no fallback.** Outside the desktop app the card explains that
   these actions are only available in the desktop app.
+- **The token never enters an environment.** The desktop app writes it to an
+  inherited pipe (file descriptor 3, `AGENT_CENTER_HOST_TOKEN_FD`) when it
+  starts a project server (`desktop/spawnProjectServer`), and the server reads
+  it once (`readHostToken`). A process's initial environment stays readable to
+  every process of the same OS user (`ps eww`) even after `process.env` drops
+  it, and agents run as that user. `AGENT_CENTER_PUBLISHING_HOST_TOKEN` remains
+  a fallback for tests and scripted servers and is removed on read.
+- **Remaining limits of a same-user boundary.** An agent running as the same
+  OS user can still read another process's memory with debugging tools, and
+  the browser-control token and the supervisor's handoff credential files are
+  protected only by file permissions. The host token is a process boundary
+  against agents calling the HTTP API, not protection against a hostile local
+  user.
 - Authorization never covers Git merges, deployments, destructive repository
   operations, feature plan or rubric approvals, or provider permission
   bypasses. The feature workflow is unchanged.
@@ -297,6 +385,23 @@ that the supervisor cannot confirm is skipped, not guessed. A delivery that
 fails three times releases the run and flags the handoff for attention
 (`attention_reason`); dispatching again clears it.
 
+The crash windows are covered by `tests/handoffRecovery.test.ts`, which stops
+a coordinator between two durable steps and recovers with a fresh one:
+
+- (a) a conversation created before its assignment is reused (creation with
+  the planned id is idempotent);
+- (b) a reservation made before submission is delivered once;
+- (c) a delivery marked submitted before the provider was invoked is sent once;
+- (d) instructions that reached the thread before the runtime acknowledged are
+  recorded, not resent;
+- (e) a report persisted before routing reaches the Manager once;
+- (f) a report sent to the Manager is delivered exactly once whether or not it
+  reached the thread before the crash.
+
+A run whose conversation ownership stays uncertain flags the handoff for
+attention (`UNCERTAIN_OWNERSHIP_REASON`); the flag clears itself when
+ownership is confirmed.
+
 Deleting an implementation conversation cancels a reserved run (the handoff
 stays queued for a new destination) or interrupts a running one (the handoff
 fails, keeping its history). An archived destination keeps its tools while it
@@ -326,7 +431,8 @@ POST /api/initiatives/:id/authorize              # host token; { confirmHuman, a
 POST /api/initiatives/:id/pause|resume|revoke|cancel  # host token; { confirmHuman, actedBy, reason? }
 GET  /api/handoffs?initiativeId&managerConversationId&destinationConversationId&status&limit&cursor
 POST /api/handoffs                               # host token
-GET  /api/handoffs/:id
+GET  /api/handoffs/overview?conversationId&filter&limit&cursor   # panel read model
+GET  /api/handoffs/:id?evidence=1                # handoff, revisions, attempts, deliveries, reports, attention
 GET  /api/handoffs/:id/history
 POST /api/handoffs/:id/revisions                 # host token
 POST /api/handoffs/:id/destination               # host token
@@ -334,11 +440,41 @@ POST /api/handoffs/:id/cancel                    # host token
 ```
 
 Errors: 400 invalid input or ineligible conversation, 403 missing host token,
-404 not found in this project, 409 invalid transition or stale version. HTTP
-mutations broadcast `handoffs-changed` on `/api/events`. Changes made in the
-supervisor (the coordinator and the agents' tools) do not, so the card polls
-every 3 seconds. `e2e/agents/initiativeAuthorization.spec.ts` checks that an
-open card picks up a Manager's request without a reload.
+404 not found in this project, 409 invalid transition or stale version.
+
+### Live updates
+
+Every handoff change reaches `/api/events` as
+`{ type: 'handoffs-changed', sequence, initiativeIds, handoffIds, at }`: ids
+only, never titles, scopes or transcripts.
+
+- HTTP mutations announce after their transaction commits.
+- Changes made in the runtime supervisor (the coordinator and the agents'
+  tools) are published after each coordinator cycle, and every tool call that
+  changes state starts a cycle:
+  the supervisor compares the newest `handoff_events.sequence` with the last
+  one it wrote to `.agent-center/handoffs/changes.json` and, only when events
+  advanced, rewrites that file atomically with the ids those events touched.
+  The API's project file watcher sees the file and broadcasts it.
+- The API remembers the last sequence it announced per project, so the same
+  change is never broadcast twice, whichever path saw it first. The signal file
+  is internal and never appears as a project file change.
+
+The card, the panel, the tab counter and the inline cards share these
+resources and refresh on the event; nothing polls while the event stream is
+connected. While it is down the panel refreshes every 60 seconds and on
+reconnect.
+
+## Workspace safety
+
+Implementation conversations follow `workspaces.agentWorktrees`. With
+worktrees, each runs in its own checkout and initiatives run up to their own
+`maxConcurrentRuns`, independently of other Managers. Without them, every
+implementation edits the shared project checkout, so a handoff waits while any
+other handoff (of any Manager) is reserved or running in it ("Another handoff
+is running in the shared project checkout."). `tests/handoffMultiManager.test.ts`
+checks both. Limitation: ordinary conversations you run yourself in the shared
+checkout are not serialized against handoffs.
 
 ## Concurrency
 

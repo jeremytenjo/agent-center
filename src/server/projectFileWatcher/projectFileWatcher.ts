@@ -10,6 +10,8 @@ const ignored = (path: string): boolean => {
   if (parts[0] !== '.agent-center') return false
   if (parts[1] === 'conversations')
     return parts.length > 3 || (parts.length === 3 && !parts[2].endsWith('.json'))
+  // The runtime supervisor's handoff change signal (see handoffChanges).
+  if (parts[1] === 'handoffs') return parts.length !== 3 || parts[2] !== 'changes.json'
   return parts[1] !== 'worktrees' && parts[1] !== 'agent-types.json'
 }
 

@@ -254,3 +254,149 @@ test('initiative and handoff endpoints require the desktop host and enforce Mana
     await fixture.cleanup()
   }
 })
+
+/** Collects `/api/events` messages until the stream is closed. */
+async function openEvents(props: { base: string }) {
+  const controller = new AbortController()
+  const response = await fetch(`${props.base}/api/events`, { signal: controller.signal })
+  const reader = response.body!.getReader()
+  const events: any[] = []
+  let buffer = ''
+  const reading = (async () => {
+    const decoder = new TextDecoder()
+    try {
+      for (;;) {
+        const { value, done } = await reader.read()
+        if (done) return
+        buffer += decoder.decode(value, { stream: true })
+        const frames = buffer.split('\n\n')
+        buffer = frames.pop() ?? ''
+        for (const frame of frames)
+          if (frame.startsWith('data: ')) events.push(JSON.parse(frame.slice(6)))
+      }
+    } catch {
+      /* Aborted. */
+    }
+  })()
+  const waitFor = async (match: (event: any) => boolean, label: string) => {
+    for (let attempt = 0; attempt < 300; attempt += 1) {
+      const found = events.find(match)
+      if (found) return found
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
+    throw new Error(`No ${label} event; saw ${JSON.stringify(events.map((e) => e.type))}`)
+  }
+  return {
+    events,
+    waitFor,
+    close: async () => {
+      controller.abort()
+      await reading
+    },
+  }
+}
+
+test('handoff changes reach /api/events from the API and from the runtime supervisor, once each', async () => {
+  const fixture = await createTempRepository()
+  try {
+    const manager = await createAgentConversation({
+      root: fixture.root,
+      input: { typeId: MANAGER_AGENT_TYPE_ID, title: 'Plan' },
+    })
+    await withServer({
+      root: fixture.root,
+      run: async (base) => {
+        const stream = await openEvents({ base })
+        try {
+          await stream.waitFor((event) => event.type === 'connected', 'connected')
+          // A host mutation through the API.
+          const created = await host({
+            url: `${base}/api/initiatives`,
+            body: {
+              managerConversationId: manager.id,
+              title: 'Evented',
+              objective: 'Tell the panel.',
+              scope: { scope: 'Events.' },
+            },
+          })
+          assert.equal(created.status, 201)
+          const id = created.body.initiative.id
+          const fromApi = await stream.waitFor(
+            (event) => event.type === 'handoffs-changed',
+            'handoffs-changed',
+          )
+          assert.deepEqual(fromApi.initiativeIds, [id])
+          assert.deepEqual(fromApi.handoffIds, [])
+          assert.equal(typeof fromApi.sequence, 'number')
+          // Ids only: no titles, scopes or transcripts.
+          assert.deepEqual(Object.keys(fromApi).sort(), [
+            'at',
+            'handoffIds',
+            'initiativeIds',
+            'sequence',
+            'type',
+          ])
+
+          // A change made in the supervisor process: it persists, then publishes the signal file.
+          const { requestInitiativeAuthorization, publishHandoffChanges } =
+            await import('../src/modules/handoffs/core')
+          await requestInitiativeAuthorization({
+            root: fixture.root,
+            initiativeId: id,
+            expectedScopeVersion: 1,
+          })
+          const published = await publishHandoffChanges({ root: fixture.root })
+          assert.ok(published.change)
+          const fromSupervisor = await stream.waitFor(
+            (event) =>
+              event.type === 'handoffs-changed' &&
+              event.sequence === published.change!.sequence,
+            'supervisor handoffs-changed',
+          )
+          assert.deepEqual(fromSupervisor.initiativeIds, [id])
+          // The signal file is internal: it is not announced as a project file change.
+          await new Promise((resolve) => setTimeout(resolve, 400))
+          const handoffEvents = stream.events.filter(
+            (event) => event.type === 'handoffs-changed',
+          )
+          assert.equal(
+            new Set(handoffEvents.map((event) => event.sequence)).size,
+            handoffEvents.length,
+            'each sequence is announced once',
+          )
+          assert.ok(
+            !stream.events.some(
+              (event) =>
+                event.type === 'project-files-changed' &&
+                JSON.stringify(event).includes('handoffs/changes.json'),
+            ),
+          )
+
+          // The read routes serve the panel without the host token.
+          const overview = await call({ url: `${base}/api/handoffs/overview` })
+          assert.equal(overview.status, 200)
+          assert.equal(overview.body.initiatives[0].initiative.id, id)
+          assert.equal(overview.body.initiatives[0].attention.kind, 'authorization')
+          assert.equal(overview.body.summary.attention, 1)
+          assert.equal(overview.body.conversations[manager.id].manager, true)
+          const scoped = await call({
+            url: `${base}/api/handoffs/overview?conversationId=${manager.id}`,
+          })
+          assert.equal(scoped.body.scope.relation, 'manager')
+          const badFilter = await call({
+            url: `${base}/api/handoffs/overview?filter=nope`,
+          })
+          assert.equal(badFilter.status, 400)
+          const missing = await call({
+            url: `${base}/api/handoffs/00000000-0000-4000-8000-000000000000`,
+          })
+          assert.equal(missing.status, 404)
+        } finally {
+          await stream.close()
+        }
+      },
+    })
+  } finally {
+    await fixture.cleanup()
+  }
+})

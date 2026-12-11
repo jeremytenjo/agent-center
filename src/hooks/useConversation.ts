@@ -18,6 +18,8 @@ export type ConversationItem = {
   answers?: QuestionAnswerRecord[]
   /** Set on messages Agent Center delivered between conversations for a handoff. */
   provenance?: HandoffProvenance
+  /** The message's handoff marker, which links it to the handoff record by id. */
+  handoff?: unknown
   path?: string
   url?: string
   savedPath?: string

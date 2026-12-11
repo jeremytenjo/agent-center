@@ -15,6 +15,11 @@ import { WorkspaceDock } from './WorkspaceDock'
 import { TerminalDock } from '../../components/WorkspaceTerminal/TerminalDock'
 import { TerminalTabTitle } from '../../components/WorkspaceTerminal/TerminalTabTitle/TerminalTabTitle'
 import { SourceControlTabTitle } from '../../components/SourceControl/SourceControlTabTitle'
+import { HandoffsTabTitle } from '../../components/HandoffsPanel/HandoffsTabTitle/HandoffsTabTitle'
+import {
+  HANDOFFS_PANEL_ID,
+  registerHandoffsPanelHost,
+} from '../../lib/handoffsPanel/handoffsPanel'
 import { openAgentRail } from '../../hooks/useAgentRailOpen/useAgentRailOpen'
 import type { ElectronPreviewState } from '../../components/ElectronPreview/ElectronPreviewPanel'
 import DockableWorkspace, {
@@ -69,6 +74,11 @@ const FileSearch = lazy(() =>
 const FilesPanel = lazy(() =>
   import('../../components/FilesPanel/FilesPanel').then((module) => ({
     default: module.FilesPanel,
+  })),
+)
+const HandoffsPanel = lazy(() =>
+  import('../../components/HandoffsPanel/HandoffsPanel').then((module) => ({
+    default: module.HandoffsPanel,
   })),
 )
 const NotesPanel = lazy(() =>
@@ -241,6 +251,8 @@ export function WorkspacePage(props: {
   )
   const fileRequestId = useRef(0)
   const [npmScriptsOpen, setNpmScriptsOpen] = useState(false)
+  // Contextual "View handoff" actions open the panel only where it exists.
+  useEffect(() => registerHandoffsPanelHost().unregister, [])
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (
@@ -584,6 +596,16 @@ export function WorkspacePage(props: {
             label: 'Files',
             mountOnFirstShow: true,
             content: <FilesPanel key={workspaceId} />,
+            defaultPosition: { referencePanel: 'main', direction: 'within' },
+            inactive: true,
+          },
+          {
+            id: HANDOFFS_PANEL_ID,
+            title: <HandoffsTabTitle />,
+            label: 'Handoffs',
+            mountOnFirstShow: true,
+            scrollable: false,
+            content: <HandoffsPanel />,
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,
           },

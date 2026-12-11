@@ -22,7 +22,7 @@ import type { OptimisticChatMessage } from '../../hooks/useOptimisticMessages/us
 import { cn } from '../../lib/utils'
 import { apiUrl } from '../../utils/api'
 import { openWorkspaceBrowser } from '../../lib/workspaceBrowser/workspaceBrowser'
-import { HandoffProvenanceLine } from './HandoffProvenanceLine/HandoffProvenanceLine'
+import { HandoffMessageCard } from './HandoffMessageCard/HandoffMessageCard'
 import {
   featureChatAttachmentToken,
   featureChatAttachmentUrl,
@@ -279,6 +279,17 @@ export function ConversationMessage(props: {
         minute: '2-digit',
       })
     : ''
+  const messageBody = displayText ? (
+    parsedError ? (
+      <ConversationErrorText error={parsedError} />
+    ) : (
+      <MessageText
+        text={displayText}
+        featureId={props.featureId}
+        agentId={props.agentId}
+      />
+    )
+  ) : null
   return (
     <TooltipProvider delayDuration={250}>
       <div id={`message-${props.item.id}`} className='group flex flex-col'>
@@ -288,19 +299,15 @@ export function ConversationMessage(props: {
             <div className='mb-1 text-xs font-medium text-muted-foreground'>{label}</div>
           )}
           {props.item.provenance ? (
-            <HandoffProvenanceLine provenance={props.item.provenance} />
-          ) : null}
-          {displayText ? (
-            parsedError ? (
-              <ConversationErrorText error={parsedError} />
-            ) : (
-              <MessageText
-                text={displayText}
-                featureId={props.featureId}
-                agentId={props.agentId}
-              />
-            )
-          ) : null}
+            <HandoffMessageCard
+              marker={props.item.handoff}
+              provenance={props.item.provenance}
+            >
+              {messageBody}
+            </HandoffMessageCard>
+          ) : (
+            messageBody
+          )}
           {attachmentNames.length ? (
             <div className='mt-2 flex flex-wrap items-start gap-2'>
               {props.attachments

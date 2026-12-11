@@ -16,6 +16,7 @@ import {
   buildInstructionMessage,
   buildOutcomeMessage,
   buildReportRequestMessage,
+  clearHandoffAttention,
   finishHandoffRun,
   flagHandoffAttention,
   initiativeExecutable,
@@ -29,6 +30,7 @@ import {
   markDeliverySubmission,
   markHandoffClarification,
   markRunReportRequested,
+  noteHandoffWaiting,
   noticeEventTypes,
   noticeText,
   openHandoffStore,
@@ -80,6 +82,10 @@ export type HandoffRuntimePort = {
 
 const MAX_DELIVERY_ATTEMPTS = 3
 
+/** Raised while another living process may own an implementation turn; cleared once it does not. */
+export const UNCERTAIN_OWNERSHIP_REASON =
+  'Agent Center cannot confirm which process owns the implementation turn. It will not settle or repeat the turn until ownership is clear; check the implementation conversation.'
+
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
@@ -114,6 +120,8 @@ export function createHandoffCoordinator(props: {
   runtime: HandoffRuntimePort
   intervalMs?: number
   onError?: (error: unknown) => void
+  /** Runs after every cycle; the runtime publishes the handoff change signal here. */
+  onCycle?: () => Promise<unknown>
 }) {
   const { root, runtime } = props
   const stopRequested = new Map<string, string>()
@@ -179,7 +187,20 @@ export function createHandoffCoordinator(props: {
       return
     }
     const state = await runtime.inspect(run.destinationConversationId)
-    if (state.ownershipUncertain) return
+    if (state.ownershipUncertain) {
+      await flagHandoffAttention({
+        root,
+        handoffId: run.handoffId,
+        runId: run.id,
+        reason: UNCERTAIN_OWNERSHIP_REASON,
+      })
+      return
+    }
+    await clearHandoffAttention({
+      root,
+      handoffId: run.handoffId,
+      reason: UNCERTAIN_OWNERSHIP_REASON,
+    })
     if (state.busy) {
       await markHandoffClarification({
         root,
@@ -276,7 +297,12 @@ export function createHandoffCoordinator(props: {
       newConversationUsesWorktree: config.workspaces?.agentWorktrees ?? false,
       preferNewConversation: queued.newConversation,
     })
-    if (plan.kind === 'wait') return
+    const waiting = (reason: string) =>
+      noteHandoffWaiting({ root, handoffId: handoff.id, reason })
+    if (plan.kind === 'wait') {
+      await waiting(plan.reason)
+      return
+    }
     if (plan.kind === 'blocked') {
       await flagHandoffAttention({ root, handoffId: handoff.id, reason: plan.reason })
       return
@@ -303,11 +329,21 @@ export function createHandoffCoordinator(props: {
     await runtime.withConversationLock(plan.conversationId, async () => {
       const state = await runtime.inspect(plan.conversationId)
       // A conversation that is responding to someone else keeps its turn; the handoff waits.
-      if (state.busy || state.ownershipUncertain) return
+      if (state.busy || state.ownershipUncertain) {
+        await waiting(
+          state.busy
+            ? 'The implementation conversation is busy with another turn.'
+            : 'Agent Center cannot yet confirm which process owns the implementation conversation.',
+        )
+        return
+      }
       try {
         await reserveHandoffRun({ root, handoffId: handoff.id })
       } catch (error) {
-        if (isAgentCenterError(error) && error.details?.wait === true) return
+        if (isAgentCenterError(error) && error.details?.wait === true) {
+          await waiting(messageOf(error))
+          return
+        }
         await flagHandoffAttention({
           root,
           handoffId: handoff.id,
@@ -688,6 +724,7 @@ export function createHandoffCoordinator(props: {
       do {
         again = false
         await guard(cycle)
+        if (props.onCycle) await guard(props.onCycle)
       } while (again && !closed)
     } finally {
       running = false

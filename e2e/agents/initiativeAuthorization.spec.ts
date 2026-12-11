@@ -4,6 +4,15 @@ import { expect, test, type Page } from '@playwright/test'
 
 import { connectClaude, E2E_AGENT_MODEL } from '../fixtures/connectClaude/connectClaude'
 import { launchApp, type LaunchedApp } from '../fixtures/launchApp/launchApp'
+import {
+  answerDialog,
+  askedDialogs,
+  conversationOf,
+  managerTurn,
+  type Conversation,
+  type HandoffDetails,
+  type Initiative,
+} from '../fixtures/managerTurns/managerTurns'
 
 /**
  * The basic Phase 2 workflow end to end in the desktop app, on the
@@ -17,93 +26,11 @@ import { launchApp, type LaunchedApp } from '../fixtures/launchApp/launchApp'
  * message between conversations.
  */
 
-type Initiative = { id: string; status: string }
-type Message = { role: string; text: string; handoff?: { kind: string } }
-type Conversation = { id: string; typeId: string; messages: Message[] }
-type HandoffDetails = {
-  handoff: { status: string }
-  runs: { status: string; destinationConversationId: string | null }[]
-}
-type AgentReply = { results?: { tool: string; isError: boolean; text: string }[] }
-
 const shots = process.env.E2E_SCREENSHOT_DIR
 
 async function shot(window: Page, name: string): Promise<void> {
   if (shots) await window.screenshot({ path: join(shots, `${name}.png`) })
 }
-
-const toolCalls = (calls: { tool: string; args?: unknown }[]) =>
-  JSON.stringify({
-    calls: calls.map((call) => ({ server: 'agent-center-handoffs', ...call })),
-  })
-
-const conversationOf = (launched: LaunchedApp, id: string) =>
-  launched
-    .api<{ conversation: Conversation }>({ path: `/api/agent-conversations/${id}` })
-    .then((body) => body.conversation)
-
-/** The agent's own replies, without Agent Center's handoff notices. */
-const repliesOf = async (launched: LaunchedApp, id: string) =>
-  (await conversationOf(launched, id)).messages.filter(
-    (message) => message.role === 'agent' && !message.handoff,
-  )
-
-/** Sends the fake Manager one scripted turn and returns its tool results. */
-async function managerTurn(props: {
-  launched: LaunchedApp
-  conversationId: string
-  calls: { tool: string; args?: unknown }[]
-}) {
-  const before = (await repliesOf(props.launched, props.conversationId)).length
-  await props.launched.api({
-    path: `/api/agent-conversations/${props.conversationId}/messages`,
-    body: { message: toolCalls(props.calls) },
-  })
-  await expect
-    .poll(async () => (await repliesOf(props.launched, props.conversationId)).length, {
-      timeout: 30_000,
-    })
-    .toBeGreaterThan(before)
-  const reply = (await repliesOf(props.launched, props.conversationId)).at(-1)!
-  const parsed = JSON.parse(reply.text) as AgentReply
-  return (parsed.results ?? []).map((result) => {
-    expect(result.isError, result.text).toBe(false)
-    return JSON.parse(result.text)
-  })
-}
-
-/** Answers main's next native confirmation with the given button and records what it asked. */
-async function answerDialog(props: { launched: LaunchedApp; button: 0 | 1 }) {
-  await props.launched.app.evaluate(({ dialog }, button) => {
-    const asked = ((globalThis as { __askedDialogs?: string[] }).__askedDialogs ??= [])
-    dialog.showMessageBox = (async (...args: unknown[]) => {
-      const options = args.at(-1) as { message: string }
-      asked.push(options.message)
-      return { response: button, checkboxChecked: false }
-    }) as unknown as typeof dialog.showMessageBox
-  }, props.button)
-  // The channel only answers the focused project window, and another app may
-  // hold the focus while tests run.
-  await expect
-    .poll(
-      () =>
-        props.launched.app.evaluate(({ app, BrowserWindow }) => {
-          const window = BrowserWindow.getAllWindows().find((item) => item.isVisible())
-          if (!window?.isFocused()) {
-            app.focus({ steal: true })
-            window?.focus()
-          }
-          return Boolean(window?.isFocused())
-        }),
-      { message: 'the project window has the focus' },
-    )
-    .toBe(true)
-}
-
-const askedDialogs = (launched: LaunchedApp) =>
-  launched.app.evaluate(
-    () => (globalThis as { __askedDialogs?: string[] }).__askedDialogs ?? [],
-  )
 
 test.describe('the Manager workflow through the desktop host', () => {
   let launched: LaunchedApp
@@ -179,8 +106,9 @@ test.describe('the Manager workflow through the desktop host', () => {
     )
     expect(forged.ok).toBe(false)
 
-    // The open card picks up the Manager's request without a reload. The
-    // Manager's tools run in the runtime supervisor, outside live updates.
+    // The open card picks up the Manager's request without a reload: the
+    // Manager's tools run in the runtime supervisor, which signals the change
+    // to the API's live events.
     await expect(card).toBeVisible({ timeout: 10_000 })
     await expect(card.getByText('Add a changelog')).toBeVisible()
     await expect(card.getByText('Awaiting authorization')).toBeVisible()

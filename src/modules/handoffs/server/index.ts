@@ -19,3 +19,7 @@ export {
 } from './handoffCapability/handoffCapability'
 export { createHandoffToolServer } from './handoffToolServer/handoffToolServer'
 export { executeHandoffTool } from './handoffToolExecutor/handoffToolExecutor'
+export {
+  announceHandoffChangeSignal,
+  announceHandoffChanges,
+} from './handoffChangeEvents/handoffChangeEvents'
