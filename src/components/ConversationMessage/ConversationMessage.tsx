@@ -263,7 +263,15 @@ export function ConversationMessage(props: {
   )
   const image = conversationItemImage(props.item)
   if (!text && !image && attachmentNames.length === 0) return null
-  const label = isUser ? 'You' : isError ? 'Error' : 'Agent'
+  // A user-role message with handoff provenance came from a Manager or Agent Center, never the person.
+  const label =
+    isUser && props.item.provenance
+      ? 'Agent Center'
+      : isUser
+        ? 'You'
+        : isError
+          ? 'Error'
+          : 'Agent'
   const className = props.compact
     ? isUser
       ? 'ml-auto max-w-[85%] rounded-2xl bg-muted px-3 py-2 text-xs'

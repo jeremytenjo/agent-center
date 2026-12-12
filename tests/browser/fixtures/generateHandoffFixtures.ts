@@ -1,8 +1,8 @@
 /**
  * Regenerates `handoffs.json`, the API responses the Handoffs panel browser
  * tests serve. It builds a real project with the deterministic fake runtime
- * (one accepted, one failed and one flagged handoff, plus an initiative
- * awaiting authorization), then records what the real routes return, so the
+ * (one accepted handoff whose agent asked the Manager a question first, one
+ * failed and one flagged handoff, plus an initiative awaiting authorization), then records what the real routes return, so the
  * fixtures always have the server's shapes.
  *
  *   node --import tsx --import ./tests/setupTestEnv.ts tests/browser/fixtures/generateHandoffFixtures.ts
@@ -21,10 +21,10 @@ import {
   acceptingManager,
   authorizedInitiativeViaTools,
   callTool,
+  completedReport,
   configureTestCredentials,
   createAndDispatch,
   createFakeRuntime,
-  reportingImplementation,
   revision,
   settle,
   setupManager,
@@ -39,10 +39,13 @@ await configureTestCredentials()
 const fixture = await createTempRepository()
 const { root } = fixture
 
-const run = async (implementation: ScriptedTurn) => {
+const run = async (
+  implementation: ScriptedTurn,
+  manager: ScriptedTurn = acceptingManager,
+) => {
   const runtime = createFakeRuntime({
     root,
-    turns: { implementation, manager: acceptingManager },
+    turns: { implementation, manager },
   })
   const coordinator = createHandoffCoordinator({
     root,
@@ -67,7 +70,66 @@ const { handoffId: accepted } = await createAndDispatch({
   initiativeId,
   title: 'Index events',
 })
-await run(reportingImplementation)
+// The agent asks which index name to use, the Manager answers from scope,
+// the same run resumes and reports, and the Manager records a structured review.
+const askingImplementation: ScriptedTurn = async ({ handoff, tool }) => {
+  if (handoff.kind === 'instructions') {
+    await tool({
+      role: 'implementation',
+      tool: 'handoff_request_clarification',
+      input: {
+        question: 'Which index name should I use for the events table?',
+        options: [{ label: 'idx_events_time' }, { label: 'events_project_time' }],
+      },
+    })
+    return { reply: 'Asked the Manager; ending my turn.' }
+  }
+  if (handoff.kind === 'clarification_response') {
+    await tool({
+      role: 'implementation',
+      tool: 'handoff_submit_report',
+      input: { report: completedReport },
+    })
+    return { reply: 'Done with the Manager’s answer.' }
+  }
+  return { reply: 'Nothing to do.' }
+}
+const reviewingManager: ScriptedTurn = async ({ handoff, tool }) => {
+  if (handoff.kind === 'clarification_request') {
+    await tool({
+      role: 'manager',
+      tool: 'handoff_clarification_respond',
+      input: {
+        clarificationId: handoff.clarificationId,
+        answer: 'Use events_project_time; it matches the naming in db/indexes.sql.',
+        choice: 'events_project_time',
+      },
+    })
+    return { reply: 'Answered.' }
+  }
+  if (handoff.kind === 'report') {
+    await tool({
+      role: 'manager',
+      tool: 'handoff_review',
+      input: {
+        id: handoff.handoffId,
+        decision: 'accepted',
+        criteria: [
+          {
+            criterion: 'Dashboard loads under one second',
+            status: 'met',
+            evidence: '0.4s measured locally by the agent',
+            source: 'agent_reported',
+          },
+        ],
+        verificationGaps: ['No runtime-recorded timing for the dashboard.'],
+      },
+    })
+    return { reply: 'Accepted.' }
+  }
+  return { reply: 'Noted.' }
+}
+await run(askingImplementation, reviewingManager)
 const { handoffId: failed } = await createAndDispatch({
   root,
   managerId: manager.id,
@@ -139,6 +201,7 @@ try {
     `/api/initiatives/${enc(pendingId)}`,
     `/api/initiatives?managerConversationId=${enc(manager.id)}&limit=20`,
     `/api/agent-conversations/${enc(manager.id)}`,
+    `/api/handoffs/decisions?managerConversationId=${enc(manager.id)}`,
   ])
     await record(path)
   for (const handoffId of [accepted, failed, flagged]) {

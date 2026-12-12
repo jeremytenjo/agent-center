@@ -5,6 +5,7 @@ import type {
   HandoffStatus,
   InitiativeStatus,
 } from '../../../../schemas/handoff.schema'
+import type { ClarificationStatus } from '../../../../schemas/handoffClarification.schema'
 import type { HandoffConversationRef } from '../../../../schemas/handoffView.schema'
 import type { Tone } from '../../../ui/Ui'
 
@@ -46,6 +47,20 @@ export const initiativeStatusLabels: Record<
   cancelled: { label: 'Cancelled', tone: 'neutral' },
 }
 
+/** A question's state as the person reads it; Manager-handled states are not warnings. */
+export const clarificationStatusLabels: Record<
+  ClarificationStatus,
+  { label: string; tone: Tone }
+> = {
+  awaiting_manager: { label: 'Waiting for the Manager', tone: 'info' },
+  awaiting_user: { label: 'Waiting for your decision', tone: 'warn' },
+  answered: { label: 'Answered, delivering', tone: 'info' },
+  resolved: { label: 'Answered', tone: 'good' },
+  cancelled: { label: 'Cancelled', tone: 'neutral' },
+  expired: { label: 'Stopped waiting', tone: 'neutral' },
+  failed: { label: 'Answer not delivered', tone: 'bad' },
+}
+
 const text = (value: unknown): string | null => (typeof value === 'string' ? value : null)
 
 /**
@@ -77,8 +92,19 @@ export function describeHandoffEvent(props: { event: HandoffEvent }): {
     handoff_cancelled: 'Handoff cancelled',
     delivery_failed: `A delivery failed${reason ? `: ${reason}` : ''}`,
     report_requested: 'Agent Center asked for the missing report',
-    clarification_requested: 'Waiting for an answer in the implementation conversation',
-    clarification_resolved: 'The question was answered; implementation continues',
+    clarification_requested:
+      event.details.routedTo === 'manager'
+        ? 'The implementation agent asked the Manager a question'
+        : 'Waiting for an answer in the implementation conversation',
+    clarification_resolved: event.details.clarificationId
+      ? 'The Manager’s answer reached the implementation agent; it continues'
+      : 'The question was answered; implementation continues',
+    clarification_answered: 'The Manager answered the question',
+    clarification_escalated: `The Manager escalated the question to you${reason ? `: ${reason}` : ''}`,
+    clarification_decided: 'You decided the escalated question',
+    clarification_expired: `The question stopped waiting${text(event.details.note) ? `: ${text(event.details.note)}` : ''}`,
+    clarification_failed: `The Manager’s answer could not be delivered${text(event.details.note) ? `: ${text(event.details.note)}` : ''}`,
+    clarification_cancelled: `The question was cancelled${reason ? `: ${reason}` : ''}`,
     attention_required: `Needs attention${reason ? `: ${reason}` : ''}`,
     attention_cleared: 'Attention cleared',
     execution_limit_reached: `Execution limit reached (${text(event.details.limit) ?? 'limit'})`,

@@ -86,8 +86,17 @@ export function createFakeRuntime(props: {
   const sent: { conversationId: string; handoff: ConversationHandoffMarker }[] = []
   const stopped: string[] = []
   const runtimeErrors = new Map<string, string>()
-  /** A question or permission request a conversation is waiting on. */
+  /**
+   * What a conversation is waiting on: a provider question (an object with a
+   * `questions` array) or a permission request (anything else).
+   */
   const waiting = new Map<string, unknown>()
+  /** Answers given to provider questions, in order. */
+  const answered: { conversationId: string; questionId: string; answer: unknown }[] = []
+  /** Conversations whose workspace reports busy, with the reason. */
+  const workspaceBusy = new Map<string, string>()
+  const isQuestion = (value: unknown): boolean =>
+    Boolean(value && Array.isArray((value as { questions?: unknown }).questions))
 
   const port: HandoffRuntimePort = {
     withConversationLock: async (conversationId, action) => {
@@ -103,8 +112,38 @@ export function createFakeRuntime(props: {
       busy: busy.has(conversationId),
       ownershipUncertain: false,
       runtimeError: runtimeErrors.get(conversationId) ?? null,
-      question: waiting.get(conversationId) ?? null,
+      question: isQuestion(waiting.get(conversationId))
+        ? waiting.get(conversationId)
+        : null,
+      approval:
+        waiting.has(conversationId) && !isQuestion(waiting.get(conversationId))
+          ? waiting.get(conversationId)
+          : null,
     }),
+    checkWorkspace: async ({ conversationId }) =>
+      conversationId && workspaceBusy.has(conversationId)
+        ? { busy: true, reason: workspaceBusy.get(conversationId) }
+        : { busy: false },
+    answerQuestion: async ({ conversationId, questionId, answer, handoff }) => {
+      const pending = waiting.get(conversationId) as { id?: string } | undefined
+      if (!isQuestion(pending) || pending?.id !== questionId)
+        throw new Error('This question is no longer pending.')
+      waiting.delete(conversationId)
+      answered.push({ conversationId, questionId, answer })
+      await appendAgentConversationMessages({
+        root: props.root,
+        id: conversationId,
+        messages: [
+          {
+            role: 'user',
+            text: 'Answered',
+            answers: [{ question: 'q', answer: JSON.stringify(answer) }],
+            ...(handoff ? { handoff } : {}),
+          },
+        ],
+      })
+      return { ok: true }
+    },
     send: async ({ conversationId, message, handoff }) => {
       sent.push({ conversationId, handoff })
       await appendAgentConversationMessages({
@@ -112,7 +151,10 @@ export function createFakeRuntime(props: {
         id: conversationId,
         messages: [{ role: 'user', text: message, handoff }],
       })
-      const toManager = handoff.kind === 'report' || handoff.kind === 'failure'
+      const toManager =
+        handoff.kind === 'report' ||
+        handoff.kind === 'failure' ||
+        handoff.kind === 'clarification_request'
       const turn = toManager ? props.turns.manager : props.turns.implementation
       const { reply, error } = await turn({
         conversationId,
@@ -142,7 +184,7 @@ export function createFakeRuntime(props: {
       busy.delete(conversationId)
     },
   }
-  return { port, sent, stopped, busy, runtimeErrors, waiting }
+  return { port, sent, stopped, busy, runtimeErrors, waiting, answered, workspaceBusy }
 }
 
 export async function setupManager(props: { root: string }) {

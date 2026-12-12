@@ -22,17 +22,13 @@ import {
   initiativeExecutable,
   listDeliveries,
   listManagerConversationIds,
-  listManagerEvents,
   listQueuedHandoffs,
   listRuns,
   listUnroutedRuns,
   managerBoundPurposes,
   markDeliverySubmission,
-  markHandoffClarification,
   markRunReportRequested,
   noteHandoffWaiting,
-  noticeEventTypes,
-  noticeText,
   openHandoffStore,
   planHandoffAssignment,
   readInstructionDelivery,
@@ -54,6 +50,8 @@ import {
 } from './utils/threadEvidence'
 import { captureRunSnapshot, readHeadCommitSha } from './utils/runCorrelation'
 import { appendManagerNotices } from './utils/managerNotices'
+import { createClarificationSteps } from './utils/clarificationSteps'
+import { summarizeRunEvidence } from '../handoffObservability/summarizeRunEvidence'
 
 /**
  * What the coordinator needs from the runtime that owns conversations. The
@@ -70,8 +68,10 @@ export type HandoffRuntimePort = {
     busy: boolean
     ownershipUncertain: boolean
     runtimeError: string | null
-    /** A question or permission request waiting on the user, if any. */
+    /** A provider question (never a permission) waiting for an answer, if any. */
     question: unknown
+    /** A privileged permission request; only the user answers it. */
+    approval?: unknown
     activities?: Record<string, unknown>[]
     model?: string
     runtime?: string | null
@@ -89,6 +89,13 @@ export type HandoffRuntimePort = {
     usesWorktree: boolean
     excludeHandoffId?: string
   }) => Promise<{ busy: boolean; reason?: string }>
+  /** Answers the exact pending provider question; throws when it no longer waits. */
+  answerQuestion?: (args: {
+    conversationId: string
+    questionId: string
+    answer: unknown
+    handoff?: ConversationHandoffMarker
+  }) => Promise<unknown>
 }
 
 const MAX_DELIVERY_ATTEMPTS = 3
@@ -119,6 +126,9 @@ async function readConversation(props: {
  * - stop runs whose authorization was revoked, whose handoff or initiative was
  *   cancelled, or that ran longer than the authorized duration;
  * - settle runs whose turn ended (report, one report request, or failure);
+ *   a run whose agent asked its Manager a question waits for the answer;
+ * - route open clarifications: questions and user decisions to the Manager,
+ *   the Manager's answers back to the same run (see clarificationSteps);
  * - route finished runs' outcomes to their Manager, as a turn when the
  *   initiative may continue, or as a kept message when it may not;
  * - assign and reserve queued handoffs, then deliver their instructions;
@@ -136,6 +146,7 @@ export function createHandoffCoordinator(props: {
 }) {
   const { root, runtime } = props
   const stopRequested = new Map<string, string>()
+  const clarifications = createClarificationSteps({ root, runtime })
   let running = false
   let again = false
   let closed = false
@@ -220,11 +231,7 @@ export function createHandoffCoordinator(props: {
         activities: state.activities,
         runtimeError: state.runtimeError,
       })
-      await markHandoffClarification({
-        root,
-        runId: run.id,
-        waiting: Boolean(state.question),
-      })
+      await clarifications.observeBusyRun({ run, state })
       return
     }
     await captureRunSnapshot({
@@ -250,6 +257,8 @@ export function createHandoffCoordinator(props: {
       return
     }
     const stopReason = stopRequested.get(run.id)
+    // The agent asked its Manager and ended its turn: the run waits, it is not settled.
+    if (!stopReason && (await clarifications.holdsSuspendedRun({ run }))) return
     const { store } = await openHandoffStore({ root })
     if (
       turn.outcome === 'completed' &&
@@ -627,9 +636,15 @@ export function createHandoffCoordinator(props: {
         run: context.run,
         hasReport: Boolean(context.report),
       }).evidence
+      const { lines: evidenceLines } = await summarizeRunEvidence({
+        root,
+        handoffId: context.handoff.id,
+        runId: context.run.id,
+      }).catch(() => ({ lines: [] as string[] }))
       const text = buildOutcomeMessage({
         context,
         evidence,
+        evidenceLines,
         implementationTitle: implementation?.title ?? 'a deleted conversation',
       }).text
       const marker: ConversationHandoffMarker = {
@@ -721,6 +736,7 @@ export function createHandoffCoordinator(props: {
     for (const delivery of listDeliveries({ store, purposes: managerBoundPurposes })
       .deliveries)
       await guard(() => deliverToManager(delivery))
+    await clarifications.advanceAll(guard)
     for (const queued of listQueuedHandoffs({ store }).handoffs)
       await guard(() => assignAndReserve(queued))
     for (const run of listRuns({ store, status: 'reserved' }).runs)

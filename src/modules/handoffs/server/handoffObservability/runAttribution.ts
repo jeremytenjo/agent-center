@@ -90,8 +90,12 @@ export function attributeRunMessages(props: {
     // Any message marked for another run ends this run's slice immediately.
     if (marker?.runId && marker.runId !== run.id) break
 
-    // A report_request follow-up for this exact run starts a correlated turn.
-    if (marker?.kind === 'report_request' && marker.runId === run.id) {
+    // A report_request follow-up or a Manager's clarification answer for this
+    // exact run starts a correlated turn of the same attempt.
+    if (
+      (marker?.kind === 'report_request' || marker?.kind === 'clarification_response') &&
+      marker.runId === run.id
+    ) {
       attributed.push(message)
       awaitingReply = true
       continue
@@ -142,11 +146,13 @@ function buildResult(props: {
         ? 'instructions'
         : marker?.kind === 'report_request'
           ? 'report_request'
-          : message.role === 'error'
-            ? 'error'
-            : message.role === 'user' && message.answers?.length
-              ? 'answer'
-              : 'response'
+          : marker?.kind === 'clarification_response'
+            ? 'clarification_response'
+            : message.role === 'error'
+              ? 'error'
+              : message.role === 'user' && message.answers?.length
+                ? 'answer'
+                : 'response'
     message.changes?.forEach((change) => {
       if (change.path) changesByPath.set(change.path, change)
     })

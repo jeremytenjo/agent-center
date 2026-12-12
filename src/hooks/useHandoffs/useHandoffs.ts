@@ -5,6 +5,7 @@ import type {
   InitiativeScopeVersion,
   Handoff,
 } from '../../schemas/handoff.schema'
+import type { HandoffClarification } from '../../schemas/handoffClarification.schema'
 import {
   handoffOverviewSchema,
   handoffRunArtifactsSchema,
@@ -146,5 +147,13 @@ export function useHandoffRunDiff(props: {
         ? `/api/handoffs/${encodeURIComponent(props.handoffId)}/runs/${encodeURIComponent(props.runId)}/diff?path=${encodeURIComponent(props.path)}&source=${encodeURIComponent(props.source)}`
         : null,
     schema: handoffRunDiffSchema,
+  })
+}
+
+/** Questions a Manager escalated to the user, waiting for a decision in its conversation. */
+export function useManagerDecisions(props: { managerConversationId: string }) {
+  return useApiResource<{ clarifications: HandoffClarification[] }>({
+    path: `/api/handoffs/decisions?managerConversationId=${encodeURIComponent(props.managerConversationId)}`,
+    events: HANDOFF_EVENTS,
   })
 }

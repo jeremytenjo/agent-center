@@ -175,7 +175,7 @@ test('a populated Phase 1 database upgrades through latest migrations after a ba
   await configureTestCredentials()
   const later = handoffsDatabaseSchema.migrations.slice(1)
   assert.ok(later.length >= 2)
-  assert.equal(later.at(-1)!.version, 3)
+  assert.equal(later.at(-1)!.version, 5)
   const fixture = await createTempRepository()
   const backups = mkdtempSync(path.join(tmpdir(), 'agent-center-handoff-backup-'))
   // A fresh database file, held at v1 as Phase 1 shipped it, then filled.
@@ -225,6 +225,11 @@ test('a populated Phase 1 database upgrades through latest migrations after a ba
         .filter((migration) => migration.owner === 'handoffs')
         .every((migration) => migration.state === 'current'),
     )
+    for (const table of ['handoff_clarifications', 'handoff_reviews'])
+      assert.ok(
+        database.prepare('SELECT name FROM sqlite_master WHERE name = ?').get(table),
+        `${table} exists after the upgrade`,
+      )
     const before = await getHandoff({ root: fixture.root, handoffId })
     assert.equal(before.handoff.status, 'ready')
     assert.equal(before.handoff.attentionReason, null)

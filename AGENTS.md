@@ -93,6 +93,7 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center, the featur
 - The handoffs module (`src/modules/handoffs`) owns initiatives, initiative authorizations, handoffs, revisions, runs, deliveries and their events in SQLite. Conversation files stay authoritative; handoff records reference conversations and messages by id and never copy transcripts. An initiative is not a feature, and a handoff is not a feature task.
 - Only a conversation whose snapshot has the built-in `manager` type identity (`typeId` plus `typeBuiltIn`) originates initiatives and handoffs. Never grant that from a title, type name, prompt or caller-supplied label.
 - Authorizing or resuming an initiative requires the desktop host token; `confirmHuman` and names are recorded, not trusted. Do not expose authorization over MCP or to agents. Every initiative and handoff mutation over HTTP needs the host token; agents act only through the handoff tools, which bind the caller by its runtime credential. Never accept a caller-supplied conversation id. Initiative authorization never authorizes merges, deployments, or feature approvals.
+- A Manager answers only its own handoffs' non-privileged clarifications. Provider permission and approval requests, and ambiguous provider questions, always stay with the person; an escalated decision is made only through the desktop host token, and it never authorizes new scope.
 - Change handoff state only through the named core operations; do not add free-form status mutations. See `docs/agent-handoffs.md`.
 
 ## UI

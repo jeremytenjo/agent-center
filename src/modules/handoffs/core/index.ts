@@ -31,9 +31,13 @@ export {
   createHandoffRevision,
   getHandoff,
   listHandoffs,
-  reviewHandoff,
   type HandoffDetails,
 } from './handoffs/handoffs'
+export {
+  listHandoffReviews,
+  readRunReview,
+  reviewHandoff,
+} from './handoffReviews/handoffReviews'
 export {
   finishHandoffRun,
   releaseHandoffRun,
@@ -125,3 +129,31 @@ export {
   handoffTransitions,
   initiativeTransitions,
 } from './handoffLifecycle/handoffLifecycle'
+export {
+  MAX_CLARIFICATIONS_PER_RUN,
+  MAX_ESCALATIONS_PER_RUN,
+  decideClarification,
+  escalateClarification,
+  parseRuntimeQuestion,
+  requestHandoffClarification,
+  respondToClarification,
+  routeRuntimeQuestion,
+  settleClarification,
+} from './handoffClarifications/handoffClarifications'
+export {
+  getClarification,
+  getClarificationForManager,
+  listClarificationsForManager,
+  listHandoffClarifications,
+  listManagerDecisions,
+  listOpenClarifications,
+} from './handoffClarifications/clarificationQueries'
+export {
+  readOpenClarification,
+  readStoredQuestion,
+} from './handoffClarifications/clarificationRecords'
+export {
+  buildClarificationAnswerMessage,
+  buildClarificationRequestMessage,
+  clarificationRuntimeAnswer,
+} from './handoffMessages/clarificationMessages'

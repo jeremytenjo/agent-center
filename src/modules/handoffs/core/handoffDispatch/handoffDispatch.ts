@@ -193,6 +193,8 @@ export async function markHandoffClarification(props: {
   root: string
   runId: string
   waiting: boolean
+  /** Set when the question is with the Manager rather than the user. */
+  clarificationId?: string
 }): Promise<{ changed: boolean }> {
   const { store } = await openHandoffStore({ root: props.root })
   const at = now()
@@ -225,6 +227,9 @@ export async function markHandoffClarification(props: {
         actor: { kind: 'conversation', conversationId: run.destination_conversation_id },
         occurredAt: at,
         revision: Number(run.revision),
+        ...(props.clarificationId
+          ? { details: { clarificationId: props.clarificationId, routedTo: 'manager' } }
+          : {}),
       })
       return { changed: true }
     },

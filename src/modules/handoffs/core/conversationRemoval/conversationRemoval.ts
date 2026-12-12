@@ -1,3 +1,4 @@
+import { cancelRunClarifications } from '../handoffClarifications/clarificationRecords'
 import { runTransaction } from '../../../../core/database/runTransaction/runTransaction'
 import type { HandoffActor } from '../../../../schemas/handoff.schema'
 import { assertInitiativeTransition } from '../handoffLifecycle/handoffLifecycle'
@@ -95,6 +96,7 @@ function endDestination(props: {
         'UPDATE handoff_runs SET status = ?, completed_at = ?, failure = ? WHERE id = ?',
       )
       .run(reserved ? 'cancelled' : 'interrupted', at, props.reason, String(run.id))
+    cancelRunClarifications({ store, runId: String(run.id), reason: props.reason, at })
     store.database
       .prepare(
         `UPDATE handoffs SET status = ?, updated_at = ? WHERE id = ? AND status IN (${reserved ? "'queued'" : "'implementing', 'clarification_required'"})`,

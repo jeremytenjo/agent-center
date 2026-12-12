@@ -139,7 +139,8 @@ export async function enqueueWorkspaceTurn(props: {
   await writeWorkspaceQueue({ root: props.root, entries: next })
   return {
     queued,
-    count: next.filter((item) => item.conversationId === props.entry.conversationId).length,
+    count: next.filter((item) => item.conversationId === props.entry.conversationId)
+      .length,
   }
 }
 
@@ -166,6 +167,32 @@ export async function waitingInfoForConversation(props: {
   }
 }
 
+/** Implementation conversations whose running run waits for this Manager's answer or the user's decision. */
+function waitingOnManager(props: {
+  store: Awaited<ReturnType<typeof openHandoffStore>>['store']
+  managerConversationId: string
+  active: Set<string>
+}): { waitingOn: Set<string> } {
+  const rows = props.store.database
+    .prepare(
+      `SELECT c.implementation_conversation_id AS id, c.source FROM handoff_clarifications AS c
+       JOIN handoff_runs AS r ON r.id = c.run_id AND r.status = 'running'
+       WHERE c.project_id = ? AND c.manager_conversation_id = ? AND c.status IN ('awaiting_manager', 'awaiting_user')`,
+    )
+    .all(props.store.projectId, props.managerConversationId) as {
+    id: string
+    source: string
+  }[]
+  // An agent that asked through its tool but kept working still holds a live turn.
+  return {
+    waitingOn: new Set(
+      rows
+        .filter((row) => row.source === 'runtime_question' || !props.active.has(row.id))
+        .map((row) => row.id),
+    ),
+  }
+}
+
 /**
  * Checks whether another active execution (handoff run or manual conversation)
  * currently owns the same canonical workspace key.
@@ -188,6 +215,19 @@ export async function findWorkspaceBlocker(props: {
       .filter((run) => run.handoffId !== props.excludeHandoffId)
       .map((run) => run.destinationConversationId),
   )
+  // An implementation waiting for its own Manager's answer holds no turn that
+  // can write (it ended its turn, or its question tool is blocked until the
+  // answer arrives, which happens only after the Manager's turn ends). It does
+  // not block that Manager, or the Manager could never answer; it still blocks
+  // everyone else.
+  const { waitingOn } = props.excludeConversationId
+    ? waitingOnManager({
+        store,
+        managerConversationId: props.excludeConversationId,
+        active: new Set(props.activeConversationIds),
+      })
+    : { waitingOn: new Set<string>() }
+  const uncertain = new Set(props.uncertainConversationIds ?? [])
 
   const candidates = Array.from(
     new Set([
@@ -195,7 +235,10 @@ export async function findWorkspaceBlocker(props: {
       ...props.activeConversationIds,
       ...(props.uncertainConversationIds ?? []),
     ]),
-  ).filter((id) => id !== props.excludeConversationId)
+  ).filter(
+    (id) =>
+      id !== props.excludeConversationId && !(waitingOn.has(id) && !uncertain.has(id)),
+  )
 
   const uncertainSet = new Set(props.uncertainConversationIds ?? [])
   const loaded = await Promise.all(
@@ -222,8 +265,7 @@ export async function findWorkspaceBlocker(props: {
         blocked: true,
         byHandoff: handoffConversationIds.has(matched.id),
         byConversationId: matched.id,
-        reason:
-          'Another runtime process may still be using the shared project checkout.',
+        reason: 'Another runtime process may still be using the shared project checkout.',
       },
     }
   }

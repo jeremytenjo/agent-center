@@ -10,6 +10,8 @@ import type {
   HandoffRun,
   Initiative,
 } from './handoff.schema'
+import type { HandoffClarification } from './handoffClarification.schema'
+import type { HandoffReview } from './handoffReview.schema'
 
 /**
  * Read models for the Handoffs panel, the inline conversation cards, and the
@@ -134,6 +136,16 @@ export const handoffViewSchema = z.object({
   runs: z.array(z.unknown()).transform((value) => value as HandoffRun[]),
   deliveries: z.array(z.unknown()).transform((value) => value as HandoffDelivery[]),
   reports: z.array(z.unknown()).transform((value) => value as HandoffReport[]),
+  /** Every question this handoff's runs asked their Manager, oldest first, with its outcome. */
+  clarifications: z
+    .array(z.unknown())
+    .default([])
+    .transform((value) => value as HandoffClarification[]),
+  /** The Manager's structured reviews, oldest first; earlier ones are never rewritten. */
+  reviews: z
+    .array(z.unknown())
+    .default([])
+    .transform((value) => value as HandoffReview[]),
   attention: handoffAttentionSchema.nullable(),
   waiting: handoffWaitingSchema.nullable(),
   conversations: z.record(z.string(), handoffConversationRefSchema),
@@ -188,15 +200,18 @@ export const handoffArtifactProvenanceSchema = z.enum([
 export const handoffExecutionTurnSchema = z.object({
   id: z.string(),
   role: z.enum(['user', 'agent', 'error']),
-  kind: z.enum(['instructions', 'report_request', 'response', 'error', 'answer']),
+  kind: z.enum([
+    'instructions',
+    'report_request',
+    'clarification_response',
+    'response',
+    'error',
+    'answer',
+  ]),
   text: z.string(),
   createdAt: z.string(),
-  answers: z
-    .array(z.object({ question: z.string(), answer: z.string() }))
-    .optional(),
-  attachments: z
-    .array(z.object({ id: z.string(), name: z.string() }))
-    .optional(),
+  answers: z.array(z.object({ question: z.string(), answer: z.string() })).optional(),
+  attachments: z.array(z.object({ id: z.string(), name: z.string() })).optional(),
   changesCount: z.number().optional(),
 })
 
@@ -227,9 +242,7 @@ export const handoffRunExecutionSchema = z.object({
   progress: z.string(),
   runtimeError: z.string().nullable(),
   ownershipUncertain: z.boolean(),
-  plan: z
-    .array(z.object({ step: z.string(), status: z.string() }))
-    .nullable(),
+  plan: z.array(z.object({ step: z.string(), status: z.string() })).nullable(),
   activities: z.array(z.record(z.string(), z.unknown())),
   turns: z.array(handoffExecutionTurnSchema),
   question: z

@@ -31,6 +31,7 @@ import { Button } from '../../ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible'
 import { Skeleton } from '../../ui/skeleton'
 import { ConversationLink } from '../ConversationLink/ConversationLink'
+import { HandoffClarificationStatus } from '../HandoffClarificationStatus/HandoffClarificationStatus'
 import { StatusText } from '../StatusText/StatusText'
 import {
   formatDuration,
@@ -101,7 +102,13 @@ export function HandoffLiveOutput(props: {
     if (!execution?.live || !pinnedBottom) return
     const el = outputRef.current
     if (el) el.scrollTop = el.scrollHeight
-  }, [execution?.activities.length, execution?.turns.length, execution?.progress, execution?.live, pinnedBottom])
+  }, [
+    execution?.activities.length,
+    execution?.turns.length,
+    execution?.progress,
+    execution?.live,
+    pinnedBottom,
+  ])
 
   const handleScroll = () => {
     const el = outputRef.current
@@ -131,9 +138,7 @@ export function HandoffLiveOutput(props: {
       })
   }
 
-  const handleRespondApproval = (
-    decision: 'accept' | 'acceptForSession' | 'decline',
-  ) => {
+  const handleRespondApproval = (decision: 'accept' | 'acceptForSession' | 'decline') => {
     if (!execution?.live || !execution.approval || approvalBusy) return
     setApprovalBusy(decision)
     setInteractionError(null)
@@ -159,7 +164,9 @@ export function HandoffLiveOutput(props: {
       <div className='flex min-w-0 flex-col gap-3' data-testid='handoff-live-output'>
         <p className='text-xs text-muted-foreground'>
           No execution attempt has started for{' '}
-          {selection.revision ? `Revision ${selection.revision.revision}` : 'this handoff'}{' '}
+          {selection.revision
+            ? `Revision ${selection.revision.revision}`
+            : 'this handoff'}{' '}
           yet.
         </p>
         {selection.revision ? (
@@ -319,9 +326,15 @@ export function HandoffLiveOutput(props: {
       {/* Recorded agent plan (only when exposed by provider) */}
       {planItems.length > 0 ? (
         <div data-testid='handoff-live-plan'>
-          <AgentPlanCard title='Plan' items={planItems} working={Boolean(execution?.live)} />
+          <AgentPlanCard
+            title='Plan'
+            items={planItems}
+            working={Boolean(execution?.live)}
+          />
         </div>
       ) : null}
+
+      <HandoffClarificationStatus view={view} runId={run.id} />
 
       {/* Pending question or permission request (only when live on this run) */}
       {execution?.live && execution.question ? (
@@ -364,7 +377,8 @@ export function HandoffLiveOutput(props: {
                         aria-hidden
                         className='size-3 transition-transform group-data-[state=open]:rotate-90'
                       />
-                      Dispatched instructions · {formatTime({ value: turn.createdAt }).text}
+                      Dispatched instructions ·{' '}
+                      {formatTime({ value: turn.createdAt }).text}
                     </CollapsibleTrigger>
                     <CollapsibleContent className='mt-1 rounded-md bg-muted/40 p-2 text-xs'>
                       <MessageText text={turn.text} featureId='' agentId={null} />
@@ -381,6 +395,25 @@ export function HandoffLiveOutput(props: {
                     {formatTime({ value: turn.createdAt }).text} · Agent Center requested
                     the structured implementation report.
                   </p>
+                )
+              }
+              if (turn.kind === 'clarification_response') {
+                return (
+                  <div
+                    key={turn.id}
+                    data-testid='handoff-execution-clarification-answer'
+                    className='rounded-md border border-success/30 bg-success/5 p-2 text-xs'
+                  >
+                    <div className='mb-1 flex items-center justify-between text-[10px] text-muted-foreground'>
+                      <span>Answer from the Manager · same attempt continues</span>
+                      <span>{formatTime({ value: turn.createdAt }).text}</span>
+                    </div>
+                    {turn.answers?.length ? (
+                      <AnsweredQuestionLines answers={turn.answers} />
+                    ) : (
+                      <MessageText text={turn.text} featureId='' agentId={null} />
+                    )}
+                  </div>
                 )
               }
               if (turn.kind === 'answer' && turn.answers?.length) {
@@ -417,7 +450,10 @@ export function HandoffLiveOutput(props: {
             })}
 
             {activityItems.length > 0 ? (
-              <div className='flex flex-col gap-1.5' data-testid='handoff-live-activities'>
+              <div
+                className='flex flex-col gap-1.5'
+                data-testid='handoff-live-activities'
+              >
                 <div className='text-[11px] font-medium text-muted-foreground'>
                   Tool calls & runtime activity ({activityItems.length})
                   {execution.snapshotTruncated ? ' · truncated' : ''}

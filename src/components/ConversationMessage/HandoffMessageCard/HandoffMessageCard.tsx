@@ -15,7 +15,10 @@ import {
 } from '../../../schemas/handoff.schema'
 import { HandoffReportView } from '../../HandoffsPanel/HandoffReportView/HandoffReportView'
 import { StatusText } from '../../HandoffsPanel/StatusText/StatusText'
-import { handoffStatusLabels } from '../../HandoffsPanel/utils/handoffLabels/handoffLabels'
+import {
+  clarificationStatusLabels,
+  handoffStatusLabels,
+} from '../../HandoffsPanel/utils/handoffLabels/handoffLabels'
 import { Button } from '../../ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible'
 import { HandoffProvenanceLine } from '../HandoffProvenanceLine/HandoffProvenanceLine'
@@ -162,6 +165,70 @@ function OutcomeCard(props: {
   )
 }
 
+/**
+ * A question routed between an implementation agent and its Manager: the
+ * question (or the user's decision) in the Manager thread, the Manager's
+ * answer in the implementation thread. It shows the question's current state
+ * from the clarification record and never presents the answer as the user's.
+ */
+function ClarificationCard(props: {
+  marker: Extract<
+    ConversationHandoffMarker,
+    { kind: 'clarification_request' | 'clarification_response' }
+  >
+}) {
+  const { marker } = props
+  const { data } = useHandoffView({ handoffId: marker.handoffId })
+  const clarification =
+    data?.handoff.id === marker.handoffId
+      ? (data.clarifications.find((item) => item.id === marker.clarificationId) ?? null)
+      : null
+  const status = clarification ? clarificationStatusLabels[clarification.status] : null
+  const title =
+    marker.kind === 'clarification_response'
+      ? 'Answer from the Manager'
+      : marker.stage === 'decision'
+        ? 'Your decision, for the Manager'
+        : 'Question from the implementation agent'
+  return (
+    <div
+      className='mb-2 flex min-w-0 flex-col gap-1 rounded-md border bg-background/60 p-2 text-[11px]'
+      data-testid='handoff-clarification-card'
+    >
+      <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5'>
+        <span className='font-medium'>{title}</span>
+        <span className='truncate text-muted-foreground' title={marker.handoffTitle}>
+          {marker.handoffTitle} · revision {marker.revision}
+        </span>
+        {status ? (
+          <span className='inline-flex items-center gap-1 text-muted-foreground'>
+            Now:
+            <StatusText
+              label={status.label}
+              tone={status.tone}
+              className='text-foreground'
+            />
+          </span>
+        ) : null}
+        <span className='ml-auto'>
+          <ViewHandoff
+            handoffId={marker.handoffId}
+            revision={marker.revision}
+            runId={marker.runId}
+            tab='exchange'
+            label='View exchange'
+          />
+        </span>
+      </div>
+      {clarification && marker.kind === 'clarification_request' ? (
+        <p className='line-clamp-3 text-pretty whitespace-pre-wrap'>
+          {clarification.question}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 function NoticeHandoffs(props: {
   items: Extract<ConversationHandoffMarker, { kind: 'notices' }>['items']
 }) {
@@ -216,6 +283,27 @@ export function HandoffMessageCard(props: {
       <>
         {line}
         {props.children}
+      </>
+    )
+  if (marker.kind === 'clarification_request' || marker.kind === 'clarification_response')
+    return (
+      <>
+        {line}
+        <ClarificationCard marker={marker} />
+        {marker.kind === 'clarification_request' ? (
+          <Collapsible>
+            <CollapsibleTrigger className='group flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground hover:underline'>
+              <ChevronRightIcon
+                aria-hidden
+                className='size-3 transition-transform group-data-[state=open]:rotate-90 motion-reduce:transition-none'
+              />
+              Full message delivered to the Manager
+            </CollapsibleTrigger>
+            <CollapsibleContent className='pt-1.5'>{props.children}</CollapsibleContent>
+          </Collapsible>
+        ) : (
+          props.children
+        )}
       </>
     )
   if (marker.kind === 'report' || marker.kind === 'failure')

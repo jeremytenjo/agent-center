@@ -349,5 +349,91 @@ export const handoffsDatabaseSchema: DatabaseSchema = {
       CREATE INDEX handoff_run_snapshots_by_conversation ON handoff_run_snapshots(project_id, conversation_id);
     `,
     },
+    {
+      version: 4,
+      name: 'add Manager-mediated clarifications',
+      sql: `
+      CREATE TABLE handoff_clarifications (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL REFERENCES activity_projects(id),
+        initiative_id TEXT NOT NULL,
+        handoff_id TEXT NOT NULL,
+        run_id TEXT NOT NULL REFERENCES handoff_runs(id),
+        revision INTEGER NOT NULL,
+        scope_version INTEGER NOT NULL,
+        implementation_conversation_id TEXT NOT NULL,
+        manager_conversation_id TEXT NOT NULL,
+        source TEXT NOT NULL CHECK (source IN ('agent_tool', 'runtime_question')),
+        runtime_question_id TEXT,
+        question_json TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('awaiting_manager', 'awaiting_user', 'answered', 'resolved', 'cancelled', 'expired', 'failed')),
+        escalation_json TEXT,
+        decision_json TEXT,
+        response_json TEXT,
+        outcome_note TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        resolved_at TEXT,
+        FOREIGN KEY (handoff_id, initiative_id) REFERENCES handoffs(id, initiative_id),
+        FOREIGN KEY (handoff_id, revision) REFERENCES handoff_revisions(handoff_id, revision),
+        CHECK (implementation_conversation_id <> manager_conversation_id)
+      ) STRICT;
+      CREATE INDEX handoff_clarifications_by_run ON handoff_clarifications(run_id, created_at);
+      CREATE INDEX handoff_clarifications_by_handoff ON handoff_clarifications(handoff_id, created_at);
+      CREATE INDEX handoff_clarifications_open ON handoff_clarifications(project_id, status) WHERE status IN ('awaiting_manager', 'awaiting_user', 'answered');
+      CREATE UNIQUE INDEX handoff_clarifications_one_open_per_run ON handoff_clarifications(run_id) WHERE status IN ('awaiting_manager', 'awaiting_user', 'answered');
+      CREATE UNIQUE INDEX handoff_clarifications_runtime_question ON handoff_clarifications(run_id, runtime_question_id) WHERE runtime_question_id IS NOT NULL;
+      CREATE TRIGGER handoff_clarifications_keep_history
+      BEFORE UPDATE ON handoff_clarifications
+      WHEN OLD.status IN ('resolved', 'cancelled', 'expired', 'failed')
+        OR NEW.question_json IS NOT OLD.question_json
+        OR NEW.run_id IS NOT OLD.run_id
+        OR NEW.manager_conversation_id IS NOT OLD.manager_conversation_id
+        OR NEW.implementation_conversation_id IS NOT OLD.implementation_conversation_id
+        OR (OLD.response_json IS NOT NULL AND NEW.response_json IS NOT OLD.response_json)
+        OR (OLD.decision_json IS NOT NULL AND NEW.decision_json IS NOT OLD.decision_json)
+      BEGIN
+        SELECT RAISE(ABORT, 'A clarification keeps its question, answer, and decision; a settled one cannot change.');
+      END;
+      CREATE TRIGGER handoff_clarifications_no_delete
+      BEFORE DELETE ON handoff_clarifications
+      BEGIN
+        SELECT RAISE(ABORT, 'Clarifications are kept as history.');
+      END;
+    `,
+    },
+    {
+      version: 5,
+      name: 'add structured Manager reviews',
+      sql: `
+      CREATE TABLE handoff_reviews (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL REFERENCES activity_projects(id),
+        initiative_id TEXT NOT NULL,
+        handoff_id TEXT NOT NULL,
+        revision INTEGER NOT NULL,
+        run_id TEXT REFERENCES handoff_runs(id),
+        reviewer_conversation_id TEXT NOT NULL,
+        decision TEXT NOT NULL CHECK (decision IN ('accepted', 'changes_requested')),
+        feedback TEXT,
+        assessment_json TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (handoff_id, initiative_id) REFERENCES handoffs(id, initiative_id),
+        FOREIGN KEY (handoff_id, revision) REFERENCES handoff_revisions(handoff_id, revision)
+      ) STRICT;
+      CREATE INDEX handoff_reviews_by_handoff ON handoff_reviews(handoff_id, created_at);
+      CREATE INDEX handoff_reviews_by_run ON handoff_reviews(run_id);
+      CREATE TRIGGER handoff_reviews_append_only_update
+      BEFORE UPDATE ON handoff_reviews
+      BEGIN
+        SELECT RAISE(ABORT, 'Reviews are kept as history.');
+      END;
+      CREATE TRIGGER handoff_reviews_append_only_delete
+      BEFORE DELETE ON handoff_reviews
+      BEGIN
+        SELECT RAISE(ABORT, 'Reviews are kept as history.');
+      END;
+    `,
+    },
   ],
 }

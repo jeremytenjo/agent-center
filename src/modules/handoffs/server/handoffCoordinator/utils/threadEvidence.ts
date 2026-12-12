@@ -25,8 +25,8 @@ export function findDeliveredMessage(props: {
 
 /**
  * How the run's latest turn ended, read from the thread: the newest message
- * Agent Center delivered for the run (instructions or the report request)
- * and the first response after it.
+ * Agent Center delivered for the run (instructions, the report request, or a
+ * Manager's clarification answer) and the first response after it.
  */
 export function readRunTurn(props: { conversation: AgentConversation; runId: string }): {
   anchor: AgentConversationMessage | null
@@ -37,7 +37,9 @@ export function readRunTurn(props: { conversation: AgentConversation; runId: str
   const index = messages.reduce((found, message, position) => {
     const marker = markerOf(message)
     return marker.runId === props.runId &&
-      (marker.kind === 'instructions' || marker.kind === 'report_request')
+      (marker.kind === 'instructions' ||
+        marker.kind === 'report_request' ||
+        marker.kind === 'clarification_response')
       ? position
       : found
   }, -1)

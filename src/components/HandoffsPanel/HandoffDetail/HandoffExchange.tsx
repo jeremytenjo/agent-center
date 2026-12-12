@@ -8,6 +8,8 @@ import { MessageText } from '../../ConversationMessage/ConversationMessage'
 import { Button } from '../../ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible'
 import { ConversationLink } from '../ConversationLink/ConversationLink'
+import { HandoffClarificationList } from '../HandoffClarificationList/HandoffClarificationList'
+import { HandoffReviewDetails } from '../HandoffReviewDetails/HandoffReviewDetails'
 import { HandoffReportView } from '../HandoffReportView/HandoffReportView'
 import { StatusText } from '../StatusText/StatusText'
 import {
@@ -86,9 +88,11 @@ export function HandoffExchange(props: {
             (event.type === 'changes_requested' ||
               event.type === 'implementation_accepted'),
         )
+        // Questions the user answered in the implementation conversation; routed ones show per attempt.
         const clarifications = props.events.filter(
           (event) =>
             event.revision === revision.revision &&
+            !event.details.clarificationId &&
             (event.type === 'clarification_requested' ||
               event.type === 'clarification_resolved'),
         )
@@ -250,6 +254,12 @@ export function HandoffExchange(props: {
                       {run.failure}
                     </p>
                   ) : null}
+                  <HandoffClarificationList
+                    clarifications={view.clarifications.filter(
+                      (clarification) => clarification.runId === run.id,
+                    )}
+                    conversations={view.conversations}
+                  />
                   {report ? (
                     <HandoffReportView report={report} />
                   ) : ['completed', 'failed', 'interrupted'].includes(run.status) ? (
@@ -279,6 +289,9 @@ export function HandoffExchange(props: {
             {reviews.map((event) => {
               const feedback =
                 typeof event.details.feedback === 'string' ? event.details.feedback : null
+              const review = view.reviews.find(
+                (item) => item.id === event.details.reviewId,
+              )
               return (
                 <div
                   key={event.id}
@@ -307,6 +320,7 @@ export function HandoffExchange(props: {
                     </span>
                   </span>
                   {feedback ? <span className='text-pretty'>{feedback}</span> : null}
+                  {review ? <HandoffReviewDetails review={review} /> : null}
                 </div>
               )
             })}

@@ -6,6 +6,8 @@ import type {
   HandoffStatus,
   Initiative,
 } from '../../../../schemas/handoff.schema'
+import type { ClarificationStatus } from '../../../../schemas/handoffClarification.schema'
+import { readOpenClarificationStatuses } from '../handoffClarifications/clarificationRecords'
 import {
   handoffOverviewQuerySchema,
   type HandoffFilter,
@@ -117,8 +119,28 @@ export function readHandoffWaiting(props: {
   handoff: Pick<Handoff, 'id' | 'status' | 'attentionReason'>
   initiative: Pick<Initiative, 'status'>
   latestRun: Pick<HandoffRun, 'status'> | null
+  clarificationStatus?: ClarificationStatus | null
 }): { waiting: HandoffWaiting | null } {
   const { handoff, initiative } = props
+  if (handoff.status === 'clarification_required' && !handoff.attentionReason) {
+    const paused = !['authorized', 'active'].includes(initiative.status)
+      ? ` The initiative is ${initiative.status.replaceAll('_', ' ')}; it continues when work may resume.`
+      : ''
+    if (props.clarificationStatus === 'awaiting_manager')
+      return {
+        waiting: {
+          reason: `Waiting for the Manager to answer the implementation agent’s question.${paused}`,
+          since: null,
+        },
+      }
+    if (props.clarificationStatus === 'answered')
+      return {
+        waiting: {
+          reason: `The Manager answered; delivering it to the implementation run when its runtime and workspace are free.${paused}`,
+          since: null,
+        },
+      }
+  }
   if (!['queued', 'ready'].includes(handoff.status) || handoff.attentionReason)
     return { waiting: null }
   if (handoff.status === 'ready')
@@ -199,19 +221,30 @@ function initiativeItem(props: {
     handoff.managerConversationId === props.conversationId ||
     props.assignedHandoffIds.has(handoff.id)
   const { filter } = props
+  const { statuses } = readOpenClarificationStatuses({
+    store,
+    handoffIds: handoffs.map((handoff) => handoff.id),
+  })
   const items = handoffs
     .filter(inScope)
     .map((handoff): HandoffOverviewItem => {
       const run = latestRuns.get(handoff.id) ?? null
+      const clarificationStatus = statuses.get(handoff.id) ?? null
       return {
         handoff,
         attention: handoffAttention({
           handoff,
           initiativeStatus: initiative.status,
           failure: run?.failure,
+          clarificationStatus,
         }).attention,
-        waiting: readHandoffWaiting({ store, handoff, initiative, latestRun: run })
-          .waiting,
+        waiting: readHandoffWaiting({
+          store,
+          handoff,
+          initiative,
+          latestRun: run,
+          clarificationStatus,
+        }).waiting,
         latestRun: run ? summarize(run) : null,
       }
     })

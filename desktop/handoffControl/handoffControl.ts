@@ -18,13 +18,26 @@ type HostTarget = {
   closing?: boolean
 }
 
-export const handoffControlInputSchema = z.strictObject({
+const initiativeControlSchema = z.strictObject({
   action: z.enum(['authorize', 'pause', 'resume', 'revoke', 'cancel']),
   initiativeId: z.string().uuid(),
   /** The scope version the person saw; authorizing any other version fails. */
   expectedScopeVersion: z.number().int().min(1).optional(),
   reason: z.string().trim().max(2_000).optional(),
 })
+
+/** The person's decision on a question the Manager escalated to them. */
+const decisionControlSchema = z.strictObject({
+  action: z.literal('decide'),
+  clarificationId: z.string().uuid(),
+  choice: z.string().trim().min(1).max(500).optional(),
+  note: z.string().trim().min(1).max(4_000).optional(),
+})
+
+export const handoffControlInputSchema = z.discriminatedUnion('action', [
+  initiativeControlSchema,
+  decisionControlSchema,
+])
 
 export type HandoffControlInput = z.infer<typeof handoffControlInputSchema>
 
@@ -36,7 +49,10 @@ type Initiative = {
 }
 
 const confirmations: Partial<
-  Record<HandoffControlInput['action'], { verb: string; detail: string }>
+  Record<
+    z.infer<typeof initiativeControlSchema>['action'],
+    { verb: string; detail: string }
+  >
 > = {
   authorize: {
     verb: 'Authorize',
@@ -97,6 +113,40 @@ export function registerHandoffControl(props: {
       if (!response.ok)
         throw new Error(result.error?.message ?? 'The initiative action failed.')
       return result
+    }
+
+    if (input.action === 'decide') {
+      if (!input.choice && !input.note)
+        throw new Error('Choose an option or write a decision.')
+      const path = `/api/handoffs/clarifications/${input.clarificationId}`
+      const { clarification } = (await call({ method: 'GET', path })) as {
+        clarification: { question: string; status: string }
+      }
+      if (clarification.status !== 'awaiting_user')
+        throw new Error('This question no longer waits for your decision.')
+      if (!stillSame())
+        throw new Error('The project changed before the action was confirmed.')
+      const answer = await dialog.showMessageBox(target.window, {
+        type: 'question',
+        message: 'Send this decision to the Manager?',
+        detail: `${clarification.question.slice(0, 600)}\n\nYour decision: ${[input.choice, input.note].filter(Boolean).join(' — ').slice(0, 600)}\n\nThe Manager answers the implementation agent from it. A decision does not authorize new scope.`,
+        buttons: ['Cancel', 'Send decision'],
+        defaultId: 0,
+        cancelId: 0,
+      })
+      if (answer.response !== 1) return { cancelled: true }
+      if (!stillSame())
+        throw new Error('The project changed before the action was confirmed.')
+      return call({
+        method: 'POST',
+        path: `${path}/decision`,
+        body: {
+          confirmHuman: true,
+          decidedBy: personName(),
+          ...(input.choice ? { choice: input.choice } : {}),
+          ...(input.note ? { note: input.note } : {}),
+        },
+      })
     }
 
     const base = `/api/initiatives/${input.initiativeId}`

@@ -70,7 +70,8 @@ export function registerHandoffTools(props: {
           inputSchema: tool.input.shape,
           ...(tool.name.endsWith('_get') ||
           tool.name.endsWith('_list') ||
-          tool.name === 'handoff_get_assignment'
+          tool.name === 'handoff_get_assignment' ||
+          tool.name === 'handoff_get_evidence'
             ? { annotations: { readOnlyHint: true } }
             : {}),
         },

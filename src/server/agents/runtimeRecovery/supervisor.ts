@@ -21,13 +21,13 @@ import {
 import { createAgentRunner } from '../agentRunner/agentRunner'
 import { createConversationRunner } from '../conversationRunner/conversationRunner'
 import { startHandoffRuntime } from './utils/startHandoffRuntime/startHandoffRuntime'
+import { createHandoffRuntimePort } from './utils/handoffRuntimePort/handoffRuntimePort'
 import { createWorkspaceCoordinator } from './utils/workspaceCoordination/workspaceCoordination'
 import {
   handleConversationMethod,
   type ConversationMethodName,
 } from './utils/handleConversationMethod/handleConversationMethod'
 import {
-  journalFor,
   privateDirectory,
   readJournal,
   saveJournal,
@@ -735,27 +735,15 @@ async function runSupervisor(props: {
   const handoffs = startHandoffRuntime({
     root: props.root,
     directory: directoryFor(props.root),
-    runtime: {
-      withConversationLock: (id, action) => withAgentLock(`conversation/${id}`, action),
-      inspect: async (id) => {
-        const state = await conversations.inspect({ conversationId: id })
-        return {
-          busy: state.busy || genericActive.has(id),
-          ownershipUncertain: await ownershipUncertain(id),
-          runtimeError: state.runtimeError,
-          question: state.question ?? state.approval ?? null,
-          activities: state.activities as Record<string, unknown>[],
-          model: state.model,
-          runtime: state.runtime,
-        }
-      },
-      send: (args) => startConversationTurn(args),
-      stop: (id) =>
-        withAgentLock(`conversation/${id}`, async () =>
-          conversations.busy({ conversationId: id }) ? stopConversation(id) : undefined,
-        ),
+    runtime: createHandoffRuntimePort({
+      conversations,
+      isActive: (id) => genericActive.has(id),
+      ownershipUncertain,
+      withLock: withAgentLock,
+      startTurn: startConversationTurn,
+      stopConversation,
       checkWorkspace: (args) => workspace.checkWorkspace(args),
-    },
+    }),
   })
   void workspace.drainQueue()
   const tick = setInterval(() => {

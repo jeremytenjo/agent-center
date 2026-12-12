@@ -132,22 +132,77 @@ Run: `reserved → running → completed | failed | interrupted`, or
    the Manager is archived, or its runtime cannot run, the outcome is kept as a
    message without starting a turn.
 8. **Review.** The Manager accepts the handoff or requests changes
-   (`handoff_review`), writes a new revision (`handoff_revise`), and dispatches
-   again. The new run goes to the same conversation and its instructions
-   include the previous report and the feedback.
+   (`handoff_review`, with an optional structured assessment), writes a new
+   revision (`handoff_revise`), and dispatches again. The new run goes to the
+   same conversation and its instructions include the previous report, the
+   feedback, and the review's deficiencies, required corrections and
+   verification gaps.
 
 ### Clarifications
 
-When an implementation turn stops on a question or a permission request, the
-handoff moves to `clarification_required` and the Manager thread gets a notice
-with a link. You answer in the implementation conversation, through the
-existing question or approval card; the handoff returns to `implementing`.
-Agents never answer for you.
+A routine question from an implementation agent goes to its Manager, not to
+you. The Manager answers it from the authorized scope, or escalates it to you
+when it is consequential. The answer resumes the **same run**: no new attempt,
+revision, or authorization is used.
+
+1. **Ask.** The implementation agent calls `handoff_request_clarification`
+   (question, optional options and context) and ends its turn. A DeepSeek (DSH)
+   provider question (`AskUserQuestion`: one question, single choice) is routed
+   the same way (`routeRuntimeQuestion`). Anything ambiguous (several
+   questions, multi-select) and every **permission or approval request** stays
+   with you in the implementation conversation, as before. A Manager never
+   answers a privileged approval.
+2. **Route.** The coordinator delivers the question to the originating Manager
+   as a turn (`clarification_request`, stage `question`), with the handoff,
+   revision, authorized scope version and a bounded evidence summary. A busy
+   Manager makes it wait. An archived or unavailable Manager is not replaced:
+   the handoff is flagged for your attention.
+3. **Answer** (`handoff_clarification_respond`), or **escalate**
+   (`handoff_clarification_escalate`: reason, recommendation, alternatives,
+   trade-offs, whether a choice expands scope). An escalation shows a
+   **decision card** above the Manager composer. You decide through the
+   `handoffs:control` IPC (native confirmation, host token, OS user name).
+   The decision goes back to the Manager as a turn (stage `decision`), and the
+   Manager answers the agent from it. A decision never authorizes new scope: a
+   choice that expands scope needs a new scope version and authorization, and
+   the decision reminder is re-sent at the new scope version.
+4. **Deliver.** Once the implementation runtime and its workspace are free,
+   Agent Center delivers the answer to the exact run: a continuation turn
+   marked `clarification_response` ("The Manager conversation wrote this
+   answer; the user did not type it."), or, for a DSH runtime question, the
+   pending question's answer file, written exclusively, so only one answer can
+   win.
+
+**States.** `awaiting_manager` → `answered` → `resolved`; `awaiting_manager` →
+`awaiting_user` (escalated) → `awaiting_manager` (decided) → `answered`. Open
+clarifications end `cancelled` (the run ended), `expired` (the runtime question
+stopped waiting, for example because you answered it first) or `failed`
+(delivery failed; the handoff is flagged). Every change is a conditional update
+in one transaction, so a stale or second answer is rejected.
+
+**Attention.** A question waiting on the Manager, or an answer waiting for
+delivery, is waiting, not attention. An escalated decision counts once, as a
+decision. A failure, limit or unavailable Manager raises `attention_reason`.
+
+**Limits.** At most 5 clarifications and 2 escalations per run; reaching the
+limit flags the handoff and records `execution_limit_reached`. Asking an
+already-answered question again returns the earlier answer instead of a new
+clarification. A Manager cannot raise these limits.
+
+**Pause, revoke, cancel.** Pause keeps a recorded answer and delivers it only
+after resume. Revoke and cancel end the run, which cancels its open
+clarification in the same transaction; a late answer is refused and nothing
+restarts the run.
+
+**Escalation scope.** An escalation waits at the handoff, not the initiative:
+it does not move the initiative to `awaiting_decision`, so other handoffs keep
+running.
 
 ### Notices and provenance
 
 Messages Agent Center delivers carry a `handoff` marker (`instructions`,
-`report_request`, `report`, `failure`, `notices`). The thread shows where each
+`report_request`, `report`, `failure`, `notices`, `clarification_request`,
+`clarification_response`). The thread shows where each
 came from and links to the other conversation, so a delivered message never
 reads as something you typed. Lifecycle changes (authorized, paused, revoked,
 destination assigned, run started, clarification requested, attention
@@ -166,6 +221,30 @@ record, next to what the message recorded at the time:
   delivered text, which is the Manager's model context, is collapsed under it
   so the thread does not show the report twice.
 - **Notices**: each handoff the notice is about, with its current status.
+- **Clarification** (both threads): the question or answer, who wrote it, and
+  its current state. The full message delivered to the Manager is collapsed.
+
+The Handoffs panel's Exchange lists each run's clarifications (question,
+escalation, your decision, the Manager's answer) and structured reviews; Live
+Output shows the clarification state and marks the answer turn as the same
+attempt continuing.
+
+### Evidence and reviews
+
+Each report reaches the Manager with a bounded evidence summary
+(`summarizeRunEvidence`), and `handoff_get_evidence` (read-only) returns it on
+demand. Three sources stay apart: `agent_reported` (the report),
+`runtime_observed` (commands, exit codes, tool failures, runtime errors
+Agent Center recorded), and `repository_derived` (the recorded commit range or
+turn diff). A reported test whose recorded command disagrees is marked as a
+contradiction; evidence that does not exist is listed as missing, never read as
+success. Evidence text is data: it never changes scope or authorizes anything.
+
+`handoff_review` may carry `runId`, per-criterion assessments (`met`,
+`not_met`, `unverified`, with evidence and source), `deficiencies`,
+`verificationGaps` and `requiredCorrections`. Accepting with a criterion
+`not_met` is refused; requesting changes needs feedback. Reviews are an
+append-only history (`handoff_reviews`).
 
 In the desktop app, "View handoff" or "View exchange" opens the handoff in the
 Handoffs panel.
@@ -257,12 +336,16 @@ Agent tools are an MCP stdio server (`agent-center-handoffs`,
   `initiative_revise_scope`, `initiative_request_authorization`,
   `initiative_request_decision`, `initiative_complete`, `handoff_create`,
   `handoff_get`, `handoff_list`, `handoff_revise`, `handoff_dispatch`,
-  `handoff_review`.
-- **Implementation:** `handoff_get_assignment`, `handoff_submit_report`. A Task
+  `handoff_review`, `handoff_get_evidence`, `handoff_clarification_list`,
+  `handoff_clarification_get`, `handoff_clarification_respond`,
+  `handoff_clarification_escalate`.
+- **Implementation:** `handoff_get_assignment`, `handoff_submit_report`,
+  `handoff_request_clarification`. A Task
   or custom-type conversation gets these once it has been assigned a handoff.
 
 No tool takes a caller identity, a conversation to act as, a repository root, or
-a human approval. There is no tool to authorize, resume, merge, or deploy.
+a human approval. There is no tool to authorize, resume, decide an escalation,
+merge, or deploy.
 
 ### Caller identity
 
@@ -299,6 +382,15 @@ Codex turns run with `approvalPolicy: never`, which rejects any MCP call that
 needs approval. Agent Center sets `default_tools_approval_mode="approve"` on
 the handoff server only; every other server keeps Codex's own rule.
 
+Clarifications by provider:
+
+- **Claude Code, Codex, Antigravity, DeepSeek:** the agent asks through
+  `handoff_request_clarification`; the answer arrives as a continuation turn.
+- **DeepSeek (DSH):** a pending `AskUserQuestion` with one single-choice
+  question is also routed to the Manager and answered in place through the
+  question bridge. Other provider questions are not answered automatically.
+- **Permission and approval requests** on every provider stay with you.
+
 Deterministic verification, on the fake Claude Code CLI (it shows the loop
 works, not that each provider does):
 
@@ -311,6 +403,15 @@ works, not that each provider does):
   the Manager as a turn, and a requested change runs again in the same
   implementation conversation. Set `E2E_SCREENSHOT_DIR` to capture
   screenshots.
+- `e2e/agents/handoffClarifications.spec.ts` runs Phase 5 in the desktop app:
+  a routine question answered by the Manager resumes the same run in the
+  shared checkout, a structured review's corrections reach the next revision,
+  an escalated decision is made from the card through the native confirmation,
+  and revoking during an open question ends the run and refuses a late answer.
+  `tests/handoffClarifications.test.ts` and
+  `tests/handoffCollaboration.test.ts` cover the same rules and the edge cases
+  in `npm run test`. Clarifications have not yet been checked against real
+  providers.
 
 What has been checked against real providers:
 
@@ -337,6 +438,9 @@ The local API has no user authentication, and agents can reach it. So:
   focused project page, shows a native confirmation for authorize, resume,
   revoke, and cancel (pause needs none), and calls the API with the token. The
   name recorded is the OS user name; a body flag or a name is never proof.
+- **Escalated decisions** use the same channel (`decide`): main checks the
+  clarification is waiting for you, shows a native confirmation with the
+  question and your choice, and posts the decision with the token.
 - **There is no fallback.** Outside the desktop app the card explains that
   these actions are only available in the desktop app.
 - **The token never enters an environment.** The desktop app writes it to an
@@ -369,6 +473,7 @@ version and a new authorization.
 - `maxDurationMinutes` bounds one run. The coordinator checks it every cycle
   (about every two seconds) and stops a run that has been running longer,
   recording it as interrupted.
+- Per run: at most 5 clarifications and 2 escalations (see Clarifications).
 - Agent Center does not track cost or tokens.
 
 ## Pause, resume, revoke, cancel
@@ -396,7 +501,9 @@ when no window is open. It acts only from durable records, every cycle:
 4. deliver outcomes to Managers
 5. assign and reserve queued handoffs
 6. deliver reserved runs' instructions
-7. add notices to idle Manager threads
+7. advance clarifications: route questions and decisions to Managers, deliver
+   answers when the implementation runtime and workspace are free
+8. add notices to idle Manager threads
 
 Each send is marked (`submitted_at`) before it starts. After a crash, a marked
 delivery is looked up in the destination thread by its marker before anything
@@ -418,6 +525,11 @@ a coordinator between two durable steps and recovers with a fresh one:
 - (f) a report sent to the Manager is delivered exactly once whether or not it
   reached the thread before the crash.
 
+Clarification deliveries use the same marker-then-send rule with keys
+`clarification:<id>:question`, `clarification:<id>:decision:v<scopeVersion>`
+and `clarification:<id>:response`, so a question, decision or answer already in
+a thread is not sent again after a crash.
+
 A run whose conversation ownership stays uncertain flags the handoff for
 attention (`UNCERTAIN_OWNERSHIP_REASON`); the flag clears itself when
 ownership is confirmed.
@@ -438,7 +550,10 @@ columns (`base_commit_sha`, `head_commit_sha`, `instruction_message_id`,
 `report_request_message_id`, `model_id`, `runtime_kind`) and a companion
 `handoff_run_snapshots` table holding bounded normalized runtime activities
 (capped at 200 items, outputs clipped to 8 KB) for historical execution
-inspection. When a conversation is permanently deleted, its snapshots in
+inspection. Migration v4 adds `handoff_clarifications` (one row per
+question, with its escalation, decision, response and outcome). Migration v5
+adds `handoff_reviews`, append-only by trigger. Both are forward-only. When a
+conversation is permanently deleted, its snapshots in
 `handoff_run_snapshots` are purged so deleted conversation content is never
 retained. The records cannot be rebuilt, so `npm run db:backup` covers them;
 back up before upgrading. Conversation files stay authoritative for
@@ -465,6 +580,9 @@ GET  /api/handoffs/:id/runs/:runId/artifacts     # run-scoped files, tests, scre
 GET  /api/handoffs/:id/runs/:runId/diff?path&source  # lazy-loaded per-file diff (turn_diff | commit_range | current_worktree)
 GET  /api/handoffs/:id/runs/:runId/artifact-file?path  # workspace-validated static artifact reader (nosniff + sandbox CSP)
 GET  /api/handoffs/:id/history
+GET  /api/handoffs/decisions?managerConversationId   # escalations waiting for the person
+GET  /api/handoffs/clarifications/:id
+POST /api/handoffs/clarifications/:id/decision   # host token; { confirmHuman, decidedBy, choice?, note? }
 POST /api/handoffs/:id/revisions                 # host token
 POST /api/handoffs/:id/destination               # host token
 POST /api/handoffs/:id/cancel                    # host token
@@ -513,6 +631,13 @@ coordinates both autonomous handoffs and manually initiated conversations:
   reason) and drains automatically once the checkout becomes free or after
   supervisor recovery. Archiving or deleting a queued conversation removes its
   queued turns cleanly.
+- **Answering in a shared checkout.** An implementation run waiting for its
+  Manager's answer has ended its turn (or its question tool is blocked), so it
+  does not block that Manager's turn; it still blocks every other
+  conversation. An agent that asked through its tool but is still mid-turn,
+  and any conversation whose ownership is uncertain, still block. The answer
+  is delivered only after the Manager's turn ends and the checkout is free, so
+  two write-capable turns never overlap.
 - **Limitation:** coordination covers turns managed by Agent Center's runtime
   supervisor; external terminals, editors, or processes started outside Agent
   Center are not serialized against the shared checkout.
@@ -529,3 +654,13 @@ initiative, one open assignment per handoff, one active run per destination and
 per handoff, unique delivery keys, one report per run, and immutability of
 frozen records. Every coordinator action on a conversation runs under the same
 per-conversation lock as sends, archiving, and deletion.
+
+## Known limitations
+
+- An approval request that appears while the same run has an autonomous
+  clarification open is not counted as attention until that clarification
+  closes; the approval card still shows in the implementation conversation.
+- Only DSH exposes provider questions Agent Center can answer in place; other
+  providers' agents must use `handoff_request_clarification`.
+- Clarification routing has been verified on the deterministic runtime and
+  the fake Claude Code CLI, not on real providers.

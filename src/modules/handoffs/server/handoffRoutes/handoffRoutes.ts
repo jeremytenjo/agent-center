@@ -15,11 +15,14 @@ import {
   createHandoff,
   createHandoffRevision,
   createInitiative,
+  decideClarification,
+  getClarification,
   getHandoff,
   getInitiative,
   listHandoffs,
   listInitiativeHistory,
   listInitiatives,
+  listManagerDecisions,
   pauseInitiative,
   requestInitiativeAuthorization,
   resumeInitiative,
@@ -47,6 +50,8 @@ import { handoffViewRoutes } from '../handoffViewRoutes/handoffViewRoutes'
 const uuid = '([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})'
 const initiativePath = (suffix = '') => new RegExp(`^/api/initiatives/${uuid}${suffix}$`)
 const handoffPath = (suffix = '') => new RegExp(`^/api/handoffs/${uuid}${suffix}$`)
+const clarificationPath = (suffix = '') =>
+  new RegExp(`^/api/handoffs/clarifications/${uuid}${suffix}$`)
 
 const HOST_HEADER = 'x-agent-center-host'
 
@@ -334,6 +339,49 @@ const routes: Route[] = [
           trusted: trustedHost(route),
         },
         reason: input.reason,
+      })
+      await changed(route)
+      sendJson({ response: route.response, status: 200, body })
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/handoffs/decisions',
+    handle: async ({ response, url, options }) => {
+      const managerConversationId = url.searchParams.get('managerConversationId') ?? ''
+      if (!/^[0-9a-f-]{36}$/.test(managerConversationId))
+        throw new AgentCenterError({
+          code: ERROR_CODES.invalidArguments,
+          message: 'Name the Manager conversation.',
+        })
+      sendJson({
+        response,
+        status: 200,
+        body: await listManagerDecisions({ root: options.root, managerConversationId }),
+      })
+    },
+  },
+  {
+    method: 'GET',
+    path: clarificationPath(),
+    handle: async ({ response, match, options }) => {
+      sendJson({
+        response,
+        status: 200,
+        body: await getClarification({ root: options.root, clarificationId: match[1] }),
+      })
+    },
+  },
+  {
+    // The user's decision on an escalated question; only the desktop host sends it.
+    method: 'POST',
+    path: clarificationPath('/decision'),
+    handle: async (route) => {
+      const body = await decideClarification({
+        root: route.options.root,
+        clarificationId: route.match[1],
+        input: await readBody({ request: route.request }),
+        trustedHost: trustedHost(route),
       })
       await changed(route)
       sendJson({ response: route.response, status: 200, body })

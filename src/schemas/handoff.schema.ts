@@ -309,6 +309,40 @@ export const conversationHandoffMarkerSchema = z.discriminatedUnion('kind', [
     .passthrough(),
   z
     .object({
+      /**
+       * In the Manager conversation: an implementation question (stage
+       * `question`) or the user's decision on an escalated one (`decision`).
+       */
+      kind: z.literal('clarification_request'),
+      stage: z.enum(['question', 'decision']),
+      deliveryId: z.string().max(80),
+      clarificationId: z.string().max(80),
+      runId: z.string().max(80),
+      handoffId: z.string().max(80),
+      initiativeId: z.string().max(80),
+      revision: z.number().int().min(1),
+      handoffTitle: z.string().max(200),
+      implementationConversationId: z.string().max(80),
+    })
+    .passthrough(),
+  z
+    .object({
+      /** In the implementation conversation: the Manager's answer, never the user's. */
+      kind: z.literal('clarification_response'),
+      deliveryId: z.string().max(80),
+      clarificationId: z.string().max(80),
+      runId: z.string().max(80),
+      handoffId: z.string().max(80),
+      initiativeId: z.string().max(80),
+      revision: z.number().int().min(1),
+      handoffTitle: z.string().max(200),
+      managerConversationId: z.string().max(80),
+      /** Whether a decision the user made on escalation informed the answer. */
+      decided: z.boolean().optional(),
+    })
+    .passthrough(),
+  z
+    .object({
       kind: z.literal('notices'),
       /** The last handoff event this notice covers; later notices continue after it. */
       lastSequence: z.number().int().min(0),

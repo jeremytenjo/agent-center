@@ -1,3 +1,5 @@
+import type { HandoffReview } from '../../../../schemas/handoffReview.schema'
+import { readRunReview } from '../handoffReviews/handoffReviews'
 import { runTransaction } from '../../../../core/database/runTransaction/runTransaction'
 import type {
   Handoff,
@@ -202,6 +204,8 @@ export type HandoffRunContext = {
     run: HandoffRun
     report: HandoffReport | null
     feedback: string | null
+    /** The Manager's structured review of that attempt, when it recorded one. */
+    review: HandoffReview | null
   } | null
 }
 
@@ -251,6 +255,7 @@ export async function readRunContext(props: {
         ? {
             run: previousRun,
             report: readRunReport({ store, runId: previousRun.id }).report,
+            review: readRunReview({ store, runId: previousRun.id }).review,
             feedback: feedbackRow
               ? (((JSON.parse(feedbackRow.details_json) as { feedback?: string })
                   .feedback ?? null) as string | null)

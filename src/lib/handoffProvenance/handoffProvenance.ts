@@ -46,6 +46,25 @@ export function handoffProvenance(props: { marker: unknown }): {
           linkLabel: 'Open implementation',
         },
       }
+    case 'clarification_request':
+      return {
+        provenance: {
+          label:
+            marker.stage === 'decision'
+              ? `Your decision on a question about ${marker.handoffTitle}, for the Manager to act on`
+              : `Question from the implementation agent · ${marker.handoffTitle} (revision ${marker.revision})`,
+          conversationId: marker.implementationConversationId,
+          linkLabel: 'Open implementation',
+        },
+      }
+    case 'clarification_response':
+      return {
+        provenance: {
+          label: `Answer from the Manager${marker.decided ? ', following your decision' : ''} · ${marker.handoffTitle}`,
+          conversationId: marker.managerConversationId,
+          linkLabel: 'Open Manager',
+        },
+      }
     case 'notices': {
       const conversationId = marker.items.find(
         (item) => item.conversationId,

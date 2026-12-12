@@ -4,6 +4,10 @@ import type {
   Initiative,
   InitiativeStatus,
 } from '../../../../schemas/handoff.schema'
+import {
+  autonomousClarificationStatuses,
+  type ClarificationStatus,
+} from '../../../../schemas/handoffClarification.schema'
 import type {
   HandoffAttention,
   HandoffFilter,
@@ -22,10 +26,14 @@ import {
  * - an initiative awaiting authorization or a decision (counted once for the
  *   initiative, never again for each of its handoffs);
  * - a handoff, in an initiative that is still open, that Agent Center
- *   stopped on (`attention_reason`), that waits for an answer in its
- *   implementation conversation, or whose latest attempt failed.
- * It is not: queued work, running work, or a report waiting for the Manager's
- * own review. A failure that a later dispatch resolved no longer counts,
+ *   stopped on (`attention_reason`: a reached limit, an unavailable Manager,
+ *   uncertain ownership, an undeliverable answer), whose question the Manager
+ *   escalated to the user (one decision, counted once), that waits for the
+ *   user in its implementation conversation (a permission request, or a
+ *   question not routed to the Manager), or whose latest attempt failed.
+ * It is not: queued work, running work, a report waiting for the Manager's
+ * own review, or a question the Manager is handling (awaiting the Manager,
+ * or answered and being delivered). A failure that a later dispatch resolved no longer counts,
  * because it reads the handoff's current state, not its history.
  */
 
@@ -81,8 +89,10 @@ export function handoffAttention(props: {
   initiativeStatus: InitiativeStatus
   /** The latest attempt's failure, to explain a failed handoff. */
   failure?: string | null
+  /** The handoff's open clarification, if it has one. */
+  clarificationStatus?: ClarificationStatus | null
 }): { attention: HandoffAttention | null } {
-  const { handoff } = props
+  const { handoff, clarificationStatus } = props
   if (
     closedInitiativeStatuses.includes(props.initiativeStatus) ||
     closedHandoffStatuses.includes(handoff.status)
@@ -90,7 +100,21 @@ export function handoffAttention(props: {
     return { attention: null }
   if (handoff.attentionReason)
     return { attention: { kind: 'intervention', reason: handoff.attentionReason } }
-  if (handoff.status === 'clarification_required')
+  if (clarificationStatus === 'awaiting_user')
+    return {
+      attention: {
+        kind: 'decision',
+        reason:
+          'The Manager escalated an implementation question to you. Decide it in the Manager conversation.',
+      },
+    }
+  if (
+    handoff.status === 'clarification_required' &&
+    !(
+      clarificationStatus &&
+      (autonomousClarificationStatuses as readonly string[]).includes(clarificationStatus)
+    )
+  )
     return {
       attention: {
         kind: 'clarification',
@@ -128,7 +152,9 @@ const sqlList = (values: string[]): string =>
  * The same rules as SQL over `handoffs AS h` joined to `initiatives AS i`,
  * for counts that must cover every record, not one page.
  */
-export const handoffAttentionSql = `(i.status NOT IN (${sqlList(closedInitiativeStatuses)}) AND h.status NOT IN (${sqlList(closedHandoffStatuses)}) AND (h.attention_reason IS NOT NULL OR h.status IN (${sqlList(handoffAttentionStatuses)})))`
+const autonomousClarificationSql = `EXISTS (SELECT 1 FROM handoff_clarifications AS hc WHERE hc.handoff_id = h.id AND hc.status IN (${sqlList([...autonomousClarificationStatuses])}))`
+
+export const handoffAttentionSql = `(i.status NOT IN (${sqlList(closedInitiativeStatuses)}) AND h.status NOT IN (${sqlList(closedHandoffStatuses)}) AND (h.attention_reason IS NOT NULL OR (h.status IN (${sqlList(handoffAttentionStatuses)}) AND NOT (h.status = 'clarification_required' AND ${autonomousClarificationSql}))))`
 
 export const initiativeAttentionSql = `(i.status IN (${sqlList(initiativeAttentionStatuses)}))`
 

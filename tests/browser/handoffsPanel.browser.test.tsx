@@ -203,3 +203,36 @@ test('a delivered report shows a compact card with the current state and the ful
     window.removeEventListener('workspace-show-panel', onShow)
   }
 })
+
+test('the exchange shows a question answered by the Manager and its structured review; live output marks the answer turn', async () => {
+  stubApi()
+  const screen = await render(withCache(<HandoffsPanel />))
+  await screen.getByTestId('handoffs-panel').getByText('Index events').first().click()
+  const detail = screen.getByTestId('handoff-detail')
+  const clarification = detail.getByTestId('handoff-clarification')
+  await expect.element(clarification).toBeVisible()
+  await expect.element(clarification.getByText('Question to the Manager')).toBeVisible()
+  await expect
+    .element(
+      clarification.getByText('Which index name should I use for the events table?'),
+    )
+    .toBeVisible()
+  await expect.element(clarification.getByText('Manager answered')).toBeVisible()
+  await expect
+    .element(clarification.getByText(/Use events_project_time; it matches/))
+    .toBeVisible()
+  await expect
+    .element(clarification.getByText(/asked through its handoff tool/))
+    .toBeVisible()
+
+  const review = detail.getByTestId('handoff-review-details')
+  await expect.element(review.getByText('Dashboard loads under one second')).toBeVisible()
+  await expect
+    .element(review.getByText('No runtime-recorded timing for the dashboard.'))
+    .toBeVisible()
+
+  await detail.getByRole('tab', { name: 'Live Output' }).click()
+  await expect
+    .element(detail.getByTestId('handoff-execution-clarification-answer'))
+    .toBeVisible()
+})

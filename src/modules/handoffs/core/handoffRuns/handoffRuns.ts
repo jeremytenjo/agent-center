@@ -1,3 +1,4 @@
+import { cancelRunClarifications } from '../handoffClarifications/clarificationRecords'
 import { z } from 'zod'
 
 import { runTransaction } from '../../../../core/database/runTransaction/runTransaction'
@@ -371,6 +372,12 @@ export async function finishHandoffRun(props: {
           outcome.failure ?? null,
           run.id,
         )
+      cancelRunClarifications({
+        store,
+        runId: run.id,
+        reason: `The run ended (${outcome.status}).`,
+        at,
+      })
       const handoff = readHandoffRow({ store, handoffId: run.handoffId })
       const next = outcome.status === 'completed' ? 'awaiting_review' : 'failed'
       if (

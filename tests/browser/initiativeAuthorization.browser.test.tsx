@@ -49,7 +49,12 @@ const scopeVersion = {
   createdAt: '2026-01-01T00:00:00.000Z',
 }
 
-function stubApi(props: { builtIn: boolean; status: string; messages?: unknown[] }) {
+function stubApi(props: {
+  builtIn: boolean
+  status: string
+  messages?: unknown[]
+  decisions?: unknown[]
+}) {
   const conversation = {
     id: 'manager',
     title: 'Coordinate',
@@ -73,6 +78,8 @@ function stubApi(props: { builtIn: boolean; status: string; messages?: unknown[]
         authorizations: [],
         handoffs: [],
       })
+    if (path.startsWith('/api/handoffs/decisions?'))
+      return Response.json({ clarifications: props.decisions ?? [] })
     if (path === '/api/agent-models') return Response.json({ models: [] })
     return Response.json({})
   })
@@ -186,4 +193,114 @@ test('handoff messages show their provenance and link to the other conversation'
     .toBeVisible()
   await screen.getByRole('button', { name: 'Open implementation' }).click()
   expect(window.location.hash).toContain(`conversation=${implementationId}`)
+})
+
+const clarificationId = '33333333-3333-4333-8333-333333333333'
+const escalated = {
+  id: clarificationId,
+  initiativeId,
+  handoffId: 'handoff',
+  runId: 'run',
+  revision: 1,
+  scopeVersion: 1,
+  implementationConversationId: implementationId,
+  managerConversationId: 'manager',
+  source: 'agent_tool',
+  runtimeQuestionId: null,
+  question: 'Drop the legacy events table or keep it read-only?',
+  options: [],
+  context: null,
+  status: 'awaiting_user',
+  escalation: {
+    reason: 'Dropping data is irreversible.',
+    recommendation: 'Keep it read-only.',
+    alternatives: ['Drop it', 'Keep it read-only'],
+    tradeoffs: 'Dropping saves 2 GB.',
+    scopeExpansion: false,
+    escalatedAt: '2026-01-01T00:00:00.000Z',
+  },
+  decision: null,
+  response: null,
+  outcomeNote: null,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+  resolvedAt: null,
+}
+
+test('an escalated question shows a decision card that decides through the desktop host', async () => {
+  stubApi({ builtIn: true, status: 'completed', decisions: [escalated] })
+  const controlInitiative = vi.fn(async () => ({}))
+  ;(window as { agentCenterDesktop?: unknown }).agentCenterDesktop = {
+    isMac: true,
+    controlInitiative,
+  }
+  const screen = await renderPane()
+  const card = screen.getByTestId('clarification-decision-card')
+  await expect.element(card.getByText('Decision required')).toBeVisible()
+  await expect.element(card.getByText(escalated.question)).toBeVisible()
+  await expect.element(card.getByText(/Dropping data is irreversible/)).toBeVisible()
+  await expect.element(card.getByText(/Manager recommends/)).toBeVisible()
+  const send = card.getByRole('button', { name: 'Send decision' })
+  await expect.element(send).toBeDisabled()
+
+  await card.getByLabelText('Keep it read-only').click()
+  await card.getByRole('textbox', { name: 'Your decision' }).fill('Archive it first.')
+  await send.click()
+  expect(controlInitiative).toHaveBeenCalledWith({
+    action: 'decide',
+    clarificationId,
+    choice: 'Keep it read-only',
+    note: 'Archive it first.',
+  })
+})
+
+test('outside the desktop app the decision card offers no way to decide', async () => {
+  stubApi({ builtIn: true, status: 'completed', decisions: [escalated] })
+  const screen = await renderPane()
+  const card = screen.getByTestId('clarification-decision-card')
+  await expect
+    .element(card.getByText(/Deciding is available in the Agent Center desktop app/))
+    .toBeVisible()
+  await expect
+    .element(card.getByRole('button', { name: 'Send decision' }))
+    .not.toBeInTheDocument()
+})
+
+test('a question routed to the Manager says where it came from and keeps the full text collapsed', async () => {
+  stubApi({
+    builtIn: true,
+    status: 'completed',
+    messages: [
+      {
+        id: 'question',
+        role: 'user',
+        text: 'Clarification request: Which index name should I use?',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        handoff: {
+          kind: 'clarification_request',
+          stage: 'question',
+          deliveryId: 'delivery',
+          clarificationId,
+          runId: 'run',
+          handoffId: 'handoff',
+          initiativeId,
+          revision: 1,
+          handoffTitle: 'Index events',
+          implementationConversationId: implementationId,
+        },
+      },
+    ],
+  })
+  const screen = await renderPane()
+  await expect
+    .element(
+      screen.getByText(
+        'Question from the implementation agent · Index events (revision 1)',
+      ),
+    )
+    .toBeVisible()
+  await expect.element(screen.getByTestId('handoff-clarification-card')).toBeVisible()
+  await expect
+    .element(screen.getByText('Full message delivered to the Manager'))
+    .toBeVisible()
 })

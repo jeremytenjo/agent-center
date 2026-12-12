@@ -12,6 +12,9 @@
 // may name another MCP server with "server" (for example "agent-center-handoffs"). A
 // message with Agent Center handoff instructions reads the assignment and submits a
 // completed report through the handoff tools, like a well-behaved implementation agent.
+// Instructions holding "ask-manager:<question>" (to the end of that line) ask the
+// Manager through handoff_request_clarification and end the turn instead; the
+// Manager's clarification answer then gets the report, in the same run.
 // Every turn is appended to FAKE_CLAUDE_RECORD.
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
@@ -132,7 +135,21 @@ const turn = async (input) => {
   } catch {
     script = undefined
   }
-  if (input.includes('Agent Center handoff instructions'))
+  const askManager = /ask-manager:(.+)$/m.exec(input)
+  if (input.includes('Agent Center handoff instructions') && askManager)
+    script = {
+      calls: [
+        {
+          server: 'agent-center-handoffs',
+          tool: 'handoff_request_clarification',
+          args: { question: askManager[1].trim() },
+        },
+      ],
+    }
+  else if (
+    input.includes('Agent Center handoff instructions') ||
+    input.includes('Agent Center clarification answer from the Manager')
+  )
     script = {
       calls: [
         { server: 'agent-center-handoffs', tool: 'handoff_get_assignment' },

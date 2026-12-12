@@ -14,19 +14,25 @@ import {
   createHandoff,
   createHandoffRevision,
   createInitiative,
+  escalateClarification,
   getCallerAssignment,
+  getClarificationForManager,
   getHandoff,
   getInitiative,
   getRunReport,
+  listClarificationsForManager,
   listHandoffs,
   listInitiatives,
+  requestHandoffClarification,
   requestHandoffDispatch,
   requestInitiativeAuthorization,
   requestInitiativeDecision,
   reviewHandoff,
+  respondToClarification,
   reviseInitiativeScope,
   submitHandoffReport,
 } from '../../core'
+import { summarizeRunEvidence } from '../handoffObservability/summarizeRunEvidence'
 import { verifyHandoffCredential } from '../handoffCredentials/handoffCredentials'
 
 type Input = Record<string, any>
@@ -155,14 +161,78 @@ const handlers: Record<HandoffToolName, Handler> = {
     }
   },
   handoff_review: async ({ root, caller, input }) => {
-    await ownHandoff({ root, caller, id: input.id })
+    const { id, decision, feedback, ...assessment } = input
+    await ownHandoff({ root, caller, id })
     return reviewHandoff({
       root,
-      handoffId: input.id,
+      handoffId: id,
       actorConversationId: caller.conversationId,
-      decision: input.decision,
-      ...(input.feedback ? { feedback: input.feedback } : {}),
+      decision,
+      ...(feedback ? { feedback } : {}),
+      assessment,
     })
+  },
+  handoff_get_evidence: async ({ root, caller, input }) => {
+    const details = await ownHandoff({ root, caller, id: input.id })
+    const runId = input.runId ?? details.runs.at(-1)?.id
+    if (!runId) return { evidence: null, note: 'This handoff has no attempts yet.' }
+    if (!details.runs.some((run) => run.id === runId))
+      throw new AgentCenterError({
+        code: ERROR_CODES.selectionNotFound,
+        message: 'This attempt does not belong to this handoff.',
+      })
+    const { evidence } = await summarizeRunEvidence({ root, handoffId: input.id, runId })
+    return { evidence }
+  },
+  handoff_clarification_list: ({ root, caller, input }) =>
+    listClarificationsForManager({
+      root,
+      callerConversationId: caller.conversationId,
+      query: input,
+    }),
+  handoff_clarification_get: ({ root, caller, input }) =>
+    getClarificationForManager({
+      root,
+      callerConversationId: caller.conversationId,
+      clarificationId: input.clarificationId,
+    }),
+  handoff_clarification_respond: async ({ root, caller, input }) => {
+    const { clarificationId, ...response } = input
+    const result = await respondToClarification({
+      root,
+      callerConversationId: caller.conversationId,
+      clarificationId,
+      input: response,
+    })
+    return {
+      ...result,
+      note: 'Recorded. Agent Center delivers it to the implementation run after this turn ends.',
+    }
+  },
+  handoff_clarification_escalate: async ({ root, caller, input }) => {
+    const { clarificationId, ...escalation } = input
+    const result = await escalateClarification({
+      root,
+      callerConversationId: caller.conversationId,
+      clarificationId,
+      input: escalation,
+    })
+    return {
+      ...result,
+      note: 'The user sees a decision card in this conversation. Their decision comes back to you as a message; end your turn now.',
+    }
+  },
+  handoff_request_clarification: async ({ root, caller, input }) => {
+    const result = await requestHandoffClarification({
+      root,
+      callerConversationId: caller.conversationId,
+      input,
+    })
+    return {
+      clarificationId: result.clarification.id,
+      duplicate: !result.created,
+      note: 'Your Manager has the question. End your turn now; the answer arrives as your next message and you continue the same run.',
+    }
   },
   handoff_get_assignment: async ({ root, caller }) => {
     const { assignment } = await getCallerAssignment({

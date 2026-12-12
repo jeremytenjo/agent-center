@@ -296,6 +296,40 @@ async function openEvents(props: { base: string }) {
   }
 }
 
+test('a clarification decision is a host-only mutation; the reads it needs stay GET', async () => {
+  const fixture = await createTempRepository()
+  try {
+    const manager = await createAgentConversation({
+      root: fixture.root,
+      input: { typeId: MANAGER_AGENT_TYPE_ID, title: 'Plan' },
+    })
+    await withServer({
+      root: fixture.root,
+      run: async (base) => {
+        const url = `${base}/api/handoffs/clarifications/${crypto.randomUUID()}/decision`
+        const body = { confirmHuman: true, decidedBy: 'Test Human', note: 'Go ahead.' }
+        assert.equal((await call({ url, body })).status, 403)
+        assert.equal(
+          (await call({ url, body, headers: { 'x-agent-center-host': 'wrong-token' } }))
+            .status,
+          403,
+        )
+        const trusted = await host({ url, body })
+        assert.notEqual(trusted.status, 403)
+        assert.ok(trusted.status >= 400, 'an unknown clarification is not decided')
+
+        const decisions = await call({
+          url: `${base}/api/handoffs/decisions?managerConversationId=${manager.id}`,
+        })
+        assert.equal(decisions.status, 200)
+        assert.deepEqual(decisions.body.clarifications, [])
+      },
+    })
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
 test('handoff changes reach /api/events from the API and from the runtime supervisor, once each', async () => {
   const fixture = await createTempRepository()
   try {

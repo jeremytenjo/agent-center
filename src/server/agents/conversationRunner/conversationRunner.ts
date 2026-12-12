@@ -3,7 +3,6 @@ import {
   createRuntimeActivity,
   type RuntimeActivity,
 } from '../runtimeActivity/runtimeActivity'
-import { recordQuestionAnswers } from '../../../core/agents/questionAnswers/questionAnswers'
 import {
   applyProviderEvents,
   providerActivityItems,
@@ -92,6 +91,10 @@ import {
   type PendingQuestion,
   type ResolvedConversation,
 } from './conversationRunnerTypes'
+import {
+  answerPendingQuestion,
+  type AnswerQuestionArgs,
+} from './utils/answerPendingQuestion/answerPendingQuestion'
 
 /** After a turn, its file changes and its plan (collapsed in the UI) stay on screen. */
 const keepsAfterTurn = (activity: ProviderActivity): boolean =>
@@ -1020,36 +1023,16 @@ export function createConversationRunner(props: {
       client.activity?.resolveApproval({ id: approval.id, decision: args.decision })
       return { ok: true }
     },
-    answerQuestion: async (args: {
-      conversationId: string
-      questionId: string
-      answer: unknown
-    }) => {
-      const directory = dshJobs.get(args.conversationId)?.questionDirectory
-      const question = await readQuestion({ directory })
-      if (
-        !directory ||
-        !question ||
-        question.id !== args.questionId ||
-        !/^[a-f0-9-]+$/.test(args.questionId)
-      )
-        throw new Error('This question is no longer pending.')
-      await writeFile(
-        join(directory, `answer-${args.questionId}.json`),
-        JSON.stringify(args.answer),
-        'utf8',
-      )
-      // The runtime has its answer; the thread keeps what was asked and answered.
-      const record = recordQuestionAnswers({ question, answer: args.answer })
-      await enqueueSettle(() =>
-        appendAgentConversationMessages({
-          root: props.root,
-          id: args.conversationId,
-          activitySession: dshJobs.get(args.conversationId)?.activity.session(),
-          messages: [{ role: 'user', text: record.text, answers: record.answers }],
-        }),
-      ).catch(() => undefined)
-      return { ok: true }
+    answerQuestion: async (args: AnswerQuestionArgs) => {
+      const job = dshJobs.get(args.conversationId)
+      return answerPendingQuestion({
+        root: props.root,
+        args,
+        directory: job?.questionDirectory,
+        question: await readQuestion({ directory: job?.questionDirectory }),
+        activitySession: job?.activity.session(),
+        enqueueSettle,
+      })
     },
 
     stop: async (args: { conversationId: string }): Promise<{ stopped: boolean }> => {

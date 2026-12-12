@@ -1,5 +1,8 @@
 import type { HandoffReport } from '../../../../schemas/handoff.schema'
 import type { HandoffView } from '../../../../schemas/handoffView.schema'
+import { openClarificationStatuses } from '../../../../schemas/handoffClarification.schema'
+import { listHandoffClarifications } from '../handoffClarifications/clarificationQueries'
+import { listHandoffReviews } from '../handoffReviews/handoffReviews'
 import { handoffAttention } from '../handoffAttention/handoffAttention'
 import { readHandoffWaiting } from '../handoffOverview/handoffOverview'
 import { getHandoff } from '../handoffs/handoffs'
@@ -42,6 +45,14 @@ export async function getHandoffView(props: {
       .all(details.handoff.id, store.projectId) as Row[]
   ).map(toReport)
   const latestRun = details.runs.at(-1) ?? null
+  const { clarifications } = listHandoffClarifications({
+    store,
+    handoffId: details.handoff.id,
+  })
+  const openClarification =
+    clarifications.find((item) =>
+      (openClarificationStatuses as readonly string[]).includes(item.status),
+    ) ?? null
   return {
     ...details,
     reports,
@@ -56,13 +67,17 @@ export async function getHandoffView(props: {
       handoff: details.handoff,
       initiativeStatus: initiative.status,
       failure: latestRun?.failure,
+      clarificationStatus: openClarification?.status ?? null,
     }).attention,
     waiting: readHandoffWaiting({
       store,
       handoff: details.handoff,
       initiative,
       latestRun,
+      clarificationStatus: openClarification?.status ?? null,
     }).waiting,
+    clarifications,
+    reviews: listHandoffReviews({ store, handoffId: details.handoff.id }).reviews,
     conversationIds: [
       ...new Set([
         details.handoff.managerConversationId,
