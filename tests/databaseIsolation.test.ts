@@ -21,7 +21,6 @@ import {
 } from '../src/core/database/databaseConnection/databaseConnection'
 import { DatabaseError } from '../src/core/database/databaseError/databaseError'
 import {
-  assertDevelopmentMigrationAllowed,
   assertTestIsolation,
   detectTestProcess,
   isDevelopmentCheckout,
@@ -170,16 +169,13 @@ test('child processes inherit the isolated database configuration', async () => 
   assert.equal(result.stdout.trim(), process.env.AGENT_CENTER_DATABASE_PATH)
 })
 
-test('a development checkout does not migrate the primary database by itself', () => {
+test('a development checkout is told apart from a host snapshot', () => {
   const home = temporaryDirectory()
   const { primary } = syntheticPrimary({ home })
   const checkout = path.join(home, 'Dev', 'agent-center')
   mkdirSync(path.join(checkout, '.git'), { recursive: true })
   const snapshot = path.join(path.dirname(primary), 'host', 'snapshots', 'abc123')
   mkdirSync(path.join(snapshot, '.git'), { recursive: true })
-  const pending = [{ owner: 'handoffs', versions: [6] }]
-  const base = { databasePath: primary, fileName: databaseFileName, env: {}, home }
-
   assert.equal(
     isDevelopmentCheckout({ env: {}, home, codeHome: checkout }).development,
     true,
@@ -188,29 +184,6 @@ test('a development checkout does not migrate the primary database by itself', (
     isDevelopmentCheckout({ env: {}, home, codeHome: snapshot }).development,
     false,
   )
-  assert.throws(
-    () => assertDevelopmentMigrationAllowed({ ...base, pending, codeHome: checkout }),
-    (error: unknown) =>
-      isReason('development_migration_refused')(error) &&
-      (error as Error).message.includes('handoffs v6'),
-  )
-  // The host snapshot, the explicit command, the opt-in variable, an isolated
-  // profile and an up-to-date database are all allowed.
-  assertDevelopmentMigrationAllowed({ ...base, pending, codeHome: snapshot })
-  assertDevelopmentMigrationAllowed({ ...base, pending, codeHome: checkout, allow: true })
-  assertDevelopmentMigrationAllowed({
-    ...base,
-    pending,
-    codeHome: checkout,
-    env: { AGENT_CENTER_ALLOW_DEVELOPMENT_MIGRATIONS: '1' },
-  })
-  assertDevelopmentMigrationAllowed({
-    ...base,
-    databasePath: path.join(home, 'profile', databaseFileName),
-    pending,
-    codeHome: checkout,
-  })
-  assertDevelopmentMigrationAllowed({ ...base, pending: [], codeHome: checkout })
 })
 
 const schemaV1: DatabaseSchema = {

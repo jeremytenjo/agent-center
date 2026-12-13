@@ -70,13 +70,8 @@ export async function runDatabaseCommand(props: {
     }
   }
   if (subcommand === 'migrate') {
-    // The one deliberate path that may migrate the primary database from a
-    // development checkout; getDatabase backs up a populated database first.
-    getDatabase({
-      databasePath,
-      repositoryRoot: props.repositoryRoot,
-      allowDevelopmentMigrations: true,
-    })
+    // getDatabase backs up a populated database before migrating it.
+    getDatabase({ databasePath, repositoryRoot: props.repositoryRoot })
     const migrations = inspectDatabase({
       databasePath,
       repositoryRoot: props.repositoryRoot,

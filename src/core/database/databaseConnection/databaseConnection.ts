@@ -1,7 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import { DATABASE_ERROR_REASONS, toDatabaseError } from '../databaseError/databaseError'
-import { assertDevelopmentMigrationAllowed } from '../databaseIsolation/databaseIsolation'
 import type { DatabaseSchema } from '../databaseSchemas/databaseSchemas'
 import { migrateDatabase, readMigrationStatus } from '../migrateDatabase/migrateDatabase'
 import { openDatabase } from '../openDatabase/openDatabase'
@@ -28,8 +27,6 @@ export function getDatabase(props: {
   repositoryRoot?: string
   schemas?: DatabaseSchema[]
   busyTimeoutMs?: number
-  /** Set only by the explicit `ac database migrate` command. */
-  allowDevelopmentMigrations?: boolean
 }): { database: DatabaseSync } {
   const databasePath = props.databasePath ?? resolveDatabasePath({}).databasePath
   const existing = connections.get(databasePath)
@@ -55,12 +52,6 @@ export function getDatabase(props: {
           (_, index) => status.appliedVersion + index + 1,
         ),
       }))
-    assertDevelopmentMigrationAllowed({
-      databasePath,
-      fileName: databaseFileName,
-      pending,
-      allow: props.allowDevelopmentMigrations,
-    })
     snapshotBeforeMigration({ database, databasePath, pending })
     migrateDatabase({ database, schemas: props.schemas })
   } catch (error) {

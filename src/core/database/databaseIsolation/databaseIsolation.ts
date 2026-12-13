@@ -6,8 +6,6 @@ import { resolveUserDataDirectory } from '../../storage/resolveUserDataDirectory
 import { DATABASE_ERROR_REASONS, DatabaseError } from '../databaseError/databaseError'
 
 /** The environment variable that lets a development checkout migrate the primary database. */
-export const allowDevelopmentMigrationsVariable =
-  'AGENT_CENTER_ALLOW_DEVELOPMENT_MIGRATIONS'
 
 /** Resolves symlinks for the deepest existing ancestor so a new file compares like an existing one. */
 export function canonicalPath(props: { target: string }): { canonical: string } {
@@ -163,9 +161,8 @@ export function resolveCodeHome(props: { env?: NodeJS.ProcessEnv }): {
 
 /**
  * A development instance runs from a Git working checkout rather than from a
- * pinned host snapshot (`<userData>/host/`). Its schemas may contain migrations
- * that are still being written, so it must not apply them to the user's
- * primary database by itself.
+ * pinned host snapshot (`<userData>/host/`). It identifies the Agent Center Dev
+ * build; like every build it migrates the shared database when it opens it.
  */
 export function isDevelopmentCheckout(props: {
   env?: NodeJS.ProcessEnv
@@ -189,59 +186,4 @@ export function isDevelopmentCheckout(props: {
   const inSnapshot =
     relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative)
   return { development: !inSnapshot }
-}
-
-/**
- * Refuses to let a development checkout apply pending migrations to the
- * installation's primary database on its own. Hot reloads and agent edits run
- * this code, so an unfinished migration would otherwise become permanent in the
- * user's database and later fail its checksum. `ac database migrate` (or
- * `AGENT_CENTER_ALLOW_DEVELOPMENT_MIGRATIONS=1`) applies them deliberately; an
- * isolated profile (`AGENT_CENTER_USER_DATA`, `AGENT_CENTER_DATABASE_PATH`) is
- * never affected.
- */
-export function assertDevelopmentMigrationAllowed(props: {
-  databasePath: string
-  fileName: string
-  pending: { owner: string; versions: number[] }[]
-  allow?: boolean
-  env?: NodeJS.ProcessEnv
-  home?: string
-  platform?: NodeJS.Platform
-  codeHome?: string
-}): { allowed: true } {
-  const env = props.env ?? process.env
-  if (
-    props.pending.length === 0 ||
-    props.allow ||
-    env[allowDevelopmentMigrationsVariable] === '1'
-  )
-    return { allowed: true }
-  if (
-    !isPrimaryDataFile({
-      target: props.databasePath,
-      fileName: props.fileName,
-      env,
-      home: props.home,
-      platform: props.platform,
-    }).primary
-  )
-    return { allowed: true }
-  if (
-    !isDevelopmentCheckout({
-      env,
-      home: props.home,
-      platform: props.platform,
-      codeHome: props.codeHome,
-    }).development
-  )
-    return { allowed: true }
-  const summary = props.pending
-    .map((entry) => `${entry.owner} v${entry.versions.join(', v')}`)
-    .join('; ')
-  throw new DatabaseError({
-    reason: DATABASE_ERROR_REASONS.developmentMigrationRefused,
-    message: `This Agent Center runs from a development checkout and has migrations the primary database has not applied (${summary}). They were not applied automatically, so an unfinished migration cannot reach your data. Run npm run db:migrate once they are final, or use an isolated profile with AGENT_CENTER_USER_DATA. The database was not changed.`,
-    details: { pending: props.pending },
-  })
 }

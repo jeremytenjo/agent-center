@@ -15,7 +15,6 @@ export const DATABASE_ERROR_REASONS = {
   newerThanCode: 'newer_than_code',
   backupFailed: 'backup_failed',
   testIsolationRequired: 'test_isolation_required',
-  developmentMigrationRefused: 'development_migration_refused',
 } as const
 
 export type DatabaseErrorReason =
