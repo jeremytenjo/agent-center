@@ -87,10 +87,26 @@ test('Agent Center Preview offers Promote while Agent Center is behind main', ()
   assert.equal(promoting.label, 'Promoting…')
   assert.equal(promoting.canUpdate, false)
 
-  assert.deepEqual(
-    titleBarUpdate(view({ build: 'dev', updateAvailable: false, behind: 0 })),
-    { visible: false },
+  // Up to date, Preview keeps the button, disabled.
+  const promoted = titleBarUpdate(
+    view({
+      build: 'dev',
+      updateAvailable: false,
+      behind: 0,
+      latestCommit: 'aaaaaaaaaaaaaaaa',
+    }),
   )
+  assert.ok(promoted.visible)
+  assert.equal(promoted.label, 'Promoted')
+  assert.equal(promoted.upToDate, true)
+  assert.equal(promoted.canUpdate, false)
+  assert.match(promoted.title, /runs aaaaaaa, the latest local main/)
+
+  // With no Agent Center build yet, Promote creates one.
+  const create = titleBarUpdate(view({ build: 'dev', current: null }))
+  assert.ok(create.visible)
+  assert.equal(create.label, 'Promote')
+  assert.equal(create.canUpdate, true)
   assert.deepEqual(titleBarUpdate(view({ build: 'dev', isHostProject: true })), {
     visible: false,
   })
