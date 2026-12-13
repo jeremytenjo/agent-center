@@ -104,7 +104,6 @@ import {
 import {
   featureStatusDot,
   filterAgentConversationGroups,
-  formatAgentDuration,
   formatAgentRelative,
 } from '../utils/agentCenterFormat'
 import { FeatureListSkeleton } from '../AgentCenterSkeletons/AgentCenterSkeletons'
@@ -1092,20 +1091,14 @@ export function AgentSidebar(props: {
         title={agent.name}
         openLabel={`${agent.name}, ${statusLabel[agent.status]}${agent.unread ? ', unread' : ''}`}
         status={agent.status}
+        timestamp={formatAgentRelative(agent.lastActivityAt)}
         detail={
           agent.goal ? (agent.goal !== agent.name ? agent.goal : null) : 'No goal set'
         }
         meta={
-          <>
-            <span>
-              {statusLabel[agent.status]}
-              {agent.status === 'working' && agent.workingSince
-                ? ` · ${formatAgentDuration(agent.workingSince)}`
-                : ''}
-            </span>
-            {agent.worktreeBranch ? (
-              <>
-                <span aria-hidden='true'>·</span>
+          agent.worktreeBranch || agent.archivedAt ? (
+            <>
+              {agent.worktreeBranch ? (
                 <span
                   className='flex min-w-0 items-center gap-1'
                   title={agent.worktreeBranch}
@@ -1113,17 +1106,13 @@ export function AgentSidebar(props: {
                   <GitBranchIcon aria-hidden='true' className='size-3 shrink-0' />
                   <span className='truncate'>{agent.worktreeBranch}</span>
                 </span>
-              </>
-            ) : null}
-            <span aria-hidden='true'>·</span>
-            <span>{formatAgentRelative(agent.lastActivityAt)}</span>
-            {agent.archivedAt ? (
-              <>
+              ) : null}
+              {agent.worktreeBranch && agent.archivedAt ? (
                 <span aria-hidden='true'>·</span>
-                <span>Settled</span>
-              </>
-            ) : null}
-          </>
+              ) : null}
+              {agent.archivedAt ? <span>Settled</span> : null}
+            </>
+          ) : undefined
         }
         error={agent.lastError && agent.status === 'failed' ? agent.lastError : null}
         messageMatch={messageMatches.get(key)}
@@ -1175,31 +1164,14 @@ export function AgentSidebar(props: {
         key={conversation.id}
         title={conversation.title ?? 'Untitled conversation'}
         status={status}
+        timestamp={formatAgentRelative(agentConversationTimestamp(conversation))}
         detail={(() => {
           const running = connectedModel(conversation.modelId, conversation.effort)
           return running
             ? capitalizeName(conversation.typeName)
             : `${capitalizeName(conversation.typeName)} · ${noAiProviderLabel}`
         })()}
-        meta={
-          <>
-            <span>
-              {conversation.workingSince
-                ? 'Working'
-                : conversation.lastError
-                  ? 'Failed'
-                  : 'Ready'}
-            </span>
-            <span aria-hidden='true'>·</span>
-            <span>{formatAgentRelative(agentConversationTimestamp(conversation))}</span>
-            {conversation.archivedAt ? (
-              <>
-                <span aria-hidden='true'>·</span>
-                <span>Settled</span>
-              </>
-            ) : null}
-          </>
-        }
+        meta={conversation.archivedAt ? <span>Settled</span> : undefined}
         error={conversation.workingSince ? null : conversation.lastError}
         messageMatch={messageMatches.get(key)}
         draft={drafts.get(key)}

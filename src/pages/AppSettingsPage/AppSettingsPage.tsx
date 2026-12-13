@@ -1,10 +1,9 @@
 import { useLayoutEffect, useState } from 'react'
-import { ArrowLeftIcon } from 'lucide-react'
-import { LayoutGroup, MotionConfig, motion } from 'motion/react'
 import { SWRConfig, mutate } from 'swr'
 
 import { ProviderScopeProvider } from '../../components/ProviderScope/ProviderScope'
-import { Button } from '../../components/ui/button'
+import { AppPageHeader } from '../../components/AppPageHeader/AppPageHeader'
+import { PageHeaderTabs } from '../../components/PageHeader/PageHeader'
 import {
   Empty,
   EmptyDescription,
@@ -12,7 +11,7 @@ import {
   EmptyTitle,
 } from '../../components/ui/empty'
 import { Skeleton } from '../../components/ui/skeleton'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs'
+import { Tabs, TabsContent } from '../../components/ui/tabs'
 import type { AppSettingsTab, DebugSection } from '../../hooks/useHashRoute'
 import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { setActiveProviderScope } from '../../lib/providerScope/providerScope'
@@ -25,8 +24,8 @@ import { ComputerUseSetting } from './ComputerUseSetting/ComputerUseSetting'
 import { PermissionsSettings } from './PermissionsSettings/PermissionsSettings'
 
 const APP_SETTINGS_TABS: { id: AppSettingsTab; label: string }[] = [
-  { id: 'ai-providers', label: 'AI Providers' },
-  { id: 'agent-types', label: 'Agent Types' },
+  { id: 'ai-providers', label: 'AI providers' },
+  { id: 'agent-types', label: 'Agent types' },
   { id: 'permissions', label: 'Permissions' },
   { id: 'debug', label: 'Debug' },
 ]
@@ -40,7 +39,6 @@ export function AppSettingsPage(props: {
   tab: AppSettingsTab
   section?: DebugSection
   typeId?: string
-  onProjects: () => void
 }) {
   const [ready, setReady] = useState(false)
   useLayoutEffect(() => {
@@ -66,7 +64,6 @@ export function AppSettingsPage(props: {
         tab={props.tab}
         {...(props.section ? { section: props.section } : {})}
         {...(props.typeId ? { typeId: props.typeId } : {})}
-        onProjects={props.onProjects}
       />
     </SWRConfig>
   )
@@ -76,7 +73,6 @@ function AppSettingsContent(props: {
   tab: AppSettingsTab
   section?: DebugSection
   typeId?: string
-  onProjects: () => void
 }) {
   const { data, error } = useProviderSource()
   const [headerActions, setHeaderActions] = useState<HTMLDivElement | null>(null)
@@ -91,133 +87,100 @@ function AppSettingsContent(props: {
           : 'min-h-screen bg-background text-foreground'
       }
     >
-      <header className='border-b border-border'>
-        <div className='flex w-full items-center gap-3 px-6 py-4'>
-          <Button variant='ghost' size='sm' onClick={props.onProjects}>
-            <ArrowLeftIcon data-icon='inline-start' />
-            Projects
-          </Button>
-        </div>
-      </header>
-      <main className='mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-8'>
+      <AppPageHeader
+        page='settings'
+        actions={
+          providers ? (
+            <div ref={setHeaderActions} className='flex flex-wrap items-center gap-2' />
+          ) : undefined
+        }
+      />
+      <main>
         <Tabs
           value={props.tab}
           onValueChange={(value) => {
             if (!APP_SETTINGS_TABS.some((tab) => tab.id === value)) return
             window.location.hash = withAgentCenterParams(`#/settings/${value}`)
           }}
-          className='gap-6'
+          className='gap-0'
         >
-          <div className='flex flex-col gap-4 border-b border-border pb-4'>
-            <div className='flex flex-wrap items-start justify-between gap-4'>
-              <div className='flex flex-col gap-1.5'>
-                <h1 className='text-2xl font-semibold tracking-tight sm:text-3xl'>
-                  Agent Center settings
-                </h1>
-                <p className='max-w-xl text-pretty text-sm text-foreground/75'>
-                  {debug
-                    ? 'Inspect running project servers and processes on this machine.'
-                    : permissions
-                      ? 'macOS access that Agent Center and the agents it runs share.'
-                      : providers
-                        ? 'Shared provider accounts and model defaults across projects.'
-                        : 'Agent types every project can start. A project can override them in its own settings.'}
-                </p>
-              </div>
-              {providers ? (
-                <div
-                  ref={setHeaderActions}
-                  className='flex shrink-0 items-center gap-2'
+          <PageHeaderTabs
+            label='Agent Center settings sections'
+            tabs={APP_SETTINGS_TABS}
+          />
+          <div className='mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6'>
+            <p className='max-w-xl text-pretty text-sm text-muted-foreground'>
+              {debug
+                ? 'Inspect running project servers and processes on this machine.'
+                : permissions
+                  ? 'macOS access that Agent Center and the agents it runs share.'
+                  : providers
+                    ? 'Shared provider accounts and model defaults across projects.'
+                    : 'Agent types every project can start. A project can override them in its own settings.'}
+            </p>
+            <TabsContent value='ai-providers' className='flex flex-col gap-8'>
+              {error ? (
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyTitle>Could not load the provider accounts</EmptyTitle>
+                    <EmptyDescription>
+                      {error instanceof Error ? error.message : String(error)}
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              ) : !data ? (
+                <Skeleton className='h-40 w-full' />
+              ) : data.scope !== 'global' ? (
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyTitle>Agent Center accounts need the desktop app</EmptyTitle>
+                    <EmptyDescription className='text-pretty'>
+                      Accounts shared by every project are available when Agent Center
+                      runs as the desktop app.
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              ) : (
+                <ProviderScopeProvider value='global'>
+                  <AgentModelsPage
+                    view='ai-providers'
+                    headerActionsTarget={headerActions}
+                  />
+                  <AgentModelsPage view='defaults' />
+                </ProviderScopeProvider>
+              )}
+            </TabsContent>
+            <TabsContent value='agent-types' className='flex flex-col gap-6'>
+              {error ? null : !data ? (
+                <Skeleton className='h-40 w-full' />
+              ) : data.scope !== 'global' ? (
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyTitle>Shared agent types need the desktop app</EmptyTitle>
+                    <EmptyDescription className='text-pretty'>
+                      Agent types shared by every project are available when Agent Center
+                      runs as the desktop app. Each project can still define its own.
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              ) : props.typeId ? (
+                <AgentTypeDetailPage
+                  key={props.typeId}
+                  typeId={props.typeId}
+                  scope='global'
                 />
-              ) : null}
-            </div>
-            <MotionConfig reducedMotion='user'>
-              <LayoutGroup id='app-settings-tabs'>
-                <TabsList variant='pill' className='h-auto w-full justify-start sm:w-fit'>
-                  {APP_SETTINGS_TABS.map((tab) => (
-                    <TabsTrigger
-                      key={tab.id}
-                      value={tab.id}
-                      className='group/tab relative h-auto min-h-10 flex-1 rounded-lg border-transparent px-4 py-2 data-active:border-transparent data-active:bg-transparent focus-visible:border-transparent focus-visible:ring-0 focus-visible:outline-none dark:data-active:border-transparent dark:data-active:bg-transparent'
-                    >
-                      {props.tab === tab.id ? (
-                        <motion.span
-                          layoutId='app-settings-selected-tab'
-                          className='pointer-events-none absolute inset-0 rounded-lg bg-secondary shadow-sm'
-                          initial={false}
-                          transition={{ duration: 0.18, ease: 'easeInOut' }}
-                          aria-hidden='true'
-                        />
-                      ) : null}
-                      <span className='relative z-10'>{tab.label}</span>
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </LayoutGroup>
-            </MotionConfig>
+              ) : (
+                <AgentTypesPage scope='global' />
+              )}
+            </TabsContent>
+            <TabsContent value='permissions' className='flex flex-col gap-6'>
+              <ComputerUseSetting />
+              <PermissionsSettings />
+            </TabsContent>
+            <TabsContent value='debug' className='flex flex-col gap-6'>
+              <DebugSettings section={props.section ?? 'terminal-processes'} />
+            </TabsContent>
           </div>
-          <TabsContent value='ai-providers' className='flex flex-col gap-8'>
-            {error ? (
-              <Empty>
-                <EmptyHeader>
-                  <EmptyTitle>Could not load the provider accounts</EmptyTitle>
-                  <EmptyDescription>
-                    {error instanceof Error ? error.message : String(error)}
-                  </EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            ) : !data ? (
-              <Skeleton className='h-40 w-full' />
-            ) : data.scope !== 'global' ? (
-              <Empty>
-                <EmptyHeader>
-                  <EmptyTitle>Agent Center accounts need the desktop app</EmptyTitle>
-                  <EmptyDescription className='text-pretty'>
-                    Accounts shared by every project are available when Agent Center runs
-                    as the desktop app.
-                  </EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            ) : (
-              <ProviderScopeProvider value='global'>
-                <AgentModelsPage
-                  view='ai-providers'
-                  headerActionsTarget={headerActions}
-                />
-                <AgentModelsPage view='defaults' />
-              </ProviderScopeProvider>
-            )}
-          </TabsContent>
-          <TabsContent value='agent-types' className='flex flex-col gap-6'>
-            {error ? null : !data ? (
-              <Skeleton className='h-40 w-full' />
-            ) : data.scope !== 'global' ? (
-              <Empty>
-                <EmptyHeader>
-                  <EmptyTitle>Shared agent types need the desktop app</EmptyTitle>
-                  <EmptyDescription className='text-pretty'>
-                    Agent types shared by every project are available when Agent Center
-                    runs as the desktop app. Each project can still define its own.
-                  </EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            ) : props.typeId ? (
-              <AgentTypeDetailPage
-                key={props.typeId}
-                typeId={props.typeId}
-                scope='global'
-              />
-            ) : (
-              <AgentTypesPage scope='global' />
-            )}
-          </TabsContent>
-          <TabsContent value='permissions' className='flex flex-col gap-6'>
-            <ComputerUseSetting />
-            <PermissionsSettings />
-          </TabsContent>
-          <TabsContent value='debug' className='flex flex-col gap-6'>
-            <DebugSettings section={props.section ?? 'terminal-processes'} />
-          </TabsContent>
         </Tabs>
       </main>
     </div>

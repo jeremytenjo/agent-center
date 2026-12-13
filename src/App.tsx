@@ -197,7 +197,6 @@ export function App() {
         tab={route.tab}
         {...(route.tab === 'debug' ? { section: route.section } : {})}
         {...(route.tab === 'agent-types' && route.typeId ? { typeId: route.typeId } : {})}
-        onProjects={() => navigate({ to: '#/projects' })}
       />
     )
   // In the desktop app the project home is the workspace, and features and

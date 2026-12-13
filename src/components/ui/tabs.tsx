@@ -1,20 +1,38 @@
 import * as React from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from 'cn'
-import { Tabs as TabsPrimitive } from 'radix-ui'
+import { LayoutGroup, MotionConfig, motion } from 'motion/react'
+import { Slot, Tabs as TabsPrimitive } from 'radix-ui'
+
+const TabsValueContext = React.createContext('')
+const PillTabsContext = React.createContext(false)
 
 function Tabs({
   className,
+  defaultValue,
+  value,
+  onValueChange,
   orientation = 'horizontal',
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.Root>) {
+  const [uncontrolledValue, setUncontrolledValue] = React.useState(defaultValue ?? '')
+  const selectedValue = value ?? uncontrolledValue
+
   return (
-    <TabsPrimitive.Root
-      data-slot='tabs'
-      data-orientation={orientation}
-      className={cn('group/tabs flex gap-2 data-horizontal:flex-col', className)}
-      {...props}
-    />
+    <TabsValueContext value={selectedValue}>
+      <TabsPrimitive.Root
+        data-slot='tabs'
+        orientation={orientation}
+        defaultValue={defaultValue}
+        value={value}
+        onValueChange={(nextValue) => {
+          if (value === undefined) setUncontrolledValue(nextValue)
+          onValueChange?.(nextValue)
+        }}
+        className={cn('group/tabs flex gap-2 data-horizontal:flex-col', className)}
+        {...props}
+      />
+    </TabsValueContext>
   )
 }
 
@@ -25,7 +43,7 @@ const tabsListVariants = cva(
       variant: {
         default: 'bg-muted',
         line: 'gap-1 bg-transparent',
-        pill: 'group-data-horizontal/tabs:h-auto gap-0 rounded-xl border border-border/50 bg-card p-1.5',
+        pill: 'isolate group-data-horizontal/tabs:h-auto gap-0 rounded-xl border border-border/50 bg-card p-1.5',
       },
     },
     defaultVariants: {
@@ -40,7 +58,9 @@ function TabsList({
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.List> &
   VariantProps<typeof tabsListVariants>) {
-  return (
+  const layoutId = React.useId()
+  const isPill = variant === 'pill'
+  const list = (
     <TabsPrimitive.List
       data-slot='tabs-list'
       data-variant={variant}
@@ -48,15 +68,38 @@ function TabsList({
       {...props}
     />
   )
+
+  return (
+    <PillTabsContext value={isPill}>
+      {isPill ? (
+        <MotionConfig reducedMotion='user'>
+          <LayoutGroup id={layoutId}>
+            <motion.div layoutScroll className='min-w-0 overflow-x-auto'>
+              {list}
+            </motion.div>
+          </LayoutGroup>
+        </MotionConfig>
+      ) : list}
+    </PillTabsContext>
+  )
 }
 
 function TabsTrigger({
+  asChild,
+  children,
   className,
+  value,
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
+  const isPill = React.useContext(PillTabsContext)
+  const selectedValue = React.useContext(TabsValueContext)
+  const showIndicator = isPill && selectedValue === value
+
   return (
     <TabsPrimitive.Trigger
       data-slot='tabs-trigger'
+      asChild={asChild}
+      value={value}
       className={cn(
         "relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-1.5 py-0.5 text-sm font-medium whitespace-nowrap text-foreground/60 transition-[background-color,color,border-color,box-shadow] group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start hover:text-foreground focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 dark:text-muted-foreground dark:hover:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-sm group-data-[variant=line]/tabs-list:data-active:shadow-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         'group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-active:bg-transparent dark:group-data-[variant=line]/tabs-list:data-active:border-transparent dark:group-data-[variant=line]/tabs-list:data-active:bg-transparent',
@@ -69,7 +112,19 @@ function TabsTrigger({
         className,
       )}
       {...props}
-    />
+    >
+      {showIndicator && (
+        <motion.span
+          data-slot='tabs-indicator'
+          layoutId='selected-tab'
+          className='pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-secondary shadow-sm'
+          initial={false}
+          transition={{ duration: 0.18, ease: 'easeInOut' }}
+          aria-hidden='true'
+        />
+      )}
+      {asChild && isPill ? <Slot.Slottable>{children}</Slot.Slottable> : children}
+    </TabsPrimitive.Trigger>
   )
 }
 

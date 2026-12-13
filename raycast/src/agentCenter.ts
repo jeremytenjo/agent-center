@@ -1,13 +1,18 @@
 import { getPreferenceValues } from '@raycast/api'
 import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { createConnection } from 'node:net'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
+
+const USER_DATA_DIR = join(homedir(), 'Library', 'Application Support', 'agent-center')
+const LAUNCHER_SOCKET_PATH = join(USER_DATA_DIR, 'launcher.sock')
+const LAUNCHER_SOCKET_TIMEOUT_MS = 400
 
 type Project = { name: string; path: string; available: boolean }
 
 export function listProjects(): { projects: Project[] } {
-  const directory = join(homedir(), 'Library', 'Application Support', 'agent-center')
+  const directory = USER_DATA_DIR
   let projects: { name: string; path: string }[] = []
   try {
     const stored = JSON.parse(readFileSync(join(directory, 'projects.json'), 'utf8'))
@@ -74,12 +79,65 @@ function electronApp(repository: string): string | null {
 }
 
 /**
+ * Ask an already-running Agent Center instance over its local Unix socket.
+ * Returns `{ handled: false }` when no instance is listening on the socket so
+ * the caller can fall back to launching the app.
+ */
+function sendToRunningApp(props: { project?: string }): Promise<{ handled: boolean }> {
+  return new Promise((resolve, reject) => {
+    const socket = createConnection(LAUNCHER_SOCKET_PATH)
+    let buffer = ''
+    let settled = false
+    const finish = (outcome: { handled: boolean } | { error: Error }): void => {
+      if (settled) return
+      settled = true
+      socket.destroy()
+      if ('error' in outcome) reject(outcome.error)
+      else resolve(outcome)
+    }
+    socket.setTimeout(LAUNCHER_SOCKET_TIMEOUT_MS, () => finish({ handled: false }))
+    socket.on('error', () => finish({ handled: false }))
+    socket.setEncoding('utf8')
+    socket.on('connect', () => {
+      socket.write(`${JSON.stringify(props.project ? { project: props.project } : {})}\n`)
+    })
+    socket.on('data', (chunk: string) => {
+      buffer += chunk
+      const newline = buffer.indexOf('\n')
+      if (newline < 0) return
+      try {
+        const reply = JSON.parse(buffer.slice(0, newline)) as {
+          ok?: unknown
+          error?: unknown
+        }
+        if (reply.ok === true) finish({ handled: true })
+        else
+          finish({
+            error: new Error(
+              typeof reply.error === 'string'
+                ? reply.error
+                : 'Could not open Agent Center.',
+            ),
+          })
+      } catch {
+        finish({ handled: false })
+      }
+    })
+    socket.on('end', () => finish({ handled: false }))
+  })
+}
+
+/**
  * Open Agent Center, or a project in it. Every project has its own window:
  * Agent Center focuses the project's window when it is already open and
- * otherwise opens one. When the app is running, a short-lived second launch
- * hands it the request and exits, which is much faster than `npm run desktop`.
+ * otherwise opens one. When the app is running, it answers directly over its
+ * local launcher socket without spawning a second Electron process.
  */
-export function openAgentCenter(props: { project?: string }): void {
+export async function openAgentCenter(props: {
+  project?: string
+}): Promise<{ fast: boolean }> {
+  const { handled } = await sendToRunningApp(props)
+  if (handled) return { fast: true }
   const configured = getPreferenceValues<{ repository: string }>().repository.trim()
   const repository = configured.startsWith('~/')
     ? join(homedir(), configured.slice(2))
@@ -100,7 +158,7 @@ export function openAgentCenter(props: { project?: string }): void {
       stdio: 'ignore',
       env,
     }).unref()
-    return
+    return { fast: false }
   }
   const child = spawn(
     '/bin/zsh',
@@ -112,4 +170,5 @@ export function openAgentCenter(props: { project?: string }): void {
     },
   )
   child.unref()
+  return { fast: false }
 }

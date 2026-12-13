@@ -1,6 +1,5 @@
 import { ExternalLinkIcon, ListChecksIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { LayoutGroup, MotionConfig, motion } from 'motion/react'
 
 import type { FeatureDetailView } from '../../../core/presentation/buildFeatureViews/buildFeatureViews'
 import { Button } from '../../../components/ui/button'
@@ -89,40 +88,27 @@ export function ImplementTab(props: {
         />
       ) : (
         <Tabs value={selectedTaskId} onValueChange={props.onTaskChange} className='gap-4'>
-          <MotionConfig reducedMotion='user'>
-            <LayoutGroup id='review-task-tabs'>
-              <TabsList
-                variant='pill'
-                aria-label='Review tasks'
-                className='h-auto w-full flex-wrap justify-start gap-1 bg-muted'
+          <TabsList
+            variant='pill'
+            aria-label='Review tasks'
+            className='h-auto w-full flex-wrap justify-start gap-1 bg-muted'
+          >
+            {reviewTasks.map((task) => (
+              <TabsTrigger
+                key={task.task.id}
+                value={task.task.id}
+                title={`${task.task.id}: ${task.task.title}`}
+                className='min-w-0 max-w-[16rem] justify-start gap-2 rounded-lg px-3 py-2 text-left'
               >
-                {reviewTasks.map((task) => (
-                  <TabsTrigger
-                    key={task.task.id}
-                    value={task.task.id}
-                    title={`${task.task.id}: ${task.task.title}`}
-                    className='relative min-w-0 max-w-[16rem] justify-start gap-2 rounded-lg border-transparent px-3 py-2 text-left data-active:border-transparent data-active:bg-transparent focus-visible:border-transparent focus-visible:ring-0 focus-visible:outline-none dark:data-active:border-transparent dark:data-active:bg-transparent'
-                  >
-                    {selectedTaskId === task.task.id ? (
-                      <motion.span
-                        layoutId='selected-review-task'
-                        className='pointer-events-none absolute inset-0 rounded-lg bg-secondary shadow-sm'
-                        initial={false}
-                        transition={{ duration: 0.18, ease: 'easeInOut' }}
-                        aria-hidden='true'
-                      />
-                    ) : null}
-                    <span className='relative z-10 min-w-0 truncate'>
-                      {task.task.id}: {task.task.title}
-                    </span>
-                    <span className='relative z-10 shrink-0'>
-                      <TaskStatusBadge status={task.effectiveStatus} />
-                    </span>
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </LayoutGroup>
-          </MotionConfig>
+                <span className='min-w-0 truncate'>
+                  {task.task.id}: {task.task.title}
+                </span>
+                <span className='shrink-0'>
+                  <TaskStatusBadge status={task.effectiveStatus} />
+                </span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
           <Section
             title={
               selectedTask

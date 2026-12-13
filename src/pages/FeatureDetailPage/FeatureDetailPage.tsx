@@ -10,7 +10,6 @@ import {
   SettingsIcon,
   Trash2Icon,
 } from 'lucide-react'
-import { LayoutGroup, MotionConfig, motion } from 'motion/react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -834,43 +833,28 @@ export function FeatureDetailPage(props: {
       >
         <div className='flex flex-col overflow-hidden'>
           <div>
-            <MotionConfig reducedMotion='user'>
-              <LayoutGroup id='feature-detail-tabs'>
-                <div className='w-full overflow-x-auto overflow-y-hidden'>
-                  <TabsList
-                    variant='pill'
-                    className='h-auto w-max min-w-full justify-start'
-                  >
-                    {visibleTabs.map((tab) => (
-                      <TabsTrigger
-                        key={tab.id}
-                        value={tab.id}
-                        className='group/tab relative h-auto min-h-12 min-w-max flex-1 rounded-lg border-transparent px-3 py-2 data-active:border-transparent data-active:bg-transparent focus-visible:border-transparent focus-visible:ring-0 focus-visible:outline-none dark:data-active:border-transparent dark:data-active:bg-transparent'
-                      >
-                        {props.tab === tab.id ? (
-                          <motion.span
-                            layoutId='selected-tab'
-                            className='pointer-events-none absolute inset-0 rounded-lg bg-secondary shadow-sm'
-                            initial={false}
-                            transition={{ duration: 0.18, ease: 'easeInOut' }}
-                            aria-hidden='true'
-                          />
-                        ) : null}
-                        <span className='relative z-10 flex flex-col items-start gap-0.5'>
-                          <span>{tab.label}</span>
-                          <span className='flex items-center gap-1 text-[10px] font-normal text-muted-foreground'>
-                            {tabStatus[tab.id].complete ? (
-                              <CheckIcon className='size-3 text-success' />
-                            ) : null}
-                            {tabStatus[tab.id].detail}
-                          </span>
-                        </span>
-                      </TabsTrigger>
-                    ))}
-                  </TabsList>
-                </div>
-              </LayoutGroup>
-            </MotionConfig>
+            <TabsList
+              variant='pill'
+              className='h-auto w-max min-w-full justify-start'
+            >
+              {visibleTabs.map((tab) => (
+                <TabsTrigger
+                  key={tab.id}
+                  value={tab.id}
+                  className='h-auto min-h-12 min-w-max flex-1 rounded-lg px-3 py-2'
+                >
+                  <span className='flex flex-col items-start gap-0.5'>
+                    <span>{tab.label}</span>
+                    <span className='flex items-center gap-1 text-[10px] font-normal text-muted-foreground'>
+                      {tabStatus[tab.id].complete ? (
+                        <CheckIcon className='size-3 text-success' />
+                      ) : null}
+                      {tabStatus[tab.id].detail}
+                    </span>
+                  </span>
+                </TabsTrigger>
+              ))}
+            </TabsList>
           </div>
         </div>
         <TabsContent value={props.tab} className='mt-6'>

@@ -8,7 +8,7 @@ import { StudioMarkdown } from '../../src/modules/content/ui/ContentStudio/Studi
 
 afterEach(() => vi.unstubAllGlobals())
 
-test('the Projects link opens a standalone studio with cross-project content', async () => {
+test('the shared header switches between Projects, Content Studio, and Settings', async () => {
   const initialUrl = window.location.href
   window.history.replaceState(null, '', '#/projects')
   const requests: { operation: string; all?: boolean; projectId?: string }[] = []
@@ -24,6 +24,8 @@ test('the Projects link opens a standalone studio with cross-project content', a
     'fetch',
     vi.fn(async (url: string, request?: RequestInit) => {
       if (url === '/api/health') return Response.json({ root: '/project-one' })
+      if (url.startsWith('/api/provider-source'))
+        return Response.json({ scope: 'project' })
       const body = JSON.parse(String(request?.body))
       requests.push(body)
       return Response.json({ ...catalog, entries: [] })
@@ -58,7 +60,19 @@ test('the Projects link opens a standalone studio with cross-project content', a
         ),
       )
       .toBe(true)
-    await screen.getByRole('link', { name: 'Projects', exact: true }).click()
+    const pages = screen.getByRole('navigation', { name: 'Agent Center pages' })
+    await pages.getByRole('link', { name: 'Settings' }).click()
+    await expect
+      .element(screen.getByRole('heading', { name: 'Agent Center settings' }))
+      .toBeVisible()
+    await expect
+      .element(screen.getByRole('tablist', { name: 'Agent Center settings sections' }))
+      .toBeVisible()
+    await pages.getByRole('link', { name: 'Content Studio' }).click()
+    await expect
+      .element(screen.getByRole('heading', { name: 'Content Studio' }))
+      .toBeVisible()
+    await pages.getByRole('link', { name: 'Projects', exact: true }).click()
     await expect.element(screen.getByRole('heading', { name: 'Projects' })).toBeVisible()
   } finally {
     await screen.unmount()

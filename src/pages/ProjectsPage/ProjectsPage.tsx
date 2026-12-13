@@ -1,21 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
 import {
-  ArrowRightIcon,
   FolderGit2Icon,
   FolderOpenIcon,
   PlusIcon,
-  PenLineIcon,
   SearchIcon,
-  SettingsIcon,
 } from 'lucide-react'
+import { cn } from 'cn'
 
+import { AppPageHeader } from '../../components/AppPageHeader/AppPageHeader'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { PinStateIcon } from '../../components/ui/PinStateIcon'
 import {
   Card,
-  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
@@ -74,7 +72,7 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
   )
   const [search, setSearch] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
-  const resultRefs = useRef(new Map<string, HTMLButtonElement>())
+  const resultRefs = useRef(new Map<string, HTMLDivElement>())
   const query = search.trim().toLowerCase()
   const matchingProjects = projects.filter((project) =>
     `${project.name} ${project.path}`.toLowerCase().includes(query),
@@ -122,6 +120,7 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
     setError(null)
     try {
       await window.agentCenterDesktop.openProject(path)
+      setCreatedProject((current) => (current?.path === path ? null : current))
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure))
     } finally {
@@ -150,29 +149,10 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
           : 'min-h-screen bg-background text-foreground'
       }
     >
-      <header className='border-b border-border'>
-        <div className='flex w-full flex-wrap items-center justify-between gap-4 px-6 py-5'>
-          <div className='flex items-center gap-3'>
-            <img
-              src='/agent-center-logo.png'
-              alt=''
-              className='size-7 shrink-0 object-contain'
-            />
-            <span className='font-medium'>Agent Center</span>
-          </div>
-          <div className='flex flex-wrap items-center gap-2'>
-            <Button variant='outline' asChild>
-              <a href='#/content-studio'>
-                <PenLineIcon data-icon='inline-start' />
-                Content Studio
-              </a>
-            </Button>
-            <Button variant='outline' asChild>
-              <a href='#/settings/ai-providers'>
-                <SettingsIcon data-icon='inline-start' />
-                Settings
-              </a>
-            </Button>
+      <AppPageHeader
+        page='projects'
+        actions={
+          <>
             <Button variant='outline' onClick={() => void addExisting()} disabled={busy}>
               <FolderOpenIcon data-icon='inline-start' />
               Add existing project
@@ -184,9 +164,9 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
               <PlusIcon data-icon='inline-start' />
               Create project
             </Button>
-          </div>
-        </div>
-      </header>
+          </>
+        }
+      />
       <CreateProjectDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
@@ -304,7 +284,49 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
             {matchingProjects.map((project) => (
               <li key={project.path}>
                 <Card
-                  className='h-full cursor-pointer hover:bg-muted/40'
+                  ref={(element) => {
+                    if (element) resultRefs.current.set(project.path, element)
+                    else resultRefs.current.delete(project.path)
+                  }}
+                  role='button'
+                  tabIndex={project.available ? 0 : -1}
+                  aria-disabled={busy || !project.available || undefined}
+                  aria-label={
+                    project.available
+                      ? `Open ${project.name}`
+                      : `${project.name} folder unavailable`
+                  }
+                  className={cn(
+                    'h-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                    project.available
+                      ? 'cursor-pointer hover:bg-muted/40'
+                      : 'opacity-60',
+                  )}
+                  onKeyDown={(event) => {
+                    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                      event.preventDefault()
+                      const index = availableProjects.findIndex(
+                        (item) => item.path === project.path,
+                      )
+                      if (event.key === 'ArrowUp' && index === 0)
+                        searchRef.current?.focus()
+                      else {
+                        const next =
+                          availableProjects[
+                            index + (event.key === 'ArrowDown' ? 1 : -1)
+                          ]
+                        if (next) resultRefs.current.get(next.path)?.focus()
+                      }
+                      return
+                    }
+                    if (
+                      event.target === event.currentTarget &&
+                      (event.key === 'Enter' || event.key === ' ')
+                    ) {
+                      event.preventDefault()
+                      if (!busy && project.available) void open(project.path)
+                    }
+                  }}
                   onClick={() => {
                     if (!busy && project.available) void open(project.path)
                   }}
@@ -330,6 +352,11 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
                         <CardDescription className='break-all'>
                           {project.path}
                         </CardDescription>
+                        {!project.available ? (
+                          <p className='mt-1 text-xs text-muted-foreground'>
+                            Folder unavailable
+                          </p>
+                        ) : null}
                       </div>
                       <Button
                         variant='ghost'
@@ -348,45 +375,6 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
                       </Button>
                     </div>
                   </CardHeader>
-                  <CardContent>
-                    <Button
-                      ref={(element) => {
-                        if (element) resultRefs.current.set(project.path, element)
-                        else resultRefs.current.delete(project.path)
-                      }}
-                      variant='outline'
-                      size='sm'
-                      aria-label={
-                        project.available
-                          ? `Open ${project.name}`
-                          : `${project.name} folder unavailable`
-                      }
-                      onKeyDown={(event) => {
-                        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
-                        event.preventDefault()
-                        const index = availableProjects.findIndex(
-                          (item) => item.path === project.path,
-                        )
-                        if (event.key === 'ArrowUp' && index === 0)
-                          searchRef.current?.focus()
-                        else {
-                          const next =
-                            availableProjects[
-                              index + (event.key === 'ArrowDown' ? 1 : -1)
-                            ]
-                          if (next) resultRefs.current.get(next.path)?.focus()
-                        }
-                      }}
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        void open(project.path)
-                      }}
-                      disabled={busy || !project.available}
-                    >
-                      {project.available ? 'Open project' : 'Folder unavailable'}
-                      <ArrowRightIcon data-icon='inline-end' />
-                    </Button>
-                  </CardContent>
                 </Card>
               </li>
             ))}

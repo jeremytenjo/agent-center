@@ -40,9 +40,9 @@ export default function Command() {
                   try {
                     if (!project.available)
                       throw new Error('The project folder is unavailable.')
-                    openAgentCenter({ project: project.path })
+                    const { fast } = await openAgentCenter({ project: project.path })
                     await closeMainWindow()
-                    await showHUD(`Opening ${project.name}…`)
+                    if (!fast) await showHUD(`Opening ${project.name}…`)
                   } catch (error) {
                     await showToast({
                       style: Toast.Style.Failure,

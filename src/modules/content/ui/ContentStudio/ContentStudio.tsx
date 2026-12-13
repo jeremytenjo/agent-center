@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import useSWR, { useSWRConfig } from 'swr'
 import useSWRSubscription from 'swr/subscription'
 import { FileTextIcon, ListFilterIcon, PlusIcon, RefreshCwIcon } from 'lucide-react'
@@ -66,7 +66,6 @@ const initialFilters = {
 
 export function ContentStudio(props: {
   scope?: 'global'
-  leading?: ReactNode
   workspaceId?: string
   onOpenFile?: (path: string) => void
 }) {
@@ -275,7 +274,6 @@ export function ContentStudio(props: {
     <div className='@container flex h-full min-h-0 flex-col text-sm'>
       <Tabs value={section} onValueChange={setSection} className='min-h-0 flex-1 gap-0'>
         <StudioSectionBar
-          leading={props.leading}
           projectScope={global && section !== 'publishing' ? projectScope : undefined}
           projectOptions={projectOptions}
           onProjectScope={(value) => {

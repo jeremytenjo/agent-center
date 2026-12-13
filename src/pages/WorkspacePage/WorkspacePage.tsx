@@ -685,11 +685,7 @@ export function WorkspacePage(props: {
             ),
             label: 'Project Settings',
             mountOnFirstShow: true,
-            content: (
-              <div className='px-6 py-8'>
-                <AgentSettingsPage tab={settingsTab} />
-              </div>
-            ),
+            content: <AgentSettingsPage tab={settingsTab} />,
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,
           },

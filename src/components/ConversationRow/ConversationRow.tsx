@@ -29,6 +29,7 @@ const statusDot: Record<ConversationRowStatus, string> = {
 export function ConversationRow(props: {
   title: string
   status: ConversationRowStatus
+  timestamp?: ReactNode
   detail?: ReactNode
   meta?: ReactNode
   error?: string | null
@@ -46,11 +47,17 @@ export function ConversationRow(props: {
   onDiscardDraft?: () => void
   onDelete?: () => void
 }) {
+  const hasActions = Boolean(
+    (!props.settled && props.onTogglePin) ||
+    props.onToggleSettled ||
+    (props.draft && props.onDiscardDraft) ||
+    props.onDelete,
+  )
   return (
     <li>
       <div
         className={cn(
-          'group flex items-stretch rounded-xl border border-border/70 bg-card/40 transition-colors hover:border-border hover:bg-muted/50',
+          'group relative flex items-stretch rounded-xl border border-border/70 bg-card/40 transition-colors hover:border-border hover:bg-muted/50',
           props.settled && 'opacity-60',
         )}
       >
@@ -60,7 +67,7 @@ export function ConversationRow(props: {
           aria-label={props.openLabel}
           className='flex min-w-0 flex-1 flex-col gap-1 px-3 py-2.5 text-left focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none'
         >
-          <span className='flex min-w-0 items-center gap-1.5'>
+          <span className='flex w-full min-w-0 items-center gap-1.5'>
             <span
               className={cn(
                 'size-1.5 shrink-0 rounded-full',
@@ -79,11 +86,24 @@ export function ConversationRow(props: {
                 className='size-3 shrink-0 text-muted-foreground'
               />
             ) : null}
-            {props.unread ? (
+            {props.timestamp || props.unread ? (
               <span
-                className='ml-auto size-1.5 shrink-0 rounded-full bg-primary'
-                title='Unread'
-              />
+                className={cn(
+                  'ml-auto flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground transition-opacity',
+                  hasActions && 'sm:group-hover:opacity-0 sm:group-focus-within:opacity-0',
+                  hasActions && props.settling && 'sm:opacity-0',
+                )}
+              >
+                {props.timestamp ? (
+                  <span className='tabular-nums'>{props.timestamp}</span>
+                ) : null}
+                {props.unread ? (
+                  <span
+                    className='size-1.5 shrink-0 rounded-full bg-primary'
+                    title='Unread'
+                  />
+                ) : null}
+              </span>
             ) : null}
           </span>
           {props.detail ? (
@@ -112,9 +132,9 @@ export function ConversationRow(props: {
         </button>
         <div
           className={cn(
-            'flex shrink-0 flex-row items-center justify-center gap-0.5 px-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100',
+            'flex shrink-0 flex-row items-center justify-center gap-0.5 px-1 opacity-100 transition-opacity sm:pointer-events-none sm:absolute sm:top-2 sm:right-2 sm:px-0 sm:opacity-0 sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 sm:group-focus-within:pointer-events-auto sm:group-focus-within:opacity-100',
             // Disabling the button drops its focus; keep the spinner in view.
-            props.settling && 'sm:opacity-100',
+            props.settling && 'sm:pointer-events-auto sm:opacity-100',
           )}
         >
           {props.settled ? null : (

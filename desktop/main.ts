@@ -73,6 +73,7 @@ import type {
 } from '../src/lib/projectInitialization/projectInitialization'
 import { createProjectInitTracker, type ProjectInit } from './projectInit/projectInit'
 import { projectArgument } from './projectArgument/projectArgument'
+import { createLauncherSocket } from './launcherSocket/launcherSocket'
 import { saveReloadWindows, takeReloadWindows } from './reloadWindows/reloadWindows'
 import { createNotificationHub } from './notifications/notifications'
 import type { HostNotification } from './notifications/notificationProtocol'
@@ -233,11 +234,6 @@ function projectWindow(directory: string): AppWindow | undefined {
 function projectsWindow(): AppWindow | undefined {
   return liveWindows().find((item) => item.projectsScreen)
 }
-function closeProjectsWindow(): void {
-  liveWindows()
-    .filter((item) => item.projectsScreen && !item.closing)
-    .forEach((item) => item.window.close())
-}
 function recentWindow(): AppWindow | undefined {
   return focusOrder.find((item) => !item.window.isDestroyed()) ?? liveWindows()[0]
 }
@@ -249,6 +245,7 @@ function recentProjectWindow(): AppWindow | undefined {
 }
 function focusWindow(target: AppWindow): void {
   if (target.window.isMinimized()) target.window.restore()
+  if (process.platform === 'darwin') app.focus({ steal: true })
   target.window.show()
   target.window.focus()
 }
@@ -646,11 +643,9 @@ if (!hasSingleInstanceLock) app.quit()
 else
   app.on('second-instance', (_event, argv) => {
     const directory = projectArgument({ argv })
-    if (directory) {
-      void openRegisteredProject({ directory }).catch(reportError)
-      return
-    }
-    void openProjectsWindow().catch(reportError)
+    void (directory ? openRegisteredProject({ directory }) : openProjectsWindow()).catch(
+      reportError,
+    )
   })
 
 function reportError(error: unknown) {
@@ -751,7 +746,6 @@ async function openHostNotification(item: HostNotification): Promise<void> {
   const open = projectWindow(item.projectPath)
   if (open?.serverUrl) {
     focusWindow(open)
-    closeProjectsWindow()
     open.window.webContents.send('notifications:open', item)
     return
   }
@@ -791,14 +785,11 @@ function createProjectInit(
 async function openProjectWindow(props: {
   directory: string
   init?: ProjectInit
-  /** Leave the Projects window open, for a caller that is still showing a page. */
-  keepProjectsWindow?: boolean
 }): Promise<void> {
   const open = projectWindow(props.directory)
   if (open) {
     focusWindow(open)
     props.init?.start('open')
-    if (!props.keepProjectsWindow) closeProjectsWindow()
     return
   }
   props.init?.start('git')
@@ -814,7 +805,6 @@ async function openProjectWindow(props: {
     if (!target.window.isDestroyed()) target.window.destroy()
     throw error
   }
-  if (!target.window.isDestroyed() && !props.keepProjectsWindow) closeProjectsWindow()
 }
 
 /** Focus the Projects window, or open one. */
@@ -1147,6 +1137,11 @@ async function openRegisteredProject(props: { directory: string }) {
     throw new Error('Project is not registered or is unavailable.')
   await openProjectWindow({ directory: props.directory })
 }
+const launcherSocket = createLauncherSocket({
+  userData,
+  openProject: openRegisteredProject,
+  openProjects: openProjectsWindow,
+})
 const projectChooser = createProjectChooser<AppWindow>({
   showOpenDialog: async (window) => {
     const picked = await dialog.showOpenDialog(window, {
@@ -1159,7 +1154,6 @@ const projectChooser = createProjectChooser<AppWindow>({
   openProjectWindow,
   projectWindow,
   prepareInspector,
-  closeProjectsWindow,
 })
 async function showTrayMenu() {
   // Servers belong to the project window used last.
@@ -1449,11 +1443,11 @@ if (hasSingleInstanceLock)
     // The Dock icon comes from the app bundle (see desktop/start.ts). Setting it
     // here from a PNG would replace the system-shaped icon with a legacy one.
     if (process.platform === 'darwin') refreshDockMenu()
-    try {
-      browserControlUrl = (await browserControlServer.start()).url
-    } catch {
-      browserControlUrl = undefined
-    }
+    browserControlUrl = await browserControlServer
+      .start()
+      .then((started) => started.url)
+      .catch(() => undefined)
+    await launcherSocket.start().catch(() => undefined)
     installApplicationMenu()
     registerSystemPermissionHandlers()
     registerHandoffControl({ appFrame })
@@ -1928,7 +1922,7 @@ if (hasSingleInstanceLock)
           focusWindow(target)
           return
         }
-        await openProjectWindow({ directory, keepProjectsWindow: true })
+        await openProjectWindow({ directory })
         return
       }
       // A project window asking for its own project just goes to its home.
@@ -2446,6 +2440,7 @@ app.on('before-quit', (event) => {
   sessionFlushStarted = true
   event.preventDefault()
   void Promise.all([
+    launcherSocket.close(),
     browserControlServer.close(),
     ...[session.defaultSession, ...previewSessions].map((current) =>
       flushWebSession({ session: current }),

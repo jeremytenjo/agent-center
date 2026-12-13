@@ -13,20 +13,22 @@ const base = {
   onToggleSettled: () => undefined,
 }
 
-test('one row renders the title, detail, meta, and every supported action', () => {
+test('one row renders the title, timestamp, detail, meta, and every supported action', () => {
   const html = renderToStaticMarkup(
     createElement(ConversationRow, {
       ...base,
+      timestamp: '2m ago',
       detail: 'Release notes · deepseek-flash · low effort',
-      meta: createElement('span', null, 'Ready · 2m ago'),
+      meta: createElement('span', null, 'Settled'),
       openLabel: 'Release notes agent, Ready',
       onDiscardDraft: () => undefined,
       onDelete: () => undefined,
     }),
   )
   assert.match(html, /Release notes agent/)
+  assert.match(html, /2m ago/)
   assert.match(html, /Release notes · deepseek-flash · low effort/)
-  assert.match(html, /Ready · 2m ago/)
+  assert.match(html, /Settled/)
   assert.match(html, /aria-label="Release notes agent, Ready"/)
   for (const label of [
     'Pin conversation',

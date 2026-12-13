@@ -75,8 +75,8 @@ test.describe('adding an existing project', () => {
       projectPage.getByRole('navigation', { name: 'Breadcrumb' }).getByText(projectName),
     ).toBeVisible()
     expect(await listedProjects({ launched })).toContain(launched.project.root)
-    // Opening a project replaces the Projects window.
-    await expect.poll(() => launched.window.isClosed()).toBe(true)
+    // Opening a project leaves the Agent Center (Projects) window open.
+    expect(launched.window.isClosed()).toBe(false)
   })
 })
 

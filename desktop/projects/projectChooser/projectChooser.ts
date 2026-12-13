@@ -45,11 +45,9 @@ export function createProjectChooser<Target extends ChooserWindow>(deps: {
   openProjectWindow: (props: {
     directory: string
     init?: ProjectInit
-    keepProjectsWindow?: boolean
   }) => Promise<void>
   projectWindow: (directory: string) => { serverUrl?: string } | undefined
   prepareInspector: (props: { url: string; init: ProjectInit }) => Promise<void>
-  closeProjectsWindow: () => void
 }) {
   const awaitingGit = new WeakMap<WebContents, string>()
 
@@ -64,12 +62,11 @@ export function createProjectChooser<Target extends ChooserWindow>(deps: {
         })
       : undefined
     try {
-      await deps.openProjectWindow({ directory, init, keepProjectsWindow: Boolean(init) })
+      await deps.openProjectWindow({ directory, init })
       const project = deps.projectWindow(directory)
       if (init && project?.serverUrl)
         await deps.prepareInspector({ url: project.serverUrl, init })
       init?.finish()
-      if (init) deps.closeProjectsWindow()
     } catch (error) {
       init?.fail(error)
       throw error
