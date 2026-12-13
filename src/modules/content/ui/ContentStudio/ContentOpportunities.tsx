@@ -2,7 +2,7 @@ import { useState } from 'react'
 import useSWR from 'swr'
 import {
   BinocularsIcon,
-  ChevronRightIcon,
+  CheckSquareIcon,
   EllipsisIcon,
   FilePlus2Icon,
   ListFilterIcon,
@@ -26,116 +26,30 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '../../../../components/ui/dialog'
-import { Separator } from '../../../../components/ui/separator'
+import { Checkbox } from '../../../../components/ui/checkbox'
 import { Button } from '../../../../components/ui/button'
 import { Badge } from '../../../../components/ui/badge'
 import { FieldGroup } from '../../../../components/ui/field'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '../../../../components/ui/card'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { EmptyState } from '../../../../components/ui/Ui'
 import {
   generationFormats,
   opportunityStatus,
-  type GenerationFact,
 } from '../../../../schemas/contentGeneration.schema'
 import type { Opportunity } from '../../core/content/discoverContentOpportunities/discoverContentOpportunities'
-import { StudioError, StudioSection, StudioSelect, StudioText } from './StudioControls'
+import { StudioError, StudioSelect, StudioText } from './StudioControls'
 import { generationApi, type StudioProject } from './studioApi'
 import type { GenerationTarget } from './ContentGeneration'
 
-function OpportunityLinks(props: {
-  item: Opportunity
-  onOpen: (result: {
-    projectId: string
-    id: string
-    category: 'posts' | 'changelog'
-  }) => void
-}) {
-  const related = useSWR<{
-    entries: {
-      id: string
-      title: string
-      category: 'posts' | 'changelog'
-      status: string
-    }[]
-  }>(['opportunity-related', props.item.projectId, props.item.id], () =>
-    generationApi({
-      body: {
-        operation: 'opportunity.related',
-        projectId: props.item.projectId,
-        id: props.item.id,
-      },
-    }),
-  )
-  return (
-    <div className='flex flex-col gap-2'>
-      <StudioError error={related.error} />
-      {related.data?.entries.map((entry) => (
-        <Button
-          key={entry.id}
-          size='sm'
-          variant='link'
-          className='h-auto self-start whitespace-normal'
-          onClick={() =>
-            props.onOpen({
-              projectId: props.item.projectId,
-              id: entry.id,
-              category: entry.category,
-            })
-          }
-        >
-          {entry.title} · {entry.status}
-        </Button>
-      ))}
-    </div>
-  )
-}
-
-function OpportunityEvidence(props: { item: Opportunity }) {
-  const report = useSWR<{ facts: GenerationFact[]; limitations: string[] }>(
-    ['opportunity-evidence', props.item.projectId, props.item.id, props.item.fingerprint],
-    () =>
-      generationApi({
-        body: {
-          operation: 'opportunity.evidence',
-          projectId: props.item.projectId,
-          id: props.item.id,
-        },
-      }),
-  )
-  return (
-    <div className='flex flex-col gap-2'>
-      <StudioError error={report.error} />
-      {report.isLoading && (
-        <Skeleton className='h-20' aria-label='Loading opportunity evidence' />
-      )}
-      {report.data?.limitations.map((text) => (
-        <p key={text} className='text-muted-foreground'>
-          {text}
-        </p>
-      ))}
-      {report.data?.facts.map((fact) => (
-        <div key={fact.id} className='flex flex-col gap-1 border-b pb-2'>
-          <span className='text-xs text-muted-foreground'>
-            {fact.provenance}
-            {fact.completeness ? ' · ' + fact.completeness : ''}
-          </span>
-          <p className='whitespace-pre-wrap break-words'>{fact.text}</p>
-        </div>
-      ))}
-    </div>
-  )
-}
+import {
+  OpportunityDetail,
+  opportunityTitle,
+  type OpenStudioEntry,
+} from './OpportunityDetail/OpportunityDetail'
 
 export function ContentOpportunities(props: {
   active: boolean
@@ -146,11 +60,8 @@ export function ContentOpportunities(props: {
   conversationId?: string
   projects: StudioProject[]
   onGenerate: (target: GenerationTarget) => void
-  onOpen: (result: {
-    projectId: string
-    id: string
-    category: 'posts' | 'changelog'
-  }) => void
+  onOpen: OpenStudioEntry
+  onOpenFile?: (path: string) => void
 }) {
   const [status, setStatus] = useState('all')
   const [format, setFormat] = useState('all')
@@ -159,6 +70,11 @@ export function ContentOpportunities(props: {
   const [until, setUntil] = useState('')
   const [offset, setOffset] = useState(0)
   const [selectedId, setSelectedId] = useState<string>()
+  const [selecting, setSelecting] = useState(false)
+  const [startFromContext, setStartFromContext] = useState<{
+    category?: GenerationTarget['category']
+  }>()
+  const [contextProjectId, setContextProjectId] = useState('')
   const [stories, setStories] = useState<{ projectId: string; ids: string[] }>()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [error, setError] = useState<unknown>()
@@ -202,20 +118,11 @@ export function ContentOpportunities(props: {
       }),
     { refreshInterval: 30000 },
   )
-  const pending = useSWR<{ drafts: { id: string; title: string }[] }>(
-    props.active && projectId ? ['generation-pending', projectId] : null,
-    () => generationApi({ body: { operation: 'generation.pending', projectId } }),
-    { refreshInterval: 15000 },
-  )
-  const recovery = useSWR<{
-    edits: { id: string; title: string; category: 'posts' | 'changelog' }[]
-  }>(props.active && projectId ? ['generation-recovery-list', projectId] : null, () =>
-    generationApi({ body: { operation: 'recovery.list', projectId } }),
-  )
   const policy = useSWR<{ policy: { mode: 'manual' | 'suggest' | 'prepare' } }>(
     props.active && projectId ? ['content-generation-policy', projectId] : null,
     () => generationApi({ body: { operation: 'policy.get', projectId } }),
   )
+  const currentPolicy = policy.data?.policy
   const changePolicy = async (mode: string) => {
     try {
       await generationApi({
@@ -258,65 +165,46 @@ export function ContentOpportunities(props: {
       setBusy(false)
     }
   }
+  const generateFromContext = (target: {
+    projectId: string
+    category?: GenerationTarget['category']
+  }) => {
+    props.onGenerate({
+      projectId: target.projectId,
+      category: target.category,
+      sources: {
+        featureIds: props.featureId ? [props.featureId] : [],
+        conversationId: props.conversationId,
+      },
+    })
+  }
   const manual = (category?: GenerationTarget['category']) => {
-    if (projectId)
-      props.onGenerate({
-        projectId,
-        category,
-        sources: {
-          featureIds: props.featureId ? [props.featureId] : [],
-          conversationId: props.conversationId,
-        },
-      })
+    if (projectId) {
+      generateFromContext({ projectId, category })
+    } else {
+      setContextProjectId('')
+      setStartFromContext({ category })
+    }
+  }
+  const projectName = (id: string) =>
+    props.projects.find((project) => project.projectId === id)?.name ?? id
+  const toggleStory = (row: Opportunity) => {
+    setStories((previous) => {
+      if (previous?.ids.includes(row.id)) {
+        const ids = previous.ids.filter((id) => id !== row.id)
+        return ids.length ? { projectId: previous.projectId, ids } : undefined
+      }
+      if (previous && (previous.projectId !== row.projectId || previous.ids.length >= 8))
+        return previous
+      return { projectId: row.projectId, ids: [...(previous?.ids ?? []), row.id] }
+    })
   }
   return (
-    <div className='mx-auto flex w-full max-w-7xl flex-col gap-5 p-4 @xl:p-6'>
-      <header className='flex flex-wrap items-center justify-between gap-3'>
-        <div className='flex flex-col gap-1'>
-          <h2 className='text-2xl font-semibold tracking-tight'>Opportunities</h2>
-          <p className='text-sm text-muted-foreground'>
-            Find stories worth sharing from your development activity.
-          </p>
-        </div>
-        <div className='flex items-center gap-2'>
-          <Button size='sm' disabled={!projectId} onClick={() => manual()}>
-            <PlusIcon data-icon='inline-start' />
-            Generate from context
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant='outline' size='icon-sm' aria-label='Opportunity actions'>
-                <EllipsisIcon />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align='end'>
-              <DropdownMenuItem onSelect={() => void list.mutate()}>
-                <RefreshCwIcon />
-                Refresh discovery
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={!projectId}
-                onSelect={() => manual('changelog')}
-              >
-                <FilePlus2Icon />
-                Generate changelog
-              </DropdownMenuItem>
-              {policy.data && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => setSettingsOpen(true)}>
-                    <Settings2Icon />
-                    Changelog policy
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </header>
-      <Collapsible className='flex flex-col gap-3'>
+    <div className='mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-3 @xl:px-6'>
+      <Collapsible className='flex flex-col gap-2'>
         <div className='flex flex-wrap items-center gap-2'>
-          <div className='w-36'>
+          <h2 className='mr-1 text-base font-semibold'>Opportunities</h2>
+          <div className='w-32'>
             <StudioSelect
               label='Opportunity status'
               hideLabel
@@ -334,7 +222,7 @@ export function ContentOpportunities(props: {
               ]}
             />
           </div>
-          <div className='w-44'>
+          <div className='w-40'>
             <StudioSelect
               label='Suggested format'
               hideLabel
@@ -361,6 +249,41 @@ export function ContentOpportunities(props: {
               Clear filters
             </Button>
           )}
+          <Button
+            className='ms-auto'
+            variant='outline'
+            size='sm'
+            onClick={() => manual()}
+          >
+            <PlusIcon data-icon='inline-start' />
+            Start from context
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant='outline' size='icon-sm' aria-label='Opportunity actions'>
+                <EllipsisIcon />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align='end'>
+              <DropdownMenuItem onSelect={() => void list.mutate()}>
+                <RefreshCwIcon />
+                Refresh discovery
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => manual('changelog')}>
+                <FilePlus2Icon />
+                Generate changelog
+              </DropdownMenuItem>
+              {currentPolicy && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => setSettingsOpen(true)}>
+                    <Settings2Icon />
+                    Changelog policy
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
         <CollapsibleContent>
           <FieldGroup className='grid max-w-3xl grid-cols-1 gap-3 rounded-xl border bg-card p-3 @xl:grid-cols-3'>
@@ -395,6 +318,56 @@ export function ContentOpportunities(props: {
           </FieldGroup>
         </CollapsibleContent>
       </Collapsible>
+      <Dialog
+        open={Boolean(startFromContext)}
+        onOpenChange={(open) => {
+          if (!open) setStartFromContext(undefined)
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {startFromContext?.category === 'changelog'
+                ? 'Generate changelog'
+                : 'Start from context'}
+            </DialogTitle>
+            <DialogDescription>
+              Choose the project whose development context you want to use.
+            </DialogDescription>
+          </DialogHeader>
+          {props.projects.length ? (
+            <StudioSelect
+              label='Project'
+              placeholder='Select a project'
+              value={contextProjectId}
+              onChange={setContextProjectId}
+              options={props.projects.map((project) => ({
+                value: project.projectId,
+                label: project.name,
+              }))}
+            />
+          ) : (
+            <p className='text-sm text-muted-foreground'>
+              There are no projects available.
+            </p>
+          )}
+          <DialogFooter>
+            <Button
+              disabled={!contextProjectId}
+              onClick={() => {
+                if (!contextProjectId || !startFromContext) return
+                setStartFromContext(undefined)
+                generateFromContext({
+                  projectId: contextProjectId,
+                  category: startFromContext.category,
+                })
+              }}
+            >
+              Continue to draft
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
         <DialogContent>
           <DialogHeader>
@@ -404,14 +377,14 @@ export function ContentOpportunities(props: {
                 'Current project'}
             </DialogDescription>
           </DialogHeader>
-          {policy.data && (
+          {currentPolicy && (
             <StudioSelect
               label='After an approved merge'
-              value={policy.data.policy.mode}
+              value={currentPolicy.mode}
               options={[
                 { value: 'manual', label: 'Manual generation' },
                 { value: 'suggest', label: 'Suggest a changelog' },
-                ...(policy.data.policy.mode === 'prepare'
+                ...(currentPolicy.mode === 'prepare'
                   ? [{ value: 'prepare', label: 'Prepare a private draft' }]
                   : []),
               ]}
@@ -423,63 +396,7 @@ export function ContentOpportunities(props: {
           <StudioError error={error ?? policy.error} />
         </DialogContent>
       </Dialog>
-      <StudioError
-        error={error ?? list.error ?? pending.error ?? policy.error ?? recovery.error}
-      />
-      {pending.data?.drafts.length ? (
-        <div className='flex flex-wrap items-center gap-2'>
-          <h3 className='text-xs font-medium'>Private drafts</h3>
-          {pending.data.drafts.map((draft) => (
-            <Button
-              key={draft.id}
-              size='xs'
-              variant='outline'
-              onClick={() => {
-                if (projectId)
-                  props.onGenerate({ projectId, sources: {}, draftId: draft.id })
-              }}
-            >
-              {draft.title}
-            </Button>
-          ))}
-        </div>
-      ) : null}
-      {recovery.data?.edits.length ? (
-        <div className='flex flex-wrap items-center gap-2'>
-          <h3 className='text-xs font-medium'>Recover unsaved edits</h3>
-          {recovery.data.edits.map((entry) => (
-            <Button
-              key={entry.id}
-              size='xs'
-              variant='outline'
-              onClick={() => {
-                if (projectId)
-                  props.onOpen({ projectId, id: entry.id, category: entry.category })
-              }}
-            >
-              {entry.title}
-            </Button>
-          ))}
-        </div>
-      ) : null}
-      {stories?.ids.length ? (
-        <div className='flex items-center gap-2'>
-          <Button
-            size='sm'
-            onClick={() =>
-              props.onGenerate({
-                projectId: stories.projectId,
-                sources: { opportunityIds: stories.ids },
-              })
-            }
-          >
-            Generate from {stories.ids.length} selected
-          </Button>
-          <Button size='sm' variant='ghost' onClick={() => setStories(undefined)}>
-            Clear selection
-          </Button>
-        </div>
-      ) : null}
+      <StudioError error={error ?? list.error ?? policy.error} />
       {list.isLoading && (
         <Skeleton className='h-64 rounded-xl' aria-label='Loading opportunities' />
       )}
@@ -506,137 +423,146 @@ export function ContentOpportunities(props: {
           }
         />
       )}
-      {rows.length > 0 && (
-        <div className='grid min-w-0 items-start gap-4 @3xl:grid-cols-[minmax(16rem,2fr)_minmax(0,3fr)]'>
-          <div className='flex max-h-64 min-w-0 flex-col overflow-auto rounded-xl border bg-card p-1 @3xl:max-h-none'>
-            {rows.map((row) => (
+      {(rows.length > 0 || selecting) && (
+        <div className='grid min-w-0 items-start gap-3 @3xl:grid-cols-[minmax(18rem,2fr)_minmax(0,3fr)]'>
+          <section
+            className='min-w-0 overflow-hidden rounded-xl border bg-card'
+            aria-label='Opportunity list'
+          >
+            <div className='flex min-h-11 flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5'>
+              {selecting ? (
+                <p className='text-xs text-muted-foreground' role='status'>
+                  {stories?.ids.length ?? 0} selected
+                  {stories ? ' · ' + projectName(stories.projectId) : ''}
+                </p>
+              ) : (
+                <p className='text-xs text-muted-foreground'>
+                  {rows.length} {rows.length === 1 ? 'opportunity' : 'opportunities'}
+                  {offset || list.data?.nextOffset !== undefined ? ' on this page' : ''}
+                </p>
+              )}
               <Button
-                key={row.id}
-                variant={item?.id === row.id ? 'secondary' : 'ghost'}
-                className='h-auto min-h-14 shrink-0 justify-between gap-2 px-3 py-2.5 text-left whitespace-normal'
-                onClick={() => setSelectedId(row.id)}
-                aria-pressed={item?.id === row.id}
+                variant='ghost'
+                size='xs'
+                aria-pressed={selecting}
+                onClick={() => {
+                  setSelecting(!selecting)
+                  setStories(undefined)
+                }}
               >
-                <span className='flex min-w-0 flex-1 flex-col gap-1'>
-                  <span className='wrap-break-word font-medium'>{row.title}</span>
-                  <span className='truncate text-xs font-normal text-muted-foreground'>
-                    {[
-                      ...(props.global
-                        ? [
-                            props.projects.find(
-                              (project) => project.projectId === row.projectId,
-                            )?.name ?? row.projectId,
-                          ]
-                        : []),
-                      ...(row.featureId ? [row.featureId] : []),
-                      new Date(row.updatedAt).toLocaleDateString(),
-                    ].join(' · ')}
-                  </span>
-                </span>
-                {row.status !== 'suggested' && (
-                  <Badge variant='outline' className='capitalize'>
-                    {row.status}
-                  </Badge>
-                )}
-                <ChevronRightIcon data-icon='inline-end' />
+                <CheckSquareIcon data-icon='inline-start' />
+                {selecting ? 'Cancel selection' : 'Select multiple'}
               </Button>
-            ))}
-          </div>
+            </div>
+            {selecting && (
+              <div className='flex flex-col gap-2 border-b p-2.5'>
+                <p className='text-xs text-muted-foreground'>
+                  Choose 2 to 8 opportunities from the same project.
+                </p>
+                <Button
+                  size='sm'
+                  className='self-start'
+                  disabled={!stories || stories.ids.length < 2}
+                  onClick={() => {
+                    if (stories)
+                      props.onGenerate({
+                        projectId: stories.projectId,
+                        sources: { opportunityIds: stories.ids },
+                      })
+                  }}
+                >
+                  Generate combined draft
+                </Button>
+              </div>
+            )}
+            <ul className='max-h-[min(42vh,24rem)] divide-y overflow-y-auto @3xl:max-h-none'>
+              {rows.map((row) => {
+                const selected = item?.id === row.id
+                const checked = stories?.ids.includes(row.id) ?? false
+                const source =
+                  row.brief?.source ??
+                  (row.conversation ? 'Conversation' : 'Development activity')
+                const title = opportunityTitle({ item: row })
+                const secondary = [
+                  source,
+                  props.global ? projectName(row.projectId) : undefined,
+                  new Date(row.updatedAt).toLocaleDateString(undefined, {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                  }),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+                return (
+                  <li key={row.id} className='flex items-center' data-selected={selected}>
+                    {selecting && (
+                      <Checkbox
+                        className='ms-3 shrink-0'
+                        aria-label={'Select ' + title}
+                        checked={checked}
+                        disabled={
+                          !checked &&
+                          Boolean(
+                            stories &&
+                            (stories.projectId !== row.projectId ||
+                              stories.ids.length >= 8),
+                          )
+                        }
+                        onCheckedChange={() => toggleStory(row)}
+                      />
+                    )}
+                    <Button
+                      variant={selected ? 'secondary' : 'ghost'}
+                      className='m-1 h-auto min-w-0 flex-1 justify-start rounded-md px-2.5 py-2 text-left whitespace-normal'
+                      onClick={() => setSelectedId(row.id)}
+                      aria-pressed={selected}
+                    >
+                      <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
+                        <span className='font-medium wrap-anywhere'>{title}</span>
+                        <span className='line-clamp-2 text-xs font-normal wrap-anywhere text-muted-foreground'>
+                          {row.brief?.summary ?? row.angle}
+                        </span>
+                        <span className='text-xs font-normal text-muted-foreground'>
+                          {secondary}
+                        </span>
+                      </span>
+                      {row.status !== 'suggested' ? (
+                        <Badge variant='outline' className='capitalize'>
+                          {row.status}
+                        </Badge>
+                      ) : (
+                        (row.brief?.topicOnly || (!row.brief && row.conversation)) && (
+                          <Badge variant='outline'>Topic</Badge>
+                        )
+                      )}
+                    </Button>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
           {item && (
-            <Card key={item.id}>
-              <CardHeader>
-                <div>
-                  <Badge variant='outline' className='capitalize'>
-                    {item.status}
-                  </Badge>
-                </div>
-                <CardTitle>{item.title}</CardTitle>
-                <CardDescription>{item.angle}</CardDescription>
-              </CardHeader>
-              <CardContent className='flex flex-col gap-3'>
-                <ul className='list-disc pl-4 text-muted-foreground'>
-                  {item.reasons.map((reason) => (
-                    <li key={reason}>{reason}</li>
-                  ))}
-                </ul>
-                {item.limitations.map((text) => (
-                  <p key={text} className='text-xs text-muted-foreground'>
-                    {text}
-                  </p>
-                ))}
-                <div className='flex flex-wrap gap-1'>
-                  {item.formats.map((value) => (
-                    <Badge key={value} variant='secondary'>
-                      {generationFormats.find(([id]) => id === value)?.[1] ?? value}
-                    </Badge>
-                  ))}
-                </div>
-                {!item.conversation && (
-                  <p className='text-xs text-muted-foreground'>
-                    {item.recordIds.length}{' '}
-                    {item.recordIds.length === 1
-                      ? 'knowledge record'
-                      : 'knowledge records'}{' '}
-                    · {item.milestones.length}{' '}
-                    {item.milestones.length === 1 ? 'milestone' : 'milestones'}
-                  </p>
-                )}
-                <Separator />
-                <StudioSection title='Supporting evidence' lazy>
-                  <OpportunityEvidence item={item} />
-                </StudioSection>
-                <OpportunityLinks item={item} onOpen={props.onOpen} />
-              </CardContent>
-              <CardFooter className='flex flex-wrap items-end justify-between gap-3'>
-                <div className='flex flex-wrap gap-2'>
-                  <Button
-                    size='sm'
-                    onClick={() =>
+            <OpportunityDetail
+              key={item.id}
+              item={item}
+              projectName={props.global ? projectName(item.projectId) : undefined}
+              busy={busy}
+              onChangeStatus={(next) => void changeStatus(next)}
+              onGenerate={
+                selecting
+                  ? undefined
+                  : () =>
                       props.onGenerate({
                         projectId: item.projectId,
                         sources: { opportunityIds: [item.id] },
                       })
-                    }
-                  >
-                    Generate draft
-                  </Button>
-                  <Button
-                    size='sm'
-                    variant='outline'
-                    disabled={
-                      stories?.ids.length === 8 ||
-                      stories?.ids.includes(item.id) ||
-                      Boolean(stories && stories.projectId !== item.projectId)
-                    }
-                    onClick={() =>
-                      setStories({
-                        projectId: item.projectId,
-                        ids: [...(stories?.ids ?? []), item.id],
-                      })
-                    }
-                  >
-                    Select for combined draft
-                  </Button>
-                </div>
-                <div className='w-36'>
-                  <StudioSelect
-                    label='Update opportunity status'
-                    hideLabel
-                    value={item.status}
-                    disabled={busy}
-                    options={opportunityStatus.options
-                      .filter((value) => value !== 'converted' || item.status === value)
-                      .map((value) => ({
-                        value,
-                        label: value[0].toUpperCase() + value.slice(1),
-                      }))}
-                    onChange={(value) => {
-                      if (value !== 'converted') void changeStatus(value)
-                    }}
-                  />
-                </div>
-              </CardFooter>
-            </Card>
+              }
+              onOpen={props.onOpen}
+              onOpenSource={
+                item.projectId === props.currentProjectId ? props.onOpenFile : undefined
+              }
+            />
           )}
         </div>
       )}

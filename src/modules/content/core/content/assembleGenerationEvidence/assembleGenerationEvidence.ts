@@ -1,5 +1,6 @@
 import type {
   GenerationFact,
+  GenerationFactSource,
   GenerationInput,
 } from '../../../../../schemas/contentGeneration.schema'
 import { knowledgeContextId } from '../../../../../schemas/knowledge.schema'
@@ -35,6 +36,7 @@ export async function assembleGenerationEvidence(props: {
   project: ActivityProject
   sources: GenerationInput['sources']
   changelog: boolean
+  includeFactSources?: boolean
 }) {
   const { database } = getDatabase({ repositoryRoot: props.project.repositoryRoot })
   const projectId = props.project.projectId
@@ -185,6 +187,7 @@ export async function assembleGenerationEvidence(props: {
     if (contextQuery.get(projectId, 'feature:' + id)) contextIds.add('feature:' + id)
   })
   const facts: GenerationFact[] = []
+  const factSources: GenerationFactSource[] = []
   if (props.sources.recap && opportunities.length === 0)
     contentError({
       message:
@@ -290,6 +293,15 @@ export async function assembleGenerationEvidence(props: {
           ? 'recorded'
           : 'partial',
     })
+    if (props.includeFactSources)
+      factSources.push({
+        id: 'knowledge:' + record.id,
+        references: record.sources
+          .filter(
+            (source) => (source.currentCompleteness ?? source.completeness) !== 'missing',
+          )
+          .map((source) => redactActivityText({ text: source.reference }).text),
+      })
   })
   let messageIndex = 0
   const seenConversations = new Set<string>()
@@ -368,14 +380,41 @@ export async function assembleGenerationEvidence(props: {
           .join(' · '),
       }).text,
     })
+    if (props.includeFactSources)
+      factSources.push({
+        id: 'milestone:' + row.id,
+        references: [redactActivityText({ text: event.sourceRef }).text],
+        record: {
+          title: 'Feature milestone',
+          occurredAt: event.occurredAt,
+          body: redactActivityText({
+            text: [
+              'Feature ' + event.featureId,
+              event.kind.replaceAll('-', ' '),
+              event.taskId && 'Task ' + event.taskId,
+              oid && 'Commit ' + oid,
+              event.targetBranch && 'Target branch ' + event.targetBranch,
+              event.sourceRef,
+            ]
+              .filter(Boolean)
+              .join('\n'),
+          }).text,
+        },
+      })
   })
   const git = database
     .prepare(`
-    SELECT oid, subject, classification, complete FROM activity_git_commits
+    SELECT oid, subject, classification, complete, committed_at,
+      CASE WHEN ? THEN substr(message, 1, 4000) END AS message
+    FROM activity_git_commits
     WHERE project_id = ? AND oid IN (SELECT value FROM json_each(?))
     ORDER BY committed_at DESC, oid LIMIT 40
   `)
-    .all(projectId, JSON.stringify([...revisions]))
+    .all(
+      Number(Boolean(props.includeFactSources)),
+      projectId,
+      JSON.stringify([...revisions]),
+    )
   const indexed = new Set(git.map((row) => String(row.oid)))
   const explicit = [
     ...new Set(
@@ -415,6 +454,8 @@ export async function assembleGenerationEvidence(props: {
         subject: commit.subject,
         classification: commit.classification,
         complete: Number(commit.complete),
+        committed_at: commit.committedAt,
+        message: commit.message.slice(0, 4000),
       }),
     )
   }
@@ -436,6 +477,18 @@ export async function assembleGenerationEvidence(props: {
       provenance: 'recorded',
       completeness: row.complete ? 'recorded' : 'partial',
     })
+    if (props.includeFactSources)
+      factSources.push({
+        id: 'git:' + oid,
+        references: [],
+        record: {
+          title: 'Git revision',
+          occurredAt: String(row.committed_at ?? ''),
+          body: redactActivityText({
+            text: oid + '\n\n' + String(row.message || row.subject),
+          }).text,
+        },
+      })
   })
   if (props.sources.revisions.some((id) => !retainedRevisions.has(id)))
     contentError({
@@ -510,6 +563,7 @@ export async function assembleGenerationEvidence(props: {
     ],
   })
   return {
+    factSources,
     evidence: {
       facts,
       limitations: [...limitations].slice(0, 12),

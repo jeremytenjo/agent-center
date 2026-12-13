@@ -111,3 +111,9 @@ export type GenerationFact = {
   kind: 'knowledge' | 'revision' | 'milestone' | 'editorial' | 'release' | 'deployment'
   completeness?: string
 }
+
+export type GenerationFactSource = {
+  id: string
+  references: string[]
+  record?: { title: string; body: string; occurredAt?: string }
+}

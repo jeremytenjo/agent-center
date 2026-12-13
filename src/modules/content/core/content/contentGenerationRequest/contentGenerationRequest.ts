@@ -199,9 +199,10 @@ export async function contentGenerationRequest(props: {
       return { status: request.status }
     }
     case 'opportunity.evidence': {
-      const { evidence } = await assembleGenerationEvidence({
+      const { evidence, factSources } = await assembleGenerationEvidence({
         project,
         changelog: false,
+        includeFactSources: true,
         sources: {
           opportunityIds: [request.id],
           featureIds: [],
@@ -210,7 +211,7 @@ export async function contentGenerationRequest(props: {
           revisions: [],
         },
       })
-      return { facts: evidence.facts, limitations: evidence.limitations }
+      return { facts: evidence.facts, limitations: evidence.limitations, factSources }
     }
     case 'opportunity.related': {
       await reconcileContent({ project })

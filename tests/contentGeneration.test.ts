@@ -110,7 +110,7 @@ async function fixture(props: { t: TestContext }) {
 }
 
 test('opportunities are incremental and preserve dismissal when evidence changes', async (t) => {
-  const { root, project, write } = await fixture({ t })
+  const { root, project, database, write } = await fixture({ t })
   assert.deepEqual(discoverContentOpportunities({ project }), { checked: 1, changed: 1 })
   assert.deepEqual(discoverContentOpportunities({ project }), { checked: 0, changed: 0 })
   const list = () =>
@@ -118,7 +118,18 @@ test('opportunities are incremental and preserve dismissal when evidence changes
       root,
       request: { operation: 'opportunities' },
     }) as Promise<{
-      opportunities: { id: string; fingerprint: string; status: string }[]
+      opportunities: {
+        id: string
+        fingerprint: string
+        status: string
+        updatedAt: string
+        brief: {
+          title: string
+          summary: string
+          verification: string
+          topicOnly: boolean
+        }
+      }[]
     }>
   const first = (await list()).opportunities[0]
   assert.ok(first)
@@ -127,6 +138,20 @@ test('opportunities are incremental and preserve dismissal when evidence changes
     request: { operation: 'opportunity.status', id: first.id, status: 'dismissed' },
   })
   assert.equal((await list()).opportunities[0]?.status, 'dismissed')
+  assert.equal(first.brief.title, 'Cache scans fewer rows')
+  assert.equal(first.brief.summary, 'The fixture scan took 20 ms.')
+  assert.equal(first.brief.verification, 'recorded')
+  assert.equal(first.brief.topicOnly, false)
+  database
+    .prepare(
+      "UPDATE content_opportunities SET data = json_remove(data, '$.brief'), fingerprint = 'legacy' WHERE project_id = ? AND id = ?",
+    )
+    .run(project.projectId, first.id)
+  const backfilled = (await list()).opportunities[0]
+  assert.equal(backfilled.id, first.id)
+  assert.equal(backfilled.status, 'dismissed')
+  assert.equal(backfilled.updatedAt, first.updatedAt)
+  assert.deepEqual(backfilled.brief, first.brief)
   write('A later fixture scan took 18 ms.')
   const changed = (await list()).opportunities[0]
   assert.equal(changed.id, first.id)
@@ -462,12 +487,25 @@ test('Git discovery filters routine changes and preserves an evidence-backed pro
     root,
     request: { operation: 'opportunities' },
   })) as {
-    opportunities: { contextKey: string; title: string; revisions?: string[] }[]
+    opportunities: {
+      id: string
+      contextKey: string
+      title: string
+      revisions?: string[]
+    }[]
   }
   const themes = result.opportunities.filter((item) => item.contextKey.startsWith('git:'))
   assert.equal(themes.length, 1)
   assert.equal(themes[0]?.title, 'Reproduce cache race condition')
-  assert.deepEqual(themes[0]?.revisions, ['c'.repeat(40)])
+  const revision = 'c'.repeat(40)
+  assert.deepEqual(themes[0]?.revisions, [revision])
+  const report = (await contentGenerationRequest({
+    root,
+    request: { operation: 'opportunity.evidence', id: themes[0]?.id },
+  })) as { factSources: { id: string; record?: { title: string; body: string } }[] }
+  const source = report.factSources.find((fact) => fact.id === 'git:' + revision)
+  assert.equal(source?.record?.title, 'Git revision')
+  assert.equal(source.record.body, revision + '\n\nReproduce cache race condition')
 })
 
 test('approved automatic changelog policy prepares one private draft per merge revision', async (t) => {

@@ -11,6 +11,17 @@ import type { KnowledgeRecord } from '../../../../../schemas/knowledge.schema'
 import type { opportunityStatus } from '../../../../../schemas/contentGeneration.schema'
 import { readBoundFeature } from '../../../../../core/runtime/boundFeature/boundFeature'
 
+type OpportunityBrief = {
+  title: string
+  summary: string
+  angle?: string
+  source: 'Development record' | 'Feature milestone' | 'Git revision' | 'Conversation'
+  evidenceId?: string
+  verification: 'recorded' | 'unconfirmed'
+  merge: 'approved' | 'unconfirmed'
+  topicOnly: boolean
+}
+
 type OpportunityDetails = {
   title: string
   angle: string
@@ -21,6 +32,7 @@ type OpportunityDetails = {
   milestones: string[]
   revisions?: string[]
   conversation?: { id: string; featureId?: string; source: string }
+  brief?: OpportunityBrief
 }
 export type Opportunity = OpportunityDetails & {
   id: string
@@ -80,7 +92,7 @@ function storeOpportunity(props: {
 }) {
   const previous = props.database
     .prepare(
-      'SELECT id, fingerprint FROM content_opportunities WHERE project_id = ? AND context_key = ?',
+      "SELECT id, fingerprint, json_type(data, '$.brief') AS brief FROM content_opportunities WHERE project_id = ? AND context_key = ?",
     )
     .get(props.project.projectId, props.contextKey)
   if (!props.details) {
@@ -102,7 +114,9 @@ function storeOpportunity(props: {
     INSERT INTO content_opportunities (project_id, id, context_key, feature_id, fingerprint, priority, created_at, updated_at, data)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(project_id, id) DO UPDATE SET fingerprint = excluded.fingerprint,
-      feature_id = excluded.feature_id, priority = excluded.priority, updated_at = excluded.updated_at, data = excluded.data
+      feature_id = excluded.feature_id, priority = excluded.priority,
+      updated_at = CASE WHEN ? THEN content_opportunities.updated_at ELSE excluded.updated_at END,
+      data = excluded.data
   `)
     .run(
       props.project.projectId,
@@ -114,6 +128,7 @@ function storeOpportunity(props: {
       now,
       now,
       JSON.stringify(props.details),
+      Number(Boolean(previous?.fingerprint && !previous.brief)),
     )
   return { changed: 1 }
 }
@@ -176,8 +191,20 @@ function discoverGitTheme(props: {
           recordIds: [],
           milestones: [],
           revisions: standout.map((commit) => String(commit.oid)),
+          brief: {
+            title: shortTitle({ text: String(standout[0]?.subject) }),
+            summary:
+              'The revision changes implementation and includes test or benchmark files.',
+            angle: 'Explain the technical change and what the accompanying checks cover.',
+            source: 'Git revision',
+            evidenceId: 'git:' + String(standout[0]?.oid),
+            verification: 'unconfirmed',
+            merge: 'unconfirmed',
+            topicOnly: false,
+          },
         }
       : undefined,
+    priority: 2,
   })
 }
 
@@ -191,7 +218,7 @@ const conversationSources: Record<string, string> = {
   'external:antigravity': 'Antigravity session',
 }
 const placeholderTitle =
-  /^(?:untitled(?: conversation)?|new conversation|project setup|continue|go on|go|ok(?:ay)?|yes|no|thanks?(?: you)?|hi|hello)[.!?]*$/i
+  /^(?:untitled(?: conversation)?|new conversation|project setup(?: \(previous\))?|continue|go on|go|ok(?:ay)?|yes|no|thanks?(?: you)?|hi|hello)[.!?]*$/i
 const cosmeticChange =
   /\b(?:colou?rs?|font(?:[- ]?(?:sizes?|weights?|family|families))?s?|padding|margins?|spacing|gaps?|borders?|radius|rounded|shadows?|opacity|icons?|logos?|align(?:ed|ment)?|cent(?:er|re)(?:ed)?|bold|italic|underlined?|css|style|styles|styling|sizes?|sizing|width|height|bigger|smaller|larger|wider|narrower|taller|shorter|pixels?|\d+px|typos?|spelling|wording|labels?|tooltips?|placeholders?|whitespace|indent(?:ation)?|lint(?:ing)?|prettier|formatting|version bump|bump)\b/i
 const substantiveChange =
@@ -220,6 +247,7 @@ function titleFromMessage(props: { text: string }): string | undefined {
 
 function shortTitle(props: { text: string }): string {
   const text = redactActivityText({ text: props.text }).text.replace(/\s+/g, ' ').trim()
+  if (!text) return 'Development activity'
   if (text.length <= 120) return text[0]!.toUpperCase() + text.slice(1)
   const cut = text.slice(0, 119)
   const word = cut.lastIndexOf(' ')
@@ -325,6 +353,14 @@ function discoverConversation(props: {
       contextKey: props.contextKey,
     })
   const total = conversation.messages
+  const reply = props.database
+    .prepare(`
+      SELECT text FROM activity_messages
+      WHERE project_id = ? AND feature_scope = ? AND conversation_id = ? AND role = 'agent'
+      ORDER BY sort_at DESC, COALESCE(ordinal, -1) DESC, source_id DESC LIMIT 1
+    `)
+    .get(props.project.projectId, featureScope, conversationId)?.text
+  const response = reply && titleFromMessage({ text: String(reply) })
   return storeOpportunity({
     project: props.project,
     database: props.database,
@@ -346,6 +382,18 @@ function discoverConversation(props: {
         id: conversationId,
         ...(featureScope ? { featureId: featureScope } : {}),
         source: conversation.source,
+      },
+      brief: {
+        title: conversation.title,
+        summary: response
+          ? 'Agent response: ' + shortTitle({ text: response })
+          : 'This conversation identifies a topic. Its outcome needs confirmation.',
+        angle:
+          'Confirm what came out of the conversation before turning it into a story.',
+        source: 'Conversation',
+        verification: 'unconfirmed',
+        merge: 'unconfirmed',
+        topicOnly: true,
       },
     },
     priority: 0,
@@ -425,10 +473,15 @@ function projectOpportunity(props: {
   const milestones = feature
     ? props.database
         .prepare(`
-        SELECT id, kind, oid, source_ref FROM activity_git_feature_evidence
-        WHERE project_id = ? AND feature_id = ?
-        AND (kind = 'task-verified' OR (kind = 'merged' AND json_extract(evidence_json,'$.approvalRef') IS NOT NULL))
-        ORDER BY occurred_at DESC, id LIMIT 12
+        SELECT event.id, event.kind, event.oid, json_extract(event.evidence_json, '$.taskId') AS task_id,
+          (SELECT git.subject FROM activity_git_commits git
+           WHERE git.project_id = event.project_id AND git.oid = event.oid
+           AND git.classification IN ('implementation', 'mixed')
+           ORDER BY git.complete DESC, git.committed_at DESC, git.subject LIMIT 1) AS subject
+        FROM activity_git_feature_evidence event
+        WHERE event.project_id = ? AND event.feature_id = ?
+        AND (event.kind = 'task-verified' OR (event.kind = 'merged' AND json_extract(event.evidence_json,'$.approvalRef') IS NOT NULL))
+        ORDER BY (event.kind = 'merged') DESC, event.occurred_at DESC, event.id LIMIT 12
       `)
         .all(props.project.projectId, feature)
     : []
@@ -455,12 +508,13 @@ function projectOpportunity(props: {
       (left, right) => weight({ record: right }).weight - weight({ record: left }).weight,
     )
   const evidence = ranked.slice(0, 8)
-  const strong = evidence.some(
-    (record) =>
-      ['verified', 'approved', 'recorded'].includes(record.provenance) ||
-      ['discovery', 'lesson', 'experiment'].includes(record.type),
+  const recorded = evidence.some((record) =>
+    ['verified', 'approved', 'recorded'].includes(record.provenance),
   )
-  if (!strong && evidence.length < 2 && milestones.length === 0)
+  const hasFinding = evidence.some((record) =>
+    ['discovery', 'lesson', 'experiment'].includes(record.type),
+  )
+  if (!recorded && !hasFinding && evidence.length < 2 && milestones.length === 0)
     return storeOpportunity({
       project: props.project,
       database: props.database,
@@ -468,6 +522,15 @@ function projectOpportunity(props: {
     })
   const lead = evidence[0]
   const approvedMerge = milestones.some((item) => item.kind === 'merged')
+  const verified =
+    milestones.some((item) => item.kind === 'task-verified') ||
+    evidence.some((record) => record.provenance === 'verified')
+  const revision = milestones.find((item) => item.subject)
+  const milestone = revision ?? milestones[0]
+  const subject = revision ? shortTitle({ text: String(revision.subject) }) : undefined
+  const topicOnly = !recorded && !milestone
+  const name = String(context?.title ?? feature ?? 'Development milestone')
+  const title = lead?.title ?? (name === feature ? name.replace(/[-_]+/g, ' ') : name)
   const changelog =
     approvedMerge &&
     props.database
@@ -517,6 +580,36 @@ function projectOpportunity(props: {
     ],
     recordIds: evidence.map((record) => record.id),
     milestones: milestones.map((item) => String(item.id)),
+    brief: {
+      title: shortTitle({ text: title }),
+      summary: lead
+        ? redactActivityText({ text: lead.description }).text
+        : subject
+          ? (revision?.kind === 'merged' ? 'Merged change: ' : 'Verified revision: ') +
+            subject
+          : milestone?.task_id
+            ? 'Verification was recorded for task ' +
+              String(milestone.task_id) +
+              '. The change summary is missing.'
+            : 'A feature milestone is recorded. The change summary is missing.',
+      angle:
+        lead?.type === 'discovery' || lead?.type === 'experiment'
+          ? 'Share the finding and where it applies.'
+          : subject
+            ? 'Explain what the change improves and how it was checked.'
+            : undefined,
+      source: lead ? 'Development record' : 'Feature milestone',
+      evidenceId: lead
+        ? 'knowledge:' + lead.id
+        : revision
+          ? 'git:' + String(revision.oid)
+          : milestone
+            ? 'milestone:' + String(milestone.id)
+            : undefined,
+      verification: verified ? 'recorded' : 'unconfirmed',
+      merge: approvedMerge ? 'approved' : 'unconfirmed',
+      topicOnly,
+    },
   }
   return storeOpportunity({
     project: props.project,
@@ -524,7 +617,7 @@ function projectOpportunity(props: {
     contextKey: props.contextKey,
     featureId: feature,
     details,
-    priority: reasons.length + Number(strong),
+    priority: topicOnly ? 0 : 3 + Number(approvedMerge) + Number(verified),
     sourceVersions: evidence.map((record) => record.updatedAt),
   })
 }
@@ -538,16 +631,31 @@ export function discoverContentOpportunities(props: {
   return runTransaction({
     database,
     run: () => {
+      const limit = props.limit ?? 24
       const queued = database
         .prepare(
           'SELECT context_key FROM content_opportunity_queue WHERE project_id = ? ORDER BY rowid LIMIT ?',
         )
-        .all(props.project.projectId, props.limit ?? 24)
+        .all(props.project.projectId, limit)
+      const older =
+        queued.length < limit
+          ? database
+              .prepare(`
+          SELECT context_key FROM content_opportunities
+          WHERE project_id = ? AND fingerprint <> '' AND json_type(data, '$.brief') IS NULL
+          AND NOT EXISTS (SELECT 1 FROM content_opportunity_queue queue
+            WHERE queue.project_id = content_opportunities.project_id
+              AND queue.context_key = content_opportunities.context_key)
+          ORDER BY priority DESC, id LIMIT ?
+        `)
+              .all(props.project.projectId, limit - queued.length)
+          : []
       const remove = database.prepare(
         'DELETE FROM content_opportunity_queue WHERE project_id = ? AND context_key = ?',
       )
       let changed = 0
-      queued.forEach((row) => {
+      const work = [...queued, ...older]
+      work.forEach((row) => {
         const contextKey = String(row.context_key)
         changed += projectOpportunity({
           project: props.project,
@@ -556,7 +664,7 @@ export function discoverContentOpportunities(props: {
         }).changed
         remove.run(props.project.projectId, contextKey)
       })
-      return { checked: queued.length, changed }
+      return { checked: work.length, changed }
     },
   }).result
 }

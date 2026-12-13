@@ -2,6 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
 import { App } from '../../src/App'
+import { ContentOpportunities } from '../../src/modules/content/ui/ContentStudio/ContentOpportunities'
 import { ContentStudio } from '../../src/modules/content/ui/ContentStudio/ContentStudio'
 import { StudioMarkdown } from '../../src/modules/content/ui/ContentStudio/StudioControls'
 
@@ -40,6 +41,10 @@ test('the Projects link opens a standalone studio with cross-project content', a
       .element(screen.getByRole('heading', { name: 'Content Studio' }))
       .toBeVisible()
     expect(window.location.hash).toBe('#/content-studio')
+    await expect
+      .element(screen.getByRole('tab', { name: 'Opportunities' }))
+      .toHaveAttribute('aria-selected', 'true')
+    await screen.getByRole('tab', { name: 'Drafts' }).click()
     await expect
       .poll(() => requests.some((body) => body.operation === 'list' && body.all))
       .toBe(true)
@@ -128,6 +133,7 @@ test('switching editorial tabs and reopening keeps an unsaved draft bound to its
     )
 
   const screen = await renderStudio()
+  await screen.getByRole('tab', { name: 'Drafts' }).click()
   await screen.getByRole('button', { name: 'Local draft' }).click()
   // The body opens in the rich editor; the raw Markdown is on its own tab.
   const markdownTab = (view: typeof screen) =>
@@ -142,6 +148,7 @@ test('switching editorial tabs and reopening keeps an unsaved draft bound to its
   await expect.element(screen.getByText('Project one / Project content')).toBeVisible()
   await screen.unmount()
   const reopened = await renderStudio()
+  await reopened.getByRole('tab', { name: 'Drafts' }).click()
   await markdownTab(reopened)
   await expect
     .element(reopened.getByRole('textbox', { name: 'Markdown body' }))
@@ -298,7 +305,9 @@ test('opportunity controls keep advanced filters and changelog policy out of the
 test('conversations tab lists tracked conversation titles and their discovery outcome', async () => {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (_url: string, request?: RequestInit) => {
+    vi.fn(async (url: string, request?: RequestInit) => {
+      if (url === '/api/knowledge')
+        return Response.json({ contexts: [], diagnostics: [] })
       const body = JSON.parse(String(request?.body))
       if (body.operation === 'projects' || body.operation === 'list')
         return Response.json({
@@ -338,6 +347,7 @@ test('conversations tab lists tracked conversation titles and their discovery ou
       <ContentStudio workspaceId='main' onOpenFile={() => {}} />
     </SWRConfig>,
   )
+  await screen.getByRole('tab', { name: 'Sources' }).click()
   await screen.getByRole('tab', { name: 'Conversations' }).click()
   await expect
     .element(screen.getByText('Add offline support to the sync pipeline'))
@@ -351,6 +361,8 @@ test('exploring a conversation starts a Content Creator chat with the conversati
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, request?: RequestInit) => {
+      if (url === '/api/knowledge')
+        return Response.json({ contexts: [], diagnostics: [] })
       const body = JSON.parse(String(request?.body ?? '{}'))
       posts.push({ url: String(url), body })
       if (String(url).endsWith('/api/agent-conversations'))
@@ -393,6 +405,7 @@ test('exploring a conversation starts a Content Creator chat with the conversati
       <ContentStudio workspaceId='main' onOpenFile={() => {}} />
     </SWRConfig>,
   )
+  await screen.getByRole('tab', { name: 'Sources' }).click()
   await screen.getByRole('tab', { name: 'Conversations' }).click()
   await screen.getByRole('button', { name: 'Explore Creator offer ghosting' }).click()
   await expect
@@ -412,4 +425,122 @@ test('exploring a conversation starts a Content Creator chat with the conversati
     },
   ])
   expect(window.location.hash).toContain('conversation=creator-chat')
+})
+
+test('opportunities show their evidence and support project-scoped generation and multi-selection', async () => {
+  const projects = [
+    { projectId: 'one', name: 'First project' },
+    { projectId: 'two', name: 'Second project' },
+  ]
+  const opportunity = (id: string, projectId: string, title: string) => ({
+    id,
+    projectId,
+    title: 'pipeline',
+    angle: 'Explain the implementation.',
+    fingerprint: 'current',
+    status: 'suggested',
+    updatedAt: '2026-12-08T10:00:00.000Z',
+    reasons: [],
+    limitations: [],
+    formats: ['development-update'],
+    recordIds: [],
+    milestones: [],
+    brief: {
+      title,
+      summary: 'The lookup uses a smaller index.',
+      source: 'Development record',
+      evidenceId: 'proof',
+      verification: 'recorded',
+      merge: 'unconfirmed',
+      topicOnly: false,
+    },
+  })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, request?: RequestInit) => {
+      const body = JSON.parse(String(request?.body))
+      if (body.operation === 'opportunities')
+        return Response.json({
+          opportunities: [
+            opportunity('first', 'one', 'Search uses a smaller index'),
+            opportunity('second', 'one', 'Cache keeps repeated work local'),
+            opportunity('third', 'two', 'Sync queues offline writes'),
+          ],
+        })
+      if (body.operation === 'opportunity.evidence')
+        return Response.json({
+          facts: [
+            {
+              id: 'proof',
+              text: 'The fixture scanned 20 rows.',
+              provenance: 'verified',
+              kind: 'knowledge',
+            },
+          ],
+          factSources: [{ id: 'proof', references: ['https://example.com/review'] }],
+          limitations: ['Only the fixture was measured.'],
+        })
+      return Response.json({ entries: [] })
+    }),
+  )
+  const generate = vi.fn()
+  const screen = await render(
+    <div className='@container'>
+      <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
+        <ContentOpportunities
+          active
+          global
+          projects={projects}
+          onGenerate={generate}
+          onOpen={() => {}}
+        />
+      </SWRConfig>
+    </div>,
+  )
+  await expect.element(screen.getByText('The fixture scanned 20 rows.')).toBeVisible()
+  await expect
+    .element(screen.getByRole('link', { name: 'Open source' }))
+    .toHaveAttribute('href', 'https://example.com/review')
+  await expect.element(screen.getByText('Approved merge unconfirmed')).toBeVisible()
+  await screen.getByRole('button', { name: 'View evidence and limitations' }).click()
+  await expect.element(screen.getByText('Only the fixture was measured.')).toBeVisible()
+  await screen.getByRole('button', { name: 'Generate draft', exact: true }).click()
+  expect(generate).toHaveBeenLastCalledWith({
+    projectId: 'one',
+    sources: { opportunityIds: ['first'] },
+  })
+
+  await screen.getByRole('button', { name: 'Start from context' }).click()
+  const picker = screen.getByRole('dialog', { name: 'Start from context' })
+  await expect
+    .element(picker.getByRole('button', { name: 'Continue to draft' }))
+    .toBeDisabled()
+  await picker.getByRole('combobox', { name: 'Project', exact: true }).click()
+  await screen.getByRole('option', { name: 'Second project' }).click()
+  await picker.getByRole('button', { name: 'Continue to draft' }).click()
+  expect(generate).toHaveBeenLastCalledWith({
+    projectId: 'two',
+    sources: { featureIds: [] },
+  })
+
+  await screen.getByRole('button', { name: 'Select multiple' }).click()
+  const combined = screen.getByRole('button', { name: 'Generate combined draft' })
+  await screen
+    .getByRole('checkbox', { name: 'Select Search uses a smaller index' })
+    .click()
+  await expect.element(combined).toBeDisabled()
+  await expect
+    .element(screen.getByRole('checkbox', { name: 'Select Sync queues offline writes' }))
+    .toBeDisabled()
+  await screen
+    .getByRole('checkbox', { name: 'Select Cache keeps repeated work local' })
+    .click()
+  await expect
+    .element(screen.getByRole('status'))
+    .toHaveTextContent('2 selected · First project')
+  await combined.click()
+  expect(generate).toHaveBeenLastCalledWith({
+    projectId: 'one',
+    sources: { opportunityIds: ['first', 'second'] },
+  })
 })

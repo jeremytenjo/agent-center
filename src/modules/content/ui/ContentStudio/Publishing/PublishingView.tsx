@@ -313,8 +313,8 @@ export function PublishingView(props: {
         <CardHeader>
           <CardTitle>Publishing queue</CardTitle>
           <CardDescription>
-            Scheduled jobs have a 15-minute execution window and require an awake host,
-            network access and valid credentials.
+            Track scheduled posts and delivery history. Jobs have a 15-minute window and
+            require an awake host, network access and valid credentials.
           </CardDescription>
         </CardHeader>
         <CardContent className='flex flex-col gap-3'>
