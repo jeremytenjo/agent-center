@@ -75,6 +75,7 @@ export type AgentConversationSummary = {
   effort: string
   workspaceId?: string
   workspaceBranch?: string
+  subject?: AgentConversation['subject']
   messageCount: number
   workingSince?: string
   lastError?: string
@@ -382,7 +383,12 @@ export async function createAgentConversation(props: {
     systemPrompt: type.systemPrompt,
     modelId: input.modelId ?? resolved.modelId,
     effort: input.effort ?? resolved.effort,
-    agentWorktree: projectConfig.config.workspaces?.agentWorktrees ?? false,
+    // A post conversation edits the post in the repository, so Content Studio
+    // shows its changes live; it never runs in an agent worktree.
+    agentWorktree: input.subject
+      ? false
+      : (projectConfig.config.workspaces?.agentWorktrees ?? false),
+    ...(input.subject ? { subject: input.subject } : {}),
     ...(input.workspaceId ? { workspaceId: input.workspaceId } : {}),
     ...(input.workspaceBranch ? { workspaceBranch: input.workspaceBranch } : {}),
     ...(input.title ? { title: input.title } : {}),
@@ -668,6 +674,7 @@ export function summarizeAgentConversation(props: {
     ...(conversation.workspaceBranch
       ? { workspaceBranch: conversation.workspaceBranch }
       : {}),
+    ...(conversation.subject ? { subject: conversation.subject } : {}),
     messageCount: conversation.messages.length,
     ...(conversation.workingSince ? { workingSince: conversation.workingSince } : {}),
     ...(conversation.lastError ? { lastError: conversation.lastError } : {}),

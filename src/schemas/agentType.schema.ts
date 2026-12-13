@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { contentIdSchema } from './content.schema'
 
 /**
  * The built-in Feature Agent type always exists, cannot be deleted, and is
@@ -254,9 +255,20 @@ export const agentConversationMessageSchema = z
   })
   .passthrough()
 
+/**
+ * What a conversation is about, when it belongs to something. A Content Studio
+ * post has one Content Agent conversation. Conversations stay local, so posts
+ * never record the id; the link lives on the conversation.
+ */
+export const agentConversationSubjectSchema = z.strictObject({
+  kind: z.literal('post'),
+  contentId: contentIdSchema,
+})
+
 export const agentConversationInputSchema = z
   .object({
     typeId: agentTypeIdSchema,
+    subject: agentConversationSubjectSchema.optional(),
     title: agentConversationTitleSchema.optional(),
     modelId: agentModelIdSchema.optional(),
     effort: agentEffortSchema.optional(),
@@ -298,6 +310,7 @@ export const agentConversationSchema = z
     agentWorktree: z.boolean().optional(),
     workspaceId: z.string().min(1).max(200).optional(),
     workspaceBranch: z.string().min(1).max(500).optional(),
+    subject: agentConversationSubjectSchema.optional(),
     title: agentConversationTitleSchema.optional(),
     unread: z.boolean().optional(),
     pinnedAt: z.string().optional(),

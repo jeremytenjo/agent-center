@@ -17,6 +17,7 @@ import {
 import { contentMutationSchema } from '../contentRepository/contentRepository'
 import { contentError } from '../contentRepository/utils/contentFiles'
 import { mediaWarning } from '../contentRepository/utils/contentMarkdown'
+import { postConversation, postConversations } from '../postConversation/postConversation'
 
 const projectId = z.string().min(1).max(256).optional()
 const requestSchema = z.discriminatedUnion('operation', [
@@ -38,6 +39,17 @@ const requestSchema = z.discriminatedUnion('operation', [
     operation: z.literal('mutate'),
     projectId,
     mutation: contentMutationSchema,
+  }),
+  z.strictObject({
+    operation: z.literal('post.conversation'),
+    projectId,
+    id: contentIdSchema,
+    create: z.boolean().default(false),
+  }),
+  z.strictObject({
+    operation: z.literal('post.conversations'),
+    projectId,
+    ids: z.array(contentIdSchema).max(200),
   }),
 ])
 
@@ -139,6 +151,23 @@ export async function contentRequest(props: {
       diagnostics: failures,
       ...catalog,
     }
+  }
+  if (request.operation === 'post.conversation' || request.operation === 'post.conversations') {
+    // Agent conversations belong to the project this window serves.
+    if (project.projectId !== currentProjectId)
+      contentError({
+        code: ERROR_CODES.repositoryBoundary,
+        message: 'Open this project in its own window to chat about its posts.',
+      })
+    if (request.operation === 'post.conversations')
+      return postConversations({ root: props.root, contentIds: request.ids })
+    const { entry } = await loadContent({ project, id: request.id })
+    return postConversation({
+      root: props.root,
+      contentId: entry.metadata.id,
+      title: entry.metadata.title,
+      create: request.create,
+    })
   }
   if (request.operation === 'evidence')
     return contentEvidence({ project, id: request.id })
