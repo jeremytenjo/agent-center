@@ -3,7 +3,11 @@ import { LoaderIcon, XIcon } from 'lucide-react'
 
 import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
-import type { HostUpdateLog, HostView } from '../PreviewWorkspace/NativePreview'
+import type {
+  HostUpdateLog,
+  HostUpdateSummary,
+  HostView,
+} from '../PreviewWorkspace/NativePreview'
 import { useHostView } from '../../hooks/useHostView/useHostView'
 
 export type UpdateLogPanel =
@@ -12,6 +16,8 @@ export type UpdateLogPanel =
       visible: true
       title: string
       status: 'running' | 'succeeded' | 'failed'
+      /** The commits being promoted, shown above the output. */
+      summary?: HostUpdateSummary
       lines: string[]
       /** What happens next, once the update ended. */
       note?: string
@@ -42,6 +48,7 @@ export function updateLogPanel(props: {
       visible: true,
       title,
       status: 'running',
+      summary: current?.summary,
       lines: current?.lines ?? ['Starting…'],
     }
   }
@@ -51,11 +58,12 @@ export function updateLogPanel(props: {
     visible: true,
     title,
     status: log.ok ? 'succeeded' : 'failed',
+    summary: log.summary,
     lines: log.lines,
     note: !log.ok
       ? undefined
       : view.build === 'dev'
-        ? 'Agent Center restarts into it once no agent runs there.'
+        ? 'Agent Center shows Update; it restarts into this version when you click it.'
         : 'Agent Center restarts into it once no agent is running, and your project windows reopen.',
   }
 }
@@ -114,6 +122,7 @@ export function HostUpdateLogSidebar() {
           <XIcon />
         </Button>
       </div>
+      {panel.summary ? <UpdateSummary summary={panel.summary} /> : null}
       <div
         ref={scroller}
         role='log'
@@ -146,5 +155,49 @@ export function HostUpdateLogSidebar() {
         </p>
       ) : null}
     </aside>
+  )
+}
+
+const short = (commit: string | null): string => (commit ?? '').slice(0, 7)
+
+/** What the update brings in: the commits since the snapshot Agent Center runs. */
+export function summaryHeading(summary: HostUpdateSummary): string {
+  if (!summary.from) return `First build, from ${short(summary.to)}`
+  const count = summary.total === 1 ? '1 change' : `${summary.total} changes`
+  return `${count} · ${short(summary.from)} → ${short(summary.to)}`
+}
+
+function UpdateSummary(props: { summary: HostUpdateSummary }) {
+  const { changes, total, from } = props.summary
+  const more = total - changes.length
+  return (
+    <section
+      aria-label='Changes being promoted'
+      className='flex max-h-[40%] shrink-0 flex-col gap-1.5 overflow-y-auto border-b border-border px-3 py-2'
+    >
+      <h3 className='text-xs font-medium text-foreground'>
+        {summaryHeading(props.summary)}
+      </h3>
+      {changes.length > 0 ? (
+        <ul className='flex flex-col gap-1'>
+          {!from ? (
+            <li className='text-xs text-muted-foreground'>Latest commits:</li>
+          ) : null}
+          {changes.map((change) => (
+            <li key={change.commit} className='flex gap-2 text-xs/5'>
+              <span className='shrink-0 font-mono text-muted-foreground'>
+                {change.commit}
+              </span>
+              <span className='min-w-0 text-pretty text-foreground'>
+                {change.subject}
+              </span>
+            </li>
+          ))}
+          {from && more > 0 ? (
+            <li className='text-xs text-muted-foreground'>and {more} more</li>
+          ) : null}
+        </ul>
+      ) : null}
+    </section>
   )
 }

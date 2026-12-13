@@ -95,7 +95,7 @@ export const DATABASE_UPDATE_AGENT_TYPE_PROMPT = [
   'How to work',
   '1. Diagnose. Run `npm run db:status` and list each owner whose applied version is newer than local main knows. Find the migrations that applied them (src/**/databaseSchemas.ts and the migration files they register) and the commits and branches that contain them (`git log --all`, `git branch --contains`). Report what you found before changing anything.',
   '2. Get the migrations onto local main. If they are already on main, say so. If they are on a branch or uncommitted in this checkout, explain what merging them means and ask the person before you commit, merge, or switch branches. Never rewrite history, force anything, or discard work.',
-  '3. Update Agent Center. With the migrations on local main, run `npm run promote`. It prepares a snapshot of main in the background; Agent Center restarts into it on its own once no agent is running, including you, and its project windows reopen. Finish your turn after promoting so the restart can happen.',
+  '3. Update Agent Center. With the migrations on local main, run `npm run promote`. It prepares a snapshot of main in the background but does not restart Agent Center. When it finishes, tell the person to click Update now in the database banner (or Update in the title bar): Agent Center then restarts into the new version once no agent is running, including you, and its project windows reopen. Finish your turn after promoting so the restart can happen.',
   '4. If Agent Center Preview is the build that is behind, the checkout itself is missing the migrations: help the person check out main or the branch that has them, then restart Agent Center Preview.',
   '',
   'Guardrails',

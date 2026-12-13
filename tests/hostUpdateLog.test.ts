@@ -11,7 +11,10 @@ import {
   startUpdateLog,
 } from '../desktop/hostUpdateLog/hostUpdateLog'
 import { updateHostSnapshot } from '../desktop/hostSnapshot/hostSnapshot'
-import { updateLogPanel } from '../src/components/HostUpdateLogSidebar/HostUpdateLogSidebar'
+import {
+  summaryHeading,
+  updateLogPanel,
+} from '../src/components/HostUpdateLogSidebar/HostUpdateLogSidebar'
 import type { HostView } from '../src/components/PreviewWorkspace/NativePreview'
 
 const temp = async () => realpath(await mkdtemp(join(tmpdir(), 'ac-update-log-')))
@@ -100,6 +103,26 @@ test('a snapshot update writes its steps and result to the log', async () => {
     assert.ok(log!.lines.includes('vite build finished'))
     assert.equal(log!.lines.at(-1), `✓ Agent Center ${short} is ready.`)
     assert.deepEqual(terminal, log!.lines)
+    // A first build lists the latest commits.
+    assert.equal(log?.summary?.from, null)
+    assert.deepEqual(log?.summary?.changes, [{ commit: short, subject: 'v1' }])
+
+    // The next update lists exactly the commits it brings in, newest first.
+    await writeFile(join(repo, 'a.txt'), 'a\n')
+    git('add', '.')
+    git('commit', '-q', '-m', 'Add the update log')
+    await writeFile(join(repo, 'b.txt'), 'b\n')
+    git('add', '.')
+    git('commit', '-q', '-m', 'Summarize promoted changes')
+    const next = await updateHostSnapshot({ repo, userData, prepare: async () => {} })
+    const summary = (await readUpdateLog({ userData }))?.summary
+    assert.equal(summary?.from, state.current!.commit)
+    assert.equal(summary?.to, next.current!.commit)
+    assert.equal(summary?.total, 2)
+    assert.deepEqual(
+      summary?.changes.map((change) => change.subject),
+      ['Summarize promoted changes', 'Add the update log'],
+    )
   } finally {
     await rm(base, { recursive: true, force: true })
   }
@@ -169,7 +192,10 @@ test('a finished update stays open only where it was watched, until closed', () 
   const result = updateLogPanel({ view: ended, seenRun: 'run-2', dismissedRun: null })
   assert.ok(result.visible)
   assert.equal(result.status, 'succeeded')
-  assert.match(result.note ?? '', /restarts into it/)
+  assert.match(
+    result.note ?? '',
+    /Agent Center shows Update; it restarts into this version when you click it/,
+  )
   assert.deepEqual(
     updateLogPanel({ view: ended, seenRun: 'run-2', dismissedRun: 'run-2' }),
     { visible: false },
@@ -182,4 +208,38 @@ test('a finished update stays open only where it was watched, until closed', () 
   assert.ok(failed.visible)
   assert.equal(failed.status, 'failed')
   assert.equal(failed.note, undefined)
+})
+
+test('the summary heading says how many changes are promoted', () => {
+  const change = { commit: 'e4f6772', subject: 'Show a log' }
+  assert.equal(
+    summaryHeading({
+      from: '0079fc0aaaa',
+      to: 'e4f6772bbbb',
+      changes: [change],
+      total: 1,
+    }),
+    '1 change · 0079fc0 → e4f6772',
+  )
+  assert.equal(
+    summaryHeading({
+      from: '0079fc0aaaa',
+      to: 'e4f6772bbbb',
+      changes: [change],
+      total: 42,
+    }),
+    '42 changes · 0079fc0 → e4f6772',
+  )
+  assert.equal(
+    summaryHeading({ from: null, to: 'e4f6772bbbb', changes: [change], total: 1 }),
+    'First build, from e4f6772',
+  )
+  const summary = { from: 'a', to: 'b', changes: [change], total: 1 }
+  const panel = updateLogPanel({
+    view: view({ preparing: true, updateLog: { ...running, summary } }),
+    seenRun: null,
+    dismissedRun: null,
+  })
+  assert.ok(panel.visible)
+  assert.deepEqual(panel.summary, summary)
 })

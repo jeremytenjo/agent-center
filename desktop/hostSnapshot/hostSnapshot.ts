@@ -18,6 +18,7 @@ import { runGitOrThrow } from '../../src/core/git/runGit/runGit'
 import {
   runLogged,
   startUpdateLog,
+  type HostUpdateSummary,
   type UpdateLogger,
 } from '../hostUpdateLog/hostUpdateLog'
 import { resolveUserDataDirectory } from '../../src/core/storage/resolveUserDataDirectory/resolveUserDataDirectory'
@@ -399,12 +400,12 @@ export async function updateHostSnapshot(
     userData: props.userData,
     run: async () => {
       // Inside the lock, so a refused second update never clears this log.
-      const { log, finish } = startUpdateLog({
+      const { log, describe, finish } = startUpdateLog({
         userData: props.userData,
         mirror: props.onLog,
       })
       try {
-        const state = await prepareSnapshot({ ...props, log })
+        const state = await prepareSnapshot({ ...props, log, describe })
         finish({
           ok: true,
           message: `Agent Center ${state.current?.commit.slice(0, 7) ?? ''} is ready.`,
@@ -422,7 +423,13 @@ export async function updateHostSnapshot(
 }
 
 async function prepareSnapshot(
-  props: { repo: string; userData: string; ref?: string; log: UpdateLogger } & Hooks,
+  props: {
+    repo: string
+    userData: string
+    ref?: string
+    log: UpdateLogger
+    describe?: (summary: HostUpdateSummary) => void
+  } & Hooks,
 ): Promise<HostState> {
   const status = await hostStatus(props)
   if (!status.latestCommit)
@@ -432,6 +439,13 @@ async function prepareSnapshot(
     return { current: status.current, previous: status.previous }
   }
   const commit = status.latestCommit
+  props.describe?.(
+    await updateSummary({
+      repo: props.repo,
+      from: status.current?.commit ?? null,
+      to: commit,
+    }),
+  )
   props.log(
     `Building Agent Center from ${status.ref} at ${commit.slice(0, 7)}` +
       (status.current ? ` (was ${status.current.commit.slice(0, 7)})` : ''),
@@ -476,6 +490,46 @@ async function prepareSnapshot(
     keep: [next.current?.path, next.previous?.path],
   })
   return next
+}
+
+const summaryLimit = 30
+
+/**
+ * The commits an update brings in, newest first: those after the running
+ * snapshot, or the latest few for a first build. Never fails the update.
+ */
+export async function updateSummary(props: {
+  repo: string
+  from: string | null
+  to: string
+}): Promise<HostUpdateSummary> {
+  const range = props.from ? `${props.from}..${props.to}` : props.to
+  try {
+    const [log, count] = await Promise.all([
+      git({
+        repo: props.repo,
+        args: ['log', `--max-count=${summaryLimit}`, '--format=%h%x09%s', range],
+      }),
+      props.from
+        ? git({ repo: props.repo, args: ['rev-list', '--count', range] })
+        : Promise.resolve(''),
+    ])
+    const changes = log
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => {
+        const [commit = '', ...subject] = line.split('\t')
+        return { commit, subject: subject.join('\t') }
+      })
+    return {
+      from: props.from,
+      to: props.to,
+      changes,
+      total: Number(count) || changes.length,
+    }
+  } catch {
+    return { from: props.from, to: props.to, changes: [], total: 0 }
+  }
 }
 
 /** Swaps the current snapshot with the previous one. */

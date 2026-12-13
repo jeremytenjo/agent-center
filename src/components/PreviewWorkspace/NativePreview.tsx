@@ -20,8 +20,15 @@ export type HostUpdatePhase =
   | { phase: 'preparing' }
   | { phase: 'waiting'; reason: string }
   | { phase: 'failed'; message: string }
+export type HostUpdateSummary = {
+  from: string | null
+  to: string
+  changes: { commit: string; subject: string }[]
+  total: number
+}
 export type HostUpdateLog = {
   startedAt: string
+  summary?: HostUpdateSummary
   finishedAt?: string
   ok?: boolean
   message?: string

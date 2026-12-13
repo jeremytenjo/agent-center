@@ -70,6 +70,12 @@ test('a running update keeps the button in place, disabled', () => {
   )
   assert.ok(waiting.visible)
   assert.equal(waiting.label, 'Restarts when agents finish')
+  // Promoted from Agent Center Preview, it waits for the person to click Update.
+  const ready = titleBarUpdate(view({ updateAvailable: false, restartPending: true }))
+  assert.ok(ready.visible)
+  assert.equal(ready.label, 'Update')
+  assert.equal(ready.canUpdate, true)
+  assert.match(ready.title, /aaaaaaa is ready\. Updating restarts Agent Center/)
   assert.equal(waiting.canUpdate, false)
   assert.match(waiting.title, /^An agent is running\./)
 })

@@ -53,15 +53,19 @@ export function databaseUpdateNotice(props: {
       action: { label: 'Preparing update…', disabled: true },
     }
   if (view.restartPending)
-    return {
-      visible: true,
-      title,
-      body:
-        view.update?.phase === 'waiting'
-          ? `The update is ready. ${view.update.reason} Agent Center restarts into it when it finishes.`
-          : 'The update is ready. Agent Center is restarting into it.',
-      action: { label: 'Restarting…', disabled: true },
-    }
+    return view.update?.phase === 'waiting'
+      ? {
+          visible: true,
+          title,
+          body: `The update is ready. ${view.update.reason} Agent Center restarts into it when it finishes.`,
+          action: { label: 'Restarting…', disabled: true },
+        }
+      : {
+          visible: true,
+          title,
+          body: 'The update is ready. Update now restarts Agent Center into it; your project windows reopen.',
+          action: { label: 'Update now', disabled: false },
+        }
   if (!view.updateAvailable)
     return {
       visible: true,

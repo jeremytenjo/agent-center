@@ -65,20 +65,29 @@ export function hostUpdateSummary(view: HostView | undefined): HostUpdateSummary
       updateLabel: 'Preparing update…',
       canRollBack: false,
     }
+  // A snapshot promoted elsewhere waits for the person: Update restarts into it.
   if (!dev && view.restartPending && view.current)
-    return {
-      visible: true,
-      label: 'Update ready',
-      title:
-        view.update?.phase === 'waiting'
-          ? `${view.update.reason} Agent Center restarts into ${short(view.current.commit)} when it finishes, and your project windows reopen.`
-          : `Agent Center is restarting into ${short(view.current.commit)}; your project windows reopen.`,
-      highlight: true,
-      canUpdate: false,
-      updateLabel: 'Restarts when agents finish',
-      canRollBack: false,
-      error,
-    }
+    return view.update?.phase === 'waiting'
+      ? {
+          visible: true,
+          label: 'Update ready',
+          title: `${view.update.reason} Agent Center restarts into ${short(view.current.commit)} when it finishes, and your project windows reopen.`,
+          highlight: true,
+          canUpdate: false,
+          updateLabel: 'Restarts when agents finish',
+          canRollBack: false,
+          error,
+        }
+      : {
+          visible: true,
+          label: 'Update ready',
+          title: `Agent Center ${short(view.current.commit)} is ready. Updating restarts Agent Center into it once no agent is running, and your project windows reopen.`,
+          highlight: true,
+          canUpdate: true,
+          updateLabel: `Restart into ${short(view.current.commit)}`,
+          canRollBack: false,
+          error,
+        }
   if (!view.current)
     return {
       visible: true,

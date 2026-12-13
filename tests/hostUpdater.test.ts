@@ -23,10 +23,15 @@ async function fixture(props: { installed?: boolean } = {}) {
       previous: { commit: 'a'.repeat(40), path: running, createdAt: '' },
     }),
   )
-  return { base, userData, running, cleanup: () => rm(base, { recursive: true, force: true }) }
+  return {
+    base,
+    userData,
+    running,
+    cleanup: () => rm(base, { recursive: true, force: true }),
+  }
 }
 
-test('Agent Center restarts into a prepared snapshot once no agent runs', async () => {
+test('a promoted snapshot waits for Update, then restarts once no agent runs', async () => {
   const setup = await fixture()
   try {
     let busy: string | null = 'An agent is still running in demo.'
@@ -38,7 +43,16 @@ test('Agent Center restarts into a prepared snapshot once no agent runs', async 
       busy: () => busy,
       restart: () => restarts.push(Date.now()),
     })
+    // Promoted by Agent Center Preview: nothing restarts until the person asks.
     await updater.check()
+    busy = null
+    await updater.check()
+    assert.equal(restarts.length, 0)
+    assert.deepEqual(updater.phase(), { phase: 'idle' })
+
+    // Update only restarts into the ready snapshot; it builds nothing.
+    busy = 'An agent is still running in demo.'
+    await updater.update()
     assert.deepEqual(updater.phase(), {
       phase: 'waiting',
       reason: 'An agent is still running in demo.',
@@ -96,9 +110,15 @@ test('a running agent journal with a live owner holds the restart', async () => 
   try {
     const runtime = join(base, 'demo', '.agent-center', 'agent-runtime')
     await mkdir(runtime, { recursive: true })
-    await writeFile(join(runtime, 'done.json'), JSON.stringify({ status: 'completed', ownerPid: process.pid }))
+    await writeFile(
+      join(runtime, 'done.json'),
+      JSON.stringify({ status: 'completed', ownerPid: process.pid }),
+    )
     assert.equal(runningAgentReason({ roots: [join(base, 'demo')] }), null)
-    await writeFile(join(runtime, 'run.json'), JSON.stringify({ status: 'running', ownerPid: process.pid }))
+    await writeFile(
+      join(runtime, 'run.json'),
+      JSON.stringify({ status: 'running', ownerPid: process.pid }),
+    )
     assert.equal(
       runningAgentReason({ roots: [join(base, 'demo'), join(base, 'demo')] }),
       'An agent is still running in demo.',

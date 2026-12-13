@@ -127,6 +127,14 @@ test('a background update shows while it is prepared and while it waits for agen
     waiting.title,
     /agent is still running in demo\. Agent Center restarts into bbbbbbb/,
   )
+  // Promoted elsewhere, the update waits until the person restarts into it.
+  const ready = hostUpdateSummary(
+    view({ restartPending: true, current: snapshot('bbbbbbbbbbbbbbbb') }),
+  )
+  assert.ok(ready.visible)
+  assert.equal(ready.label, 'Update ready')
+  assert.equal(ready.canUpdate, true)
+  assert.equal(ready.updateLabel, 'Restart into bbbbbbb')
   const failed = hostUpdateSummary(
     view({
       updateAvailable: true,
@@ -179,6 +187,15 @@ test('the database banner hands the update to the Database Update Agent unless o
     assert.ok(notice.visible)
     assert.equal(notice.agent, undefined)
   }
+  // A promoted update is ready: Update now restarts into it.
+  const restart = databaseUpdateNotice({
+    newer: true,
+    view: view({ restartPending: true }),
+  })
+  assert.deepEqual(restart.visible && restart.action, {
+    label: 'Update now',
+    disabled: false,
+  })
 })
 
 test('the title bar shows host controls inside projects', async () => {

@@ -9,8 +9,19 @@ import path from 'node:path'
  * `npm run promote`), so the log is a file beside the snapshots that every
  * build can read while the update runs and after it ends.
  */
+/** What an update brings in: the commits between the two snapshots. */
+export type HostUpdateSummary = {
+  /** The commit Agent Center ran before, or null for its first build. */
+  from: string | null
+  to: string
+  /** Newest first. */
+  changes: { commit: string; subject: string }[]
+  /** How many commits there are in all, when `changes` holds only the newest. */
+  total: number
+}
 export type HostUpdateLog = {
   startedAt: string
+  summary?: HostUpdateSummary
   /** Set once the update ended, with whether it succeeded. */
   finishedAt?: string
   ok?: boolean
@@ -34,6 +45,8 @@ const ansi = /\u001b\[[0-9;?]*[ -/]*[@-~]/g
  */
 export function startUpdateLog(props: { userData: string; mirror?: UpdateLogger }): {
   log: UpdateLogger
+  /** Records what the update brings in, shown above its output. */
+  describe: (summary: HostUpdateSummary) => void
   finish: (result: { ok: boolean; message?: string }) => void
 } {
   mkdirSync(path.dirname(logFile(props.userData)), { recursive: true })
@@ -50,8 +63,17 @@ export function startUpdateLog(props: { userData: string; mirror?: UpdateLogger 
     }
     props.mirror?.(clean)
   }
+  let summary: HostUpdateSummary | undefined
   return {
     log,
+    describe: (next) => {
+      summary = next
+      try {
+        writeFileSync(runFile(props.userData), JSON.stringify({ startedAt, summary }))
+      } catch {
+        /* As above. */
+      }
+    },
     finish: (result) => {
       log(
         result.ok ? `✓ ${result.message ?? 'Done.'}` : `✗ ${result.message ?? 'Failed.'}`,
@@ -59,7 +81,12 @@ export function startUpdateLog(props: { userData: string; mirror?: UpdateLogger 
       try {
         writeFileSync(
           runFile(props.userData),
-          JSON.stringify({ startedAt, finishedAt: new Date().toISOString(), ...result }),
+          JSON.stringify({
+            startedAt,
+            summary,
+            finishedAt: new Date().toISOString(),
+            ...result,
+          }),
         )
       } catch {
         /* As above. */

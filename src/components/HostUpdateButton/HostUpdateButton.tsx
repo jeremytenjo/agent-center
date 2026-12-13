@@ -25,7 +25,7 @@ const short = (commit: string | null | undefined): string => (commit ?? '').slic
 /**
  * The title bar button beside New feature, on the projects screen too. Agent
  * Center shows Update while its snapshot is older than local main, the code
- * Agent Center Preview runs. Agent Center Preview always shows it: Promote
+ * Agent Center Preview runs, or while a promoted snapshot waits for a restart. Agent Center Preview always shows it: Promote
  * builds Agent Center from local main, and it reads Promoted, disabled, when
  * Agent Center is already up to date. The Agent Center project shows neither,
  * since its update controls already offer both.
@@ -56,17 +56,23 @@ export function titleBarUpdate(view: HostView | undefined): TitleBarUpdate {
       canUpdate: false,
       busyLabel,
     }
+  // A snapshot promoted from Agent Center Preview waits until Update is clicked.
   if (!dev && view.restartPending)
-    return {
-      visible: true,
-      label: 'Restarts when agents finish',
-      title:
-        view.update?.phase === 'waiting'
-          ? `${view.update.reason} Agent Center restarts into the update when it finishes, and your project windows reopen.`
-          : 'Agent Center is restarting into the update; your project windows reopen.',
-      canUpdate: false,
-      busyLabel,
-    }
+    return view.update?.phase === 'waiting'
+      ? {
+          visible: true,
+          label: 'Restarts when agents finish',
+          title: `${view.update.reason} Agent Center restarts into the update when it finishes, and your project windows reopen.`,
+          canUpdate: false,
+          busyLabel,
+        }
+      : {
+          visible: true,
+          label: 'Update',
+          title: `Agent Center ${short(view.current.commit)} is ready. Updating restarts Agent Center into it once no agent is running, and your project windows reopen.`,
+          canUpdate: true,
+          busyLabel,
+        }
   if (!view.updateAvailable)
     return dev
       ? {
