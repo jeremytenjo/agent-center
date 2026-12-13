@@ -1,4 +1,3 @@
-import type { ContentMetadata } from '../../../../../schemas/content.schema'
 import type { ActivityProject } from '../../../../../core/activity/projectActivity/projectActivity'
 
 export type PublishingCapability =
@@ -70,11 +69,10 @@ export type PublishingPayload = {
   timeZone?: string
 }
 export type PublishingEntryMetadata = {
-  category: 'posts' | 'changelog'
+  category: 'posts'
   type: string
   tags: string[]
   relatedPosts: string[]
-  release?: { identifier?: string; releaseEvidence?: string; mergedRevisions: string[] }
 }
 export type PublicationReceipt = {
   id?: string
@@ -141,7 +139,6 @@ export type PublishingAdapter = {
     project: ActivityProject
     source: {
       path: string
-      release?: ContentMetadata['release']
       milestones: { kind: unknown; revision: unknown; source: unknown }[]
     }
   }) => Promise<{ errors: string[]; warnings: string[]; publicBaseUrl?: string }>

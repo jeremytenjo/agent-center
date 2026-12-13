@@ -90,13 +90,7 @@ export async function contentEvidence(props: { project: ActivityProject; id: str
     return [{ ...item, completeness }]
   })
   const { database } = getDatabase({ repositoryRoot: props.project.repositoryRoot })
-  const revisions = [
-    ...new Set([
-      ...metadata.revisions,
-      ...(metadata.release?.verifiedRevisions ?? []),
-      ...(metadata.release?.mergedRevisions ?? []),
-    ]),
-  ]
+  const revisions = [...new Set(metadata.revisions)]
   const features = [
     ...new Set([...metadata.features, ...(entry.featureId ? [entry.featureId] : [])]),
   ]
@@ -122,18 +116,13 @@ export async function contentEvidence(props: { project: ActivityProject; id: str
   revisionIds
     .filter((id) => !revisionEvidence.some((item) => item.revision === id))
     .forEach((id) => report('revision', id, 'unavailable-in-project-activity'))
-  const reviewIds = metadata.release?.approvedMergeReviews ?? []
   const milestones = database
     .prepare(`
     SELECT feature_id AS featureId, kind, occurred_at AS occurredAt, oid AS revision, source_ref AS source
     FROM activity_git_feature_evidence WHERE project_id = ?
     AND (? IS NULL OR feature_id = ?)
     AND (feature_id IN (SELECT value FROM json_each(?))
-      OR oid IN (SELECT value FROM json_each(?))
-      OR EXISTS (SELECT 1 FROM json_each(?) WHERE
-        substr(source_ref, 1, length('.agent-center/merge-reviews.json#' || value) + 1)
-        = '.agent-center/merge-reviews.json#' || value || '#'
-        OR source_ref = '.agent-center/merge-reviews.json#' || value))
+      OR oid IN (SELECT value FROM json_each(?)))
     ORDER BY occurred_at DESC LIMIT 31
   `)
     .all(
@@ -142,7 +131,6 @@ export async function contentEvidence(props: { project: ActivityProject; id: str
       bound ?? null,
       JSON.stringify(featureIds),
       JSON.stringify(revisionIds),
-      JSON.stringify(reviewIds.slice(0, limit)),
     )
   const retained = records.filter((item) => {
     const invalid = item.sources.some(
@@ -164,7 +152,6 @@ export async function contentEvidence(props: { project: ActivityProject; id: str
       conversations,
       revisions: revisionEvidence.slice(0, limit),
       milestones: milestones.slice(0, limit),
-      releaseReferences: metadata.release,
       unavailable,
       truncated:
         truncated ||
@@ -175,7 +162,6 @@ export async function contentEvidence(props: { project: ActivityProject; id: str
           features.length,
           revisionEvidence.length,
           milestones.length,
-          reviewIds.length,
         ].some((count) => count > limit) ||
         metadata.contexts.length > contextIds.length,
     },

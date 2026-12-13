@@ -1,9 +1,5 @@
 import { assembleGenerationEvidence } from '../assembleGenerationEvidence/assembleGenerationEvidence'
 import { reviewGeneratedContent } from '../reviewGeneratedContent/reviewGeneratedContent'
-import {
-  contentGenerationPolicy,
-  generationPolicySchema,
-} from '../contentGenerationPolicy/contentGenerationPolicy'
 import { z } from 'zod'
 import {
   contentIdSchema,
@@ -103,8 +99,6 @@ const requestSchema = z.discriminatedUnion('operation', [
   }),
   z.strictObject({ operation: z.literal('generation.discard'), id: z.uuid() }),
   z.strictObject({ operation: z.literal('models') }),
-  z.strictObject({ operation: z.literal('policy.get') }),
-  z.strictObject({ operation: z.literal('policy.set'), policy: generationPolicySchema }),
   recoveryRequest,
 ])
 const envelope = z.object({ projectId: z.string().min(1).max(256).optional() })
@@ -201,7 +195,6 @@ export async function contentGenerationRequest(props: {
     case 'opportunity.evidence': {
       const { evidence, factSources } = await assembleGenerationEvidence({
         project,
-        changelog: false,
         includeFactSources: true,
         sources: {
           opportunityIds: [request.id],
@@ -280,10 +273,6 @@ export async function contentGenerationRequest(props: {
         .run(project.projectId, request.id)
       return { discarded: true }
     }
-    case 'policy.get':
-      return contentGenerationPolicy({ project })
-    case 'policy.set':
-      return contentGenerationPolicy({ project, policy: request.policy })
     case 'models':
       return listAgentModelSettings({ root: project.repositoryRoot })
     case 'recovery.list': {

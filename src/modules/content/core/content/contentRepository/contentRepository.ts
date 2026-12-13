@@ -62,7 +62,6 @@ export const contentEditFieldsSchema = contentFieldsSchema
     writingProfileVersion: contentFieldsSchema.shape.writingProfileVersion.nullable(),
     contentStrategy: contentFieldsSchema.shape.contentStrategy.nullable(),
     contentStrategyVersion: contentFieldsSchema.shape.contentStrategyVersion.nullable(),
-    release: contentFieldsSchema.shape.release.nullable(),
   })
   .partial()
 const editToken = z.string().regex(/^[a-f0-9]{64}$/)

@@ -4,11 +4,9 @@ import {
   BinocularsIcon,
   CheckSquareIcon,
   EllipsisIcon,
-  FilePlus2Icon,
   ListFilterIcon,
   PlusIcon,
   RefreshCwIcon,
-  Settings2Icon,
 } from 'lucide-react'
 import {
   Collapsible,
@@ -19,17 +17,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../../../../components/ui/dropdown-menu'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '../../../../components/ui/dialog'
 import { Checkbox } from '../../../../components/ui/checkbox'
 import { Button } from '../../../../components/ui/button'
 import { Badge } from '../../../../components/ui/badge'
@@ -42,7 +31,7 @@ import {
 } from '../../../../schemas/contentGeneration.schema'
 import type { Opportunity } from '../../core/content/discoverContentOpportunities/discoverContentOpportunities'
 import { StudioError, StudioSelect, StudioText } from './StudioControls'
-import { generationApi, type StudioProject } from './studioApi'
+import { generationApi } from './studioApi'
 import type { GenerationTarget } from './ContentGeneration'
 
 import {
@@ -53,12 +42,9 @@ import {
 
 export function ContentOpportunities(props: {
   active: boolean
-  global: boolean
   projectId?: string
-  currentProjectId?: string
   featureId?: string
   conversationId?: string
-  projects: StudioProject[]
   onGenerate: (target: GenerationTarget) => void
   onOpen: OpenStudioEntry
   onOpenFile?: (path: string) => void
@@ -71,26 +57,20 @@ export function ContentOpportunities(props: {
   const [offset, setOffset] = useState(0)
   const [selectedId, setSelectedId] = useState<string>()
   const [selecting, setSelecting] = useState(false)
-  const [startFromContext, setStartFromContext] = useState<{
-    category?: GenerationTarget['category']
-  }>()
-  const [contextProjectId, setContextProjectId] = useState('')
   const [stories, setStories] = useState<{ projectId: string; ids: string[] }>()
-  const [settingsOpen, setSettingsOpen] = useState(false)
   const [error, setError] = useState<unknown>()
   const [busy, setBusy] = useState(false)
-  const projectId = props.projectId ?? props.currentProjectId
+  const projectId = props.projectId
   const date = (value: string) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(value)))
       return undefined
     return new Date(value + 'T00:00:00').toISOString()
   }
   const list = useSWR<{ opportunities: Opportunity[]; nextOffset?: number }>(
-    props.active
+    props.active && projectId
       ? [
           'content-opportunities',
-          props.global,
-          props.projectId,
+          projectId,
           props.featureId,
           props.conversationId,
           feature,
@@ -105,8 +85,7 @@ export function ContentOpportunities(props: {
       generationApi({
         body: {
           operation: 'opportunities',
-          all: props.global,
-          projectId: props.projectId,
+          projectId,
           featureId: props.featureId ?? (feature.trim() || undefined),
           conversationId: props.conversationId,
           status: status === 'all' ? undefined : status,
@@ -118,21 +97,6 @@ export function ContentOpportunities(props: {
       }),
     { refreshInterval: 30000 },
   )
-  const policy = useSWR<{ policy: { mode: 'manual' | 'suggest' | 'prepare' } }>(
-    props.active && projectId ? ['content-generation-policy', projectId] : null,
-    () => generationApi({ body: { operation: 'policy.get', projectId } }),
-  )
-  const currentPolicy = policy.data?.policy
-  const changePolicy = async (mode: string) => {
-    try {
-      await generationApi({
-        body: { operation: 'policy.set', projectId, policy: { mode } },
-      })
-      await policy.mutate()
-    } catch (failure) {
-      setError(failure)
-    }
-  }
   const rows = list.data?.opportunities ?? []
   const item = rows.find((row) => row.id === selectedId) ?? rows[0]
   const advancedCount = [feature.trim(), since, until].filter(Boolean).length
@@ -165,29 +129,16 @@ export function ContentOpportunities(props: {
       setBusy(false)
     }
   }
-  const generateFromContext = (target: {
-    projectId: string
-    category?: GenerationTarget['category']
-  }) => {
+  const manual = () => {
+    if (!projectId) return
     props.onGenerate({
-      projectId: target.projectId,
-      category: target.category,
+      projectId,
       sources: {
         featureIds: props.featureId ? [props.featureId] : [],
         conversationId: props.conversationId,
       },
     })
   }
-  const manual = (category?: GenerationTarget['category']) => {
-    if (projectId) {
-      generateFromContext({ projectId, category })
-    } else {
-      setContextProjectId('')
-      setStartFromContext({ category })
-    }
-  }
-  const projectName = (id: string) =>
-    props.projects.find((project) => project.projectId === id)?.name ?? id
   const toggleStory = (row: Opportunity) => {
     setStories((previous) => {
       if (previous?.ids.includes(row.id)) {
@@ -269,19 +220,6 @@ export function ContentOpportunities(props: {
                 <RefreshCwIcon />
                 Refresh discovery
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => manual('changelog')}>
-                <FilePlus2Icon />
-                Generate changelog
-              </DropdownMenuItem>
-              {currentPolicy && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => setSettingsOpen(true)}>
-                    <Settings2Icon />
-                    Changelog policy
-                  </DropdownMenuItem>
-                </>
-              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -318,85 +256,7 @@ export function ContentOpportunities(props: {
           </FieldGroup>
         </CollapsibleContent>
       </Collapsible>
-      <Dialog
-        open={Boolean(startFromContext)}
-        onOpenChange={(open) => {
-          if (!open) setStartFromContext(undefined)
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {startFromContext?.category === 'changelog'
-                ? 'Generate changelog'
-                : 'Start from context'}
-            </DialogTitle>
-            <DialogDescription>
-              Choose the project whose development context you want to use.
-            </DialogDescription>
-          </DialogHeader>
-          {props.projects.length ? (
-            <StudioSelect
-              label='Project'
-              placeholder='Select a project'
-              value={contextProjectId}
-              onChange={setContextProjectId}
-              options={props.projects.map((project) => ({
-                value: project.projectId,
-                label: project.name,
-              }))}
-            />
-          ) : (
-            <p className='text-sm text-muted-foreground'>
-              There are no projects available.
-            </p>
-          )}
-          <DialogFooter>
-            <Button
-              disabled={!contextProjectId}
-              onClick={() => {
-                if (!contextProjectId || !startFromContext) return
-                setStartFromContext(undefined)
-                generateFromContext({
-                  projectId: contextProjectId,
-                  category: startFromContext.category,
-                })
-              }}
-            >
-              Continue to draft
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Changelog policy</DialogTitle>
-            <DialogDescription>
-              {props.projects.find((project) => project.projectId === projectId)?.name ??
-                'Current project'}
-            </DialogDescription>
-          </DialogHeader>
-          {currentPolicy && (
-            <StudioSelect
-              label='After an approved merge'
-              value={currentPolicy.mode}
-              options={[
-                { value: 'manual', label: 'Manual generation' },
-                { value: 'suggest', label: 'Suggest a changelog' },
-                ...(currentPolicy.mode === 'prepare'
-                  ? [{ value: 'prepare', label: 'Prepare a private draft' }]
-                  : []),
-              ]}
-              onChange={(mode) => {
-                if (mode !== 'prepare') void changePolicy(mode)
-              }}
-            />
-          )}
-          <StudioError error={error ?? policy.error} />
-        </DialogContent>
-      </Dialog>
-      <StudioError error={error ?? list.error ?? policy.error} />
+      <StudioError error={error ?? list.error} />
       {list.isLoading && (
         <Skeleton className='h-64 rounded-xl' aria-label='Loading opportunities' />
       )}
@@ -433,7 +293,6 @@ export function ContentOpportunities(props: {
               {selecting ? (
                 <p className='text-xs text-muted-foreground' role='status'>
                   {stories?.ids.length ?? 0} selected
-                  {stories ? ' · ' + projectName(stories.projectId) : ''}
                 </p>
               ) : (
                 <p className='text-xs text-muted-foreground'>
@@ -485,7 +344,6 @@ export function ContentOpportunities(props: {
                 const title = opportunityTitle({ item: row })
                 const secondary = [
                   source,
-                  props.global ? projectName(row.projectId) : undefined,
                   new Date(row.updatedAt).toLocaleDateString(undefined, {
                     month: 'short',
                     day: 'numeric',
@@ -546,7 +404,6 @@ export function ContentOpportunities(props: {
             <OpportunityDetail
               key={item.id}
               item={item}
-              projectName={props.global ? projectName(item.projectId) : undefined}
               busy={busy}
               onChangeStatus={(next) => void changeStatus(next)}
               onGenerate={
@@ -559,9 +416,7 @@ export function ContentOpportunities(props: {
                       })
               }
               onOpen={props.onOpen}
-              onOpenSource={
-                item.projectId === props.currentProjectId ? props.onOpenFile : undefined
-              }
+              onOpenSource={props.onOpenFile}
             />
           )}
         </div>

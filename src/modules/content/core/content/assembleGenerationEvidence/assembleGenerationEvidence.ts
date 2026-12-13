@@ -35,7 +35,6 @@ import { contentError } from '../contentRepository/utils/contentFiles'
 export async function assembleGenerationEvidence(props: {
   project: ActivityProject
   sources: GenerationInput['sources']
-  changelog: boolean
   includeFactSources?: boolean
 }) {
   const { database } = getDatabase({ repositoryRoot: props.project.repositoryRoot })
@@ -350,7 +349,7 @@ export async function assembleGenerationEvidence(props: {
     targetBranches: [] as string[],
     ...props.sources.release,
   }
-  const changelogRevisions = new Set<string>()
+  const implementationRevisions = new Set<string>()
   milestoneRows.forEach((row) => {
     const event = gitFeatureEvidenceSchema.parse(JSON.parse(String(row.evidence_json)))
     featureIds.add(event.featureId)
@@ -465,7 +464,7 @@ export async function assembleGenerationEvidence(props: {
     if (retainedRevisions.has(oid)) return
     retainedRevisions.add(oid)
     if (!['implementation', 'mixed'].includes(String(row.classification))) return
-    changelogRevisions.add(oid)
+    implementationRevisions.add(oid)
     facts.push({
       id: 'git:' + oid,
       text:
@@ -496,18 +495,6 @@ export async function assembleGenerationEvidence(props: {
     })
   if ([...revisions].some((id) => !retainedRevisions.has(id)))
     limitations.add('Some Git revisions are unavailable in the activity index.')
-  if (
-    props.changelog &&
-    !release.verifiedRevisions.length &&
-    !release.mergedRevisions.length &&
-    !changelogRevisions.size
-  )
-    contentError({
-      message:
-        'A changelog needs recorded verification, a merge, or indexed implementation revisions.',
-    })
-  if (props.changelog && !props.sources.release?.releaseEvidence)
-    limitations.add('No public release evidence was supplied.')
   if (props.sources.release?.releaseEvidence)
     facts.push({
       id: 'release',
@@ -545,7 +532,7 @@ export async function assembleGenerationEvidence(props: {
     conversations: [...conversations.values()],
     revisions: [
       ...new Set([
-        ...changelogRevisions,
+        ...implementationRevisions,
         ...release.verifiedRevisions,
         ...release.mergedRevisions,
       ]),

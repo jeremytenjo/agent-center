@@ -56,7 +56,6 @@ export function DevelopmentContext(props: {
   featureId?: string
   conversationId?: string
   onGenerate?: (context: ContextRow) => void
-  onDraftChangelog?: (context: ContextRow) => void
 }) {
   const [selected, setSelected] = useState<ContextRow>()
   const [confirmation, setConfirmation] = useState<StudioConfirmation | null>(null)
@@ -315,21 +314,6 @@ export function DevelopmentContext(props: {
                   onClick={() => props.onGenerate?.(selected)}
                 >
                   Generate draft
-                </Button>
-              )}
-              {props.onDraftChangelog && context && (
-                <Button
-                  size='sm'
-                  variant='outline'
-                  disabled={busy}
-                  onClick={() =>
-                    props.onDraftChangelog?.({
-                      ...selected,
-                      featureId: context.context.featureId,
-                    })
-                  }
-                >
-                  Draft changelog entry
                 </Button>
               )}
               {(['extract', 'consolidate'] as const).map((operation) => (

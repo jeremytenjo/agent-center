@@ -337,7 +337,8 @@ test('strategies version independently and repository content retains unresolved
   const { strategies } = await call<{ strategies: unknown[] }>({
     operation: 'strategy.list',
   })
-  assert.ok(strategies.length >= 8)
+  // Eight strategies are seeded; the changelog strategy is archived.
+  assert.ok(strategies.length >= 7)
   const input = {
     name: 'Release narrative',
     format: 'announcement',

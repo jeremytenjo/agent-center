@@ -19,7 +19,7 @@ export function StudioDraftRecovery(props: {
     { refreshInterval: 15000 },
   )
   const recovery = useSWR<{
-    edits: { id: string; title: string; category: 'posts' | 'changelog' }[]
+    edits: { id: string; title: string; category: 'posts' }[]
   }>(enabled ? ['generation-recovery-list', projectId] : null, () =>
     generationApi({ body: { operation: 'recovery.list', projectId } }),
   )

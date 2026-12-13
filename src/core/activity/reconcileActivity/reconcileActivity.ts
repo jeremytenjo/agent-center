@@ -1,6 +1,5 @@
 import {
   discoverContentOpportunities,
-  processAutomaticChangelog,
   reconcileContent,
 } from '../../../modules/content/core/coreHooks'
 import { randomUUID } from 'node:crypto'
@@ -385,7 +384,6 @@ export function scheduleActivityReconciliation(props: {
       if (!deferred && !readBoundFeature().featureId) {
         const { project } = await resolveActivityProject({ root: props.root })
         discoverContentOpportunities({ project })
-        void processAutomaticChangelog({ project }).catch(() => reportActivityFailure())
       }
       if (deferred) {
         if (changed) changed.forEach((file) => paths.add(file))

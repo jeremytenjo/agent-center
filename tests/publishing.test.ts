@@ -23,7 +23,6 @@ import {
 } from '../src/modules/content/core/publishing/publishingAdapters/publishingAdapters'
 import { xAdapter } from '../src/modules/content/core/publishing/publishingAdapters/x/x'
 import { linkedInAdapter } from '../src/modules/content/core/publishing/publishingAdapters/linkedIn/linkedIn'
-import { githubReleasesAdapter } from '../src/modules/content/core/publishing/publishingAdapters/githubReleases/githubReleases'
 import { publishingPreview } from '../src/modules/content/core/publishing/publishingPreview/publishingPreview'
 import { publishingQueue } from '../src/modules/content/core/publishing/publishingQueue/publishingQueue'
 import { publishingRequest } from '../src/modules/content/core/publishing/publishingRequest/publishingRequest'
@@ -448,43 +447,6 @@ test('provider transports use official routes and treat ambiguous writes conserv
   assert.equal(
     (await linkedin.publish!({ ...common, part: 0, previous: [] })).receipt.id,
     'urn:li:share:42',
-  )
-  const { adapter: github } = githubReleasesAdapter({
-    fetch: async (url, init) => {
-      if (init?.method === 'GET') return new Response(null, { status: 404 })
-      assert.equal(String(url), 'https://api.github.com/repos/example/repo/releases')
-      assert.equal(JSON.parse(String(init?.body)).target_commitish, 'a'.repeat(40))
-      return Response.json(
-        {
-          id: 10,
-          draft: true,
-          tag_name: 'v1.0',
-          published_at: null,
-          html_url: 'https://github.com/example/repo/releases/tag/v1.0',
-        },
-        { status: 201 },
-      )
-    },
-  })
-  assert.equal(
-    (
-      await github.publish!({
-        ...common,
-        part: 0,
-        previous: [],
-        account: { ...result.account, externalId: 'example/repo' },
-        payload: {
-          ...preview.payload,
-          options: {
-            revision: 'a'.repeat(40),
-            tag: 'v1.0',
-            draft: true,
-            allowTagCreation: true,
-          },
-        },
-      })
-    ).receipt.draft,
-    true,
   )
 })
 
@@ -1097,112 +1059,6 @@ test('LinkedIn uploads media through the Assets API, posts as an organization an
     }),
     /unexpected media upload location/,
   )
-})
-
-test('GitHub releases upload assets onto a private draft, clean up failures, edit and delete', async () => {
-  const release = (props: { draft: boolean }) =>
-    Response.json(
-      {
-        id: 10,
-        draft: props.draft,
-        tag_name: 'v1.0',
-        published_at: props.draft ? null : new Date().toISOString(),
-        html_url: 'https://github.com/example/repo/releases/tag/v1.0',
-      },
-      { status: 201 },
-    )
-  const requests: { url: string; method?: string; body?: unknown }[] = []
-  let failUpload = false
-  const { adapter } = githubReleasesAdapter({
-    fetch: async (input, init) => {
-      const url = String(input)
-      requests.push({
-        url,
-        method: init?.method,
-        body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
-      })
-      if (init?.method === 'GET') return new Response(null, { status: 404 })
-      if (url.startsWith('https://uploads.github.com/'))
-        return failUpload
-          ? new Response(null, { status: 422 })
-          : Response.json(
-              { id: 1, name: 'build.zip', state: 'uploaded' },
-              { status: 201 },
-            )
-      if (init?.method === 'DELETE') return new Response(null, { status: 204 })
-      if (init?.method === 'PATCH') {
-        const body = JSON.parse(String(init.body)) as { draft: boolean }
-        return release({ draft: body.draft })
-      }
-      return release({ draft: true })
-    },
-  })
-  const account = { ...mockAccount, externalId: 'example/repo' }
-  const payload = {
-    projectId: 'p',
-    contentId: 'c',
-    revision: 'r',
-    destination: 'github-releases',
-    adapterVersion: 2,
-    title: 'Release 1.0',
-    text: ['Notes'],
-    media: [{ name: 'build.zip', fingerprint: '0'.repeat(64), size: 3 }],
-    options: { tag: 'v1.0', revision: 'a'.repeat(40), allowTagCreation: true },
-  }
-  const media = [{ info: payload.media[0], bytes: Buffer.from('zip') }]
-  const { receipt } = await adapter.publish!({
-    token,
-    account,
-    payload,
-    media,
-    part: 0,
-    previous: [],
-  })
-  assert.equal(receipt.draft, false)
-  assert.deepEqual(
-    requests.map((item) => item.method + ' ' + new URL(item.url).pathname),
-    [
-      'GET /repos/example/repo/commits/tags%2Fv1.0',
-      'POST /repos/example/repo/releases',
-      'POST /repos/example/repo/releases/10/assets',
-      'PATCH /repos/example/repo/releases/10',
-    ],
-  )
-  assert.equal((requests[1].body as { draft: boolean }).draft, true)
-
-  requests.length = 0
-  failUpload = true
-  await assert.rejects(
-    adapter.publish!({ token, account, payload, media, part: 0, previous: [] }),
-    (error: unknown) => error instanceof PublishingFailure && error.kind === 'rejected',
-  )
-  assert.equal(requests.at(-1)!.method, 'DELETE')
-  assert.ok(!requests.some((item) => item.method === 'PATCH'))
-
-  await assert.rejects(
-    adapter.update!({
-      token,
-      account,
-      receipt,
-      previous: payload,
-      payload: { ...payload, options: { ...payload.options, tag: 'v2.0' } },
-    }),
-    /keeps its tag/,
-  )
-  requests.length = 0
-  const { receipt: edited } = await adapter.update!({
-    token,
-    account,
-    receipt,
-    previous: payload,
-    payload: { ...payload, text: ['Corrected notes'] },
-  })
-  assert.equal(edited.id, '10')
-  assert.equal((requests[0].body as { body: string }).body, 'Corrected notes')
-  assert.deepEqual(await adapter.remove!({ token, account, receipt, payload }), {
-    removed: true,
-  })
-  assert.equal(requests.at(-1)!.method, 'DELETE')
 })
 
 test('X deletes posts through the documented route and treats a missing post as removed', async () => {

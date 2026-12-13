@@ -135,11 +135,9 @@ export function prepareWebsiteEntry(props: { payload: PublishingPayload }): {
   const type =
     typeof options.type === 'string' && options.type.trim()
       ? options.type.trim()
-      : payload.entry?.category === 'changelog'
-        ? 'changelog'
-        : metadataType && knownTypes.includes(metadataType)
-          ? metadataType
-          : 'article'
+      : metadataType && knownTypes.includes(metadataType)
+        ? metadataType
+        : 'article'
   if (!kebab.test(type)) errors.push('The website type must be lowercase, such as "article".')
   const category = typeof options.category === 'string' ? options.category.trim() : ''
   if (!category)

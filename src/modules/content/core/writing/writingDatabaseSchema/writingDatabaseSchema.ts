@@ -158,5 +158,14 @@ export const writingDatabaseSchema: DatabaseSchema = {
       INSERT INTO writing_strategy_versions VALUES ('development-recap', 1, '{"name":"Development recap","description":"","format":"development-recap","audience":[],"objective":"Summarize a period of development and its outcomes.","structure":["Set the time frame","Group related changes","Describe outcomes and remaining work"],"qualityCriteria":[],"recommendations":[]}', '2026-12-03T00:00:00.000Z');
     `,
     },
+    {
+      version: 2,
+      name: 'archive-changelog-strategy',
+      // Changelog content was removed. The strategy stays readable for past
+      // generation runs that reference it, but is no longer offered.
+      sql: `
+      UPDATE writing_strategies SET archived = 1 WHERE id = 'customer-changelog';
+      `,
+    },
   ],
 }

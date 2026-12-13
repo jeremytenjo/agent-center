@@ -87,9 +87,6 @@ export function ContentEvidenceInspector(props: {
       {isLoading && <Skeleton className='h-16' />}
       {evidence && (
         <>
-          {props.entry.category === 'changelog' && (
-            <ReleaseStages entry={props.entry.metadata} evidence={evidence} />
-          )}
           {evidence.contexts.map((context) => (
             <div key={context.id}>
               {context.title}{' '}
@@ -172,72 +169,6 @@ export function ContentEvidenceInspector(props: {
         </>
       )}
     </>
-  )
-}
-
-function ReleaseStages(props: { entry: ContentMetadata; evidence: StudioEvidence }) {
-  const kinds = new Set(props.evidence.milestones.map((item) => item.kind))
-  const release = props.entry.release
-  const stages = [
-    {
-      label: 'Implemented',
-      value:
-        kinds.has('task-reviewed') || kinds.has('task-verified')
-          ? 'Implementation evidence found'
-          : 'No task evidence in package',
-    },
-    {
-      label: 'Verified',
-      value: kinds.has('task-verified')
-        ? 'Verification record found'
-        : release?.verifiedRevisions.length
-          ? 'Referenced, awaiting verification'
-          : 'No evidence recorded',
-    },
-    {
-      label: 'Approved',
-      value: kinds.has('merge-approved')
-        ? 'Human merge approval found'
-        : release?.approvedMergeReviews.length
-          ? 'Review referenced'
-          : 'No merge approval recorded',
-    },
-    {
-      label: 'Merged',
-      value: kinds.has('merged')
-        ? 'Local merge record found'
-        : release?.mergedRevisions.length
-          ? 'Revision referenced'
-          : 'No merge evidence recorded',
-    },
-    {
-      label: 'Released',
-      value: release?.releaseEvidence
-        ? 'Release evidence referenced'
-        : 'No release evidence recorded',
-    },
-    {
-      label: 'Deployed',
-      value: release?.deploymentEvidence
-        ? 'Deployment evidence referenced'
-        : 'No deployment evidence recorded',
-    },
-    {
-      label: 'Published',
-      value: props.entry.publications.some((item) => item.status === 'published')
-        ? 'Publication record supplied'
-        : 'No publication record supplied',
-    },
-  ]
-  return (
-    <dl className='grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs'>
-      {stages.map((stage) => (
-        <div key={stage.label} className='contents'>
-          <dt className='font-medium'>{stage.label}</dt>
-          <dd className='text-muted-foreground'>{stage.value}</dd>
-        </div>
-      ))}
-    </dl>
   )
 }
 

@@ -82,14 +82,6 @@ export async function publishingPreview(props: {
     )
   if (entry.metadata.publications.length >= 32)
     errors.push('This entry has reached its portable publication history limit.')
-  if (
-    entry.category === 'changelog' &&
-    !entry.metadata.release?.releaseEvidence &&
-    !entry.metadata.release?.deploymentEvidence
-  )
-    errors.push(
-      'Add explicit release or deployment evidence before publishing this changelog.',
-    )
   entry.diagnostics
     .filter((item) => item.severity === 'error')
     .forEach((item) => errors.push(item.message))
@@ -195,14 +187,13 @@ export async function publishingPreview(props: {
   const assertions = inspectReleaseAssertions({
     text: [entry.metadata.title, ...text].join('\n'),
   })
-  const release = entry.metadata.release
-  if (assertions.release && !release?.releaseEvidence)
+  if (assertions.release)
     warnings.push(
-      'The text refers to release or public availability. Review its release evidence before publishing.',
+      'The text refers to release or public availability. Confirm it is released before publishing.',
     )
-  if (assertions.deployment && !release?.deploymentEvidence)
+  if (assertions.deployment)
     warnings.push(
-      'The text refers to deployment. Review its deployment evidence before publishing.',
+      'The text refers to deployment. Confirm it is deployed before publishing.',
     )
   if (evidence.truncated)
     warnings.push(
@@ -259,15 +250,6 @@ export async function publishingPreview(props: {
             type: entry.metadata.type,
             tags: entry.metadata.tags,
             relatedPosts: entry.metadata.relatedPosts,
-            ...(entry.metadata.release
-              ? {
-                  release: {
-                    identifier: entry.metadata.release.identifier,
-                    releaseEvidence: entry.metadata.release.releaseEvidence,
-                    mergedRevisions: entry.metadata.release.mergedRevisions,
-                  },
-                }
-              : {}),
           },
         }
       : {}),
@@ -290,7 +272,6 @@ export async function publishingPreview(props: {
     project: props.project,
     source: {
       path: entry.path,
-      release: entry.metadata.release,
       milestones: evidence.milestones.map((item) => ({
         kind: item.kind,
         revision: item.revision,

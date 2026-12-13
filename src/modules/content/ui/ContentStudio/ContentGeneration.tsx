@@ -124,10 +124,6 @@ const presetGuidance: Record<string, { structure: string[]; length: string }> = 
     structure: ['Themes', 'Notable outcomes', 'Unresolved work'],
     length: 'Group related work without listing routine activity.',
   },
-  'release-note': {
-    structure: ['Customer-facing improvements', 'Relevant limitations or availability'],
-    length: 'Use short entries grouped by impact.',
-  },
 }
 
 export function ContentGeneration(props: {
@@ -156,12 +152,7 @@ export function ContentGeneration(props: {
     releaseUrl: initial.release?.releaseEvidence ?? '',
     deploymentUrl: initial.release?.deploymentEvidence ?? '',
   })
-  const [format, setFormat] = useState(
-    props.target.category === 'changelog' ? 'release-note' : 'article',
-  )
-  const [category, setCategory] = useState<GenerationInput['category']>(
-    props.target.category ?? 'posts',
-  )
+  const [format, setFormat] = useState('article')
   const [profile, setProfile] = useState('')
   const [strategy, setStrategy] = useState('')
   const [profileVersion, setProfileVersion] = useState('')
@@ -170,10 +161,7 @@ export function ContentGeneration(props: {
   const [instructions, setInstructions] = useState('')
   const [preview, setPreview] = useState<{ report: Preview; input: GenerationInput }>()
   const [authorized, setAuthorized] = useState(false)
-  const [automatic, setAutomatic] = useState(false)
-  const [consolidate, setConsolidate] = useState(false)
   const [recap, setRecap] = useState(false)
-  const [policyMessage, setPolicyMessage] = useState('')
   const [busy, setBusy] = useState('')
   const [error, setError] = useState<unknown>()
   const [generated, setGenerated] = useState<GeneratedDraft>()
@@ -249,7 +237,6 @@ export function ContentGeneration(props: {
   const clearAuthorization = () => {
     setPreview(undefined)
     setAuthorized(false)
-    setAutomatic(false)
   }
   const run = async (label: string, action: () => Promise<void>) => {
     setBusy(label)
@@ -266,7 +253,7 @@ export function ContentGeneration(props: {
     run('Preparing evidence…', async () => {
       clearAuthorization()
       const input = generationInput.parse({
-        category: format === 'release-note' ? 'changelog' : category,
+        category: 'posts',
         sources: {
           opportunityIds: initial.opportunityIds,
           contextIds: split(sources.contexts),
@@ -441,20 +428,6 @@ export function ContentGeneration(props: {
                   clearAuthorization()
                 }}
               />
-              {format !== 'release-note' && (
-                <StudioSelect
-                  label='Save under'
-                  value={category}
-                  options={[
-                    { value: 'posts', label: 'Posts' },
-                    { value: 'changelog', label: 'Changelog' },
-                  ]}
-                  onChange={(value) => {
-                    setCategory(value === 'changelog' ? 'changelog' : 'posts')
-                    clearAuthorization()
-                  }}
-                />
-              )}
               <StudioSelect
                 label='Writing profile'
                 value={selectedProfile || 'none'}
@@ -611,65 +584,6 @@ export function ContentGeneration(props: {
                     : 'Claude Code sign-in'}
                   ).
                 </label>
-                {format === 'release-note' && !preview.report.writing.requiresReview && (
-                  <StudioSection title='Automatic changelog policy'>
-                    <label className='flex items-start gap-2'>
-                      <Checkbox
-                        checked={automatic}
-                        onCheckedChange={(value) => setAutomatic(value === true)}
-                      />
-                      Authorize this model and these profile and strategy versions for
-                      private drafts after future approved merges. Automatic drafts omit
-                      writing examples.
-                    </label>
-                    <label className='flex items-start gap-2'>
-                      <Checkbox
-                        checked={consolidate}
-                        onCheckedChange={(value) => setConsolidate(value === true)}
-                      />
-                      Group approved merges into a project changelog draft
-                    </label>
-                    <Button
-                      size='sm'
-                      variant='outline'
-                      className='self-start'
-                      disabled={!automatic || Boolean(busy)}
-                      onClick={() =>
-                        void run('Saving policy…', async () => {
-                          await generationApi({
-                            body: {
-                              operation: 'policy.set',
-                              projectId,
-                              policy: {
-                                mode: 'prepare',
-                                authorizeModelUse: true,
-                                consolidate,
-                                modelId: preview.report.model.id,
-                                modelName: preview.report.model.name,
-                                mechanism: preview.report.model.mechanism,
-                                provider: preview.report.model.provider,
-                                account: preview.report.model.account,
-                                writing: {
-                                  ...preview.input.writing,
-                                  profileVersion: preview.report.writing.profile.version,
-                                  strategyVersion:
-                                    preview.report.writing.strategy.version,
-                                },
-                              },
-                            },
-                          })
-                          setAutomatic(false)
-                          setPolicyMessage(
-                            'Automatic changelog preparation enabled for this project.',
-                          )
-                        })
-                      }
-                    >
-                      Approve automatic preparation
-                    </Button>
-                    {policyMessage && <p role='status'>{policyMessage}</p>}
-                  </StudioSection>
-                )}
                 <Button
                   size='sm'
                   className='self-start'

@@ -184,7 +184,7 @@ export function CommandBar(props: {
       id: 'content-studio',
       group: 'tabs',
       label: 'Content Studio',
-      value: 'Content Studio posts changelog writing context',
+      value: 'Content Studio posts writing context',
       icon: PenLineIcon,
       shortcut: null,
       onSelect: () => props.onFocusTab('content-studio'),

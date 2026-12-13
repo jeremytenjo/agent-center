@@ -98,17 +98,6 @@ export function validateMetadata(props: { value: unknown; category: ContentCateg
         .map((issue) => `${issue.path.join('.') || 'Frontmatter'}: ${issue.message}`)
         .join(' '),
     })
-  if (props.category === 'posts' && parsed.data.release)
-    contentError({ message: 'Release metadata belongs in changelog entries.' })
-  if (
-    props.category === 'changelog' &&
-    parsed.data.status === 'published' &&
-    !parsed.data.release?.releaseEvidence &&
-    !parsed.data.release?.deploymentEvidence
-  )
-    contentError({
-      message: 'A published changelog requires explicit release or deployment evidence.',
-    })
   return { metadata: parsed.data }
 }
 

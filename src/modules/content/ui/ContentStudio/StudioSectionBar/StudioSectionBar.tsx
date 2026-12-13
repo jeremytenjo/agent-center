@@ -54,7 +54,6 @@ export function StudioSubsection(props: {
       label: 'Draft type',
       options: [
         ['posts', 'Posts'],
-        ['changelog', 'Changelog'],
       ],
     },
     sources: {

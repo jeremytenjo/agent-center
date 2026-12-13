@@ -6,10 +6,7 @@ import { Badge } from '../../../../components/ui/badge'
 import { Textarea } from '../../../../components/ui/textarea'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../../../components/ui/tabs'
-import {
-  editorialStatusSchema,
-  type ContentMetadata,
-} from '../../../../schemas/content.schema'
+import { editorialStatusSchema } from '../../../../schemas/content.schema'
 import type { ContentMutation } from '../../core/content/contentRepository/contentRepository'
 import {
   attachStudioMedia,
@@ -47,7 +44,6 @@ type EditorialDraft = {
   body?: string
   fields: EditFields
   listDrafts: Record<string, string>
-  releaseDrafts: Record<string, string>
 }
 const retainedDrafts = new Map<string, EditorialDraft>()
 
@@ -81,17 +77,6 @@ const listFields = [
   ['revisions', 'Git revisions'],
   ['knowledgeRecords', 'Knowledge record IDs'],
 ] as const
-const releaseLists = [
-  ['verifiedRevisions', 'Verified revisions'],
-  ['approvedMergeReviews', 'Approved merge reviews'],
-  ['mergedRevisions', 'Merged revisions'],
-  ['targetBranches', 'Target branches'],
-] as const
-const releaseText = [
-  ['identifier', 'Release identifier'],
-  ['releaseEvidence', 'Release evidence URL'],
-  ['deploymentEvidence', 'Deployment evidence URL'],
-] as const
 
 export function ContentEditor(props: {
   reference: ContentReference
@@ -114,7 +99,6 @@ export function ContentEditor(props: {
   const [body, setBody] = useState(restored?.body)
   const [fields, setFields] = useState<EditFields>(restored?.fields ?? {})
   const [listDrafts, setListDrafts] = useState(restored?.listDrafts ?? {})
-  const [releaseDrafts, setReleaseDrafts] = useState(restored?.releaseDrafts ?? {})
   const [inspector, setInspector] = useState(true)
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState<unknown>()
@@ -125,7 +109,7 @@ export function ContentEditor(props: {
   const [bodyView, setBodyView] = useState('write')
   const dirty =
     body !== undefined ||
-    [fields, listDrafts, releaseDrafts].some((item) => Object.keys(item).length > 0)
+    [fields, listDrafts].some((item) => Object.keys(item).length > 0)
   const latest = data?.entry
   const entry = base ?? latest
   const recovery = useContentRecovery({
@@ -133,7 +117,7 @@ export function ContentEditor(props: {
     reference: props.reference,
     draft:
       dirty && entry
-        ? { token: entry.token, body, fields, listDrafts, releaseDrafts }
+        ? { token: entry.token, body, fields, listDrafts }
         : undefined,
   })
   const conflict = Boolean(dirty && base && latest && base.token !== latest.token)
@@ -149,17 +133,15 @@ export function ContentEditor(props: {
       body,
       fields,
       listDrafts,
-      releaseDrafts,
     })
     window.addEventListener('beforeunload', warnBeforeDiscardingDrafts)
-  }, [body, dirty, draftKey, entry, fields, id, listDrafts, projectId, releaseDrafts])
+  }, [body, dirty, draftKey, entry, fields, id, listDrafts, projectId])
   function reset() {
     clearRetainedDraft({ key: draftKey })
     void recovery.clear()
     setBody(undefined)
     setFields({})
     setListDrafts({})
-    setReleaseDrafts({})
   }
   async function perform(propsAction: {
     operation: () => Promise<{ entry?: StudioEntry }>
@@ -210,23 +192,6 @@ export function ContentEditor(props: {
       listFields.forEach(([key]) => {
         if (listDrafts[key] !== undefined) patch[key] = split(listDrafts[key])
       })
-      if (Object.keys(releaseDrafts).length) {
-        const release: NonNullable<ContentMetadata['release']> = {
-          verifiedRevisions: [],
-          approvedMergeReviews: [],
-          mergedRevisions: [],
-          targetBranches: [],
-          ...entry.metadata.release,
-        }
-        releaseLists.forEach(([key]) => {
-          if (releaseDrafts[key] !== undefined) release[key] = split(releaseDrafts[key])
-        })
-        releaseText.forEach(([key]) => {
-          if (releaseDrafts[key] !== undefined)
-            release[key] = releaseDrafts[key].trim() || undefined
-        })
-        patch.release = release
-      }
       void perform({
         operation: () =>
           write({ action: 'update', id, expected: entry.token, fields: patch, body }),
@@ -375,7 +340,6 @@ export function ContentEditor(props: {
                   setBody(recovered.draft.body)
                   setFields(recovered.draft.fields as EditFields)
                   setListDrafts(recovered.draft.listDrafts)
-                  setReleaseDrafts(recovered.draft.releaseDrafts)
                   recovery.hideRecovery()
                 }
                 if (recovered.conflict)
@@ -755,45 +719,11 @@ export function ContentEditor(props: {
                 </form>
               )}
             </StudioSection>
-            <StudioSection title='Publication and release'>
+            <StudioSection title='Publication'>
               <p className='text-xs text-muted-foreground'>
                 Anyone with repository access can read drafts saved there. Confirm remote
                 repository visibility separately.
               </p>
-              {entry.category === 'changelog' && (
-                <>
-                  {releaseLists.map(([key, label]) => (
-                    <StudioText
-                      key={key}
-                      label={label}
-                      value={
-                        releaseDrafts[key] ??
-                        entry.metadata.release?.[key]?.join(', ') ??
-                        ''
-                      }
-                      onChange={(value) =>
-                        setReleaseDrafts((previous) => ({ ...previous, [key]: value }))
-                      }
-                      disabled={busy}
-                    />
-                  ))}
-                  {releaseText.map(([key, label]) => (
-                    <StudioText
-                      key={key}
-                      label={label}
-                      value={releaseDrafts[key] ?? entry.metadata.release?.[key] ?? ''}
-                      onChange={(value) =>
-                        setReleaseDrafts((previous) => ({ ...previous, [key]: value }))
-                      }
-                      disabled={busy}
-                    />
-                  ))}
-                  <p className='text-xs text-muted-foreground'>
-                    Record release and deployment evidence separately. Deployment requires
-                    its own evidence.
-                  </p>
-                </>
-              )}
               <PublicationFields
                 records={metadata.publications}
                 disabled={busy}

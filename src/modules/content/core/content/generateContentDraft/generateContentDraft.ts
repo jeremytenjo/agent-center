@@ -56,7 +56,6 @@ export async function prepareContentGeneration(props: {
   const { evidence } = await assembleGenerationEvidence({
     project: props.project,
     sources: props.input.sources,
-    changelog: props.input.category === 'changelog',
   })
   const { context } = resolveWritingContext({
     store: { database, project: props.project },
@@ -500,7 +499,6 @@ export async function saveContentGeneration(props: {
     const { evidence } = await assembleGenerationEvidence({
       project: props.project,
       sources: selectors,
-      changelog: draft.category === 'changelog',
     })
     if (evidence.fingerprint !== draft.fingerprint)
       contentError({
@@ -565,38 +563,6 @@ export async function saveContentGeneration(props: {
         ]),
       ].slice(0, 8),
     },
-    ...(draft.category === 'changelog'
-      ? {
-          release: {
-            ...previous?.entry.metadata.release,
-            ...draft.release,
-            verifiedRevisions: [
-              ...new Set([
-                ...(previous?.entry.metadata.release?.verifiedRevisions ?? []),
-                ...draft.release.verifiedRevisions,
-              ]),
-            ].slice(0, 64),
-            mergedRevisions: [
-              ...new Set([
-                ...(previous?.entry.metadata.release?.mergedRevisions ?? []),
-                ...draft.release.mergedRevisions,
-              ]),
-            ].slice(0, 64),
-            approvedMergeReviews: [
-              ...new Set([
-                ...(previous?.entry.metadata.release?.approvedMergeReviews ?? []),
-                ...draft.release.approvedMergeReviews,
-              ]),
-            ].slice(0, 64),
-            targetBranches: [
-              ...new Set([
-                ...(previous?.entry.metadata.release?.targetBranches ?? []),
-                ...draft.release.targetBranches,
-              ]),
-            ].slice(0, 64),
-          },
-        }
-      : {}),
   }
   try {
     await mutateContent({

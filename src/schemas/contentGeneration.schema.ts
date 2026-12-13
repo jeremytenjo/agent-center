@@ -3,6 +3,7 @@ import {
   contentCategorySchema,
   contentIdSchema,
   contentFieldsSchema,
+  releaseEvidenceSchema,
 } from './content.schema'
 import { featureIdSchema } from './ids'
 import { knowledgeContextId } from './knowledge.schema'
@@ -28,7 +29,6 @@ export const generationFormats = [
   ['technical-discovery', 'Technical discovery'],
   ['tutorial', 'Tutorial'],
   ['development-recap', 'Development recap'],
-  ['release-note', 'Customer changelog'],
 ] as const
 
 const revision = contentFieldsSchema.shape.revisions.unwrap().element
@@ -45,14 +45,7 @@ export const generationSources = z.strictObject({
   recap: z.boolean().optional(),
   contentId: contentIdSchema.optional(),
   topic: z.string().trim().min(1).max(500).optional(),
-  release: contentFieldsSchema.shape.release
-    .unwrap()
-    .pick({
-      identifier: true,
-      releaseEvidence: true,
-      deploymentEvidence: true,
-    })
-    .optional(),
+  release: releaseEvidenceSchema.optional(),
 })
 
 export const generationInput = z.strictObject({

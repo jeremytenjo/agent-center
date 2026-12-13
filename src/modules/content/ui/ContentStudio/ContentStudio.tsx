@@ -53,7 +53,7 @@ import { ContentConversations } from './ContentConversations'
 import { StudioDraftRecovery } from './StudioDraftRecovery/StudioDraftRecovery'
 import { StudioSectionBar, StudioSubsection } from './StudioSectionBar/StudioSectionBar'
 
-type EditorialView = 'posts' | 'changelog'
+type EditorialView = 'posts'
 const initialFilters = {
   search: '',
   type: '',
@@ -196,10 +196,10 @@ export function ContentStudio(props: {
   const openCreate = () => {
     if (!isEditorial) return
     setTitle('')
-    setType(view === 'changelog' ? 'release-note' : 'article')
+    setType('article')
     setCreateError(undefined)
     setTarget(targetProjectId ?? '')
-    setCreateTarget({ category: view })
+    setCreateTarget({ category: 'posts' })
   }
   const create = async () => {
     if (busy || !target || !title.trim() || !createTarget) return
@@ -290,11 +290,9 @@ export function ContentStudio(props: {
           section='drafts'
           active={section === 'drafts'}
           value={editorialView}
-          onChange={(value) =>
-            setEditorialView(value === 'changelog' ? 'changelog' : 'posts')
-          }
+          onChange={() => setEditorialView('posts')}
         >
-          {(['posts', 'changelog'] as const).map((category) => {
+          {(['posts'] as const).map((category) => {
             const editor = editors[category]
             return (
               <TabsContent
@@ -627,10 +625,7 @@ export function ContentStudio(props: {
           <ContentOpportunities
             key={selectedProjectId ?? props.workspaceId}
             active={visible && view === 'opportunities'}
-            global={all}
-            projectId={selectedProjectId}
-            currentProjectId={currentProjectId}
-            projects={projects}
+            projectId={targetProjectId}
             onGenerate={setGeneration}
             onOpen={openGenerated}
             onOpenFile={onOpenFile}
@@ -675,21 +670,6 @@ export function ContentStudio(props: {
                   projectId: context.projectId,
                   sources: { contextIds: [context.id] },
                 })
-              }
-              onDraftChangelog={
-                editors.changelog
-                  ? undefined
-                  : (context) => {
-                      setTitle(context.title)
-                      setType('release-note')
-                      setTarget(context.projectId)
-                      setCreateError(undefined)
-                      setCreateTarget({
-                        category: 'changelog',
-                        featureId: context.featureId ?? undefined,
-                        contextId: context.id,
-                      })
-                    }
               }
             />
           </TabsContent>
@@ -742,9 +722,7 @@ export function ContentStudio(props: {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {createTarget?.category === 'changelog'
-                ? 'New changelog entry'
-                : 'New post'}
+              New post
             </DialogTitle>
             <DialogDescription>
               {createTarget?.featureId

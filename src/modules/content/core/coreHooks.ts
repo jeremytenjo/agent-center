@@ -10,5 +10,4 @@ export { checkMediaBytes } from './content/contentRepository/utils/contentMarkdo
 export { contentError } from './content/contentRepository/utils/contentFiles'
 export { resolveContentProjects } from './content/resolveContentProjects/resolveContentProjects'
 export { discoverContentOpportunities } from './content/discoverContentOpportunities/discoverContentOpportunities'
-export { processAutomaticChangelog } from './content/contentGenerationPolicy/contentGenerationPolicy'
 export { reconcileContent } from './content/contentIndex/contentIndex'

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { featureIdSchema } from './ids'
 import { knowledgeContextId } from './knowledge.schema'
 
-export const contentCategorySchema = z.enum(['posts', 'changelog'])
+export const contentCategorySchema = z.enum(['posts'])
 export const editorialStatusSchema = z.enum([
   'draft',
   'in-review',
@@ -98,18 +98,6 @@ export const contentFieldsSchema = z
     writingProfileVersion: name.optional(),
     contentStrategy: name.optional(),
     contentStrategyVersion: name.optional(),
-    release: z
-      .object({
-        verifiedRevisions: z.array(revision).max(64).default([]),
-        approvedMergeReviews: references,
-        mergedRevisions: z.array(revision).max(64).default([]),
-        targetBranches: references,
-        identifier: name.optional(),
-        releaseEvidence: link.optional(),
-        deploymentEvidence: link.optional(),
-      })
-      .strict()
-      .optional(),
   })
   .strict()
 
@@ -155,6 +143,13 @@ export const contentMetadataSchema = contentFieldsSchema
         message: 'Use one record per media file.',
       })
   })
+
+/** Release and deployment links a generation request can cite as evidence. */
+export const releaseEvidenceSchema = z.strictObject({
+  identifier: name.optional(),
+  releaseEvidence: link.optional(),
+  deploymentEvidence: link.optional(),
+})
 
 export type ContentCategory = z.infer<typeof contentCategorySchema>
 export type ContentMetadata = z.infer<typeof contentMetadataSchema>

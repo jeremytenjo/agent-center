@@ -531,13 +531,6 @@ function projectOpportunity(props: {
   const topicOnly = !recorded && !milestone
   const name = String(context?.title ?? feature ?? 'Development milestone')
   const title = lead?.title ?? (name === feature ? name.replace(/[-_]+/g, ' ') : name)
-  const changelog =
-    approvedMerge &&
-    props.database
-      .prepare(
-        "SELECT json_extract(config, '$.mode') AS mode FROM content_generation_policies WHERE project_id = ?",
-      )
-      .get(props.project.projectId)?.mode !== 'manual'
   const reasons = [
     ...(approvedMerge ? ['Recorded merge linked to an explicit approval'] : []),
     ...(milestones.some((item) => item.kind === 'task-verified')
@@ -576,7 +569,6 @@ function projectOpportunity(props: {
       'article',
       'x-post',
       ...(lead?.type === 'discovery' ? ['technical-discovery'] : []),
-      ...(changelog ? ['release-note'] : []),
     ],
     recordIds: evidence.map((record) => record.id),
     milestones: milestones.map((item) => String(item.id)),

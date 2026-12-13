@@ -80,7 +80,7 @@ test('the shared header switches between Projects, Content Studio, and Settings'
   }
 })
 
-test('switching editorial tabs and reopening keeps an unsaved draft bound to its project', async () => {
+test('switching tabs and reopening keeps an unsaved draft bound to its project', async () => {
   const writes: unknown[] = []
   const catalog = {
     currentProjectId: 'project-one',
@@ -155,8 +155,8 @@ test('switching editorial tabs and reopening keeps an unsaved draft bound to its
   await markdownTab(screen)
   const editor = screen.getByRole('textbox', { name: 'Markdown body' })
   await editor.fill('Unsaved draft')
-  await screen.getByRole('tab', { name: 'Changelog' }).click()
-  await screen.getByRole('tab', { name: 'Posts' }).click()
+  await screen.getByRole('tab', { name: 'Opportunities' }).click()
+  await screen.getByRole('tab', { name: 'Drafts' }).click()
   await markdownTab(screen)
   await expect.element(editor).toHaveValue('Unsaved draft')
   await expect.element(screen.getByText('Project one / Project content')).toBeVisible()
@@ -275,7 +275,7 @@ test('generation asks for model authorization after showing its evidence', async
   await expect.element(generate).toBeEnabled()
 })
 
-test('opportunity controls keep advanced filters and changelog policy out of the browsing view', async () => {
+test('opportunity controls keep advanced filters out of the browsing view', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (_url: string, request?: RequestInit) => {
@@ -290,8 +290,6 @@ test('opportunity controls keep advanced filters and changelog policy out of the
       if (body.operation === 'opportunities') return Response.json({ opportunities: [] })
       if (body.operation === 'generation.pending') return Response.json({ drafts: [] })
       if (body.operation === 'recovery.list') return Response.json({ edits: [] })
-      if (body.operation === 'policy.get')
-        return Response.json({ policy: { mode: 'suggest' } })
       return Response.json({})
     }),
   )
@@ -309,11 +307,7 @@ test('opportunity controls keep advanced filters and changelog policy out of the
   await screen.getByRole('button', { name: 'Clear filters', exact: true }).click()
   await expect.element(screen.getByText('No opportunities yet')).toBeVisible()
   await screen.getByRole('button', { name: 'Opportunity actions' }).click()
-  await screen.getByRole('menuitem', { name: 'Changelog policy' }).click()
-  const policy = screen.getByRole('dialog', { name: 'Changelog policy' })
-  await expect
-    .element(policy.getByRole('combobox', { name: 'After an approved merge' }))
-    .toHaveTextContent('Suggest a changelog')
+  expect(screen.getByRole('menuitem', { name: /changelog/i }).elements()).toHaveLength(0)
 })
 
 test('conversations tab lists tracked conversation titles and their discovery outcome', async () => {
@@ -441,11 +435,7 @@ test('exploring a conversation starts a Content Agent chat with the conversation
   expect(window.location.hash).toContain('conversation=creator-chat')
 })
 
-test('opportunities show their evidence and support project-scoped generation and multi-selection', async () => {
-  const projects = [
-    { projectId: 'one', name: 'First project' },
-    { projectId: 'two', name: 'Second project' },
-  ]
+test('opportunities show their evidence and support generation and multi-selection', async () => {
   const opportunity = (id: string, projectId: string, title: string) => ({
     id,
     projectId,
@@ -478,7 +468,7 @@ test('opportunities show their evidence and support project-scoped generation an
           opportunities: [
             opportunity('first', 'one', 'Search uses a smaller index'),
             opportunity('second', 'one', 'Cache keeps repeated work local'),
-            opportunity('third', 'two', 'Sync queues offline writes'),
+            opportunity('third', 'one', 'Sync queues offline writes'),
           ],
         })
       if (body.operation === 'opportunity.evidence')
@@ -503,8 +493,7 @@ test('opportunities show their evidence and support project-scoped generation an
       <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
         <ContentOpportunities
           active
-          global
-          projects={projects}
+          projectId='one'
           onGenerate={generate}
           onOpen={() => {}}
         />
@@ -525,15 +514,8 @@ test('opportunities show their evidence and support project-scoped generation an
   })
 
   await screen.getByRole('button', { name: 'Start from context' }).click()
-  const picker = screen.getByRole('dialog', { name: 'Start from context' })
-  await expect
-    .element(picker.getByRole('button', { name: 'Continue to draft' }))
-    .toBeDisabled()
-  await picker.getByRole('combobox', { name: 'Project', exact: true }).click()
-  await screen.getByRole('option', { name: 'Second project' }).click()
-  await picker.getByRole('button', { name: 'Continue to draft' }).click()
   expect(generate).toHaveBeenLastCalledWith({
-    projectId: 'two',
+    projectId: 'one',
     sources: { featureIds: [] },
   })
 
@@ -543,15 +525,12 @@ test('opportunities show their evidence and support project-scoped generation an
     .getByRole('checkbox', { name: 'Select Search uses a smaller index' })
     .click()
   await expect.element(combined).toBeDisabled()
-  await expect
-    .element(screen.getByRole('checkbox', { name: 'Select Sync queues offline writes' }))
-    .toBeDisabled()
   await screen
     .getByRole('checkbox', { name: 'Select Cache keeps repeated work local' })
     .click()
   await expect
     .element(screen.getByRole('status'))
-    .toHaveTextContent('2 selected · First project')
+    .toHaveTextContent('2 selected')
   await combined.click()
   expect(generate).toHaveBeenLastCalledWith({
     projectId: 'one',

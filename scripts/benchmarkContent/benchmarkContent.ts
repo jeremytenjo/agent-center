@@ -282,7 +282,6 @@ try {
         body: 'Private edit for recovery.',
         fields: {},
         listDrafts: {},
-        releaseDrafts: {},
       },
     },
   })

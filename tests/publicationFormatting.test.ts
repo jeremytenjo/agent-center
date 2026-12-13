@@ -101,7 +101,7 @@ test('LinkedIn gets one plain-text post and warns about removed inline images', 
 })
 
 test('Markdown destinations keep the saved Markdown', () => {
-  ;['github-releases', 'project-website', 'manual'].forEach((id) => {
+  ;['project-website', 'manual'].forEach((id) => {
     const adapter = defaultPublishingRegistry.get(id)
     assert.ok(adapter, id)
     assert.equal(adapter.formatText, undefined)

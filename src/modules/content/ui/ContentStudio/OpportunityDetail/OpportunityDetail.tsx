@@ -38,7 +38,7 @@ import { generationApi } from '../studioApi'
 export type OpenStudioEntry = (entry: {
   projectId: string
   id: string
-  category: 'posts' | 'changelog'
+  category: 'posts'
 }) => void
 
 export function opportunityTitle(props: { item: Opportunity }) {
@@ -220,7 +220,7 @@ export function OpportunityDetail(props: {
     entries: {
       id: string
       title: string
-      category: 'posts' | 'changelog'
+      category: 'posts'
       status: string
     }[]
   }>(['opportunity-related', item.projectId, item.id], () =>

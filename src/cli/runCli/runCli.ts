@@ -138,11 +138,11 @@ Development activity:
   ac activity external bind <integration> <native-session> --root <checkout>
 
 Content:
-  ac content list [--all | --project <id>] [--feature <id>] [--category posts|changelog]
+  ac content list [--all | --project <id>] [--feature <id>]
     [--type <type>] [--status <status>] [--tag <tag>] [--context <id>]
     [--since <ISO time>] [--until <ISO time>] [--search <phrase>] [--limit <n>] [--offset <n>]
   ac content show | evidence <id> [--project <id>]
-  ac content create --title <title> --type <type> [--category posts|changelog] [--feature <id>]
+  ac content create --title <title> --type <type> [--feature <id>]
     [--fields <JSON object>] [--body <text> | --body-file <file>] [--slug <slug>]
   ac content update <id> --expected <token> [--fields <JSON object>] [--body <text> | --body-file <file>]
   ac content rename <id> --expected <token> --slug <slug>

@@ -1,8 +1,4 @@
 import {
-  contentGenerationPolicy,
-  processAutomaticChangelog,
-} from '../src/modules/content/core/content/contentGenerationPolicy/contentGenerationPolicy'
-import {
   purgeActivityContext,
   writeActivityContext,
 } from '../src/core/activity/conversationContext/conversationContext'
@@ -284,7 +280,6 @@ test('deduplicates concurrent model work, saves a repository draft and detects s
         body: 'Unsaved editorial edit',
         fields: {},
         listDrafts: {},
-        releaseDrafts: {},
       },
     },
   })
@@ -360,60 +355,6 @@ test('invalidates running generation when a source record disappears', async (t)
       .get(project.projectId)?.state,
     'invalidated',
   )
-})
-
-test('changelog refuses topic-only content and accepts verified feature revisions', async (t) => {
-  const { root, project, input, database } = await fixture({ t })
-  const { strategy } = (await writingRequest({
-    root,
-    request: {
-      operation: 'strategy.create',
-      input: { name: 'Changelog', format: 'release-note' },
-    },
-  })) as { strategy: { id: string } }
-  const change = generationInput.parse({
-    ...input,
-    category: 'changelog',
-    sources: { topic: 'An idea' },
-    writing: { ...input.writing, strategyId: strategy.id, format: 'release-note' },
-  })
-  await assert.rejects(
-    previewContentGeneration({ project, input: change }),
-    /changelog needs/,
-  )
-  await mkdir(join(root, 'features', 'cache-work'), { recursive: true })
-  await writeFile(join(root, 'features', 'cache-work', 'feature.ts'), '')
-  const revision = 'a'.repeat(40)
-  const sourceRef = 'features/cache-work/.agent-center/state.json#T-01'
-  const occurredAt = new Date().toISOString()
-  database
-    .prepare('INSERT INTO activity_git_feature_evidence VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(
-      project.projectId,
-      'verified-fixture',
-      'cache-work',
-      'task-verified',
-      occurredAt,
-      revision,
-      sourceRef,
-      JSON.stringify({
-        featureId: 'cache-work',
-        kind: 'task-verified',
-        occurredAt,
-        sourceRef,
-        oid: revision,
-      }),
-    )
-  const selected = {
-    ...change,
-    sources: { ...change.sources, featureIds: ['cache-work'] },
-  }
-  const { preview } = await previewContentGeneration({ project, input: selected })
-  assert.deepEqual(preview.evidence.release.verifiedRevisions, [revision])
-  assert.ok(
-    preview.evidence.limitations.includes('No public release evidence was supplied.'),
-  )
-  assert.equal(preview.evidence.featureId, 'cache-work')
 })
 
 test('explicit Git ranges include implementation and omit content-only changes', async (t) => {
@@ -506,130 +447,6 @@ test('Git discovery filters routine changes and preserves an evidence-backed pro
   const source = report.factSources.find((fact) => fact.id === 'git:' + revision)
   assert.equal(source?.record?.title, 'Git revision')
   assert.equal(source.record.body, revision + '\n\nReproduce cache race condition')
-})
-
-test('approved automatic changelog policy prepares one private draft per merge revision', async (t) => {
-  const { root, project, input, database } = await fixture({ t })
-  const { strategy } = (await writingRequest({
-    root,
-    request: {
-      operation: 'strategy.create',
-      input: { name: 'Automatic notes fixture', format: 'release-note' },
-    },
-  })) as { strategy: { id: string } }
-  const executable = join(root, 'fixture-claude')
-  await writeFile(
-    executable,
-    `#!/usr/bin/env node
-if (process.argv[2] === 'auth') console.log(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty', subscriptionType: 'pro' }))
-else {
-  process.stdin.resume()
-  process.stdin.on('end', () => console.log(JSON.stringify({
-    result: JSON.stringify({
-      title: 'Customer changelog fixture', titleCitations: [], media: [], editorialNotes: [],
-      blocks: [{ markdown: 'Review the local implementation change.', kind: 'editorial', citations: [] }],
-    }),
-  })))
-}
-`,
-  )
-  await chmod(executable, 0o700)
-  const original = process.env.AC_CLAUDE_COMMAND
-  process.env.AC_CLAUDE_COMMAND = executable
-  t.after(() => {
-    if (original === undefined) delete process.env.AC_CLAUDE_COMMAND
-    else process.env.AC_CLAUDE_COMMAND = original
-  })
-  await createAgentModel({
-    root,
-    input: {
-      id: 'auto-fixture',
-      label: 'Auto fixture',
-      provider: 'anthropic',
-      providerName: 'Claude',
-      runtime: 'claude',
-      auth: { type: 'cli' },
-      model: 'fixture',
-      command: executable,
-    },
-  })
-  assert.equal((await processAutomaticChangelog({ project })).processed, false)
-  contentGenerationPolicy({
-    project,
-    policy: {
-      mode: 'prepare',
-      authorizeModelUse: true,
-      consolidate: false,
-      modelId: 'auto-fixture',
-      modelName: 'fixture',
-      provider: 'anthropic',
-      mechanism: 'authenticated-cli',
-      account: 'machine',
-      writing: {
-        ...input.writing,
-        strategyId: strategy.id,
-        strategyVersion: 1,
-        profileVersion: 1,
-        format: 'release-note',
-      },
-    },
-  })
-  const revision = 'd'.repeat(40)
-  const time = new Date().toISOString()
-  const sourceRef = '.agent-center/merge-reviews.json#merge-fixture'
-  database
-    .prepare(
-      'INSERT INTO activity_git_commits VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    )
-    .run(
-      project.projectId,
-      'fixture',
-      revision,
-      time,
-      time,
-      'Improve cache behavior',
-      'Improve cache behavior',
-      '[]',
-      '["cache.ts"]',
-      '[]',
-      'implementation',
-      1,
-    )
-  database
-    .prepare('INSERT INTO activity_git_feature_evidence VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(
-      project.projectId,
-      'merge-fixture',
-      'cache-work',
-      'merged',
-      time,
-      revision,
-      sourceRef,
-      JSON.stringify({
-        sourceRef,
-        kind: 'merged',
-        featureId: 'cache-work',
-        occurredAt: time,
-        oid: revision,
-        approvalRef: sourceRef + '#approval',
-      }),
-    )
-  assert.equal((await processAutomaticChangelog({ project })).processed, true)
-  assert.equal((await processAutomaticChangelog({ project })).processed, false)
-  assert.equal(
-    database
-      .prepare(
-        "SELECT count(*) AS count FROM content_generation_runs WHERE project_id = ? AND state = 'draft'",
-      )
-      .get(project.projectId)?.count,
-    1,
-  )
-  assert.equal(
-    database
-      .prepare('SELECT count(*) AS count FROM content_entries WHERE project_id = ?')
-      .get(project.projectId)?.count,
-    0,
-  )
 })
 
 test('small-change titles are filtered while substantive work is kept', () => {

@@ -184,5 +184,13 @@ export const editorialGenerationDatabaseSchema: DatabaseSchema = {
       END;
       `,
     },
+    {
+      version: 4,
+      name: 'remove changelog generation',
+      sql: `
+      DROP TABLE content_changelog_jobs;
+      DROP TABLE content_generation_policies;
+      `,
+    },
   ],
 }

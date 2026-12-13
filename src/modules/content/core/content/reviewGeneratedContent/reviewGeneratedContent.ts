@@ -70,7 +70,6 @@ export async function reviewGeneratedContent(props: {
     const { evidence } = await assembleGenerationEvidence({
       project: props.project,
       sources: selectors,
-      changelog: run.draft.category === 'changelog',
     })
     if (evidence.fingerprint !== run.draft.fingerprint)
       contentError({

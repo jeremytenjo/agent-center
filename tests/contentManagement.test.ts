@@ -193,22 +193,17 @@ test('editorial evidence, destination state, archive and optimistic concurrent w
   })
   assert.equal(published.entry?.metadata.description, undefined)
   assert.equal(published.entry?.metadata.publications[1]?.status, 'draft')
+  // Changelog content was removed; only posts can be created.
   await assert.rejects(
     mutateContent({
       project,
       request: {
         action: 'create',
-        category: 'changelog',
-        fields: {
-          title: 'Merged',
-          type: 'milestone',
-          status: 'published',
-          publications: published.entry!.metadata.publications,
-          release: { mergedRevisions: ['a'.repeat(40)] },
-        },
+        category: 'changelog' as never,
+        fields: { title: 'Merged', type: 'milestone' },
       },
     }),
-    /release or deployment evidence/,
+    /category/,
   )
   const file = join(root, post.path, 'index.md')
   const original = await readFile(file, 'utf8')

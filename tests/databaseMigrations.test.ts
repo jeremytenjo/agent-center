@@ -529,6 +529,7 @@ test('adopts the installed content-management v3 layout and preserves private da
         ['editorial-generation', 1],
         ['editorial-generation', 2],
         ['editorial-generation', 3],
+        ['editorial-generation', 4],
       ],
     )
     assert.deepEqual(
@@ -563,6 +564,62 @@ test('adopts the installed content-management v3 layout and preserves private da
     )
     assert.deepEqual(database.prepare('PRAGMA foreign_key_check').all(), [])
     assert.deepEqual(migrateDatabase({ database }).migration.applied, [])
+  } finally {
+    database.close()
+  }
+})
+
+test('changelog removal drops its tables and archives the seeded changelog strategy', () => {
+  const editorial = databaseSchemas.find(
+    (schema) => schema.owner === 'editorial-generation',
+  )!
+  const writing = databaseSchemas.find((schema) => schema.owner === 'writing-profiles')!
+  const others = databaseSchemas.filter(
+    (schema) => schema !== editorial && schema !== writing,
+  )
+  const { database } = openDatabase({ databasePath: temporaryDatabase() })
+  try {
+    migrateDatabase({
+      database,
+      schemas: [
+        ...others,
+        { ...editorial, migrations: editorial.migrations.slice(0, 3) },
+        { ...writing, migrations: writing.migrations.slice(0, 1) },
+      ],
+    })
+    const table = (name: string) =>
+      count({
+        database,
+        sql: `SELECT count(*) AS n FROM sqlite_schema WHERE type = 'table' AND name = '${name}'`,
+      })
+    assert.equal(table('content_changelog_jobs'), 1)
+    assert.equal(table('content_generation_policies'), 1)
+    assert.deepEqual(
+      migrateDatabase({ database }).migration.applied.map(({ owner, version }) => [
+        owner,
+        version,
+      ]),
+      [
+        ['editorial-generation', 4],
+        ['writing-profiles', 2],
+      ],
+    )
+    assert.equal(table('content_changelog_jobs'), 0)
+    assert.equal(table('content_generation_policies'), 0)
+    assert.equal(
+      count({
+        database,
+        sql: "SELECT archived AS n FROM writing_strategies WHERE id = 'customer-changelog'",
+      }),
+      1,
+    )
+    assert.equal(
+      count({
+        database,
+        sql: "SELECT count(*) AS n FROM writing_strategy_versions WHERE strategy_id = 'customer-changelog'",
+      }),
+      1,
+    )
   } finally {
     database.close()
   }

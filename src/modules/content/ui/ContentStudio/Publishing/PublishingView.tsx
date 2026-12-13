@@ -67,7 +67,7 @@ export function PublishingView(props: {
   onOpen: (target: {
     projectId: string
     id: string
-    category: 'posts' | 'changelog'
+    category: 'posts'
   }) => void
 }) {
   const [scope, setScope] = useState(props.global ? 'all' : 'current')
@@ -481,9 +481,7 @@ export function PublishingView(props: {
                       props.onOpen({
                         projectId: entry.projectId,
                         id: entry.id!,
-                        category: /(?:^|\/)changelog\//.test(entry.path)
-                          ? 'changelog'
-                          : 'posts',
+                        category: 'posts',
                       })
                     }
                   >

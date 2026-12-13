@@ -37,7 +37,6 @@ export async function runContentCommand(props: {
       all: toggle('all'),
       filters: {
         featureId,
-        category: flag('category'),
         type: flag('type'),
         status: flag('status'),
         tag: flag('tag'),
@@ -95,7 +94,7 @@ export async function runContentCommand(props: {
         action === 'create'
           ? {
               action,
-              category: flag('category') ?? 'posts',
+              category: 'posts',
               featureId,
               fields,
               body,

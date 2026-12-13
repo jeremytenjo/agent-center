@@ -1,7 +1,6 @@
 import { publishingRegistry } from '../publishingAdapters/publishingAdapters'
 import { xAdapter } from '../publishingAdapters/x/x'
 import { linkedInAdapter } from '../publishingAdapters/linkedIn/linkedIn'
-import { githubReleasesAdapter } from '../publishingAdapters/githubReleases/githubReleases'
 import { websiteAdapter } from '../publishingAdapters/website/website'
 import { mdxWebsiteAdapter } from '../publishingAdapters/mdxWebsite/mdxWebsite'
 import { manualAdapter } from '../publishingAdapters/manual/manual'
@@ -16,7 +15,6 @@ export const defaultPublishingRegistry = publishingRegistry({
     websiteAdapter,
     mdxWebsiteAdapter().adapter,
     linkedInAdapter().adapter,
-    githubReleasesAdapter().adapter,
     redditAdapter().adapter,
     blueskyAdapter().adapter,
     mastodonAdapter().adapter,

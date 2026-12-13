@@ -5,7 +5,6 @@
  */
 export { isEditorialContentPath } from './content/isEditorialContentPath/isEditorialContentPath'
 export { discoverContentOpportunities } from './content/discoverContentOpportunities/discoverContentOpportunities'
-export { processAutomaticChangelog } from './content/contentGenerationPolicy/contentGenerationPolicy'
 export { reconcileContent } from './content/contentIndex/contentIndex'
 export { resolveContentProjects } from './content/resolveContentProjects/resolveContentProjects'
 export { contentError } from './content/contentRepository/utils/contentFiles'

@@ -347,8 +347,6 @@ export function mdxWebsiteAdapter(props: { fetch?: typeof fetch } = {}): {
     const related = (payload.entry?.relatedPosts ?? []).filter(
       (id) => id !== payload.contentId && records?.some((record) => record.id === id),
     )
-    const release = payload.entry?.release
-    const revision = [...(release?.mergedRevisions ?? [])].reverse().find((value) => sha.test(value))
     const thumbnail = entry.thumbnail
       ? { src: sources[entry.thumbnail.name], alt: entry.thumbnail.alt }
       : undefined
@@ -372,15 +370,6 @@ export function mdxWebsiteAdapter(props: { fetch?: typeof fetch } = {}): {
         thumbnail,
         related,
         redirectFrom,
-        release: release?.identifier
-          ? {
-              version: release.identifier.slice(0, 60),
-              url: release.releaseEvidence?.startsWith('https://')
-                ? release.releaseEvidence
-                : undefined,
-              revision,
-            }
-          : undefined,
       },
       body: converted.mdx,
     })
