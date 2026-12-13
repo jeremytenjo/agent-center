@@ -6,6 +6,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 import { spawn } from 'node:child_process'
 import path from 'node:path'
 import { prepareAppBundle } from './appBundle/prepareAppBundle'
+import { buildVariable, type AgentCenterBuild } from './buildIdentity/buildIdentity'
 import {
   launchCommand,
   prepareDisclaimedLauncher,
@@ -25,7 +26,6 @@ delete env.ELECTRON_RUN_AS_NODE
 // Tells the app that exiting with a restart code starts it again.
 env.AGENT_CENTER_SUPERVISED = '1'
 
-const { executable } = prepareAppBundle({ home: path.join(__dirname, '..'), electron })
 // Agent Center owns its Screen Recording and Accessibility grants instead of
 // borrowing them from whatever started it (see disclaimedLauncher).
 const { launcher } = prepareDisclaimedLauncher({
@@ -37,23 +37,38 @@ const { launcher } = prepareDisclaimedLauncher({
     'agent-center-electron',
   ),
 })
-const app = launchCommand({ launcher, executable, args: ['.'] })
-const fromSource = process.argv.includes('--source')
+/** The app bundle for a build: Agent Center and Agent Center Dev are separate apps. */
+const appFor = (build: AgentCenterBuild) =>
+  launchCommand({
+    launcher,
+    executable: prepareAppBundle({ home: path.join(__dirname, '..'), electron, build })
+      .executable,
+    args: ['.'],
+  })
+// `--dev` (or the older `--source`) runs Agent Center Dev live from this checkout.
+const fromSource = process.argv.includes('--dev') || process.argv.includes('--source')
 if (fromSource) env.AGENT_CENTER_SOURCE = '1'
-const electronArgs = process.argv.slice(2).filter((arg) => arg !== '--source')
+const electronArgs = process.argv
+  .slice(2)
+  .filter((arg) => arg !== '--source' && arg !== '--dev')
 
 /**
- * With a host snapshot, the app runs from that pinned copy of main and nothing
- * here watches the working checkout, so agent edits cannot restart it. It
- * starts again from the then-current snapshot when it exits asking to restart.
- * `--source` keeps the live-from-source mode for working on Agent Center by hand.
+ * The everyday app runs from a host snapshot, a pinned copy of main, and
+ * nothing here watches the working checkout, so agent edits cannot restart it.
+ * It starts again from the then-current snapshot when it exits asking to
+ * restart, which is how it moves to a newly prepared update. `--dev` runs Agent
+ * Center Dev from the checkout instead.
  */
-async function runFromSnapshot(
-  options: { afterUpdate?: boolean } = {},
-): Promise<boolean> {
-  if (fromSource && !options.afterUpdate) return false
+async function runFromSnapshot(): Promise<boolean> {
+  if (fromSource) return false
   const first = await resolveHostSnapshot({ userData: defaultUserData() })
-  if (!first) return false
+  if (!first) {
+    console.log(
+      'No everyday build yet, so Agent Center Dev runs from this checkout. Run npm run promote to create one.',
+    )
+    return false
+  }
+  const app = appFor('everyday')
   let running: ReturnType<typeof spawn> | undefined
   process.on('SIGINT', () => running?.kill('SIGTERM'))
   process.on('SIGTERM', () => running?.kill('SIGTERM'))
@@ -64,7 +79,7 @@ async function runFromSnapshot(
     running = spawn(app.command, [...app.args, ...electronArgs], {
       cwd: snapshot.path,
       stdio: 'inherit',
-      env: { ...env, AGENT_CENTER_SOURCE: '' },
+      env: { ...env, AGENT_CENTER_SOURCE: '', [buildVariable]: 'everyday' },
     })
     const code = await new Promise<number | null>((resolve) =>
       running?.once('exit', (exitCode) => resolve(exitCode)),
@@ -78,6 +93,8 @@ async function runFromSnapshot(
 
 if (await runFromSnapshot()) process.exit()
 const checkout = path.resolve(__dirname, '..')
+const app = appFor('dev')
+env[buildVariable] = 'dev'
 if (!fromSource) await buildDesktopRenderer({ path: checkout })
 
 let child: ReturnType<typeof spawn> | undefined
@@ -125,7 +142,8 @@ function startChild(): void {
   child = started
   started.once('exit', (code) => {
     if (restarting || stopping) return
-    if (code === hostReloadExitCode) {
+    // Agent Center Dev restarts in place; a prepared update is for the everyday app.
+    if (code === hostReloadExitCode || code === hostRestartExitCode) {
       restartQueue = restartQueue
         .then(async () => {
           if (stopping || child !== started) return
@@ -141,17 +159,6 @@ function startChild(): void {
       return
     }
     stopping = true
-    // The app was updated to a snapshot: leave source mode and run from it.
-    if (code === hostRestartExitCode) {
-      void watcher
-        .dispose()
-        .then(() => runFromSnapshot({ afterUpdate: true }))
-        .then((ran) => {
-          if (!ran) process.exitCode = 1
-          process.exit()
-        })
-      return
-    }
     process.exitCode = code ?? 1
     void watcher.dispose()
   })

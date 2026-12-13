@@ -37,13 +37,17 @@ async function start(): Promise<void> {
       .catch(() => `unavailable-${crypto.randomUUID()}`)
   })
   const app = import('./App')
-  const [titleBar, storageScope] = await Promise.all([
+  const [titleBar, databaseNotice, storageScope] = await Promise.all([
     window.agentCenterDesktop?.isMac
       ? import('./components/DesktopTitleBar/DesktopTitleBar')
+      : null,
+    window.agentCenterDesktop?.isMac
+      ? import('./components/DatabaseUpdateNotice/DatabaseUpdateNotice')
       : null,
     scope,
   ])
   const DesktopTitleBar = titleBar?.DesktopTitleBar
+  const DatabaseUpdateNotice = databaseNotice?.DatabaseUpdateNotice
   setProjectStorageScope({ scope: storageScope })
   restoreLastAgentChat()
 
@@ -55,6 +59,7 @@ async function start(): Promise<void> {
         {DesktopTitleBar ? (
           <div className='flex h-screen min-h-0 flex-col overflow-hidden'>
             <DesktopTitleBar />
+            {DatabaseUpdateNotice ? <DatabaseUpdateNotice /> : null}
             <ProjectShellPainted />
             <div className='min-h-0 flex-1 overflow-hidden [&_.h-screen]:h-full [&_.min-h-screen]:min-h-full'>
               <Suspense>{content}</Suspense>

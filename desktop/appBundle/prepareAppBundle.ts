@@ -4,29 +4,35 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 
 import { bundleIconHash, writeBundleIcon } from '../bundleIcon/bundleIcon'
+import { buildIdentity, type AgentCenterBuild } from '../buildIdentity/buildIdentity'
 
 const require = createRequire(import.meta.url)
 
 /**
  * The Electron executable `npm run desktop` starts. On macOS it is a copy of
- * Electron's app renamed "Agent Center", with the app's bundle id and icon, and
- * re-signed, cached under node_modules/.cache by identity and icon. Elsewhere it
- * is Electron itself.
+ * Electron's app renamed for the build ("Agent Center" or "Agent Center Dev"),
+ * with that build's bundle id and icon, and re-signed, cached under
+ * node_modules/.cache by identity and icon. Separate bundle ids let macOS show
+ * the builds as separate apps. Elsewhere it is Electron itself.
  */
 export function prepareAppBundle(props: {
   /** The Agent Center checkout whose icon and node_modules cache it uses. */
   home: string
   /** Electron's executable, as `require('electron')` reports it. */
   electron: string
+  /** Which build the bundle is for; the everyday build when omitted. */
+  build?: AgentCenterBuild
 }): { executable: string } {
   if (process.platform !== 'darwin') return { executable: props.electron }
   // The Dock reads its label from the app bundle, not Electron's app.setName().
   const sourceBundle = props.electron.slice(0, props.electron.indexOf('.app/') + 4)
-  const iconPath = path.join(props.home, 'public', 'agent-center-app-icon.png')
-  // Icon Composer source; compiled into the bundle so macOS 26+ uses the system icon shape.
-  const iconComposerPath = path.join(props.home, 'public', 'agent-center-app-icon.icon')
-  // macOS uses the bundle ID for notification attribution and icon lookup.
-  const bundleId = 'com.github.jeremytenjo.agent-center'
+  // The Icon Composer source is compiled into the bundle so macOS 26+ uses the
+  // system icon shape; macOS uses the bundle ID for notification attribution and
+  // icon lookup.
+  const { appName, bundleId, iconPath, iconComposerPath } = buildIdentity({
+    build: props.build ?? 'everyday',
+    home: props.home,
+  })
   // Changes to the identity or icon get a new bundle so running processes
   // keep the original signed bundle.
   const cache = path.join(
@@ -36,7 +42,7 @@ export function prepareAppBundle(props: {
     'agent-center-electron',
     `${require('electron/package.json').version}-${bundleId}-${bundleIconHash({ iconPath, iconComposerPath }).hash}`,
   )
-  const bundle = path.join(cache, 'Agent Center.app')
+  const bundle = path.join(cache, appName + '.app')
   if (!existsSync(bundle)) {
     mkdirSync(cache, { recursive: true })
     try {
@@ -44,12 +50,12 @@ export function prepareAppBundle(props: {
       const plist = path.join(bundle, 'Contents', 'Info.plist')
       execFileSync('/usr/libexec/PlistBuddy', [
         '-c',
-        'Set :CFBundleName Agent Center',
+        `Set :CFBundleName ${appName}`,
         plist,
       ])
       execFileSync('/usr/libexec/PlistBuddy', [
         '-c',
-        'Set :CFBundleDisplayName Agent Center',
+        `Set :CFBundleDisplayName ${appName}`,
         plist,
       ])
       execFileSync('/usr/libexec/PlistBuddy', [

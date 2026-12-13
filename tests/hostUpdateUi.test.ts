@@ -5,6 +5,7 @@ import test from 'node:test'
 
 import { hostUpdateSummary } from '../src/components/HostUpdateControls/HostUpdateControls'
 import type { HostView } from '../src/components/PreviewWorkspace/NativePreview'
+import { databaseUpdateNotice } from '../src/components/DatabaseUpdateNotice/DatabaseUpdateNotice'
 
 const snapshot = (commit: string) => ({
   commit,
@@ -15,6 +16,7 @@ const view = (
   change: Partial<Extract<HostView, { available: true }>> = {},
 ): HostView => ({
   available: true,
+  build: 'everyday',
   repo: '/Users/me/Dev/agent-center',
   runningFromSnapshot: true,
   isHostProject: true,
@@ -52,7 +54,7 @@ test('an available update is highlighted and offers update and rollback', () => 
   assert.equal(summary.label, '3 updates')
   assert.equal(summary.highlight, true)
   assert.equal(summary.canUpdate, true)
-  assert.equal(summary.updateLabel, 'Update to bbbbbbb and Restart')
+  assert.equal(summary.updateLabel, 'Update to bbbbbbb')
   assert.equal(summary.canRollBack, true)
   assert.match(summary.title, /runs aaaaaaa; local main is at bbbbbbb/)
   const one = hostUpdateSummary(
@@ -72,9 +74,10 @@ test('an up-to-date host shows its commit and cannot update', () => {
   assert.equal(alone.visible && alone.canRollBack, false)
 })
 
-test('a host running from source offers to pin itself to main', () => {
+test('Agent Center Dev without an everyday build offers to create one', () => {
   const summary = hostUpdateSummary(
     view({
+      build: 'dev',
       current: null,
       runningFromSnapshot: false,
       latestCommit: 'dddddddddddd',
@@ -82,9 +85,74 @@ test('a host running from source offers to pin itself to main', () => {
     }),
   )
   assert.ok(summary.visible)
-  assert.equal(summary.label, 'Running from source')
-  assert.equal(summary.updateLabel, 'Pin to Main (ddddddd) and Restart')
+  assert.equal(summary.label, 'No everyday build')
+  assert.equal(summary.updateLabel, 'Create Everyday Build from Main (ddddddd)')
   assert.equal(summary.canRollBack, false)
+})
+
+test('Agent Center Dev promotes main to the everyday app without restarting itself', () => {
+  const summary = hostUpdateSummary(
+    view({
+      build: 'dev',
+      runningFromSnapshot: false,
+      latestCommit: 'bbbbbbbbbbbbbbbb',
+      behind: 2,
+      updateAvailable: true,
+      previous: snapshot('cccccccccccccccc'),
+    }),
+  )
+  assert.ok(summary.visible)
+  assert.equal(summary.label, '2 updates to promote')
+  assert.equal(summary.updateLabel, 'Promote bbbbbbb to Agent Center')
+  assert.equal(summary.canRollBack, false)
+  const current = hostUpdateSummary(view({ build: 'dev', runningFromSnapshot: false }))
+  assert.equal(current.visible && current.label, 'Everyday aaaaaaa')
+})
+
+test('a background update shows while it is prepared and while it waits for agents', () => {
+  const preparing = hostUpdateSummary(view({ preparing: true, updateAvailable: true }))
+  assert.ok(preparing.visible)
+  assert.equal(preparing.label, 'Preparing update…')
+  assert.equal(preparing.canUpdate, false)
+  const waiting = hostUpdateSummary(
+    view({
+      restartPending: true,
+      current: snapshot('bbbbbbbbbbbbbbbb'),
+      update: { phase: 'waiting', reason: 'An agent is still running in demo.' },
+    }),
+  )
+  assert.ok(waiting.visible)
+  assert.equal(waiting.label, 'Update ready')
+  assert.match(waiting.title, /agent is still running in demo\. Agent Center restarts into bbbbbbb/)
+  const failed = hostUpdateSummary(
+    view({ updateAvailable: true, update: { phase: 'failed', message: 'npm ci failed' } }),
+  )
+  assert.equal(failed.visible && failed.error, 'npm ci failed')
+})
+
+test('a database migrated by Agent Center Dev offers the everyday app one-click update', () => {
+  assert.deepEqual(databaseUpdateNotice({ newer: false, view: view() }), { visible: false })
+  const ready = databaseUpdateNotice({
+    newer: true,
+    view: view({ latestCommit: 'bbbbbbbbbbbbbbbb', updateAvailable: true }),
+  })
+  assert.ok(ready.visible)
+  assert.equal(ready.title, 'Your database was updated by Agent Center Dev')
+  assert.deepEqual(ready.action, { label: 'Update now', disabled: false })
+  const preparing = databaseUpdateNotice({ newer: true, view: view({ preparing: true }) })
+  assert.deepEqual(preparing.visible && preparing.action, {
+    label: 'Preparing update…',
+    disabled: true,
+  })
+  // Migrations not merged into main yet: updating cannot help.
+  const unmerged = databaseUpdateNotice({ newer: true, view: view() })
+  assert.ok(unmerged.visible)
+  assert.match(unmerged.body, /not on local main yet/)
+  assert.deepEqual(unmerged.action, { label: 'Update now', disabled: true })
+  const dev = databaseUpdateNotice({ newer: true, view: view({ build: 'dev' }) })
+  assert.ok(dev.visible)
+  assert.equal(dev.title, 'Your database is newer than this checkout')
+  assert.equal(dev.action, undefined)
 })
 
 test('the title bar shows host controls inside projects', async () => {

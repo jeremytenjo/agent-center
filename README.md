@@ -55,12 +55,16 @@ npm run migrate:agent-center -- --root <project-path>
 
 | Command                                   | What it does                               |
 | ----------------------------------------- | ------------------------------------------ |
-| `npm run desktop`                         | Start the desktop app                      |
+| `npm run desktop`                         | Start the everyday app (a snapshot of main) |
+| `npm run desktop:dev`                     | Start Agent Center Dev, live from this checkout |
+| `npm run promote`                         | Update the everyday app to local main in the background |
 | `npm run typecheck`                       | Check types                                |
 | `npm test`                                | Run the integration tests                  |
 | `npm run build`                           | Build the React UI                         |
 | `npm run lint` / `npm run lint:fix`       | Check with Oxlint, or apply its safe fixes |
 | `npm run format:check` / `npm run format` | Check or write formatting with Oxfmt       |
+
+See [Agent Center builds](./docs/builds.md) for how the two builds share your data and how promoting works.
 
 The formatter skips `features/` so a repository-wide format never rewrites authored feature plans. Read [AGENTS.md](./AGENTS.md) and [CODING_PRACTICES.md](./CODING_PRACTICES.md) before changing the code.
 

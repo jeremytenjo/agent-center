@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import useSWR from 'swr'
 import { ArrowUpCircleIcon, GitCommitIcon, RotateCcwIcon } from 'lucide-react'
 
 import { cn } from '../../lib/utils'
@@ -22,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu'
 import type { HostView } from '../PreviewWorkspace/NativePreview'
+import { useHostView } from '../../hooks/useHostView/useHostView'
 
 type Pending = 'update' | 'rollback'
 export type HostUpdateSummary =
@@ -34,55 +34,102 @@ export type HostUpdateSummary =
       canUpdate: boolean
       updateLabel: string
       canRollBack: boolean
+      /** Why the last background update failed. */
+      error?: string
     }
 
 const short = (commit: string | null | undefined): string => (commit ?? '').slice(0, 7)
+const count = (behind: number, noun: string): string =>
+  behind === 1 ? `1 ${noun}` : `${behind || 'New'} ${noun}s`
 
 /**
- * What the title bar shows for the pinned Agent Center snapshot. Only the
- * Agent Center project shows it, since that is where its changes are made.
+ * What the title bar shows for the everyday app's snapshot. Only the Agent
+ * Center project shows it, since that is where its changes are made. In the
+ * everyday app it updates itself in the background and restarts once no agent
+ * runs; in Agent Center Dev it promotes main to the everyday app.
  */
 export function hostUpdateSummary(view: HostView | undefined): HostUpdateSummary {
   if (!view?.available || !view.isHostProject) return { visible: false }
+  const dev = view.build === 'dev'
+  const error = view.update?.phase === 'failed' ? view.update.message : undefined
+  const canRollBack = !dev && Boolean(view.previous)
+  if (view.preparing || view.update?.phase === 'preparing')
+    return {
+      visible: true,
+      label: 'Preparing update…',
+      title: dev
+        ? 'Building the everyday app from local main in the background. It restarts into the update once no agent runs there.'
+        : 'Preparing the update in the background. Agent Center restarts into it once no agent is running, and your project windows reopen.',
+      highlight: true,
+      canUpdate: false,
+      updateLabel: 'Preparing update…',
+      canRollBack: false,
+    }
+  if (!dev && view.restartPending && view.current)
+    return {
+      visible: true,
+      label: 'Update ready',
+      title:
+        view.update?.phase === 'waiting'
+          ? `${view.update.reason} Agent Center restarts into ${short(view.current.commit)} when it finishes, and your project windows reopen.`
+          : `Agent Center is restarting into ${short(view.current.commit)}; your project windows reopen.`,
+      highlight: true,
+      canUpdate: false,
+      updateLabel: 'Restarts when agents finish',
+      canRollBack: false,
+      error,
+    }
   if (!view.current)
     return {
       visible: true,
-      label: 'Running from source',
+      label: dev ? 'No everyday build' : 'Running from source',
       title:
-        'Agent Center runs from this checkout, so agent changes reload it. Pin it to a snapshot of main to keep it stable.',
+        'Agent Center Dev runs from this checkout. Create the everyday app from local main to use it for everything else.',
       highlight: true,
       canUpdate: Boolean(view.latestCommit),
-      updateLabel: `Pin to Main (${short(view.latestCommit)}) and Restart`,
+      updateLabel: `Create Everyday Build from Main (${short(view.latestCommit)})`,
       canRollBack: false,
+      error,
     }
   if (view.updateAvailable)
-    return {
-      visible: true,
-      label: view.behind === 1 ? '1 update' : `${view.behind || 'New'} updates`,
-      title: `Agent Center runs ${short(view.current.commit)}; local main is at ${short(view.latestCommit)}.`,
-      highlight: true,
-      canUpdate: true,
-      updateLabel: `Update to ${short(view.latestCommit)} and Restart`,
-      canRollBack: Boolean(view.previous),
-    }
+    return dev
+      ? {
+          visible: true,
+          label: count(view.behind, 'update') + ' to promote',
+          title: `The everyday app runs ${short(view.current.commit)}; local main is at ${short(view.latestCommit)}.`,
+          highlight: true,
+          canUpdate: true,
+          updateLabel: `Promote ${short(view.latestCommit)} to Agent Center`,
+          canRollBack,
+          error,
+        }
+      : {
+          visible: true,
+          label: count(view.behind, 'update'),
+          title: `Agent Center runs ${short(view.current.commit)}; local main is at ${short(view.latestCommit)}. Updating prepares it in the background and restarts once no agent is running.`,
+          highlight: true,
+          canUpdate: true,
+          updateLabel: `Update to ${short(view.latestCommit)}`,
+          canRollBack,
+          error,
+        }
   return {
     visible: true,
-    label: short(view.current.commit),
-    title: `Agent Center runs ${short(view.current.commit)}, the latest local main.`,
+    label: (dev ? 'Everyday ' : '') + short(view.current.commit),
+    title: dev
+      ? `The everyday app runs ${short(view.current.commit)}, the latest local main.`
+      : `Agent Center runs ${short(view.current.commit)}, the latest local main.`,
     highlight: false,
     canUpdate: false,
     updateLabel: 'Up to date',
-    canRollBack: Boolean(view.previous),
+    canRollBack,
+    error,
   }
 }
 
 /** Title bar control for updating or rolling back the Agent Center host. */
 export function HostUpdateControls() {
-  const { data, mutate } = useSWR<HostView | undefined>(
-    window.agentCenterDesktop?.hostStatus ? 'desktop:host-status' : null,
-    () => window.agentCenterDesktop?.hostStatus?.(),
-    { refreshInterval: 60_000, revalidateOnFocus: true },
-  )
+  const { data, mutate } = useHostView()
   const [confirm, setConfirm] = useState<Pending | null>(null)
   const [pending, setPending] = useState<Pending | null>(null)
   const [error, setError] = useState('')
@@ -93,9 +140,12 @@ export function HostUpdateControls() {
     setPending(action)
     setError('')
     try {
-      // The host restarts on success, so this window goes away with it.
-      if (action === 'update') await window.agentCenterDesktop?.updateHost?.()
-      else await window.agentCenterDesktop?.rollbackHost?.()
+      // An update is prepared in the background; a rollback restarts the host.
+      if (action === 'update') {
+        await window.agentCenterDesktop?.updateHost?.()
+        setPending(null)
+        void mutate()
+      } else await window.agentCenterDesktop?.rollbackHost?.()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(caught))
       setPending(null)
@@ -121,13 +171,13 @@ export function HostUpdateControls() {
             ) : (
               <GitCommitIcon data-icon='inline-start' />
             )}
-            {pending === 'update' ? 'Updating…' : pending === 'rollback' ? 'Rolling Back…' : summary.label}
+            {pending === 'rollback' ? 'Rolling Back…' : summary.label}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' className='w-72 [app-region:no-drag]'>
           <p className='px-2 py-1.5 text-xs text-pretty text-muted-foreground'>{summary.title}</p>
           <DropdownMenuSeparator />
-          <DropdownMenuItem disabled={!summary.canUpdate} onSelect={() => setConfirm('update')}>
+          <DropdownMenuItem disabled={!summary.canUpdate} onSelect={() => void run('update')}>
             <ArrowUpCircleIcon />
             {summary.updateLabel}
           </DropdownMenuItem>
@@ -139,21 +189,17 @@ export function HostUpdateControls() {
           ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
-      {error ? (
-        <span role='alert' className='max-w-80 truncate text-xs text-destructive [app-region:no-drag]' title={error}>
-          {error}
+      {error || summary.error ? (
+        <span role='alert' className='max-w-80 truncate text-xs text-destructive [app-region:no-drag]' title={error || summary.error}>
+          {error || summary.error}
         </span>
       ) : null}
       <AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>
-              {confirm === 'rollback' ? 'Roll back and restart Agent Center?' : 'Update and restart Agent Center?'}
-            </AlertDialogTitle>
+            <AlertDialogTitle>Roll back and restart Agent Center?</AlertDialogTitle>
             <AlertDialogDescription className='text-pretty'>
-              {confirm === 'rollback'
-                ? `Agent Center restarts on ${previous}. Agent Center refuses if an agent is still running.`
-                : 'Agent Center pins itself to local main and restarts. Open chats and terminals reconnect after the restart. Agent Center refuses if an agent is still running.'}
+              {`Agent Center restarts on ${previous}. Agent Center refuses if an agent is still running.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -165,7 +211,7 @@ export function HostUpdateControls() {
                 if (action) void run(action)
               }}
             >
-              {confirm === 'rollback' ? 'Roll Back and Restart' : 'Update and Restart'}
+              Roll Back and Restart
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

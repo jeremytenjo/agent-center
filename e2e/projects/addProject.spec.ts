@@ -22,7 +22,10 @@ async function chooseFolder(props: {
 }
 
 const listedProjects = async (props: { launched: LaunchedApp }): Promise<string[]> => {
-  const userData = await props.launched.app.evaluate(({ app }) => app.getPath('userData'))
+  // The project list is shared user data; Electron's own folder is per build.
+  const userData = await props.launched.app.evaluate(
+    ({ app }) => process.env.AGENT_CENTER_USER_DATA || app.getPath('userData'),
+  )
   const file = await readFile(join(userData, 'projects.json'), 'utf8').catch(() => '{}')
   return ((JSON.parse(file) as { projects?: { path: string }[] }).projects ?? []).map(
     (project) => project.path,

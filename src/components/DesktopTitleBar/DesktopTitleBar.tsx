@@ -3,6 +3,7 @@ import { CheckIcon, EllipsisIcon, PlusIcon } from 'lucide-react'
 import { PinStateIcon } from '../ui/PinStateIcon'
 import { ProviderUsageStatus } from '../ProviderUsageStatus/ProviderUsageStatus'
 import { HostUpdateControls } from '../HostUpdateControls/HostUpdateControls'
+import { BuildBadge } from '../BuildBadge/BuildBadge'
 import useSWR from 'swr'
 
 import { useHashRoute } from '../../hooks/useHashRoute'
@@ -326,6 +327,7 @@ export function DesktopTitleBar() {
         items={items}
         className='min-w-0 overflow-hidden [app-region:no-drag]'
       />
+      <BuildBadge />
       {projectError || workspaceError ? (
         <span
           role='alert'

@@ -23,7 +23,6 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
-  readdirSync,
   realpathSync,
   renameSync,
   writeFileSync,
@@ -82,14 +81,15 @@ import { registerHandoffControl } from './handoffControl/handoffControl'
 import {
   hostReloadExitCode,
   hostRestartExitCode,
-  hostStatus,
   rollbackHostSnapshot,
-  updateHostSnapshot,
 } from './hostSnapshot/hostSnapshot'
+import { findAgentCenterRepository } from '../src/core/repositories/selfProject/selfProject'
 import {
-  findAgentCenterRepository,
-  isHostRepository,
-} from '../src/core/repositories/selfProject/selfProject'
+  buildIdentity,
+  buildStateDirectory,
+  resolveBuild,
+} from './buildIdentity/buildIdentity'
+import { createHostUpdater, readHostView, runningAgentReason } from './hostUpdater/hostUpdater'
 import {
   createProjectSwitchQueue,
   projectIsolation,
@@ -102,10 +102,14 @@ import {
 // An Electron Preview of Agent Center runs with its own user data folder, so it
 // never opens the host's projects, settings, or provider accounts.
 const userData = process.env.AGENT_CENTER_USER_DATA || app.getPath('userData')
-app.setName('Agent Center')
-app.setPath('userData', userData)
-
 const home = path.resolve(__dirname, '../..')
+// Agent Center Dev and the everyday app share `userData` (database, projects,
+// settings) but keep Electron's own state apart, so both can run at once.
+const { build } = resolveBuild({ home, userData })
+const buildState = buildStateDirectory({ build, userData }).directory
+app.setName(buildIdentity({ build, home }).appName)
+mkdirSync(buildState, { recursive: true })
+app.setPath('userData', buildState)
 /**
  * Every project opens in its own window with its own Agent Center server and
  * preview views. The Projects screen is a window too.
@@ -939,80 +943,24 @@ async function loadProject(
     refreshDockMenu()
   }
 }
-/** What the title bar needs to offer host updates on the Agent Center project. */
-async function readHostView(target: AppWindow) {
-  const { repo } = await findAgentCenterRepository({ hostHome: home })
-  if (!repo)
-    return {
-      available: false as const,
-      isHostProject: false,
-      runningFromSnapshot: false,
-    }
-  const status = await hostStatus({ repo, userData })
-  return {
-    available: true as const,
-    repo,
-    runningFromSnapshot: status.current?.path === home,
-    isHostProject:
-      Boolean(target.project) &&
-      !target.projectsScreen &&
-      (await isHostRepository({ root: target.project, hostHome: home })),
-    current: status.current,
-    previous: status.previous,
-    latestCommit: status.latestCommit,
-    behind: status.behind,
-    updateAvailable: status.updateAvailable,
-  }
+/** Why restarting now would cut off work: an agent still running in a project. */
+function agentsBusy(): string | null {
+  return runningAgentReason({
+    roots: [
+      ...readProjects(projectFiles()).projects.map((item) => item.path),
+      ...liveWindows()
+        .filter((item) => !item.projectsScreen)
+        .map((item) => item.project),
+    ],
+  })
 }
-
-const pidAlive = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM'
-  }
-}
-
-/**
- * Updating or rolling back restarts the host, which would cut off a running
- * agent. Agent runs keep a journal under `.agent-center/agent-runtime/`; any
- * journal still starting or running with a live owner means wait.
- */
-async function runningAgentReason(): Promise<string | null> {
-  const roots = new Set([
-    ...readProjects(projectFiles()).projects.map((item) => item.path),
-    ...liveWindows()
-      .filter((item) => !item.projectsScreen)
-      .map((item) => item.project),
-  ])
-  for (const root of roots) {
-    const directory = path.join(root, '.agent-center', 'agent-runtime')
-    let files: string[] = []
-    try {
-      files = readdirSync(directory).filter((file) => file.endsWith('.json'))
-    } catch {
-      continue
-    }
-    for (const file of files) {
-      try {
-        const journal = JSON.parse(readFileSync(path.join(directory, file), 'utf8')) as {
-          status?: string
-          ownerPid?: number
-        }
-        if (
-          (journal.status === 'starting' || journal.status === 'running') &&
-          Number.isInteger(journal.ownerPid) &&
-          pidAlive(Number(journal.ownerPid))
-        )
-          return `An agent is still running in ${path.basename(root)}. Wait for it to finish before updating Agent Center.`
-      } catch {
-        /* An unreadable journal is not a running agent. */
-      }
-    }
-  }
-  return null
-}
+const hostUpdater = createHostUpdater({
+  build,
+  home,
+  userData,
+  busy: agentsBusy,
+  restart: () => restartWithWindows(),
+})
 
 /**
  * Restart into the current snapshot: desktop/start.ts starts Electron again
@@ -1058,7 +1006,7 @@ function scheduleHostRestart(
  * project windows come back after the restart.
  */
 async function reloadHost(props: { window: BrowserWindow }): Promise<void> {
-  const busy = await runningAgentReason()
+  const busy = agentsBusy()
   if (busy) {
     const answer = await dialog.showMessageBox(props.window, {
       type: 'warning',
@@ -1070,24 +1018,14 @@ async function reloadHost(props: { window: BrowserWindow }): Promise<void> {
     })
     if (answer.response !== 1) return
   }
-  try {
-    const { repo } = await findAgentCenterRepository({ hostHome: home })
-    if (repo && process.env.AGENT_CENTER_SOURCE !== '1') {
-      const status = await hostStatus({ repo, userData })
-      if (status.current?.path === home && status.updateAvailable)
-        await updateHostSnapshot({ repo, userData })
-    }
-  } catch (error) {
-    // Restart anyway; the current version keeps running.
-    dialog.showErrorBox(
-      'Could not update Agent Center',
-      (error instanceof Error ? error.message : String(error)) +
-        '\n\nAgent Center restarts on its current version.',
-    )
-  }
+  restartWithWindows()
+}
+
+/** Restarts into the current snapshot (or the checkout); the open project windows come back. */
+function restartWithWindows(): void {
   try {
     saveReloadWindows({
-      userData,
+      userData: buildState,
       projects: liveWindows()
         .filter((item) => !item.projectsScreen && item.project)
         .map((item) => item.project),
@@ -1124,8 +1062,8 @@ function globalSettingsRoot(): string {
 }
 function projectFiles() {
   return {
-    file: path.join(app.getPath('userData'), 'projects.json'),
-    legacyFile: path.join(app.getPath('userData'), 'project.json'),
+    file: path.join(userData, 'projects.json'),
+    legacyFile: path.join(userData, 'project.json'),
   }
 }
 async function openRegisteredProject(props: { directory: string }) {
@@ -1138,7 +1076,7 @@ async function openRegisteredProject(props: { directory: string }) {
   await openProjectWindow({ directory: props.directory })
 }
 const launcherSocket = createLauncherSocket({
-  userData,
+  userData: buildState,
   openProject: openRegisteredProject,
   openProjects: openProjectsWindow,
 })
@@ -1872,21 +1810,14 @@ if (hasSingleInstanceLock)
       const target = windowFor(event.sender)
       if (!target) throw new Error('Invalid sender')
       const { window, views, pendingPopups, previewEmulations, project } = target
-      return readHostView(target)
+      return readHostView({ build, home, userData, target, update: hostUpdater.phase() })
     })
     ipcMain.handle('host:update', async (event) => {
       const target = windowFor(event.sender)
       if (!target) throw new Error('Invalid sender')
       const { window, views, pendingPopups, previewEmulations, project } = target
-      const { repo } = await findAgentCenterRepository({ hostHome: home })
-      if (!repo) throw new Error('Agent Center is not running from a git checkout.')
-      const state = await updateHostSnapshot({
-        repo,
-        userData,
-        busy: runningAgentReason,
-      })
-      scheduleHostRestart()
-      return state
+      // Prepared in the background; the everyday app restarts into it once idle.
+      await hostUpdater.update()
     })
     ipcMain.handle('host:rollback', async (event) => {
       const target = windowFor(event.sender)
@@ -1894,9 +1825,10 @@ if (hasSingleInstanceLock)
       const { window, views, pendingPopups, previewEmulations, project } = target
       const state = await rollbackHostSnapshot({
         userData,
-        busy: runningAgentReason,
+        busy: async () => agentsBusy(),
       })
-      scheduleHostRestart()
+      // Agent Center Dev runs from the checkout; only the everyday app switches.
+      if (build === 'everyday') scheduleHostRestart()
       return state
     })
     ipcMain.handle('project:home', async (event) => {
@@ -2415,7 +2347,7 @@ if (hasSingleInstanceLock)
     await listAgentCenterProject()
     try {
       const requestedProject = projectArgument({ argv: process.argv })
-      const reloaded = takeReloadWindows({ userData }).projects
+      const reloaded = takeReloadWindows({ userData: buildState }).projects
       if (requestedProject) await openRegisteredProject({ directory: requestedProject })
       else if (reloaded.length)
         // After Reload, the project windows that were open come back.
@@ -2433,12 +2365,14 @@ if (hasSingleInstanceLock)
       await openProjectsWindow().catch(() => undefined)
       await reportError(error)
     }
+    await hostUpdater.start()
   })
 app.on('before-quit', (event) => {
   isQuitting = true
   if (sessionFlushStarted || !app.isReady()) return
   sessionFlushStarted = true
   event.preventDefault()
+  hostUpdater.stop()
   void Promise.all([
     launcherSocket.close(),
     browserControlServer.close(),

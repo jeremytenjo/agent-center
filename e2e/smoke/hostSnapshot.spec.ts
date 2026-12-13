@@ -752,6 +752,43 @@ if (process.argv[2] === 'auth') {
     )
   })
 
+  test('the everyday build offers Update now when Agent Center Dev migrated the database', async () => {
+    const host = (await page.evaluate(() => window.agentCenterDesktop?.hostStatus?.())) as {
+      build?: string
+    }
+    expect(host.build).toBe('everyday')
+    await expect(page.getByText('Dev', { exact: true })).toHaveCount(0)
+    // Agent Center Dev applies a migration this snapshot does not know.
+    const databasePath = join(project.userData, 'agent-center.sqlite')
+    const database = new DatabaseSync(databasePath)
+    try {
+      database
+        .prepare(
+          `INSERT INTO agent_center_migrations (owner, version, name, checksum, applied_at)
+           VALUES ('writing-profiles', 999, 'from Agent Center Dev', 'dev', ?)`,
+        )
+        .run(new Date().toISOString())
+    } finally {
+      database.close()
+    }
+    try {
+      await page.reload()
+      const notice = page.getByRole('alert').filter({
+        hasText: 'Your database was updated by Agent Center Dev',
+      })
+      await expect(notice).toBeVisible()
+      await expect(notice.getByRole('button')).toBeVisible()
+      await page.screenshot({ path: test.info().outputPath('database-newer.png') })
+    } finally {
+      const cleanup = new DatabaseSync(databasePath)
+      try {
+        cleanup.prepare("DELETE FROM agent_center_migrations WHERE owner = 'writing-profiles' AND version = 999").run()
+      } finally {
+        cleanup.close()
+      }
+    }
+  })
+
   test('the packaged app exits cleanly and its SQLite database remains valid', async () => {
     const send = async (path: string, body: unknown) => {
       const response = await fetch(new URL(path, page.url()), {

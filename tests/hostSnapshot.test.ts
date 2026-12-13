@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -9,10 +9,12 @@ import test from 'node:test'
 import {
   buildDesktop,
   hostStatus,
+  markSnapshotInUse,
   readHostState,
   resolveHostSnapshot,
   rollbackHostSnapshot,
   updateHostSnapshot,
+  updateInProgress,
 } from '../desktop/hostSnapshot/hostSnapshot'
 
 async function hostFixture() {
@@ -186,5 +188,65 @@ test('the snapshot desktop build keeps electron and esbuild external', async () 
     assert.ok(existsSync(join(base, 'desktop', '.build', 'notificationWorker.cjs')))
   } finally {
     await rm(base, { recursive: true, force: true })
+  }
+})
+
+test('a snapshot a running app uses survives later updates until the app is gone', async () => {
+  const fixture = await hostFixture()
+  try {
+    const first = (await updateHostSnapshot({ ...fixture, ...hooks })).current!
+    // The everyday app runs from the first snapshot while two updates land.
+    const running = spawnSync(process.execPath, ['-e', '']).pid!
+    await markSnapshotInUse({ ...fixture, snapshotPath: first.path, pid: process.pid })
+    await fixture.commit('v2')
+    await updateHostSnapshot({ ...fixture, ...hooks })
+    await fixture.commit('v3')
+    const third = await updateHostSnapshot({ ...fixture, ...hooks })
+    assert.notEqual(third.previous?.path, first.path)
+    assert.equal(existsSync(first.path), true, 'the running snapshot stays on disk')
+
+    // Once that app is gone, the next update removes the leftover folder.
+    await rm(join(fixture.userData, 'host', 'in-use'), { recursive: true, force: true })
+    await markSnapshotInUse({ ...fixture, snapshotPath: first.path, pid: running })
+    await fixture.commit('v4')
+    await updateHostSnapshot({ ...fixture, ...hooks })
+    assert.equal(existsSync(first.path), false)
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
+test('only one update is prepared at a time, and a stale lock is taken over', async () => {
+  const fixture = await hostFixture()
+  try {
+    let release = () => {}
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const first = updateHostSnapshot({
+      ...fixture,
+      install: hooks.install,
+      prepare: async () => {
+        await gate
+      },
+    })
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    assert.equal(await updateInProgress(fixture), true)
+    await assert.rejects(
+      updateHostSnapshot({ ...fixture, ...hooks }),
+      /already being prepared/,
+    )
+    release()
+    await first
+    assert.equal(await updateInProgress(fixture), false)
+
+    // A lock left by a process that is gone does not block the next update.
+    const gone = spawnSync(process.execPath, ['-e', '']).pid!
+    await writeFile(join(fixture.userData, 'host', 'update.lock'), String(gone))
+    await fixture.commit('v2')
+    const state = await updateHostSnapshot({ ...fixture, ...hooks })
+    assert.equal(await readFile(join(state.current!.path, 'app.txt'), 'utf8'), 'v2\n')
+  } finally {
+    await fixture.cleanup()
   }
 })
