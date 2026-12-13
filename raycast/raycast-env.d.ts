@@ -9,7 +9,7 @@
 
 type ExtensionPreferences = {
   /** Agent Center repository - Absolute path to the Agent Center development repository. */
-  repository: string
+  "repository": string
 }
 
 /** Preferences accessible in all the extension's commands */
@@ -18,6 +18,8 @@ declare type Preferences = ExtensionPreferences
 declare namespace Preferences {
   /** Preferences accessible in the `open-agent-center` command */
   export type OpenAgentCenter = ExtensionPreferences & {}
+  /** Preferences accessible in the `open-agent-center-dev` command */
+  export type OpenAgentCenterDev = ExtensionPreferences & {}
   /** Preferences accessible in the `projects` command */
   export type Projects = ExtensionPreferences & {}
 }
@@ -25,6 +27,9 @@ declare namespace Preferences {
 declare namespace Arguments {
   /** Arguments passed to the `open-agent-center` command */
   export type OpenAgentCenter = {}
+  /** Arguments passed to the `open-agent-center-dev` command */
+  export type OpenAgentCenterDev = {}
   /** Arguments passed to the `projects` command */
   export type Projects = {}
 }
+

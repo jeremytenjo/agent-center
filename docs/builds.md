@@ -9,6 +9,8 @@ You run two builds of Agent Center while developing it. A distributable producti
 
 The two builds are separate apps, with their own names, icons (Dev's is amber), Dock entries and a **Dev** badge in Dev's title bar. You can run both at once. They share your data: the database, the projects list, settings and conversations. Each keeps its own window layouts, browser sessions and Raycast launcher socket. Dev keeps these in `<userData>/builds/dev/`.
 
+The Raycast extension (`raycast/`) has a command for each build: **Open Agent Center** (the everyday app) and **Open Agent Center Dev** (amber icon). **Agent Center Projects** opens a project in Agent Center with Enter, or in Agent Center Dev with ⌘ Enter.
+
 Without a snapshot yet, `npm run desktop` starts Agent Center Dev. Run `npm run promote` once to create the everyday build.
 
 ## Promoting to the everyday app
