@@ -87,6 +87,11 @@ test.describe('the shipped desktop app', () => {
   let page: Page
   const pageErrors: string[] = []
   const commit = snapshotCommit()
+  /** Posts open in the rich editor; the raw Markdown is on its own tab. */
+  const markdownBody = async () => {
+    await page.getByRole('tab', { name: 'Markdown', exact: true }).click()
+    return page.getByRole('textbox', { name: 'Markdown body' })
+  }
 
   test.beforeAll(async () => {
     test.setTimeout(600_000)
@@ -362,7 +367,7 @@ if (process.argv[2] === 'auth') {
     await page.screenshot({ path: test.info().outputPath('draft-and-claims.png') })
     await review.getByRole('checkbox', { name: /I reviewed the original claims/ }).check()
     await review.getByRole('button', { name: 'Save new draft' }).click()
-    await expect(page.getByRole('textbox', { name: 'Markdown body' })).toHaveValue(
+    await expect(await markdownBody()).toHaveValue(
       'The fixture scan took 20 ms.',
     )
     await page.getByRole('button', { name: 'Back to list', exact: true }).click()
@@ -390,10 +395,14 @@ if (process.argv[2] === 'auth') {
     await expect(content).toBeVisible()
     await page.screenshot({ path: test.info().outputPath('posts-home.png') })
     await content.click()
-    await expect(page.getByRole('textbox', { name: 'Markdown body' })).toBeVisible()
+    await expect(await markdownBody()).toHaveValue(
+      'The publication preview preserves the approved wording.',
+    )
     const section = page.locator('summary').filter({ hasText: /^Publishing$/ })
     await expect(section).toBeVisible()
     await section.click()
+    // Publishing everywhere is the default; this flow posts to one destination.
+    await page.getByRole('tab', { name: 'One Destination', exact: true }).click()
     await page.getByRole('button', { name: 'Prepare preview', exact: true }).click()
     await expect(page.locator('pre').filter({ hasText: 'The publication preview preserves the approved wording.' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Open X' })).toHaveAttribute('href', 'https://x.com/compose/post')
@@ -435,14 +444,6 @@ if (process.argv[2] === 'auth') {
       expect(response.ok, !response.ok ? await response.text() : undefined).toBe(true)
       return response.json() as Promise<T>
     }
-    const catalog = await post<{
-      currentProjectId: string
-      projects: { projectId: string }[]
-    }>('/api/content', { operation: 'projects', all: true })
-    const otherId = catalog.projects.find(
-      (item) => item.projectId !== catalog.currentProjectId,
-    )?.projectId
-    expect(otherId).toBeTruthy()
     const type = 'article'
     const contextId = (
       await post<{ context: { id: string } }>('/api/knowledge', {
@@ -452,15 +453,6 @@ if (process.argv[2] === 'auth') {
       })
     ).context.id
     await post('/api/knowledge', { operation: 'refresh', contextId })
-    await post('/api/content', {
-      operation: 'mutate',
-      projectId: otherId,
-      mutation: {
-        action: 'create',
-        category: 'posts',
-        fields: { title: 'Secondary project release', type },
-      },
-    })
     await post('/api/content', {
       operation: 'mutate',
       mutation: {
@@ -513,11 +505,6 @@ if (process.argv[2] === 'auth') {
         },
       })
     ).strategy
-    const scope = page.getByRole('combobox', { name: 'Scope', exact: true })
-    const pickScope = async (name: string) => {
-      await scope.click()
-      await page.getByRole('option', { name, exact: true }).click()
-    }
     const studio = page.getByRole('tab', { name: 'Content Studio', exact: true })
     const setupConversation = page.getByRole('button', {
       name: 'Back to agent conversations',
@@ -525,6 +512,9 @@ if (process.argv[2] === 'auth') {
     if (await setupConversation.isVisible()) await setupConversation.click()
     await measure('workspace tab and initial list', async () => {
       await studio.click()
+      // An earlier test can leave a post open.
+      const backToList = page.getByRole('button', { name: 'Back to list', exact: true })
+      if (await backToList.isVisible()) await backToList.click()
       await expect(
         page.getByRole('button', { name: 'Feature implementation notes' }),
       ).toBeVisible()
@@ -534,53 +524,54 @@ if (process.argv[2] === 'auth') {
       page.getByRole('complementary', { name: 'Agent conversations' }),
     ).toBeVisible()
     await shot('01-project-posts')
-    await measure('global aggregation', async () => {
-      await pickScope('All projects')
-      await expect(
-        page.getByRole('button', { name: 'Secondary project release' }),
-      ).toBeVisible()
-    })
-    await shot('02-global-posts')
     await measure('indexed filtering', async () => {
-      await page.getByRole('textbox', { name: 'Search', exact: true }).fill('Secondary')
+      await page.getByRole('textbox', { name: 'Search', exact: true }).fill('Conversation')
       await expect(
         page.getByRole('button', { name: 'Feature implementation notes' }),
       ).toHaveCount(0)
       await expect(
-        page.getByRole('button', { name: 'Secondary project release' }),
+        page.getByRole('button', { name: 'Conversation editorial draft' }),
       ).toBeVisible()
     })
     await page.getByRole('textbox', { name: 'Search', exact: true }).fill('')
-    await page.evaluate((id) => {
-      window.location.hash = '#/features/' + id + '/summary'
-    }, project.featureId)
-    await expect(page.getByText('Feature', { exact: true }).first()).toBeVisible()
-    await studio.click()
-    await expect(scope).toHaveText('Current feature')
-    await expect(
-      page.getByRole('button', { name: 'Feature implementation notes' }),
-    ).toBeVisible()
-    await shot('03-feature-posts')
+    await measure('feature filtering', async () => {
+      await page.getByRole('button', { name: 'Filters', exact: true }).click()
+      await page
+        .getByRole('textbox', { name: 'Feature ID', exact: true })
+        .fill(project.featureId)
+      await expect(
+        page.getByRole('button', { name: 'Conversation editorial draft' }),
+      ).toHaveCount(0)
+      await expect(
+        page.getByRole('button', { name: 'Feature implementation notes' }),
+      ).toBeVisible()
+    })
+    await shot('02-feature-posts')
+    await page.getByRole('button', { name: 'Clear filters', exact: true }).click()
     await measure('editor open', async () => {
       await page.getByRole('button', { name: 'Feature implementation notes' }).click()
-      await expect(page.getByRole('textbox', { name: 'Markdown body' })).toBeVisible()
+      await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(
+        'Feature implementation notes',
+      )
     })
-    await page
-      .getByRole('textbox', { name: 'Markdown body' })
-      .fill('# Keyboard navigation\n\nThe tab sequence follows the workspace order.')
+    await (
+      await markdownBody()
+    ).fill('# Keyboard navigation\n\nThe tab sequence follows the workspace order.')
     await page.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(page.getByText('Saved', { exact: true })).toBeVisible()
-    await measure('Markdown preview', async () => {
-      await page.getByRole('tab', { name: 'Preview', exact: true }).click()
+    await measure('rich editor rendering', async () => {
+      await page.getByRole('tab', { name: 'Write', exact: true }).click()
       await expect(
         page.getByRole('heading', { name: 'Keyboard navigation' }),
       ).toBeVisible()
     })
+    await expect(page.getByRole('complementary', { name: 'Content Agent chat' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Start chat' })).toBeVisible()
     await page.getByText('Evidence', { exact: true }).click()
     await expect(
       page.getByText('Keyboard navigation evidence', { exact: false }).first(),
     ).toBeVisible()
-    await shot('04-editor-evidence')
+    await shot('03-editor-evidence')
     await page.getByText('Media', { exact: true }).click()
     const png = Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jfX8AAAAASUVORK5CYII=',
@@ -633,7 +624,9 @@ if (process.argv[2] === 'auth') {
       .getByRole('textbox', { name: 'Title', exact: true })
       .fill('Improved keyboard navigation')
     await page.getByRole('dialog').getByRole('button', { name: 'Create post' }).click()
-    await expect(page.getByRole('textbox', { name: 'Markdown body' })).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(
+      'Improved keyboard navigation',
+    )
     await page.getByRole('button', { name: 'Back to list' }).click()
     await expect(
       page.getByRole('button', { name: 'Improved keyboard navigation' }),
@@ -661,7 +654,7 @@ if (process.argv[2] === 'auth') {
       await expect(page.getByRole('heading', { name: 'Technical editor' })).toBeVisible()
     })
     await shot('07-writing-profiles')
-    await page.getByRole('tab', { name: 'Writing examples', exact: true }).click()
+    await page.getByRole('tab', { name: 'Writing Examples', exact: true }).click()
     await page.getByRole('combobox', { name: 'Writing profile', exact: true }).click()
     await page.getByRole('option', { name: 'Technical editor · Personal' }).click()
     await expect(page.getByRole('button', { name: 'Release opening' })).toBeVisible()
@@ -680,21 +673,8 @@ if (process.argv[2] === 'auth') {
       expect(result.context.profile.id).toBe(profile.id)
       expect(result.context.examples).toHaveLength(1)
     })
-    await page.evaluate((id) => {
-      window.location.hash = '#/workspace?studio=active&conversation=' + id
-    }, conversationId)
-    await expect(scope).toHaveText('Conversation')
-    const backToPosts = page.getByRole('button', { name: 'Back to posts' })
-    if (await backToPosts.isVisible()) await backToPosts.click()
-    await page.getByRole('tab', { name: 'Posts', exact: true }).click()
-    await page.getByRole('button', { name: 'Back to list' }).click()
-    await expect(
-      page.getByRole('button', { name: 'Conversation editorial draft' }),
-    ).toBeVisible()
-    await expect(
-      page.getByRole('button', { name: 'Feature implementation notes' }),
-    ).toHaveCount(0)
-    await pickScope('Current project')
+    await page.getByRole('button', { name: 'Back to posts' }).click()
+    await expect(page.getByRole('heading', { name: 'Posts', exact: true })).toBeVisible()
     const rows = await post<{ entries: { path: string; title: string }[] }>(
       '/api/content',
       { operation: 'list' },
@@ -704,17 +684,16 @@ if (process.argv[2] === 'auth') {
     )!
     const path = join(project.root, entry.path, 'index.md')
     await page.getByRole('button', { name: entry.title }).click()
-    await page
-      .getByRole('textbox', { name: 'Markdown body' })
-      .fill('An unsaved local edit.')
+    await (await markdownBody()).fill('An unsaved local edit.')
+    // Leaving the project page and coming back keeps the unsaved edit.
     await page.evaluate(() => {
       window.location.hash = '#/projects'
     })
-    await page.getByRole('link', { name: 'Content Studio', exact: true }).click()
-    await expect(scope).toHaveText('All projects')
-    await expect(page.getByRole('textbox', { name: 'Markdown body' })).toHaveValue(
-      'An unsaved local edit.',
-    )
+    await page.evaluate(() => {
+      window.location.hash = '#/workspace'
+    })
+    await studio.click()
+    await expect(await markdownBody()).toHaveValue('An unsaved local edit.')
     await measure('external file change detection', async () => {
       await writeFile(
         path,
@@ -725,9 +704,7 @@ if (process.argv[2] === 'auth') {
         page.getByRole('button', { name: 'Keep my edits for review' }),
       ).toBeVisible()
     })
-    await expect(page.getByRole('textbox', { name: 'Markdown body' })).toHaveValue(
-      'An unsaved local edit.',
-    )
+    await expect(await markdownBody()).toHaveValue('An unsaved local edit.')
     await page.getByRole('button', { name: 'Reload from disk' }).click()
     await page
       .getByRole('alertdialog')
@@ -741,7 +718,8 @@ if (process.argv[2] === 'auth') {
       window.location.hash = '#/workspace'
     })
     await page.reload()
-    await expect(scope).toBeVisible()
+    await studio.click()
+    await expect(page.getByRole('heading', { name: 'Posts', exact: true })).toBeVisible()
     await page.evaluate(
       (root) => window.agentCenterDesktop?.openProject(root, { keepCaller: true }),
       other.root,
