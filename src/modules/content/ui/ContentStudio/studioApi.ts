@@ -36,6 +36,10 @@ export type StudioList = {
     media: StudioMedia[]
     hasContext: boolean
     diagnostics: ContentDiagnostic[]
+    publications: {
+      destination: string
+      status: ContentMetadata['publications'][number]['status']
+    }[]
   }[]
   nextOffset?: number
   diagnostics: { projectId?: string; path?: string; message: string }[]

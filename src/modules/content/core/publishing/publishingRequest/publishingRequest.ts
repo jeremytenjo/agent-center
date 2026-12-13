@@ -11,6 +11,10 @@ import { publishingPreview } from '../publishingPreview/publishingPreview'
 import { publishingQueue } from '../publishingQueue/publishingQueue'
 import { runPublishingWorker } from '../runPublishingWorker/runPublishingWorker'
 import { readBoundFeature } from '../../../../../core/runtime/boundFeature/boundFeature'
+import {
+  publishingJobContentId,
+  syncEditorialStatus,
+} from '../syncEditorialStatus/syncEditorialStatus'
 
 let schedulerStatus:
   | {
@@ -33,7 +37,52 @@ function publishingSchedulerStatus() {
   return { status: schedulerStatus.status }
 }
 
+/** Operations that change a post's publishing jobs or publication records. */
+const changesPublishing = new Set([
+  'authorize',
+  'authorize-all',
+  'reschedule',
+  'update',
+  'record',
+  'cancel',
+  'recover',
+  'verify',
+  'reconcile',
+  'remove',
+])
+
 export async function publishingRequest(props: {
+  root: string
+  request: unknown
+  trusted?: boolean
+  describe?: boolean
+}) {
+  const result = await handlePublishingRequest(props)
+  const request = publishingRequestSchema.parse(props.request)
+  if (props.describe || !changesPublishing.has(request.operation)) return result
+  // Each post owns its publishing status: keep its editorial status in step.
+  const { project } = await resolveContentProjects({
+    root: props.root,
+    projectId:
+      'selection' in request
+        ? request.selection.projectId
+        : 'selections' in request
+          ? request.selections[0]!.selection.projectId
+          : request.projectId,
+  })
+  const contentId =
+    'selection' in request
+      ? request.selection.contentId
+      : 'selections' in request
+        ? request.selections[0]!.selection.contentId
+        : 'jobId' in request
+          ? publishingJobContentId({ project, jobId: request.jobId }).contentId
+          : undefined
+  if (contentId) await syncEditorialStatus({ project, contentId }).catch(() => undefined)
+  return result
+}
+
+async function handlePublishingRequest(props: {
   root: string
   request: unknown
   trusted?: boolean
@@ -101,11 +150,12 @@ export async function publishingRequest(props: {
       accounts: [
         ...new Map(accountList.map((account) => [account.id, account])).values(),
       ],
-      scheduler: all ? await publishingSchedulerStatus().status : undefined,
+      scheduler: await publishingSchedulerStatus().status,
       jobs: scopes.flatMap(
         (item) =>
-          publishingQueue({ project: item, adapters: defaultPublishingRegistry }).list()
-            .jobs,
+          publishingQueue({ project: item, adapters: defaultPublishingRegistry }).list({
+            contentId: request.contentId,
+          }).jobs,
       ),
     }
   }

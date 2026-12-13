@@ -110,15 +110,15 @@ export function publishingQueue(props: {
     return { row }
   }
 
-  function list() {
+  function list(props: { contentId?: string } = {}) {
     const rows = database
       .prepare(`
-      SELECT * FROM publishing_jobs WHERE project_id = ? AND checkout = ?
+      SELECT * FROM publishing_jobs WHERE project_id = ? AND checkout = ? AND (? IS NULL OR content_id = ?)
       ORDER BY CASE WHEN status IN ('scheduled','ready','preparing','publishing') THEN 0 ELSE 1 END,
         CASE WHEN status IN ('scheduled','ready','preparing','publishing') THEN due_at END,
         created_at DESC LIMIT 200
     `)
-      .all(...scope) as Job[]
+      .all(...scope, props.contentId ?? null, props.contentId ?? null) as Job[]
     return { jobs: rows.map((row) => jobView({ row }).job) }
   }
 

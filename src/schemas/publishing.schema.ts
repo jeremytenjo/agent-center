@@ -36,6 +36,8 @@ export const publishingRequestSchema = z.discriminatedUnion('operation', [
     operation: z.literal('catalog'),
     ...scope,
     all: z.boolean().optional(),
+    /** Only this post's jobs, for the post's own publishing section. */
+    contentId: contentIdSchema.optional(),
   }),
   z.strictObject({ operation: z.literal('preview'), selection: publicationSelection }),
   z.strictObject({

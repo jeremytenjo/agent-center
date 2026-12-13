@@ -5,6 +5,7 @@ import { readProjects } from '../../../../../core/repositories/readProjects/read
 import { resolveUserDataDirectory } from '../../../../../core/storage/resolveUserDataDirectory/resolveUserDataDirectory'
 import { defaultPublishingRegistry } from '../defaultPublishingRegistry/defaultPublishingRegistry'
 import { publishingQueue } from '../publishingQueue/publishingQueue'
+import { syncEditorialStatus } from '../syncEditorialStatus/syncEditorialStatus'
 import { readBoundFeature } from '../../../../../core/runtime/boundFeature/boundFeature'
 
 export async function runPublishingWorker(props: { project?: ActivityProject } = {}) {
@@ -32,7 +33,19 @@ export async function runPublishingWorker(props: { project?: ActivityProject } =
     projects.map(async (project) => {
       const queue = publishingQueue({ project, adapters: defaultPublishingRegistry })
       let processed = 0
-      while (processed < 8 && (await queue.process()).processed) processed += 1
+      const touched = new Set<string>()
+      while (processed < 8) {
+        const result = await queue.process()
+        if (!result.processed) break
+        if ('job' in result && result.job) touched.add(result.job.contentId)
+        processed += 1
+      }
+      // A sent or recorded job can change the post's publishing status.
+      await Promise.all(
+        [...touched].map((contentId) =>
+          syncEditorialStatus({ project, contentId }).catch(() => undefined),
+        ),
+      )
       return processed
     }),
   )

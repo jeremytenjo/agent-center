@@ -26,6 +26,11 @@ import { linkedInAdapter } from '../src/modules/content/core/publishing/publishi
 import { publishingPreview } from '../src/modules/content/core/publishing/publishingPreview/publishingPreview'
 import { publishingQueue } from '../src/modules/content/core/publishing/publishingQueue/publishingQueue'
 import { publishingRequest } from '../src/modules/content/core/publishing/publishingRequest/publishingRequest'
+import { runPublishingWorker } from '../src/modules/content/core/publishing/runPublishingWorker/runPublishingWorker'
+import {
+  publishingEditorialStatus,
+  syncEditorialStatus,
+} from '../src/modules/content/core/publishing/syncEditorialStatus/syncEditorialStatus'
 import { publicationSelection } from '../src/schemas/publishing.schema'
 
 const token = 'mock-access-token'
@@ -337,7 +342,7 @@ test('remote success survives a repository write failure and can be recorded wit
   assert.equal(queue.details({ id: job.id }).job.status, 'published')
 })
 
-test('manual evidence requires a trusted action and remains separate from editorial status', async (t) => {
+test('manual evidence requires a trusted action and marks the post published', async (t) => {
   const result = await fixture({ t })
   const selection = { contentId: result.entry.id, destination: 'project-website' }
   const response = await publishingRequest({
@@ -385,17 +390,17 @@ test('manual evidence requires a trusted action and remains separate from editor
   )
   await publishingRequest({ root: result.root, request, trusted: true })
   const queued = publishingQueue({ project: result.project, adapters: result.adapters })
-  await queued.process()
+  await runPublishingWorker({ project: result.project })
   assert.equal(queued.list().jobs[0].parts[0].verification, 'user-confirmed')
-  // The API can process asynchronously while a second worker observes its claim.
-  for (
-    let attempt = 0;
-    attempt < 20 && queued.list().jobs[0].status !== 'published';
-    attempt++
-  )
+  // The API processes asynchronously too; whichever worker records the job
+  // moves the post to published.
+  const status = async () =>
+    (await loadContent({ project: result.project, id: result.entry.id })).entry.metadata
+      .status
+  for (let attempt = 0; attempt < 50 && (await status()) !== 'published'; attempt++)
     await new Promise((resolve) => setTimeout(resolve, 10))
   const { entry } = await loadContent({ project: result.project, id: result.entry.id })
-  assert.equal(entry.metadata.status, 'approved')
+  assert.equal(entry.metadata.status, 'published')
   assert.equal(entry.metadata.publications[0].verification, 'user-confirmed')
   const previous = process.env.AC_FEATURE_ID
   process.env.AC_FEATURE_ID = 'feature-agent'
@@ -1085,4 +1090,69 @@ test('X deletes posts through the documented route and treats a missing post as 
     'DELETE https://api.x.com/2/tweets/19',
     'DELETE https://api.x.com/2/tweets/20',
   ])
+})
+
+test('publishing owns the approved, scheduled and published editorial statuses', () => {
+  const published = [{ status: 'published' as const }]
+  assert.equal(
+    publishingEditorialStatus({ status: 'approved', publications: [], pendingJobs: 1 })
+      .status,
+    'scheduled',
+  )
+  assert.equal(
+    publishingEditorialStatus({ status: 'scheduled', publications: published, pendingJobs: 1 })
+      .status,
+    'published',
+  )
+  assert.equal(
+    publishingEditorialStatus({ status: 'scheduled', publications: [], pendingJobs: 0 })
+      .status,
+    'approved',
+  )
+  ;(['draft', 'in-review', 'archived'] as const).forEach((status) =>
+    assert.equal(
+      publishingEditorialStatus({ status, publications: published, pendingJobs: 1 }).status,
+      status,
+    ),
+  )
+})
+
+test('a scheduled job marks its post scheduled and cancelling it returns the post to approved', async (t) => {
+  const result = await fixture({ t, publish: async () => assert.fail('Must not send') })
+  const queue = publishingQueue({ project: result.project, adapters: result.adapters })
+  const { preview } = await publishingPreview({
+    project: result.project,
+    adapter: result.adapter,
+    selection: { ...result.selection, scheduledAt: new Date(Date.now() + 3_600_000).toISOString() },
+  })
+  const { job } = queue.submit({ preview })
+  const status = async () =>
+    (await loadContent({ project: result.project, id: result.entry.id })).entry.metadata
+      .status
+  await syncEditorialStatus({ project: result.project, contentId: result.entry.id })
+  assert.equal(await status(), 'scheduled')
+  queue.cancel({ id: job.id })
+  await syncEditorialStatus({ project: result.project, contentId: result.entry.id })
+  assert.equal(await status(), 'approved')
+})
+
+test('the catalog lists only one post\'s jobs when asked for its content id', async (t) => {
+  const result = await fixture({ t, publish: async () => assert.fail('Must not send') })
+  const queue = publishingQueue({ project: result.project, adapters: result.adapters })
+  const { preview } = await publishingPreview({
+    project: result.project,
+    adapter: result.adapter,
+    selection: { ...result.selection, scheduledAt: new Date(Date.now() + 3_600_000).toISOString() },
+  })
+  queue.submit({ preview })
+  const catalog = (contentId: string) =>
+    publishingRequest({
+      root: result.root,
+      request: { operation: 'catalog', projectId: result.project.projectId, contentId },
+    }) as Promise<{ jobs: { contentId: string }[] }>
+  assert.deepEqual(
+    (await catalog(result.entry.id)).jobs.map((job) => job.contentId),
+    [result.entry.id],
+  )
+  assert.deepEqual((await catalog('another-post')).jobs, [])
 })

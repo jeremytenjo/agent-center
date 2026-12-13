@@ -7,6 +7,7 @@ import {
   contentIdSchema,
   editorialStatusSchema,
   type ContentDiagnostic,
+  type ContentMetadata,
 } from '../../../../../schemas/content.schema'
 import { featureIdSchema } from '../../../../../schemas/ids'
 import type { ActivityProject } from '../../../../../core/activity/projectActivity/projectActivity'
@@ -47,6 +48,12 @@ export const contentQuerySchema = z.strictObject({
 })
 
 type Index = { database: DatabaseSync; project: ActivityProject; layout: ContentLayout }
+
+/**
+ * Prefixes each entry's stamp. Changing it re-indexes every entry on the next
+ * reconcile; v4 added publication facets for list views.
+ */
+const indexVersion = 'studio-v4:'
 
 async function openIndex(props: { project: ActivityProject }): Promise<Index> {
   const layout = await resolveFeaturesRoot({ root: props.project.repositoryRoot })
@@ -96,7 +103,7 @@ function reconcile(props: Index & { featureId?: string; rebuild?: boolean }) {
     const key = [project.projectId, project.repositoryRoot, path] as const
     try {
       const inspection = inspectContentFiles({ layout, entry })
-      if (!props.rebuild && previous === 'studio-v3:' + inspection.stamp) {
+      if (!props.rebuild && previous === indexVersion + inspection.stamp) {
         skipped++
         return
       }
@@ -107,7 +114,7 @@ function reconcile(props: Index & { featureId?: string; rebuild?: boolean }) {
         ...key,
         entry.featureId ?? null,
         entry.category,
-        'studio-v3:' + inspection.stamp,
+        indexVersion + inspection.stamp,
         metadata?.id ?? null,
         result.document?.fingerprint ?? null,
         metadata?.title ?? null,
@@ -132,6 +139,16 @@ function reconcile(props: Index & { featureId?: string; rebuild?: boolean }) {
         facet.run(...key, 'opportunity', opportunity),
       )
       metadata?.features.forEach((feature) => facet.run(...key, 'feature', feature))
+      metadata?.publications.forEach((publication) =>
+        facet.run(
+          ...key,
+          'publication',
+          JSON.stringify({
+            destination: publication.destination,
+            status: publication.status,
+          }),
+        ),
+      )
       if (
         metadata &&
         (metadata.revisions.length || metadata.knowledgeRecords.length)
@@ -250,7 +267,10 @@ export function queryContentIndex(props: {
       AND other.content_id = e.content_id AND (? IS NULL OR other.feature_id = ?)
     ) AS matches, EXISTS (SELECT 1 FROM content_facets f
       WHERE (f.project_id, f.checkout, f.path) = (e.project_id, e.checkout, e.path)
-        AND f.kind IN ('context', 'conversation', 'feature', 'evidence')) AS has_context
+        AND f.kind IN ('context', 'conversation', 'feature', 'evidence')) AS has_context,
+      (SELECT json_group_array(f.value) FROM content_facets f
+        WHERE (f.project_id, f.checkout, f.path) = (e.project_id, e.checkout, e.path)
+          AND f.kind = 'publication') AS publications
     FROM content_entries e WHERE ${terms.join(' AND ')}
     ORDER BY ${query.sort === 'created' ? 'e.created_at' : 'e.updated_at'} DESC, e.project_id, e.checkout, e.path
     LIMIT ? OFFSET ?
@@ -294,6 +314,13 @@ export function queryContentIndex(props: {
       diagnostics,
       media: JSON.parse(String(row.media)),
       hasContext: Boolean(row.has_context),
+      publications: (JSON.parse(String(row.publications ?? '[]')) as string[]).map(
+        (value) =>
+          JSON.parse(value) as {
+            destination: string
+            status: ContentMetadata['publications'][number]['status']
+          },
+      ),
     }
   })
   return {
