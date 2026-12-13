@@ -1,0 +1,24 @@
+import { useEffect } from 'react'
+
+import { openConversation } from '../../lib/openConversation/openConversation'
+
+/**
+ * Opens a conversation the desktop host started for this window, such as the
+ * Database Update Agent from the database banner. A window that was still
+ * loading takes it once it mounts.
+ */
+export function usePendingConversation(): void {
+  useEffect(() => {
+    const bridge = window.agentCenterDesktop
+    const take = (): void => {
+      void bridge
+        ?.takePendingConversation?.()
+        .then((conversationId) => {
+          if (conversationId) openConversation({ conversationId })
+        })
+        .catch(() => undefined)
+    }
+    take()
+    return bridge?.onConversationPending?.(take)
+  }, [])
+}

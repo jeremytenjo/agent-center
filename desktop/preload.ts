@@ -63,6 +63,13 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   hostStatus: () => ipcRenderer.invoke('host:status'),
   updateHost: () => ipcRenderer.invoke('host:update'),
   rollbackHost: () => ipcRenderer.invoke('host:rollback'),
+  startDatabaseAgent: () => ipcRenderer.invoke('host:database-agent'),
+  takePendingConversation: () => ipcRenderer.invoke('conversations:take-pending'),
+  onConversationPending: (callback: () => void) => {
+    const listener = () => callback()
+    ipcRenderer.on('conversations:pending', listener)
+    return () => ipcRenderer.removeListener('conversations:pending', listener)
+  },
   chooseProject: () => ipcRenderer.invoke('project:choose'),
   initGitAndOpenProject: () => ipcRenderer.invoke('project:init-git'),
   onProjectInitProgress: (callback: (progress: unknown) => void) => {

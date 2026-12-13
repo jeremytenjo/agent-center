@@ -89,7 +89,12 @@ import {
   buildStateDirectory,
   resolveBuild,
 } from './buildIdentity/buildIdentity'
-import { createHostUpdater, readHostView, runningAgentReason } from './hostUpdater/hostUpdater'
+import {
+  createHostUpdater,
+  readHostView,
+  runningAgentReason,
+} from './hostUpdater/hostUpdater'
+import { createDatabaseUpdateAgentLauncher } from './databaseUpdateAgent/databaseUpdateAgent'
 import {
   createProjectSwitchQueue,
   projectIsolation,
@@ -961,6 +966,16 @@ const hostUpdater = createHostUpdater({
   busy: agentsBusy,
   restart: () => restartWithWindows(),
 })
+const databaseAgent = createDatabaseUpdateAgentLauncher({
+  build,
+  home,
+  openProject: async (directory) => {
+    await openProjectWindow({ directory })
+    return projectWindow(directory)?.serverUrl
+  },
+  notify: (directory) =>
+    projectWindow(directory)?.window.webContents.send('conversations:pending'),
+})
 
 /**
  * Restart into the current snapshot: desktop/start.ts starts Electron again
@@ -1392,17 +1407,16 @@ if (hasSingleInstanceLock)
     ipcMain.handle('window:toggle-always-on-top', (event) => {
       const target = windowFor(event.sender)
       if (!target) throw new Error('Invalid window')
-      const { window, views, pendingPopups, previewEmulations, project } = target
-      const pinned = !window.isAlwaysOnTop()
-      window.setAlwaysOnTop(pinned)
-      const actual = window.isAlwaysOnTop()
+      const pinned = !target.window.isAlwaysOnTop()
+      target.window.setAlwaysOnTop(pinned)
+      const actual = target.window.isAlwaysOnTop()
       try {
         writeWindowPreferences({
           directory: app.getPath('userData'),
           alwaysOnTop: actual,
         })
       } catch (error) {
-        window.setAlwaysOnTop(!pinned)
+        target.window.setAlwaysOnTop(!pinned)
         throw error
       }
       return actual
@@ -1420,11 +1434,10 @@ if (hasSingleInstanceLock)
     ipcMain.on('window:focus', (event) => {
       const target = windowFor(event.sender)
       if (!target) return
-      const { window, views, pendingPopups, previewEmulations, project } = target
-      if (window.isMinimized()) window.restore()
-      window.show()
-      window.focus()
-      window.webContents.focus()
+      if (target.window.isMinimized()) target.window.restore()
+      target.window.show()
+      target.window.focus()
+      target.window.webContents.focus()
     })
     ipcMain.on(
       'window:title-menu',
@@ -1670,9 +1683,8 @@ if (hasSingleInstanceLock)
         !event.senderFrame?.url.startsWith(target.serverUrl + '/')
       )
         throw new Error('Project is switching.')
-      const { window, views, pendingPopups, previewEmulations, project } = target
       return readLayoutFile(
-        layoutPath(project, layoutScope(scope), layoutWorkspace(scope)),
+        layoutPath(target.project, layoutScope(scope), layoutWorkspace(scope)),
       )
     })
     ipcMain.handle('layout:save', (event, layout, scope) => {
@@ -1684,15 +1696,16 @@ if (hasSingleInstanceLock)
         !event.senderFrame?.url.startsWith(target.serverUrl + '/')
       )
         throw new Error('Project is switching.')
-      const { window, views, pendingPopups, previewEmulations, project } = target
       const data = JSON.stringify(layout)
       if (data.length > 1000000) throw new Error('Layout is too large')
-      writeFileSync(layoutPath(project, layoutScope(scope), layoutWorkspace(scope)), data)
+      writeFileSync(
+        layoutPath(target.project, layoutScope(scope), layoutWorkspace(scope)),
+        data,
+      )
     })
     ipcMain.handle('notifications:list', (event, props: unknown) => {
       const target = windowFor(event.sender)
       if (!target) throw new Error('Invalid sender')
-      const { window, views, pendingPopups, previewEmulations, project } = target
       const options = (props ?? {}) as {
         includeArchived?: unknown
         refresh?: unknown
@@ -1716,7 +1729,6 @@ if (hasSingleInstanceLock)
         )
       )
         throw new Error('Invalid notification archive request.')
-      const { window, views, pendingPopups, previewEmulations, project } = target
       return notificationHub.archive({
         archived: options.archived,
         ...(items
@@ -1740,17 +1752,15 @@ if (hasSingleInstanceLock)
         typeof candidate.featureId !== 'string'
       )
         throw new Error('Invalid notification.')
-      const { window, views, pendingPopups, previewEmulations, project } = target
       return openHostNotification(candidate as HostNotification)
     })
     ipcMain.handle('notifications:take-pending', (event) => {
       const target = windowFor(event.sender)
       if (!target) throw new Error('Invalid sender')
-      const { window, views, pendingPopups, previewEmulations, project } = target
       if (target.projectsScreen) return null
-      const item = pendingNotifications.get(project)
+      const item = pendingNotifications.get(target.project)
       if (!item) return null
-      pendingNotifications.delete(project)
+      pendingNotifications.delete(target.project)
       return item
     })
     void notificationHub.poll().catch(() => undefined)
@@ -1770,7 +1780,6 @@ if (hasSingleInstanceLock)
       const target = windowFor(event.sender)
       if (!target || typeof directory !== 'string' || typeof pinned !== 'boolean')
         throw new Error('Invalid project pin request.')
-      const { window, views, pendingPopups, previewEmulations, project } = target
       const result = setProjectPinned({ ...projectFiles(), directory, pinned })
       refreshDockMenu()
       return result
@@ -1779,10 +1788,9 @@ if (hasSingleInstanceLock)
       const target = windowFor(event.sender)
       if (!target || !target.project || typeof logoPath !== 'string')
         throw new Error('Invalid project logo path.')
-      const { window, views, pendingPopups, previewEmulations, project } = target
       return setProjectLogoPath({
         ...projectFiles(),
-        directory: project,
+        directory: target.project,
         logoPath,
       })
     })
@@ -1790,15 +1798,14 @@ if (hasSingleInstanceLock)
       const target = windowFor(event.sender)
       if (!target || !target.project || target.projectsScreen)
         throw new Error('Open a project before showing its folder.')
-      const { window, views, pendingPopups, previewEmulations, project } = target
-      const error = await shell.openPath(project)
+      const error = await shell.openPath(target.project)
       if (error) throw new Error(error)
     })
     ipcMain.handle('project:remove', async (event) => {
       const target = windowFor(event.sender)
       if (!target || !target.project || target.projectsScreen)
         throw new Error('Open a project before removing it.')
-      const { window, views, pendingPopups, previewEmulations, project } = target
+      const { window, project } = target
       const result = removeProject({ ...projectFiles(), directory: project })
       refreshDockMenu()
       // The removed project's window closes; the Projects window takes over.
@@ -1809,20 +1816,27 @@ if (hasSingleInstanceLock)
     ipcMain.handle('host:status', async (event) => {
       const target = windowFor(event.sender)
       if (!target) throw new Error('Invalid sender')
-      const { window, views, pendingPopups, previewEmulations, project } = target
       return readHostView({ build, home, userData, target, update: hostUpdater.phase() })
     })
     ipcMain.handle('host:update', async (event) => {
       const target = windowFor(event.sender)
       if (!target) throw new Error('Invalid sender')
-      const { window, views, pendingPopups, previewEmulations, project } = target
       // Prepared in the background; the everyday app restarts into it once idle.
       await hostUpdater.update()
+    })
+    ipcMain.handle('host:database-agent', (event) => {
+      if (!windowFor(event.sender)) throw new Error('Invalid sender')
+      return databaseAgent.start()
+    })
+    ipcMain.handle('conversations:take-pending', (event) => {
+      const target = windowFor(event.sender)
+      return target && !target.projectsScreen
+        ? databaseAgent.takePending(target.project)
+        : null
     })
     ipcMain.handle('host:rollback', async (event) => {
       const target = windowFor(event.sender)
       if (!target) throw new Error('Invalid sender')
-      const { window, views, pendingPopups, previewEmulations, project } = target
       const state = await rollbackHostSnapshot({
         userData,
         busy: async () => agentsBusy(),
@@ -1886,22 +1900,19 @@ if (hasSingleInstanceLock)
     ipcMain.handle('browser-history:load', (event) => {
       const target = appFrame(event)
       if (!target) throw new Error('Project is switching.')
-      const { window, views, pendingPopups, previewEmulations, project } = target
-      return { entries: readBrowserHistory(project) }
+      return { entries: readBrowserHistory(target.project) }
     })
     ipcMain.on('preview:page-menu', (event, props) => {
       const target = appFrame(event)
       if (!target || typeof props?.id !== 'string') return
-      const { window, views, pendingPopups, previewEmulations, project } = target
-      const view = views.get(props.id)
+      const view = target.views.get(props.id)
       if (!view) return
       showPreviewPageMenu(target, props.id, view)
     })
     ipcMain.handle('preview:capture', async (event, id) => {
       const target = appFrame(event)
       if (!target || typeof id !== 'string') throw new Error('Invalid sender')
-      const { window, views, pendingPopups, previewEmulations, project } = target
-      const view = views.get(id)
+      const view = target.views.get(id)
       if (!view) return ''
       const image = await view.webContents.capturePage()
       return image.isEmpty() ? '' : image.toDataURL()
@@ -1909,27 +1920,25 @@ if (hasSingleInstanceLock)
     ipcMain.handle('browser-history:record', (event, props) => {
       const target = appFrame(event)
       if (!target) throw new Error('Project is switching.')
-      const { window, views, pendingPopups, previewEmulations, project } = target
       const entry = normalizeBrowserHistoryEntry(
         (props as { entry?: unknown } | undefined)?.entry,
       )
       if (!entry) throw new Error('Invalid history entry')
       writeBrowserHistory(
-        project,
-        mergeBrowserHistory(readBrowserHistory(project), [entry]),
+        target.project,
+        mergeBrowserHistory(readBrowserHistory(target.project), [entry]),
       )
       return null
     })
     ipcMain.handle('browser-favorites:load', (event) => {
       const target = appFrame(event)
       if (!target) throw new Error('Project is switching.')
-      const { window, views, pendingPopups, previewEmulations, project } = target
-      return { entries: readBrowserFavorites(project) }
+      return { entries: readBrowserFavorites(target.project) }
     })
     ipcMain.handle('browser-favorites:set', (event, props) => {
       const target = appFrame(event)
       if (!target) throw new Error('Project is switching.')
-      const { window, views, pendingPopups, previewEmulations, project } = target
+      const { project } = target
       const entry = normalizeBrowserHistoryEntry(props?.entry)
       if (!entry || typeof props?.favorite !== 'boolean')
         throw new Error('Invalid favorite')
@@ -2189,8 +2198,7 @@ if (hasSingleInstanceLock)
       const target = appFrame(event)
       if (!target || typeof props?.id !== 'string' || typeof props.url !== 'string')
         throw new Error('Invalid preview')
-      const { window, views, pendingPopups, previewEmulations, project } = target
-      const view = views.get(props.id)
+      const view = target.views.get(props.id)
       if (!view) throw new Error('Preview is not available')
       const url = new URL(props.url)
       if (!['http:', 'https:'].includes(url.protocol))
@@ -2201,30 +2209,26 @@ if (hasSingleInstanceLock)
     ipcMain.on('preview:back', (event, props) => {
       const target = appFrame(event)
       if (!target || typeof props?.id !== 'string') return
-      const { window, views, pendingPopups, previewEmulations, project } = target
-      const content = views.get(props.id)?.webContents
+      const content = target.views.get(props.id)?.webContents
       if (content && content.navigationHistory.getActiveIndex() > 0)
         void content.executeJavaScript('history.back()').catch(() => undefined)
     })
     ipcMain.on('preview:forward', (event, props) => {
       const target = appFrame(event)
       if (!target || typeof props?.id !== 'string') return
-      const { window, views, pendingPopups, previewEmulations, project } = target
-      const content = views.get(props.id)?.webContents
+      const content = target.views.get(props.id)?.webContents
       if (content?.navigationHistory.canGoForward()) content.navigationHistory.goForward()
     })
     ipcMain.on('preview:toggle-devtools', (event, props) => {
       const target = appFrame(event)
       if (!target || typeof props?.id !== 'string') return
-      const { window, views, pendingPopups, previewEmulations, project } = target
-      const content = views.get(props.id)?.webContents
+      const content = target.views.get(props.id)?.webContents
       if (content) togglePreviewDevTools(content)
     })
     ipcMain.on('preview:zoom', (event, props) => {
       const target = appFrame(event)
       if (!target || typeof props?.id !== 'string') return
-      const { window, views, pendingPopups, previewEmulations, project } = target
-      const content = views.get(props.id)?.webContents
+      const content = target.views.get(props.id)?.webContents
       if (!content) return
       const action = props.action
       if (action !== 'in' && action !== 'out' && action !== 'reset') return
@@ -2236,8 +2240,7 @@ if (hasSingleInstanceLock)
       const target = appFrame(event)
       if (!target || typeof props?.id !== 'string' || typeof props.text !== 'string')
         return
-      const { window, views, pendingPopups, previewEmulations, project } = target
-      const content = views.get(props.id)?.webContents
+      const content = target.views.get(props.id)?.webContents
       if (!content) return
       const text = props.text.slice(0, 1000)
       if (!text) {
@@ -2252,21 +2255,18 @@ if (hasSingleInstanceLock)
     ipcMain.on('preview:stop-find', (event, props) => {
       const target = appFrame(event)
       if (!target || typeof props?.id !== 'string') return
-      const { window, views, pendingPopups, previewEmulations, project } = target
-      views.get(props.id)?.webContents.stopFindInPage('clearSelection')
+      target.views.get(props.id)?.webContents.stopFindInPage('clearSelection')
     })
     ipcMain.on('preview:open-external', (event, props) => {
       const target = appFrame(event)
       if (!target || typeof props?.id !== 'string') return
-      const { window, views, pendingPopups, previewEmulations, project } = target
-      const address = views.get(props.id)?.webContents.getURL()
+      const address = target.views.get(props.id)?.webContents.getURL()
       if (address && /^https?:/i.test(address)) void shell.openExternal(address)
     })
     ipcMain.handle('preview:clear-storage', async (event, props) => {
       const target = appFrame(event)
       if (!target || typeof props?.id !== 'string') throw new Error('Invalid preview')
-      const { window, views, pendingPopups, previewEmulations, project } = target
-      const view = views.get(props.id)
+      const view = target.views.get(props.id)
       if (!view) throw new Error('Preview is not available')
       try {
         const origin = new URL(view.webContents.getURL()).origin
@@ -2280,7 +2280,7 @@ if (hasSingleInstanceLock)
     ipcMain.on('preview:bounds', (event, props) => {
       const target = appFrame(event)
       if (!target) return
-      const { window, views, pendingPopups, previewEmulations, project } = target
+      const { window, views, previewEmulations } = target
       const view = views.get(props.id)
       if (!view) return
       const b = props.bounds
@@ -2304,7 +2304,7 @@ if (hasSingleInstanceLock)
     ipcMain.on('preview:emulate', (event, props) => {
       const target = appFrame(event)
       if (!target || typeof props?.id !== 'string') return
-      const { window, views, pendingPopups, previewEmulations, project } = target
+      const { views, previewEmulations } = target
       const view = views.get(props.id)
       if (!view) return
       if (!props.enabled) {
@@ -2329,13 +2329,12 @@ if (hasSingleInstanceLock)
     ipcMain.on('preview:reload', (event, id) => {
       const target = appFrame(event)
       if (!target || typeof id !== 'string') return
-      const { window, views, pendingPopups, previewEmulations, project } = target
-      views.get(id)?.webContents.reload()
+      target.views.get(id)?.webContents.reload()
     })
     ipcMain.on('preview:remove', (event, id) => {
       const target = appFrame(event)
       if (!target) return
-      const { window, views, pendingPopups, previewEmulations, project } = target
+      const { window, views, previewEmulations } = target
       previewEmulations.delete(id)
       const view = views.get(id)
       if (view) {

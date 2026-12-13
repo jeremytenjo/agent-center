@@ -14,12 +14,15 @@ type Notice =
       title: string
       body: string
       action?: { label: string; disabled: boolean }
+      /** Starts a Database Update Agent conversation that does the update. */
+      agent?: { label: string }
     }
 
 /**
  * What to say when the shared database was migrated by newer code. The
  * everyday app offers to update itself; Agent Center Dev can only be moved to a
- * newer checkout.
+ * newer checkout. Either can hand the work to the Database Update Agent, except
+ * while an update is already under way.
  */
 export function databaseUpdateNotice(props: {
   newer: boolean
@@ -32,6 +35,7 @@ export function databaseUpdateNotice(props: {
       visible: true,
       title: 'Your database is newer than this checkout',
       body: 'A newer build of Agent Center migrated it. Check out main, or a branch that includes those migrations.',
+      agent: { label: 'Fix with agent' },
     }
   const title = 'Your database was updated by Agent Center Dev'
   if (!view?.available)
@@ -39,6 +43,7 @@ export function databaseUpdateNotice(props: {
       visible: true,
       title,
       body: 'This version cannot open it until Agent Center is updated.',
+      agent: { label: 'Update with agent' },
     }
   if (view.preparing || view.update?.phase === 'preparing')
     return {
@@ -61,16 +66,20 @@ export function databaseUpdateNotice(props: {
     return {
       visible: true,
       title,
-      body: 'Its migrations are not on local main yet. Merge them into main, then update Agent Center.',
+      body: 'Its migrations are not on local main yet. Merge them into main, then update Agent Center, or let the agent find them and do it with you.',
       action: { label: 'Update now', disabled: true },
+      agent: { label: 'Update with agent' },
     }
   return {
     visible: true,
     title,
     body:
-      (view.update?.phase === 'failed' ? `The last update failed: ${view.update.message} ` : '') +
+      (view.update?.phase === 'failed'
+        ? `The last update failed: ${view.update.message} `
+        : '') +
       'This version cannot open it. Update now prepares the latest main in the background and restarts when it is ready; your project windows reopen.',
     action: { label: 'Update now', disabled: false },
+    agent: { label: 'Update with agent' },
   }
 }
 
@@ -96,34 +105,66 @@ export function DatabaseUpdateNotice() {
   })
   const host = useHostView()
   const [error, setError] = useState('')
+  const [startingAgent, setStartingAgent] = useState(false)
   const notice = databaseUpdateNotice({ newer: database.data === true, view: host.data })
   if (!notice.visible) return null
   return (
     <div className='shrink-0 border-b border-border px-3 py-2'>
-      <Alert variant='warning' role='alert'>
+      <Alert
+        variant='warning'
+        role='alert'
+        // The actions sit in the corner; keep the text clear of them.
+        className={
+          notice.action && notice.agent
+            ? 'has-data-[slot=alert-action]:pr-60'
+            : 'has-data-[slot=alert-action]:pr-36'
+        }
+      >
         <DatabaseIcon />
         <AlertTitle>{notice.title}</AlertTitle>
         <AlertDescription className='text-pretty'>
           {notice.body}
           {error ? <span className='block text-destructive'>{error}</span> : null}
         </AlertDescription>
-        {notice.action ? (
-          <AlertAction>
-            <Button
-              size='xs'
-              disabled={notice.action.disabled}
-              onClick={async () => {
-                setError('')
-                try {
-                  await window.agentCenterDesktop?.updateHost?.()
-                } catch (caught) {
-                  setError(caught instanceof Error ? caught.message : String(caught))
-                }
-                void host.mutate()
-              }}
-            >
-              {notice.action.label}
-            </Button>
+        {notice.action || notice.agent ? (
+          <AlertAction className='flex gap-2'>
+            {notice.agent ? (
+              <Button
+                size='xs'
+                variant={notice.action && !notice.action.disabled ? 'outline' : 'default'}
+                disabled={startingAgent}
+                onClick={async () => {
+                  setError('')
+                  setStartingAgent(true)
+                  try {
+                    await window.agentCenterDesktop?.startDatabaseAgent?.()
+                  } catch (caught) {
+                    setError(caught instanceof Error ? caught.message : String(caught))
+                  } finally {
+                    setStartingAgent(false)
+                  }
+                }}
+              >
+                {startingAgent ? 'Starting agent…' : notice.agent.label}
+              </Button>
+            ) : null}
+            {notice.action ? (
+              <Button
+                size='xs'
+                disabled={notice.action.disabled}
+                onClick={async () => {
+                  setError('')
+                  try {
+                    await window.agentCenterDesktop?.updateHost?.()
+                  } catch (caught) {
+                    setError(caught instanceof Error ? caught.message : String(caught))
+                  }
+                  void host.mutate()
+                }}
+              >
+                {notice.action.label}
+              </Button>
+            ) : null}
           </AlertAction>
         ) : null}
       </Alert>

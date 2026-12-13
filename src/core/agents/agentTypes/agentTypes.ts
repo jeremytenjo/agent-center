@@ -8,6 +8,8 @@ import {
   LEGACY_FEATURE_AGENT_TYPE_ID,
   CONTENT_AGENT_TYPE_ID,
   CONTENT_AGENT_TYPE_PROMPT,
+  DATABASE_UPDATE_AGENT_TYPE_ID,
+  DATABASE_UPDATE_AGENT_TYPE_PROMPT,
   LEGACY_CONTENT_AGENT_TYPE_ID,
   LEGACY_AGENT_CENTER_ASSISTANT_NAME,
   LEGACY_AGENT_CENTER_ASSISTANT_TYPE_ID,
@@ -154,12 +156,30 @@ export function builtInManagerAgentType(): AgentType {
   })
 }
 
+export function builtInDatabaseUpdateAgentType(): AgentType {
+  return agentTypeSchema.parse({
+    id: DATABASE_UPDATE_AGENT_TYPE_ID,
+    name: 'Database Update Agent',
+    description:
+      'Brings Agent Center up to a shared database that a newer build migrated: finds the migrations, gets them onto main, and updates the everyday build.',
+    systemPrompt: DATABASE_UPDATE_AGENT_TYPE_PROMPT,
+    defaultModelId: defaultAgentModelSettings.defaultModelId,
+    defaultEffort: defaultAgentModelSettings.defaultEffort,
+    builtIn: true,
+    instructionProfile: 'general' as const,
+    requiresFeature: false,
+    createdAt: builtInTimestamp,
+    updatedAt: builtInTimestamp,
+  })
+}
+
 const builtInAgentTypes = (): AgentType[] => [
   builtInFeatureAgentType(),
   builtInSetupAssistantAgentType(),
   builtInTaskAgentType(),
   builtInContentAgentType(),
   builtInManagerAgentType(),
+  builtInDatabaseUpdateAgentType(),
 ]
 
 /**

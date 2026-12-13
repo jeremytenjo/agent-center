@@ -367,9 +367,7 @@ if (process.argv[2] === 'auth') {
     await page.screenshot({ path: test.info().outputPath('draft-and-claims.png') })
     await review.getByRole('checkbox', { name: /I reviewed the original claims/ }).check()
     await review.getByRole('button', { name: 'Save new draft' }).click()
-    await expect(await markdownBody()).toHaveValue(
-      'The fixture scan took 20 ms.',
-    )
+    await expect(await markdownBody()).toHaveValue('The fixture scan took 20 ms.')
     await page.getByRole('button', { name: 'Back to list', exact: true }).click()
   })
 
@@ -377,11 +375,21 @@ if (process.argv[2] === 'auth') {
     await page.setViewportSize({ width: 1440, height: 900 })
     const created = await page.evaluate(async () => {
       const response = await fetch('/api/content', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ operation: 'mutate', mutation: {
-          action: 'create', category: 'posts', fields: { title: 'Fixture launch notes', type: 'short-post', status: 'approved' },
-          body: 'The publication preview preserves the approved wording.',
-        } }),
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          operation: 'mutate',
+          mutation: {
+            action: 'create',
+            category: 'posts',
+            fields: {
+              title: 'Fixture launch notes',
+              type: 'short-post',
+              status: 'approved',
+            },
+            body: 'The publication preview preserves the approved wording.',
+          },
+        }),
       })
       return { ok: response.ok, data: await response.json() }
     })
@@ -391,7 +399,10 @@ if (process.argv[2] === 'auth') {
     if (await setup.isVisible()) await setup.click()
     await studio.click()
     // Publishing lives inside each post; the posts homepage shows its status.
-    const content = page.getByRole('button', { name: 'Fixture launch notes', exact: true })
+    const content = page.getByRole('button', {
+      name: 'Fixture launch notes',
+      exact: true,
+    })
     await expect(content).toBeVisible()
     await page.screenshot({ path: test.info().outputPath('posts-home.png') })
     await content.click()
@@ -404,17 +415,37 @@ if (process.argv[2] === 'auth') {
     // Publishing everywhere is the default; this flow posts to one destination.
     await page.getByRole('tab', { name: 'One Destination', exact: true }).click()
     await page.getByRole('button', { name: 'Prepare preview', exact: true }).click()
-    await expect(page.locator('pre').filter({ hasText: 'The publication preview preserves the approved wording.' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Open X' })).toHaveAttribute('href', 'https://x.com/compose/post')
-    await expect(page.getByRole('button', { name: 'Confirm manual publication' })).toBeDisabled()
+    await expect(
+      page
+        .locator('pre')
+        .filter({ hasText: 'The publication preview preserves the approved wording.' }),
+    ).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Open X' })).toHaveAttribute(
+      'href',
+      'https://x.com/compose/post',
+    )
+    await expect(
+      page.getByRole('button', { name: 'Confirm manual publication' }),
+    ).toBeDisabled()
     await page.screenshot({ path: test.info().outputPath('publishing-preview.png') })
-    await page.getByRole('button', { name: 'Confirm manual publication' }).scrollIntoViewIfNeeded()
-    await page.screenshot({ path: test.info().outputPath('publishing-manual-actions.png') })
-    expect(await page.evaluate(() => typeof window.agentCenterDesktop?.confirmPublishing)).toBe('function')
+    await page
+      .getByRole('button', { name: 'Confirm manual publication' })
+      .scrollIntoViewIfNeeded()
+    await page.screenshot({
+      path: test.info().outputPath('publishing-manual-actions.png'),
+    })
+    expect(
+      await page.evaluate(() => typeof window.agentCenterDesktop?.confirmPublishing),
+    ).toBe('function')
     const unauthorized = await page.evaluate(async (id) => {
       const response = await fetch('/api/content/publishing', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ operation: 'authorize', selection: { contentId: id, destination: 'x' }, fingerprint: '0'.repeat(64) }),
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          operation: 'authorize',
+          selection: { contentId: id, destination: 'x' },
+          fingerprint: '0'.repeat(64),
+        }),
       })
       return { ok: response.ok, body: await response.json() }
     }, created.data.entry.id)
@@ -525,7 +556,9 @@ if (process.argv[2] === 'auth') {
     ).toBeVisible()
     await shot('01-project-posts')
     await measure('indexed filtering', async () => {
-      await page.getByRole('textbox', { name: 'Search', exact: true }).fill('Conversation')
+      await page
+        .getByRole('textbox', { name: 'Search', exact: true })
+        .fill('Conversation')
       await expect(
         page.getByRole('button', { name: 'Feature implementation notes' }),
       ).toHaveCount(0)
@@ -565,7 +598,9 @@ if (process.argv[2] === 'auth') {
         page.getByRole('heading', { name: 'Keyboard navigation' }),
       ).toBeVisible()
     })
-    await expect(page.getByRole('complementary', { name: 'Content Agent chat' })).toBeVisible()
+    await expect(
+      page.getByRole('complementary', { name: 'Content Agent chat' }),
+    ).toBeVisible()
     await expect(page.getByRole('button', { name: 'Start chat' })).toBeVisible()
     await page.getByText('Evidence', { exact: true }).click()
     await expect(
@@ -752,8 +787,10 @@ if (process.argv[2] === 'auth') {
     )
   })
 
-  test('the everyday build offers Update now when Agent Center Dev migrated the database', async () => {
-    const host = (await page.evaluate(() => window.agentCenterDesktop?.hostStatus?.())) as {
+  test('the everyday build offers Update now and the agent when Agent Center Dev migrated the database', async () => {
+    const host = (await page.evaluate(() =>
+      window.agentCenterDesktop?.hostStatus?.(),
+    )) as {
       build?: string
     }
     expect(host.build).toBe('everyday')
@@ -777,12 +814,21 @@ if (process.argv[2] === 'auth') {
         hasText: 'Your database was updated by Agent Center Dev',
       })
       await expect(notice).toBeVisible()
-      await expect(notice.getByRole('button')).toBeVisible()
+      await expect(notice.getByRole('button', { name: 'Update now' })).toBeVisible()
+      // Clicking it would open this checkout and start a real conversation, so
+      // the launcher itself is covered by tests/databaseUpdateAgent.test.ts.
+      await expect(
+        notice.getByRole('button', { name: 'Update with agent' }),
+      ).toBeEnabled()
       await page.screenshot({ path: test.info().outputPath('database-newer.png') })
     } finally {
       const cleanup = new DatabaseSync(databasePath)
       try {
-        cleanup.prepare("DELETE FROM agent_center_migrations WHERE owner = 'writing-profiles' AND version = 999").run()
+        cleanup
+          .prepare(
+            "DELETE FROM agent_center_migrations WHERE owner = 'writing-profiles' AND version = 999",
+          )
+          .run()
       } finally {
         cleanup.close()
       }

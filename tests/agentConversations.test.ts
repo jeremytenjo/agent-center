@@ -26,7 +26,10 @@ import {
   importProviderModel,
   setAgentTypeDefault,
 } from '../src/core/agents/agentModelSettings/agentModelSettings'
-import { FEATURE_AGENT_TYPE_ID } from '../src/schemas/agentType.schema'
+import {
+  DATABASE_UPDATE_AGENT_TYPE_ID,
+  FEATURE_AGENT_TYPE_ID,
+} from '../src/schemas/agentType.schema'
 
 const createTempRoot = async (): Promise<{
   root: string
@@ -165,6 +168,31 @@ test('starts a general conversation while the project config needs setup', async
       id: conversation.id,
     })
     assert.deepEqual(stored, conversation)
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
+test('the Database Update Agent works in the checkout even where agents get worktrees', async () => {
+  const fixture = await createTempRoot()
+  try {
+    await writeFile(
+      join(fixture.root, 'agent-center.config.ts'),
+      'export default { workspaces: { agentWorktrees: true } }\n',
+    )
+    const { type } = await createAgentType({ root: fixture.root, input: typeInput() })
+    const custom = await createAgentConversation({
+      root: fixture.root,
+      input: { typeId: type.id },
+    })
+    assert.equal(custom.agentWorktree, true)
+    const database = await createAgentConversation({
+      root: fixture.root,
+      input: { typeId: DATABASE_UPDATE_AGENT_TYPE_ID },
+    })
+    assert.equal(database.agentWorktree, false)
+    assert.equal(database.typeBuiltIn, true)
+    assert.equal(database.typeName, 'Database Update Agent')
   } finally {
     await fixture.cleanup()
   }

@@ -123,15 +123,23 @@ test('a background update shows while it is prepared and while it waits for agen
   )
   assert.ok(waiting.visible)
   assert.equal(waiting.label, 'Update ready')
-  assert.match(waiting.title, /agent is still running in demo\. Agent Center restarts into bbbbbbb/)
+  assert.match(
+    waiting.title,
+    /agent is still running in demo\. Agent Center restarts into bbbbbbb/,
+  )
   const failed = hostUpdateSummary(
-    view({ updateAvailable: true, update: { phase: 'failed', message: 'npm ci failed' } }),
+    view({
+      updateAvailable: true,
+      update: { phase: 'failed', message: 'npm ci failed' },
+    }),
   )
   assert.equal(failed.visible && failed.error, 'npm ci failed')
 })
 
 test('a database migrated by Agent Center Dev offers the everyday app one-click update', () => {
-  assert.deepEqual(databaseUpdateNotice({ newer: false, view: view() }), { visible: false })
+  assert.deepEqual(databaseUpdateNotice({ newer: false, view: view() }), {
+    visible: false,
+  })
   const ready = databaseUpdateNotice({
     newer: true,
     view: view({ latestCommit: 'bbbbbbbbbbbbbbbb', updateAvailable: true }),
@@ -153,6 +161,24 @@ test('a database migrated by Agent Center Dev offers the everyday app one-click 
   assert.ok(dev.visible)
   assert.equal(dev.title, 'Your database is newer than this checkout')
   assert.equal(dev.action, undefined)
+})
+
+test('the database banner hands the update to the Database Update Agent unless one is under way', () => {
+  const ready = databaseUpdateNotice({
+    newer: true,
+    view: view({ latestCommit: 'bbbbbbbbbbbbbbbb', updateAvailable: true }),
+  })
+  assert.deepEqual(ready.visible && ready.agent, { label: 'Update with agent' })
+  // Not on main yet: the agent is the way forward.
+  const unmerged = databaseUpdateNotice({ newer: true, view: view() })
+  assert.deepEqual(unmerged.visible && unmerged.agent, { label: 'Update with agent' })
+  const dev = databaseUpdateNotice({ newer: true, view: view({ build: 'dev' }) })
+  assert.deepEqual(dev.visible && dev.agent, { label: 'Fix with agent' })
+  for (const busy of [view({ preparing: true }), view({ restartPending: true })]) {
+    const notice = databaseUpdateNotice({ newer: true, view: busy })
+    assert.ok(notice.visible)
+    assert.equal(notice.agent, undefined)
+  }
 })
 
 test('the title bar shows host controls inside projects', async () => {

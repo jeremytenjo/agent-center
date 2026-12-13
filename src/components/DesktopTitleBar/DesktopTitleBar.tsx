@@ -21,6 +21,7 @@ import { useAgentRailOpen } from '../../hooks/useAgentRailOpen/useAgentRailOpen'
 import { getProjectStartup } from '../../lib/projectStartup/projectStartup'
 import { NEW_FEATURE_EVENT } from '../../lib/newFeatureEvent'
 import { requestOpenNotification } from '../../lib/openNotificationEvent'
+import { usePendingConversation } from '../../hooks/usePendingConversation/usePendingConversation'
 import { NotificationPopover } from '../NotificationPopover/NotificationPopover'
 import {
   DropdownMenu,
@@ -132,6 +133,7 @@ export function DesktopTitleBar() {
   const agentsRail = useAgentRailOpen()
   const toggleAgentsRef = useRef(agentsRail.toggle)
   toggleAgentsRef.current = agentsRail.toggle
+  usePendingConversation()
   useEffect(() => {
     // The host hands over notifications opened from the bell or from macOS,
     // including one whose project was still loading.

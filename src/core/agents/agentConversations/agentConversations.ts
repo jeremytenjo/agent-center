@@ -26,6 +26,7 @@ import {
   agentConversationSchema,
   migrateAgentTypeId,
   agentConversationUpdateInputSchema,
+  DATABASE_UPDATE_AGENT_TYPE_ID,
   MANAGER_AGENT_TYPE_ID,
   conversationChangeDiffLimit,
   type AgentConversation,
@@ -384,8 +385,10 @@ export async function createAgentConversation(props: {
     modelId: input.modelId ?? resolved.modelId,
     effort: input.effort ?? resolved.effort,
     // A post conversation edits the post in the repository, so Content Studio
-    // shows its changes live; it never runs in an agent worktree.
-    agentWorktree: input.subject
+    // shows its changes live, and the Database Update Agent works on main
+    // itself; neither runs in an agent worktree.
+    agentWorktree:
+      input.subject || (type.builtIn && type.id === DATABASE_UPDATE_AGENT_TYPE_ID)
       ? false
       : (projectConfig.config.workspaces?.agentWorktrees ?? false),
     ...(input.subject ? { subject: input.subject } : {}),

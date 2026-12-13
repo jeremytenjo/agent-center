@@ -129,7 +129,14 @@ test('agent type endpoints create, validate, update, archive, and delete locally
         assert.equal(initial.status, 200)
         assert.deepEqual(
           initial.body.types.map((type: { id: string }) => type.id),
-          ['feature-agent', 'setup-assistant', 'task', 'content-agent', 'manager'],
+          [
+            'feature-agent',
+            'setup-assistant',
+            'task',
+            'content-agent',
+            'manager',
+            'database-update-agent',
+          ],
         )
 
         const invalid = await postJson(

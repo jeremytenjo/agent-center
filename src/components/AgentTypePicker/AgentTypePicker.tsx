@@ -3,6 +3,7 @@ import useSWR from 'swr'
 import {
   ArrowUpRightIcon,
   BotIcon,
+  DatabaseIcon,
   LayersIcon,
   LifeBuoyIcon,
   Loader2Icon,
@@ -24,6 +25,7 @@ import { Button } from '../ui/button'
 import { Skeleton } from '../ui/skeleton'
 import {
   CONTENT_AGENT_TYPE_ID,
+  DATABASE_UPDATE_AGENT_TYPE_ID,
   MANAGER_AGENT_TYPE_ID,
   SETUP_ASSISTANT_AGENT_TYPE_ID,
   type AgentType,
@@ -49,6 +51,7 @@ const agentTypeIcons: Record<string, LucideIcon> = {
   [SETUP_ASSISTANT_AGENT_TYPE_ID]: LifeBuoyIcon,
   [CONTENT_AGENT_TYPE_ID]: PenLineIcon,
   [MANAGER_AGENT_TYPE_ID]: WorkflowIcon,
+  [DATABASE_UPDATE_AGENT_TYPE_ID]: DatabaseIcon,
 }
 
 // A built-in type can be startable too: Task has no feature and no editing.

@@ -153,6 +153,11 @@ declare global {
       updateHost?: () => Promise<unknown>
       /** Restores the previous snapshot and restarts; refused while an agent runs. */
       rollbackHost?: () => Promise<unknown>
+      /** Starts a Database Update Agent conversation in the Agent Center project. */
+      startDatabaseAgent?: () => Promise<{ conversationId: string }>
+      /** The conversation the host started for this window, taken once. */
+      takePendingConversation?: () => Promise<string | null>
+      onConversationPending?: (callback: () => void) => () => void
       chooseProject: () => Promise<
         | import('../../../desktop/projects/projectChooser/projectChooser').ChooseProjectResult
         | void
