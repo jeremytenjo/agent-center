@@ -10,7 +10,7 @@ const require = createRequire(import.meta.url)
 
 /**
  * The Electron executable `npm run desktop` starts. On macOS it is a copy of
- * Electron's app renamed for the build ("Agent Center" or "Agent Center Dev"),
+ * Electron's app renamed for the build ("Agent Center" or "Agent Center Preview"),
  * with that build's bundle id and icon, and re-signed, cached under
  * node_modules/.cache by identity and icon. Separate bundle ids let macOS show
  * the builds as separate apps. Elsewhere it is Electron itself.
@@ -20,7 +20,7 @@ export function prepareAppBundle(props: {
   home: string
   /** Electron's executable, as `require('electron')` reports it. */
   electron: string
-  /** Which build the bundle is for; the everyday build when omitted. */
+  /** Which build the bundle is for; Agent Center when omitted. */
   build?: AgentCenterBuild
 }): { executable: string } {
   if (process.platform !== 'darwin') return { executable: props.electron }

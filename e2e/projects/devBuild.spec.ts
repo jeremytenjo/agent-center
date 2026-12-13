@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test'
 
 import { launchApp } from '../fixtures/launchApp/launchApp'
 
-test('running from the checkout is Agent Center Dev, with its own Electron state', async () => {
+test('running from the checkout is Agent Center Preview, with its own Electron state', async () => {
   const { launched } = await launchApp({ openProject: false })
   const { app, window } = launched
   try {
@@ -14,10 +14,10 @@ test('running from the checkout is Agent Center Dev, with its own Electron state
       state: app.getPath('userData'),
       shared: process.env.AGENT_CENTER_USER_DATA ?? '',
     }))
-    expect(identity.name).toBe('Agent Center Dev')
+    expect(identity.name).toBe('Agent Center Preview')
     expect(identity.state).toBe(join(identity.shared, 'builds', 'dev'))
     expect(existsSync(identity.state)).toBe(true)
-    await expect(window.getByText('Dev', { exact: true })).toBeVisible()
+    await expect(window.getByTitle(/runs live from this checkout/)).toBeVisible()
   } finally {
     await launched.close()
   }

@@ -26,7 +26,7 @@ async function fixture(props: { installed?: boolean } = {}) {
   return { base, userData, running, cleanup: () => rm(base, { recursive: true, force: true }) }
 }
 
-test('the everyday app restarts into a prepared snapshot once no agent runs', async () => {
+test('Agent Center restarts into a prepared snapshot once no agent runs', async () => {
   const setup = await fixture()
   try {
     let busy: string | null = 'An agent is still running in demo.'
@@ -55,7 +55,7 @@ test('the everyday app restarts into a prepared snapshot once no agent runs', as
   }
 })
 
-test('nothing restarts for an unfinished snapshot, the running one, or Agent Center Dev', async () => {
+test('nothing restarts for an unfinished snapshot, the running one, or Agent Center Preview', async () => {
   const unfinished = await fixture({ installed: false })
   const restarts: string[] = []
   try {

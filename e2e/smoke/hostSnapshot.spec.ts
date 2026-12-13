@@ -787,22 +787,22 @@ if (process.argv[2] === 'auth') {
     )
   })
 
-  test('the everyday build offers Update now and the agent when Agent Center Dev migrated the database', async () => {
+  test('Agent Center offers Update now and the agent when Agent Center Preview migrated the database', async () => {
     const host = (await page.evaluate(() =>
       window.agentCenterDesktop?.hostStatus?.(),
     )) as {
       build?: string
     }
     expect(host.build).toBe('everyday')
-    await expect(page.getByText('Dev', { exact: true })).toHaveCount(0)
-    // Agent Center Dev applies a migration this snapshot does not know.
+    await expect(page.getByTitle(/runs live from this checkout/)).toHaveCount(0)
+    // Agent Center Preview applies a migration this snapshot does not know.
     const databasePath = join(project.userData, 'agent-center.sqlite')
     const database = new DatabaseSync(databasePath)
     try {
       database
         .prepare(
           `INSERT INTO agent_center_migrations (owner, version, name, checksum, applied_at)
-           VALUES ('writing-profiles', 999, 'from Agent Center Dev', 'dev', ?)`,
+           VALUES ('writing-profiles', 999, 'from Agent Center Preview', 'dev', ?)`,
         )
         .run(new Date().toISOString())
     } finally {
@@ -811,7 +811,7 @@ if (process.argv[2] === 'auth') {
     try {
       await page.reload()
       const notice = page.getByRole('alert').filter({
-        hasText: 'Your database was updated by Agent Center Dev',
+        hasText: 'Your database was updated by Agent Center Preview',
       })
       await expect(notice).toBeVisible()
       await expect(notice.getByRole('button', { name: 'Update now' })).toBeVisible()

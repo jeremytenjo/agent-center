@@ -161,7 +161,7 @@ export function builtInDatabaseUpdateAgentType(): AgentType {
     id: DATABASE_UPDATE_AGENT_TYPE_ID,
     name: 'Database Update Agent',
     description:
-      'Brings Agent Center up to a shared database that a newer build migrated: finds the migrations, gets them onto main, and updates the everyday build.',
+      'Brings Agent Center up to a shared database that a newer build migrated: finds the migrations, gets them onto main, and updates Agent Center.',
     systemPrompt: DATABASE_UPDATE_AGENT_TYPE_PROMPT,
     defaultModelId: defaultAgentModelSettings.defaultModelId,
     defaultEffort: defaultAgentModelSettings.defaultEffort,

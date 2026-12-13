@@ -91,9 +91,9 @@ test('the launcher refuses when the host does not run from an Agent Center check
   }
 })
 
-test('the kickoff tells Agent Center Dev to get the checkout, not to promote', () => {
+test('the kickoff tells Agent Center Preview to get the checkout, not to promote', () => {
   const dev = databaseUpdateKickoff({ build: 'dev', problem: undefined })
-  assert.match(dev, /Agent Center Dev/)
+  assert.match(dev, /Agent Center Preview/)
   assert.doesNotMatch(dev, /promote/)
   const everyday = databaseUpdateKickoff({ build: 'everyday', problem: 'v4 is newer.' })
   assert.match(everyday, /Agent Center reports: v4 is newer\./)

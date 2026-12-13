@@ -1,9 +1,9 @@
 import path from 'node:path'
 
 /**
- * The two local builds of Agent Center. `dev` runs live from the working
- * checkout and is the one Agent Center is coded against; `everyday` runs from a
- * host snapshot of main and is the app used for everything else. Both share the
+ * The two local builds. `dev` (Agent Center Preview) runs live from the working
+ * checkout and is the one Agent Center is coded against; `everyday` (Agent
+ * Center) runs from a host snapshot of main and is used for everything else. Both share the
  * user's data (database, projects, settings) and can run side by side.
  */
 export type AgentCenterBuild = 'dev' | 'everyday'
@@ -36,7 +36,7 @@ export function buildIdentity(props: { build: AgentCenterBuild; home: string }):
   const dev = props.build === 'dev'
   const icon = dev ? 'agent-center-dev-app-icon' : 'agent-center-app-icon'
   return {
-    appName: dev ? 'Agent Center Dev' : 'Agent Center',
+    appName: dev ? 'Agent Center Preview' : 'Agent Center',
     bundleId: 'com.github.jeremytenjo.agent-center' + (dev ? '.dev' : ''),
     iconPath: path.join(props.home, 'public', icon + '.png'),
     iconComposerPath: path.join(props.home, 'public', icon + '.icon'),
@@ -45,9 +45,9 @@ export function buildIdentity(props: { build: AgentCenterBuild; home: string }):
 
 /**
  * Where a build keeps Electron's own state: its single-instance lock, browser
- * sessions, window layouts and the windows to reopen after a restart. The
- * everyday build keeps the folder it always had; Dev gets a folder inside it,
- * so both can run at once while sharing the rest of the user data.
+ * sessions, window layouts and the windows to reopen after a restart. Agent
+ * Center keeps the folder it always had; Agent Center Preview gets one inside
+ * it, so both can run at once while sharing the rest of the user data.
  */
 export function buildStateDirectory(props: {
   build: AgentCenterBuild

@@ -12,9 +12,9 @@ import type {
 } from '../../lib/projectStartup/projectStartup'
 
 type HostSnapshotView = { commit: string; path: string; createdAt: string }
-/** Agent Center Dev runs live from the checkout; the everyday app runs from a snapshot of main. */
+/** Agent Center Preview runs live from the checkout; Agent Center runs from a snapshot of main. */
 export type AgentCenterBuild = 'dev' | 'everyday'
-/** An update of the everyday app, prepared in the background. */
+/** An update of Agent Center, prepared in the background. */
 export type HostUpdatePhase =
   | { phase: 'idle' }
   | { phase: 'preparing' }
@@ -38,9 +38,9 @@ export type HostView =
       latestCommit: string | null
       behind: number
       updateAvailable: boolean
-      /** A newer snapshot is ready; the everyday app restarts into it when no agent runs. */
+      /** A newer snapshot is ready; Agent Center restarts into it when no agent runs. */
       restartPending?: boolean
-      /** An update is being prepared, by this app, Agent Center Dev or the CLI. */
+      /** An update is being prepared, by this app, Agent Center Preview or the CLI. */
       preparing?: boolean
       update?: HostUpdatePhase
     }
@@ -147,8 +147,8 @@ declare global {
       /** The pinned Agent Center snapshot the host runs from, for the Agent Center project. */
       hostStatus?: () => Promise<HostView>
       /**
-       * Prepares a snapshot of local main in the background. The everyday app
-       * restarts into it once no agent runs; Agent Center Dev only prepares it.
+       * Prepares a snapshot of local main in the background. Agent Center
+       * restarts into it once no agent runs; Agent Center Preview only prepares it.
        */
       updateHost?: () => Promise<unknown>
       /** Restores the previous snapshot and restarts; refused while an agent runs. */

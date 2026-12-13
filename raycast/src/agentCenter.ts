@@ -11,17 +11,17 @@ const LAUNCHER_SOCKET_TIMEOUT_MS = 400
 type Project = { name: string; path: string; available: boolean }
 
 /**
- * The two local builds. Agent Center is the everyday app, a snapshot of main;
- * Agent Center Dev runs live from the checkout. They share the projects list.
+ * The two local builds. Agent Center runs a snapshot of main; Agent Center
+ * Preview runs live from the checkout. They share the projects list.
  */
 export type Build = 'everyday' | 'dev'
 
 export const buildName: Record<Build, string> = {
   everyday: 'Agent Center',
-  dev: 'Agent Center Dev',
+  dev: 'Agent Center Preview',
 }
 
-/** Each build listens on its own socket; Dev keeps its state in builds/dev. */
+/** Each build listens on its own socket; Preview keeps its state in builds/dev. */
 const launcherSocketPath = (build: Build): string =>
   build === 'dev'
     ? join(USER_DATA_DIR, 'builds', 'dev', 'launcher.sock')

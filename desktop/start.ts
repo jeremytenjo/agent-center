@@ -19,6 +19,7 @@ import {
   hostReloadExitCode,
   hostRestartExitCode,
   resolveHostSnapshot,
+  updateHostSnapshot,
 } from './hostSnapshot/hostSnapshot'
 const electron = require('electron')
 const env = { ...process.env }
@@ -37,7 +38,7 @@ const { launcher } = prepareDisclaimedLauncher({
     'agent-center-electron',
   ),
 })
-/** The app bundle for a build: Agent Center and Agent Center Dev are separate apps. */
+/** The app bundle for a build: Agent Center and Agent Center Preview are separate apps. */
 const appFor = (build: AgentCenterBuild) =>
   launchCommand({
     launcher,
@@ -45,7 +46,7 @@ const appFor = (build: AgentCenterBuild) =>
       .executable,
     args: ['.'],
   })
-// `--dev` (or the older `--source`) runs Agent Center Dev live from this checkout.
+// `--dev` (or the older `--source`) runs Agent Center Preview live from this checkout.
 const fromSource = process.argv.includes('--dev') || process.argv.includes('--source')
 if (fromSource) env.AGENT_CENTER_SOURCE = '1'
 const electronArgs = process.argv
@@ -53,21 +54,31 @@ const electronArgs = process.argv
   .filter((arg) => arg !== '--source' && arg !== '--dev')
 
 /**
- * The everyday app runs from a host snapshot, a pinned copy of main, and
+ * Agent Center runs from a host snapshot, a pinned copy of main, and
  * nothing here watches the working checkout, so agent edits cannot restart it.
  * It starts again from the then-current snapshot when it exits asking to
  * restart, which is how it moves to a newly prepared update. `--dev` runs Agent
- * Center Dev from the checkout instead.
+ * Center Preview from the checkout instead.
  */
+async function createFirstSnapshot() {
+  console.log(
+    'Creating Agent Center from local main. The first start takes a few minutes.',
+  )
+  const state = await updateHostSnapshot({
+    repo: path.resolve(__dirname, '..'),
+    userData: defaultUserData(),
+  })
+  if (!state.current) throw new Error('No Agent Center snapshot was created.')
+  return state.current
+}
+
 async function runFromSnapshot(): Promise<boolean> {
   if (fromSource) return false
-  const first = await resolveHostSnapshot({ userData: defaultUserData() })
-  if (!first) {
-    console.log(
-      'No everyday build yet, so Agent Center Dev runs from this checkout. Run npm run promote to create one.',
-    )
-    return false
-  }
+  // The first start creates the snapshot, so Agent Center never falls back to
+  // running the checkout as Agent Center Preview.
+  const first =
+    (await resolveHostSnapshot({ userData: defaultUserData() })) ??
+    (await createFirstSnapshot())
   const app = appFor('everyday')
   let running: ReturnType<typeof spawn> | undefined
   process.on('SIGINT', () => running?.kill('SIGTERM'))
@@ -142,7 +153,7 @@ function startChild(): void {
   child = started
   started.once('exit', (code) => {
     if (restarting || stopping) return
-    // Agent Center Dev restarts in place; a prepared update is for the everyday app.
+    // Agent Center Preview restarts in place; a prepared update is for Agent Center.
     if (code === hostReloadExitCode || code === hostRestartExitCode) {
       restartQueue = restartQueue
         .then(async () => {

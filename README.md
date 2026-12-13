@@ -55,9 +55,9 @@ npm run migrate:agent-center -- --root <project-path>
 
 | Command                                   | What it does                               |
 | ----------------------------------------- | ------------------------------------------ |
-| `npm run desktop`                         | Start the everyday app (a snapshot of main) |
-| `npm run desktop:dev`                     | Start Agent Center Dev, live from this checkout |
-| `npm run promote`                         | Update the everyday app to local main in the background |
+| `npm run desktop`                         | Start Agent Center (a snapshot of main) |
+| `npm run desktop:dev`                     | Start Agent Center Preview, live from this checkout |
+| `npm run promote`                         | Update Agent Center to local main in the background |
 | `npm run typecheck`                       | Check types                                |
 | `npm test`                                | Run the integration tests                  |
 | `npm run build`                           | Build the React UI                         |

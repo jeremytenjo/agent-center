@@ -31,11 +31,11 @@ files must be rebuildable from those files.
   `tests/setupTestEnv.ts` set temporary paths; the desktop test fixture sets
   `AGENT_CENTER_DATABASE_PATH` and `AGENT_CENTER_ACTIVITY_SPOOL` under the
   test's own user data folder.
-- **Every build migrates the database it opens.** Agent Center Dev (running
-  from this checkout) and the everyday app (running from a host snapshot) share
+- **Every build migrates the database it opens.** Agent Center Preview (running
+  from this checkout) and Agent Center (running from a host snapshot) share
   the primary database, and whichever opens it first with pending migrations
-  applies them, after the backup below. Finish a migration before running Dev
-  against your data, or give Dev an isolated profile (`AGENT_CENTER_USER_DATA`
+  applies them, after the backup below. Finish a migration before running Preview
+  against your data, or give Preview an isolated profile (`AGENT_CENTER_USER_DATA`
   or `AGENT_CENTER_DATABASE_PATH`) while the schema change is in progress. See
   [Agent Center builds](builds.md).
 - **Before migrating, a backup.** When a database that already holds migrated
@@ -226,7 +226,7 @@ only:
   through `npm run test`, or import `tests/setupTestEnv.ts`
   (`node --import tsx --import ./tests/setupTestEnv.ts --test <file>`).
 - **`newer_than_code`.** Your database was migrated by newer code, usually
-  Agent Center Dev. The everyday app offers **Update now**; from a terminal,
+  Agent Center Preview. Agent Center offers **Update now**; from a terminal,
   run `npm run promote`. The migration must be on local `main` first.
 
 ## Agent handoffs

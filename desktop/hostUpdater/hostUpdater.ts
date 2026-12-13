@@ -15,7 +15,7 @@ import {
 } from '../../src/core/repositories/selfProject/selfProject'
 
 /**
- * Where an update of the everyday app stands. `preparing` builds the next
+ * Where an update of Agent Center stands. `preparing` builds the next
  * snapshot in the background; `waiting` has one ready and restarts into it once
  * no agent is running.
  */
@@ -69,11 +69,11 @@ export function runningAgentReason(props: { roots: Iterable<string> }): string |
 }
 
 /**
- * Keeps the everyday app on the latest prepared snapshot without closing
+ * Keeps Agent Center on the latest prepared snapshot without closing
  * projects by hand. An update is prepared in the background, here or by Agent
- * Center Dev (`npm run promote`); once the new snapshot is current, the
- * everyday app restarts into it as soon as no agent is running, and the open
- * project windows come back. Agent Center Dev only prepares snapshots: it runs
+ * Center Preview (`npm run promote`); once the new snapshot is current, the
+ * Agent Center restarts into it as soon as no agent is running, and the open
+ * project windows come back. Agent Center Preview only prepares snapshots: it runs
  * from the checkout and never restarts for one.
  */
 export function createHostUpdater(props: {
@@ -99,7 +99,7 @@ export function createHostUpdater(props: {
     props.onChange?.()
   }
 
-  /** The everyday app restarts once a newer snapshot is current and nothing runs. */
+  /** Agent Center restarts once a newer snapshot is current and nothing runs. */
   const check = async (): Promise<void> => {
     if (props.build !== 'everyday' || restarting || preparing) return
     const { current } = await readHostState({ userData: props.userData })
@@ -117,13 +117,17 @@ export function createHostUpdater(props: {
 
   return {
     phase: (): HostUpdatePhase => (preparing ? { phase: 'preparing' } : phase),
-    /** Starts checking for a prepared snapshot; the everyday app also marks its own as in use. */
+    /** Starts checking for a prepared snapshot; Agent Center also marks its own as in use. */
     start: async (): Promise<void> => {
       if (props.build === 'everyday')
-        await markSnapshotInUse({ userData: props.userData, snapshotPath: props.home }).catch(
-          () => undefined,
-        )
-      timer = setInterval(() => void check().catch(() => undefined), props.intervalMs ?? 10_000)
+        await markSnapshotInUse({
+          userData: props.userData,
+          snapshotPath: props.home,
+        }).catch(() => undefined)
+      timer = setInterval(
+        () => void check().catch(() => undefined),
+        props.intervalMs ?? 10_000,
+      )
       timer.unref?.()
     },
     stop: (): void => {
@@ -190,7 +194,7 @@ export async function readHostView(props: {
     latestCommit: status.latestCommit,
     behind: status.behind,
     updateAvailable: status.updateAvailable,
-    /** The everyday app has a newer snapshot ready and restarts into it when idle. */
+    /** Agent Center has a newer snapshot ready and restarts into it when idle. */
     restartPending:
       props.build === 'everyday' &&
       Boolean(status.current) &&

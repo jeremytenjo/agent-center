@@ -247,7 +247,7 @@ const inUseDirectory = (userData: string): string =>
 
 /**
  * Records that this process runs from `snapshotPath`, so an update prepared
- * while it runs (from this app, Agent Center Dev or the CLI) never deletes the
+ * while it runs (from this app, Agent Center Preview or the CLI) never deletes the
  * folder under it. The record is ignored once the process is gone.
  */
 export async function markSnapshotInUse(props: {
@@ -388,7 +388,9 @@ async function prepareSnapshot(
   const target = path.join(hostDirectory(props.userData), commit.slice(0, 12))
   if (await exists(target)) {
     if ((await snapshotsInUse(props)).has(target))
-      throw new Error('Agent Center is still running from this version; restart it first.')
+      throw new Error(
+        'Agent Center is still running from this version; restart it first.',
+      )
     const stale: HostSnapshot = { commit, path: target, createdAt: '' }
     await removeSnapshot({ repo: props.repo, snapshot: stale })
   }
@@ -440,7 +442,7 @@ if (process.argv[1]?.endsWith(path.join('hostSnapshot', 'hostSnapshot.ts'))) {
   const repo = path.resolve(path.dirname(process.argv[1]), '..', '..')
   const userData = defaultUserData()
   const command = process.argv[2] ?? 'status'
-  // `promote` is what Agent Center Dev calls it: the everyday app picks the new
+  // `promote` is what Agent Center Preview calls it: Agent Center picks the new
   // snapshot up and restarts into it once no agent is running.
   const run =
     command === 'update' || command === 'promote'

@@ -74,7 +74,7 @@ test('an up-to-date host shows its commit and cannot update', () => {
   assert.equal(alone.visible && alone.canRollBack, false)
 })
 
-test('Agent Center Dev without an everyday build offers to create one', () => {
+test('Agent Center Preview without an Agent Center build offers to create one', () => {
   const summary = hostUpdateSummary(
     view({
       build: 'dev',
@@ -85,12 +85,12 @@ test('Agent Center Dev without an everyday build offers to create one', () => {
     }),
   )
   assert.ok(summary.visible)
-  assert.equal(summary.label, 'No everyday build')
-  assert.equal(summary.updateLabel, 'Create Everyday Build from Main (ddddddd)')
+  assert.equal(summary.label, 'No Agent Center build')
+  assert.equal(summary.updateLabel, 'Create Agent Center from Main (ddddddd)')
   assert.equal(summary.canRollBack, false)
 })
 
-test('Agent Center Dev promotes main to the everyday app without restarting itself', () => {
+test('Agent Center Preview promotes main to Agent Center without restarting itself', () => {
   const summary = hostUpdateSummary(
     view({
       build: 'dev',
@@ -106,7 +106,7 @@ test('Agent Center Dev promotes main to the everyday app without restarting itse
   assert.equal(summary.updateLabel, 'Promote bbbbbbb to Agent Center')
   assert.equal(summary.canRollBack, false)
   const current = hostUpdateSummary(view({ build: 'dev', runningFromSnapshot: false }))
-  assert.equal(current.visible && current.label, 'Everyday aaaaaaa')
+  assert.equal(current.visible && current.label, 'Agent Center aaaaaaa')
 })
 
 test('a background update shows while it is prepared and while it waits for agents', () => {
@@ -136,7 +136,7 @@ test('a background update shows while it is prepared and while it waits for agen
   assert.equal(failed.visible && failed.error, 'npm ci failed')
 })
 
-test('a database migrated by Agent Center Dev offers the everyday app one-click update', () => {
+test('a database migrated by Agent Center Preview offers Agent Center one-click update', () => {
   assert.deepEqual(databaseUpdateNotice({ newer: false, view: view() }), {
     visible: false,
   })
@@ -145,7 +145,7 @@ test('a database migrated by Agent Center Dev offers the everyday app one-click 
     view: view({ latestCommit: 'bbbbbbbbbbbbbbbb', updateAvailable: true }),
   })
   assert.ok(ready.visible)
-  assert.equal(ready.title, 'Your database was updated by Agent Center Dev')
+  assert.equal(ready.title, 'Your database was updated by Agent Center Preview')
   assert.deepEqual(ready.action, { label: 'Update now', disabled: false })
   const preparing = databaseUpdateNotice({ newer: true, view: view({ preparing: true }) })
   assert.deepEqual(preparing.visible && preparing.action, {

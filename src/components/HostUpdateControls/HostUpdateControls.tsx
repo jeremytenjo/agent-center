@@ -43,10 +43,10 @@ const count = (behind: number, noun: string): string =>
   behind === 1 ? `1 ${noun}` : `${behind || 'New'} ${noun}s`
 
 /**
- * What the title bar shows for the everyday app's snapshot. Only the Agent
- * Center project shows it, since that is where its changes are made. In the
- * everyday app it updates itself in the background and restarts once no agent
- * runs; in Agent Center Dev it promotes main to the everyday app.
+ * What the title bar shows for Agent Center's snapshot. Only the Agent
+ * Center project shows it, since that is where its changes are made. In
+ * Agent Center it updates itself in the background and restarts once no agent
+ * runs; in Agent Center Preview it promotes main to Agent Center.
  */
 export function hostUpdateSummary(view: HostView | undefined): HostUpdateSummary {
   if (!view?.available || !view.isHostProject) return { visible: false }
@@ -58,7 +58,7 @@ export function hostUpdateSummary(view: HostView | undefined): HostUpdateSummary
       visible: true,
       label: 'Preparing update…',
       title: dev
-        ? 'Building the everyday app from local main in the background. It restarts into the update once no agent runs there.'
+        ? 'Building Agent Center from local main in the background. It restarts into the update once no agent runs there.'
         : 'Preparing the update in the background. Agent Center restarts into it once no agent is running, and your project windows reopen.',
       highlight: true,
       canUpdate: false,
@@ -82,12 +82,12 @@ export function hostUpdateSummary(view: HostView | undefined): HostUpdateSummary
   if (!view.current)
     return {
       visible: true,
-      label: dev ? 'No everyday build' : 'Running from source',
+      label: dev ? 'No Agent Center build' : 'Running from source',
       title:
-        'Agent Center Dev runs from this checkout. Create the everyday app from local main to use it for everything else.',
+        'Agent Center Preview runs from this checkout. Create Agent Center from local main to use it for everything else.',
       highlight: true,
       canUpdate: Boolean(view.latestCommit),
-      updateLabel: `Create Everyday Build from Main (${short(view.latestCommit)})`,
+      updateLabel: `Create Agent Center from Main (${short(view.latestCommit)})`,
       canRollBack: false,
       error,
     }
@@ -96,7 +96,7 @@ export function hostUpdateSummary(view: HostView | undefined): HostUpdateSummary
       ? {
           visible: true,
           label: count(view.behind, 'update') + ' to promote',
-          title: `The everyday app runs ${short(view.current.commit)}; local main is at ${short(view.latestCommit)}.`,
+          title: `Agent Center runs ${short(view.current.commit)}; local main is at ${short(view.latestCommit)}.`,
           highlight: true,
           canUpdate: true,
           updateLabel: `Promote ${short(view.latestCommit)} to Agent Center`,
@@ -115,10 +115,8 @@ export function hostUpdateSummary(view: HostView | undefined): HostUpdateSummary
         }
   return {
     visible: true,
-    label: (dev ? 'Everyday ' : '') + short(view.current.commit),
-    title: dev
-      ? `The everyday app runs ${short(view.current.commit)}, the latest local main.`
-      : `Agent Center runs ${short(view.current.commit)}, the latest local main.`,
+    label: (dev ? 'Agent Center ' : '') + short(view.current.commit),
+    title: `Agent Center runs ${short(view.current.commit)}, the latest local main.`,
     highlight: false,
     canUpdate: false,
     updateLabel: 'Up to date',
@@ -147,7 +145,14 @@ export function HostUpdateControls() {
         void mutate()
       } else await window.agentCenterDesktop?.rollbackHost?.()
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(caught))
+      setError(
+        caught instanceof Error
+          ? caught.message.replace(
+              /^Error invoking remote method '[^']+': (Error: )?/,
+              '',
+            )
+          : String(caught),
+      )
       setPending(null)
       void mutate()
     }
@@ -175,9 +180,14 @@ export function HostUpdateControls() {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' className='w-72 [app-region:no-drag]'>
-          <p className='px-2 py-1.5 text-xs text-pretty text-muted-foreground'>{summary.title}</p>
+          <p className='px-2 py-1.5 text-xs text-pretty text-muted-foreground'>
+            {summary.title}
+          </p>
           <DropdownMenuSeparator />
-          <DropdownMenuItem disabled={!summary.canUpdate} onSelect={() => void run('update')}>
+          <DropdownMenuItem
+            disabled={!summary.canUpdate}
+            onSelect={() => void run('update')}
+          >
             <ArrowUpCircleIcon />
             {summary.updateLabel}
           </DropdownMenuItem>
@@ -190,11 +200,18 @@ export function HostUpdateControls() {
         </DropdownMenuContent>
       </DropdownMenu>
       {error || summary.error ? (
-        <span role='alert' className='max-w-80 truncate text-xs text-destructive [app-region:no-drag]' title={error || summary.error}>
+        <span
+          role='alert'
+          className='max-w-80 truncate text-xs text-destructive [app-region:no-drag]'
+          title={error || summary.error}
+        >
           {error || summary.error}
         </span>
       ) : null}
-      <AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
+      <AlertDialog
+        open={confirm !== null}
+        onOpenChange={(open) => !open && setConfirm(null)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Roll back and restart Agent Center?</AlertDialogTitle>

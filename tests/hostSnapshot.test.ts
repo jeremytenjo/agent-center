@@ -195,7 +195,7 @@ test('a snapshot a running app uses survives later updates until the app is gone
   const fixture = await hostFixture()
   try {
     const first = (await updateHostSnapshot({ ...fixture, ...hooks })).current!
-    // The everyday app runs from the first snapshot while two updates land.
+    // Agent Center runs from the first snapshot while two updates land.
     const running = spawnSync(process.execPath, ['-e', '']).pid!
     await markSnapshotInUse({ ...fixture, snapshotPath: first.path, pid: process.pid })
     await fixture.commit('v2')

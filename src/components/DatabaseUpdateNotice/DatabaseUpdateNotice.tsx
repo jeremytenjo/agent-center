@@ -20,7 +20,7 @@ type Notice =
 
 /**
  * What to say when the shared database was migrated by newer code. The
- * everyday app offers to update itself; Agent Center Dev can only be moved to a
+ * Agent Center offers to update itself; Agent Center Preview can only be moved to a
  * newer checkout. Either can hand the work to the Database Update Agent, except
  * while an update is already under way.
  */
@@ -37,7 +37,7 @@ export function databaseUpdateNotice(props: {
       body: 'A newer build of Agent Center migrated it. Check out main, or a branch that includes those migrations.',
       agent: { label: 'Fix with agent' },
     }
-  const title = 'Your database was updated by Agent Center Dev'
+  const title = 'Your database was updated by Agent Center Preview'
   if (!view?.available)
     return {
       visible: true,

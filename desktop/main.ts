@@ -108,7 +108,7 @@ import {
 // never opens the host's projects, settings, or provider accounts.
 const userData = process.env.AGENT_CENTER_USER_DATA || app.getPath('userData')
 const home = path.resolve(__dirname, '../..')
-// Agent Center Dev and the everyday app share `userData` (database, projects,
+// Agent Center Preview and Agent Center share `userData` (database, projects,
 // settings) but keep Electron's own state apart, so both can run at once.
 const { build } = resolveBuild({ home, userData })
 const buildState = buildStateDirectory({ build, userData }).directory
@@ -1821,7 +1821,7 @@ if (hasSingleInstanceLock)
     ipcMain.handle('host:update', async (event) => {
       const target = windowFor(event.sender)
       if (!target) throw new Error('Invalid sender')
-      // Prepared in the background; the everyday app restarts into it once idle.
+      // Prepared in the background; Agent Center restarts into it once idle.
       await hostUpdater.update()
     })
     ipcMain.handle('host:database-agent', (event) => {
@@ -1841,7 +1841,7 @@ if (hasSingleInstanceLock)
         userData,
         busy: async () => agentsBusy(),
       })
-      // Agent Center Dev runs from the checkout; only the everyday app switches.
+      // Agent Center Preview runs from the checkout; only Agent Center switches.
       if (build === 'everyday') scheduleHostRestart()
       return state
     })

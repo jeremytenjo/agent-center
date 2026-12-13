@@ -161,7 +161,7 @@ export function resolveCodeHome(props: { env?: NodeJS.ProcessEnv }): {
 
 /**
  * A development instance runs from a Git working checkout rather than from a
- * pinned host snapshot (`<userData>/host/`). It identifies the Agent Center Dev
+ * pinned host snapshot (`<userData>/host/`). It identifies the Agent Center Preview
  * build; like every build it migrates the shared database when it opens it.
  */
 export function isDevelopmentCheckout(props: {

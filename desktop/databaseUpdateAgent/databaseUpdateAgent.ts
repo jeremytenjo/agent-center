@@ -11,14 +11,14 @@ export function databaseUpdateKickoff(props: {
 }): string {
   const behind =
     props.build === 'dev'
-      ? 'Agent Center Dev, running from this checkout, cannot open the shared database: it was migrated by newer code than this checkout has.'
-      : 'The everyday Agent Center cannot open the shared database: Agent Center Dev migrated it past what the everyday build knows.'
+      ? 'Agent Center Preview, running from this checkout, cannot open the shared database: it was migrated by newer code than this checkout has.'
+      : 'Agent Center cannot open the shared database: Agent Center Preview migrated it past what Agent Center knows.'
   return [
     behind,
     props.problem ? `Agent Center reports: ${props.problem}` : '',
     props.build === 'dev'
-      ? 'Find the migrations this checkout is missing and help me get them, then restart Agent Center Dev.'
-      : 'Find the migrations, get them onto local main (ask me before merging anything), and run `npm run promote` so the everyday build updates.',
+      ? 'Find the migrations this checkout is missing and help me get them, then restart Agent Center Preview.'
+      : 'Find the migrations, get them onto local main (ask me before merging anything), and run `npm run promote` so Agent Center updates.',
   ]
     .filter(Boolean)
     .join('\n\n')

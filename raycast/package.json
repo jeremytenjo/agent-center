@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "agent-center",
-  "description": "Open Agent Center, Agent Center Dev, and their projects.",
+  "description": "Open Agent Center, Agent Center Preview, and their projects.",
   "license": "MIT",
   "author": "agent-center",
   "scripts": {
@@ -22,23 +22,23 @@
   "commands": [
     {
       "name": "open-agent-center",
-      "title": "Open Agent Center",
-      "subtitle": "Everyday app",
-      "description": "Open Agent Center, the everyday app that runs a snapshot of main.",
+      "title": "Agent Center",
+      "subtitle": "Snapshot of main",
+      "description": "Open Agent Center, which runs a snapshot of local main.",
       "mode": "no-view"
     },
     {
       "name": "open-agent-center-dev",
-      "title": "Open Agent Center Dev",
+      "title": "Agent Center Preview",
       "subtitle": "Live from your checkout",
-      "description": "Open Agent Center Dev, the build that runs live from your checkout.",
+      "description": "Open Agent Center Preview, which runs live from your checkout.",
       "icon": "icon-dev.png",
       "mode": "no-view"
     },
     {
       "name": "projects",
       "title": "Agent Center Projects",
-      "description": "Find a project and open it in Agent Center, or in Agent Center Dev.",
+      "description": "Find a project and open it in Agent Center, or in Agent Center Preview.",
       "mode": "view"
     }
   ],
