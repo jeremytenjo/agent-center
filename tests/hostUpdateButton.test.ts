@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+import { titleBarUpdate } from '../src/components/HostUpdateButton/HostUpdateButton'
+import type { HostView } from '../src/components/PreviewWorkspace/NativePreview'
+
+const snapshot = (commit: string) => ({
+  commit,
+  path: `/data/host/${commit.slice(0, 12)}`,
+  createdAt: '2026-12-13T00:00:00.000Z',
+})
+const view = (
+  change: Partial<Extract<HostView, { available: true }>> = {},
+): HostView => ({
+  available: true,
+  build: 'everyday',
+  repo: '/Users/me/Dev/agent-center',
+  runningFromSnapshot: true,
+  isHostProject: false,
+  current: snapshot('aaaaaaaaaaaaaaaa'),
+  previous: null,
+  latestCommit: 'bbbbbbbbbbbbbbbb',
+  behind: 2,
+  updateAvailable: true,
+  ...change,
+})
+
+test('an outdated Agent Center offers Update in any project', () => {
+  const update = titleBarUpdate(view())
+  assert.ok(update.visible)
+  assert.equal(update.label, 'Update')
+  assert.equal(update.canUpdate, true)
+  assert.match(
+    update.title,
+    /runs aaaaaaa; local main, which Agent Center Preview runs, is at bbbbbbb/,
+  )
+})
+
+test('Update stays hidden when there is nothing to update or it is offered elsewhere', () => {
+  assert.deepEqual(titleBarUpdate(undefined), { visible: false })
+  assert.deepEqual(
+    titleBarUpdate({
+      available: false,
+      isHostProject: false,
+      runningFromSnapshot: false,
+    }),
+    { visible: false },
+  )
+  assert.deepEqual(titleBarUpdate(view({ updateAvailable: false, behind: 0 })), {
+    visible: false,
+  })
+  // Agent Center Preview is the newer build; it never shows Update.
+  assert.deepEqual(titleBarUpdate(view({ build: 'dev' })), { visible: false })
+  // The Agent Center project already has its update controls.
+  assert.deepEqual(titleBarUpdate(view({ isHostProject: true })), { visible: false })
+  // Running from source there is no snapshot to update.
+  assert.deepEqual(titleBarUpdate(view({ current: null })), { visible: false })
+})
+
+test('a running update keeps the button in place, disabled', () => {
+  const preparing = titleBarUpdate(view({ preparing: true }))
+  assert.ok(preparing.visible)
+  assert.equal(preparing.label, 'Updating…')
+  assert.equal(preparing.canUpdate, false)
+
+  const waiting = titleBarUpdate(
+    view({
+      updateAvailable: false,
+      restartPending: true,
+      update: { phase: 'waiting', reason: 'An agent is running.' },
+    }),
+  )
+  assert.ok(waiting.visible)
+  assert.equal(waiting.label, 'Restarts when agents finish')
+  assert.equal(waiting.canUpdate, false)
+  assert.match(waiting.title, /^An agent is running\./)
+})

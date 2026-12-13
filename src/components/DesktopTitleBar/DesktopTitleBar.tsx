@@ -3,6 +3,7 @@ import { CheckIcon, EllipsisIcon, PlusIcon } from 'lucide-react'
 import { PinStateIcon } from '../ui/PinStateIcon'
 import { ProviderUsageStatus } from '../ProviderUsageStatus/ProviderUsageStatus'
 import { HostUpdateControls } from '../HostUpdateControls/HostUpdateControls'
+import { HostUpdateButton } from '../HostUpdateButton/HostUpdateButton'
 import { BuildBadge } from '../BuildBadge/BuildBadge'
 import useSWR from 'swr'
 
@@ -341,6 +342,7 @@ export function DesktopTitleBar() {
       <div className='ml-auto flex min-w-0 items-center gap-2'>
         {outsideProject ? null : <HostUpdateControls />}
         {outsideProject ? null : <ProviderUsageStatus />}
+        {outsideProject ? null : <HostUpdateButton />}
         {outsideProject ? null : (
           <Button
             type='button'
