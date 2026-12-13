@@ -32,7 +32,7 @@ import {
 } from './ContentEvidenceInspector'
 
 import { useContentRecovery } from './useContentRecovery/useContentRecovery'
-import { PublishingInspector } from './Publishing/PublishingInspector'
+import { PostPublishing } from './Publishing/PostPublishing'
 import { GeneratedContentInspector } from './GeneratedContentInspector'
 import { MarkdownEditor } from '../../../../components/MarkdownEditor/MarkdownEditor'
 import { uniqueMediaName } from '../../../../lib/uniqueMediaName/uniqueMediaName'
@@ -86,6 +86,7 @@ export function ContentEditor(props: {
   onChanged: () => void
   onGenerate?: () => void
   onOpenFile?: (path: string) => void
+  onOpenSettings?: () => void
 }) {
   const { projectId, id } = props.reference
   const { data, error, mutate, isLoading } = useSWR<{ entry: StudioEntry }>(
@@ -534,13 +535,12 @@ export function ContentEditor(props: {
               />
             </StudioSection>
             <StudioSection title='Publishing' lazy>
-              <PublishingInspector
+              <PostPublishing
                 entry={entry}
                 reference={props.reference}
                 disabled={disabled}
-                onRecorded={() => {
-                  void mutate()
-                }}
+                onRecorded={() => void mutate()}
+                onOpenSettings={props.onOpenSettings}
               />
             </StudioSection>
             <StudioSection title='Evidence' lazy>

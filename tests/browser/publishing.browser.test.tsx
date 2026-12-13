@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
 import { PublishingInspector } from '../../src/modules/content/ui/ContentStudio/Publishing/PublishingInspector'
-import { PublishingView } from '../../src/modules/content/ui/ContentStudio/Publishing/PublishingView'
+import { PostPublishingJobs } from '../../src/modules/content/ui/ContentStudio/Publishing/PostPublishingJobs'
 import { contentMetadataSchema } from '../../src/schemas/content.schema'
 
 const projectId = 'project-one'
@@ -123,29 +123,36 @@ test('manual preview and confirmation preserve the approved payload', async () =
   )
 })
 
-test('Publishing shows reconciliation details and filters by feature', async () => {
+test('a post shows its own publishing jobs and their reconciliation details', async () => {
+  const requests: unknown[] = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (_url: string, request?: RequestInit) => {
-      const { operation } = JSON.parse(String(request?.body))
-      if (operation === 'list') return Response.json({ entries: [], diagnostics: [] })
-      if (operation === 'details')
+      const body = JSON.parse(String(request?.body))
+      requests.push(body)
+      if (body.operation === 'details')
         return Response.json({ job: { ...catalog.jobs[0], payload: preview.payload } })
       return Response.json(catalog)
     }),
   )
+  const onOpenSettings = vi.fn()
   const mount = await render(
     <SWRConfig value={{ provider: () => new Map() }}>
-      <PublishingView active onOpen={() => {}} />
+      <PostPublishingJobs
+        reference={{ projectId, id: 'launch' }}
+        publications={[]}
+        onChanged={() => {}}
+        onOpenSettings={onOpenSettings}
+      />
     </SWRConfig>,
   )
   await expect.element(mount.getByText('Needs reconciliation')).toBeVisible()
-  await mount.getByRole('textbox', { name: 'Feature ID' }).fill('other-feature')
-  await expect
-    .element(mount.getByText('No publication jobs match this scope.'))
-    .toBeVisible()
-  await mount.getByRole('textbox', { name: 'Feature ID' }).fill('fixture-feature')
-  await mount.getByRole('button', { name: 'Release preview' }).click()
+  expect(requests[0]).toEqual(
+    expect.objectContaining({ operation: 'catalog', projectId, contentId: 'launch' }),
+  )
+  await mount.getByRole('button', { name: 'Connect one in Content Studio Settings' }).click()
+  expect(onOpenSettings).toHaveBeenCalled()
+  await mount.getByRole('button', { name: 'X', exact: true }).click()
   await expect.element(mount.getByRole('dialog')).toBeVisible()
   await expect.element(mount.getByText('Provider outcome is uncertain.')).toBeVisible()
   await expect.element(mount.getByText(entry.body)).toBeVisible()

@@ -61,11 +61,16 @@ test('switching tabs and reopening keeps an unsaved draft bound to its project',
     projectId: 'project-one',
     diagnostics: [],
     media: [],
+    publications: [],
   }
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (_url: string, request?: RequestInit) => {
+    vi.fn(async (url: string, request?: RequestInit) => {
       const body = JSON.parse(String(request?.body))
+      if (String(url).includes('/api/content/publishing'))
+        return Response.json({ ...catalog, accounts: [], destinations: [], jobs: [] })
+      if (body.operation === 'post.conversation') return Response.json({ conversation: null })
+      if (body.operation === 'post.conversations') return Response.json({ conversations: {} })
       if (body.operation === 'projects') return Response.json(catalog)
       if (body.operation === 'list')
         return Response.json({
@@ -109,7 +114,7 @@ test('switching tabs and reopening keeps an unsaved draft bound to its project',
     )
 
   const screen = await renderStudio()
-  await screen.getByRole('tab', { name: 'Drafts' }).click()
+  // Posts is the homepage.
   await screen.getByRole('button', { name: 'Local draft' }).click()
   // The body opens in the rich editor; the raw Markdown is on its own tab.
   const markdownTab = (view: typeof screen) =>
@@ -118,13 +123,12 @@ test('switching tabs and reopening keeps an unsaved draft bound to its project',
   const editor = screen.getByRole('textbox', { name: 'Markdown body' })
   await editor.fill('Unsaved draft')
   await screen.getByRole('tab', { name: 'Opportunities' }).click()
-  await screen.getByRole('tab', { name: 'Drafts' }).click()
+  await screen.getByRole('tab', { name: 'Posts' }).click()
   await markdownTab(screen)
   await expect.element(editor).toHaveValue('Unsaved draft')
   await expect.element(screen.getByText('Project one / Project content')).toBeVisible()
   await screen.unmount()
   const reopened = await renderStudio()
-  await reopened.getByRole('tab', { name: 'Drafts' }).click()
   await markdownTab(reopened)
   await expect
     .element(reopened.getByRole('textbox', { name: 'Markdown body' }))
@@ -317,6 +321,7 @@ test('conversations tab lists tracked conversation titles and their discovery ou
       <ContentStudio workspaceId='main' onOpenFile={() => {}} />
     </SWRConfig>,
   )
+  await screen.getByRole('button', { name: 'Content Studio Settings' }).click()
   await screen.getByRole('tab', { name: 'Sources' }).click()
   await screen.getByRole('tab', { name: 'Conversations' }).click()
   await expect
@@ -375,6 +380,7 @@ test('exploring a conversation starts a Content Agent chat with the conversation
       <ContentStudio workspaceId='main' onOpenFile={() => {}} />
     </SWRConfig>,
   )
+  await screen.getByRole('button', { name: 'Content Studio Settings' }).click()
   await screen.getByRole('tab', { name: 'Sources' }).click()
   await screen.getByRole('tab', { name: 'Conversations' }).click()
   await screen.getByRole('button', { name: 'Explore Creator offer ghosting' }).click()
@@ -498,4 +504,204 @@ test('opportunities show their evidence and support generation and multi-selecti
     projectId: 'one',
     sources: { opportunityIds: ['first', 'second'] },
   })
+})
+
+const studioCatalog = {
+  currentProjectId: 'project-one',
+  projects: [{ projectId: 'project-one', name: 'Project one' }],
+  diagnostics: [],
+}
+const postRow = (props: { id: string; title: string; status: string }) => ({
+  ...props,
+  projectId: 'project-one',
+  path: 'content/posts/' + props.id,
+  type: 'article',
+  featureId: null,
+  updatedAt: '2026-12-04T10:00:00.000Z',
+  media: [],
+  hasContext: false,
+  diagnostics: [],
+  publications:
+    props.status === 'published' ? [{ destination: 'x', status: 'published' }] : [],
+})
+const postEntry = (props: { id: string; title: string; status: string }) => ({
+  path: 'content/posts/' + props.id,
+  category: 'posts',
+  metadata: {
+    id: props.id,
+    title: props.title,
+    type: 'article',
+    status: props.status,
+    tags: [],
+    audience: [],
+    destinations: [],
+    contexts: [],
+    features: [],
+    relatedPosts: [],
+    revisions: [],
+    knowledgeRecords: [],
+    conversations: [],
+    media: [],
+    publications: [],
+  },
+  body: 'Body',
+  token: 'token-' + props.id,
+  diagnostics: [],
+  media: [],
+})
+
+test('the posts homepage toggles between a table and a board with publishing-owned columns', async () => {
+  localStorage.removeItem('agent-center:content-studio:posts-layout')
+  const rows = [
+    postRow({ id: 'drafted', title: 'Drafted post', status: 'draft' }),
+    postRow({ id: 'live', title: 'Live post', status: 'published' }),
+  ]
+  const writes: Record<string, unknown>[] = []
+  let lists = 0
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, request?: RequestInit) => {
+      const body = JSON.parse(String(request?.body))
+      if (body.operation === 'projects') return Response.json(studioCatalog)
+      if (body.operation === 'list') {
+        lists += 1
+        return Response.json({ ...studioCatalog, entries: rows })
+      }
+      if (body.operation === 'post.conversations')
+        return Response.json({ conversations: { drafted: { id: 'c', unread: true } } })
+      if (body.operation === 'load') {
+        const row = rows.find((item) => item.id === body.id)!
+        return Response.json({ entry: postEntry(row) })
+      }
+      if (body.operation === 'mutate') {
+        writes.push(body.mutation)
+        return Response.json({})
+      }
+      return Response.json({})
+    }),
+  )
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
+      <ContentStudio workspaceId='main' />
+    </SWRConfig>,
+  )
+  await expect.element(screen.getByRole('button', { name: 'Create post' })).toBeVisible()
+  await expect
+    .element(screen.getByRole('button', { name: 'Content Studio Settings' }))
+    .toBeVisible()
+  await expect.element(screen.getByRole('cell', { name: 'Status', exact: true })).toBeVisible()
+  await expect.element(screen.getByText('x · published')).toBeVisible()
+  await expect
+    .element(screen.getByRole('img', { name: 'Unread Content Agent reply' }))
+    .toBeVisible()
+  expect(screen.getByRole('tab', { name: 'Drafts' }).elements()).toHaveLength(0)
+  expect(screen.getByRole('tab', { name: 'Publishing' }).elements()).toHaveLength(0)
+
+  await screen.getByRole('tab', { name: 'Board' }).click()
+  await expect.element(screen.getByRole('region', { name: 'Scheduled' })).toBeVisible()
+  expect(localStorage.getItem('agent-center:content-studio:posts-layout')).toBe('board')
+
+  // A published post can only be archived by hand.
+  await screen.getByRole('button', { name: 'Move Live post' }).click()
+  expect(screen.getByRole('menuitem').elements().map((item) => item.textContent)).toEqual([
+    'Move to archived',
+  ])
+  await screen.getByRole('menuitem', { name: 'Move to archived' }).click()
+  await expect.poll(() => writes.length).toBe(1)
+  expect(writes[0]).toEqual({ action: 'archive', id: 'live', expected: 'token-live' })
+
+  // A draft moves between the editorial columns, never into publishing ones.
+  await screen.getByRole('button', { name: 'Move Drafted post' }).click()
+  expect(screen.getByRole('menuitem').elements().map((item) => item.textContent)).toEqual([
+    'Move to in review',
+    'Move to approved',
+    'Move to archived',
+  ])
+  const listed = lists
+  await screen.getByRole('menuitem', { name: 'Move to approved' }).click()
+  await expect.poll(() => writes.length).toBe(2)
+  expect(writes[1]).toEqual({
+    action: 'update',
+    id: 'drafted',
+    expected: 'token-drafted',
+    fields: { status: 'approved' },
+  })
+  // Each move refreshes the board.
+  await expect.poll(() => lists).toBeGreaterThan(listed)
+  localStorage.removeItem('agent-center:content-studio:posts-layout')
+})
+
+test('Content Studio Settings holds sources, writing settings and publishing accounts', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, request?: RequestInit) => {
+      if (url === '/api/knowledge') return Response.json({ contexts: [], diagnostics: [] })
+      const body = JSON.parse(String(request?.body ?? '{}'))
+      if (String(url).includes('/api/content/publishing'))
+        return Response.json({ ...studioCatalog, accounts: [], destinations: [], jobs: [] })
+      if (body.operation === 'projects' || body.operation === 'list')
+        return Response.json({ ...studioCatalog, entries: [] })
+      return Response.json({})
+    }),
+  )
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
+      <ContentStudio workspaceId='main' />
+    </SWRConfig>,
+  )
+  await screen.getByRole('button', { name: 'Content Studio Settings' }).click()
+  await expect
+    .element(screen.getByRole('heading', { name: 'Content Studio Settings' }))
+    .toBeVisible()
+  for (const name of ['Sources', 'Writing Settings', 'Publishing Accounts'])
+    await expect.element(screen.getByRole('tab', { name })).toBeVisible()
+  await screen.getByRole('button', { name: 'Back to posts' }).click()
+  await expect.element(screen.getByRole('heading', { name: 'Posts' })).toBeVisible()
+})
+
+test('a post starts its own Content Agent chat with the post file in the kickoff', async () => {
+  const draft = { id: 'launch', title: 'Launch notes', status: 'draft' }
+  const posts: { url: string; body: Record<string, unknown> }[] = []
+  let created = false
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, request?: RequestInit) => {
+      const body = JSON.parse(String(request?.body ?? '{}'))
+      posts.push({ url: String(url), body })
+      if (String(url).includes('/api/content/publishing'))
+        return Response.json({ ...studioCatalog, accounts: [], destinations: [], jobs: [] })
+      if (String(url).includes('/api/agent-conversations/post-chat/messages'))
+        return Response.json({ ok: true })
+      // The chat pane's own requests are out of scope here.
+      if (!String(url).startsWith('/api/content'))
+        return Response.json({ error: { message: 'Not mocked' } }, { status: 404 })
+      if (body.operation === 'projects') return Response.json(studioCatalog)
+      if (body.operation === 'list')
+        return Response.json({ ...studioCatalog, entries: [postRow(draft)] })
+      if (body.operation === 'post.conversations') return Response.json({ conversations: {} })
+      if (body.operation === 'post.conversation') {
+        if (body.create) created = true
+        return Response.json({ conversation: created ? { id: 'post-chat' } : null })
+      }
+      if (body.operation === 'load') return Response.json({ entry: postEntry(draft) })
+      return Response.json({})
+    }),
+  )
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
+      <ContentStudio workspaceId='main' />
+    </SWRConfig>,
+  )
+  await screen.getByRole('button', { name: 'Launch notes' }).click()
+  await screen.getByRole('button', { name: 'Start chat' }).click()
+  await expect
+    .poll(() => posts.some((post) => post.url.includes('/post-chat/messages')))
+    .toBe(true)
+  expect(
+    posts.find((post) => post.body.operation === 'post.conversation' && post.body.create)
+      ?.body,
+  ).toEqual({ operation: 'post.conversation', projectId: 'project-one', id: 'launch', create: true })
+  const kickoff = posts.find((post) => post.url.includes('/post-chat/messages'))!
+  expect(String(kickoff.body.message)).toContain('content/posts/launch/index.md')
+  expect(String(kickoff.body.message)).toContain('"Launch notes"')
 })

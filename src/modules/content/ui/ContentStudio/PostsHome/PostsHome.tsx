@@ -1,0 +1,331 @@
+import { useEffect, useState } from 'react'
+import useSWR from 'swr'
+import {
+  FileTextIcon,
+  KanbanSquareIcon,
+  ListFilterIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  Settings2Icon,
+  TableIcon,
+} from 'lucide-react'
+import { Badge } from '../../../../../components/ui/badge'
+import { Button } from '../../../../../components/ui/button'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '../../../../../components/ui/collapsible'
+import { FieldGroup } from '../../../../../components/ui/field'
+import { Skeleton } from '../../../../../components/ui/skeleton'
+import { Tabs, TabsList, TabsTrigger } from '../../../../../components/ui/tabs'
+import { EmptyState } from '../../../../../components/ui/Ui'
+import { contentApi, type StudioList } from '../studioApi'
+import { StudioError, StudioSelect, StudioText } from '../StudioControls'
+import { StudioDraftRecovery } from '../StudioDraftRecovery/StudioDraftRecovery'
+import type { GenerationTarget } from '../ContentGeneration'
+import type { OpenStudioEntry } from '../OpportunityDetail/OpportunityDetail'
+import { PostsBoard } from './PostsBoard'
+import { PostsTable, type PostRow } from './PostsTable'
+import type { PostChats } from './PostChatMarker'
+import { postStatus, postStatuses } from './utils/postStatus/postStatus'
+import { movePost } from './utils/movePost/movePost'
+
+type PostsLayout = 'table' | 'board'
+const layoutKey = 'agent-center:content-studio:posts-layout'
+const pageSize = 30
+const boardLimit = 200
+const initialFilters = {
+  search: '',
+  type: '',
+  tag: '',
+  context: '',
+  featureId: '',
+  status: 'all',
+  sort: 'updated',
+}
+
+function storedLayout(): PostsLayout {
+  try {
+    return window.localStorage.getItem(layoutKey) === 'board' ? 'board' : 'table'
+  } catch {
+    return 'table'
+  }
+}
+
+export function PostsHome(props: {
+  active: boolean
+  projectId?: string
+  onOpen: (row: PostRow & { id: string }) => void
+  onCreate: () => void
+  onOpenSettings: () => void
+  onGenerate: (target: GenerationTarget) => void
+  onOpenGenerated: OpenStudioEntry
+  onOpenFile?: (path: string) => void
+}) {
+  const [layout, setLayout] = useState<PostsLayout>(storedLayout)
+  const [filters, setFilters] = useState(initialFilters)
+  const [searchFilters, setSearchFilters] = useState(initialFilters)
+  const [offset, setOffset] = useState(0)
+  const [moveError, setMoveError] = useState<unknown>()
+  const board = layout === 'board'
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearchFilters(filters)
+      setOffset(0)
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [filters])
+  const list = useSWR<StudioList>(
+    props.active && props.projectId
+      ? ['studio-list', props.projectId, layout, searchFilters, board ? 0 : offset]
+      : null,
+    () =>
+      contentApi({
+        body: {
+          operation: 'list',
+          projectId: props.projectId,
+          filters: {
+            category: 'posts',
+            associatedFeatureId: searchFilters.featureId.trim() || undefined,
+            search: searchFilters.search.trim() || undefined,
+            tag: searchFilters.tag.trim() || undefined,
+            type: searchFilters.type.trim() || undefined,
+            context: searchFilters.context.trim() || undefined,
+            // The board shows every status as a column.
+            status: board || searchFilters.status === 'all' ? undefined : searchFilters.status,
+            sort: searchFilters.sort,
+            offset: board ? 0 : offset,
+            limit: board ? boardLimit : pageSize,
+          },
+        },
+      }),
+    { revalidateOnFocus: false, keepPreviousData: true },
+  )
+  const ids = (list.data?.entries ?? []).flatMap((row) => (row.id ? [row.id] : []))
+  const chats = useSWR<{ conversations: PostChats }>(
+    props.active && props.projectId && ids.length
+      ? ['post-conversations', props.projectId, ids.join(',')]
+      : null,
+    () =>
+      contentApi({
+        body: { operation: 'post.conversations', projectId: props.projectId, ids },
+      }),
+    { refreshInterval: 10_000, revalidateOnFocus: false },
+  )
+  const changeLayout = (value: string) => {
+    const next: PostsLayout = value === 'board' ? 'board' : 'table'
+    setLayout(next)
+    try {
+      window.localStorage.setItem(layoutKey, next)
+    } catch {
+      // Remembering the layout is optional.
+    }
+  }
+  const advancedFilters = [filters.type, filters.tag, filters.context, filters.featureId].filter(
+    Boolean,
+  ).length
+  const hasListFilters = Boolean(
+    advancedFilters || filters.search || (!board && filters.status !== initialFilters.status),
+  )
+  const rows = list.data?.entries ?? []
+  return (
+    <div className='h-full overflow-auto'>
+      <div className='mx-auto flex w-full max-w-7xl flex-col gap-5 p-4 @xl:p-6'>
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <h2 className='text-2xl font-semibold tracking-tight'>Posts</h2>
+          <div className='flex flex-wrap gap-2'>
+            <Button size='sm' variant='outline' onClick={props.onOpenSettings}>
+              <Settings2Icon data-icon='inline-start' />
+              Content Studio Settings
+            </Button>
+            <Button size='sm' onClick={props.onCreate} disabled={!props.projectId}>
+              <PlusIcon data-icon='inline-start' />
+              Create post
+            </Button>
+          </div>
+        </div>
+        <StudioDraftRecovery
+          active={props.active}
+          projectId={props.projectId}
+          onGenerate={props.onGenerate}
+          onOpen={props.onOpenGenerated}
+        />
+        <Collapsible className='flex flex-col gap-3'>
+          <div className='flex flex-wrap items-end gap-2'>
+            <Tabs value={layout} onValueChange={changeLayout}>
+              <TabsList aria-label='Posts layout'>
+                <TabsTrigger value='table' className='px-3'>
+                  <TableIcon data-icon='inline-start' />
+                  Table
+                </TabsTrigger>
+                <TabsTrigger value='board' className='px-3'>
+                  <KanbanSquareIcon data-icon='inline-start' />
+                  Board
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <div className='w-full @lg:w-64'>
+              <StudioText
+                label='Search'
+                placeholder='Search posts'
+                value={filters.search}
+                onChange={(search) => setFilters((previous) => ({ ...previous, search }))}
+                hideLabel
+              />
+            </div>
+            {!board && (
+              <div className='w-36'>
+                <StudioSelect
+                  label='Status'
+                  hideLabel
+                  value={filters.status}
+                  onChange={(status) => setFilters((previous) => ({ ...previous, status }))}
+                  options={[
+                    { value: 'all', label: 'All statuses' },
+                    ...postStatuses.map((value) => ({
+                      value,
+                      label: postStatus({ status: value }).label,
+                    })),
+                  ]}
+                />
+              </div>
+            )}
+            <div className='w-36'>
+              <StudioSelect
+                label='Sort'
+                hideLabel
+                value={filters.sort}
+                onChange={(sort) => setFilters((previous) => ({ ...previous, sort }))}
+                options={[
+                  { value: 'updated', label: 'Last updated' },
+                  { value: 'created', label: 'Date created' },
+                ]}
+              />
+            </div>
+            <CollapsibleTrigger asChild>
+              <Button variant='outline' size='sm'>
+                <ListFilterIcon data-icon='inline-start' />
+                Filters
+                {advancedFilters > 0 && <Badge variant='secondary'>{advancedFilters}</Badge>}
+              </Button>
+            </CollapsibleTrigger>
+            {hasListFilters && (
+              <Button
+                variant='ghost'
+                size='sm'
+                onClick={() =>
+                  setFilters((previous) => ({ ...initialFilters, sort: previous.sort }))
+                }
+              >
+                Clear filters
+              </Button>
+            )}
+            <Button
+              size='icon-sm'
+              variant='ghost'
+              className='ml-auto'
+              onClick={() => void list.mutate()}
+              aria-label='Refresh posts'
+            >
+              <RefreshCwIcon />
+            </Button>
+          </div>
+          <CollapsibleContent>
+            <FieldGroup className='grid max-w-3xl grid-cols-2 gap-3 rounded-xl border bg-card p-3 @xl:grid-cols-4'>
+              {(
+                [
+                  { key: 'type', label: 'Type' },
+                  { key: 'tag', label: 'Tag' },
+                  { key: 'context', label: 'Context ID' },
+                  { key: 'featureId', label: 'Feature ID' },
+                ] as const
+              ).map((item) => (
+                <StudioText
+                  key={item.key}
+                  label={item.label}
+                  value={filters[item.key]}
+                  onChange={(value) =>
+                    setFilters((previous) => ({ ...previous, [item.key]: value }))
+                  }
+                />
+              ))}
+            </FieldGroup>
+          </CollapsibleContent>
+        </Collapsible>
+        <StudioError error={list.error ?? moveError} />
+        {list.isLoading && !list.data && <Skeleton className='h-32' aria-label='Loading posts' />}
+        {list.data && !rows.length ? (
+          <EmptyState
+            title='No posts found'
+            icon={<FileTextIcon />}
+            body={
+              hasListFilters
+                ? 'Adjust the filters to see more results.'
+                : 'Create a post or start one from an opportunity.'
+            }
+          />
+        ) : board ? (
+          list.data && (
+            <PostsBoard
+              rows={rows}
+              chats={chats.data?.conversations ?? {}}
+              onOpen={props.onOpen}
+              onMove={async ({ row, status }) => {
+                setMoveError(undefined)
+                try {
+                  await movePost({ projectId: row.projectId, id: row.id, status })
+                } catch (error) {
+                  setMoveError(error)
+                } finally {
+                  void list.mutate()
+                }
+              }}
+            />
+          )
+        ) : (
+          list.data && (
+            <PostsTable
+              rows={rows}
+              chats={chats.data?.conversations ?? {}}
+              onOpen={props.onOpen}
+              onOpenFile={props.onOpenFile}
+            />
+          )
+        )}
+        {board && list.data?.nextOffset !== undefined && (
+          <p className='text-xs text-muted-foreground'>
+            The board shows the {boardLimit} most recent posts. Use search or filters to
+            find older ones.
+          </p>
+        )}
+        {!board && (offset > 0 || list.data?.nextOffset !== undefined) && (
+          <div className='flex gap-2'>
+            <Button
+              size='sm'
+              variant='outline'
+              disabled={!offset}
+              onClick={() => setOffset(Math.max(offset - pageSize, 0))}
+            >
+              Previous
+            </Button>
+            <Button
+              size='sm'
+              variant='outline'
+              disabled={list.data?.nextOffset === undefined}
+              onClick={() => setOffset(list.data?.nextOffset ?? 0)}
+            >
+              Next
+            </Button>
+          </div>
+        )}
+        {list.data?.diagnostics.map((item, index) => (
+          <div key={index} className='text-xs text-muted-foreground'>
+            {item.path ? item.path + ' · ' : ''}
+            {item.message}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
