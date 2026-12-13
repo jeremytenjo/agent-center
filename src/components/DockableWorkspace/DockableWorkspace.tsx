@@ -19,6 +19,7 @@ import {
 } from 'dockview-react'
 import 'dockview-react/dist/styles/dockview.css'
 import removeEmptyDockGroups from './removeEmptyGroups'
+import { TabAccessibleNameContext } from './tabAccessibleName/tabAccessibleName'
 import { loadDockableWorkspaceLayout, saveDockableWorkspaceLayout } from './layoutStorage'
 import { cn } from '../../lib/utils'
 import { Skeleton } from '../ui/skeleton'
@@ -97,14 +98,21 @@ function DockableWorkspacePanelContent(props: IDockviewPanelProps) {
 function DockableWorkspaceTab(props: IDockviewPanelHeaderProps) {
   const panels = useContext(PanelContext)
   const panel = panels[props.api.id]
+  const label =
+    panel?.label ?? (typeof panel?.title === 'string' ? panel.title : props.api.id)
+  const { api } = props
+  const setName = useCallback(
+    (name: string | null) => {
+      const next = name ?? label
+      if (api.title !== next) api.setTitle(next)
+    },
+    [api, label],
+  )
   return (
-    <div
-      className='dv-default-tab'
-      title={
-        panel?.label ?? (typeof panel?.title === 'string' ? panel.title : props.api.id)
-      }
-    >
-      <span className='dv-default-tab-content'>{panel?.title ?? props.api.id}</span>
+    <div className='dv-default-tab' title={label}>
+      <TabAccessibleNameContext.Provider value={setName}>
+        <span className='dv-default-tab-content'>{panel?.title ?? props.api.id}</span>
+      </TabAccessibleNameContext.Provider>
     </div>
   )
 }

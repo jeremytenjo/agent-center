@@ -331,7 +331,7 @@ export function WorkspacePage(props: {
   }, [])
 
   const main = (
-    <main className='flex h-full min-h-0 min-w-0 flex-col'>
+    <div className='flex h-full min-h-0 min-w-0 flex-col'>
       {!workspaces &&
         (workspacesError ? (
           <p role='alert' className='p-4 text-sm text-destructive'>
@@ -376,7 +376,7 @@ export function WorkspacePage(props: {
             </div>
           )
         })}
-    </main>
+    </div>
   )
   const featurePending =
     !workspaces && Boolean(props.featureRoute || startupLayout?.panels.feature)

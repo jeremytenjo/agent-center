@@ -29,7 +29,7 @@ test.describe('Terminal panel', () => {
   })
 
   test('runs commands in the project folder', async () => {
-    await launched.window.getByRole('tab', { name: 'Terminal', exact: true }).click()
+    await launched.window.locator('[role=tab][data-tab-panel-id="terminal"]').click()
     await expect(screen()).toContainText(launched.project.root.split('/').at(-1)!)
     await run({ tab: 'Terminal 1', command: 'echo "sum=$((40+2))" && pwd' })
     await expect(screen()).toContainText('sum=42')
@@ -39,7 +39,7 @@ test.describe('Terminal panel', () => {
   test('the shell and its output survive a window reload', async () => {
     await run({ tab: 'Terminal 1', command: 'export E2E_KEPT=still-here' })
     await launched.window.reload()
-    await launched.window.getByRole('tab', { name: 'Terminal', exact: true }).click()
+    await launched.window.locator('[role=tab][data-tab-panel-id="terminal"]').click()
     await expect(screen()).toContainText('sum=42')
     await run({ tab: 'Terminal 1', command: 'echo "kept=$E2E_KEPT"' })
     await expect(screen()).toContainText('kept=still-here')

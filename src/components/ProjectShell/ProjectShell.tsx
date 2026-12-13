@@ -67,17 +67,18 @@ export function ProjectShell(props: {
       ) : null}
       <div className='flex min-h-0 min-w-0 flex-1 flex-col'>
         {props.header}
-        <div
+        <main
           {...(props.scroll ? { 'data-project-scroll': '' } : {})}
           className={cn(
             'flex min-h-0 min-w-0 flex-1 flex-col',
             props.scroll ? 'overflow-y-auto overscroll-contain' : undefined,
           )}
         >
+          <h1 className='sr-only'>{workspaces?.name ?? 'Project'}</h1>
           <SetupConversation.Provider value={setup.conversationId}>
             {props.children}
           </SetupConversation.Provider>
-        </div>
+        </main>
       </div>
     </div>
   )

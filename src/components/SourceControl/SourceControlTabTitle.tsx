@@ -3,6 +3,7 @@ import useSWRSubscription from 'swr/subscription'
 import { CodeIcon } from 'lucide-react'
 
 import { Badge } from '../ui/Ui'
+import { useTabAccessibleName } from '../DockableWorkspace/tabAccessibleName/tabAccessibleName'
 import { apiGet } from '../../utils/api'
 import {
   scopedProjectPath,
@@ -55,6 +56,9 @@ export function SourceControlTabTitle() {
     return () => window.removeEventListener('focus', refresh)
   }, [load])
 
+  const changedText = `${changed} uncommitted file${changed === 1 ? '' : 's'}`
+  useTabAccessibleName({ name: changed > 0 ? `Source Code ${changedText}` : null })
+
   return (
     <span className='inline-flex items-center gap-2'>
       <CodeIcon aria-hidden='true' className='size-3.5' />
@@ -63,9 +67,9 @@ export function SourceControlTabTitle() {
         <Badge
           tone='warn'
           className='h-4 min-w-4 px-1 text-[10px] tabular-nums'
-          title={`${changed} uncommitted file${changed === 1 ? '' : 's'}`}
+          title={changedText}
         >
-          {changed}
+          {` ${changed}`}
         </Badge>
       ) : null}
     </span>

@@ -1359,10 +1359,10 @@ export function AgentSidebar(props: {
               setSearch('')
               writeAgentCenterParams({ agentId: null })
             }}
-            aria-label='Back to feature agents'
             title='Back to feature agents'
           >
             <ArrowLeftIcon aria-hidden='true' className='mt-1 size-4 shrink-0' />
+            <span className='sr-only'>Back to feature agents: </span>
             <span className='flex min-w-0 flex-col items-start gap-0.5'>
               <span className='max-w-full truncate text-[10.5px] font-normal leading-tight text-muted-foreground'>
                 {selectedFeature?.title ?? 'Feature'}
@@ -1385,10 +1385,10 @@ export function AgentSidebar(props: {
               setSearch('')
               writeAgentCenterParams({ featureId: null, agentId: null })
             }}
-            aria-label='Back to features'
             title={selectedFeature.title}
           >
             <ArrowLeftIcon aria-hidden='true' className='mt-0.5 size-4 shrink-0' />
+            <span className='sr-only'>Back to features: </span>
             <span className='flex min-w-0 flex-col items-start gap-0.5'>
               <span className='max-w-full truncate'>{selectedFeature.title}</span>
               <span className='flex items-center gap-1.5 text-xs font-normal text-muted-foreground'>
@@ -1409,10 +1409,10 @@ export function AgentSidebar(props: {
             size='sm'
             className='-ml-2 h-auto min-w-0 max-w-full flex-1 shrink items-start justify-start gap-1.5 px-2 py-1 text-left'
             onClick={closeConversation}
-            aria-label='Back to agent conversations'
             title={selectedConversation?.title ?? 'Untitled conversation'}
           >
             <ArrowLeftIcon aria-hidden='true' className='mt-0.5 size-4 shrink-0' />
+            <span className='sr-only'>Back to agent conversations: </span>
             <span className='flex min-w-0 flex-col items-start gap-0.5'>
               <span className='max-w-full truncate'>
                 {selectedConversation?.title ?? 'Untitled conversation'}

@@ -421,6 +421,7 @@ export function ConversationThread(props: {
     <div
       ref={props.scrollRef}
       onScroll={props.onScroll}
+      role='region'
       aria-label={props.ariaLabel ?? 'Conversation messages'}
       {...(props.announce
         ? { 'aria-live': 'polite' as const, 'aria-relevant': 'additions text' as const }

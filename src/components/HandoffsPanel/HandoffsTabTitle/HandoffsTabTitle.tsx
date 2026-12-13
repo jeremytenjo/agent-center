@@ -2,6 +2,7 @@ import { ArrowRightLeftIcon } from 'lucide-react'
 
 import { useHandoffOverview } from '../../../hooks/useHandoffs/useHandoffs'
 import { openHandoffsPanel } from '../../../lib/handoffsPanel/handoffsPanel'
+import { useTabAccessibleName } from '../../DockableWorkspace/tabAccessibleName/tabAccessibleName'
 
 /**
  * The Handoffs tab label with the project's actionable attention count: an
@@ -12,25 +13,28 @@ import { openHandoffsPanel } from '../../../lib/handoffsPanel/handoffsPanel'
 export function HandoffsTabTitle() {
   const { data } = useHandoffOverview({})
   const attention = data?.summary.attention ?? 0
+  const attentionText = `${attention} need${attention === 1 ? 's' : ''} your attention`
+  useTabAccessibleName({ name: attention > 0 ? `Handoffs ${attentionText}` : null })
   return (
     <span className='inline-flex items-center gap-2'>
       <ArrowRightLeftIcon aria-hidden='true' className='size-3.5' />
       Handoffs
       {attention > 0 ? (
+        // The tab's name carries the count; a control inside a tab would be
+        // nested interaction. The panel's Attention filter is the keyboard path.
         <span
-          role='button'
-          tabIndex={-1}
+          aria-hidden='true'
           data-testid='handoffs-attention-count'
           className='inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-warning/20 px-1 text-[10px] font-medium text-warning tabular-nums'
-          title={`${attention} need${attention === 1 ? 's' : ''} your attention`}
-          aria-label={`${attention} need${attention === 1 ? 's' : ''} your attention`}
+          title={attentionText}
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => {
             event.stopPropagation()
             openHandoffsPanel({ filter: 'attention' })
           }}
         >
-          {attention}
+          {/* The space separates the count from the label in the tab's text. */}
+          {` ${attention}`}
         </span>
       ) : null}
     </span>

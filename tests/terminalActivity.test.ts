@@ -97,7 +97,8 @@ test('the terminal tab badges only long-running terminals in the active workspac
     })
     const markup = renderToStaticMarkup(createElement(TerminalTabTitle))
     assert.match(markup, /Terminal/)
-    assert.match(markup, /data-slot="badge"[^>]*>1</)
+    // The leading space separates the count from the label in the tab's text.
+    assert.match(markup, /data-slot="badge"[^>]*> 1</)
     assert.match(markup, /1 terminal running a long process/)
 
     setTerminalActivity({

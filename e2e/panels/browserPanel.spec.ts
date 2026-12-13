@@ -62,7 +62,7 @@ test.describe('Browser panel', () => {
 
   test('the dev server runs in place of the idle Terminal 1, not a second tab', async () => {
     const window = launched.window
-    await window.getByRole('tab', { name: 'Terminal', exact: true }).click()
+    await window.locator('[role=tab][data-tab-panel-id="terminal"]').click()
     await expect(window.getByRole('tab', { name: 'npm run dev' })).toBeVisible()
     await expect(window.getByRole('tab', { name: /^Terminal \d/ })).toHaveCount(0)
     // It started hidden; its output still begins on the first row once shown,

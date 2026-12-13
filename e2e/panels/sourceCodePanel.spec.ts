@@ -16,7 +16,7 @@ test.describe('Source Code panel', () => {
   test.beforeAll(async () => {
     launched = (await launchApp({ files: { 'src/notes.md': '# Notes\n\nfirst line\n' } }))
       .launched
-    await launched.window.getByRole('tab', { name: 'Source Code', exact: true }).click()
+    await launched.window.locator('[role=tab][data-tab-panel-id="source-code"]').click()
   })
 
   test.afterAll(async () => {

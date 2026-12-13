@@ -150,10 +150,16 @@ async function prepareProvider(props: {
   throw new Error(`Unknown provider ${props.provider}.`)
 }
 
+const CLARIFY_INSTRUCTIONS =
+  'Do not run commands and do not change any files. Call handoff_get_assignment. Then call handoff_request_clarification with the question "Which colour word should I report?" and end your turn without reporting. When the Manager\'s answer arrives, call handoff_submit_report with outcome "completed" and a summary that is exactly the colour word the Manager gave, then reply "Ready."'
+
 /**
  * `report`: read the assignment and report. `clarify`: ask the Manager through
  * handoff_request_clarification, end the turn, and report the Manager's
- * answer from the same run once it arrives.
+ * answer from the same run once it arrives; the test answers as the Manager
+ * through core. `manager`: the same, but the Manager is a real conversation on
+ * the provider under test and answers in its own turn with
+ * handoff_clarification_respond, from what its initiative says.
  */
 const scenarios = {
   report: {
@@ -163,13 +169,16 @@ const scenarios = {
   },
   clarify: {
     name: 'asks its Manager and reports the answer from the same run',
-    instructions:
-      'Do not run commands and do not change any files. Call handoff_get_assignment. Then call handoff_request_clarification with the question "Which colour word should I report?" and end your turn without reporting. When the Manager\'s answer arrives, call handoff_submit_report with outcome "completed" and a summary that is exactly the colour word the Manager gave, then reply "Ready."',
+    instructions: CLARIFY_INSTRUCTIONS,
+  },
+  manager: {
+    name: 'gets its answer from a real Manager turn and reports it',
+    instructions: CLARIFY_INSTRUCTIONS,
   },
 } as const
 
 for (const provider of ['claude', 'codex', 'antigravity', 'deepseek'])
-  for (const scenario of ['report', 'clarify'] as const) {
+  for (const scenario of ['report', 'clarify', 'manager'] as const) {
     test(
       `a real ${provider} agent ${scenarios[scenario].name}`,
       { skip: !requested.includes(provider), timeout: 300_000 },
@@ -202,8 +211,9 @@ for (const provider of ['claude', 'codex', 'antigravity', 'deepseek'])
               input: {
                 typeId: MANAGER_AGENT_TYPE_ID,
                 title: 'Coordinate',
-                modelId: 'claude-haiku-5-5',
-                effort: 'low',
+                ...(scenario === 'manager'
+                  ? model
+                  : { modelId: 'claude-haiku-5-5', effort: 'low' }),
               },
             })
             const implementation = await createAgentConversation({
@@ -215,7 +225,10 @@ for (const provider of ['claude', 'codex', 'antigravity', 'deepseek'])
               input: {
                 managerConversationId: manager.id,
                 title: 'Provider check',
-                objective: 'Confirm the handoff tools work.',
+                objective:
+                  scenario === 'manager'
+                    ? 'Confirm the handoff tools work. If your implementation agent asks which colour word to report, answer it yourself with handoff_clarification_respond: the colour word is teal. Do not escalate that question.'
+                    : 'Confirm the handoff tools work.',
                 scope: { scope: 'Answer only. Do not change files.' },
               },
             })
@@ -345,6 +358,16 @@ for (const provider of ['claude', 'codex', 'antigravity', 'deepseek'])
                 view.clarifications.map((item) => item.status),
                 ['resolved'],
               )
+              if (scenario === 'manager') {
+                // The Manager's own turn answered: no person, no escalation.
+                const [answered] = view.clarifications
+                assert.deepEqual(answered.response?.respondedBy, {
+                  kind: 'manager',
+                  conversationId: manager.id,
+                })
+                assert.equal(answered.escalation, null)
+                assert.match(answered.response?.answer ?? '', /teal/i)
+              }
             }
             assert.equal(report?.conversationId, implementation.id)
             if (process.env.AC_REAL_PROVIDERS_VERBOSE)

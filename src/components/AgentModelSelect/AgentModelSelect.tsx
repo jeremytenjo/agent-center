@@ -178,7 +178,6 @@ export function AgentModelSelect(props: AgentModelSelectProps) {
           ref={props.triggerRef}
           type='button'
           disabled={props.disabled}
-          aria-label={`Model: ${selected.label}, ${effortLabel(selectedEffort)} effort`}
           title={
             selected.ready
               ? `${selected.label} — ${effortLabel(selectedEffort)} effort`
@@ -190,10 +189,13 @@ export function AgentModelSelect(props: AgentModelSelectProps) {
           )}
         >
           <ProviderLogo provider={selected.provider} className='size-3.5' />
+          <span className='sr-only'>Model: </span>
           <span className='max-w-40 truncate'>{selected.label}</span>
-          <span className='shrink-0 text-[11px] text-muted-foreground/70'>
+          <span className='sr-only'>, </span>
+          <span className='shrink-0 text-[11px] text-muted-foreground'>
             {effortLabel(selectedEffort)}
           </span>
+          <span className='sr-only'> effort</span>
           <ChevronDownIcon aria-hidden='true' className='size-3 shrink-0 opacity-70' />
         </button>
       </PopoverPrimitive.Trigger>

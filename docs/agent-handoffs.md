@@ -427,8 +427,9 @@ works, not that each provider does):
   and revoking during an open question ends the run and refuses a late answer.
   `tests/handoffClarifications.test.ts` and
   `tests/handoffCollaboration.test.ts` cover the same rules and the edge cases
-  in `npm run test`. The agent-tool clarification loop has also been checked
-  against real providers (below); review and revision have not.
+  in `npm run test`. The agent-tool clarification loop, including a real
+  Manager's answer, has also been checked against real providers (below);
+  escalation, review and revision have not.
 
 What has been checked against real providers:
 
@@ -439,10 +440,14 @@ What has been checked against real providers:
   the tools, and the report reaches the Manager. A second scenario has the
   agent call `handoff_request_clarification`, end its turn, receive the
   Manager's answer (given through `respondToClarification`) and report it from
-  the same run; the clarification ends `resolved`. Claude Code, Codex and
-  Antigravity passed both scenarios on 2026-12-12. DeepSeek (DSH) passed the
-  report round trip on 2026-12-10 and has not run the clarification scenario:
-  this machine has no `dsh` and no `DEEPSEEK_API_KEY`. DeepSeek needs
+  the same run; the clarification ends `resolved`. A third scenario makes the
+  Manager a real conversation on the same provider: its initiative says what
+  to answer, and the Manager answers in its own turn with
+  `handoff_clarification_respond`, without escalating. The test checks that
+  the Manager is recorded as the responder. Claude Code, Codex and Antigravity
+  passed all three scenarios on 2026-12-12. DeepSeek (DSH) passed the report
+  round trip on 2026-12-10 and has not run the clarification scenarios: this
+  machine has no `dsh` and no `DEEPSEEK_API_KEY`. DeepSeek needs
   `dsh` (on PATH, `AC_DSH_COMMAND`, or the DeepSeek Harness app) and
   `DEEPSEEK_API_KEY`.
 - DSH: `tests/dshHandoffPatch.test.ts` also checks the generated YAML patch in
@@ -746,16 +751,16 @@ test:e2e`, which proves Agent Center's behavior, not the provider's.
 | Assignment, instructions, report          | Real          | Real          | Real           | Real          |
 | Agent-tool clarification and continuation | Real          | Real          | Deterministic  | Real          |
 | Native question answered by the Manager   | Unsupported   | Unsupported   | Deterministic  | Unsupported   |
-| Manager answer, escalation, decision      | Deterministic | Deterministic | Deterministic  | Deterministic |
+| Manager answers in its own turn           | Real          | Real          | Deterministic  | Real          |
+| Escalation and your decision              | Deterministic | Deterministic | Deterministic  | Deterministic |
 | Privileged permissions stay with you      | Deterministic | Deterministic | Deterministic  | Deterministic |
 | Evidence, review, targeted revision       | Deterministic | Deterministic | Deterministic  | Deterministic |
 | Cancellation and recovery                 | Deterministic | Deterministic | Deterministic  | Deterministic |
 
 Real checks: Claude Code, Codex and Antigravity on 2026-12-12 for the report
-round trip and the agent-tool clarification loop; DSH on 2026-12-10 for the
-report round trip only. In the real clarification check the test answers as
-the Manager through core, so the Manager's own turn stays deterministic. No
-real provider has run review or revision; those rows stay deterministic.
+round trip, the agent-tool clarification loop and a Manager answering in its
+own turn; DSH on 2026-12-10 for the report round trip only. No real provider
+has run escalation, review or revision; those rows stay deterministic.
 Privileged permissions are deterministic because Agent Center starts Codex
 with `approvalPolicy: never` and the fakes raise the requests on purpose. "Unsupported" native
 questions fall back safely: the agent uses `handoff_request_clarification`,
@@ -844,10 +849,10 @@ Codex rarely asks for a permission at all.
 - Only DSH exposes provider questions Agent Center can answer in place; other
   providers' agents must use `handoff_request_clarification`. In a shared
   checkout a DSH question stays with you (see Workspace safety).
-- Review and revision have been verified on the deterministic runtime and the
-  fake CLIs only. The agent-tool clarification loop has been verified on real
-  Claude Code, Codex and Antigravity, with the Manager's answer given through
-  core rather than a real Manager turn.
+- Escalation, review and revision have been verified on the deterministic
+  runtime and the fake CLIs only. The agent-tool clarification loop, with a
+  real Manager answering, has been verified on real Claude Code, Codex and
+  Antigravity.
 - `attention_reason` holds one reason; a newer reason replaces an older one
   until the Manager dispatches again.
 - A provider that asks for a permission and a question in the same turn is

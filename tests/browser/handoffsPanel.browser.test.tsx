@@ -159,7 +159,9 @@ test('the tab title counts what needs attention and opens the filtered panel', a
     const screen = await render(withCache(<HandoffsTabTitle />))
     const badge = screen.getByTestId('handoffs-attention-count')
     await expect.element(badge).toHaveTextContent('3')
-    await expect.element(badge).toHaveAccessibleName('3 need your attention')
+    await expect.element(badge).toHaveAttribute('title', '3 need your attention')
+    // Not a control inside the tab (nested interaction); the tab's name has the count.
+    await expect.element(badge).toHaveAttribute('aria-hidden', 'true')
     await badge.click()
     expect(requests).toEqual([{ filter: 'attention' }])
     expect(shown).toEqual(['handoffs'])

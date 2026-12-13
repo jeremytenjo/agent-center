@@ -391,7 +391,6 @@ export function ComposerInput(props: {
         disabled={props.disabled}
         aria-label={props.ariaLabel}
         aria-autocomplete='list'
-        aria-expanded={Boolean(trigger)}
         aria-controls={trigger ? listId : undefined}
         aria-activedescendant={
           trigger && items[activeIndex]
