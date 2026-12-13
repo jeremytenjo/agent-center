@@ -370,7 +370,7 @@ test('conversations tab lists tracked conversation titles and their discovery ou
   await expect.element(screen.getByText('Small change')).toBeVisible()
 })
 
-test('exploring a conversation starts a Content Creator chat with the conversation attached', async () => {
+test('exploring a conversation starts a Content Agent chat with the conversation attached', async () => {
   const posts: { url: string; body: Record<string, unknown> }[] = []
   vi.stubGlobal(
     'fetch',
@@ -427,7 +427,7 @@ test('exploring a conversation starts a Content Creator chat with the conversati
     .toBe(true)
   const created = posts.find((post) => post.url.endsWith('/api/agent-conversations'))
   expect(created?.body).toEqual({
-    typeId: 'content-creator',
+    typeId: 'content-agent',
     title: 'Content ideas: Creator offer ghosting',
   })
   const kickoff = posts.find((post) => post.url.includes('/creator-chat/messages'))!

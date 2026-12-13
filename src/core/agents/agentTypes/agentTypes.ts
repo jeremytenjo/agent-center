@@ -6,8 +6,9 @@ import {
   FEATURE_AGENT_TYPE_ID,
   FEATURE_AGENT_TYPE_PROMPT,
   LEGACY_FEATURE_AGENT_TYPE_ID,
-  CONTENT_CREATOR_AGENT_TYPE_ID,
-  CONTENT_CREATOR_AGENT_TYPE_PROMPT,
+  CONTENT_AGENT_TYPE_ID,
+  CONTENT_AGENT_TYPE_PROMPT,
+  LEGACY_CONTENT_AGENT_TYPE_ID,
   LEGACY_AGENT_CENTER_ASSISTANT_NAME,
   LEGACY_AGENT_CENTER_ASSISTANT_TYPE_ID,
   MANAGER_AGENT_TYPE_ID,
@@ -120,13 +121,13 @@ export function builtInSetupAssistantAgentType(): AgentType {
   })
 }
 
-export function builtInContentCreatorAgentType(): AgentType {
+export function builtInContentAgentType(): AgentType {
   return agentTypeSchema.parse({
-    id: CONTENT_CREATOR_AGENT_TYPE_ID,
-    name: 'Content Creator',
+    id: CONTENT_AGENT_TYPE_ID,
+    name: 'Content Agent',
     description:
-      'Turns your development work into content. It proposes ideas from your conversations and code, then drafts posts, articles, and updates with you.',
-    systemPrompt: CONTENT_CREATOR_AGENT_TYPE_PROMPT,
+      'Turns your development work into content. Every Content Studio post has its own Content Agent chat that drafts and edits the post with you.',
+    systemPrompt: CONTENT_AGENT_TYPE_PROMPT,
     defaultModelId: defaultAgentModelSettings.defaultModelId,
     defaultEffort: defaultAgentModelSettings.defaultEffort,
     builtIn: true,
@@ -157,7 +158,7 @@ const builtInAgentTypes = (): AgentType[] => [
   builtInFeatureAgentType(),
   builtInSetupAssistantAgentType(),
   builtInTaskAgentType(),
-  builtInContentCreatorAgentType(),
+  builtInContentAgentType(),
   builtInManagerAgentType(),
 ]
 
@@ -236,6 +237,7 @@ const keepCustom = (props: {
   return props.types.filter((type) => {
     if (builtInIds.has(type.id) && type.id !== 'task') return false
     if (type.id === LEGACY_FEATURE_AGENT_TYPE_ID) return false
+    if (type.id === LEGACY_CONTENT_AGENT_TYPE_ID) return false
     if (type.id === 'task' && type.requiresFeature === false && type.builtIn) return false
     // The former Agent Center Assistant is now part of the built-in setup
     // assistant. Historical conversations keep their snapshots; the type is

@@ -23,7 +23,7 @@ import { EmptyState, ErrorState } from '../ui/Ui'
 import { Button } from '../ui/button'
 import { Skeleton } from '../ui/skeleton'
 import {
-  CONTENT_CREATOR_AGENT_TYPE_ID,
+  CONTENT_AGENT_TYPE_ID,
   MANAGER_AGENT_TYPE_ID,
   SETUP_ASSISTANT_AGENT_TYPE_ID,
   type AgentType,
@@ -47,7 +47,7 @@ const cardClassName =
 const agentTypeIcons: Record<string, LucideIcon> = {
   task: SquareCheckIcon,
   [SETUP_ASSISTANT_AGENT_TYPE_ID]: LifeBuoyIcon,
-  [CONTENT_CREATOR_AGENT_TYPE_ID]: PenLineIcon,
+  [CONTENT_AGENT_TYPE_ID]: PenLineIcon,
   [MANAGER_AGENT_TYPE_ID]: WorkflowIcon,
 }
 

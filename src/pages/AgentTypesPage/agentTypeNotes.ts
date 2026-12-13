@@ -9,8 +9,8 @@ const builtInNotes: Record<string, string> = {
   'setup-assistant':
     'Opens the Project setup conversation while a project is being set up, and can be started any time from New Agent. It cannot change feature definitions.',
   task: 'Start it from New Agent. It works in the project with the normal shell and file tools, and cannot change feature definitions.',
-  'content-creator':
-    'Start it from Explore in Content Studio’s Conversations tab, or from New Agent. It reads the attached conversation and the repository, and cannot change feature definitions.',
+  'content-agent':
+    'Every Content Studio post has its own Content Agent chat, with full access to that post. You can also start it from Explore in Content Studio’s Conversations source, or from New Agent. It cannot change feature definitions.',
   manager:
     'Start it from New Agent for planning and discussion. Each conversation keeps its own objective. Automatic delegation to implementation agents is not available yet, so it writes handoffs for you to pass on.',
 }

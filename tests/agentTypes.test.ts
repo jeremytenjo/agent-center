@@ -69,7 +69,7 @@ test('seeds the built-in Agent Center type when the types file is missing', asyn
     const listed = await listAgentTypes({ root: fixture.root })
     assert.deepEqual(
       listed.types.map((type) => type.id),
-      [FEATURE_AGENT_TYPE_ID, 'setup-assistant', 'task', 'content-creator', 'manager'],
+      [FEATURE_AGENT_TYPE_ID, 'setup-assistant', 'task', 'content-agent', 'manager'],
     )
   } finally {
     await fixture.cleanup()
@@ -104,7 +104,7 @@ test('folds the former custom Agent Center Assistant into the built-in type', as
     const { types } = await readAgentTypes({ root: fixture.root })
     assert.deepEqual(
       types.map((type) => type.id),
-      [FEATURE_AGENT_TYPE_ID, 'setup-assistant', 'task', 'content-creator', 'manager'],
+      [FEATURE_AGENT_TYPE_ID, 'setup-assistant', 'task', 'content-agent', 'manager'],
     )
     assert.match(types[1]!.description ?? '', /Agent Center/)
     await assert.rejects(
@@ -137,7 +137,7 @@ test('creates, lists, and reloads a custom type from local storage', async () =>
         FEATURE_AGENT_TYPE_ID,
         'setup-assistant',
         'task',
-        'content-creator',
+        'content-agent',
         'manager',
         'release-notes',
       ],
@@ -283,7 +283,7 @@ test('deletes an unreferenced custom type but never the built-in type', async ()
     const deleted = await deleteAgentType({ root: fixture.root, id: 'release-notes' })
     assert.deepEqual(
       deleted.types.map((type) => type.id),
-      [FEATURE_AGENT_TYPE_ID, 'setup-assistant', 'task', 'content-creator', 'manager'],
+      [FEATURE_AGENT_TYPE_ID, 'setup-assistant', 'task', 'content-agent', 'manager'],
     )
     assert.equal(
       (await listAgentTypes({ root: fixture.root, includeArchived: true })).types.length,

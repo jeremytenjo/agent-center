@@ -43,7 +43,7 @@ test('only the built-in Feature Agent resolves the feature profile', async () =>
   assert.equal(
     resolveAgentInstructionProfile({
       type: {
-        id: 'content-creator',
+        id: 'content-agent',
         builtIn: true,
         requiresFeature: true,
         instructionProfile: 'feature',

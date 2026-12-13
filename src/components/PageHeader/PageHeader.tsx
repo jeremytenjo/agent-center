@@ -33,7 +33,7 @@ export function PageHeaderTabs(props: {
             <TabsTrigger
               key={id}
               value={id}
-              className='h-auto rounded-lg px-3 py-1.5 underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring data-active:font-semibold data-active:underline'
+              className='h-auto rounded-lg px-3 py-1.5 focus-visible:ring-2 focus-visible:ring-ring data-active:font-semibold'
             >
               {label}
             </TabsTrigger>

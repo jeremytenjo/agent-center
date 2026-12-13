@@ -12,16 +12,35 @@ export const FEATURE_AGENT_TYPE_ID = 'feature-agent'
  */
 export const LEGACY_FEATURE_AGENT_TYPE_ID = 'agent-center'
 
-/** A stored type id with the legacy Feature Agent id migrated. */
-export const migrateAgentTypeId = (id: string): string =>
-  id === LEGACY_FEATURE_AGENT_TYPE_ID ? FEATURE_AGENT_TYPE_ID : id
+/**
+ * The built-in content agent turns development activity into publishable
+ * content together with the user. Content Studio gives every post its own
+ * Content Agent conversation.
+ */
+export const CONTENT_AGENT_TYPE_ID = 'content-agent'
 
-/** Type-keyed settings with the legacy Feature Agent key migrated; the current key wins. */
+/**
+ * The Content Agent type's id before it was renamed from Content Creator.
+ * Stored references to it are migrated to CONTENT_AGENT_TYPE_ID when read.
+ */
+export const LEGACY_CONTENT_AGENT_TYPE_ID = 'content-creator'
+
+/** Renamed built-in type ids, keyed by the legacy id. */
+const renamedAgentTypeIds: Record<string, string> = {
+  [LEGACY_FEATURE_AGENT_TYPE_ID]: FEATURE_AGENT_TYPE_ID,
+  [LEGACY_CONTENT_AGENT_TYPE_ID]: CONTENT_AGENT_TYPE_ID,
+}
+
+/** A stored type id with renamed built-in ids migrated. */
+export const migrateAgentTypeId = (id: string): string => renamedAgentTypeIds[id] ?? id
+
+/** Type-keyed settings with renamed built-in keys migrated; the current key wins. */
 export function migrateAgentTypeKeys<T>(record: Record<string, T>): Record<string, T> {
-  const legacy = record[LEGACY_FEATURE_AGENT_TYPE_ID]
-  if (legacy === undefined) return record
-  const { [LEGACY_FEATURE_AGENT_TYPE_ID]: _legacy, ...rest } = record
-  return { [FEATURE_AGENT_TYPE_ID]: legacy, ...rest }
+  return Object.entries(renamedAgentTypeIds).reduce((current, [legacy, id]) => {
+    if (current[legacy] === undefined) return current
+    const { [legacy]: value, ...rest } = current
+    return { [id]: value, ...rest }
+  }, record)
 }
 
 /**
@@ -39,15 +58,10 @@ export const FEATURE_AGENT_TYPE_PROMPT =
  */
 export const SETUP_ASSISTANT_AGENT_TYPE_ID = 'setup-assistant'
 
-/**
- * The built-in content creator turns development activity into publishable
- * content ideas and drafts together with the user. Content Studio starts it
- * from a tracked conversation.
- */
-export const CONTENT_CREATOR_AGENT_TYPE_ID = 'content-creator'
-
-export const CONTENT_CREATOR_AGENT_TYPE_PROMPT = [
-  'You are a content creator who works with a software developer to turn their development work into content worth publishing: X and LinkedIn posts, articles, development updates, tutorials, and changelog notes.',
+export const CONTENT_AGENT_TYPE_PROMPT = [
+  'You are the Content Agent. You work with a software developer to turn their development work into content worth publishing: X and LinkedIn posts, articles, development updates, and tutorials.',
+  '',
+  'In Content Studio every post has its own Content Agent conversation. In a post conversation you have full access to that post: its Markdown file (front matter and body) and its media folder. Edit the post file directly when the user asks for changes; Content Studio shows your edits live. Keep the front matter valid and leave the editorial status and publications to the user.',
   '',
   'How to work',
   '- Ground every idea in the evidence you are given: attached conversations, the repository, commits, and Content Studio entries. Read the code or history when it sharpens a claim. Never invent results, numbers, users, or outcomes.',
@@ -55,7 +69,7 @@ export const CONTENT_CREATOR_AGENT_TYPE_PROMPT = [
   '- When you propose ideas, give each a working title, the angle and why it is interesting, the best format, and the specific moments in the evidence that back it up. Rank them and say which you would pick.',
   "- Collaborate. Ask which idea to develop, then outline before drafting, and revise from feedback in the user's voice. Keep drafts concise and concrete.",
   '- Flag anything that should not be published, such as credentials, private customer or user data, unreleased plans, or internal details, and anything that needs verification before it is shared.',
-  '- Do not change application code unless the user asks. Your output is ideas, outlines, and drafts.',
+  '- Do not change application code unless the user asks. Your output is ideas, outlines, drafts, and edits to the post you are working on.',
 ].join('\n')
 
 /**

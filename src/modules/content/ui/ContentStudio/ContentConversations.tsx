@@ -22,7 +22,7 @@ import { apiPost } from '../../../../utils/api'
 import { encodeAttachments } from '../../../../lib/chatAttachments/chatAttachments'
 import { openAgentRail } from '../../../../hooks/useAgentRailOpen/useAgentRailOpen'
 import { writeAgentConversationParam } from '../../../../lib/agentFeatureUrl'
-import { CONTENT_CREATOR_AGENT_TYPE_ID } from '../../../../schemas/agentType.schema'
+import { CONTENT_AGENT_TYPE_ID } from '../../../../schemas/agentType.schema'
 
 const outcomes: Record<ConversationOutcome, { label: string; tone: Tone }> = {
   opportunity: { label: 'Opportunity', tone: 'good' },
@@ -32,8 +32,8 @@ const outcomes: Record<ConversationOutcome, { label: string; tone: Tone }> = {
   untitled: { label: 'No title', tone: 'neutral' },
 }
 
-/** The first message a Content Creator receives for one tracked conversation. */
-export function contentCreatorKickoff(props: {
+/** The first message a Content Agent receives for one tracked conversation. */
+export function contentAgentKickoff(props: {
   title: string
   sourceLabel: string
   messages: number
@@ -68,7 +68,7 @@ async function exploreConversation(props: {
   const { conversation } = await apiPost<{ conversation: { id: string } }>({
     path: '/api/agent-conversations',
     body: {
-      typeId: CONTENT_CREATOR_AGENT_TYPE_ID,
+      typeId: CONTENT_AGENT_TYPE_ID,
       title: title.length > 120 ? title.slice(0, 119).trimEnd() + '…' : title,
     },
   })
@@ -77,7 +77,7 @@ async function exploreConversation(props: {
   })
   await apiPost({
     path: `/api/agent-conversations/${encodeURIComponent(conversation.id)}/messages`,
-    body: { message: contentCreatorKickoff(brief), attachments },
+    body: { message: contentAgentKickoff(brief), attachments },
   })
   return { conversationId: conversation.id }
 }
@@ -194,7 +194,7 @@ export function ContentConversations(props: {
                         disabled={!canExplore || !row.title || Boolean(exploring)}
                         title={
                           canExplore
-                            ? 'Start a Content Creator chat with this conversation'
+                            ? 'Start a Content Agent chat with this conversation'
                             : 'Open this project to explore its conversations'
                         }
                         aria-label={`Explore ${row.title ?? 'conversation'}`}

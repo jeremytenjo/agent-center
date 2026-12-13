@@ -1,7 +1,7 @@
 import { getAgentConversation } from '../../../../core/agents/agentConversations/agentConversations'
 import { isAgentCenterError, ERROR_CODES } from '../../../../core/errors/AgentCenterError'
 import {
-  CONTENT_CREATOR_AGENT_TYPE_ID,
+  CONTENT_AGENT_TYPE_ID,
   FEATURE_AGENT_TYPE_ID,
   MANAGER_AGENT_TYPE_ID,
   SETUP_ASSISTANT_AGENT_TYPE_ID,
@@ -28,7 +28,7 @@ export function isManagerConversation(props: {
 const ineligibleBuiltInTypes = new Set([
   FEATURE_AGENT_TYPE_ID,
   SETUP_ASSISTANT_AGENT_TYPE_ID,
-  CONTENT_CREATOR_AGENT_TYPE_ID,
+  CONTENT_AGENT_TYPE_ID,
   MANAGER_AGENT_TYPE_ID,
 ])
 

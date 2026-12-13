@@ -29,10 +29,7 @@ test('formats command labels without duplicating Agent or Assistant suffixes', (
     agentTypeCommandLabel({ name: 'Agent Center Assistant' }).label,
     'New Agent Center Assistant',
   )
-  assert.equal(
-    agentTypeCommandLabel({ name: 'Content Creator' }).label,
-    'New Content Creator Agent',
-  )
+  assert.equal(agentTypeCommandLabel({ name: 'Content Agent' }).label, 'New Content Agent')
   assert.equal(
     agentTypeCommandLabel({ name: 'code reviewer' }).label,
     'New Code Reviewer Agent',
@@ -46,7 +43,7 @@ test('orders Task and Feature Agent first, includes custom types, and skips arch
       makeType({ id: FEATURE_AGENT_TYPE_ID, name: 'Feature Agent', builtIn: true, requiresFeature: true }),
       makeType({ id: 'setup-assistant', name: 'Agent Center Assistant', builtIn: true }),
       makeType({ id: 'task', name: 'Task', builtIn: true }),
-      makeType({ id: 'content-creator', name: 'Content Creator', builtIn: true }),
+      makeType({ id: 'content-agent', name: 'Content Agent', builtIn: true }),
       makeType({ id: 'bug-triage', name: 'Bug triage' }),
       makeType({
         id: 'old-agent',
@@ -71,8 +68,8 @@ test('orders Task and Feature Agent first, includes custom types, and skips arch
         isFeatureAgent: false,
       },
       {
-        id: 'new-agent-content-creator',
-        label: 'New Content Creator Agent',
+        id: 'new-agent-content-agent',
+        label: 'New Content Agent',
         isFeatureAgent: false,
       },
       { id: 'new-agent-bug-triage', label: 'New Bug Triage Agent', isFeatureAgent: false },
