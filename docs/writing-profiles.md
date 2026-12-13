@@ -50,7 +50,7 @@ Approved preferences can be shared across profiles of the same ownership scope. 
 
 ## Strategy and writing context
 
-The initial local strategies cover short-form X posts, X threads, technical blog articles, development updates, LinkedIn posts, product announcements, customer-facing changelogs, and development recaps. Edit or extend them through the strategy operations. Format, audience, structure, length, publishing destination, and objective are strategy fields. Picking another strategy keeps the same voice.
+The initial local strategies cover short-form X posts, X threads, technical blog articles, development updates, LinkedIn posts, product announcements, and development recaps. The former customer-facing changelog strategy is archived. Edit or extend them through the strategy operations. Format, audience, structure, length, publishing destination, and objective are strategy fields. Picking another strategy keeps the same voice.
 
 The resolver reads effective instructions from the requested profile version and selects approved preferences for the requested format. It scores example revisions using indexed matches on format, platform, audience, and user-assigned liked qualities. It breaks ties by update time and stable ID. The default returns up to five examples with at most 12,000 UTF-8 bytes of reference text. Adjust `maxExamples` up to 20 and `maxReferenceBytes` up to 65,536. Excerpts are marked when truncated and retain attribution. Future callers can obtain independently verified facts from the existing content evidence and Development Knowledge operations.
 

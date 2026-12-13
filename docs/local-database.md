@@ -4,7 +4,7 @@ Agent Center keeps one SQLite database per installation and user data profile.
 It holds local operational data, including development sessions, activity events,
 and processing checkpoints. It is not a source of truth for
 anything a repository already stores. Feature definitions, `state.json`,
-approvals, verification evidence, conversations, posts and changelogs remain the
+approvals, verification evidence, conversations and posts remain the
 authoritative copies in their repositories, and the database must never become
 a second, independently edited copy of them. Indexes derived from repository
 files must be rebuildable from those files.

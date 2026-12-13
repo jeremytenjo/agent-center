@@ -51,18 +51,18 @@ With Sonnet 5.5 and instruction version 3, a manual review found all six expecte
 ## Repository content
 
 Create a post with `ac content create --title "Repository update" --type development-update`.
-Pass `--category changelog` for a changelog entry and `--feature <id>` for a feature owner.
+Pass `--feature <id>` for a feature owner.
 The CLI prints the content ID and edit token. Use `ac content show <id> --json` to retrieve
 the Markdown body, metadata, media inventory, diagnostics, and current token. Pass that
 token as `--expected` when editing, moving, archiving, deleting, or managing attachments.
 After a conflict, reload the entry and reconcile your changes before retrying.
 
 `ac content list --all` includes the current checkout and the projects registered in Agent
-Center. Filter by owner, category, type, editorial status, context, tag, or update date.
+Center. Filter by owner, type, editorial status, context, tag, or update date.
 Use `--project <id>` to select a registered project by its catalog ID. Run
 `ac content rebuild` to revalidate and rebuild a project's catalog.
 
-Project entries live in `content/posts/` and `content/changelog/`. Feature entries use the
+Project entries live in `content/posts/`. Feature entries use the
 same paths under the owning directory in the configured feature root. Each entry has
 an `index.md` and optional media files beside it. A manually authored post can start
 with this Markdown:
@@ -99,11 +99,6 @@ kebab-case strings. Editorial states are `draft`, `in-review`, `approved`, `sche
 `published`, and `archived`. Each `publications` record holds a `destination`, a
 `status`, and optional timestamps, URL, or external ID. A published destination
 requires a `publishedAt` timestamp and a URL or external ID.
-
-Changelogs can also provide `release` metadata with `verifiedRevisions`,
-`approvedMergeReviews`, `mergedRevisions`, `targetBranches`, `identifier`,
-`releaseEvidence`, and `deploymentEvidence`. Publishing a changelog requires a
-release or deployment evidence URL alongside its destination publication record.
 
 Use `ac content attach <id> --expected <token> --name preview.png --file <source>`,
 then link to `preview.png` from Markdown. Supported formats include PNG, JPEG, GIF,

@@ -385,11 +385,10 @@ if (process.argv[2] === 'auth') {
     const setup = page.getByRole('button', { name: 'Back to agent conversations' })
     if (await setup.isVisible()) await setup.click()
     await studio.click()
-    await page.getByRole('tab', { name: 'Publishing', exact: true }).click()
-    await expect(page.getByText('Publishing queue', { exact: true })).toBeVisible()
+    // Publishing lives inside each post; the posts homepage shows its status.
     const content = page.getByRole('button', { name: 'Fixture launch notes', exact: true })
     await expect(content).toBeVisible()
-    await page.screenshot({ path: test.info().outputPath('publishing-queue.png') })
+    await page.screenshot({ path: test.info().outputPath('posts-home.png') })
     await content.click()
     await expect(page.getByRole('textbox', { name: 'Markdown body' })).toBeVisible()
     const section = page.locator('summary').filter({ hasText: /^Publishing$/ })
@@ -627,18 +626,23 @@ if (process.argv[2] === 'auth') {
         )
         .toBe(24)
     })
-    await page.getByRole('tab', { name: 'Changelog', exact: true }).click()
-    await page.getByRole('button', { name: 'New changelog entry' }).click()
+    await page.getByRole('button', { name: 'Back to list' }).click()
+    await page.getByRole('button', { name: 'Create post' }).click()
     await page
+      .getByRole('dialog')
       .getByRole('textbox', { name: 'Title', exact: true })
       .fill('Improved keyboard navigation')
-    await page.getByRole('button', { name: 'Create draft' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Create post' }).click()
     await expect(page.getByRole('textbox', { name: 'Markdown body' })).toBeVisible()
     await page.getByRole('button', { name: 'Back to list' }).click()
     await expect(
       page.getByRole('button', { name: 'Improved keyboard navigation' }),
     ).toBeVisible()
-    await shot('05-changelog')
+    await page.getByRole('tab', { name: 'Board', exact: true }).click()
+    await expect(page.getByRole('region', { name: 'Published' })).toBeVisible()
+    await shot('05-posts-board')
+    await page.getByRole('tab', { name: 'Table', exact: true }).click()
+    await page.getByRole('button', { name: 'Content Studio Settings' }).click()
     await page.getByRole('tab', { name: 'Development Context', exact: true }).click()
     await page.getByRole('button', { name: /Keyboard navigation evidence/ }).click()
     await expect(page.getByText(/Knowledge records/)).toBeVisible()
@@ -649,16 +653,7 @@ if (process.argv[2] === 'auth') {
     ).toBeVisible()
     await page.getByRole('button', { name: 'Persist reviewed snapshot' }).click()
     await expect(page.getByText('Reviewed snapshot persisted.')).toBeVisible()
-    await page.getByRole('button', { name: 'Draft changelog entry' }).click()
-    await expect(
-      page.getByRole('dialog').getByRole('textbox', { name: 'Title', exact: true }),
-    ).toHaveValue('Keyboard navigation evidence')
-    await page.getByRole('dialog').getByRole('button', { name: 'Create draft' }).click()
-    await expect(page.getByRole('textbox', { name: 'Markdown body' })).toBeVisible()
-    await page.getByRole('button', { name: 'Back to list' }).click()
-    await expect(
-      page.getByRole('button', { name: 'Keyboard navigation evidence' }),
-    ).toBeVisible()
+    await page.getByRole('tab', { name: 'Writing Settings', exact: true }).click()
 
     await measure('writing profile retrieval', async () => {
       await page.getByRole('tab', { name: 'Writing Profiles', exact: true }).click()
@@ -689,6 +684,8 @@ if (process.argv[2] === 'auth') {
       window.location.hash = '#/workspace?studio=active&conversation=' + id
     }, conversationId)
     await expect(scope).toHaveText('Conversation')
+    const backToPosts = page.getByRole('button', { name: 'Back to posts' })
+    if (await backToPosts.isVisible()) await backToPosts.click()
     await page.getByRole('tab', { name: 'Posts', exact: true }).click()
     await page.getByRole('button', { name: 'Back to list' }).click()
     await expect(

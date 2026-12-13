@@ -1,19 +1,41 @@
 # Content Management implementation report
 
-Agent Center manages posts and changelogs through its CLI and same-origin Vite API.
+Agent Center manages posts through its CLI and same-origin Vite API.
 Each entry is a directory containing one Markdown document and any attachments.
 The version 1 YAML contract carries a stable ID, editorial state, timestamps,
 relationships, publication records, and optional Writing Profiles references.
-Types use extensible kebab-case metadata. Changelog release metadata separates
-verified revisions, approved merge reviews, merged revisions, release evidence, and
-deployment evidence. Publishing requires recorded evidence for a destination, and
-publishing a changelog also requires release or deployment evidence. See
+Types use extensible kebab-case metadata. Publishing requires recorded evidence for
+a destination. Changelog entries were removed: the CLI and API refuse to create
+them, and existing `content/changelog/` directories are no longer discovered. See
 [Content in the usage guide](usage.md#repository-content) for command examples and
 the manual authoring format.
 
+## Content Studio
+
+Each project has its own Content Studio tab; there is no app-level Content Studio
+page. Its views are **Posts** and **Opportunities**.
+
+- **Posts** is the homepage: every post with its editorial status and publishing
+  status, as a table or a board (the choice is remembered). **Create post** and
+  **Content Studio Settings** sit at the top right.
+- The board has a column per editorial status. Drag a post, or use its **Move to**
+  menu, between Draft, In review, Approved and Archived. Scheduled and Published
+  are set by publishing (see [Content Studio publishing](content-publishing.md)), so
+  they are not drop targets and their posts can only be archived.
+- **Content Studio Settings** holds **Sources** (Development Context and
+  Conversations), **Writing Settings** (Writing Profiles and Content Strategies) and
+  **Publishing Accounts**.
+- An open post shows its editor, its publishing section and a **Content Agent**
+  chat. Each post has one conversation, always of the built-in Content Agent type.
+  Its id is derived from the post's content id on the server, so the post file
+  never stores a local conversation id. The conversation runs at the repository
+  root with full access to the post's file and media; it leaves editorial status
+  and publishing to the person. Like other conversations it is local state in
+  `.agent-center/conversations/` and is not committed.
+
 ## Ownership and synchronization
 
-Project-wide entries use `content/posts/` or `content/changelog/`. Feature entries
+Project-wide entries use `content/posts/`. Feature entries
 use the same paths inside the owning feature directory resolved from the project's
 declarative configuration. Both active and archived features use the same content
 operations. Archive state, approvals, planned definitions, and task evidence retain

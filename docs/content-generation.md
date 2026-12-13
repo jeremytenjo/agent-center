@@ -1,6 +1,6 @@
 # Content generation in Agent Center
 
-Content Studio turns selected development evidence into editable posts and changelog drafts. It uses the existing Activity, Git, Development Knowledge, Writing Profiles, Content Strategies, and repository Content Management systems. The renderer accesses these systems through the local Vite API.
+Content Studio turns selected development evidence into editable post drafts. It uses the existing Activity, Git, Development Knowledge, Writing Profiles, Content Strategies, and repository Content Management systems. The renderer accesses these systems through the local Vite API.
 
 ## Discovery and editorial workflow
 
@@ -8,9 +8,9 @@ SQLite queues a changed context once when relevant knowledge changes, Git record
 
 An opportunity has a stable project and context identity, a source fingerprint, evidence coverage, suggested formats, and an explanation of why it appeared. Users can select, dismiss, defer, or archive it. Evidence updates preserve those decisions. Saving a draft can convert a suggested or selected opportunity. Repository metadata links each opportunity to all its related drafts and adaptations. Several opportunities from one project can contribute to one article.
 
-Open **Content Studio → Opportunities** to inspect stories and source evidence, recover drafts, or start generation. The generation form also accepts development contexts, knowledge record IDs, feature IDs, conversation IDs, Git revisions or ranges, approved merge review IDs, existing editorial entries, and manual topics. It supports a project recap from recent opportunities. Development Context and the Markdown editor offer shortcuts for their respective sources.
+Open **Content Studio → Opportunities** to inspect stories and source evidence or start generation. The **Posts** homepage lists private drafts and recoverable edits. The generation form also accepts development contexts, knowledge record IDs, feature IDs, conversation IDs, Git revisions or ranges, approved merge review IDs, existing editorial entries, and manual topics. It supports a project recap from recent opportunities. Development Context and the Markdown editor offer shortcuts for their respective sources.
 
-The format picker includes X posts and threads, technical articles, development updates, LinkedIn posts, announcements, showcases, technical discoveries, tutorials, recaps, and customer changelogs. Content Strategies define their presentation. The picker also includes formats from configured strategies. A default personal profile can prefill the selection, and the editor can choose a project brand or a historical profile or strategy version.
+The format picker includes X posts and threads, technical articles, development updates, LinkedIn posts, announcements, showcases, technical discoveries, tutorials, and recaps. Content Strategies define their presentation. The picker also includes formats from configured strategies. A default personal profile can prefill the selection, and the editor can choose a project brand or a historical profile or strategy version.
 
 ## Generation, evidence, and review
 
@@ -18,13 +18,13 @@ The preview keeps development evidence, the writing identity, and the content st
 
 The server uses the existing isolated text-model executor for API-based models and authenticated Claude Code. Model calls require authorization for the selected inputs. A separate opt-in action requests model-assisted claim review. Draft outputs contain source references for each factual block. Deterministic validation matches quotations, checks numbers and units, verifies full commit IDs, and checks claims about approval, verification, local merge, release, and deployment against their corresponding evidence. Exact verified or approved statements can be marked supported. Paraphrases and interpretations still need editorial judgment. Advisory model output remains separate from the deterministic assessment.
 
-Drafts start in private SQLite storage. The Markdown editor saves an explicit draft to the owning feature's `content/posts` or `content/changelog` directory, or under project content for standalone or cross-feature work. Repository writes keep stable IDs, optimistic tokens, atomic content writes, and existing media ownership. Saved Markdown contains portable development and writing references. Private provenance includes the original draft, citations, model, mechanism, instruction version, generation time, and run metrics. Media suggestions indicate when something should be captured or supplied. Editors attach authorized assets through the existing media inspector.
+Drafts start in private SQLite storage. The Markdown editor saves an explicit draft to the owning feature's `content/posts` directory, or under project content for standalone or cross-feature work. Repository writes keep stable IDs, optimistic tokens, atomic content writes, and existing media ownership. Saved Markdown contains portable development and writing references. Private provenance includes the original draft, citations, model, mechanism, instruction version, generation time, and run metrics. Media suggestions indicate when something should be captured or supplied. Editors attach authorized assets through the existing media inspector.
 
 Private recovery retains editor changes with the original Git checkout and repository conflict token. On return, changing the file on disk is detected before the user applies recovered edits. Private unsaved generation edits can also be reopened. Recovery retains up to 24 editor drafts per project for 14 days. Private generation drafts can be reopened and discarded. Approved entries support feedback tied to the original generation. Separate feedback categories preserve the distinction between stylistic and factual changes. An optional model can propose stylistic preferences from the approved revision. The existing Writing Profiles approval path controls which suggestions become profile rules.
 
-## Changelog policy and privacy
+## Privacy
 
-The default policy suggests changelogs after a recorded approved merge. Projects can choose manual-only generation or explicitly authorize private automatic preparation after future approved merges using pinned profile and strategy versions and a selected execution mechanism. Grouping uses a five-minute settling period to consolidate eligible merges into a larger release draft. Automatic preparation omits writing examples. The scheduler claims jobs durably and uses revision keys to prevent overlapping drafts. Editors can prepare a range manually, supply release and deployment evidence separately, and apply a proposed revision to an existing draft using its current token.
+Changelog generation, its policy and its automatic preparation were removed; migrations drop their tables and archive the seeded customer changelog strategy.
 
 Deleted or superseded development evidence is checked during generation and before saving. Knowledge deletion and conversation tombstones invalidate affected private outputs and queued results. Existing repository files and Git history retain their normal lifecycle. A model invocation that already completed its network transmission cannot retract the input. The UI warns that saved drafts inherit repository visibility. Generation does not publish or commit content.
 
