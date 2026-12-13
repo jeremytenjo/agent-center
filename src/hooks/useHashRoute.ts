@@ -28,7 +28,6 @@ export type DebugSection = 'terminal-processes'
 
 export type Route =
   | { name: 'projects' }
-  | { name: 'content-studio' }
   | { name: 'app-settings'; tab: 'ai-providers' }
   | { name: 'app-settings'; tab: 'agent-types'; typeId?: string }
   | { name: 'app-settings'; tab: 'permissions' }
@@ -60,14 +59,15 @@ export function parseHash(hash: string): Route {
   if (segments.length === 0) return { name: 'home' }
   if (segments[0] === 'workspace') {
     const studio = new URLSearchParams(query).get('studio')
-    if (studio === 'global') return { name: 'content-studio' }
+    // The app-level studio (`studio=global`) was removed; its links open the
+    // project's Content Studio.
     return {
       name: 'workspace',
-      ...(studio === 'active' ? { studioScope: studio } : {}),
+      ...(studio === 'active' || studio === 'global' ? { studioScope: 'active' } : {}),
     }
   }
   if (segments[0] === 'projects') return { name: 'projects' }
-  if (segments[0] === 'content-studio') return { name: 'content-studio' }
+  if (segments[0] === 'content-studio') return { name: 'workspace', studioScope: 'active' }
   if (segments[0] === 'settings')
     return segments[1] === 'debug'
       ? { name: 'app-settings', tab: 'debug', section: 'terminal-processes' }

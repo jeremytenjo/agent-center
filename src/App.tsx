@@ -30,11 +30,6 @@ const ProjectsPage = lazy(() =>
     default: module.ProjectsPage,
   })),
 )
-const ContentStudioPage = lazy(() =>
-  import('./pages/ContentStudioPage/ContentStudioPage').then((module) => ({
-    default: module.ContentStudioPage,
-  })),
-)
 const AppSettingsPage = lazy(() =>
   import('./pages/AppSettingsPage/AppSettingsPage').then((module) => ({
     default: module.AppSettingsPage,
@@ -190,7 +185,6 @@ export function App() {
 
   if (route.name === 'projects')
     return <ProjectsPage onCurrentProject={() => navigate({ to: '#/' })} />
-  if (route.name === 'content-studio') return <ContentStudioPage />
   if (route.name === 'app-settings')
     return (
       <AppSettingsPage

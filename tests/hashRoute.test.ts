@@ -3,9 +3,10 @@ import test from 'node:test'
 
 import { parseHash } from '../src/hooks/useHashRoute'
 
-test('root Content Studio links stay outside the project workspace', () => {
-  assert.deepEqual(parseHash('#/content-studio'), { name: 'content-studio' })
-  assert.deepEqual(parseHash('#/workspace?studio=global'), { name: 'content-studio' })
+test('former app-level Content Studio links open the project Content Studio', () => {
+  const studio = { name: 'workspace', studioScope: 'active' }
+  assert.deepEqual(parseHash('#/content-studio'), studio)
+  assert.deepEqual(parseHash('#/workspace?studio=global'), studio)
   assert.deepEqual(parseHash('#/workspace?studio=active'), {
     name: 'workspace',
     studioScope: 'active',

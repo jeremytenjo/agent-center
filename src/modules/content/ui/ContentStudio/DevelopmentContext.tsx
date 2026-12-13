@@ -49,7 +49,6 @@ const relationGroups = [
 
 export function DevelopmentContext(props: {
   active: boolean
-  global: boolean
   projectId?: string
   currentProjectId?: string
   projects: StudioProject[]
@@ -83,7 +82,6 @@ export function DevelopmentContext(props: {
     props.active
       ? [
           'studio-knowledge',
-          props.global,
           props.projectId,
           props.featureId,
           props.conversationId,
@@ -93,7 +91,6 @@ export function DevelopmentContext(props: {
       knowledgeApi({
         body: {
           operation: 'list',
-          all: props.global,
           projectId: props.projectId,
           featureId: props.featureId,
           conversationId: props.conversationId,
@@ -114,8 +111,7 @@ export function DevelopmentContext(props: {
       }),
   )
   const context = detail.data
-  const targetProject =
-    props.projectId ?? (!props.global ? props.currentProjectId : undefined)
+  const targetProject = props.projectId ?? props.currentProjectId
   const run = async (operation: () => Promise<void>) => {
     if (busy) return
     setBusy(true)
@@ -263,7 +259,6 @@ export function DevelopmentContext(props: {
               <span className='min-w-0 break-words'>
                 {item.title}
                 <span className='block text-xs text-muted-foreground'>
-                  {props.global ? item.projectName + ' · ' : ''}
                   {item.featureId ?? 'Standalone'} · {item.id}
                 </span>
               </span>

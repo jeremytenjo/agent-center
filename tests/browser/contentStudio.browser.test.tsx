@@ -8,27 +8,16 @@ import { StudioMarkdown } from '../../src/modules/content/ui/ContentStudio/Studi
 
 afterEach(() => vi.unstubAllGlobals())
 
-test('the shared header switches between Projects, Content Studio, and Settings', async () => {
+test('the shared header switches between Projects and Settings without an app-level Content Studio', async () => {
   const initialUrl = window.location.href
   window.history.replaceState(null, '', '#/projects')
-  const requests: { operation: string; all?: boolean; projectId?: string }[] = []
-  const catalog = {
-    currentProjectId: 'project-one',
-    projects: [
-      { projectId: 'project-one', name: 'Project one' },
-      { projectId: 'project-two', name: 'Project two' },
-    ],
-    diagnostics: [],
-  }
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url: string, request?: RequestInit) => {
+    vi.fn(async (url: string) => {
       if (url === '/api/health') return Response.json({ root: '/project-one' })
       if (url.startsWith('/api/provider-source'))
         return Response.json({ scope: 'project' })
-      const body = JSON.parse(String(request?.body))
-      requests.push(body)
-      return Response.json({ ...catalog, entries: [] })
+      return Response.json({ projects: [], entries: [], diagnostics: [] })
     }),
   )
 
@@ -38,39 +27,12 @@ test('the shared header switches between Projects, Content Studio, and Settings'
     </SWRConfig>,
   )
   try {
-    await screen.getByRole('link', { name: 'Content Studio' }).click()
-    await expect
-      .element(screen.getByRole('heading', { name: 'Content Studio' }))
-      .toBeVisible()
-    expect(window.location.hash).toBe('#/content-studio')
-    await expect
-      .element(screen.getByRole('tab', { name: 'Opportunities' }))
-      .toHaveAttribute('aria-selected', 'true')
-    await screen.getByRole('tab', { name: 'Drafts' }).click()
-    await expect
-      .poll(() => requests.some((body) => body.operation === 'list' && body.all))
-      .toBe(true)
-    await screen.getByRole('combobox', { name: 'Project scope' }).click()
-    await screen.getByRole('option', { name: 'Project two' }).click()
-    await expect
-      .poll(() =>
-        requests.some(
-          (body) =>
-            body.operation === 'list' && body.projectId === 'project-two' && !body.all,
-        ),
-      )
-      .toBe(true)
     const pages = screen.getByRole('navigation', { name: 'Agent Center pages' })
+    await expect.element(pages.getByRole('link', { name: 'Settings' })).toBeVisible()
+    expect(pages.getByRole('link', { name: 'Content Studio' }).elements()).toHaveLength(0)
     await pages.getByRole('link', { name: 'Settings' }).click()
     await expect
       .element(screen.getByRole('heading', { name: 'Agent Center settings' }))
-      .toBeVisible()
-    await expect
-      .element(screen.getByRole('tablist', { name: 'Agent Center settings sections' }))
-      .toBeVisible()
-    await pages.getByRole('link', { name: 'Content Studio' }).click()
-    await expect
-      .element(screen.getByRole('heading', { name: 'Content Studio' }))
       .toBeVisible()
     await pages.getByRole('link', { name: 'Projects', exact: true }).click()
     await expect.element(screen.getByRole('heading', { name: 'Projects' })).toBeVisible()

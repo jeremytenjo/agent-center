@@ -1,12 +1,11 @@
 import type { ReactNode } from 'react'
-import { ArrowLeftIcon, PenLineIcon, SettingsIcon } from 'lucide-react'
+import { ArrowLeftIcon, SettingsIcon } from 'lucide-react'
 
 import { PageHeader } from '../PageHeader/PageHeader'
 import { Button } from '../ui/button'
 
 const destinations = [
   { id: 'projects', label: 'Projects', href: '#/projects', Icon: ArrowLeftIcon },
-  { id: 'studio', label: 'Content Studio', href: '#/content-studio', Icon: PenLineIcon },
   {
     id: 'settings',
     label: 'Settings',
@@ -17,7 +16,6 @@ const destinations = [
 
 const titles = {
   projects: 'Agent Center',
-  studio: 'Content Studio',
   settings: 'Agent Center settings',
 }
 

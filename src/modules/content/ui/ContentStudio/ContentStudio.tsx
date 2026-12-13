@@ -65,11 +65,11 @@ const initialFilters = {
 }
 
 export function ContentStudio(props: {
-  scope?: 'global'
   workspaceId?: string
   onOpenFile?: (path: string) => void
 }) {
-  const global = props.scope === 'global'
+  // Content Studio always belongs to the project this window serves.
+  const global = false
   const onOpenFile = props.onOpenFile
   const visible = useDockPanelVisibility()
   const { mutate } = useSWRConfig()
@@ -661,7 +661,6 @@ export function ContentStudio(props: {
             <DevelopmentContext
               key={selectedProjectId}
               active={visible && view === 'knowledge'}
-              global={all}
               projectId={selectedProjectId}
               currentProjectId={currentProjectId}
               projects={projects}

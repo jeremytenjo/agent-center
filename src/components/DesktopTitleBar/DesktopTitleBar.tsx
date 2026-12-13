@@ -126,10 +126,7 @@ export function DesktopTitleBar() {
   const [workspaceError, setWorkspaceError] = useState('')
   const togglePinRef = useRef<() => Promise<void>>(async () => undefined)
   const { route } = useHashRoute()
-  const outsideProject =
-    route.name === 'projects' ||
-    route.name === 'app-settings' ||
-    route.name === 'content-studio'
+  const outsideProject = route.name === 'projects' || route.name === 'app-settings'
   const activeWorkspaceId = useActiveWorkspaceId()
   const agentsRail = useAgentRailOpen()
   const toggleAgentsRef = useRef(agentsRail.toggle)
@@ -302,7 +299,6 @@ export function DesktopTitleBar() {
     if (route.typeId) items.push({ label: route.typeId })
   }
   if (route.name === 'app-settings') items.push({ label: 'Settings' })
-  if (route.name === 'content-studio') items.push({ label: 'Content Studio' })
 
   useEffect(() => {
     void window.agentCenterDesktop
