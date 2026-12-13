@@ -522,6 +522,8 @@ export type HandoffRun = {
   failure: string | null
   /** When Agent Center asked the agent once more for a missing report. */
   reportRequestedAt: string | null
+  /** Since when the runtime has waited for the user on a provider permission; null when it does not. */
+  permissionRequestedAt: string | null
   createdAt: string
   startedAt: string | null
   completedAt: string | null

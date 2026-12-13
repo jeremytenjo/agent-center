@@ -1,8 +1,8 @@
-import { existsSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 
 import { resolveUserDataDirectory } from '../../storage/resolveUserDataDirectory/resolveUserDataDirectory'
 import { DATABASE_ERROR_REASONS, DatabaseError } from '../databaseError/databaseError'
+import { canonicalPath } from '../databaseIsolation/databaseIsolation'
 
 export const databaseFileName = 'agent-center.sqlite'
 
@@ -35,19 +35,6 @@ export function resolveDatabasePath(props: {
   return { databasePath: path.join(userDataDirectory, databaseFileName) }
 }
 
-/** Resolves symlinks for the deepest existing ancestor so a new file compares like an existing one. */
-function canonicalPath(props: { target: string }): string {
-  const missing: string[] = []
-  let current = path.resolve(props.target)
-  while (!existsSync(current)) {
-    const parent = path.dirname(current)
-    if (parent === current) break
-    missing.unshift(path.basename(current))
-    current = parent
-  }
-  return path.join(realpathSync(current), ...missing)
-}
-
 /**
  * Refuses a database or backup path inside a project repository, so operational
  * data is never written where it could be committed.
@@ -57,8 +44,8 @@ export function assertOutsideRepository(props: {
   repositoryRoot?: string
 }): { target: string } {
   if (!props.repositoryRoot) return { target: props.target }
-  const target = canonicalPath({ target: props.target })
-  const root = canonicalPath({ target: props.repositoryRoot })
+  const target = canonicalPath({ target: props.target }).canonical
+  const root = canonicalPath({ target: props.repositoryRoot }).canonical
   const relative = path.relative(root, target)
   const inside =
     relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative))

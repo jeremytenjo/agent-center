@@ -1,5 +1,6 @@
 import { backupDatabase } from '../../core/database/backupDatabase/backupDatabase'
 import { getDatabase } from '../../core/database/databaseConnection/databaseConnection'
+import { openDatabase } from '../../core/database/openDatabase/openDatabase'
 import {
   DATABASE_ERROR_REASONS,
   DatabaseError,
@@ -69,7 +70,13 @@ export async function runDatabaseCommand(props: {
     }
   }
   if (subcommand === 'migrate') {
-    getDatabase({ databasePath, repositoryRoot: props.repositoryRoot })
+    // The one deliberate path that may migrate the primary database from a
+    // development checkout; getDatabase backs up a populated database first.
+    getDatabase({
+      databasePath,
+      repositoryRoot: props.repositoryRoot,
+      allowDevelopmentMigrations: true,
+    })
     const migrations = inspectDatabase({
       databasePath,
       repositoryRoot: props.repositoryRoot,
@@ -85,14 +92,19 @@ export async function runDatabaseCommand(props: {
     }
   }
   if (subcommand === 'backup') {
-    const backup = (
-      await backupDatabase({
-        database: getDatabase({ databasePath, repositoryRoot: props.repositoryRoot })
-          .database,
-        destination: getStringFlag({ args: props.args, name: 'output' }),
-        repositoryRoot: props.repositoryRoot,
-      })
-    ).backup
+    // Back up what is there now: opening without migrating keeps a backup taken
+    // before an upgrade free of the upgrade's own changes.
+    const { database } = openDatabase({
+      databasePath,
+      repositoryRoot: props.repositoryRoot,
+    })
+    const backup = await backupDatabase({
+      database,
+      destination: getStringFlag({ args: props.args, name: 'output' }),
+      repositoryRoot: props.repositoryRoot,
+    })
+      .then((result) => result.backup)
+      .finally(() => database.close())
     return {
       data: backup,
       human: `Backup written: ${backup.path} (${backup.sizeBytes} bytes, integrity ok)`,

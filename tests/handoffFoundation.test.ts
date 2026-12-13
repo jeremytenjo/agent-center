@@ -175,7 +175,7 @@ test('a populated Phase 1 database upgrades through latest migrations after a ba
   await configureTestCredentials()
   const later = handoffsDatabaseSchema.migrations.slice(1)
   assert.ok(later.length >= 2)
-  assert.equal(later.at(-1)!.version, 5)
+  assert.equal(later.at(-1)!.version, 6)
   const fixture = await createTempRepository()
   const backups = mkdtempSync(path.join(tmpdir(), 'agent-center-handoff-backup-'))
   // A fresh database file, held at v1 as Phase 1 shipped it, then filled.

@@ -473,7 +473,7 @@ test('Workflow C: a privileged permission stays with the user and never becomes 
     const view = await getHandoffView({ root: s.root, handoffId: s.handoffId })
     assert.equal(view.handoff.status, 'clarification_required')
     assert.equal(view.clarifications.length, 0)
-    assert.equal(view.attention?.kind, 'clarification')
+    assert.equal(view.attention?.kind, 'permission')
     assert.equal(markersTo(s.runtime.sent, 'clarification_request').length, 0)
     // The Manager has no tool that answers it; a made-up clarification id is not found.
     const forged = await callTool({

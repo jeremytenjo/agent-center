@@ -107,6 +107,9 @@ export function describeHandoffEvent(props: { event: HandoffEvent }): {
     clarification_cancelled: `The question was cancelled${reason ? `: ${reason}` : ''}`,
     attention_required: `Needs attention${reason ? `: ${reason}` : ''}`,
     attention_cleared: 'Attention cleared',
+    permission_requested:
+      'The implementation agent asked you for a permission in its conversation',
+    permission_resolved: 'The permission request was answered',
     execution_limit_reached: `Execution limit reached (${text(event.details.limit) ?? 'limit'})`,
   }
   return { text: lines[event.type] ?? null }

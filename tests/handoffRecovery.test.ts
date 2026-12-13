@@ -197,15 +197,23 @@ test('crash window (b): a reservation made before the instructions were submitte
       (await getHandoff({ root, handoffId })).runs.some(
         (run) => run.status === 'reserved',
       )
-    // The delivery step inspects the conversation after the reservation; the crash is there.
+    // The delivery step inspects the conversation after the reservation; the
+    // crash is there. The crash point is reached only once the cycle actually
+    // hangs in it: a reserved run alone appears before the delivery is
+    // recorded, and treating it as the crash let the abandoned cycle keep
+    // writing while the test read the records (the Phase 5 flake).
+    let reached = false
     const port: HandoffRuntimePort = {
       ...crashed.port,
-      inspect: async (conversationId) =>
-        conversationId !== manager.id && (await reserved())
-          ? never()
-          : crashed.port.inspect(conversationId),
+      inspect: async (conversationId) => {
+        if (conversationId !== manager.id && (await reserved())) {
+          reached = true
+          return never()
+        }
+        return crashed.port.inspect(conversationId)
+      },
     }
-    await crashAt({ root, port, reached: reserved, label: 'the reservation' })
+    await crashAt({ root, port, reached: async () => reached, label: 'the reservation' })
     const left = await getHandoff({ root, handoffId })
     assert.equal(left.runs[0].status, 'reserved')
     assert.equal(left.deliveries.length, 1, 'the delivery is recorded before its send')

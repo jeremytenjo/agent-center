@@ -89,6 +89,14 @@ export type HandoffRuntimePort = {
     usesWorktree: boolean
     excludeHandoffId?: string
   }) => Promise<{ busy: boolean; reason?: string }>
+  /**
+   * Whether two conversations execute in the same effective workspace. When it
+   * is absent the coordinator assumes they do not.
+   */
+  sharesWorkspace?: (args: {
+    conversationId: string
+    otherConversationId: string
+  }) => Promise<boolean>
   /** Answers the exact pending provider question; throws when it no longer waits. */
   answerQuestion?: (args: {
     conversationId: string

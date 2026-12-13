@@ -33,6 +33,8 @@ export type MigrationStatus = {
   pending: number
   /** `unregistered`: the database has migrations for an owner this code does not know. */
   state: 'current' | 'pending' | 'newer_than_code' | 'checksum_mismatch' | 'unregistered'
+  /** Applied versions whose recorded checksum no longer matches the code. */
+  mismatchedVersions?: number[]
 }
 
 type LedgerRow = {
@@ -107,14 +109,17 @@ export function readMigrationStatus(props: {
       0,
     )
     const latestVersion = schema.migrations.length
-    const mismatch = applied.some(
-      (row) =>
-        !matchesAppliedMigration({
-          schema,
-          version: row.version,
-          checksum: row.checksum,
-        }),
-    )
+    const mismatchedVersions = applied
+      .filter(
+        (row) =>
+          !matchesAppliedMigration({
+            schema,
+            version: row.version,
+            checksum: row.checksum,
+          }),
+      )
+      .map((row) => row.version)
+    const mismatch = mismatchedVersions.length > 0
     const state: MigrationStatus['state'] = mismatch
       ? 'checksum_mismatch'
       : appliedVersion > latestVersion
@@ -128,6 +133,7 @@ export function readMigrationStatus(props: {
       latestVersion,
       pending: Math.max(latestVersion - applied.length, 0),
       state,
+      ...(mismatch ? { mismatchedVersions } : {}),
     }
   })
   const unregistered = [...new Set(ledger.map((row) => row.owner))]
@@ -149,8 +155,8 @@ function assertCompatible(props: { migrations: MigrationStatus[] }): void {
     if (status.state === 'checksum_mismatch')
       throw new DatabaseError({
         reason: DATABASE_ERROR_REASONS.migrationChecksumMismatch,
-        message: `An applied migration for "${status.owner}" no longer matches the code. Applied migrations must not be edited; restore the original migration and add a new version instead. The database was not changed.`,
-        details: { owner: status.owner },
+        message: `Applied migration ${(status.mismatchedVersions ?? []).map((version) => `v${version}`).join(', ')} for "${status.owner}" no longer matches the code. Applied migrations must not be edited; restore the original migration and add a new version instead. The database was not changed.`,
+        details: { owner: status.owner, versions: status.mismatchedVersions ?? [] },
       })
     if (status.state === 'newer_than_code')
       throw new DatabaseError({

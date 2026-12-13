@@ -1,5 +1,5 @@
 import { ArrowRightLeftIcon } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 
 import { useActiveConversationId } from '../../hooks/useActiveConversationId/useActiveConversationId'
 import { useHandoffOverviewPages } from '../../hooks/useHandoffOverviewPages/useHandoffOverviewPages'
@@ -83,6 +83,8 @@ export function HandoffsPanel() {
     () => loadHandoffsPanelState().state,
   )
   const [notice, setNotice] = useState<string | null>(null)
+  // The scope tabs switch the list below; there is no separate tab panel.
+  const listId = useId()
   const update = (change: Partial<HandoffsPanelState>) =>
     setState((current) => {
       const next = { ...current, ...change }
@@ -154,10 +156,11 @@ export function HandoffsPanel() {
               value='agent'
               className='px-2 text-xs'
               disabled={!conversationId}
+              aria-controls={listId}
             >
               Current Agent
             </TabsTrigger>
-            <TabsTrigger value='project' className='px-2 text-xs'>
+            <TabsTrigger value='project' className='px-2 text-xs' aria-controls={listId}>
               Current Project
             </TabsTrigger>
           </TabsList>
@@ -246,7 +249,7 @@ export function HandoffsPanel() {
   return (
     <div className='flex h-full min-h-0 min-w-0 flex-col' data-testid='handoffs-panel'>
       {header}
-      <div className='min-h-0 flex-1 overflow-y-auto px-2 py-2'>
+      <div id={listId} className='min-h-0 flex-1 overflow-y-auto px-2 py-2'>
         {notice ? (
           <p role='status' className='px-1 pb-2 text-[11px] text-muted-foreground'>
             {notice}

@@ -19,7 +19,8 @@ import {
 } from '../../../../schemas/handoffView.schema'
 import {
   handoffAttention,
-  handoffAttentionSql,
+  handoffAttentionCountSql,
+  isPermissionPending,
   handoffFilterSql,
   initiativeAttention,
   initiativeAttentionSql,
@@ -43,9 +44,12 @@ type Params = Record<string, SQLInputValue>
 const list = (values: string[]) => values.map((value) => `'${value}'`).join(', ')
 
 /** Handoffs in scope: all of the project's, or those the conversation manages or was ever assigned. */
-const handoffScopeSql = `($conversation IS NULL OR h.manager_conversation_id = $conversation OR EXISTS (SELECT 1 FROM handoff_assignments AS a WHERE a.handoff_id = h.id AND a.conversation_id = $conversation))`
+// Every correlated lookup names the project first: the handoff and assignment
+// indexes lead with project_id, and without it SQLite searched every handoff
+// in the project once per initiative (quadratic on long histories).
+const handoffScopeSql = `($conversation IS NULL OR h.manager_conversation_id = $conversation OR EXISTS (SELECT 1 FROM handoff_assignments AS a WHERE a.project_id = h.project_id AND a.conversation_id = $conversation AND a.handoff_id = h.id))`
 /** Initiatives in scope: the Manager's own, or those holding work assigned to the conversation. */
-const initiativeScopeSql = `($conversation IS NULL OR i.manager_conversation_id = $conversation OR EXISTS (SELECT 1 FROM handoffs AS h2 JOIN handoff_assignments AS a2 ON a2.handoff_id = h2.id WHERE h2.initiative_id = i.id AND a2.conversation_id = $conversation))`
+const initiativeScopeSql = `($conversation IS NULL OR i.manager_conversation_id = $conversation OR EXISTS (SELECT 1 FROM handoffs AS h2 JOIN handoff_assignments AS a2 ON a2.handoff_id = h2.id WHERE h2.project_id = i.project_id AND h2.initiative_id = i.id AND a2.project_id = i.project_id AND a2.conversation_id = $conversation))`
 /** Initiative-level attention belongs to the project and to the initiative's own Manager. */
 const initiativeOwnSql = `($conversation IS NULL OR i.manager_conversation_id = $conversation)`
 const closedRankSql = `(CASE WHEN i.status IN (${list(closedInitiativeStatuses)}) THEN 1 ELSE 0 END)`
@@ -232,12 +236,13 @@ function initiativeItem(props: {
       const clarificationStatus = statuses.get(handoff.id) ?? null
       return {
         handoff,
-        attention: handoffAttention({
+        ...handoffAttention({
           handoff,
           initiativeStatus: initiative.status,
           failure: run?.failure,
           clarificationStatus,
-        }).attention,
+          permissionPending: isPermissionPending({ run }).pending,
+        }),
         waiting: readHandoffWaiting({
           store,
           handoff,
@@ -319,7 +324,7 @@ export async function getHandoffOverview(props: {
          COALESCE(SUM(CASE WHEN ${handoffFilterSql({ filter: 'active' }).sql} THEN 1 ELSE 0 END), 0) AS active,
          COALESCE(SUM(CASE WHEN ${handoffFilterSql({ filter: 'queued' }).sql} THEN 1 ELSE 0 END), 0) AS queued,
          COALESCE(SUM(CASE WHEN ${handoffFilterSql({ filter: 'completed' }).sql} THEN 1 ELSE 0 END), 0) AS completed,
-         COALESCE(SUM(CASE WHEN ${handoffAttentionSql} THEN 1 ELSE 0 END), 0) AS attention
+         COALESCE(SUM(${handoffAttentionCountSql}), 0) AS attention
        FROM handoffs AS h JOIN initiatives AS i ON i.id = h.initiative_id
        WHERE h.project_id = $project AND ${handoffScopeSql}`,
     )
@@ -333,7 +338,7 @@ export async function getHandoffOverview(props: {
   const filterSql =
     query.filter === 'all'
       ? '1'
-      : `(EXISTS (SELECT 1 FROM handoffs AS h WHERE h.initiative_id = i.id AND ${handoffScopeSql} AND ${handoffFilterSql({ filter: query.filter }).sql})${
+      : `(EXISTS (SELECT 1 FROM handoffs AS h WHERE h.project_id = i.project_id AND h.initiative_id = i.id AND ${handoffScopeSql} AND ${handoffFilterSql({ filter: query.filter }).sql})${
           query.filter === 'attention'
             ? ` OR (${initiativeAttentionSql} AND ${initiativeOwnSql})`
             : ''

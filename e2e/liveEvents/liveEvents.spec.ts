@@ -11,6 +11,19 @@ test.describe('live change events', () => {
 
   test.beforeAll(async () => {
     launched = (await launchApp()).launched
+    // Count streams inside each document: network events cannot tell the
+    // reloaded document's stream from one the previous document opened late.
+    await launched.window.addInitScript(() => {
+      const opened: string[] = []
+      Object.assign(window, { __agentCenterStreams: opened })
+      const Native = window.EventSource
+      window.EventSource = class extends Native {
+        constructor(url: string | URL, init?: EventSourceInit) {
+          super(url, init)
+          opened.push(new URL(String(url), location.href).pathname)
+        }
+      }
+    })
     launched.window.on('request', (request: Request) => {
       requests.push(new URL(request.url()).pathname)
     })
@@ -32,7 +45,11 @@ test.describe('live change events', () => {
       .length
 
   test('the page shares one event stream', async () => {
-    expect(requests.filter((path) => path === '/api/events')).toHaveLength(1)
+    const streams = await launched.window.evaluate(
+      () =>
+        (window as unknown as { __agentCenterStreams: string[] }).__agentCenterStreams,
+    )
+    expect(streams).toEqual(['/api/events'])
   })
 
   test('a change to another feature does not refetch this one', async () => {

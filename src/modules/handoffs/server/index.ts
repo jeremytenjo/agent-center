@@ -1,5 +1,6 @@
 /** The handoffs module's server layer: HTTP routes, the runtime coordinator, and agent tools. */
 export { handoffRoutes, isTrustedHostRequest } from './handoffRoutes/handoffRoutes'
+export { assertPersonAnswersHandoffRun } from './handoffRunGuard/handoffRunGuard'
 export {
   createHandoffCoordinator,
   type HandoffCoordinator,

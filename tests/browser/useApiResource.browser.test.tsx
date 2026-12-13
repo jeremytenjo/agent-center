@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { render } from 'vitest-browser-react'
+import { cleanup, render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
 
 import { useApiResource } from '../../src/hooks/useApiResource'
 import type { ApiEventFilter } from '../../src/lib/apiEvents/matchesApiEvent/matchesApiEvent'
+import { API_EVENTS_CLOSE_GRACE_MS } from '../../src/lib/apiEvents/subscribeApiEvents/subscribeApiEvents'
 
 /** Stands in for `/api/events`: the test pushes the server's change events. */
 class FakeEventSource {
@@ -41,7 +42,11 @@ beforeEach(() => {
   )
 })
 
-afterEach(() => {
+afterEach(async () => {
+  // Unmount, then let the shared stream's close grace run out, so the next
+  // test starts with no connection, as a fresh page would.
+  await cleanup()
+  await new Promise((resolve) => setTimeout(resolve, API_EVENTS_CLOSE_GRACE_MS + 50))
   vi.unstubAllGlobals()
 })
 
@@ -91,8 +96,13 @@ test('every resource on the page shares one event stream', async () => {
   expect(FakeEventSource.instances).toHaveLength(1)
   expect(FakeEventSource.instances[0]?.url).toBe('/api/events')
   await screen.unmount()
-  // The stream closes with its last listener.
-  expect(FakeEventSource.instances[0]?.readyState).toBe(FakeEventSource.CLOSED)
+  // The stream closes shortly after its last listener leaves.
+  expect(FakeEventSource.instances[0]?.readyState).toBe(FakeEventSource.OPEN)
+  await expect
+    .poll(() => FakeEventSource.instances[0]?.readyState, {
+      timeout: API_EVENTS_CLOSE_GRACE_MS * 3,
+    })
+    .toBe(FakeEventSource.CLOSED)
 })
 
 test('a feature page refetches for its own feature only', async () => {

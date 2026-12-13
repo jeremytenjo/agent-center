@@ -8,6 +8,9 @@ const directory = mkdtempSync(join(tmpdir(), 'agent-center-test-runtime-'))
 delete process.env.AGENT_CENTER_GLOBAL_SETTINGS_ROOT
 delete process.env.AGENT_CENTER_SETTINGS_ROOT
 delete process.env.AGENT_CENTER_PROJECT_SETTINGS_DIR
+// Marks this process and its children as tests. The database layer then refuses
+// the installation's own database even if a later step drops the paths below.
+process.env.AGENT_CENTER_TEST = '1'
 process.env.AGENT_CENTER_USER_DATA = join(directory, 'user-data')
 process.env.AGENT_CENTER_CODEX_ACCOUNTS = join(directory, 'codex-accounts')
 process.env.AGENT_CENTER_CLAUDE_ACCOUNTS = join(directory, 'claude-accounts')

@@ -37,7 +37,7 @@ test.describe('the Manager workflow through the desktop host', () => {
 
   test.beforeAll(async () => {
     // The card is new renderer code, so serve the renderer from source.
-    launched = (await launchApp({ env: { AGENT_CENTER_SOURCE: '1' } })).launched
+    launched = (await launchApp()).launched
     await connectClaude({ launched })
   })
 

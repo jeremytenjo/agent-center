@@ -36,7 +36,7 @@ test.describe('Phase 4 execution observability workflow', () => {
   let launched: LaunchedApp
 
   test.beforeAll(async () => {
-    launched = (await launchApp({ env: { AGENT_CENTER_SOURCE: '1' } })).launched
+    launched = (await launchApp()).launched
     await connectClaude({ launched })
   })
 

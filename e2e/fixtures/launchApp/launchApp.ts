@@ -56,6 +56,9 @@ export async function launchApp(
     cwd: repositoryRoot,
     env: {
       ...project.env,
+      // This checkout's renderer, not a prebuilt one that may be left in
+      // desktop/.build from an earlier build and no longer match the source.
+      AGENT_CENTER_SOURCE: '1',
       AC_CLAUDE_COMMAND: join(repositoryRoot, 'tests', 'helpers', 'fakeClaude.mjs'),
       FAKE_CLAUDE_RECORD: record,
       FAKE_CLAUDE_AUTH_LOG: join(project.userData, 'fake-claude-auth.log'),

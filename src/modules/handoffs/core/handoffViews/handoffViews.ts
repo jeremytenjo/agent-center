@@ -3,7 +3,10 @@ import type { HandoffView } from '../../../../schemas/handoffView.schema'
 import { openClarificationStatuses } from '../../../../schemas/handoffClarification.schema'
 import { listHandoffClarifications } from '../handoffClarifications/clarificationQueries'
 import { listHandoffReviews } from '../handoffReviews/handoffReviews'
-import { handoffAttention } from '../handoffAttention/handoffAttention'
+import {
+  handoffAttention,
+  isPermissionPending,
+} from '../handoffAttention/handoffAttention'
 import { readHandoffWaiting } from '../handoffOverview/handoffOverview'
 import { getHandoff } from '../handoffs/handoffs'
 import { openHandoffStore, readInitiativeRow, type Row } from '../utils/handoffStore'
@@ -63,12 +66,13 @@ export async function getHandoffView(props: {
       managerConversationId: initiative.managerConversationId,
       currentScopeVersion: initiative.currentScopeVersion,
     },
-    attention: handoffAttention({
+    ...handoffAttention({
       handoff: details.handoff,
       initiativeStatus: initiative.status,
       failure: latestRun?.failure,
       clarificationStatus: openClarification?.status ?? null,
-    }).attention,
+      permissionPending: isPermissionPending({ run: latestRun }).pending,
+    }),
     waiting: readHandoffWaiting({
       store,
       handoff: details.handoff,

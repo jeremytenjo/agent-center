@@ -742,7 +742,7 @@ async function runSupervisor(props: {
       withLock: withAgentLock,
       startTurn: startConversationTurn,
       stopConversation,
-      checkWorkspace: (args) => workspace.checkWorkspace(args),
+      workspace,
     }),
   })
   void workspace.drainQueue()

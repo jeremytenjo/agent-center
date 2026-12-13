@@ -22,9 +22,11 @@ import {
   createHandoff,
   createInitiative,
   getHandoff,
+  getHandoffView,
   getRunReport,
   requestHandoffDispatch,
   requestInitiativeAuthorization,
+  respondToClarification,
 } from '../src/modules/handoffs/core'
 import { createConversationRuntimeSupervisor } from '../src/server/agents/runtimeRecovery/supervisor'
 import { MANAGER_AGENT_TYPE_ID } from '../src/schemas/agentType.schema'
@@ -148,185 +150,237 @@ async function prepareProvider(props: {
   throw new Error(`Unknown provider ${props.provider}.`)
 }
 
-for (const provider of ['claude', 'codex', 'antigravity', 'deepseek']) {
-  test(
-    `a real ${provider} agent reads its handoff and reports through the tools`,
-    { skip: !requested.includes(provider), timeout: 300_000 },
-    async () => {
-      const fixture = await createTempRepository()
-      const scratch = await mkdtemp(join(tmpdir(), `ac-real-${provider}-`))
-      const previous = { ...process.env }
-      // The Manager stays on the deterministic fake unless Claude itself is under test.
-      process.env.AC_CLAUDE_COMMAND = join(
-        import.meta.dirname,
-        'helpers',
-        'fakeClaude.mjs',
-      )
-      process.env.FAKE_CLAUDE_SDK_DIR = join(
-        import.meta.dirname,
-        '..',
-        'node_modules',
-        '@modelcontextprotocol',
-        'sdk',
-      )
-      const { root } = fixture
-      try {
-        const model = await prepareProvider({ provider, root, scratch })
-        if (provider !== 'claude')
-          await connectClaudeProvider({ root, account: 'project' })
-        const runtime = createConversationRuntimeSupervisor({ root })
-        try {
-          const manager = await createAgentConversation({
-            root,
-            input: {
-              typeId: MANAGER_AGENT_TYPE_ID,
-              title: 'Coordinate',
-              modelId: 'claude-haiku-5-5',
-              effort: 'low',
-            },
-          })
-          const implementation = await createAgentConversation({
-            root,
-            input: { typeId: 'task', title: `Implement on ${provider}`, ...model },
-          })
-          const { initiative } = await createInitiative({
-            root,
-            input: {
-              managerConversationId: manager.id,
-              title: 'Provider check',
-              objective: 'Confirm the handoff tools work.',
-              scope: { scope: 'Answer only. Do not change files.' },
-            },
-          })
-          await requestInitiativeAuthorization({
-            root,
-            initiativeId: initiative.id,
-            expectedScopeVersion: 1,
-          })
-          await authorizeInitiative({
-            root,
-            initiativeId: initiative.id,
-            input: {
-              confirmHuman: true,
-              authorizedBy: 'Verifier',
-              expectedScopeVersion: 1,
-            },
-            trustedHost: true,
-          })
-          const { handoff } = await createHandoff({
-            root,
-            input: {
-              initiativeId: initiative.id,
-              title: 'Say ready',
-              objective: 'Confirm you can read this handoff.',
-              revision: {
-                objective: 'Confirm you can read this handoff.',
-                instructions:
-                  'Do not run commands and do not change any files. Call handoff_get_assignment, then call handoff_submit_report with outcome "completed" and the summary "Handoff tools work.", then reply "Ready."',
-              },
-            },
-          })
-          await assignHandoffDestination({
-            root,
-            handoffId: handoff.id,
-            input: { conversationId: implementation.id, expectedConversationId: null },
-          })
-          await requestHandoffDispatch({
-            root,
-            callerConversationId: manager.id,
-            handoffId: handoff.id,
-          })
-          // Any request starts the supervisor, whose coordinator then dispatches.
-          await runtime.inspect({ conversationId: manager.id })
+/**
+ * `report`: read the assignment and report. `clarify`: ask the Manager through
+ * handoff_request_clarification, end the turn, and report the Manager's
+ * answer from the same run once it arrives.
+ */
+const scenarios = {
+  report: {
+    name: 'reads its handoff and reports through the tools',
+    instructions:
+      'Do not run commands and do not change any files. Call handoff_get_assignment, then call handoff_submit_report with outcome "completed" and the summary "Handoff tools work.", then reply "Ready."',
+  },
+  clarify: {
+    name: 'asks its Manager and reports the answer from the same run',
+    instructions:
+      'Do not run commands and do not change any files. Call handoff_get_assignment. Then call handoff_request_clarification with the question "Which colour word should I report?" and end your turn without reporting. When the Manager\'s answer arrives, call handoff_submit_report with outcome "completed" and a summary that is exactly the colour word the Manager gave, then reply "Ready."',
+  },
+} as const
 
-          const dump = async () => {
-            const state = await runtime.inspect({ conversationId: implementation.id })
-            const details = await getHandoff({ root, handoffId: handoff.id })
-            return JSON.stringify(
-              {
-                handoff: details.handoff.status,
-                attention: details.handoff.attentionReason,
-                runs: details.runs.map((run) => ({
-                  status: run.status,
-                  failure: run.failure,
-                })),
-                busy: state.busy,
-                runtimeError: (state as { runtimeError?: unknown }).runtimeError,
-                question: (state as { question?: unknown }).question,
-                approval: (state as { approval?: unknown }).approval,
-                messages: state.conversation.messages.map(
-                  (message) => `${message.role}: ${message.text.slice(0, 400)}`,
-                ),
+for (const provider of ['claude', 'codex', 'antigravity', 'deepseek'])
+  for (const scenario of ['report', 'clarify'] as const) {
+    test(
+      `a real ${provider} agent ${scenarios[scenario].name}`,
+      { skip: !requested.includes(provider), timeout: 300_000 },
+      async () => {
+        const fixture = await createTempRepository()
+        const scratch = await mkdtemp(join(tmpdir(), `ac-real-${provider}-`))
+        const previous = { ...process.env }
+        // The Manager stays on the deterministic fake unless Claude itself is under test.
+        process.env.AC_CLAUDE_COMMAND = join(
+          import.meta.dirname,
+          'helpers',
+          'fakeClaude.mjs',
+        )
+        process.env.FAKE_CLAUDE_SDK_DIR = join(
+          import.meta.dirname,
+          '..',
+          'node_modules',
+          '@modelcontextprotocol',
+          'sdk',
+        )
+        const { root } = fixture
+        try {
+          const model = await prepareProvider({ provider, root, scratch })
+          if (provider !== 'claude')
+            await connectClaudeProvider({ root, account: 'project' })
+          const runtime = createConversationRuntimeSupervisor({ root })
+          try {
+            const manager = await createAgentConversation({
+              root,
+              input: {
+                typeId: MANAGER_AGENT_TYPE_ID,
+                title: 'Coordinate',
+                modelId: 'claude-haiku-5-5',
+                effort: 'low',
               },
-              null,
-              2,
-            )
-          }
-          await waitFor({
-            label: `the ${provider} run to finish`,
-            ms: Number(process.env.AC_REAL_PROVIDERS_WAIT_MS ?? 240_000),
-            check: async () => {
-              const { runs } = await getHandoff({ root, handoffId: handoff.id })
-              return Boolean(runs[0] && !['reserved', 'running'].includes(runs[0].status))
-            },
-          }).catch(async (error) => {
-            throw new Error(`${(error as Error).message}\n${await dump()}`)
-          })
-          const details = await getHandoff({ root, handoffId: handoff.id })
-          const thread = await getAgentConversation({ root, id: implementation.id })
-          const transcript = thread.messages
-            .map((message) => `${message.role}: ${message.text.slice(0, 300)}`)
-            .join('\n')
-          // The conversation really ran on the provider under test, not a fallback.
-          assert.equal(thread.modelId, model.modelId)
-          if (provider === 'codex') assert.ok(thread.threadId, 'no Codex thread')
-          else if (provider === 'deepseek')
-            assert.ok(thread.dshSessionId, 'no DeepSeek session')
-          else
-            assert.match(
-              thread.dshSessionId ?? '',
-              new RegExp(`^${provider}:(?!e2e-session)`),
-              'no native session',
-            )
-          assert.equal(details.runs[0].status, 'completed', transcript)
-          const { report } = await getRunReport({ root, runId: details.runs[0].id })
-          assert.equal(report?.outcome, 'completed')
-          assert.equal(report?.summary, 'Handoff tools work.')
-          assert.equal(report?.conversationId, implementation.id)
-          if (process.env.AC_REAL_PROVIDERS_VERBOSE)
-            console.log(
-              JSON.stringify(
+            })
+            const implementation = await createAgentConversation({
+              root,
+              input: { typeId: 'task', title: `Implement on ${provider}`, ...model },
+            })
+            const { initiative } = await createInitiative({
+              root,
+              input: {
+                managerConversationId: manager.id,
+                title: 'Provider check',
+                objective: 'Confirm the handoff tools work.',
+                scope: { scope: 'Answer only. Do not change files.' },
+              },
+            })
+            await requestInitiativeAuthorization({
+              root,
+              initiativeId: initiative.id,
+              expectedScopeVersion: 1,
+            })
+            await authorizeInitiative({
+              root,
+              initiativeId: initiative.id,
+              input: {
+                confirmHuman: true,
+                authorizedBy: 'Verifier',
+                expectedScopeVersion: 1,
+              },
+              trustedHost: true,
+            })
+            const { handoff } = await createHandoff({
+              root,
+              input: {
+                initiativeId: initiative.id,
+                title: 'Say ready',
+                objective: 'Confirm you can read this handoff.',
+                revision: {
+                  objective: 'Confirm you can read this handoff.',
+                  instructions: scenarios[scenario].instructions,
+                },
+              },
+            })
+            await assignHandoffDestination({
+              root,
+              handoffId: handoff.id,
+              input: { conversationId: implementation.id, expectedConversationId: null },
+            })
+            await requestHandoffDispatch({
+              root,
+              callerConversationId: manager.id,
+              handoffId: handoff.id,
+            })
+            // Any request starts the supervisor, whose coordinator then dispatches.
+            await runtime.inspect({ conversationId: manager.id })
+
+            const dump = async () => {
+              const state = await runtime.inspect({ conversationId: implementation.id })
+              const details = await getHandoff({ root, handoffId: handoff.id })
+              return JSON.stringify(
                 {
-                  provider,
-                  report,
-                  transcript,
-                  thread: {
-                    threadId: thread.threadId,
-                    dshSessionId: thread.dshSessionId,
-                  },
+                  handoff: details.handoff.status,
+                  attention: details.handoff.attentionReason,
+                  runs: details.runs.map((run) => ({
+                    status: run.status,
+                    failure: run.failure,
+                  })),
+                  busy: state.busy,
+                  runtimeError: (state as { runtimeError?: unknown }).runtimeError,
+                  question: (state as { question?: unknown }).question,
+                  approval: (state as { approval?: unknown }).approval,
+                  messages: state.conversation.messages.map(
+                    (message) => `${message.role}: ${message.text.slice(0, 400)}`,
+                  ),
                 },
                 null,
                 2,
-              ),
-            )
-          assert.equal(details.handoff.status, 'awaiting_review')
-          await waitFor({
-            label: 'the report to reach the Manager',
-            ms: 120_000,
-            check: async () =>
-              (await getAgentConversation({ root, id: manager.id })).messages.some(
-                (message) => message.handoff?.kind === 'report',
-              ),
-          })
+              )
+            }
+            if (scenario === 'clarify') {
+              await waitFor({
+                label: `the ${provider} agent to ask its Manager`,
+                ms: Number(process.env.AC_REAL_PROVIDERS_WAIT_MS ?? 240_000),
+                check: async () =>
+                  (
+                    await getHandoffView({ root, handoffId: handoff.id })
+                  ).clarifications.some((item) => item.status === 'awaiting_manager'),
+              }).catch(async (error) => {
+                throw new Error(`${(error as Error).message}\n${await dump()}`)
+              })
+              const question = (
+                await getHandoffView({ root, handoffId: handoff.id })
+              ).clarifications.find((item) => item.status === 'awaiting_manager')!
+              await respondToClarification({
+                root,
+                callerConversationId: manager.id,
+                clarificationId: question.id,
+                input: { answer: 'Report the colour word teal.' },
+              })
+            }
+            await waitFor({
+              label: `the ${provider} run to finish`,
+              ms: Number(process.env.AC_REAL_PROVIDERS_WAIT_MS ?? 240_000),
+              check: async () => {
+                const { runs } = await getHandoff({ root, handoffId: handoff.id })
+                return Boolean(
+                  runs[0] && !['reserved', 'running'].includes(runs[0].status),
+                )
+              },
+            }).catch(async (error) => {
+              throw new Error(`${(error as Error).message}\n${await dump()}`)
+            })
+            const details = await getHandoff({ root, handoffId: handoff.id })
+            const thread = await getAgentConversation({ root, id: implementation.id })
+            const transcript = thread.messages
+              .map((message) => `${message.role}: ${message.text.slice(0, 300)}`)
+              .join('\n')
+            // The conversation really ran on the provider under test, not a fallback.
+            assert.equal(thread.modelId, model.modelId)
+            if (provider === 'codex') assert.ok(thread.threadId, 'no Codex thread')
+            else if (provider === 'deepseek')
+              assert.ok(thread.dshSessionId, 'no DeepSeek session')
+            else
+              assert.match(
+                thread.dshSessionId ?? '',
+                new RegExp(`^${provider}:(?!e2e-session)`),
+                'no native session',
+              )
+            assert.equal(details.runs[0].status, 'completed', transcript)
+            const { report } = await getRunReport({ root, runId: details.runs[0].id })
+            assert.equal(report?.outcome, 'completed')
+            if (scenario === 'report')
+              assert.equal(report?.summary, 'Handoff tools work.')
+            else {
+              // The answer reached the provider and the same run reported it.
+              assert.match(report?.summary ?? '', /teal/i)
+              assert.equal(details.runs.length, 1)
+              const view = await getHandoffView({ root, handoffId: handoff.id })
+              assert.deepEqual(
+                view.clarifications.map((item) => item.status),
+                ['resolved'],
+              )
+            }
+            assert.equal(report?.conversationId, implementation.id)
+            if (process.env.AC_REAL_PROVIDERS_VERBOSE)
+              console.log(
+                JSON.stringify(
+                  {
+                    provider,
+                    report,
+                    transcript,
+                    thread: {
+                      threadId: thread.threadId,
+                      dshSessionId: thread.dshSessionId,
+                    },
+                  },
+                  null,
+                  2,
+                ),
+              )
+            assert.equal(details.handoff.status, 'awaiting_review')
+            await waitFor({
+              label: 'the report to reach the Manager',
+              ms: 120_000,
+              check: async () =>
+                (await getAgentConversation({ root, id: manager.id })).messages.some(
+                  (message) => message.handoff?.kind === 'report',
+                ),
+            })
+          } finally {
+            runtime.close()
+            await stopSupervisor({ root })
+          }
         } finally {
-          runtime.close()
-          await stopSupervisor({ root })
+          process.env = previous
+          await rm(scratch, { recursive: true, force: true })
+          await fixture.cleanup()
         }
-      } finally {
-        process.env = previous
-        await rm(scratch, { recursive: true, force: true })
-        await fixture.cleanup()
-      }
-    },
-  )
-}
+      },
+    )
+  }

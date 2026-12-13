@@ -10,6 +10,12 @@ The workspace Terminal tab opens a shell in the project's root directory. Use th
 
 Select an agent and choose **Preview**. Agent Center starts the project's `web` npm script, or `dev` when no `web` script exists, with `--port <port>`. It displays the result in an Electron browser view. Additional tabs can use the same agent server. The project must have its dependencies and development environment configured. General and feature agents use individual Git worktrees.
 
+## Agent handoffs
+
+You manage a Manager; the Manager manages implementation agents. Start a conversation with the built-in **Manager** type and describe the outcome you want. The Manager proposes an initiative with a scope and execution limits, and an authorization card appears in its conversation. Authorizing it (desktop app only, with a native confirmation) lets the Manager create handoffs, which Agent Center assigns to implementation conversations and runs on its own, even with the window closed.
+
+Routine questions from implementation agents go to the Manager, and the Manager's answer resumes the same run. You are asked only when you need to act: authorizing or re-authorizing scope, a decision the Manager escalated (a card above the Manager's composer), a provider permission (answered in the implementation conversation; a Manager can never answer it), or a failure or limit. The **Handoffs** panel (docked from the workspace toolbar) shows every initiative and handoff, with **Exchange**, **Live Output** and **Artifacts** for each execution attempt, and its counter shows how many actions wait for you. Pause, resume, revoke and cancel are on the initiative. Nothing is merged or deployed automatically. See [Agent handoffs](./agent-handoffs.md) for the details, provider differences and troubleshooting.
+
 ## Development knowledge
 
 A development context groups a body of work across conversations, agents and Git revisions. Use `ac knowledge create --feature <feature-id>` for the primary context of an Agent Center feature, or `ac knowledge create --title "Investigate importer retries"` for standalone work. Run `ac knowledge refresh <context-id>` to read the latest feature and indexed Git evidence. For standalone work, use `link-conversation` and `link-revision` to connect sources. A conversation can support more than one context. Use `associate --feature <id>` to give a standalone context a feature owner, or `associate --standalone` to remove that ownership. Association history stays available through `show`.

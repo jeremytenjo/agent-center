@@ -20,6 +20,7 @@ import {
   listOpenClarifications,
   markDeliverySubmission,
   markHandoffClarification,
+  markRunPermission,
   openHandoffStore,
   readOpenClarification,
   readRunContext,
@@ -170,7 +171,20 @@ export function createClarificationSteps(props: {
       open = null
     }
     let routed = Boolean(open)
-    if (question && !open) {
+    // A live turn may still be writing, so its Manager cannot run beside it
+    // in the same checkout: a provider question there stays with the user.
+    const manager = store.database
+      .prepare('SELECT manager_conversation_id FROM handoffs WHERE id = ?')
+      .get(run.handoffId) as { manager_conversation_id: string } | undefined
+    const shared =
+      Boolean(question && !open && manager) &&
+      Boolean(
+        await runtime.sharesWorkspace?.({
+          conversationId: run.destinationConversationId,
+          otherConversationId: manager?.manager_conversation_id ?? '',
+        }),
+      )
+    if (question && !open && !shared) {
       const result = await routeRuntimeQuestion({ root, runId: run.id, question })
       routed = Boolean(
         result.clarification &&
@@ -179,7 +193,9 @@ export function createClarificationSteps(props: {
         ),
       )
     }
-    // A permission request is privileged: it is the user's, whatever else is open.
+    // A permission request is privileged: it is the user's, whatever else is
+    // open, and attention counts it on its own from the run.
+    await markRunPermission({ root, runId: run.id, pending: Boolean(state.approval) })
     const userWaits = Boolean(state.approval) || (Boolean(question) && !routed)
     if (userWaits || !routed)
       await markHandoffClarification({ root, runId: run.id, waiting: userWaits })
@@ -191,6 +207,8 @@ export function createClarificationSteps(props: {
    * cannot outlive its turn, so it expires.
    */
   const holdsSuspendedRun = async (args: { run: HandoffRun }): Promise<boolean> => {
+    // A provider permission cannot outlive the turn that asked for it.
+    await markRunPermission({ root, runId: args.run.id, pending: false })
     const { store } = await openHandoffStore({ root })
     const { clarification } = readOpenClarification({ store, runId: args.run.id })
     if (!clarification) return false

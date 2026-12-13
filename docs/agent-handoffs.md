@@ -183,6 +183,23 @@ in one transaction, so a stale or second answer is rejected.
 **Attention.** A question waiting on the Manager, or an answer waiting for
 delivery, is waiting, not attention. An escalated decision counts once, as a
 decision. A failure, limit or unavailable Manager raises `attention_reason`.
+A **provider permission** is always its own attention entry, whatever else
+the run waits on: the coordinator mirrors a pending approval onto the active
+run (`handoff_runs.permission_requested_at`, events `permission_requested` and
+`permission_resolved`), and attention reads it from there. A permission and an
+escalated decision on the same handoff count as two actions; a permission and
+the generic "waiting in its conversation" entry describe the same interaction
+and count once. The permission clears when you answer it or when the turn that
+asked for it ends.
+
+**Shared checkout.** A DSH provider question is routed to the Manager only
+when the Manager and the implementation run in different workspaces. In a
+shared checkout the implementation's turn is still live while it waits, and a
+live turn may have background commands or parallel tools writing, so the
+Manager could not run beside it; the question stays with you in the
+implementation conversation instead (attention `clarification`). Questions
+asked through `handoff_request_clarification` end the turn first, so they
+reach the Manager in either layout.
 
 **Limits.** At most 5 clarifications and 2 escalations per run; reaching the
 limit flags the handoff and records `execution_limit_reached`. Asking an
@@ -255,11 +272,11 @@ A workspace panel (`handoffs`, "Handoffs", `mod+7`) in the desktop dock. It
 reads the same records the coordinator writes and offers only exceptional
 interventions; routine coordination stays with the Manager.
 
-- **Scopes.** *Current Agent* shows the open Manager's initiatives, or for an
-  implementation conversation the handoffs assigned to it. *Current Project*
-  shows every Manager in the project. The panel starts in *Current Agent* when
+- **Scopes.** _Current Agent_ shows the open Manager's initiatives, or for an
+  implementation conversation the handoffs assigned to it. _Current Project_
+  shows every Manager in the project. The panel starts in _Current Agent_ when
   the open conversation is a Manager or an implementation, otherwise in
-  *Current Project*; an explicit choice is kept.
+  _Current Project_; an explicit choice is kept.
 - **Grouping.** Manager → initiative → handoff. Groups that need attention come
   first; within an initiative, handoffs are ordered attention, implementing,
   queued, in review, draft, accepted, then the rest. Initiatives page by cursor
@@ -276,9 +293,9 @@ interventions; routine coordination stays with the Manager.
     initiative);
   - handoff: an intervention flag (`attention_reason`), clarification
     required, or failed.
-  A closed initiative's handoffs and accepted or cancelled handoffs never need
-  attention. The workspace tab shows the project's attention count; clicking it
-  opens the panel filtered to attention.
+    A closed initiative's handoffs and accepted or cancelled handoffs never need
+    attention. The workspace tab shows the project's attention count; clicking it
+    opens the panel filtered to attention.
 - **Waiting.** A queued handoff says why it is not running: the concurrency
   limit, a busy or uncertain implementation conversation, the shared checkout,
   or a paused initiative. The coordinator records a `dispatch_waiting` event
@@ -290,13 +307,13 @@ interventions; routine coordination stays with the Manager.
   selectors. Selecting a historical revision or attempt stays pinned across new
   activity until you click **Return to current**. Three tabs share this
   execution context:
-  - *Exchange*: every revision, newest first, with the Manager's immutable
+  - _Exchange_: every revision, newest first, with the Manager's immutable
     instructions, delivery provenance and retries, report-recovery notices,
     clarifications, failures, structured implementation reports (separated from
     Manager review feedback), quick jumps to each attempt's Output and
     Artifacts, and the collapsible lifecycle history with who acted (you, an
     agent, or Agent Center).
-  - *Live Output*: execution-attempt-specific inspection for both active and
+  - _Live Output_: execution-attempt-specific inspection for both active and
     historical runs. Active runs stream progress, recorded agent plans (reusing
     `AgentPlanCard`), tool calls and terminal command outputs (reusing
     `ConversationActivity`), and live pending questions or permission requests
@@ -306,7 +323,7 @@ interventions; routine coordination stays with the Manager.
     other runs in a reused conversation) plus bounded activity snapshots
     captured at settlement, or an honest unavailable/partial notice when
     evidence is missing.
-  - *Artifacts*: execution-attributed evidence with explicit provenance badges
+  - _Artifacts_: execution-attributed evidence with explicit provenance badges
     (`Agent-reported`, `Runtime-observed`, `Repository-derived`,
     `User-provided`). Deduplicates file changes, lazy-loads per-file Git diffs
     via `PatchDiffView` (distinguishing commit-range `base..head` and
@@ -410,8 +427,8 @@ works, not that each provider does):
   and revoking during an open question ends the run and refuses a late answer.
   `tests/handoffClarifications.test.ts` and
   `tests/handoffCollaboration.test.ts` cover the same rules and the edge cases
-  in `npm run test`. Clarifications have not yet been checked against real
-  providers.
+  in `npm run test`. The agent-tool clarification loop has also been checked
+  against real providers (below); review and revision have not.
 
 What has been checked against real providers:
 
@@ -419,8 +436,13 @@ What has been checked against real providers:
   (`AC_REAL_PROVIDERS=claude,codex,antigravity,deepseek`) and spends from your
   plans. A
   real implementation agent reads its assignment and submits a report through
-  the tools, and the report reaches the Manager. Claude Code and Antigravity
-  passed on 2026-12-07, Codex and DeepSeek (DSH) on 2026-12-10. DeepSeek needs
+  the tools, and the report reaches the Manager. A second scenario has the
+  agent call `handoff_request_clarification`, end its turn, receive the
+  Manager's answer (given through `respondToClarification`) and report it from
+  the same run; the clarification ends `resolved`. Claude Code, Codex and
+  Antigravity passed both scenarios on 2026-12-12. DeepSeek (DSH) passed the
+  report round trip on 2026-12-10 and has not run the clarification scenario:
+  this machine has no `dsh` and no `DEEPSEEK_API_KEY`. DeepSeek needs
   `dsh` (on PATH, `AC_DSH_COMMAND`, or the DeepSeek Harness app) and
   `DEEPSEEK_API_KEY`.
 - DSH: `tests/dshHandoffPatch.test.ts` also checks the generated YAML patch in
@@ -443,17 +465,40 @@ The local API has no user authentication, and agents can reach it. So:
   question and your choice, and posts the decision with the token.
 - **There is no fallback.** Outside the desktop app the card explains that
   these actions are only available in the desktop app.
+- **Provider answers for a running handoff.** While a conversation is the
+  destination of a reserved or running handoff run, the local API answers its
+  provider approvals (`POST /api/agent-conversations/:id/approvals/:id`) and
+  native questions (`.../questions/:id`) only with the host token
+  (`assertPersonAnswersHandoffRun`). Otherwise the Manager, or any agent that
+  can reach the API, could allow a permission or answer a question on your
+  behalf. In the desktop app every approval and question card answers through
+  the same `handoffs:control` channel (`approve` and `answer`), which adds the
+  token only for a request from the focused project page. Your click is the
+  act, as before, so there is no extra confirmation. Conversations without a
+  handoff run answer over the API as before. Outside the desktop app a running
+  handoff's approvals and questions cannot be answered. If the database is
+  unavailable, no coordinator can be running a handoff, so the check allows
+  the answer rather than blocking every conversation.
 - **The token never enters an environment.** The desktop app writes it to an
   inherited pipe (file descriptor 3, `AGENT_CENTER_HOST_TOKEN_FD`) when it
   starts a project server (`desktop/spawnProjectServer`), and the server reads
   it once (`readHostToken`). A process's initial environment stays readable to
   every process of the same OS user (`ps eww`) even after `process.env` drops
   it, and agents run as that user. `AGENT_CENTER_PUBLISHING_HOST_TOKEN` remains
-  a fallback for tests and scripted servers and is removed on read.
+  a fallback for tests and scripted servers and is removed on read. A server
+  the desktop started (`AGENT_CENTER_DESKTOP=1`) ignores it, so an inherited
+  variable can never stand in for the pipe.
+- **Agent runtimes do not inherit local credentials.** The environment an
+  agent runtime starts with (and so every shell command it runs) drops
+  `AGENT_CENTER_BROWSER_CONTROL_TOKEN`, `AGENT_CENTER_PUBLISHING_HOST_TOKEN`
+  and `AGENT_CENTER_HOST_TOKEN_FD` (`hideAgentCredentials`). The browser MCP
+  server still receives the browser-control token through its own server
+  environment, because browser control is a capability agents are given.
 - **Remaining limits of a same-user boundary.** An agent running as the same
-  OS user can still read another process's memory with debugging tools, and
-  the browser-control token and the supervisor's handoff credential files are
-  protected only by file permissions. The host token is a process boundary
+  OS user can still read another process's memory or environment with
+  debugging tools, read the browser MCP server's configuration (which carries
+  the browser-control token), and read the supervisor's handoff credential
+  files, which are protected only by file permissions. The host token is a process boundary
   against agents calling the HTTP API, not protection against a hostile local
   user.
 - Authorization never covers Git merges, deployments, destructive repository
@@ -525,6 +570,11 @@ a coordinator between two durable steps and recovers with a fresh one:
 - (f) a report sent to the Manager is delivered exactly once whether or not it
   reached the thread before the crash.
 
+A test's crash point counts as reached only when the abandoned cycle is
+actually parked in it. Window (b) once treated the reserved run itself as the
+crash, which let the abandoned cycle keep writing while the test read the
+records; that was the intermittent Phase 5 failure.
+
 Clarification deliveries use the same marker-then-send rule with keys
 `clarification:<id>:question`, `clarification:<id>:decision:v<scopeVersion>`
 and `clarification:<id>:response`, so a question, decision or answer already in
@@ -552,7 +602,11 @@ columns (`base_commit_sha`, `head_commit_sha`, `instruction_message_id`,
 (capped at 200 items, outputs clipped to 8 KB) for historical execution
 inspection. Migration v4 adds `handoff_clarifications` (one row per
 question, with its escalation, decision, response and outcome). Migration v5
-adds `handoff_reviews`, append-only by trigger. Both are forward-only. When a
+adds `handoff_reviews`, append-only by trigger. Migration v6 (Phase 6) adds
+`handoff_runs.permission_requested_at` and the partial index
+`handoff_clarifications_waiting_on_manager`. All are forward-only; v1 to v5
+are unchanged, and the upgrade from a populated v5 database is covered by
+`tests/handoffMigrationV6.test.ts`. When a
 conversation is permanently deleted, its snapshots in
 `handoff_run_snapshots` are purged so deleted conversation content is never
 retained. The records cannot be rebuilt, so `npm run db:backup` covers them;
@@ -632,12 +686,23 @@ coordinates both autonomous handoffs and manually initiated conversations:
   supervisor recovery. Archiving or deleting a queued conversation removes its
   queued turns cleanly.
 - **Answering in a shared checkout.** An implementation run waiting for its
-  Manager's answer has ended its turn (or its question tool is blocked), so it
-  does not block that Manager's turn; it still blocks every other
-  conversation. An agent that asked through its tool but is still mid-turn,
-  and any conversation whose ownership is uncertain, still block. The answer
-  is delivered only after the Manager's turn ends and the checkout is free, so
-  two write-capable turns never overlap.
+  Manager's answer does not block that Manager only when its turn has ended
+  (it asked through `handoff_request_clarification`). It still blocks every
+  other conversation. A live turn always blocks, including one blocked on a
+  provider question: Agent Center cannot prove that a waiting provider has no
+  background command or parallel tool still writing, so a live provider
+  question in a shared checkout stays with you instead of going to the
+  Manager. Uncertain ownership always blocks. The answer is delivered only
+  after the Manager's turn ends and the checkout is free, so two write-capable
+  turns never overlap, and a waiting implementation never deadlocks its
+  Manager.
+- **Manager turns are not assumed read-only.** A Manager turn takes the
+  workspace like any other turn.
+- **A decision you have not made holds the checkout.** An implementation run
+  suspended on an escalated question is still running, so in a shared
+  checkout it blocks every conversation except its own Manager. Other
+  Managers' and manual turns queue until you decide, or until the run is
+  cancelled or revoked.
 - **Limitation:** coordination covers turns managed by Agent Center's runtime
   supervisor; external terminals, editors, or processes started outside Agent
   Center are not serialized against the shared checkout.
@@ -655,12 +720,144 @@ per handoff, unique delivery keys, one report per run, and immutability of
 frozen records. Every coordinator action on a conversation runs under the same
 per-conversation lock as sends, archiving, and deletion.
 
+`scripts/soakHandoffs/soakHandoffs.ts` exercises this under load on the fake
+runtime, in a temporary root:
+`node --import tsx --import ./tests/setupTestEnv.ts scripts/soakHandoffs/soakHandoffs.ts --minutes 30 --managers 8`.
+It cycles report, revision, permission, decision and failure handoffs across
+Managers. Every 10 rounds it checks that the SQL attention count equals the
+items listed, `quick_check`, foreign keys and delivery attempts. At the end it
+drains every handoff and checks that no Manager received another Manager's
+turn. It exits 1 on any failure. A 30-minute run with 8 Managers on
+2026-12-12 (Apple silicon, Node 26) took 1,421 handoffs to accepted with 1,989
+runs, 568 clarifications, 1,705 reviews and 34,466 events. It had no failures
+or coordinator errors, and RSS was 291 MiB at the start and 175 MiB at the
+end. `scripts/benchmarkHandoffs` measures the overview and attention queries.
+
+## Provider capabilities
+
+Status per provider. "Real" means checked against the real provider by
+`tests/handoffRealProviders.test.ts`; "deterministic" means checked by the
+fake runtime or the fake Claude Code CLI in `npm run test` / `npm run
+test:e2e`, which proves Agent Center's behavior, not the provider's.
+
+| Capability                                | Claude Code   | Codex         | DeepSeek (DSH) | Antigravity   |
+| ----------------------------------------- | ------------- | ------------- | -------------- | ------------- |
+| Handoff tools registered, authenticated   | Real          | Real          | Real           | Real          |
+| Assignment, instructions, report          | Real          | Real          | Real           | Real          |
+| Agent-tool clarification and continuation | Real          | Real          | Deterministic  | Real          |
+| Native question answered by the Manager   | Unsupported   | Unsupported   | Deterministic  | Unsupported   |
+| Manager answer, escalation, decision      | Deterministic | Deterministic | Deterministic  | Deterministic |
+| Privileged permissions stay with you      | Deterministic | Deterministic | Deterministic  | Deterministic |
+| Evidence, review, targeted revision       | Deterministic | Deterministic | Deterministic  | Deterministic |
+| Cancellation and recovery                 | Deterministic | Deterministic | Deterministic  | Deterministic |
+
+Real checks: Claude Code, Codex and Antigravity on 2026-12-12 for the report
+round trip and the agent-tool clarification loop; DSH on 2026-12-10 for the
+report round trip only. In the real clarification check the test answers as
+the Manager through core, so the Manager's own turn stays deterministic. No
+real provider has run review or revision; those rows stay deterministic.
+Privileged permissions are deterministic because Agent Center starts Codex
+with `approvalPolicy: never` and the fakes raise the requests on purpose. "Unsupported" native
+questions fall back safely: the agent uses `handoff_request_clarification`,
+and a provider's own question stays with you.
+
+`e2e/agents/handoffProviderRequests.spec.ts` drives the desktop app on fakes
+for the two provider-request rows:
+
+- A fake Codex app server (`tests/helpers/fakeCodex.mjs`) sends a
+  `commandExecution/requestApproval` request. The run shows a `permission`
+  attention, the Manager never sees it, an API call without the host token is
+  refused, and your Allow in the conversation resumes the same run.
+- The fake Claude Code CLI writes the DSH question bridge's files. In the
+  shared checkout the question stays with you. With agent worktrees it goes
+  to the Manager, whose answer resumes the run.
+
+Agent Center starts Codex threads with `approvalPolicy: never`, so a real
+Codex rarely asks for a permission at all.
+
+## Operations
+
+- **Databases.** Handoff records live in the local SQLite database
+  ([Local database](./local-database.md)): tests always use an isolated file,
+  and a development checkout never applies pending migrations to your primary
+  database by itself.
+- **Recovery.** The supervisor reconciles durable records after a restart:
+  deliveries carry idempotency keys and a `submitted_at` mark, instructions
+  and reports already in a thread are recognized there before anything is
+  resent, and ownership that cannot be confirmed raises attention instead of
+  restarting a turn. Agent Center cannot guarantee that a provider executed a
+  turn exactly once: a turn whose submission cannot be confirmed is
+  reconciled from the thread, not blindly retried.
+- **Native answers.** A DSH answer is written exclusively to
+  `answer-<questionId>.json` for the exact pending question id, so a stale
+  file cannot answer a new question and a human and a Manager cannot both
+  win. Writing the file does not prove the provider consumed it. The
+  clarification is marked resolved once the file is written; if the provider
+  is still waiting on the same question id on a later cycle, the question is
+  not routed again but handed to you (attention `clarification`), so an
+  unconsumed answer never leaves the run silently stuck.
+- **History.** Scope versions, authorizations, revisions, runs, reports,
+  clarifications, decisions and reviews are kept. Run snapshots are bounded
+  (200 activities, 8 KB per output) and purged when their conversation is
+  permanently deleted. Diffs and artifacts that live in a worktree become
+  unavailable when the worktree or branch is removed; the panel marks them
+  missing rather than showing the current checkout as history.
+- **External processes.** Coordination covers turns Agent Center's runtime
+  supervisor manages. Terminals, editors and processes started outside it are
+  not serialized against a shared checkout.
+
+## Troubleshooting
+
+- **A handoff stays queued.** The panel shows why (`dispatch_waiting`): a busy
+  shared checkout, the implementation conversation running another handoff,
+  or the initiative's `maxConcurrentRuns`. It starts on its own when that
+  clears. A paused or unauthorized initiative also holds it.
+- **Waiting for Manager.** Routine: the Manager has the question or the
+  report. If the Manager conversation is archived or deleted, the handoff
+  shows attention; unarchive the Manager or cancel the handoff.
+- **Decision pending.** Open the Manager conversation; the decision card is
+  above the composer (desktop app only).
+- **Permission pending.** Open the implementation conversation from the
+  attention entry and answer the approval there. No Manager can answer it.
+- **Runtime ownership uncertain.** Another process may still own the turn.
+  Agent Center waits; check the implementation conversation, stop the stray
+  process if there is one, and the flag clears when ownership is certain.
+- **Delivery failed.** After three attempts the clarification fails or the
+  handoff is flagged; the attention entry names the error. Fix the cause
+  (provider sign-in, usage limit, API key in model settings) and ask the
+  Manager to dispatch again.
+- **Execution or collaboration limit reached.** The initiative waits for your
+  decision. Limits change only with a new scope version and authorization.
+- **Initiative revoked.** Running work was interrupted and nothing resumes
+  until you authorize a scope again.
+- **Missing historical evidence.** The worktree, branch or conversation that
+  held it was removed; the run's recorded report, review and bounded snapshot
+  remain.
+- **Event stream disconnected.** The panel refreshes every 60 seconds and on
+  reconnect; reload the window if it stays stale.
+- **Migration checksum mismatch or development migration refused.** See
+  [Local database](./local-database.md#troubleshooting). Never edit an
+  applied migration or the ledger.
+
 ## Known limitations
 
-- An approval request that appears while the same run has an autonomous
-  clarification open is not counted as attention until that clarification
-  closes; the approval card still shows in the implementation conversation.
 - Only DSH exposes provider questions Agent Center can answer in place; other
-  providers' agents must use `handoff_request_clarification`.
-- Clarification routing has been verified on the deterministic runtime and
-  the fake Claude Code CLI, not on real providers.
+  providers' agents must use `handoff_request_clarification`. In a shared
+  checkout a DSH question stays with you (see Workspace safety).
+- Review and revision have been verified on the deterministic runtime and the
+  fake CLIs only. The agent-tool clarification loop has been verified on real
+  Claude Code, Codex and Antigravity, with the Manager's answer given through
+  core rather than a real Manager turn.
+- `attention_reason` holds one reason; a newer reason replaces an older one
+  until the Manager dispatches again.
+- A provider that asks for a permission and a question in the same turn is
+  shown as one permission entry.
+- Protection against processes running as the same OS user is limited (see
+  Authorization and trust).
+- While a provider permission is pending, the handoff's status reads
+  "Clarification required". The attention entry beneath it says it is a
+  permission and links to where you answer it.
+- In a shared checkout, an escalated decision you have not made holds the
+  checkout, and other conversations queue (see Workspace safety).
+- Provider approvals and questions of a running handoff can be answered only
+  in the desktop app.

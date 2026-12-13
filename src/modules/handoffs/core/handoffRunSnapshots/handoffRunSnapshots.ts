@@ -76,6 +76,8 @@ export async function saveHandoffRunSnapshot(props: {
     capturedAt,
     truncated,
   }
+  // The coordinator captures on every cycle of a live run; an unchanged
+  // capture keeps the stored row (and its time) instead of rewriting it.
   runTransaction({
     database: store.database,
     run: () => {
@@ -83,7 +85,8 @@ export async function saveHandoffRunSnapshot(props: {
         .prepare(
           `INSERT INTO handoff_run_snapshots (run_id, project_id, conversation_id, snapshot_json, captured_at)
            VALUES (?, ?, ?, ?, ?)
-           ON CONFLICT(run_id) DO UPDATE SET snapshot_json = excluded.snapshot_json, captured_at = excluded.captured_at`,
+           ON CONFLICT(run_id) DO UPDATE SET snapshot_json = excluded.snapshot_json, captured_at = excluded.captured_at
+           WHERE json_remove(handoff_run_snapshots.snapshot_json, '$.capturedAt') IS NOT json_remove(excluded.snapshot_json, '$.capturedAt')`,
         )
         .run(
           props.runId,
@@ -97,10 +100,9 @@ export async function saveHandoffRunSnapshot(props: {
   return { snapshot }
 }
 
-export function readHandoffRunSnapshot(props: {
-  store: HandoffStore
-  runId: string
-}): { snapshot: HandoffRunSnapshot | null } {
+export function readHandoffRunSnapshot(props: { store: HandoffStore; runId: string }): {
+  snapshot: HandoffRunSnapshot | null
+} {
   const row = props.store.database
     .prepare(
       'SELECT snapshot_json FROM handoff_run_snapshots WHERE run_id = ? AND project_id = ?',

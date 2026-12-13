@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { agentHiddenEnvKeys } from '../src/core/agents/agentHiddenEnvKeys/agentHiddenEnvKeys'
+import { createAgentModelConnection } from '../src/core/agents/agentModelSettings/agentModelSettings'
 import { fileURLToPath } from 'node:url'
 import test, { before } from 'node:test'
 
@@ -373,4 +375,76 @@ test('the host token comes from an inherited pipe and never stays in the environ
     fd: null,
     env: null,
   })
+})
+
+test('a desktop-started server ignores an inherited host token variable', async () => {
+  const modulePath = fileURLToPath(
+    new URL('../src/server/hostToken/readHostToken/readHostToken.ts', import.meta.url),
+  )
+  const script = `
+    const { readHostToken } = await import(${JSON.stringify(modulePath)})
+    console.log(JSON.stringify({
+      token: readHostToken().token ?? null,
+      env: process.env.AGENT_CENTER_PUBLISHING_HOST_TOKEN ?? null,
+    }))
+  `
+  const child = spawn(
+    process.execPath,
+    ['--import', 'tsx', '--input-type=module', '-e', script],
+    {
+      env: {
+        ...process.env,
+        AGENT_CENTER_DESKTOP: '1',
+        AGENT_CENTER_PUBLISHING_HOST_TOKEN: 'inherited-token',
+      },
+      stdio: ['ignore', 'pipe', 'inherit'],
+    },
+  )
+  let output = ''
+  child.stdout?.on('data', (chunk) => (output += String(chunk)))
+  const code = await new Promise<number | null>((resolve) => child.on('close', resolve))
+  assert.equal(code, 0)
+  // No pipe means no token: host-only mutations stay refused, and the
+  // variable is still removed so nothing spawned inherits it.
+  assert.deepEqual(JSON.parse(output.trim().split('\n').at(-1) ?? '{}'), {
+    token: null,
+    env: null,
+  })
+})
+
+test('agent runtimes never inherit Agent Center local credentials', () => {
+  const saved = {
+    browser: process.env.AGENT_CENTER_BROWSER_CONTROL_TOKEN,
+    host: process.env.AGENT_CENTER_PUBLISHING_HOST_TOKEN,
+  }
+  process.env.AGENT_CENTER_BROWSER_CONTROL_TOKEN = 'browser-secret'
+  process.env.AGENT_CENTER_PUBLISHING_HOST_TOKEN = 'host-secret'
+  try {
+    ;(['codex', 'claude', 'dsh'] as const).forEach((runtime) => {
+      const { env } = createAgentModelConnection({
+        model: {
+          id: `fixture-${runtime}`,
+          label: 'Fixture',
+          shortName: 'Fixture',
+          description: 'Fixture',
+          provider: 'custom',
+          providerName: 'Test',
+          model: 'test',
+          runtime,
+          command: process.execPath,
+          apiKey: null,
+          auth: { type: 'cli' },
+          enabled: true,
+        } as unknown as Parameters<typeof createAgentModelConnection>[0]['model'],
+      })
+      agentHiddenEnvKeys.forEach((key) =>
+        assert.equal(env[key], undefined, `${runtime} ${key}`),
+      )
+    })
+  } finally {
+    if (saved.browser === undefined) delete process.env.AGENT_CENTER_BROWSER_CONTROL_TOKEN
+    else process.env.AGENT_CENTER_BROWSER_CONTROL_TOKEN = saved.browser
+    if (saved.host === undefined) delete process.env.AGENT_CENTER_PUBLISHING_HOST_TOKEN
+    else process.env.AGENT_CENTER_PUBLISHING_HOST_TOKEN = saved.host
+  }
 })

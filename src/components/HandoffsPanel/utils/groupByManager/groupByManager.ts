@@ -51,8 +51,14 @@ export function groupByManager(props: { pages: HandoffOverview[] }): {
           entry.handoff.status,
         ),
       ).length
+      // Each independent action counts, as the server's summary counts them.
       group.attentionCount +=
-        (item.attention ? 1 : 0) + item.handoffs.filter((entry) => entry.attention).length
+        (item.attention ? 1 : 0) +
+        item.handoffs.reduce(
+          (total, entry) =>
+            total + (entry.attentions?.length || (entry.attention ? 1 : 0)),
+          0,
+        )
       byManager.set(id, group)
     })
   const groups = [...byManager.values()]

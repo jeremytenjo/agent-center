@@ -15,8 +15,19 @@
 // Instructions holding "ask-manager:<question>" (to the end of that line) ask the
 // Manager through handoff_request_clarification and end the turn instead; the
 // Manager's clarification answer then gets the report, in the same run.
+// Instructions holding "native-question:<question>" ask it the way the DSH
+// question bridge does: a question-<id>.json in AC_QUESTION_DIR, then the
+// turn waits for answer-<id>.json before it reports with the answer.
 // Every turn is appended to FAKE_CLAUDE_RECORD.
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { createInterface } from 'node:readline'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -128,6 +139,42 @@ const HANDOFF_REPORT = {
   tests: [{ command: 'npm run test', result: 'not_run', details: 'Fake provider.' }],
 }
 
+/** Asks like the DSH question bridge and returns the answer that comes back. */
+const askNative = async (question) => {
+  const directory = process.env.AC_QUESTION_DIR
+  if (!directory) throw new Error('No AC_QUESTION_DIR for a native question.')
+  const id = randomUUID()
+  const questionFile = join(directory, `question-${id}.json`)
+  const answerFile = join(directory, `answer-${id}.json`)
+  writeFileSync(
+    questionFile,
+    JSON.stringify({
+      id,
+      questions: [
+        {
+          id: 'native',
+          question,
+          options: [{ label: 'Yes' }, { label: 'No' }],
+        },
+      ],
+      createdAt: new Date().toISOString(),
+    }),
+  )
+  try {
+    for (;;) {
+      if (existsSync(answerFile)) return JSON.parse(readFileSync(answerFile, 'utf8'))
+      await new Promise((resolve) => setTimeout(resolve, 150))
+    }
+  } finally {
+    for (const file of [answerFile, questionFile])
+      try {
+        unlinkSync(file)
+      } catch {
+        /* Already gone. */
+      }
+  }
+}
+
 const turn = async (input) => {
   let script
   try {
@@ -136,7 +183,25 @@ const turn = async (input) => {
     script = undefined
   }
   const askManager = /ask-manager:(.+)$/m.exec(input)
-  if (input.includes('Agent Center handoff instructions') && askManager)
+  const native = /native-question:(.+)$/m.exec(input)
+  if (input.includes('Agent Center handoff instructions') && native) {
+    const answer = await askNative(native[1].trim())
+    script = {
+      calls: [
+        { server: 'agent-center-handoffs', tool: 'handoff_get_assignment' },
+        {
+          server: 'agent-center-handoffs',
+          tool: 'handoff_submit_report',
+          args: {
+            report: {
+              ...HANDOFF_REPORT,
+              summary: `Fake Claude asked natively and got: ${JSON.stringify(answer)}`,
+            },
+          },
+        },
+      ],
+    }
+  } else if (input.includes('Agent Center handoff instructions') && askManager)
     script = {
       calls: [
         {

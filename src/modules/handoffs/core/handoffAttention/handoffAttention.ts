@@ -1,5 +1,6 @@
 import type {
   Handoff,
+  HandoffRun,
   HandoffStatus,
   Initiative,
   InitiativeStatus,
@@ -31,6 +32,8 @@ import {
  *   escalated to the user (one decision, counted once), that waits for the
  *   user in its implementation conversation (a permission request, or a
  *   question not routed to the Manager), or whose latest attempt failed.
+ * A pending provider permission on the active run always counts, on its own,
+ * even while a question for the same run is with the Manager.
  * It is not: queued work, running work, a report waiting for the Manager's
  * own review, or a question the Manager is handling (awaiting the Manager,
  * or answered and being delivered). A failure that a later dispatch resolved no longer counts,
@@ -40,12 +43,6 @@ import {
 export const initiativeAttentionStatuses: InitiativeStatus[] = [
   'awaiting_authorization',
   'awaiting_decision',
-]
-
-/** Handoff states that need the person (on top of an explicit `attention_reason`). */
-export const handoffAttentionStatuses: HandoffStatus[] = [
-  'clarification_required',
-  'failed',
 ]
 
 export const handoffFilterStatuses: Record<
@@ -84,6 +81,19 @@ export function initiativeAttention(props: {
   return { attention: null }
 }
 
+/**
+ * A handoff's attention. `attentions` lists every independent action the
+ * person can take on it, so counts never collapse two of them into one:
+ * - a pending provider permission on the active run is always its own entry,
+ *   whatever the clarification, the Manager or the report is doing, and is
+ *   listed first because the runtime is blocked on it;
+ * - at most one other: an intervention Agent Center raised, an escalated
+ *   decision, a question that waits for the user in the implementation
+ *   conversation, or a failed attempt.
+ * The generic "waiting in its conversation" entry is left out when the
+ * permission explains the wait, because both describe the same interaction.
+ * `attention` is the first entry, for surfaces that show one.
+ */
 export function handoffAttention(props: {
   handoff: Pick<Handoff, 'status' | 'attentionReason'>
   initiativeStatus: InitiativeStatus
@@ -91,6 +101,29 @@ export function handoffAttention(props: {
   failure?: string | null
   /** The handoff's open clarification, if it has one. */
   clarificationStatus?: ClarificationStatus | null
+  /** Whether the active run's runtime waits for the user on a provider permission. */
+  permissionPending?: boolean
+}): { attention: HandoffAttention | null; attentions: HandoffAttention[] } {
+  const permission: HandoffAttention[] = props.permissionPending
+    ? [
+        {
+          kind: 'permission',
+          reason:
+            'The implementation agent is waiting for your permission in its conversation. Only you can answer it.',
+        },
+      ]
+    : []
+  const { attention: other } = otherAttention(props)
+  const attentions = [...permission, ...(other ? [other] : [])]
+  return { attention: attentions[0] ?? null, attentions }
+}
+
+function otherAttention(props: {
+  handoff: Pick<Handoff, 'status' | 'attentionReason'>
+  initiativeStatus: InitiativeStatus
+  failure?: string | null
+  clarificationStatus?: ClarificationStatus | null
+  permissionPending?: boolean
 }): { attention: HandoffAttention | null } {
   const { handoff, clarificationStatus } = props
   if (
@@ -110,6 +143,7 @@ export function handoffAttention(props: {
     }
   if (
     handoff.status === 'clarification_required' &&
+    !props.permissionPending &&
     !(
       clarificationStatus &&
       (autonomousClarificationStatuses as readonly string[]).includes(clarificationStatus)
@@ -118,8 +152,7 @@ export function handoffAttention(props: {
     return {
       attention: {
         kind: 'clarification',
-        reason:
-          'The implementation agent is waiting for an answer or a permission in its conversation.',
+        reason: 'The implementation agent is waiting for an answer in its conversation.',
       },
     }
   if (handoff.status === 'failed')
@@ -132,6 +165,18 @@ export function handoffAttention(props: {
       },
     }
   return { attention: null }
+}
+
+/** Whether a run's runtime currently waits for the user on a provider permission. */
+export function isPermissionPending(props: {
+  run: Pick<HandoffRun, 'status' | 'permissionRequestedAt'> | null | undefined
+}): { pending: boolean } {
+  const { run } = props
+  return {
+    pending: Boolean(
+      run?.permissionRequestedAt && ['reserved', 'running'].includes(run.status),
+    ),
+  }
 }
 
 /** Whether a handoff belongs to a filter; `attention` is the derived attention above. */
@@ -154,7 +199,19 @@ const sqlList = (values: string[]): string =>
  */
 const autonomousClarificationSql = `EXISTS (SELECT 1 FROM handoff_clarifications AS hc WHERE hc.handoff_id = h.id AND hc.status IN (${sqlList([...autonomousClarificationStatuses])}))`
 
-export const handoffAttentionSql = `(i.status NOT IN (${sqlList(closedInitiativeStatuses)}) AND h.status NOT IN (${sqlList(closedHandoffStatuses)}) AND (h.attention_reason IS NOT NULL OR (h.status IN (${sqlList(handoffAttentionStatuses)}) AND NOT (h.status = 'clarification_required' AND ${autonomousClarificationSql}))))`
+/** An active run of the handoff waits for the user on a provider permission. */
+export const handoffPermissionSql = `EXISTS (SELECT 1 FROM handoff_runs AS hr WHERE hr.handoff_id = h.id AND hr.permission_requested_at IS NOT NULL AND hr.status IN ('reserved', 'running'))`
+
+const awaitingUserClarificationSql = `EXISTS (SELECT 1 FROM handoff_clarifications AS hc WHERE hc.handoff_id = h.id AND hc.status = 'awaiting_user')`
+
+/** Every attention entry except the permission, exactly as `otherAttention` derives it. */
+export const handoffOtherAttentionSql = `(i.status NOT IN (${sqlList(closedInitiativeStatuses)}) AND h.status NOT IN (${sqlList(closedHandoffStatuses)}) AND (h.attention_reason IS NOT NULL OR ${awaitingUserClarificationSql} OR (h.status = 'clarification_required' AND NOT ${autonomousClarificationSql} AND NOT ${handoffPermissionSql}) OR h.status = 'failed'))`
+
+/** Whether the handoff has any attention entry (the `attention` filter). */
+export const handoffAttentionSql = `(${handoffPermissionSql} OR ${handoffOtherAttentionSql})`
+
+/** How many independent attention entries the handoff has (0, 1 or 2), for counts. */
+export const handoffAttentionCountSql = `((CASE WHEN ${handoffPermissionSql} THEN 1 ELSE 0 END) + (CASE WHEN ${handoffOtherAttentionSql} THEN 1 ELSE 0 END))`
 
 export const initiativeAttentionSql = `(i.status IN (${sqlList(initiativeAttentionStatuses)}))`
 

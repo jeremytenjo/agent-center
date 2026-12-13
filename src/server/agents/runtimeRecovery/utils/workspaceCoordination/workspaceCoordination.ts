@@ -183,12 +183,15 @@ function waitingOnManager(props: {
     id: string
     source: string
   }[]
-  // An agent that asked through its tool but kept working still holds a live turn.
+  // Only an implementation whose turn has ended is exempt. A live turn blocked
+  // on a provider question, or an agent that asked through its tool and kept
+  // working, may still have background commands or parallel tools writing in
+  // the checkout; a waiting label does not prove otherwise. A live provider
+  // question in a shared checkout stays with the user instead (see the
+  // coordinator's clarification steps), so neither side deadlocks.
   return {
     waitingOn: new Set(
-      rows
-        .filter((row) => row.source === 'runtime_question' || !props.active.has(row.id))
-        .map((row) => row.id),
+      rows.filter((row) => !props.active.has(row.id)).map((row) => row.id),
     ),
   }
 }
@@ -215,11 +218,10 @@ export async function findWorkspaceBlocker(props: {
       .filter((run) => run.handoffId !== props.excludeHandoffId)
       .map((run) => run.destinationConversationId),
   )
-  // An implementation waiting for its own Manager's answer holds no turn that
-  // can write (it ended its turn, or its question tool is blocked until the
-  // answer arrives, which happens only after the Manager's turn ends). It does
-  // not block that Manager, or the Manager could never answer; it still blocks
-  // everyone else.
+  // An implementation that ended its turn to wait for its own Manager's answer
+  // holds nothing that can write. It does not block that Manager, or the
+  // Manager could never answer; it still blocks everyone else, and its answer
+  // is delivered only once the Manager's turn has released the workspace.
   const { waitingOn } = props.excludeConversationId
     ? waitingOnManager({
         store,
@@ -457,8 +459,33 @@ export function createWorkspaceCoordinator(props: {
     }
   }
 
+  /**
+   * Whether two conversations execute in the same effective workspace. An
+   * unknown conversation counts as sharing, which is the safe answer.
+   */
+  const sharesWorkspace = async (args: {
+    conversationId: string
+    otherConversationId: string
+  }): Promise<boolean> => {
+    const keyOf = async (conversationId: string) => {
+      const conversation = await readConversationSafe({
+        root: props.root,
+        conversationId,
+      })
+      return conversation
+        ? canonicalWorkspaceKey({ root: props.root, conversation }).workspaceKey
+        : null
+    }
+    const [left, right] = await Promise.all([
+      keyOf(args.conversationId),
+      keyOf(args.otherConversationId),
+    ])
+    return left === null || right === null || left === right
+  }
+
   return {
     checkWorkspace,
+    sharesWorkspace,
     sendOrQueue,
     drainQueue,
     waitingFor: (conversationId: string) =>

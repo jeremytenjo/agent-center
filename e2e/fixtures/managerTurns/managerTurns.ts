@@ -67,8 +67,14 @@ export async function answerDialog(props: { launched: LaunchedApp; button: 0 | 1
       return { response: button, checkboxChecked: false }
     }) as unknown as typeof dialog.showMessageBox
   }, props.button)
-  // The channel only answers the focused project window, and another app may
-  // hold the focus while tests run.
+  await focusProjectWindow({ launched: props.launched })
+}
+
+/**
+ * The host's trusted channel only answers the focused project window, and
+ * another app may hold the focus while tests run.
+ */
+export async function focusProjectWindow(props: { launched: LaunchedApp }) {
   await expect
     .poll(
       () =>

@@ -1,5 +1,6 @@
 import type { HandoffRuntimePort } from '../../../../../modules/handoffs/server'
 import type { ConversationRunner } from '../../../conversationRunner/conversationRunner'
+import type { createWorkspaceCoordinator } from '../workspaceCoordination/workspaceCoordination'
 
 /**
  * The runtime port the handoff coordinator drives, built from the
@@ -15,7 +16,10 @@ export function createHandoffRuntimePort(props: {
   withLock: <T>(key: string, action: () => Promise<T>) => Promise<T>
   startTurn: HandoffRuntimePort['send']
   stopConversation: (conversationId: string) => Promise<unknown>
-  checkWorkspace: NonNullable<HandoffRuntimePort['checkWorkspace']>
+  workspace: Pick<
+    ReturnType<typeof createWorkspaceCoordinator>,
+    'checkWorkspace' | 'sharesWorkspace'
+  >
 }): HandoffRuntimePort {
   const lock = <T>(id: string, action: () => Promise<T>) =>
     props.withLock(`conversation/${id}`, action)
@@ -41,7 +45,8 @@ export function createHandoffRuntimePort(props: {
           ? props.stopConversation(id)
           : undefined,
       ),
-    checkWorkspace: props.checkWorkspace,
+    checkWorkspace: (args) => props.workspace.checkWorkspace(args),
+    sharesWorkspace: (args) => props.workspace.sharesWorkspace(args),
     answerQuestion: (args) => props.conversations.answerQuestion(args),
   }
 }

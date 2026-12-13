@@ -4,7 +4,7 @@ import { launchApp } from '../fixtures/launchApp/launchApp'
 
 test('the title bar menu opens Agent Center Settings from a project', async () => {
   test.skip(process.platform !== 'darwin', 'The desktop title bar is shown on macOS.')
-  const { launched } = await launchApp({ env: { AGENT_CENTER_SOURCE: '1' } })
+  const { launched } = await launchApp()
   try {
     await launched.app.evaluate(({ Menu }) => {
       // Playwright cannot click a native menu item. Select it from the menu

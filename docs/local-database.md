@@ -19,13 +19,45 @@ files must be rebuildable from those files.
 | `AGENT_CENTER_USER_DATA` set | `$AGENT_CENTER_USER_DATA/agent-center.sqlite`                             |
 | `AGENT_CENTER_DATABASE_PATH` | that absolute file (tests and tooling)                                    |
 
+### Isolation
+
+- **Tests never open your database.** Every database open checks whether the
+  process is a test (node:test's `NODE_TEST_CONTEXT`, Vitest, Playwright
+  workers, `npm run test*`, `--test`, a `*.test.ts` or `*.spec.ts` script, or
+  the repository's own `AGENT_CENTER_TEST=1`; children inherit these). A test
+  that would open the installation's `agent-center.sqlite` or
+  `activity-ingestion.sqlite` fails with `test_isolation_required` before
+  anything touches the disk. There is no fallback. `npm run test` and
+  `tests/setupTestEnv.ts` set temporary paths; the desktop test fixture sets
+  `AGENT_CENTER_DATABASE_PATH` and `AGENT_CENTER_ACTIVITY_SPOOL` under the
+  test's own user data folder.
+- **A development checkout never migrates your primary database by itself.**
+  Code that runs from a Git working checkout (`npm run dev`,
+  `npm run desktop:source`, an `ac` command from the repository), rather than
+  from a host snapshot in `<userData>/host/`, refuses to open the primary
+  database while it has pending migrations
+  (`development_migration_refused`). Unfinished migrations written during
+  development, or hot-reloaded into a running server, can therefore not become
+  permanent in your data. Apply final migrations deliberately with
+  `npm run db:migrate`, or set `AGENT_CENTER_ALLOW_DEVELOPMENT_MIGRATIONS=1`.
+  An isolated profile (`AGENT_CENTER_USER_DATA` or
+  `AGENT_CENTER_DATABASE_PATH`) is never affected; use one to try schema
+  changes. A database that is already current opens normally, and the
+  snapshot-run desktop app migrates as before.
+- **Before migrating, a backup.** When a database that already holds migrated
+  data has pending migrations, `getDatabase` first writes
+  `backups/pre-migration-<time>.sqlite` beside it (`VACUUM INTO`, which
+  includes committed WAL pages). If the copy fails, no migration runs. A new,
+  empty database is not copied. Backups are never deleted automatically.
+
 `resolveDatabasePath` (`src/core/database/resolveDatabasePath`) is the only place
 that decides this. It uses the same user data folder as the desktop app
 (`resolveUserDataDirectory`), so the desktop, the project servers it spawns, the
 CLI and the scripts share the database, and the CLI works without Electron.
 Electron Preview runs with its own `AGENT_CENTER_USER_DATA` and so gets its own
 database. `npm run dev` without that variable shares the installed app's
-database, the same way it shares the app's other user data. The test runner sets
+database, the same way it shares the app's other user data, but it cannot
+migrate it (see Isolation). The test runner sets
 `AGENT_CENTER_DATABASE_PATH` to a temporary file.
 
 The database is refused when its path is inside the active repository
@@ -57,7 +89,8 @@ runBatch({ database, sql: 'INSERT INTO t (a, b) VALUES (?, ?)', rows })
   `invalid_path`, `inside_repository`, `open_failed`, `corrupt`, `busy`,
   `unsupported_filesystem`, `closed`, `transaction_failed`, `migration_invalid`,
   `migration_failed`, `migration_checksum_mismatch`, `newer_than_code`,
-  `backup_failed`. Messages and details never include bound values or rows.
+  `backup_failed`, `test_isolation_required`, `development_migration_refused`.
+  Messages and details never include bound values or rows.
 
 ## Settings
 
@@ -99,7 +132,8 @@ Each feature owns its tables. To add some, append a schema to
   owner, version, name, checksum and time. Processes that start together apply
   each migration exactly once.
 - A failing migration is rolled back, later migrations are not attempted, and
-  the error names the owner and version. A changed checksum
+  the error names the owner and version. A checksum mismatch names the owner
+  and the mismatched versions (`details.versions`). A changed checksum
   (`migration_checksum_mismatch`) or a database migrated by newer code
   (`newer_than_code`) stops before anything changes. The database is never
   deleted or recreated.
@@ -161,6 +195,48 @@ opening reports `corrupt`, `open_failed` or `unsupported_filesystem`, or
 If there is no backup, step 3 is starting with no database: Agent Center
 creates a new empty one on next use. Repository data is unaffected.
 
+To check a backup without touching your data, copy it to a new folder and open
+the copy there (`AGENT_CENTER_DATABASE_PATH=/tmp/check/agent-center.sqlite
+npm run db:check`). Never restore over a database that a running Agent Center
+has open. `tests/databaseIsolation.test.ts` restores a backup into an isolated
+copy and checks integrity and foreign keys.
+
+### Faults the tests inject
+
+`tests/databaseFaultInjection.test.ts` injects faults into synthetic files
+only:
+
+- **A process killed during an upgrade.** A child process migrates a
+  populated database and is killed with `SIGKILL` at delays from 0 to 1,200
+  ms. The kills land before the backup, during `VACUUM INTO`, inside the
+  migration transaction, and after commit. Every time, the file passes
+  `integrity_check` and holds either all of the old version or all of the new
+  one. The next open finishes the upgrade after a complete backup. An
+  interrupted copy keeps its `.partial` name (and SQLite's `-journal` for it),
+  so it never looks like a backup. These leftovers are not cleaned up
+  automatically. Delete them by hand once no Agent Center process is running.
+- **A full disk.** A SQLite page limit raises `SQLITE_FULL`. A migration
+  rolls back with `migration_failed` and the ledger unchanged. A handoff
+  write that does not fit leaves no part of itself behind. With room again,
+  both succeed.
+- **A backup that cannot be written.** Migration stops with `backup_failed`
+  before any change.
+
+## Troubleshooting
+
+- **`migration_checksum_mismatch`.** The code's migration for the named owner
+  and version differs from the one your database applied. Restore the
+  original migration text from Git; never edit an applied migration, rewrite
+  the ledger or drop tables. The database was not changed.
+- **`development_migration_refused`.** You are running from a development
+  checkout that has migrations your database has not applied. If they are
+  final, run `npm run db:migrate` (it backs up first). If they are not, use
+  an isolated profile: `AGENT_CENTER_USER_DATA=~/agent-center-dev npm run dev`.
+- **`test_isolation_required`.** A test tried to open your database. Run it
+  through `npm run test`, or import `tests/setupTestEnv.ts`
+  (`node --import tsx --import ./tests/setupTestEnv.ts --test <file>`).
+- **`newer_than_code`.** Your database was migrated by newer code, often a
+  development checkout. Update the app (`npm run host:update`).
 
 ## Agent handoffs
 

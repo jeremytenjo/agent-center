@@ -25,12 +25,16 @@ import {
   requestInitiativeAuthorization,
   reserveHandoffRun,
   reviewHandoff,
+  routeRuntimeQuestion,
   saveHandoffRunSnapshot,
   startHandoffRun,
   submitHandoffReport,
 } from '../src/modules/handoffs/core'
 import { summarizeRunEvidence } from '../src/modules/handoffs/server/handoffObservability/summarizeRunEvidence'
-import { findWorkspaceBlocker } from '../src/server/agents/runtimeRecovery/utils/workspaceCoordination/workspaceCoordination'
+import {
+  canonicalWorkspaceKey,
+  findWorkspaceBlocker,
+} from '../src/server/agents/runtimeRecovery/utils/workspaceCoordination/workspaceCoordination'
 import { MANAGER_AGENT_TYPE_ID } from '../src/schemas/agentType.schema'
 
 /**
@@ -202,6 +206,35 @@ test('Workflow F: an implementation waiting on its Manager does not block that M
     (await check({ exclude: manager.id, uncertain: [impl.id] })).blocker.blocked,
     true,
   )
+})
+
+test('Phase 6: a live turn blocked on a provider question still owns the shared checkout', async () => {
+  const root = await tempGitRepo()
+  const { manager, impl, run } = await startedRun(root)
+  const { workspaceKey } = canonicalWorkspaceKey({ root, conversation: manager })
+  const { clarification } = await routeRuntimeQuestion({
+    root,
+    runId: run.id,
+    question: {
+      id: 'native-1',
+      questions: [{ id: 'q1', question: 'Which counter names?' }],
+    },
+  })
+  assert.equal(clarification?.source, 'runtime_question')
+  const check = (props: { active: string[] }) =>
+    findWorkspaceBlocker({
+      root,
+      targetWorkspaceKey: workspaceKey,
+      excludeConversationId: manager.id,
+      activeConversationIds: props.active,
+      uncertainConversationIds: [],
+    })
+  // The provider may still run background commands or parallel tools during
+  // the question, so the Manager waits; the coordinator keeps such a question
+  // with the user rather than letting the two overlap.
+  assert.equal((await check({ active: [impl.id] })).blocker.blocked, true)
+  // Once the turn is no longer live, the Manager may take the checkout.
+  assert.equal((await check({ active: [] })).blocker.blocked, false)
 })
 
 test('evidence keeps provenance apart, lists contradictions and missing evidence, and labels the report as data', async () => {

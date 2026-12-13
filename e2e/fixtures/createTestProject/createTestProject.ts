@@ -95,7 +95,12 @@ export async function createTestProject(
           !['ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS'].includes(entry[0]),
       ),
     ),
+    // The app, its project servers and their agents are tests: the database
+    // layer refuses the installation's own files, and these name the copies.
+    AGENT_CENTER_TEST: '1',
     AGENT_CENTER_USER_DATA: userData,
+    AGENT_CENTER_DATABASE_PATH: join(userData, 'agent-center.sqlite'),
+    AGENT_CENTER_ACTIVITY_SPOOL: join(userData, 'activity-ingestion.sqlite'),
     AGENT_CENTER_CODEX_ACCOUNTS: join(userData, 'codex-accounts'),
     AGENT_CENTER_CLAUDE_ACCOUNTS: join(userData, 'claude-accounts'),
   }
@@ -107,7 +112,13 @@ export async function createTestProject(
       env,
       cleanup: async () => {
         await repository.cleanup()
-        await rm(userData, { recursive: true, force: true })
+        // Exited processes can still be flushing into user data for a moment.
+        await rm(userData, {
+          recursive: true,
+          force: true,
+          maxRetries: 5,
+          retryDelay: 200,
+        })
       },
     },
   }

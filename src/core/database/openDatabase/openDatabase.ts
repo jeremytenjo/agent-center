@@ -7,7 +7,11 @@ import {
   DatabaseError,
   toDatabaseError,
 } from '../databaseError/databaseError'
-import { assertOutsideRepository } from '../resolveDatabasePath/resolveDatabasePath'
+import { assertTestIsolation } from '../databaseIsolation/databaseIsolation'
+import {
+  assertOutsideRepository,
+  databaseFileName,
+} from '../resolveDatabasePath/resolveDatabasePath'
 
 /**
  * Connection settings, applied to every connection (see docs/local-database.md):
@@ -47,6 +51,8 @@ export function openDatabase(props: {
     target: props.databasePath,
     repositoryRoot: props.repositoryRoot,
   })
+  // Before anything touches the disk: a test never opens the user's database.
+  assertTestIsolation({ target: props.databasePath, fileName: databaseFileName })
   const posix = process.platform !== 'win32'
   try {
     mkdirSync(path.dirname(props.databasePath), {

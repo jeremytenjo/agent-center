@@ -56,7 +56,7 @@ test.describe('Manager-mediated clarification through the desktop host', () => {
   let launched: LaunchedApp
 
   test.beforeAll(async () => {
-    launched = (await launchApp({ env: { AGENT_CENTER_SOURCE: '1' } })).launched
+    launched = (await launchApp()).launched
     await connectClaude({ launched })
   })
 
@@ -325,7 +325,7 @@ test.describe('Manager-mediated clarification through the desktop host', () => {
     )
     expect(forged.ok).toBe(false)
 
-    await decisionCard.getByLabel('Keep it read-only').click()
+    await decisionCard.getByRole('radio', { name: 'Keep it read-only' }).click()
     await answerDialog({ launched, button: 1 })
     await decisionCard.getByRole('button', { name: 'Send decision' }).click()
     await expect

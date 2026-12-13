@@ -15,6 +15,7 @@ import {
   isSqliteError,
 } from '../../database/databaseError/databaseError'
 import type { DatabaseSchema } from '../../database/databaseSchemas/databaseSchemas'
+import { assertTestIsolation } from '../../database/databaseIsolation/databaseIsolation'
 import { resolveDatabasePath } from '../../database/resolveDatabasePath/resolveDatabasePath'
 import { runTransaction } from '../../database/runTransaction/runTransaction'
 import { resolveUserDataDirectory } from '../../storage/resolveUserDataDirectory/resolveUserDataDirectory'
@@ -140,6 +141,7 @@ function openSpool(props: { root: string }) {
     throw new Error(
       'Activity intake must use a separate SQLite file from the primary database.',
     )
+  assertTestIsolation({ target: spoolPath, fileName: 'activity-ingestion.sqlite' })
   const { database } = getDatabase({
     databasePath: spoolPath,
     repositoryRoot: props.root,

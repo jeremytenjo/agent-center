@@ -34,9 +34,39 @@ const decisionControlSchema = z.strictObject({
   note: z.string().trim().min(1).max(4_000).optional(),
 })
 
+const conversationId = z
+  .string()
+  .regex(/^[A-Za-z0-9-]+$/)
+  .max(200)
+
+/**
+ * The person's answer to a provider approval or native question of a
+ * conversation. The click in the focused app page is the person's act, as
+ * it always was; the host token only keeps agents that reach the local API
+ * from answering for them (see assertPersonAnswersHandoffRun).
+ */
+const approvalControlSchema = z.strictObject({
+  action: z.literal('approve'),
+  conversationId,
+  approvalId: z.string().min(1).max(500),
+  decision: z.enum(['accept', 'acceptForSession', 'decline']),
+})
+const answerControlSchema = z.strictObject({
+  action: z.literal('answer'),
+  conversationId,
+  questionId: z
+    .string()
+    .regex(/^[A-Za-z0-9-]+$/)
+    .max(200),
+  /** Validated by the API route that receives it. */
+  answer: z.unknown(),
+})
+
 export const handoffControlInputSchema = z.discriminatedUnion('action', [
   initiativeControlSchema,
   decisionControlSchema,
+  approvalControlSchema,
+  answerControlSchema,
 ])
 
 export type HandoffControlInput = z.infer<typeof handoffControlInputSchema>
@@ -93,7 +123,7 @@ export function registerHandoffControl(props: {
       event.senderFrame !== event.sender.mainFrame ||
       !target.window.isFocused()
     )
-      throw new Error('Open and focus Agent Center to change an initiative.')
+      throw new Error('Open and focus Agent Center to answer this.')
     const input = handoffControlInputSchema.parse(raw)
     const url = target.serverUrl
     const key = target.publishingHostToken
@@ -113,6 +143,21 @@ export function registerHandoffControl(props: {
       if (!response.ok)
         throw new Error(result.error?.message ?? 'The initiative action failed.')
       return result
+    }
+
+    if (input.action === 'approve' || input.action === 'answer') {
+      const conversation = `/api/agent-conversations/${encodeURIComponent(input.conversationId)}`
+      return input.action === 'approve'
+        ? call({
+            method: 'POST',
+            path: `${conversation}/approvals/${encodeURIComponent(input.approvalId)}`,
+            body: { decision: input.decision },
+          })
+        : call({
+            method: 'POST',
+            path: `${conversation}/questions/${encodeURIComponent(input.questionId)}`,
+            body: input.answer,
+          })
     }
 
     if (input.action === 'decide') {

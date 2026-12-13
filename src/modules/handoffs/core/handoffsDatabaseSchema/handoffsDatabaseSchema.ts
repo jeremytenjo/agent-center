@@ -435,5 +435,21 @@ export const handoffsDatabaseSchema: DatabaseSchema = {
       END;
     `,
     },
+    {
+      version: 6,
+      name: 'mirror pending provider permissions and index Manager waits',
+      // A privileged provider approval is the user's whatever else the run is
+      // waiting on, so attention reads it from the run instead of from the
+      // handoff status a Manager-routed clarification also uses. Only active
+      // runs count; a finished run keeps the value as history. Attention finds
+      // a handoff's active run through handoff_one_active_run_per_handoff, so
+      // the column needs no index of its own. The new index serves the
+      // shared-checkout check of which implementations wait on a Manager,
+      // which otherwise scanned every clarification.
+      sql: `
+      ALTER TABLE handoff_runs ADD COLUMN permission_requested_at TEXT;
+      CREATE INDEX handoff_clarifications_waiting_on_manager ON handoff_clarifications(project_id, manager_conversation_id) WHERE status IN ('awaiting_manager', 'awaiting_user');
+    `,
+    },
   ],
 }

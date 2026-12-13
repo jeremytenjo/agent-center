@@ -62,6 +62,10 @@ export {
   type HandoffDispatchAck,
 } from './handoffDispatch/handoffDispatch'
 export {
+  hasActiveHandoffRun,
+  markRunPermission,
+} from './handoffPermissions/handoffPermissions'
+export {
   planHandoffAssignment,
   plannedConversationId,
   type HandoffAssignmentPlan,

@@ -183,7 +183,9 @@ export function HandoffDetail(props: {
           >
             <div className='flex flex-wrap items-center gap-1.5'>
               <Select
-                value={String(selection.revision?.revision ?? view.handoff.currentRevision)}
+                value={String(
+                  selection.revision?.revision ?? view.handoff.currentRevision,
+                )}
                 onValueChange={(value) => props.onSelectRevision(Number(value))}
               >
                 <SelectTrigger
@@ -202,8 +204,11 @@ export function HandoffDetail(props: {
                       className='text-xs'
                     >
                       Rev {rev.revision}
-                      {rev.revision === view.handoff.currentRevision ? ' (Current)' : ''} ·
-                      Scope v{rev.scopeVersion} · {formatTime({ value: rev.createdAt }).text}
+                      {rev.revision === view.handoff.currentRevision
+                        ? ' (Current)'
+                        : ''}{' '}
+                      · Scope v{rev.scopeVersion} ·{' '}
+                      {formatTime({ value: rev.createdAt }).text}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -234,7 +239,8 @@ export function HandoffDetail(props: {
                         'Implementation'
                       return (
                         <SelectItem key={run.id} value={run.id} className='text-xs'>
-                          Attempt {num} · {runStatusLabels[run.status].label} · {convTitle}
+                          Attempt {num} · {runStatusLabels[run.status].label} ·{' '}
+                          {convTitle}
                           {hasReport ? ' · Report' : ''}
                         </SelectItem>
                       )
@@ -266,16 +272,49 @@ export function HandoffDetail(props: {
         ) : null}
 
         {view.attention ? (
-          <p
-            role='status'
-            className='flex items-start gap-1.5 rounded-md bg-warning/10 p-2 text-[11px] text-pretty'
-          >
-            <CircleAlertIcon
-              aria-hidden
-              className='mt-px size-3.5 shrink-0 text-warning'
-            />
-            {view.attention.reason}
-          </p>
+          <div role='status' className='min-w-0'>
+            <ul aria-label='Needs your attention' className='flex min-w-0 flex-col gap-1'>
+              {(view.attentions.length ? view.attentions : [view.attention]).map(
+                (attention) => {
+                  // Each action opens where it is taken: the approval card lives
+                  // in the implementation conversation, a decision in the Manager's.
+                  const target =
+                    attention.kind === 'permission' || attention.kind === 'clarification'
+                      ? implementationId
+                        ? view.conversations[implementationId]
+                        : null
+                      : attention.kind === 'decision'
+                        ? manager
+                        : null
+                  return (
+                    <li
+                      key={attention.kind}
+                      className='flex items-start gap-1.5 rounded-md bg-warning/10 p-2 text-[11px] text-pretty'
+                    >
+                      <CircleAlertIcon
+                        aria-hidden
+                        className='mt-px size-3.5 shrink-0 text-warning'
+                      />
+                      <span className='flex min-w-0 flex-col gap-0.5'>
+                        <span>{attention.reason}</span>
+                        {target ? (
+                          <ConversationLink
+                            conversation={target}
+                            className='self-start'
+                            label={
+                              attention.kind === 'decision'
+                                ? 'Open the Manager conversation'
+                                : 'Open the implementation conversation'
+                            }
+                          />
+                        ) : null}
+                      </span>
+                    </li>
+                  )
+                },
+              )}
+            </ul>
+          </div>
         ) : view.waiting ? (
           <p className='rounded-md bg-muted/50 p-2 text-[11px] text-pretty text-muted-foreground'>
             {view.waiting.reason}

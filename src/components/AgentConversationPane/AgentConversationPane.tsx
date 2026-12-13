@@ -37,7 +37,8 @@ import type {
   AgentConversation,
   AgentConversationCta,
 } from '../../schemas/agentType.schema'
-import { apiGet, apiPost } from '../../utils/api'
+import { useAgentRequestAnswers } from './utils/useAgentRequestAnswers/useAgentRequestAnswers'
+import { apiGet, apiPost, apiUrl } from '../../utils/api'
 import {
   agentDraftKey,
   readAgentDraft,
@@ -50,7 +51,6 @@ import {
   attachmentsFit,
   encodeAttachments,
 } from '../../lib/chatAttachments/chatAttachments'
-import { apiUrl } from '../../utils/api'
 import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { composerFocusEvent } from '../../lib/composerFocus/composerFocus'
 import { useSetupProviderCta } from '../../hooks/useSetupProviderCta/useSetupProviderCta'
@@ -132,6 +132,12 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     (path: string) => apiGet<ConversationInspection>({ path }),
     { refreshInterval: 1500, revalidateOnFocus: true, shouldRetryOnError: false },
   )
+  const requests = useAgentRequestAnswers({
+    conversationId: props.conversationId,
+    questionId: inspection.data?.question?.id,
+    approvalId: inspection.data?.approval?.id,
+    refresh: () => inspection.mutate(),
+  })
   const modelSettings = useSWR<AgentModelSettingsView>(
     '/api/agent-models',
     (path: string) => apiGet<AgentModelSettingsView>({ path }),
@@ -170,13 +176,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   const [pendingSince, setPendingSince] = useState<string | null>(null)
   const pendingTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [stopping, setStopping] = useState(false)
-  const [questionBusy, setQuestionBusy] = useState(false)
   const typedAnswerRef = useRef<((text: string) => boolean) | null>(null)
-  const [questionError, setQuestionError] = useState<string | null>(null)
-  const [approvalBusy, setApprovalBusy] = useState<
-    'accept' | 'acceptForSession' | 'decline' | null
-  >(null)
-  const [approvalError, setApprovalError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [hiddenMessageIds, setHiddenMessageIds] = useState<string[]>([])
   const [queueOpen, setQueueOpen] = useState(true)
@@ -496,41 +496,6 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     }
   }
 
-  const answerQuestion = async (answer: unknown): Promise<void> => {
-    if (!inspection.data?.question || questionBusy) return
-    setQuestionBusy(true)
-    setQuestionError(null)
-    try {
-      await apiPost({
-        path: `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/questions/${encodeURIComponent(inspection.data.question.id)}`,
-        body: answer,
-      })
-      await inspection.mutate()
-    } catch (error) {
-      setQuestionError(messageOf(error))
-    } finally {
-      setQuestionBusy(false)
-    }
-  }
-  const respondToApproval = async (
-    decision: 'accept' | 'acceptForSession' | 'decline',
-  ): Promise<void> => {
-    if (!inspection.data?.approval || approvalBusy) return
-    setApprovalBusy(decision)
-    setApprovalError(null)
-    try {
-      await apiPost({
-        path: `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/approvals/${encodeURIComponent(inspection.data.approval.id)}`,
-        body: { decision },
-      })
-      await inspection.mutate()
-    } catch (error) {
-      setApprovalError(messageOf(error))
-    } finally {
-      setApprovalBusy(null)
-    }
-  }
-
   const stop = async (): Promise<void> => {
     queuePaused.current = true
     clearPending()
@@ -710,9 +675,9 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
           inspection.data?.approval
             ? {
                 value: inspection.data.approval,
-                busy: approvalBusy,
-                error: approvalError,
-                onRespond: (decision) => void respondToApproval(decision),
+                busy: requests.approval.busy,
+                error: requests.approval.error,
+                onRespond: requests.approval.respond,
               }
             : null
         }
@@ -734,9 +699,9 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
           <AgentQuestionCard
             key={inspection.data.question.id}
             question={inspection.data.question}
-            busy={questionBusy}
-            error={questionError}
-            onAnswer={(answer) => void answerQuestion(answer)}
+            busy={requests.question.busy}
+            error={requests.question.error}
+            onAnswer={requests.question.answer}
             typedAnswerRef={typedAnswerRef}
             autoFocus
           />

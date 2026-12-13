@@ -434,3 +434,115 @@ test('handoff changes reach /api/events from the API and from the runtime superv
     await fixture.cleanup()
   }
 })
+
+test('a conversation running a handoff takes provider answers from the desktop host only', async () => {
+  const fixture = await createTempRepository()
+  const { root } = fixture
+  try {
+    const {
+      assignHandoffDestination,
+      authorizeInitiative,
+      createHandoff,
+      createInitiative,
+      requestHandoffDispatch,
+      requestInitiativeAuthorization,
+      reserveHandoffRun,
+    } = await import('../src/modules/handoffs/core')
+    const manager = await createAgentConversation({
+      root,
+      input: { typeId: MANAGER_AGENT_TYPE_ID, title: 'Plan' },
+    })
+    const implementation = await createAgentConversation({
+      root,
+      input: { typeId: 'task', title: 'Implementation' },
+    })
+    const unrelated = await createAgentConversation({
+      root,
+      input: { typeId: 'task', title: 'Unrelated' },
+    })
+    const { initiative } = await createInitiative({
+      root,
+      input: {
+        managerConversationId: manager.id,
+        title: 'Guard',
+        objective: 'Keep provider answers with the person.',
+        scope: { scope: 'Answers only.' },
+      },
+    })
+    await requestInitiativeAuthorization({
+      root,
+      initiativeId: initiative.id,
+      expectedScopeVersion: 1,
+    })
+    await authorizeInitiative({
+      root,
+      initiativeId: initiative.id,
+      trustedHost: true,
+      input: { confirmHuman: true, authorizedBy: 'Test Human', expectedScopeVersion: 1 },
+    })
+    const { handoff } = await createHandoff({
+      root,
+      input: {
+        initiativeId: initiative.id,
+        title: 'Run it',
+        objective: 'Run it.',
+        revision: { objective: 'Run it.', instructions: 'Run it.' },
+      },
+    })
+    await assignHandoffDestination({
+      root,
+      handoffId: handoff.id,
+      actor: { kind: 'system', reason: 'test' },
+      input: { conversationId: implementation.id, expectedConversationId: null },
+    })
+    await requestHandoffDispatch({
+      root,
+      callerConversationId: manager.id,
+      handoffId: handoff.id,
+    })
+    await reserveHandoffRun({ root, handoffId: handoff.id })
+    await withServer({
+      root,
+      run: async (base) => {
+        const conversation = (id: string) => `${base}/api/agent-conversations/${id}`
+        // The Manager, or any agent that reaches the API, cannot allow a
+        // permission or answer a native question for the person.
+        const approval = await call({
+          url: `${conversation(implementation.id)}/approvals/approval-1`,
+          body: { decision: 'accept' },
+        })
+        assert.equal(approval.status, 403)
+        assert.match(approval.body.error.message, /running a handoff/)
+        const answer = await call({
+          url: `${conversation(implementation.id)}/questions/question-1`,
+          body: { cancelled: true },
+        })
+        assert.equal(answer.status, 403)
+        const guessed = await call({
+          url: `${conversation(implementation.id)}/approvals/approval-1`,
+          body: { decision: 'accept' },
+          headers: { 'x-agent-center-host': 'guess' },
+        })
+        assert.equal(guessed.status, 403)
+
+        // A conversation without a handoff run answers over the API as before:
+        // the request reaches the runtime, which has nothing pending.
+        const ordinary = await call({
+          url: `${conversation(unrelated.id)}/approvals/approval-1`,
+          body: { decision: 'decline' },
+        })
+        assert.notEqual(ordinary.status, 403, JSON.stringify(ordinary.body))
+        assert.doesNotMatch(JSON.stringify(ordinary.body), /running a handoff/)
+
+        // The desktop host passes the guard; the runtime then answers.
+        const fromHost = await host({
+          url: `${conversation(implementation.id)}/approvals/approval-1`,
+          body: { decision: 'decline' },
+        })
+        assert.notEqual(fromHost.status, 403, JSON.stringify(fromHost.body))
+      },
+    })
+  } finally {
+    await fixture.cleanup()
+  }
+})

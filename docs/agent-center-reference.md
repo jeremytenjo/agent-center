@@ -564,10 +564,15 @@ Findings have stable codes (`AC100`–`AC241`) and affected entity ids. Blocking
 Run:
 
 ```bash
-npm run agent-center:test
-npm run agent-center:check
-npm run agent-center:build
+npm run typecheck
+npm run test          # node:test unit and integration suites, isolated profile
+npm run test:browser  # component tests in Chromium (Vitest)
+npm run test:e2e      # desktop end-to-end tests (Playwright, Electron)
 ```
+
+Every test runs against a temporary database and profile; a test that would
+open the installation's database fails instead (see
+[Local database](./local-database.md#isolation)).
 
 Current tests cover safe loading, discovery, schema validation, discovery validation, dependency cycles, readiness, task lifecycle and concurrent claims, stale revisions, file-scope enforcement, high-risk model inversion, approvals and stale versions, Task Context Packages and stop policies, harness metadata, regression-case promotion, CLI responses, MCP tools, repository scanning and boundaries, planned-versus-actual comparison, pre-release evaluation recording, production evaluation recording, and UI-read synchronization.
 

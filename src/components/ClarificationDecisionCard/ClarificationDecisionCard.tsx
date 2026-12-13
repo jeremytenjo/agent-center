@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import type { HandoffClarification } from '../../schemas/handoffClarification.schema'
 import { openHandoffsPanel } from '../../lib/handoffsPanel/handoffsPanel'
@@ -26,6 +26,10 @@ export function ClarificationDecisionCard(props: {
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // A second click can land before `busy` renders; one decision is sent once.
+  const sending = useRef(false)
+  const headingId = `${clarification.id}-decision-heading`
+  const questionId = `${clarification.id}-decision-question`
   const control =
     typeof window === 'undefined'
       ? undefined
@@ -33,7 +37,8 @@ export function ClarificationDecisionCard(props: {
   const alternatives = escalation?.alternatives ?? []
 
   const submit = async () => {
-    if (!control) return
+    if (!control || sending.current) return
+    sending.current = true
     setBusy(true)
     setError(null)
     try {
@@ -47,22 +52,29 @@ export function ClarificationDecisionCard(props: {
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure))
     } finally {
+      sending.current = false
       setBusy(false)
     }
   }
 
   return (
-    <div
+    <section
+      aria-labelledby={headingId}
+      aria-describedby={questionId}
       className='flex flex-col gap-2 rounded-lg border bg-card p-3 text-xs'
       data-testid='clarification-decision-card'
     >
       <div className='flex min-w-0 items-start justify-between gap-2'>
-        <div className='text-sm font-medium text-balance'>Decision required</div>
+        <h3 id={headingId} className='text-sm font-medium text-balance'>
+          Decision required
+        </h3>
         <Badge variant='warning' className='shrink-0'>
           Waiting for you
         </Badge>
       </div>
-      <p className='text-pretty whitespace-pre-wrap'>{clarification.question}</p>
+      <p id={questionId} className='text-pretty whitespace-pre-wrap'>
+        {clarification.question}
+      </p>
       {escalation ? (
         <div className='flex flex-col gap-1 text-muted-foreground'>
           <p className='text-pretty'>
@@ -96,7 +108,7 @@ export function ClarificationDecisionCard(props: {
         <RadioGroup
           value={choice}
           onValueChange={setChoice}
-          aria-label='Options'
+          aria-labelledby={questionId}
           className='gap-1.5'
         >
           {alternatives.map((alternative, index) => (
@@ -116,7 +128,9 @@ export function ClarificationDecisionCard(props: {
         value={note}
         onChange={(event) => setNote(event.target.value)}
         placeholder={alternatives.length ? 'Add a note (optional)' : 'Your decision'}
-        aria-label='Your decision'
+        aria-label={
+          alternatives.length ? 'Note for the Manager (optional)' : 'Your decision'
+        }
         rows={2}
         className='text-xs'
       />
@@ -130,6 +144,7 @@ export function ClarificationDecisionCard(props: {
           <Button
             type='button'
             size='sm'
+            aria-busy={busy}
             disabled={busy || (!choice && !note.trim())}
             onClick={() => void submit()}
           >
@@ -155,6 +170,6 @@ export function ClarificationDecisionCard(props: {
           View handoff
         </Button>
       </div>
-    </div>
+    </section>
   )
 }

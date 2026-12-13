@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
+import { userEvent } from 'vitest/browser'
 import { SWRConfig } from 'swr'
 
 import { AgentConversationPane } from '../../src/components/AgentConversationPane/AgentConversationPane'
@@ -243,9 +244,28 @@ test('an escalated question shows a decision card that decides through the deskt
   const send = card.getByRole('button', { name: 'Send decision' })
   await expect.element(send).toBeDisabled()
 
-  await card.getByLabelText('Keep it read-only').click()
-  await card.getByRole('textbox', { name: 'Your decision' }).fill('Archive it first.')
+  // The card is a named region, and the options are named by the question.
+  await expect
+    .element(screen.getByRole('region', { name: 'Decision required' }))
+    .toBeVisible()
+  await expect
+    .element(card.getByRole('radiogroup', { name: escalated.question }))
+    .toBeVisible()
+  // The options are reachable and selectable from the keyboard.
+  await card.getByRole('radio', { name: 'Drop it' }).click()
+  await userEvent.keyboard('{ArrowDown}')
+  await expect
+    .element(card.getByRole('radio', { name: 'Keep it read-only' }))
+    .toHaveFocus()
+  await userEvent.keyboard(' ')
+  await expect
+    .element(card.getByRole('radio', { name: 'Keep it read-only' }))
+    .toBeChecked()
+  await card
+    .getByRole('textbox', { name: 'Note for the Manager (optional)' })
+    .fill('Archive it first.')
   await send.click()
+  expect(controlInitiative).toHaveBeenCalledTimes(1)
   expect(controlInitiative).toHaveBeenCalledWith({
     action: 'decide',
     clarificationId,

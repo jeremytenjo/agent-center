@@ -52,6 +52,7 @@ export const handoffAttentionKindSchema = z.enum([
   'clarification',
   'failure',
   'intervention',
+  'permission',
 ])
 
 /** Why the person may need to act. Derived from persisted state, never stored. */
@@ -94,6 +95,8 @@ const runSummarySchema = z
 export const handoffOverviewItemSchema = z.object({
   handoff: recordSchema<Handoff>(),
   attention: handoffAttentionSchema.nullable(),
+  /** Every independent action the person can take on this handoff; `attention` is the first. */
+  attentions: z.array(handoffAttentionSchema).default([]),
   waiting: handoffWaitingSchema.nullable(),
   latestRun: runSummarySchema.nullable(),
 })
@@ -147,6 +150,7 @@ export const handoffViewSchema = z.object({
     .default([])
     .transform((value) => value as HandoffReview[]),
   attention: handoffAttentionSchema.nullable(),
+  attentions: z.array(handoffAttentionSchema).default([]),
   waiting: handoffWaitingSchema.nullable(),
   conversations: z.record(z.string(), handoffConversationRefSchema),
   /** Present when requested: what Agent Center itself saw in each finished run's turns. */

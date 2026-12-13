@@ -21,6 +21,8 @@ import {
 } from '../../../lib/agentModels'
 import { agentTypeStartModel } from '../../../lib/agentTypeStartModel/agentTypeStartModel'
 import { resolveCodexAccount, listCodexAccounts } from '../codexAccounts/codexAccounts'
+import { hideAgentCredentials } from '../agentHiddenEnvKeys/agentHiddenEnvKeys'
+import { addConfiguredProvider } from './utils/addConfiguredProvider/addConfiguredProvider'
 import {
   claudeEnv,
   readClaudeAuthStatus,
@@ -308,6 +310,7 @@ export function createAgentModelConnection(props: {
     props.model.runtime === 'claude'
       ? claudeEnv({ configDir: claudeConfigDir })
       : { ...process.env }
+  hideAgentCredentials({ env })
   let secret = ''
   const codexHome = (props.model as ModelWithCodexHome)[codexHomeKey]
   if (props.model.runtime === 'codex' && codexHome) env.CODEX_HOME = codexHome
@@ -332,17 +335,6 @@ export function createAgentModelConnection(props: {
     secret ? createHash('sha256').update(secret).digest('hex') : '',
   ].join('|')
   return { command, env, signature }
-}
-
-function addConfiguredProvider(props: {
-  settings: AgentModelSettings
-  providerName: string
-}): AgentModelSettings {
-  const current = props.settings.configuredProviders ?? []
-  return {
-    ...props.settings,
-    configuredProviders: [...new Set([...current, props.providerName])],
-  }
 }
 
 function normalizeSettings(props: { settings: AgentModelSettings }): AgentModelSettings {

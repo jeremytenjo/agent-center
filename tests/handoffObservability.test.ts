@@ -142,7 +142,10 @@ test('shared workspace coordination serializes manual turns against active hando
   const withLock = async <T>(key: string, action: () => Promise<T>): Promise<T> => {
     const prev = locks.get(key) ?? Promise.resolve()
     const next = prev.then(action, action)
-    locks.set(key, next.catch(() => undefined))
+    locks.set(
+      key,
+      next.catch(() => undefined),
+    )
     return next
   }
 
@@ -232,7 +235,11 @@ test('execution attribution isolates reused conversations from unrelated manual 
   await startHandoffRun({
     root,
     runId: run.id,
-    references: { instructionMessageId: instrId, modelId: 'claude-sonnet-4', runtimeKind: 'claude' },
+    references: {
+      instructionMessageId: instrId,
+      modelId: 'claude-sonnet-4',
+      runtimeKind: 'claude',
+    },
   })
 
   // Append agent reply with file change diff, then an UNRELATED manual user turn + reply!
@@ -308,10 +315,22 @@ test('artifact security rejects traversal, symlinks, unsafe URLs, and correlates
   await symlink(join(outsideDir, 'secret.txt'), join(root, 'escape-link.txt'))
 
   // Security unit checks
-  assert.equal(resolveSafeWorkspaceFile({ workspaceDir: root, rawPath: '/etc/passwd' }).ok, false)
-  assert.equal(resolveSafeWorkspaceFile({ workspaceDir: root, rawPath: '../../secret.txt' }).ok, false)
-  assert.equal(resolveSafeWorkspaceFile({ workspaceDir: root, rawPath: 'escape-link.txt' }).ok, false)
-  assert.equal(resolveSafeWorkspaceFile({ workspaceDir: root, rawPath: 'src/metrics.ts' }).ok, true)
+  assert.equal(
+    resolveSafeWorkspaceFile({ workspaceDir: root, rawPath: '/etc/passwd' }).ok,
+    false,
+  )
+  assert.equal(
+    resolveSafeWorkspaceFile({ workspaceDir: root, rawPath: '../../secret.txt' }).ok,
+    false,
+  )
+  assert.equal(
+    resolveSafeWorkspaceFile({ workspaceDir: root, rawPath: 'escape-link.txt' }).ok,
+    false,
+  )
+  assert.equal(
+    resolveSafeWorkspaceFile({ workspaceDir: root, rawPath: 'src/metrics.ts' }).ok,
+    true,
+  )
   assert.equal(validatePreviewUrl({ raw: 'javascript:alert(1)' }).ok, false)
   assert.equal(validatePreviewUrl({ raw: 'file:///etc/passwd' }).ok, false)
   assert.equal(validatePreviewUrl({ raw: 'http://localhost:5174' }).ok, true)
@@ -420,13 +439,18 @@ test('artifact security rejects traversal, symlinks, unsafe URLs, and correlates
   // Screenshots: shot.png available, missing.png marked unavailable
   assert.equal(artifacts.screenshots.length, 2)
   assert.equal(artifacts.screenshots.find((s) => s.label === 'shot.png')?.available, true)
-  assert.equal(artifacts.screenshots.find((s) => s.label === 'missing.png')?.available, false)
+  assert.equal(
+    artifacts.screenshots.find((s) => s.label === 'missing.png')?.available,
+    false,
+  )
 
   // Browser preview accepted, javascript: URL & symlink escape rejected into otherArtifacts
   assert.equal(artifacts.browserPreviews.length, 1)
   assert.equal(artifacts.browserPreviews[0]?.url, 'http://localhost:5174/')
   assert.ok(
-    artifacts.otherArtifacts.some((o) => o.validationStatus === 'rejected_outside_workspace'),
+    artifacts.otherArtifacts.some(
+      (o) => o.validationStatus === 'rejected_outside_workspace',
+    ),
   )
   assert.ok(artifacts.otherArtifacts.some((o) => o.validationStatus === 'unsafe_url'))
 
@@ -455,7 +479,11 @@ test('resolveExecutionSelection preserves historical selections when new revisio
   const root = await tempGitRepo()
   const { manager, handoff, run: run1 } = await setupAuthorizedHandoff(root)
   await startHandoffRun({ root, runId: run1.id, references: {} })
-  await finishHandoffRun({ root, runId: run1.id, outcome: { status: 'failed', failure: 'boom' } })
+  await finishHandoffRun({
+    root,
+    runId: run1.id,
+    outcome: { status: 'failed', failure: 'boom' },
+  })
   await createHandoffRevision({
     root,
     handoffId: handoff.id,
@@ -470,7 +498,11 @@ test('resolveExecutionSelection preserves historical selections when new revisio
   const view = { ...rawView, conversations: {} }
 
   // Default selects Revision 2 (current) with no runs yet
-  const def = resolveExecutionSelection({ view, selectedRevision: null, selectedRunId: null }).selection
+  const def = resolveExecutionSelection({
+    view,
+    selectedRevision: null,
+    selectedRunId: null,
+  }).selection
   assert.equal(def.revision?.revision, 2)
   assert.equal(def.run, null)
   assert.equal(def.isViewingHistorical, false)
@@ -494,4 +526,33 @@ test('resolveExecutionSelection preserves historical selections when new revisio
   }).selection
   assert.equal(recovered.revision?.revision, 2)
   assert.equal(recovered.isViewingHistorical, false)
+})
+
+test('Phase 6: an unchanged run capture keeps the stored snapshot instead of rewriting it', async () => {
+  const root = await tempGitRepo()
+  {
+    const { impl, run } = await setupAuthorizedHandoff(root)
+    const runId = run.id
+    const conversationId = impl.id
+    const activities = [
+      { id: 'a1', kind: 'command', command: 'npm test', status: 'completed' },
+    ]
+    await saveHandoffRunSnapshot({ root, runId, conversationId, activities })
+    const { store } = await openHandoffStore({ root })
+    const stored = () =>
+      store.database
+        .prepare('SELECT captured_at FROM handoff_run_snapshots WHERE run_id = ?')
+        .get(runId) as { captured_at: string }
+    const first = stored().captured_at
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    await saveHandoffRunSnapshot({ root, runId, conversationId, activities })
+    assert.equal(stored().captured_at, first, 'the same activity is not rewritten')
+    await saveHandoffRunSnapshot({
+      root,
+      runId,
+      conversationId,
+      activities: [...activities, { id: 'a2', kind: 'command', command: 'npm run lint' }],
+    })
+    assert.notEqual(stored().captured_at, first, 'new activity is stored')
+  }
 })

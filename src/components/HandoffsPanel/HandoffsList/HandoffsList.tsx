@@ -103,7 +103,6 @@ function InitiativeGroup(props: {
             <button
               type='button'
               className='flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 py-1 text-left hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none'
-              aria-label={`${initiative.title}, ${status.label}`}
             >
               <ChevronRightIcon
                 aria-hidden
@@ -118,6 +117,8 @@ function InitiativeGroup(props: {
               >
                 {initiative.title}
               </span>
+              {/* The name comes from the visible text, read as "title, status". */}
+              <span className='sr-only'>, </span>
               <StatusText
                 label={status.label}
                 tone={status.tone}

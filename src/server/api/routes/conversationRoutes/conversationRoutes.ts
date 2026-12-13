@@ -35,6 +35,7 @@ import {
   getAgentType,
   isStartableAgentType,
 } from '../../../../core/agents/agentTypes/agentTypes'
+import { assertPersonAnswersHandoffRun } from '../../../../modules/handoffs/server'
 import { readBody, sendJson } from '../../http/http'
 import type { Route } from '../../routeContext/routeContext'
 
@@ -222,7 +223,20 @@ export const conversationRoutes: Route[] = [
   {
     method: 'POST',
     path: /^\/api\/agent-conversations\/([A-Za-z0-9-]+)\/questions\/([A-Za-z0-9-]+)$/,
-    handle: async ({ request, response, conversationRunner, match: generalQuestion }) => {
+    handle: async ({
+      request,
+      response,
+      conversationRunner,
+      options,
+      publishingHostToken,
+      match: generalQuestion,
+    }) => {
+      await assertPersonAnswersHandoffRun({
+        root: options.root,
+        conversationId: generalQuestion[1],
+        request,
+        hostToken: publishingHostToken,
+      })
       const parsed = z
         .object({
           answers: z
@@ -256,7 +270,20 @@ export const conversationRoutes: Route[] = [
   {
     method: 'POST',
     path: /^\/api\/agent-conversations\/([A-Za-z0-9-]+)\/approvals\/([^/]+)$/,
-    handle: async ({ request, response, conversationRunner, match: generalApproval }) => {
+    handle: async ({
+      request,
+      response,
+      conversationRunner,
+      options,
+      publishingHostToken,
+      match: generalApproval,
+    }) => {
+      await assertPersonAnswersHandoffRun({
+        root: options.root,
+        conversationId: generalApproval[1],
+        request,
+        hostToken: publishingHostToken,
+      })
       const parsed = z
         .object({ decision: z.enum(['accept', 'acceptForSession', 'decline']) })
         .strict()

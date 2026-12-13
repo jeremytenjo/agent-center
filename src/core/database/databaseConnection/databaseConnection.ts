@@ -1,13 +1,16 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import { DATABASE_ERROR_REASONS, toDatabaseError } from '../databaseError/databaseError'
+import { assertDevelopmentMigrationAllowed } from '../databaseIsolation/databaseIsolation'
 import type { DatabaseSchema } from '../databaseSchemas/databaseSchemas'
-import { migrateDatabase } from '../migrateDatabase/migrateDatabase'
+import { migrateDatabase, readMigrationStatus } from '../migrateDatabase/migrateDatabase'
 import { openDatabase } from '../openDatabase/openDatabase'
 import {
   assertOutsideRepository,
+  databaseFileName,
   resolveDatabasePath,
 } from '../resolveDatabasePath/resolveDatabasePath'
+import { snapshotBeforeMigration } from '../snapshotBeforeMigration/snapshotBeforeMigration'
 
 /** One open connection per database file in this process. */
 const connections = new Map<string, DatabaseSync>()
@@ -25,6 +28,8 @@ export function getDatabase(props: {
   repositoryRoot?: string
   schemas?: DatabaseSchema[]
   busyTimeoutMs?: number
+  /** Set only by the explicit `ac database migrate` command. */
+  allowDevelopmentMigrations?: boolean
 }): { database: DatabaseSync } {
   const databasePath = props.databasePath ?? resolveDatabasePath({}).databasePath
   const existing = connections.get(databasePath)
@@ -41,6 +46,22 @@ export function getDatabase(props: {
     repositoryRoot: props.repositoryRoot ?? process.env.AC_ROOT,
   }).database
   try {
+    const pending = readMigrationStatus({ database, schemas: props.schemas })
+      .migrations.filter((status) => status.state === 'pending')
+      .map((status) => ({
+        owner: status.owner,
+        versions: Array.from(
+          { length: status.latestVersion - status.appliedVersion },
+          (_, index) => status.appliedVersion + index + 1,
+        ),
+      }))
+    assertDevelopmentMigrationAllowed({
+      databasePath,
+      fileName: databaseFileName,
+      pending,
+      allow: props.allowDevelopmentMigrations,
+    })
+    snapshotBeforeMigration({ database, databasePath, pending })
     migrateDatabase({ database, schemas: props.schemas })
   } catch (error) {
     database.close()

@@ -14,7 +14,7 @@ import type {
   ConversationQuestion,
 } from '../../../hooks/useConversation'
 import { openConversation } from '../../../lib/openConversation/openConversation'
-import { apiPost } from '../../../utils/api'
+import { answerAgentRequest } from '../../../lib/agentRequests/answerAgentRequest/answerAgentRequest'
 import type { HandoffView } from '../../../schemas/handoffView.schema'
 import {
   AgentApprovalCard,
@@ -121,9 +121,11 @@ export function HandoffLiveOutput(props: {
     if (!execution?.live || !execution.question || questionBusy) return
     setQuestionBusy(true)
     setInteractionError(null)
-    void apiPost({
-      path: `/api/agent-conversations/${encodeURIComponent(execution.destinationConversationId)}/questions/${encodeURIComponent(execution.question.id)}`,
-      body: payload,
+    void answerAgentRequest({
+      kind: 'question',
+      conversationId: execution.destinationConversationId,
+      id: execution.question.id,
+      answer: payload,
     })
       .then(() => {
         void exec.refresh()
@@ -142,9 +144,11 @@ export function HandoffLiveOutput(props: {
     if (!execution?.live || !execution.approval || approvalBusy) return
     setApprovalBusy(decision)
     setInteractionError(null)
-    void apiPost({
-      path: `/api/agent-conversations/${encodeURIComponent(execution.destinationConversationId)}/approvals/${encodeURIComponent(execution.approval.id)}`,
-      body: { decision },
+    void answerAgentRequest({
+      kind: 'approval',
+      conversationId: execution.destinationConversationId,
+      id: execution.approval.id,
+      decision,
     })
       .then(() => {
         void exec.refresh()

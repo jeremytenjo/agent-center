@@ -211,6 +211,7 @@ export const toRun = (row: Row): HandoffRun => ({
   reportMessageId: text(row.report_message_id),
   failure: text(row.failure),
   reportRequestedAt: text(row.report_requested_at),
+  permissionRequestedAt: text(row.permission_requested_at),
   createdAt: String(row.created_at),
   startedAt: text(row.started_at),
   completedAt: text(row.completed_at),
@@ -350,6 +351,8 @@ export type HandoffEventType =
   | 'attention_required'
   | 'attention_cleared'
   | 'dispatch_waiting'
+  | 'permission_requested'
+  | 'permission_resolved'
 
 /**
  * Appends one event. Callers run it inside the same transaction as the state
