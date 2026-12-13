@@ -21,17 +21,18 @@ test.describe('starting and running an agent from the app', () => {
     const window = launched.window
     const rail = window.getByRole('complementary', { name: 'Agent conversations' })
     await rail.getByRole('button', { name: 'New Agent' }).first().click()
-    const picker = window.getByRole('dialog', { name: 'New agent' })
-    await picker.getByRole('button', { name: 'Task', exact: true }).click()
-    await expect(picker).toBeHidden()
-
-    const composer = rail.getByRole('textbox', { name: 'Message this agent' })
+    await expect(rail.getByRole('button', { name: 'Agent type: Task' })).toBeVisible()
+    // The first message goes through the new-agent composer, then the
+    // conversation's own composer takes its place.
+    const composer = rail.getByRole('textbox', { name: /^Message (a new|this) agent/ })
     await composer.fill('Summarize the repository')
     await composer.press('Enter')
     await expect(
       rail.getByText('Fake Claude received: Summarize the repository'),
     ).toBeVisible()
     await expect(composer).toHaveValue('')
+    // The pane opens mid-turn; the turn is over once Send replaces Stop.
+    await expect(rail.getByRole('button', { name: 'Send message' })).toBeVisible()
 
     const conversations = await launched.api<{ conversations: { typeId: string }[] }>({
       path: '/api/agent-conversations',

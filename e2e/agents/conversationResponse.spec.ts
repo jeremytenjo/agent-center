@@ -10,7 +10,9 @@ const signInError = /Claude is not signed in for this project/
 const loadError = 'Could not load Agent Center data'
 
 /** Starts a new Task agent from the rail and returns its composer. */
-async function startTaskAgent(window: Page): Promise<{ rail: Locator; composer: Locator }> {
+async function startTaskAgent(
+  window: Page,
+): Promise<{ rail: Locator; composer: Locator }> {
   const rail = window.getByRole('complementary', { name: 'Agent conversations' })
   // An open conversation replaces the list; go back to it first.
   const back = rail.getByRole('button', { name: 'Back to agent conversations' })
@@ -18,10 +20,13 @@ async function startTaskAgent(window: Page): Promise<{ rail: Locator; composer: 
   await expect(back.or(newAgent).first()).toBeVisible()
   if (await back.isVisible()) await back.click()
   await newAgent.click()
-  const picker = window.getByRole('dialog', { name: 'New agent' })
-  await picker.getByRole('button', { name: 'Task', exact: true }).click()
-  await expect(picker).toBeHidden()
-  return { rail, composer: rail.getByRole('textbox', { name: 'Message this agent' }) }
+  // New Agent opens a composer that starts a Task by default; the first
+  // message creates the conversation and swaps in its own composer.
+  await expect(rail.getByRole('button', { name: 'Agent type: Task' })).toBeVisible()
+  return {
+    rail,
+    composer: rail.getByRole('textbox', { name: /^Message (a new|this) agent/ }),
+  }
 }
 
 async function send(props: { rail: Locator; composer: Locator; message: string }) {
@@ -135,11 +140,7 @@ test.describe('an agent response in the conversation rail', () => {
     await rail.getByRole('link', { name: 'the test site' }).click()
 
     await expect
-      .poll(() =>
-        launched.app
-          .windows()
-          .some((candidate) => candidate.url() === siteUrl),
-      )
+      .poll(() => launched.app.windows().some((candidate) => candidate.url() === siteUrl))
       .toBe(true)
     const address = window
       .getByRole('combobox', { name: 'Content tab address' })
@@ -159,7 +160,8 @@ test.describe('an agent response in the conversation rail', () => {
       texts: [signInError, loadError],
       action: async () => {
         await window.reload()
-        await startTaskAgent(window)
+        const { rail, composer } = await startTaskAgent(window)
+        await send({ rail, composer, message: 'Hello' })
         // Long enough for the status cache to expire and several unanswered
         // probes to happen while the conversation polls.
         await window.waitForTimeout(12_000)

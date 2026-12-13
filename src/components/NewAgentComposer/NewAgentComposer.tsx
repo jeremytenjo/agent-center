@@ -1,6 +1,17 @@
 import { useRef, useState } from 'react'
 import useSWR from 'swr'
-import { BotIcon, CheckIcon, ChevronDownIcon } from 'lucide-react'
+import {
+  BotIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  DatabaseIcon,
+  LayersIcon,
+  LifeBuoyIcon,
+  PenLineIcon,
+  SquareCheckIcon,
+  WorkflowIcon,
+  type LucideIcon,
+} from 'lucide-react'
 
 import { AgentComposer } from '../AgentComposer/AgentComposer'
 import { Button } from '../ui/button'
@@ -11,9 +22,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu'
-import type { AgentType } from '../../schemas/agentType.schema'
+import {
+  CONTENT_AGENT_TYPE_ID,
+  DATABASE_UPDATE_AGENT_TYPE_ID,
+  MANAGER_AGENT_TYPE_ID,
+  SETUP_ASSISTANT_AGENT_TYPE_ID,
+  type AgentType,
+} from '../../schemas/agentType.schema'
 import { apiGet, apiPost } from '../../utils/api'
 import { capitalizeName } from '../../lib/formatName'
+import { cn } from '../../lib/utils'
 import { writeAgentDraft } from '../../lib/agentDrafts'
 import {
   attachmentLimitError,
@@ -23,8 +41,20 @@ import {
 
 export type NewAgentComposerProps = {
   onStarted: (props: { conversationId: string }) => void
+  /** Adds a Feature entry to the type dropdown that leaves for feature creation. */
+  onCreateFeature?: () => void
   autoFocus?: boolean
 }
+
+const agentTypeIcons: Record<string, LucideIcon> = {
+  task: SquareCheckIcon,
+  [SETUP_ASSISTANT_AGENT_TYPE_ID]: LifeBuoyIcon,
+  [CONTENT_AGENT_TYPE_ID]: PenLineIcon,
+  [MANAGER_AGENT_TYPE_ID]: WorkflowIcon,
+  [DATABASE_UPDATE_AGENT_TYPE_ID]: DatabaseIcon,
+}
+const iconOf = (type: AgentType | null): LucideIcon =>
+  (type && agentTypeIcons[type.id]) ?? BotIcon
 
 type TypesResponse = { types: AgentType[] }
 
@@ -32,7 +62,8 @@ const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : 'Could not start the conversation.'
 
 // Feature-bound and archived types cannot start a general conversation.
-const isStartable = (type: AgentType): boolean => !type.requiresFeature && !type.archivedAt
+const isStartable = (type: AgentType): boolean =>
+  !type.requiresFeature && !type.archivedAt
 
 /**
  * A composer for starting a new agent conversation. The conversation is only
@@ -45,7 +76,10 @@ export function NewAgentComposer(props: NewAgentComposerProps) {
     (path: string) => apiGet<TypesResponse>({ path }),
     { revalidateOnFocus: true, shouldRetryOnError: false },
   )
-  const types = (typesResource.data?.types ?? []).filter(isStartable)
+  // Task leads the list: it is the default for a new agent.
+  const types = (typesResource.data?.types ?? [])
+    .filter(isStartable)
+    .sort((a, b) => Number(b.id === 'task') - Number(a.id === 'task'))
   const [chosenTypeId, setChosenTypeId] = useState<string | null>(null)
   const selectedType =
     types.find((type) => type.id === chosenTypeId) ??
@@ -97,6 +131,7 @@ export function NewAgentComposer(props: NewAgentComposerProps) {
     }
   }
 
+  const SelectedIcon = iconOf(selectedType)
   const typeMenu = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -112,7 +147,7 @@ export function NewAgentComposer(props: NewAgentComposerProps) {
           }
           disabled={sending || !typesResource.data || types.length === 0}
         >
-          <BotIcon data-icon='inline-start' />
+          <SelectedIcon data-icon='inline-start' />
           <span className='truncate'>
             {selectedType
               ? capitalizeName(selectedType.name)
@@ -123,29 +158,49 @@ export function NewAgentComposer(props: NewAgentComposerProps) {
           <ChevronDownIcon data-icon='inline-end' />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align='start' side='top' className='min-w-56'>
-        {types.map((type) => (
+      <DropdownMenuContent align='start' side='top' className='max-w-80 min-w-56'>
+        {types.map((type) => {
+          const TypeIcon = iconOf(type)
+          return (
+            <DropdownMenuItem
+              key={type.id}
+              onSelect={() => setChosenTypeId(type.id)}
+              className='flex items-start gap-2'
+            >
+              <TypeIcon aria-hidden='true' className='mt-0.5 size-4 shrink-0' />
+              <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+                <span className='truncate'>{capitalizeName(type.name)}</span>
+                {type.description ? (
+                  <span className='text-xs text-pretty text-muted-foreground'>
+                    {type.description}
+                  </span>
+                ) : null}
+              </div>
+              <CheckIcon
+                aria-hidden='true'
+                className={cn(
+                  'mt-0.5 size-4 shrink-0',
+                  type.id !== selectedType?.id && 'invisible',
+                )}
+              />
+            </DropdownMenuItem>
+          )
+        })}
+        {props.onCreateFeature ? (
           <DropdownMenuItem
-            key={type.id}
-            onSelect={() => setChosenTypeId(type.id)}
+            onSelect={() => props.onCreateFeature?.()}
             className='flex items-start gap-2'
           >
-            <CheckIcon
-              aria-hidden='true'
-              className={
-                type.id === selectedType?.id ? 'mt-0.5 size-4' : 'invisible mt-0.5 size-4'
-              }
-            />
-            <div className='flex min-w-0 flex-col gap-0.5'>
-              <span className='truncate'>{capitalizeName(type.name)}</span>
-              {type.description ? (
-                <span className='text-xs text-pretty text-muted-foreground'>
-                  {type.description}
-                </span>
-              ) : null}
+            <LayersIcon aria-hidden='true' className='mt-0.5 size-4 shrink-0' />
+            <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+              <span className='truncate'>Feature</span>
+              <span className='text-xs text-pretty text-muted-foreground'>
+                Plan, implement, and verify work with a feature agent.
+              </span>
             </div>
+            <CheckIcon aria-hidden='true' className='invisible mt-0.5 size-4 shrink-0' />
           </DropdownMenuItem>
-        ))}
+        ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <a href='#/agent-center/agent-types'>Manage types</a>

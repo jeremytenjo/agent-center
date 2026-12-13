@@ -50,8 +50,7 @@ import {
 import { ErrorState, formatStatusLabel } from '../../../components/ui/Ui'
 import { AgentComposer } from '../../../components/AgentComposer/AgentComposer'
 import { AgentConversationPane } from '../../../components/AgentConversationPane/AgentConversationPane'
-import { AgentTypePicker } from '../../../components/AgentTypePicker/AgentTypePicker'
-import { NewAgentComposer } from '../../../components/NewAgentComposer/NewAgentComposer'
+import { NewAgentHeader, NewAgentPane } from './NewAgentPane/NewAgentPane'
 import { SETUP_ASSISTANT_AGENT_TYPE_ID } from '../../../schemas/agentType.schema'
 import { useProjectSetup } from '../../../hooks/useProjectSetup/useProjectSetup'
 import { useSetupProvider } from '../../../hooks/useSetupProvider/useSetupProvider'
@@ -289,7 +288,7 @@ export function AgentSidebar(props: {
     )
     window.dispatchEvent(new HashChangeEvent('hashchange'))
   }, [props.workspace?.id, props.workspace?.branch, props.workspace?.featureId, features])
-  const [typePickerOpen, setTypePickerOpen] = useState(false)
+  const [newAgentOpen, setNewAgentOpen] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<ListedAgent | null>(null)
   const [deletingAgent, setDeletingAgent] = useState(false)
   const [pendingDeleteConversation, setPendingDeleteConversation] = useState<{
@@ -706,6 +705,7 @@ export function AgentSidebar(props: {
     }
   }
   const openConversation = (conversationId: string): void => {
+    setNewAgentOpen(false)
     writeStoredAgentConversation({ conversationId })
     setActionError(null)
     setSearch('')
@@ -745,6 +745,10 @@ export function AgentSidebar(props: {
   const startedConversation = (started: { conversationId: string }): void => {
     openConversation(started.conversationId)
     void load()
+  }
+  const openNewAgent = (): void => {
+    setActionError(null)
+    setNewAgentOpen(true)
   }
   const inboxAction = async (
     feature: ListedFeature,
@@ -1296,6 +1300,8 @@ export function AgentSidebar(props: {
 
   const activeFeatureId = (currentFeature ?? selectedFeature)?.id ?? null
   // With nothing to list, the rail shows the new-agent composer instead.
+  const showNewAgent =
+    newAgentOpen && !selectedFeature && !selectedAgentId && !selectedConversationId
   const railIsEmpty =
     !error &&
     features?.length === 0 &&
@@ -1320,7 +1326,9 @@ export function AgentSidebar(props: {
       style={{ width: props.docked ? '100%' : sidebarWidth }}
     >
       <div className='relative flex min-w-0 items-start justify-between gap-2'>
-        {selectedAgentId ? (
+        {showNewAgent ? (
+          <NewAgentHeader onBack={() => setNewAgentOpen(false)} />
+        ) : selectedAgentId ? (
           <Button
             variant='ghost'
             size='sm'
@@ -1500,13 +1508,13 @@ export function AgentSidebar(props: {
                     )}
                   </Button>
                 </>
-              ) : railIsEmpty ? null : (
+              ) : railIsEmpty || showNewAgent ? null : (
                 <Button
                   type='button'
                   size='sm'
                   variant='outline'
                   className='h-7 shrink-0 gap-1 px-2 text-xs'
-                  onClick={() => setTypePickerOpen(true)}
+                  onClick={openNewAgent}
                 >
                   <PlusIcon aria-hidden='true' className='size-3' />
                   New Agent
@@ -1581,7 +1589,14 @@ export function AgentSidebar(props: {
           ) : null}
         </div>
       </div>
-      {selectedConversationId && !selectedFeature && !selectedAgentId ? (
+      {showNewAgent ? (
+        <NewAgentPane
+          autoFocus
+          onStarted={startedConversation}
+          onCreateFeature={props.onCreateFeature}
+          onLeave={() => setNewAgentOpen(false)}
+        />
+      ) : selectedConversationId && !selectedFeature && !selectedAgentId ? (
         <AgentConversationPane
           key={selectedConversationId}
           conversationId={selectedConversationId}
@@ -1602,14 +1617,9 @@ export function AgentSidebar(props: {
       ) : !features ? (
         <FeatureListSkeleton />
       ) : railIsEmpty ? (
-        <div className='flex min-h-0 flex-1 flex-col gap-3'>
-          <div className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-0.5'>
-            <div className='mt-auto'>
-              <NewAgentComposer onStarted={startedConversation} />
-            </div>
-            <AgentConversationErrors data={agentConversations} />
-          </div>
-        </div>
+        <NewAgentPane onStarted={startedConversation}>
+          <AgentConversationErrors data={agentConversations} />
+        </NewAgentPane>
       ) : currentFeature ? (
         <div className='flex min-h-0 flex-1 flex-col gap-3'>
           {visibleAgents.length > 0 ? (
@@ -1833,11 +1843,7 @@ export function AgentSidebar(props: {
                   <p className='text-xs text-muted-foreground'>
                     Start one with New Agent.
                   </p>
-                  <Button
-                    variant='outline'
-                    size='sm'
-                    onClick={() => setTypePickerOpen(true)}
-                  >
+                  <Button variant='outline' size='sm' onClick={openNewAgent}>
                     <PlusIcon aria-hidden='true' />
                     New Agent
                   </Button>
@@ -1908,12 +1914,6 @@ export function AgentSidebar(props: {
           }
         />
       ) : null}
-      <AgentTypePicker
-        open={typePickerOpen}
-        onOpenChange={setTypePickerOpen}
-        onStarted={startedConversation}
-        onCreateFeature={props.onCreateFeature}
-      />
       <Dialog
         open={Boolean(pendingDelete)}
         onOpenChange={(open) => {

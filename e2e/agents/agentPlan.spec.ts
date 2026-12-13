@@ -34,10 +34,10 @@ test.describe('the pinned plan in a conversation', () => {
     await expect(back.or(newAgent).first()).toBeVisible()
     if (await back.isVisible()) await back.click()
     await newAgent.click()
-    const picker = window.getByRole('dialog', { name: 'New agent' })
-    await picker.getByRole('button', { name: 'Task', exact: true }).click()
-    await expect(picker).toBeHidden()
-    const composer = rail.getByRole('textbox', { name: 'Message this agent' })
+    await expect(rail.getByRole('button', { name: 'Agent type: Task' })).toBeVisible()
+    // The first message goes through the new-agent composer, then the
+    // conversation's own composer takes its place.
+    const composer = rail.getByRole('textbox', { name: /^Message (a new|this) agent/ })
 
     await composer.fill('plan:4000')
     await composer.press('Enter')
