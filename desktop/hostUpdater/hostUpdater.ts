@@ -9,6 +9,7 @@ import {
   updateHostSnapshot,
   updateInProgress,
 } from '../hostSnapshot/hostSnapshot'
+import { readUpdateLog } from '../hostUpdateLog/hostUpdateLog'
 import {
   findAgentCenterRepository,
   isHostRepository,
@@ -201,5 +202,7 @@ export async function readHostView(props: {
       status.current?.path !== props.home,
     preparing: await updateInProgress({ userData: props.userData }),
     update: props.update,
+    /** The latest update's output, for the title bar's update log. */
+    updateLog: await readUpdateLog({ userData: props.userData }),
   }
 }

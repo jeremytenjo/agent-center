@@ -15,6 +15,11 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 
 import { runGitOrThrow } from '../../src/core/git/runGit/runGit'
+import {
+  runLogged,
+  startUpdateLog,
+  type UpdateLogger,
+} from '../hostUpdateLog/hostUpdateLog'
 import { resolveUserDataDirectory } from '../../src/core/storage/resolveUserDataDirectory/resolveUserDataDirectory'
 
 const execFileAsync = promisify(execFile)
@@ -43,9 +48,9 @@ export const hostReloadExitCode = 76
 
 type Hooks = {
   /** Installs dependencies when no snapshot or checkout has a matching lock file. */
-  install?: (props: { path: string }) => Promise<void>
+  install?: (props: { path: string; log?: UpdateLogger }) => Promise<void>
   /** Builds what the snapshot needs to start, such as the desktop bundle. */
-  prepare?: (props: { path: string }) => Promise<void>
+  prepare?: (props: { path: string; log?: UpdateLogger }) => Promise<void>
 }
 
 /** Electron's default user data folder for this app, as `app.getPath('userData')` reports it. */
@@ -146,6 +151,7 @@ export async function installDependencies(props: {
   target: string
   candidates: string[]
   install?: Hooks['install']
+  log?: UpdateLogger
 }): Promise<{ reusedFrom: string | null }> {
   for (const candidate of props.candidates) {
     if (!(await exists(path.join(candidate, 'node_modules')))) continue
@@ -164,55 +170,69 @@ export async function installDependencies(props: {
             path.join(props.target, 'node_modules'),
           ]
     try {
+      props.log?.(`Reusing dependencies from ${candidate}`)
       await execFileAsync('cp', args, { maxBuffer: 10 * 1024 * 1024 })
       return { reusedFrom: candidate }
     } catch {
       await rm(path.join(props.target, 'node_modules'), { recursive: true, force: true })
     }
   }
-  await (props.install ?? npmCi)({ path: props.target })
+  props.log?.('Installing dependencies with npm ci')
+  await (props.install ?? npmCi)({ path: props.target, log: props.log })
   return { reusedFrom: null }
 }
 
-async function npmCi(props: { path: string }): Promise<void> {
-  await execFileAsync('npm', ['ci', '--no-audit', '--no-fund'], {
+async function npmCi(props: { path: string; log?: UpdateLogger }): Promise<void> {
+  await runLogged({
+    command: 'npm',
+    args: ['ci', '--no-audit', '--no-fund'],
     cwd: props.path,
-    maxBuffer: 50 * 1024 * 1024,
+    log: props.log,
   })
 }
 
-export async function buildDesktopRenderer(props: { path: string }): Promise<void> {
-  await execFileAsync(
-    process.execPath,
-    [
+export async function buildDesktopRenderer(props: {
+  path: string
+  log?: UpdateLogger
+}): Promise<void> {
+  await runLogged({
+    command: process.execPath,
+    args: [
       path.join(props.path, 'node_modules/vite/bin/vite.js'),
       'build',
       '--mode',
       'desktop-renderer',
     ],
-    {
-      cwd: props.path,
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
-      maxBuffer: 10 * 1024 * 1024,
-    },
-  )
+    cwd: props.path,
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+    log: props.log,
+  })
 }
 
-export async function ensureDesktopRenderer(props: { path: string }): Promise<void> {
+export async function ensureDesktopRenderer(props: {
+  path: string
+  log?: UpdateLogger
+}): Promise<void> {
   if (existsSync(path.join(props.path, 'desktop/.build/renderer/index.html'))) return
   const manifestFile = path.join(props.path, 'package.json')
   if (!existsSync(manifestFile)) return
   const manifest = JSON.parse(await readFile(manifestFile, 'utf8'))
-  if (manifest.scripts?.['build:desktop-renderer'])
-    await buildDesktopRenderer({ path: props.path })
+  if (manifest.scripts?.['build:desktop-renderer']) {
+    props.log?.('Building the renderer')
+    await buildDesktopRenderer(props)
+  }
 }
 
 /** Builds the desktop host and static renderer in the snapshot. */
-export async function buildDesktop(props: { path: string }): Promise<void> {
+export async function buildDesktop(props: {
+  path: string
+  log?: UpdateLogger
+}): Promise<void> {
   const { build } = await import('esbuild')
   const browserMcpEntry = path.join(props.path, 'src/mcp/browserServer.ts')
   const handoffMcpEntry = path.join(props.path, 'src/mcp/handoffServer.ts')
-  await ensureDesktopRenderer({ path: props.path })
+  await ensureDesktopRenderer(props)
+  props.log?.('Bundling the desktop host')
   await build({
     absWorkingDir: props.path,
     entryPoints: {
@@ -369,22 +389,53 @@ export async function updateHostSnapshot(
     userData: string
     ref?: string
     busy?: () => Promise<string | null>
+    /** Also receives each line of the update's log, as the terminal does. */
+    onLog?: UpdateLogger
   } & Hooks,
 ): Promise<HostState> {
   const reason = await props.busy?.()
   if (reason) throw new Error(reason)
-  return withUpdateLock({ userData: props.userData, run: () => prepareSnapshot(props) })
+  return withUpdateLock({
+    userData: props.userData,
+    run: async () => {
+      // Inside the lock, so a refused second update never clears this log.
+      const { log, finish } = startUpdateLog({
+        userData: props.userData,
+        mirror: props.onLog,
+      })
+      try {
+        const state = await prepareSnapshot({ ...props, log })
+        finish({
+          ok: true,
+          message: `Agent Center ${state.current?.commit.slice(0, 7) ?? ''} is ready.`,
+        })
+        return state
+      } catch (error) {
+        finish({
+          ok: false,
+          message: error instanceof Error ? error.message : String(error),
+        })
+        throw error
+      }
+    },
+  })
 }
 
 async function prepareSnapshot(
-  props: { repo: string; userData: string; ref?: string } & Hooks,
+  props: { repo: string; userData: string; ref?: string; log: UpdateLogger } & Hooks,
 ): Promise<HostState> {
   const status = await hostStatus(props)
   if (!status.latestCommit)
     throw new Error(`There is no local ${status.ref} branch to run Agent Center from.`)
-  if (!status.updateAvailable && status.current && (await exists(status.current.path)))
+  if (!status.updateAvailable && status.current && (await exists(status.current.path))) {
+    props.log(`Agent Center already runs ${status.current.commit.slice(0, 7)}.`)
     return { current: status.current, previous: status.previous }
+  }
   const commit = status.latestCommit
+  props.log(
+    `Building Agent Center from ${status.ref} at ${commit.slice(0, 7)}` +
+      (status.current ? ` (was ${status.current.commit.slice(0, 7)})` : ''),
+  )
   const target = path.join(hostDirectory(props.userData), commit.slice(0, 12))
   if (await exists(target)) {
     if ((await snapshotsInUse(props)).has(target))
@@ -395,15 +446,18 @@ async function prepareSnapshot(
     await removeSnapshot({ repo: props.repo, snapshot: stale })
   }
   await mkdir(hostDirectory(props.userData), { recursive: true })
+  props.log(`Checking out ${commit.slice(0, 7)} into ${target}`)
   await git({ repo: props.repo, args: ['worktree', 'add', '--detach', target, commit] })
   try {
     await installDependencies({
       target,
       candidates: [status.current?.path, props.repo].filter(Boolean) as string[],
       install: props.install,
+      log: props.log,
     })
-    await (props.prepare ?? buildDesktop)({ path: target })
+    await (props.prepare ?? buildDesktop)({ path: target, log: props.log })
   } catch (error) {
+    props.log('Removing the unfinished snapshot')
     await removeSnapshot({
       repo: props.repo,
       snapshot: { commit, path: target, createdAt: '' },
@@ -415,6 +469,7 @@ async function prepareSnapshot(
     previous: status.current,
   }
   await writeHostState({ userData: props.userData, state: next })
+  props.log('Removing old snapshots')
   await pruneSnapshots({
     repo: props.repo,
     userData: props.userData,
@@ -446,7 +501,7 @@ if (process.argv[1]?.endsWith(path.join('hostSnapshot', 'hostSnapshot.ts'))) {
   // snapshot up and restarts into it once no agent is running.
   const run =
     command === 'update' || command === 'promote'
-      ? updateHostSnapshot({ repo, userData })
+      ? updateHostSnapshot({ repo, userData, onLog: (line) => console.error(line) })
       : command === 'rollback'
         ? rollbackHostSnapshot({ userData })
         : hostStatus({ repo, userData })

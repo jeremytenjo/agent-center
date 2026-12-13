@@ -20,6 +20,13 @@ export type HostUpdatePhase =
   | { phase: 'preparing' }
   | { phase: 'waiting'; reason: string }
   | { phase: 'failed'; message: string }
+export type HostUpdateLog = {
+  startedAt: string
+  finishedAt?: string
+  ok?: boolean
+  message?: string
+  lines: string[]
+}
 export type HostView =
   | {
       available: false
@@ -43,6 +50,8 @@ export type HostView =
       /** An update is being prepared, by this app, Agent Center Preview or the CLI. */
       preparing?: boolean
       update?: HostUpdatePhase
+      /** The latest update's output; mirrors desktop/hostUpdateLog. */
+      updateLog?: HostUpdateLog | null
     }
 
 export type SystemPermissionStatus = {
