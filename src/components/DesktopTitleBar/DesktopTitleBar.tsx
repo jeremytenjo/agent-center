@@ -342,7 +342,8 @@ export function DesktopTitleBar() {
       <div className='ml-auto flex min-w-0 items-center gap-2'>
         {outsideProject ? null : <HostUpdateControls />}
         {outsideProject ? null : <ProviderUsageStatus />}
-        {outsideProject ? null : <HostUpdateButton />}
+        {/* Promote / Update concern the app, not a project, so they show everywhere. */}
+        <HostUpdateButton />
         {outsideProject ? null : (
           <Button
             type='button'

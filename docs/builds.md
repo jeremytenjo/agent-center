@@ -17,8 +17,8 @@ The first `npm run desktop` creates the snapshot of local `main` before it opens
 
 When you are happy with what is on local `main`, promote it once. You can do this from any of three places:
 
-- **Agent Center Preview:** open the Agent Center project and choose **Promote … to Agent Center** in the title bar.
-- **Agent Center:** choose **Update to …** in the title bar.
+- **Agent Center Preview:** click **Promote** beside **New feature** in the title bar of any project, or in the Agent Center project choose **Promote … to Agent Center** from its update menu.
+- **Agent Center:** click **Update** beside **New feature**, or in the Agent Center project choose **Update to …** from its update menu.
 - **A terminal:** run `npm run promote`.
 
 The new snapshot is built in the background while you keep working. Only one update builds at a time, whichever app or terminal asked for it. When it is ready, Agent Center restarts into it as soon as no agent is running, and every project window that was open comes back. Agent Center Preview never restarts for a promotion.

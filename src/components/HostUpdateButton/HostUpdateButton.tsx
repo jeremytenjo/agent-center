@@ -7,29 +7,41 @@ import { useHostView } from '../../hooks/useHostView/useHostView'
 
 export type TitleBarUpdate =
   | { visible: false }
-  | { visible: true; label: string; title: string; canUpdate: boolean }
+  | {
+      visible: true
+      label: string
+      title: string
+      canUpdate: boolean
+      /** Shown while the click is being handed to the updater. */
+      busyLabel: string
+    }
 
 const short = (commit: string | null | undefined): string => (commit ?? '').slice(0, 7)
 
 /**
- * The title bar's Update button, shown beside New feature while
- * Agent Center runs a snapshot older than local main (the code Agent Center
- * Preview runs). Agent Center Preview never shows it, and neither does the
- * Agent Center project, whose update controls already offer the update.
+ * The title bar button shown beside New feature while Agent Center runs a
+ * snapshot older than local main, the code Agent Center Preview runs. In
+ * Agent Center it reads Update; in Agent Center Preview it reads Promote and
+ * builds Agent Center from local main. It shows on the projects screen too.
+ * The Agent Center project shows neither, since its update controls already
+ * offer both.
  */
 export function titleBarUpdate(view: HostView | undefined): TitleBarUpdate {
-  if (!view?.available || view.build !== 'everyday' || view.isHostProject)
-    return { visible: false }
-  if (!view.current) return { visible: false }
+  if (!view?.available || view.isHostProject || !view.current) return { visible: false }
+  const dev = view.build === 'dev'
+  if (!dev && view.build !== 'everyday') return { visible: false }
+  const busyLabel = dev ? 'Promoting…' : 'Updating…'
   if (view.preparing || view.update?.phase === 'preparing')
     return {
       visible: true,
-      label: 'Updating…',
-      title:
-        'Preparing the update in the background. Agent Center restarts into it once no agent is running, and your project windows reopen.',
+      label: busyLabel,
+      title: dev
+        ? 'Building Agent Center from local main in the background. It restarts into the update once no agent runs there.'
+        : 'Preparing the update in the background. Agent Center restarts into it once no agent is running, and your project windows reopen.',
       canUpdate: false,
+      busyLabel,
     }
-  if (view.restartPending)
+  if (!dev && view.restartPending)
     return {
       visible: true,
       label: 'Restarts when agents finish',
@@ -38,17 +50,27 @@ export function titleBarUpdate(view: HostView | undefined): TitleBarUpdate {
           ? `${view.update.reason} Agent Center restarts into the update when it finishes, and your project windows reopen.`
           : 'Agent Center is restarting into the update; your project windows reopen.',
       canUpdate: false,
+      busyLabel,
     }
   if (!view.updateAvailable) return { visible: false }
-  return {
-    visible: true,
-    label: 'Update',
-    title: `Agent Center runs ${short(view.current.commit)}; local main, which Agent Center Preview runs, is at ${short(view.latestCommit)}. Updating prepares it in the background and restarts once no agent is running.`,
-    canUpdate: true,
-  }
+  return dev
+    ? {
+        visible: true,
+        label: 'Promote',
+        title: `Agent Center runs ${short(view.current.commit)}; local main is at ${short(view.latestCommit)}. Promoting builds Agent Center from local main in the background, and it restarts into it once no agent runs there.`,
+        canUpdate: true,
+        busyLabel,
+      }
+    : {
+        visible: true,
+        label: 'Update',
+        title: `Agent Center runs ${short(view.current.commit)}; local main, which Agent Center Preview runs, is at ${short(view.latestCommit)}. Updating prepares it in the background and restarts once no agent is running.`,
+        canUpdate: true,
+        busyLabel,
+      }
 }
 
-/** Updates Agent Center to local main. Renders nothing when there is no update. */
+/** Updates or promotes Agent Center to local main. Renders nothing without an update. */
 export function HostUpdateButton() {
   const { data, mutate } = useHostView()
   const [starting, setStarting] = useState(false)
@@ -97,7 +119,7 @@ export function HostUpdateButton() {
         onClick={() => void run()}
       >
         <ArrowUpCircleIcon data-icon='inline-start' />
-        {starting ? 'Updating…' : update.label}
+        {starting ? update.busyLabel : update.label}
       </Button>
     </>
   )

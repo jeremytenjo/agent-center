@@ -49,8 +49,6 @@ test('Update stays hidden when there is nothing to update or it is offered elsew
   assert.deepEqual(titleBarUpdate(view({ updateAvailable: false, behind: 0 })), {
     visible: false,
   })
-  // Agent Center Preview is the newer build; it never shows Update.
-  assert.deepEqual(titleBarUpdate(view({ build: 'dev' })), { visible: false })
   // The Agent Center project already has its update controls.
   assert.deepEqual(titleBarUpdate(view({ isHostProject: true })), { visible: false })
   // Running from source there is no snapshot to update.
@@ -74,4 +72,26 @@ test('a running update keeps the button in place, disabled', () => {
   assert.equal(waiting.label, 'Restarts when agents finish')
   assert.equal(waiting.canUpdate, false)
   assert.match(waiting.title, /^An agent is running\./)
+})
+
+test('Agent Center Preview offers Promote while Agent Center is behind main', () => {
+  const promote = titleBarUpdate(view({ build: 'dev', runningFromSnapshot: false }))
+  assert.ok(promote.visible)
+  assert.equal(promote.label, 'Promote')
+  assert.equal(promote.canUpdate, true)
+  assert.equal(promote.busyLabel, 'Promoting…')
+  assert.match(promote.title, /runs aaaaaaa; local main is at bbbbbbb/)
+
+  const promoting = titleBarUpdate(view({ build: 'dev', preparing: true }))
+  assert.ok(promoting.visible)
+  assert.equal(promoting.label, 'Promoting…')
+  assert.equal(promoting.canUpdate, false)
+
+  assert.deepEqual(
+    titleBarUpdate(view({ build: 'dev', updateAvailable: false, behind: 0 })),
+    { visible: false },
+  )
+  assert.deepEqual(titleBarUpdate(view({ build: 'dev', isHostProject: true })), {
+    visible: false,
+  })
 })
