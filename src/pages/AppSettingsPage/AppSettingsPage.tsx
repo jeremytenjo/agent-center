@@ -12,9 +12,14 @@ import {
 } from '../../components/ui/empty'
 import { Skeleton } from '../../components/ui/skeleton'
 import { Tabs, TabsContent } from '../../components/ui/tabs'
-import type { AppSettingsTab, DebugSection } from '../../hooks/useHashRoute'
+import type {
+  AppSettingsTab,
+  ContentStudioSection,
+  DebugSection,
+} from '../../hooks/useHashRoute'
 import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { setActiveProviderScope } from '../../lib/providerScope/providerScope'
+import { ContentStudioSettings } from '../../modules/content/ui'
 import { AgentModelsPage } from '../AgentModelsPage/AgentModelsPage'
 import { AgentTypesPage } from '../AgentTypesPage/AgentTypesPage'
 import { AgentTypeDetailPage } from '../AgentTypeDetailPage/AgentTypeDetailPage'
@@ -26,6 +31,7 @@ import { PermissionsSettings } from './PermissionsSettings/PermissionsSettings'
 const APP_SETTINGS_TABS: { id: AppSettingsTab; label: string }[] = [
   { id: 'ai-providers', label: 'AI providers' },
   { id: 'agent-types', label: 'Agent types' },
+  { id: 'content-studio', label: 'Content Studio' },
   { id: 'permissions', label: 'Permissions' },
   { id: 'debug', label: 'Debug' },
 ]
@@ -38,6 +44,7 @@ const APP_SETTINGS_TABS: { id: AppSettingsTab; label: string }[] = [
 export function AppSettingsPage(props: {
   tab: AppSettingsTab
   section?: DebugSection
+  contentStudioSection?: ContentStudioSection
   typeId?: string
 }) {
   const [ready, setReady] = useState(false)
@@ -63,6 +70,9 @@ export function AppSettingsPage(props: {
       <AppSettingsContent
         tab={props.tab}
         {...(props.section ? { section: props.section } : {})}
+        {...(props.contentStudioSection
+          ? { contentStudioSection: props.contentStudioSection }
+          : {})}
         {...(props.typeId ? { typeId: props.typeId } : {})}
       />
     </SWRConfig>
@@ -72,6 +82,7 @@ export function AppSettingsPage(props: {
 function AppSettingsContent(props: {
   tab: AppSettingsTab
   section?: DebugSection
+  contentStudioSection?: ContentStudioSection
   typeId?: string
 }) {
   const { data, error } = useProviderSource()
@@ -79,6 +90,7 @@ function AppSettingsContent(props: {
   const debug = props.tab === 'debug'
   const permissions = props.tab === 'permissions'
   const providers = props.tab === 'ai-providers'
+  const contentStudio = props.tab === 'content-studio'
   return (
     <div
       className={
@@ -116,7 +128,9 @@ function AppSettingsContent(props: {
                   ? 'macOS access that Agent Center and the agents it runs share.'
                   : providers
                     ? 'Shared provider accounts and model defaults across projects.'
-                    : 'Agent types every project can start. A project can override them in its own settings.'}
+                    : contentStudio
+                      ? 'Publishing accounts shared by every project’s Content Studio.'
+                      : 'Agent types every project can start. A project can override them in its own settings.'}
             </p>
             <TabsContent value='ai-providers' className='flex flex-col gap-8'>
               {error ? (
@@ -172,6 +186,9 @@ function AppSettingsContent(props: {
               ) : (
                 <AgentTypesPage scope='global' />
               )}
+            </TabsContent>
+            <TabsContent value='content-studio' className='flex flex-col gap-6'>
+              <ContentStudioSettings section={props.contentStudioSection} />
             </TabsContent>
             <TabsContent value='permissions' className='flex flex-col gap-6'>
               <ComputerUseSetting />
