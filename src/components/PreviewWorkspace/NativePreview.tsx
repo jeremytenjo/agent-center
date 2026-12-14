@@ -86,6 +86,10 @@ declare global {
       controlInitiative?: (input: unknown) => Promise<unknown>
       isAlwaysOnTop: () => Promise<boolean>
       toggleAlwaysOnTop: () => Promise<boolean>
+      /** Narrows the window to the agents rail while Composer View is on. */
+      setComposerView?: (
+        request: { enabled: false } | { enabled: true; width: number },
+      ) => Promise<void>
       /** macOS Screen Recording and Accessibility access, which agents inherit. */
       systemPermissions?: () => Promise<SystemPermissionStatus>
       /** Shows the macOS prompt, or opens its System Settings pane once answered. */
@@ -94,7 +98,11 @@ declare global {
       ) => Promise<SystemPermissionStatus>
       /** Bring the app window and its UI web contents forward. */
       focusWindow?: () => void
-      showTitleBarMenu?: (props: { pinned?: boolean; agentsOpen?: boolean }) => void
+      showTitleBarMenu?: (props: {
+        pinned?: boolean
+        composerView?: boolean
+        agentsOpen?: boolean
+      }) => void
       onTitleBarMenuAction?: (callback: (action: string) => void) => () => void
       projectBootstrap?: () => Promise<ProjectStartup | null>
       saveProjectStartup?: (snapshot: WorkspaceStartupSnapshot) => Promise<void>

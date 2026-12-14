@@ -37,7 +37,10 @@ import {
 } from './browserControl/createBrowserControlServer/createBrowserControlServer'
 import { buildDockMenu } from './buildDockMenu/buildDockMenu'
 import { spawnProjectServer } from './spawnProjectServer/spawnProjectServer'
-import { buildTitleBarMenu } from './buildTitleBarMenu/buildTitleBarMenu'
+import {
+  buildTitleBarMenu,
+  type TitleBarMenuState,
+} from './buildTitleBarMenu/buildTitleBarMenu'
 import { buildTrayMenu, trayCountTitle } from './tray/tray'
 import { readInspectorRequest } from './inspectorRequest/inspectorRequest'
 import { launchScreenHtml } from './launchScreenHtml/launchScreenHtml'
@@ -99,10 +102,8 @@ import {
   createProjectSwitchQueue,
   projectIsolation,
 } from './projects/projectIsolation/projectIsolation'
-import {
-  readWindowPreferences,
-  writeWindowPreferences,
-} from './windowPreferences/windowPreferences'
+import { readWindowPreferences } from './windowPreferences/windowPreferences'
+import { registerWindowControls } from './windowControls/registerWindowControls'
 
 // An Electron Preview of Agent Center runs with its own user data folder, so it
 // never opens the host's projects, settings, or provider accounts.
@@ -1404,27 +1405,9 @@ if (hasSingleInstanceLock)
     installApplicationMenu()
     registerSystemPermissionHandlers()
     registerHandoffControl({ appFrame })
-    ipcMain.handle('window:toggle-always-on-top', (event) => {
-      const target = windowFor(event.sender)
-      if (!target) throw new Error('Invalid window')
-      const pinned = !target.window.isAlwaysOnTop()
-      target.window.setAlwaysOnTop(pinned)
-      const actual = target.window.isAlwaysOnTop()
-      try {
-        writeWindowPreferences({
-          directory: app.getPath('userData'),
-          alwaysOnTop: actual,
-        })
-      } catch (error) {
-        target.window.setAlwaysOnTop(!pinned)
-        throw error
-      }
-      return actual
-    })
-    ipcMain.handle('window:is-always-on-top', (event) => {
-      const target = windowFor(event.sender)
-      if (!target) throw new Error('Invalid window')
-      return target.window.isAlwaysOnTop()
+    registerWindowControls({
+      windowOf: (sender) => windowFor(sender)?.window,
+      userDataDirectory: app.getPath('userData'),
     })
     /**
      * Code Inspector opens the source line while the click still belongs to the
@@ -1439,21 +1422,16 @@ if (hasSingleInstanceLock)
       target.window.focus()
       target.window.webContents.focus()
     })
-    ipcMain.on(
-      'window:title-menu',
-      (event, props?: { pinned?: boolean; agentsOpen?: boolean }) => {
-        const window = windowFor(event.sender)?.window
-        if (!window) return
-        const { items } = buildTitleBarMenu({
-          agentsOpen: props?.agentsOpen,
-          pinned: props?.pinned,
-          onAction: (action) =>
-            window.webContents.send('window:title-menu-action', action),
-          onReload: () => void reloadHost({ window }),
-        })
-        Menu.buildFromTemplate(items).popup({ window })
-      },
-    )
+    ipcMain.on('window:title-menu', (event, props?: TitleBarMenuState) => {
+      const window = windowFor(event.sender)?.window
+      if (!window) return
+      const { items } = buildTitleBarMenu({
+        ...props,
+        onAction: (action) => window.webContents.send('window:title-menu-action', action),
+        onReload: () => void reloadHost({ window }),
+      })
+      Menu.buildFromTemplate(items).popup({ window })
+    })
     ipcMain.on('app:editable-focus', (event, editable) => {
       const target = windowFor(event.sender)
       if (target) target.editableFocus = editable === true

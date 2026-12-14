@@ -3,6 +3,8 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   isMac: process.platform === 'darwin',
   isAlwaysOnTop: () => ipcRenderer.invoke('window:is-always-on-top'),
   toggleAlwaysOnTop: () => ipcRenderer.invoke('window:toggle-always-on-top'),
+  setComposerView: (request: unknown) =>
+    ipcRenderer.invoke('window:composer-view', request),
   systemPermissions: () => ipcRenderer.invoke('permissions:status'),
   requestSystemPermission: (permission: string) =>
     ipcRenderer.invoke('permissions:request', permission),
