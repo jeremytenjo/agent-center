@@ -2,6 +2,7 @@ import { existsSync, watch, type FSWatcher } from 'node:fs'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { withWorktreeSnapshot } from '../../src/core/git/worktreeSnapshot/worktreeSnapshot'
 import { agentTrees } from '../../src/core/git/previewPromotion/previewPromotion'
 import { runGitOrThrow } from '../../src/core/git/runGit/runGit'
 
@@ -102,13 +103,68 @@ async function overlay(props: {
   }
   // git apply checks the entire patch before writing. The stage lives outside
   // the repository so neither the checkout nor its index can be modified.
-  if (patch)
-    await runGitOrThrow({
+  const apply = (input: string) =>
+    runGitOrThrow({
       root: props.stage,
       args: ['apply', '--no-index', '--whitespace=nowarn', '-'],
-      input: patch,
+      input,
       isolateEnv: true,
     })
+  if (patch) {
+    try {
+      await apply(patch)
+    } catch (error) {
+      // Main may already contain part of an agent edit. Let Git reconcile
+      // the shared lines, then apply only the remaining changes to our copy.
+      const main = (await git(props.root, ['rev-parse', 'HEAD'])).trim()
+      if (main === base) throw error
+      const paths = (
+        await git(props.path, [
+          'diff',
+          '--no-renames',
+          '--name-only',
+          '-z',
+          props.head,
+          '--',
+          ...sources,
+        ])
+      )
+        .split('\0')
+        .filter(Boolean)
+      const remaining = await withWorktreeSnapshot({
+        root: props.path,
+        head: props.head,
+        paths,
+        run: async ({ tree, git }) => {
+          const revision = (
+            await git([
+              'commit-tree',
+              tree,
+              '-p',
+              props.head,
+              '-m',
+              'Preview worktree edits',
+            ])
+          ).trim()
+          const merged = (
+            await git(['merge-tree', '--write-tree', main, revision])
+          ).trim()
+          return git([
+            'diff',
+            '--no-ext-diff',
+            '--no-textconv',
+            '--no-renames',
+            '--binary',
+            main,
+            merged,
+            '--',
+            ...sources,
+          ])
+        },
+      })
+      if (remaining) await apply(remaining)
+    }
+  }
   await sync(props.stage, additions)
 }
 

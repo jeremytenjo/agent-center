@@ -88,3 +88,14 @@ test('running Preview picks up worktree edits and removal', async (t) => {
   }
   assert.equal(existsSync(preview.destination), false)
 })
+
+test('Preview reconciles formatting already applied on main with agent edits', async (t) => {
+  const { root, path, git, destination } = await fixture(t)
+  await writeFile(join(root, 'src/app.ts'), 'formatted\n')
+  await git('commit', '-am', 'format')
+  await writeFile(join(path, 'src/app.ts'), 'formatted\n')
+  await writeFile(join(path, 'src/remove.ts'), 'edited\n')
+  const result = await refreshPreviewSources({ root, destination })
+  assert.deepEqual(result.skipped, [])
+  assert.equal(await readFile(join(destination, 'src/remove.ts'), 'utf8'), 'edited\n')
+})
