@@ -77,6 +77,10 @@ declare global {
       controlInitiative?: (input: unknown) => Promise<unknown>
       isAlwaysOnTop: () => Promise<boolean>
       toggleAlwaysOnTop: () => Promise<boolean>
+      /** Narrows the window to the agents rail while Composer View is on. */
+      setComposerView?: (
+        request: { enabled: false } | { enabled: true; width: number },
+      ) => Promise<void>
       /** macOS Screen Recording and Accessibility access, which agents inherit. */
       systemPermissions?: () => Promise<SystemPermissionStatus>
       /** Shows the macOS prompt, or opens its System Settings pane once answered. */

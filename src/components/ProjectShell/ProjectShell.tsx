@@ -1,8 +1,11 @@
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, type ReactNode } from 'react'
 
 import { AgentSidebar } from '../../pages/AgentCenterPage/AgentSidebar/AgentSidebar'
 import { useAgentRailOpen } from '../../hooks/useAgentRailOpen/useAgentRailOpen'
-import { useComposerView } from '../../hooks/useComposerView/useComposerView'
+import {
+  composerViewWindowWidth,
+  useComposerView,
+} from '../../hooks/useComposerView/useComposerView'
 import { useSetupConversationBootstrap } from '../../hooks/useSetupConversationBootstrap/useSetupConversationBootstrap'
 import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 import { useWorkspaces } from '../../lib/workspaceServers'
@@ -29,6 +32,18 @@ export function ProjectShell(props: {
 }) {
   const agents = useAgentRailOpen()
   const composerView = useComposerView()
+  useEffect(() => {
+    // The window narrows to the rail's width, so the rail fills it. Leaving the
+    // view restores the window's previous frame.
+    const bridge = window.agentCenterDesktop
+    void bridge
+      ?.setComposerView?.(
+        composerView.enabled
+          ? { enabled: true, width: composerViewWindowWidth() }
+          : { enabled: false },
+      )
+      .catch(() => undefined)
+  }, [composerView.enabled])
   const setup = useSetupConversationBootstrap()
   const workspaceId = useActiveWorkspaceId()
   const { data: workspaces } = useWorkspaces()

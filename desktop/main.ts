@@ -102,10 +102,8 @@ import {
   createProjectSwitchQueue,
   projectIsolation,
 } from './projects/projectIsolation/projectIsolation'
-import {
-  readWindowPreferences,
-  writeWindowPreferences,
-} from './windowPreferences/windowPreferences'
+import { readWindowPreferences } from './windowPreferences/windowPreferences'
+import { registerWindowControls } from './windowControls/registerWindowControls'
 
 // An Electron Preview of Agent Center runs with its own user data folder, so it
 // never opens the host's projects, settings, or provider accounts.
@@ -1407,27 +1405,9 @@ if (hasSingleInstanceLock)
     installApplicationMenu()
     registerSystemPermissionHandlers()
     registerHandoffControl({ appFrame })
-    ipcMain.handle('window:toggle-always-on-top', (event) => {
-      const target = windowFor(event.sender)
-      if (!target) throw new Error('Invalid window')
-      const pinned = !target.window.isAlwaysOnTop()
-      target.window.setAlwaysOnTop(pinned)
-      const actual = target.window.isAlwaysOnTop()
-      try {
-        writeWindowPreferences({
-          directory: app.getPath('userData'),
-          alwaysOnTop: actual,
-        })
-      } catch (error) {
-        target.window.setAlwaysOnTop(!pinned)
-        throw error
-      }
-      return actual
-    })
-    ipcMain.handle('window:is-always-on-top', (event) => {
-      const target = windowFor(event.sender)
-      if (!target) throw new Error('Invalid window')
-      return target.window.isAlwaysOnTop()
+    registerWindowControls({
+      windowOf: (sender) => windowFor(sender)?.window,
+      userDataDirectory: app.getPath('userData'),
     })
     /**
      * Code Inspector opens the source line while the click still belongs to the
