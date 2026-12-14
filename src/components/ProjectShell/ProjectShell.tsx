@@ -2,6 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react'
 
 import { AgentSidebar } from '../../pages/AgentCenterPage/AgentSidebar/AgentSidebar'
 import { useAgentRailOpen } from '../../hooks/useAgentRailOpen/useAgentRailOpen'
+import { useComposerView } from '../../hooks/useComposerView/useComposerView'
 import { useSetupConversationBootstrap } from '../../hooks/useSetupConversationBootstrap/useSetupConversationBootstrap'
 import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 import { useWorkspaces } from '../../lib/workspaceServers'
@@ -17,7 +18,8 @@ export function useProjectSetupConversation() {
  * The project-wide shell: the agents rail (including the built-in setup
  * assistant conversation) on the left, full height, and the page content to its
  * right. Every desktop project page uses it so agents stay reachable without
- * opening the workspace.
+ * opening the workspace. In Composer View the rail fills the window and the
+ * header and page content stay mounted but hidden.
  */
 export function ProjectShell(props: {
   header?: ReactNode
@@ -26,6 +28,7 @@ export function ProjectShell(props: {
   onCreateFeature?: () => void
 }) {
   const agents = useAgentRailOpen()
+  const composerView = useComposerView()
   const setup = useSetupConversationBootstrap()
   const workspaceId = useActiveWorkspaceId()
   const { data: workspaces } = useWorkspaces()
@@ -41,8 +44,9 @@ export function ProjectShell(props: {
       : null
   return (
     <div className='flex h-screen min-h-0 overflow-hidden bg-background text-foreground'>
-      {agents.open ? (
+      {agents.open || composerView.enabled ? (
         <AgentSidebar
+          docked={composerView.enabled}
           autoOpenConversationId={autoOpenConversationId}
           hideSetupBanner
           onCreateFeature={props.onCreateFeature}
@@ -65,7 +69,12 @@ export function ProjectShell(props: {
           }
         />
       ) : null}
-      <div className='flex min-h-0 min-w-0 flex-1 flex-col'>
+      <div
+        // The hidden attribute keeps the workspace mounted, so its panels and
+        // previews survive while Composer View is on.
+        hidden={composerView.enabled}
+        className='flex min-h-0 min-w-0 flex-1 flex-col'
+      >
         {props.header}
         <main
           {...(props.scroll ? { 'data-project-scroll': '' } : {})}

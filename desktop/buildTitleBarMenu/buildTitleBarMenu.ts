@@ -1,13 +1,23 @@
 import type { MenuItemConstructorOptions } from 'electron'
 
-type TitleBarAction = 'toggle-agents' | 'toggle-pin' | 'open-app-settings'
+type TitleBarAction =
+  | 'toggle-agents'
+  | 'toggle-pin'
+  | 'toggle-composer-view'
+  | 'open-app-settings'
 
-export function buildTitleBarMenu(props: {
+export type TitleBarMenuState = {
   agentsOpen?: boolean
   pinned?: boolean
-  onAction: (action: TitleBarAction) => void
-  onReload: () => void
-}): { items: MenuItemConstructorOptions[] } {
+  composerView?: boolean
+}
+
+export function buildTitleBarMenu(
+  props: TitleBarMenuState & {
+    onAction: (action: TitleBarAction) => void
+    onReload: () => void
+  },
+): { items: MenuItemConstructorOptions[] } {
   const items: MenuItemConstructorOptions[] = []
   if (typeof props.agentsOpen === 'boolean') {
     items.push(
@@ -24,6 +34,14 @@ export function buildTitleBarMenu(props: {
   if (!props.pinned) {
     items.push(
       { label: 'Pin to Top', click: () => props.onAction('toggle-pin') },
+      { type: 'separator' },
+    )
+  }
+  // Composer View is a project-page mode, like the agents rail. It leaves the
+  // window through the title bar icon, as Pin to Top does.
+  if (typeof props.agentsOpen === 'boolean' && !props.composerView) {
+    items.push(
+      { label: 'Composer View', click: () => props.onAction('toggle-composer-view') },
       { type: 'separator' },
     )
   }

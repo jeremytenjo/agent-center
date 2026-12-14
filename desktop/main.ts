@@ -37,7 +37,10 @@ import {
 } from './browserControl/createBrowserControlServer/createBrowserControlServer'
 import { buildDockMenu } from './buildDockMenu/buildDockMenu'
 import { spawnProjectServer } from './spawnProjectServer/spawnProjectServer'
-import { buildTitleBarMenu } from './buildTitleBarMenu/buildTitleBarMenu'
+import {
+  buildTitleBarMenu,
+  type TitleBarMenuState,
+} from './buildTitleBarMenu/buildTitleBarMenu'
 import { buildTrayMenu, trayCountTitle } from './tray/tray'
 import { readInspectorRequest } from './inspectorRequest/inspectorRequest'
 import { launchScreenHtml } from './launchScreenHtml/launchScreenHtml'
@@ -1439,21 +1442,16 @@ if (hasSingleInstanceLock)
       target.window.focus()
       target.window.webContents.focus()
     })
-    ipcMain.on(
-      'window:title-menu',
-      (event, props?: { pinned?: boolean; agentsOpen?: boolean }) => {
-        const window = windowFor(event.sender)?.window
-        if (!window) return
-        const { items } = buildTitleBarMenu({
-          agentsOpen: props?.agentsOpen,
-          pinned: props?.pinned,
-          onAction: (action) =>
-            window.webContents.send('window:title-menu-action', action),
-          onReload: () => void reloadHost({ window }),
-        })
-        Menu.buildFromTemplate(items).popup({ window })
-      },
-    )
+    ipcMain.on('window:title-menu', (event, props?: TitleBarMenuState) => {
+      const window = windowFor(event.sender)?.window
+      if (!window) return
+      const { items } = buildTitleBarMenu({
+        ...props,
+        onAction: (action) => window.webContents.send('window:title-menu-action', action),
+        onReload: () => void reloadHost({ window }),
+      })
+      Menu.buildFromTemplate(items).popup({ window })
+    })
     ipcMain.on('app:editable-focus', (event, editable) => {
       const target = windowFor(event.sender)
       if (target) target.editableFocus = editable === true

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { CheckIcon, EllipsisIcon, PlusIcon } from 'lucide-react'
+import { CheckIcon, EllipsisIcon, MessageSquareIcon, PlusIcon } from 'lucide-react'
 import { PinStateIcon } from '../ui/PinStateIcon'
 import { ProviderUsageStatus } from '../ProviderUsageStatus/ProviderUsageStatus'
 import { HostUpdateControls } from '../HostUpdateControls/HostUpdateControls'
@@ -19,6 +19,7 @@ import {
 import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 import { Button } from '../ui/button'
 import { useAgentRailOpen } from '../../hooks/useAgentRailOpen/useAgentRailOpen'
+import { useComposerView } from '../../hooks/useComposerView/useComposerView'
 import { getProjectStartup } from '../../lib/projectStartup/projectStartup'
 import { NEW_FEATURE_EVENT } from '../../lib/newFeatureEvent'
 import { requestOpenNotification } from '../../lib/openNotificationEvent'
@@ -134,6 +135,7 @@ export function DesktopTitleBar() {
   const agentsRail = useAgentRailOpen()
   const toggleAgentsRef = useRef(agentsRail.toggle)
   toggleAgentsRef.current = agentsRail.toggle
+  const composerView = useComposerView()
   usePendingConversation()
   useEffect(() => {
     // The host hands over notifications opened from the bell or from macOS,
@@ -151,6 +153,7 @@ export function DesktopTitleBar() {
     return window.agentCenterDesktop?.onTitleBarMenuAction?.((action) => {
       if (action === 'toggle-pin') void togglePinRef.current()
       if (action === 'toggle-agents') toggleAgentsRef.current()
+      if (action === 'toggle-composer-view') composerView.toggle()
       if (action === 'open-app-settings')
         window.location.hash = withAgentCenterParams('#/settings/ai-providers')
     })
@@ -365,6 +368,20 @@ export function DesktopTitleBar() {
           }
           placement='titlebar'
         />
+        {composerView.enabled ? (
+          <Button
+            type='button'
+            variant='titlebar'
+            size='icon-xs'
+            className='[app-region:no-drag]'
+            aria-label='Exit Composer View'
+            aria-pressed
+            title='Exit Composer View'
+            onClick={composerView.toggle}
+          >
+            <MessageSquareIcon className='size-3.5' />
+          </Button>
+        ) : null}
         {pinned ? (
           <Button
             type='button'
@@ -390,6 +407,7 @@ export function DesktopTitleBar() {
           onClick={() =>
             window.agentCenterDesktop?.showTitleBarMenu?.({
               pinned,
+              composerView: composerView.enabled,
               // The agents sidebar toggle lives in this menu; pages outside a
               // project have no sidebar.
               ...(outsideProject ? {} : { agentsOpen: agentsRail.open }),

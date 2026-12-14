@@ -85,7 +85,11 @@ declare global {
       ) => Promise<SystemPermissionStatus>
       /** Bring the app window and its UI web contents forward. */
       focusWindow?: () => void
-      showTitleBarMenu?: (props: { pinned?: boolean; agentsOpen?: boolean }) => void
+      showTitleBarMenu?: (props: {
+        pinned?: boolean
+        composerView?: boolean
+        agentsOpen?: boolean
+      }) => void
       onTitleBarMenuAction?: (callback: (action: string) => void) => () => void
       projectBootstrap?: () => Promise<ProjectStartup | null>
       saveProjectStartup?: (snapshot: WorkspaceStartupSnapshot) => Promise<void>
