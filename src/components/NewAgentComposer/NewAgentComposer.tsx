@@ -29,6 +29,11 @@ import {
   SETUP_ASSISTANT_AGENT_TYPE_ID,
   type AgentType,
 } from '../../schemas/agentType.schema'
+import type {
+  AgentModelSettingsView,
+  AgentModelTypeDefault,
+} from '../../schemas/agentModel.schema'
+import { connectedModelFor } from '../../lib/agentModels'
 import { apiGet, apiPost } from '../../utils/api'
 import { capitalizeName } from '../../lib/formatName'
 import { cn } from '../../lib/utils'
@@ -56,7 +61,10 @@ const agentTypeIcons: Record<string, LucideIcon> = {
 const iconOf = (type: AgentType | null): LucideIcon =>
   (type && agentTypeIcons[type.id]) ?? BotIcon
 
-type TypesResponse = { types: AgentType[] }
+type TypesResponse = {
+  types: AgentType[]
+  startDefaults: Record<string, AgentModelTypeDefault>
+}
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : 'Could not start the conversation.'
@@ -87,6 +95,23 @@ export function NewAgentComposer(props: NewAgentComposerProps) {
     types[0] ??
     null
 
+  const models = useSWR<AgentModelSettingsView>('/api/agent-models', (path: string) =>
+    apiGet<AgentModelSettingsView>({ path }),
+  )
+  const settings = models.data
+  const [override, setOverride] = useState<AgentModelTypeDefault | null>(null)
+  const start = selectedType && typesResource.data?.startDefaults[selectedType.id]
+  const choice =
+    settings &&
+    start &&
+    connectedModelFor({
+      models: settings.models,
+      defaultModelId: settings.defaultModelId,
+      defaultEffort: settings.defaultEffort,
+      modelId: override?.modelId ?? start.modelId,
+      effort: override?.effort ?? start.effort,
+    })
+
   const [draft, setDraft] = useState('')
   const [attachments, setAttachments] = useState<File[]>([])
   const [sending, setSending] = useState(false)
@@ -103,7 +128,11 @@ export function NewAgentComposer(props: NewAgentComposerProps) {
     try {
       const created = await apiPost<{ conversation: { id: string } }>({
         path: '/api/agent-conversations',
-        body: { typeId: selectedType.id },
+        body: {
+          typeId: selectedType.id,
+          modelId: choice?.modelId,
+          effort: choice?.effort,
+        },
       })
       conversationId = created.conversation.id
       const encoded = await encodeAttachments({ files: attachments })
@@ -139,7 +168,7 @@ export function NewAgentComposer(props: NewAgentComposerProps) {
           type='button'
           size='sm'
           variant='ghost'
-          className='min-w-0 gap-1 rounded-full'
+          className='min-w-0 max-w-[calc(100%-2.5rem)] gap-1 rounded-full'
           aria-label={
             selectedType
               ? `Agent type: ${capitalizeName(selectedType.name)}`
@@ -164,7 +193,10 @@ export function NewAgentComposer(props: NewAgentComposerProps) {
           return (
             <DropdownMenuItem
               key={type.id}
-              onSelect={() => setChosenTypeId(type.id)}
+              onSelect={() => {
+                if (type.id !== selectedType?.id) setOverride(null)
+                setChosenTypeId(type.id)
+              }}
               className='flex items-start gap-2'
             >
               <TypeIcon aria-hidden='true' className='mt-0.5 size-4 shrink-0' />
@@ -241,6 +273,20 @@ export function NewAgentComposer(props: NewAgentComposerProps) {
           setAttachments(next)
         }}
         leadingControls={typeMenu}
+        model={
+          settings && start
+            ? {
+                settings,
+                modelId: choice?.modelId,
+                effort: choice?.effort,
+                disabled: sending,
+                onChange: (modelId) =>
+                  setOverride({ modelId, effort: choice?.effort ?? start.effort }),
+                onEffortChange: (effort) =>
+                  setOverride({ modelId: choice?.modelId ?? start.modelId, effort }),
+              }
+            : null
+        }
         onSend={() => void send()}
         sendDisabled={
           sending || !selectedType || (!draft.trim() && attachments.length === 0)
@@ -252,9 +298,9 @@ export function NewAgentComposer(props: NewAgentComposerProps) {
         placeholder='Ask a new agent anything…'
         maxLength={12000}
       />
-      {error || typesResource.error ? (
+      {error || typesResource.error || models.error ? (
         <p role='alert' className='text-sm text-destructive'>
-          {error ?? messageOf(typesResource.error)}
+          {error ?? messageOf(typesResource.error ?? models.error)}
         </p>
       ) : null}
     </div>
