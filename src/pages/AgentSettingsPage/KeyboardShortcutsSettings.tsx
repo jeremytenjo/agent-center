@@ -168,7 +168,7 @@ export function KeyboardShortcutsSettings() {
                         {keycaps.map((key, index) => (
                           <kbd
                             key={`${key}-${index}`}
-                            className='rounded border border-border/70 bg-background/60 px-1.5 py-0.5 font-mono text-[11px] leading-none text-foreground'
+                            className='rounded-lg border border-border/70 bg-background/60 px-1.5 py-0.5 font-mono text-[11px] leading-none text-foreground'
                           >
                             {key}
                           </kbd>

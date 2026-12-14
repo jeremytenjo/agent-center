@@ -206,7 +206,7 @@ export function HandoffLiveOutput(props: {
           </span>
           <StatusText label={runStatus.label} tone={runStatus.tone} />
           {execution?.live ? (
-            <span className='rounded bg-info/15 px-1.5 py-0.5 text-[10px] font-medium text-info'>
+            <span className='rounded-lg bg-info/15 px-1.5 py-0.5 text-[10px] font-medium text-info'>
               Live
             </span>
           ) : (
@@ -538,7 +538,7 @@ export function HandoffLiveOutput(props: {
                     <button
                       type='button'
                       onClick={() => props.onSelectRun(item.id, item.revision)}
-                      className={`flex w-full flex-wrap items-center gap-x-2 rounded px-1.5 py-1 text-left transition-colors hover:bg-muted/50 ${
+                      className={`flex w-full flex-wrap items-center gap-x-2 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-muted/50 ${
                         active ? 'bg-muted/40 font-medium' : ''
                       }`}
                     >

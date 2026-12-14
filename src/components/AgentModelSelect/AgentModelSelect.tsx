@@ -353,7 +353,7 @@ export function AgentModelSelect(props: AgentModelSelectProps) {
                 {effortIndicator ? (
                   <span
                     aria-hidden='true'
-                    className='absolute top-0.5 bottom-0.5 rounded bg-background shadow-sm transition-[left,width] duration-200 ease-out'
+                    className='absolute top-0.5 bottom-0.5 rounded-lg bg-background shadow-sm transition-[left,width] duration-200 ease-out'
                     style={{ left: effortIndicator.left, width: effortIndicator.width }}
                   />
                 ) : null}
@@ -371,7 +371,7 @@ export function AgentModelSelect(props: AgentModelSelectProps) {
                       disabled={props.disabled}
                       onClick={() => props.onEffortChange?.(level)}
                       className={cn(
-                        'relative z-10 rounded px-1.5 py-0.5 text-xs transition-colors disabled:opacity-50',
+                        'relative z-10 rounded-lg px-1.5 py-0.5 text-xs transition-colors disabled:opacity-50',
                         active
                           ? 'text-foreground'
                           : 'text-muted-foreground hover:text-foreground',

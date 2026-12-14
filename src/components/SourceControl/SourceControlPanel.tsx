@@ -545,7 +545,7 @@ export function SourceControlPanel(props: {
                         </span>
                         <span
                           className={cn(
-                            'flex h-[18px] min-w-[18px] items-center justify-center rounded bg-muted px-1 text-[11px] font-semibold',
+                            'flex h-[18px] min-w-[18px] items-center justify-center rounded-lg bg-muted px-1 text-[11px] font-semibold',
                             statusTone(file.status),
                           )}
                         >

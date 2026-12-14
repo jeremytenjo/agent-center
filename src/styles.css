@@ -58,13 +58,15 @@
   --color-review: var(--review);
   --color-info-foreground: var(--info-foreground);
   --color-background: var(--background);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  /* One corner radius everywhere: every size resolves to --radius. */
+  --radius-xs: var(--radius);
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-xl: var(--radius);
+  --radius-2xl: var(--radius);
+  --radius-3xl: var(--radius);
+  --radius-4xl: var(--radius);
 }
 
 :root {
@@ -93,7 +95,7 @@
   --chart-4: #7a5ad8;
   --chart-5: #c94a4a;
   --syntax-string: #4d7c0f;
-  --radius: 0.875rem;
+  --radius: 10px;
   --sidebar: #ffffff;
   --sidebar-foreground: #161616;
   --sidebar-primary: #161616;
@@ -318,5 +320,5 @@
 .agent-center-subtabs .dv-tab {
   margin: 3px 2px;
   padding: 0.25rem 0.5rem;
-  border-radius: 6px;
+  border-radius: var(--radius);
 }

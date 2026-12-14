@@ -1315,7 +1315,7 @@ export function AgentCenterPage(props: {
               {selectedAgent?.worktreeBranch ? (
                 <p className='text-xs text-muted-foreground'>
                   Worktree{' '}
-                  <code className='rounded bg-muted px-1 py-0.5 text-[11px]'>
+                  <code className='rounded-lg bg-muted px-1 py-0.5 text-[11px]'>
                     {selectedAgent.worktreeBranch}
                   </code>
                 </p>

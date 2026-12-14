@@ -346,7 +346,7 @@ export function HandoffArtifacts(props: {
                         test assertions.
                       </p>
                       {item.runtimeEvidence.outputPreview ? (
-                        <pre className='max-h-48 overflow-auto rounded bg-background/70 p-2 font-mono text-[10px] whitespace-pre-wrap break-words'>
+                        <pre className='max-h-48 overflow-auto rounded-lg bg-background/70 p-2 font-mono text-[10px] whitespace-pre-wrap break-words'>
                           {item.runtimeEvidence.outputPreview}
                           {item.runtimeEvidence.truncated ? '\n… [truncated]' : ''}
                         </pre>
@@ -379,7 +379,7 @@ export function HandoffArtifacts(props: {
                 {shot.available && shot.previewUrl ? (
                   <ChatImage src={shot.previewUrl} alt={shot.label} thumbnail />
                 ) : (
-                  <p className='rounded bg-muted/40 p-2 text-[10px] text-muted-foreground'>
+                  <p className='rounded-lg bg-muted/40 p-2 text-[10px] text-muted-foreground'>
                     {shot.unavailableReason ?? 'Screenshot unavailable.'}
                   </p>
                 )}

@@ -148,7 +148,7 @@ export function StudioMarkdown(props: {
   mediaUrl?: (source: string) => string | undefined
 }) {
   return (
-    <div className='flex flex-col gap-3 break-words [&_a]:underline [&_blockquote]:border-l [&_blockquote]:pl-3 [&_h1]:text-xl [&_h2]:text-lg [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:overflow-auto [&_pre]:rounded [&_pre]:bg-muted [&_pre]:p-3 [&_ul]:list-disc [&_ul]:pl-5'>
+    <div className='flex flex-col gap-3 break-words [&_a]:underline [&_blockquote]:border-l [&_blockquote]:pl-3 [&_h1]:text-xl [&_h2]:text-lg [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:overflow-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_ul]:list-disc [&_ul]:pl-5'>
       <Markdown
         skipHtml
         remarkPlugins={[remarkGfm]}
