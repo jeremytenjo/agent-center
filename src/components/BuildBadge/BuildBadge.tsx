@@ -8,10 +8,12 @@ export function BuildBadge() {
   return (
     <Badge
       variant='warning'
-      className='[app-region:no-drag]'
+      className='[app-region:no-drag] max-[480px]:size-5 max-[480px]:px-0'
       title='Agent Center Preview runs live from this checkout and shares your data with Agent Center.'
     >
-      Preview
+      <span>
+        P<span className='max-[480px]:sr-only'>review</span>
+      </span>
     </Badge>
   )
 }

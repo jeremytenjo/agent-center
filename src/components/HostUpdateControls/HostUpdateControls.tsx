@@ -160,7 +160,10 @@ export function HostUpdateControls() {
             type='button'
             variant='titlebar'
             size='xs'
-            className={cn('[app-region:no-drag]', summary.highlight && 'text-info')}
+            className={cn(
+              '[app-region:no-drag] max-md:size-6 max-md:px-0!',
+              summary.highlight && 'text-info',
+            )}
             title={summary.title}
             disabled={pending !== null}
           >
@@ -169,10 +172,15 @@ export function HostUpdateControls() {
             ) : (
               <GitCommitIcon data-icon='inline-start' />
             )}
-            {pending === 'rollback' ? 'Rolling Back…' : summary.label}
+            <span className='max-md:sr-only'>
+              {pending === 'rollback' ? 'Rolling Back…' : summary.label}
+            </span>
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align='end' className='w-72 [app-region:no-drag]'>
+        <DropdownMenuContent
+          align='end'
+          className='w-[min(18rem,calc(100vw-1rem))] [app-region:no-drag]'
+        >
           <p className='px-2 py-1.5 text-xs text-pretty text-muted-foreground'>
             {summary.title}
           </p>
@@ -197,7 +205,7 @@ export function HostUpdateControls() {
       {error || summary.error ? (
         <span
           role='alert'
-          className='max-w-80 truncate text-xs text-destructive [app-region:no-drag]'
+          className='max-w-[min(15vw,20rem)] truncate max-sm:sr-only text-xs text-destructive [app-region:no-drag]'
           title={error || summary.error}
         >
           {error || summary.error}

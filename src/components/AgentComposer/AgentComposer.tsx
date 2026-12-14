@@ -391,9 +391,11 @@ export function AgentComposer(props: AgentComposerProps) {
           input
         )}
         <div
-          className={
-            isFull ? 'flex flex-wrap items-center gap-2' : 'flex items-center gap-1'
-          }
+          className={cn(
+            'flex items-center gap-1',
+            (isFull || props.leadingControls) && 'flex-wrap',
+            isFull && 'gap-2',
+          )}
         >
           {!props.attachmentsDisabled ? (
             <Button
@@ -473,6 +475,7 @@ export function AgentComposer(props: AgentComposerProps) {
               </Button>
             ) : props.model ? (
               <AgentModelSelect
+                className='shrink'
                 models={props.model.settings.models}
                 defaultModelId={props.model.settings.defaultModelId}
                 modelId={props.model.modelId}

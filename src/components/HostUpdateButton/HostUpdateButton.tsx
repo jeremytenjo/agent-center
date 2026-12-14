@@ -131,7 +131,7 @@ export function HostUpdateButton() {
       {!review && (error || failure) ? (
         <span
           role='alert'
-          className='max-w-80 truncate text-xs text-destructive [app-region:no-drag]'
+          className='max-w-[min(15vw,20rem)] truncate max-sm:sr-only text-xs text-destructive [app-region:no-drag]'
           title={error || failure}
         >
           {error || failure}
@@ -141,7 +141,10 @@ export function HostUpdateButton() {
         type='button'
         variant='titlebar'
         size='xs'
-        className={cn('[app-region:no-drag]', !update.upToDate && 'text-info')}
+        className={cn(
+          '[app-region:no-drag] max-md:size-6 max-md:px-0!',
+          !update.upToDate && 'text-info',
+        )}
         title={update.title}
         disabled={!update.canUpdate || starting}
         onClick={() => {
@@ -156,7 +159,9 @@ export function HostUpdateButton() {
         ) : (
           <ArrowUpCircleIcon data-icon='inline-start' />
         )}
-        {starting ? update.busyLabel : update.label}
+        <span className='max-md:sr-only'>
+          {starting ? update.busyLabel : update.label}
+        </span>
       </Button>
     </>
   )

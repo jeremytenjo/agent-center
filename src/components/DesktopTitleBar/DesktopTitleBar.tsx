@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { CheckIcon, EllipsisIcon, MessageSquareIcon, PlusIcon } from 'lucide-react'
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  EllipsisIcon,
+  FolderIcon,
+  MessageSquareIcon,
+  PlusIcon,
+} from 'lucide-react'
 import { PinStateIcon } from '../ui/PinStateIcon'
 import { ProviderUsageStatus } from '../ProviderUsageStatus/ProviderUsageStatus'
 import { HostUpdateControls } from '../HostUpdateControls/HostUpdateControls'
@@ -30,6 +37,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from '../ui/dropdown-menu'
 
 function BreadcrumbMenu(props: {
@@ -109,7 +117,7 @@ function BreadcrumbMenu(props: {
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align='start'
-        className='max-h-80 overflow-y-auto [app-region:no-drag]'
+        className='max-h-80 max-w-[calc(100vw-1rem)] overflow-y-auto [app-region:no-drag]'
         onPointerEnter={cancelClose}
         onPointerLeave={scheduleClose}
         onCloseAutoFocus={(event) => {
@@ -197,6 +205,72 @@ export function DesktopTitleBar() {
       : '#/workspace'
   }
 
+  const projectOptions = (
+    <>
+      {' '}
+      {otherProjects.map((project) => (
+        <DropdownMenuItem
+          key={project.path}
+          disabled={!project.available}
+          onSelect={() => {
+            setProjectError('')
+            void window.agentCenterDesktop
+              ?.openProject(project.path)
+              .catch((error: unknown) => {
+                setProjectError(error instanceof Error ? error.message : String(error))
+              })
+          }}
+        >
+          {project.favicon ? (
+            <img
+              src={project.favicon}
+              alt=''
+              aria-hidden='true'
+              className='size-4 shrink-0 rounded-sm object-contain'
+            />
+          ) : null}
+          <span className='truncate'>{project.name}</span>
+          {!project.available ? (
+            <span className='ml-auto text-xs text-muted-foreground'>Unavailable</span>
+          ) : null}
+        </DropdownMenuItem>
+      ))}
+      {projectsError ? (
+        <DropdownMenuItem disabled>Could not load projects</DropdownMenuItem>
+      ) : !projects ? (
+        <DropdownMenuItem disabled>Loading projects…</DropdownMenuItem>
+      ) : otherProjects.length === 0 ? (
+        <DropdownMenuItem disabled>No other projects</DropdownMenuItem>
+      ) : null}
+    </>
+  )
+  const workspaceOptions = (
+    <>
+      {' '}
+      {loadError ? (
+        <DropdownMenuItem disabled>Could not load workspaces</DropdownMenuItem>
+      ) : !data ? (
+        <DropdownMenuItem disabled>Loading workspaces…</DropdownMenuItem>
+      ) : (
+        data.workspaces.map((workspace) => {
+          const active = workspace.id === activeWorkspace?.id
+          return (
+            <DropdownMenuItem
+              key={workspace.id}
+              onSelect={() => chooseWorkspace(workspace)}
+              className='gap-3'
+            >
+              <CheckIcon
+                aria-hidden='true'
+                className={cn('size-3.5 shrink-0', active ? 'opacity-100' : 'opacity-0')}
+              />
+              <span className='min-w-0 truncate'>{workspace.name}</span>
+            </DropdownMenuItem>
+          )
+        })
+      )}
+    </>
+  )
   const items: BreadcrumbItem[] = [
     { label: 'Agent Center', href: withAgentCenterParams('#/projects') },
   ]
@@ -220,42 +294,7 @@ export function DesktopTitleBar() {
             ) : undefined
           }
         >
-          {otherProjects.map((project) => (
-            <DropdownMenuItem
-              key={project.path}
-              disabled={!project.available}
-              onSelect={() => {
-                setProjectError('')
-                void window.agentCenterDesktop
-                  ?.openProject(project.path)
-                  .catch((error: unknown) => {
-                    setProjectError(
-                      error instanceof Error ? error.message : String(error),
-                    )
-                  })
-              }}
-            >
-              {project.favicon ? (
-                <img
-                  src={project.favicon}
-                  alt=''
-                  aria-hidden='true'
-                  className='size-4 shrink-0 rounded-sm object-contain'
-                />
-              ) : null}
-              <span className='truncate'>{project.name}</span>
-              {!project.available ? (
-                <span className='ml-auto text-xs text-muted-foreground'>Unavailable</span>
-              ) : null}
-            </DropdownMenuItem>
-          ))}
-          {projectsError ? (
-            <DropdownMenuItem disabled>Could not load projects</DropdownMenuItem>
-          ) : !projects ? (
-            <DropdownMenuItem disabled>Loading projects…</DropdownMenuItem>
-          ) : otherProjects.length === 0 ? (
-            <DropdownMenuItem disabled>No other projects</DropdownMenuItem>
-          ) : null}
+          {projectOptions}
         </BreadcrumbMenu>
       ),
     })
@@ -272,31 +311,7 @@ export function DesktopTitleBar() {
       label: workspaceName,
       content: (
         <BreadcrumbMenu label={workspaceName} current>
-          {loadError ? (
-            <DropdownMenuItem disabled>Could not load workspaces</DropdownMenuItem>
-          ) : !data ? (
-            <DropdownMenuItem disabled>Loading workspaces…</DropdownMenuItem>
-          ) : (
-            data.workspaces.map((workspace) => {
-              const active = workspace.id === activeWorkspace?.id
-              return (
-                <DropdownMenuItem
-                  key={workspace.id}
-                  onSelect={() => chooseWorkspace(workspace)}
-                  className='gap-3'
-                >
-                  <CheckIcon
-                    aria-hidden='true'
-                    className={cn(
-                      'size-3.5 shrink-0',
-                      active ? 'opacity-100' : 'opacity-0',
-                    )}
-                  />
-                  <span className='min-w-0 truncate'>{workspace.name}</span>
-                </DropdownMenuItem>
-              )
-            })
-          )}
+          {workspaceOptions}
         </BreadcrumbMenu>
       ),
     })
@@ -328,11 +343,72 @@ export function DesktopTitleBar() {
   return (
     // macOS places the traffic lights 14px from the window edge and they span
     // about 58px, so 86px gives the breadcrumbs the same 14px gap after green.
-    <header className='flex h-8 shrink-0 items-center gap-2 border-b border-border bg-muted pl-[5.375rem] pr-2 [app-region:drag]'>
+    <header className='flex h-8 shrink-0 items-center gap-1 border-b border-border bg-muted pr-1 pl-[86px] [app-region:drag] sm:gap-2 sm:pr-2'>
       <Breadcrumbs
         items={items}
-        className='min-w-0 overflow-hidden [app-region:no-drag]'
+        className='hidden min-w-0 [app-region:no-drag] sm:block'
       />
+      <nav aria-label='Breadcrumb' className='min-w-0 [app-region:no-drag] sm:hidden'>
+        {outsideProject ? (
+          <a href={items[0].href} className='block truncate text-xs'>
+            Agent Center
+          </a>
+        ) : (
+          <DropdownMenu
+            modal={false}
+            onOpenChange={(open) => {
+              if (open) setShowProjectLogos(true)
+            }}
+          >
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant='titlebar'
+                size='xs'
+                className='max-w-full gap-1 px-0 text-foreground'
+                title={
+                  projectName
+                    ? projectName + ' · ' + workspaceName
+                    : 'Projects and workspaces'
+                }
+                aria-label='Projects and workspaces'
+              >
+                {projectFavicon ? (
+                  <img
+                    src={projectFavicon}
+                    alt=''
+                    className='size-4 shrink-0 rounded-sm object-contain'
+                  />
+                ) : (
+                  <FolderIcon className='size-4 min-[360px]:hidden' />
+                )}
+                <span className='hidden truncate min-[360px]:block'>
+                  {projectName ?? 'Agent Center'}
+                </span>
+                <ChevronDownIcon className='size-3' />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align='start'
+              className='max-h-[min(26rem,80vh)] w-[min(16rem,calc(100vw-1rem))] overflow-y-auto [app-region:no-drag]'
+            >
+              <DropdownMenuItem asChild>
+                <a href={items[0].href}>Agent Center</a>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <a href={withAgentCenterParams('#/')}>
+                  <span className='truncate'>{projectName ?? 'Project home'}</span>
+                </a>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <p className='px-2 py-1 text-xs text-muted-foreground'>Workspaces</p>
+              {workspaceOptions}
+              <DropdownMenuSeparator />
+              <p className='px-2 py-1 text-xs text-muted-foreground'>Other projects</p>
+              {projectOptions}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </nav>
       <BuildBadge />
       {projectError || workspaceError ? (
         <span
@@ -342,7 +418,7 @@ export function DesktopTitleBar() {
           {projectError || workspaceError}
         </span>
       ) : null}
-      <div className='ml-auto flex min-w-0 items-center gap-2'>
+      <div className='ml-auto flex shrink-0 items-center min-[400px]:gap-1 lg:gap-2'>
         {outsideProject ? null : <HostUpdateControls />}
         {outsideProject ? null : <ProviderUsageStatus />}
         {/* Promote / Update concern the app, not a project, so they show everywhere. */}
@@ -352,12 +428,12 @@ export function DesktopTitleBar() {
             type='button'
             variant='titlebar'
             size='xs'
-            className='[app-region:no-drag]'
+            className='[app-region:no-drag] max-lg:size-6 max-lg:px-0!'
             title='New feature (⇧⌘N)'
             onClick={() => window.dispatchEvent(new Event(NEW_FEATURE_EVENT))}
           >
             <PlusIcon data-icon='inline-start' />
-            New feature
+            <span className='max-lg:sr-only'>New feature</span>
           </Button>
         )}
         <NotificationPopover
