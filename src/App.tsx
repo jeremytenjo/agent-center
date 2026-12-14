@@ -190,6 +190,9 @@ export function App() {
       <AppSettingsPage
         tab={route.tab}
         {...(route.tab === 'debug' ? { section: route.section } : {})}
+        {...(route.tab === 'content-studio'
+          ? { contentStudioSection: route.section }
+          : {})}
         {...(route.tab === 'agent-types' && route.typeId ? { typeId: route.typeId } : {})}
       />
     )

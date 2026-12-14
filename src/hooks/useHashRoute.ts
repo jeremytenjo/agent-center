@@ -23,13 +23,20 @@ export const FEATURE_TABS: { id: FeatureTab; label: string }[] = [
   { id: 'implement', label: 'Review' },
 ]
 
-export type AppSettingsTab = 'ai-providers' | 'agent-types' | 'permissions' | 'debug'
+export type AppSettingsTab =
+  | 'ai-providers'
+  | 'agent-types'
+  | 'content-studio'
+  | 'permissions'
+  | 'debug'
 export type DebugSection = 'terminal-processes'
+export type ContentStudioSection = 'social-accounts'
 
 export type Route =
   | { name: 'projects' }
   | { name: 'app-settings'; tab: 'ai-providers' }
   | { name: 'app-settings'; tab: 'agent-types'; typeId?: string }
+  | { name: 'app-settings'; tab: 'content-studio'; section: ContentStudioSection }
   | { name: 'app-settings'; tab: 'permissions' }
   | { name: 'app-settings'; tab: 'debug'; section: DebugSection }
   | { name: 'home' }
@@ -72,11 +79,13 @@ export function parseHash(hash: string): Route {
   if (segments[0] === 'settings')
     return segments[1] === 'debug'
       ? { name: 'app-settings', tab: 'debug', section: 'terminal-processes' }
-      : segments[1] === 'agent-types'
-        ? { name: 'app-settings', tab: 'agent-types', ...agentTypeSegment(segments[2]) }
-        : segments[1] === 'permissions'
-          ? { name: 'app-settings', tab: 'permissions' }
-          : { name: 'app-settings', tab: 'ai-providers' }
+      : segments[1] === 'content-studio'
+        ? { name: 'app-settings', tab: 'content-studio', section: 'social-accounts' }
+        : segments[1] === 'agent-types'
+          ? { name: 'app-settings', tab: 'agent-types', ...agentTypeSegment(segments[2]) }
+          : segments[1] === 'permissions'
+            ? { name: 'app-settings', tab: 'permissions' }
+            : { name: 'app-settings', tab: 'ai-providers' }
   if (segments[0] === 'agent-center') {
     if (segments[1] === 'agent-types')
       return { name: 'agent-types', ...agentTypeSegment(segments[2]) }

@@ -67,6 +67,19 @@ test('the debug settings tab keeps its terminal processes section', () => {
   })
 })
 
+test('the Content Studio settings tab opens its social accounts section', () => {
+  assert.deepEqual(parseHash('#/settings/content-studio'), {
+    name: 'app-settings',
+    tab: 'content-studio',
+    section: 'social-accounts',
+  })
+  assert.deepEqual(parseHash('#/settings/content-studio/social-accounts'), {
+    name: 'app-settings',
+    tab: 'content-studio',
+    section: 'social-accounts',
+  })
+})
+
 test('agent type pages route by id in a project and in Agent Center settings', () => {
   assert.deepEqual(parseHash('#/agent-center/agent-types'), { name: 'agent-types' })
   assert.deepEqual(parseHash('#/agent-center/agent-types/release-notes'), {
