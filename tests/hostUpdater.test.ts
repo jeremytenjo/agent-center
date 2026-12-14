@@ -127,3 +127,24 @@ test('a running agent journal with a live owner holds the restart', async () => 
     await rm(base, { recursive: true, force: true })
   }
 })
+
+test('a stale Update request cannot build main or authorize a later restart', async (t) => {
+  const setup = await fixture({ installed: false })
+  t.after(setup.cleanup)
+  let restarts = 0
+  const updater = createHostUpdater({
+    build: 'everyday',
+    home: setup.running,
+    userData: setup.userData,
+    busy: () => null,
+    restart: () => {
+      restarts++
+    },
+  })
+  await assert.rejects(updater.update(), /No promoted update is ready/)
+  await mkdir(join(setup.userData, 'host', 'bbbbbbbbbbbb', 'node_modules'))
+  await updater.check()
+  assert.equal(restarts, 0)
+  await updater.update()
+  assert.equal(restarts, 1)
+})

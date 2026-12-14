@@ -49,8 +49,7 @@ export function databaseUpdateNotice(props: {
     return {
       visible: true,
       title,
-      body: 'Preparing the update in the background. Agent Center restarts into it when it is ready, and your project windows reopen.',
-      action: { label: 'Preparing update…', disabled: true },
+      body: 'A promotion is in progress. Update now will appear when the build is ready.',
     }
   if (view.restartPending)
     return view.update?.phase === 'waiting'
@@ -66,23 +65,10 @@ export function databaseUpdateNotice(props: {
           body: 'The update is ready. Update now restarts Agent Center into it; your project windows reopen.',
           action: { label: 'Update now', disabled: false },
         }
-  if (!view.updateAvailable)
-    return {
-      visible: true,
-      title,
-      body: 'Its migrations are not on local main yet. Merge them into main, then update Agent Center, or let the agent find them and do it with you.',
-      action: { label: 'Update now', disabled: true },
-      agent: { label: 'Update with agent' },
-    }
   return {
     visible: true,
     title,
-    body:
-      (view.update?.phase === 'failed'
-        ? `The last update failed: ${view.update.message} `
-        : '') +
-      'This version cannot open it. Update now prepares the latest main in the background and restarts when it is ready; your project windows reopen.',
-    action: { label: 'Update now', disabled: false },
+    body: 'Promote a build that includes the database migrations in Agent Center Preview. You can also ask the Database Update Agent for help.',
     agent: { label: 'Update with agent' },
   }
 }

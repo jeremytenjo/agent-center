@@ -24,7 +24,9 @@ export function PromotionDialog(props: {
   error: string
 }) {
   const { main, summary, candidates } = props.review
-  const [branches, setBranches] = useState<string[]>([])
+  const [branches, setBranches] = useState(() =>
+    candidates.filter((item) => !item.blocked).map((item) => item.branch),
+  )
   const selected = candidates
     .filter((item) => branches.includes(item.branch))
     .map(({ branch, head }) => ({ branch, head }))
@@ -40,8 +42,9 @@ export function PromotionDialog(props: {
         <DialogHeader>
           <DialogTitle>Promote to Agent Center</DialogTitle>
           <DialogDescription>
-            Select the changes you want. Preview will build the update before merging into
-            local main. Click Update in Agent Center when you’re ready to switch.
+            Uncheck any changes you want to leave out. Preview will build the update
+            before merging into local main. Click Update in Agent Center when you’re ready
+            to switch.
           </DialogDescription>
         </DialogHeader>
         <div className='flex min-h-0 flex-col gap-3 overflow-y-auto p-1'>

@@ -25,14 +25,15 @@ const view = (
   ...change,
 })
 
-test('an outdated Agent Center offers Update in any project', () => {
-  const update = titleBarUpdate(view())
-  assert.ok(update.visible)
-  assert.equal(update.label, 'Update')
-  assert.equal(update.canUpdate, true)
-  assert.match(
-    update.title,
-    /runs aaaaaaa; local main, which Agent Center Preview runs, is at bbbbbbb/,
+test('local commits and unfinished promotions never expose Update in Agent Center', () => {
+  assert.deepEqual(titleBarUpdate(view()), { visible: false })
+  assert.deepEqual(titleBarUpdate(view({ preparing: true })), { visible: false })
+  assert.deepEqual(titleBarUpdate(view({ restartPending: true, preparing: true })), {
+    visible: false,
+  })
+  assert.deepEqual(
+    titleBarUpdate(view({ update: { phase: 'failed', message: 'failed' } })),
+    { visible: false },
   )
 })
 
@@ -55,12 +56,7 @@ test('Update stays hidden when there is nothing to update or it is offered elsew
   assert.deepEqual(titleBarUpdate(view({ current: null })), { visible: false })
 })
 
-test('a running update keeps the button in place, disabled', () => {
-  const preparing = titleBarUpdate(view({ preparing: true }))
-  assert.ok(preparing.visible)
-  assert.equal(preparing.label, 'Updating…')
-  assert.equal(preparing.canUpdate, false)
-
+test('a promoted build offers Update and waits for active agents', () => {
   const waiting = titleBarUpdate(
     view({
       updateAvailable: false,

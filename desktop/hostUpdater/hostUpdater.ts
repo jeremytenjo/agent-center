@@ -71,15 +71,22 @@ export function runningAgentReason(props: { roots: Iterable<string> }): string |
   return null
 }
 
-/**
- * Moves Agent Center to the latest prepared snapshot without closing projects
- * by hand. An update is prepared in the background, here or by Agent Center
- * Preview (`npm run promote`). Agent Center restarts into a newer snapshot only
- * once the person asked for it here: an update started in this app, or Update
- * clicked for a snapshot promoted elsewhere. It then waits until no agent is
- * running, and the open project windows come back. A promotion never restarts
- * Agent Center by itself, and Agent Center Preview never restarts for one.
- */
+// A newer main commit alone is never an installable update.
+function readyPromotion(props: {
+  home: string
+  current: { path: string } | null
+  preparing: boolean
+}) {
+  return (
+    !props.preparing &&
+    props.current !== null &&
+    props.current.path !== props.home &&
+    existsSync(path.join(props.current.path, 'node_modules'))
+  )
+}
+
+/** Preview prepares updates. The everyday build only switches to a promoted
+ * snapshot after the person requests it and all agents are idle. */
 export function createHostUpdater(props: {
   build: AgentCenterBuild
   /** The code this app runs from. */
@@ -96,8 +103,7 @@ export function createHostUpdater(props: {
   let phase: HostUpdatePhase = { phase: 'idle' }
   let preparing = false
   let restarting = false
-  /** The person asked this app to update, so a ready snapshot restarts it. */
-  let restartRequested = false
+  let requestedSnapshot: string | undefined
   let timer: ReturnType<typeof setInterval> | undefined
   const set = (next: HostUpdatePhase) => {
     if (JSON.stringify(next) === JSON.stringify(phase)) return
@@ -105,17 +111,21 @@ export function createHostUpdater(props: {
     props.onChange?.()
   }
 
-  /** A newer, installed snapshot this app could restart into. */
-  const readySnapshot = async (): Promise<boolean> => {
+  const readySnapshot = async () => {
     const { current } = await readHostState({ userData: props.userData })
-    if (!current || current.path === props.home) return false
-    if (!existsSync(path.join(current.path, 'node_modules'))) return false
-    return !(await updateInProgress({ userData: props.userData }))
+    const preparing = await updateInProgress({ userData: props.userData })
+    return readyPromotion({ home: props.home, current, preparing })
+      ? current?.path
+      : undefined
   }
-  /** Agent Center restarts once it was asked to, a newer snapshot is current and nothing runs. */
   const check = async (): Promise<void> => {
-    if (props.build !== 'everyday' || restarting || preparing || !restartRequested) return
-    if (!(await readySnapshot())) return
+    if (props.build !== 'everyday' || restarting || !requestedSnapshot) return
+    if ((await readySnapshot()) !== requestedSnapshot) {
+      requestedSnapshot = undefined
+      set({ phase: 'idle' })
+      return
+    }
+    if (restarting) return
     const reason = props.busy()
     if (reason) {
       set({ phase: 'waiting', reason })
@@ -143,18 +153,14 @@ export function createHostUpdater(props: {
     stop: (): void => {
       if (timer) clearInterval(timer)
     },
-    /**
-     * Prepares a snapshot of local main in the background. It resolves once the
-     * build started; the phase reports progress and failures.
-     */
     update: async (promotion?: unknown): Promise<void> => {
       if (promotion !== undefined && props.build !== 'dev')
         throw new Error('Only Preview can promote changes.')
       if (preparing) throw new Error('An update is already in progress.')
       if (props.build === 'everyday') {
-        restartRequested = true
-        // Promoted elsewhere and ready: Update only restarts into it.
-        if (await readySnapshot()) return check()
+        requestedSnapshot = await readySnapshot()
+        if (!requestedSnapshot) throw new Error('No promoted update is ready.')
+        return check()
       }
       const { repo } = await findAgentCenterRepository({ hostHome: props.home })
       if (!repo) throw new Error('Agent Center is not running from a git checkout.')
@@ -197,6 +203,10 @@ export async function readHostView(props: {
       build: props.build,
     }
   const status = await hostStatus({ repo, userData: props.userData })
+  const preparing = await updateInProgress({ userData: props.userData })
+  const restartPending =
+    props.build === 'everyday' &&
+    readyPromotion({ home: props.home, current: status.current, preparing })
   const promotion =
     props.build === 'dev' && status.latestCommit
       ? {
@@ -226,13 +236,9 @@ export async function readHostView(props: {
     previous: status.previous,
     latestCommit: status.latestCommit,
     behind: status.behind,
-    updateAvailable: status.updateAvailable,
-    /** Agent Center has a newer snapshot ready and restarts into it when idle. */
-    restartPending:
-      props.build === 'everyday' &&
-      Boolean(status.current) &&
-      status.current?.path !== props.home,
-    preparing: await updateInProgress({ userData: props.userData }),
+    updateAvailable: props.build === 'dev' ? status.updateAvailable : restartPending,
+    restartPending,
+    preparing,
     update: props.update,
     /** The latest update's output, for the title bar's update log. */
     updateLog: await readUpdateLog({ userData: props.userData }),

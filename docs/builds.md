@@ -24,16 +24,16 @@ Previewing changes leaves Git branches and the everyday app alone.
 ## Promoting to Agent Center
 
 1. Test the changes in Preview. Click **Promote** beside **New feature** in any project. The number counts pending agent worktrees, including those still being edited.
-2. Expand a row to review its commits and files. Select the changes you want and click **Merge and promote**. Local `main` is always included. To build only the commits already on `main`, leave the boxes clear and click **Promote main**.
+2. Expand a row to review its commits and files. All eligible changes start selected. Uncheck any you want to leave out, then click **Merge and promote**. Local `main` is always included. To build only the commits already on `main`, clear all the boxes and click **Promote main**.
 3. When the build is ready, click **Update** in Agent Center.
 
 Preview builds the combined revision before advancing local `main`. It checks the selected revisions again before publishing. Conflicts, a failed build or changes to the reviewed revisions stop the promotion. No branches are pushed or removed. Unrelated unstaged edits in the checkout stay local. Finish staged changes before merging.
 
 Only committed conversation branches with a clean worktree are selectable. Agents should commit finished changes in their own worktrees. Feature branches still require the feature merge review. Database migrations need separate review before they reach the shared database.
 
-The terminal command `npm run promote` and updates started in Agent Center build local `main` directly without merging agent worktrees.
+The terminal equivalent, `npm run promote`, builds local `main` directly without merging agent worktrees. Agent Center only offers **Update** after a promotion finishes and a different snapshot is ready. Committing to `main` alone leaves the button hidden.
 
-The new snapshot is built in the background while you keep working, and Agent Center Preview shows its output in a sidebar. Only one update builds at a time, whichever app or terminal asked for it. A promotion never restarts Agent Center by itself: when it is ready, Agent Center shows **Update**, and clicking it restarts Agent Center into the new snapshot as soon as no agent is running. Every project window that was open comes back. An update started from Agent Center itself restarts the same way once it is built. Agent Center Preview never restarts for a promotion.
+The new snapshot is built in the background while you keep working, and Agent Center Preview shows its output in a sidebar. Only one update builds at a time, whichever app or terminal asked for it. A promotion never restarts Agent Center by itself: when it is ready, Agent Center shows **Update**, and clicking it restarts Agent Center into the new snapshot as soon as no agent is running. Every project window that was open comes back. Agent Center Preview never restarts for a promotion.
 
 A snapshot Agent Center is still running from is kept on disk until the app moves on. The previous snapshot is kept for **Roll Back**.
 
@@ -41,6 +41,6 @@ A snapshot Agent Center is still running from is kept on disk until the app move
 
 Both builds open the same database, and **every build applies pending migrations when it opens it**, Agent Center Preview included. Before migrating a database that already holds data, Agent Center writes a backup to `backups/pre-migration-<time>.sqlite` beside it. Migrations are immutable once applied, so finish a migration before Preview runs it against your data. To try an unfinished schema change, run Preview against a throwaway profile with `AGENT_CENTER_USER_DATA=<folder> npm run desktop:dev`.
 
-Once Agent Center Preview has applied a migration, the database is newer than Agent Center's code, and that app cannot open it. It then shows **Your database was updated by Agent Center Preview** with **Update now**. That runs the same background update and restarts into it when it is ready; if a promotion already prepared it, it only restarts. If the migration is not on local `main` yet, merge it first; until then the banner says so and the button stays disabled.
+Once Agent Center Preview has applied a migration, the database is newer than Agent Center's code, and that app cannot open it. It then shows **Your database was updated by Agent Center Preview**. Promote a build that includes the migrations. Once the build is ready, **Update now** switches Agent Center to it.
 
 The banner also offers **Update with agent** (in Preview, **Fix with agent**). It opens the Agent Center project and starts a conversation with the built-in **Database Update Agent**, which works in the repository checkout rather than an agent worktree. The agent runs `npm run db:status`, finds the migrations and the branches or commits that contain them, asks you before it merges anything into `main`, and then runs `npm run promote`. When the promotion is ready, click **Update now** in the banner; Agent Center restarts into the new snapshot once the agent has finished its turn, because the updater waits until no agent is running. In Preview, the agent helps you check out the code that has the migrations instead of promoting.

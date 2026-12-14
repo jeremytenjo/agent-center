@@ -42,24 +42,19 @@ const short = (commit: string | null | undefined): string => (commit ?? '').slic
 const count = (behind: number, noun: string): string =>
   behind === 1 ? `1 ${noun}` : `${behind || 'New'} ${noun}s`
 
-/**
- * What the title bar shows for Agent Center's snapshot. Only the Agent
- * Center project shows it, since that is where its changes are made. In
- * Agent Center it updates itself in the background and restarts once no agent
- * runs; in Agent Center Preview it promotes main to Agent Center.
- */
 export function hostUpdateSummary(view: HostView | undefined): HostUpdateSummary {
   if (!view?.available || !view.isHostProject || view.promotion) return { visible: false }
   const dev = view.build === 'dev'
   const error = view.update?.phase === 'failed' ? view.update.message : undefined
   const canRollBack = !dev && Boolean(view.previous)
+  if (!dev && (!view.current || view.preparing || view.update?.phase === 'preparing'))
+    return { visible: false }
   if (view.preparing || view.update?.phase === 'preparing')
     return {
       visible: true,
       label: 'Preparing update…',
-      title: dev
-        ? 'Building Agent Center from local main in the background. It restarts into the update once no agent runs there.'
-        : 'Preparing the update in the background. Agent Center restarts into it once no agent is running, and your project windows reopen.',
+      title:
+        'Building Agent Center in the background. Click Update in Agent Center when ready.',
       highlight: true,
       canUpdate: false,
       updateLabel: 'Preparing update…',
@@ -100,32 +95,21 @@ export function hostUpdateSummary(view: HostView | undefined): HostUpdateSummary
       canRollBack: false,
       error,
     }
-  if (view.updateAvailable)
-    return dev
-      ? {
-          visible: true,
-          label: count(view.behind, 'update') + ' to promote',
-          title: `Agent Center runs ${short(view.current.commit)}; local main is at ${short(view.latestCommit)}.`,
-          highlight: true,
-          canUpdate: true,
-          updateLabel: `Promote ${short(view.latestCommit)} to Agent Center`,
-          canRollBack,
-          error,
-        }
-      : {
-          visible: true,
-          label: count(view.behind, 'update'),
-          title: `Agent Center runs ${short(view.current.commit)}; local main is at ${short(view.latestCommit)}. Updating prepares it in the background and restarts once no agent is running.`,
-          highlight: true,
-          canUpdate: true,
-          updateLabel: `Update to ${short(view.latestCommit)}`,
-          canRollBack,
-          error,
-        }
+  if (dev && view.updateAvailable)
+    return {
+      visible: true,
+      label: count(view.behind, 'update') + ' to promote',
+      title: `Agent Center runs ${short(view.current.commit)}; local main is at ${short(view.latestCommit)}.`,
+      highlight: true,
+      canUpdate: true,
+      updateLabel: `Promote ${short(view.latestCommit)} to Agent Center`,
+      canRollBack,
+      error,
+    }
   return {
     visible: true,
     label: (dev ? 'Agent Center ' : '') + short(view.current.commit),
-    title: `Agent Center runs ${short(view.current.commit)}, the latest local main.`,
+    title: `Agent Center runs ${short(view.current.commit)}.`,
     highlight: false,
     canUpdate: false,
     updateLabel: 'Up to date',
@@ -193,13 +177,15 @@ export function HostUpdateControls() {
             {summary.title}
           </p>
           <DropdownMenuSeparator />
-          <DropdownMenuItem
-            disabled={!summary.canUpdate}
-            onSelect={() => void run('update')}
-          >
-            <ArrowUpCircleIcon />
-            {summary.updateLabel}
-          </DropdownMenuItem>
+          {summary.canUpdate || data?.build === 'dev' ? (
+            <DropdownMenuItem
+              disabled={!summary.canUpdate}
+              onSelect={() => void run('update')}
+            >
+              <ArrowUpCircleIcon />
+              {summary.updateLabel}
+            </DropdownMenuItem>
+          ) : null}
           {summary.canRollBack ? (
             <DropdownMenuItem onSelect={() => setConfirm('rollback')}>
               <RotateCcwIcon />

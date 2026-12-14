@@ -41,7 +41,7 @@ test('host controls show only on the Agent Center project', () => {
   assert.deepEqual(hostUpdateSummary(view({ isHostProject: false })), { visible: false })
 })
 
-test('an available update is highlighted and offers update and rollback', () => {
+test('the host project retains rollback without offering unpromoted main commits', () => {
   const summary = hostUpdateSummary(
     view({
       latestCommit: 'bbbbbbbbbbbbbbbb',
@@ -51,16 +51,10 @@ test('an available update is highlighted and offers update and rollback', () => 
     }),
   )
   assert.ok(summary.visible)
-  assert.equal(summary.label, '3 updates')
-  assert.equal(summary.highlight, true)
-  assert.equal(summary.canUpdate, true)
-  assert.equal(summary.updateLabel, 'Update to bbbbbbb')
+  assert.equal(summary.label, 'aaaaaaa')
+  assert.equal(summary.highlight, false)
+  assert.equal(summary.canUpdate, false)
   assert.equal(summary.canRollBack, true)
-  assert.match(summary.title, /runs aaaaaaa; local main is at bbbbbbb/)
-  const one = hostUpdateSummary(
-    view({ latestCommit: 'b', behind: 1, updateAvailable: true }),
-  )
-  assert.equal(one.visible && one.label, '1 update')
 })
 
 test('an up-to-date host shows its commit and cannot update', () => {
@@ -109,11 +103,9 @@ test('Agent Center Preview promotes main to Agent Center without restarting itse
   assert.equal(current.visible && current.label, 'Agent Center aaaaaaa')
 })
 
-test('a background update shows while it is prepared and while it waits for agents', () => {
+test('the project hides unfinished builds and shows a ready promotion', () => {
   const preparing = hostUpdateSummary(view({ preparing: true, updateAvailable: true }))
-  assert.ok(preparing.visible)
-  assert.equal(preparing.label, 'Preparing update…')
-  assert.equal(preparing.canUpdate, false)
+  assert.deepEqual(preparing, { visible: false })
   const waiting = hostUpdateSummary(
     view({
       restartPending: true,
@@ -144,7 +136,7 @@ test('a background update shows while it is prepared and while it waits for agen
   assert.equal(failed.visible && failed.error, 'npm ci failed')
 })
 
-test('a database migrated by Agent Center Preview offers Agent Center one-click update', () => {
+test('the database notice waits for a promotion before offering Update now', () => {
   assert.deepEqual(databaseUpdateNotice({ newer: false, view: view() }), {
     visible: false,
   })
@@ -154,17 +146,14 @@ test('a database migrated by Agent Center Preview offers Agent Center one-click 
   })
   assert.ok(ready.visible)
   assert.equal(ready.title, 'Your database was updated by Agent Center Preview')
-  assert.deepEqual(ready.action, { label: 'Update now', disabled: false })
+  assert.equal(ready.action, undefined)
   const preparing = databaseUpdateNotice({ newer: true, view: view({ preparing: true }) })
-  assert.deepEqual(preparing.visible && preparing.action, {
-    label: 'Preparing update…',
-    disabled: true,
-  })
-  // Migrations not merged into main yet: updating cannot help.
+  assert.ok(preparing.visible)
+  assert.equal(preparing.action, undefined)
   const unmerged = databaseUpdateNotice({ newer: true, view: view() })
   assert.ok(unmerged.visible)
-  assert.match(unmerged.body, /not on local main yet/)
-  assert.deepEqual(unmerged.action, { label: 'Update now', disabled: true })
+  assert.match(unmerged.body, /Promote a build/)
+  assert.equal(unmerged.action, undefined)
   const dev = databaseUpdateNotice({ newer: true, view: view({ build: 'dev' }) })
   assert.ok(dev.visible)
   assert.equal(dev.title, 'Your database is newer than this checkout')
