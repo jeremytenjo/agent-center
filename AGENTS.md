@@ -21,6 +21,10 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center, the featur
 - Project configuration is declarative and statically parsed. Never execute `agent-center.config.ts`; it may live anywhere inside the project and exactly one file is allowed.
 - Repository access must stay inside the configured root. Never accept a repository root from an MCP tool input; fix it at server startup with `--root` or `AC_ROOT`.
 
+## Previewing Agent Center edits
+
+- Always make Agent Center app changes visible in Agent Center Preview and verify the result when possible. Read `docs/builds.md`. Start `npm run desktop:dev` from the main checkout if Preview is closed. Its watcher includes agent worktrees automatically. Report skipped or unverified changes. Never merge or promote just to preview. In Agent Center conversation worktrees, commit finished app changes on the conversation branch so the person can select them in Preview’s Promote dialog.
+
 ## Authoring contract
 
 - `packages/schemas` is the authoring contract projects import as `@agent-center/schemas/define`. `src/schemas/define.ts` re-exports it; do not reimplement the helpers. Agent Center installs a stamped, types-only copy into a project's `node_modules` when the config imports the module or the project already has a features directory, and never overwrites a registry install. Projects must not vendor their own copy.

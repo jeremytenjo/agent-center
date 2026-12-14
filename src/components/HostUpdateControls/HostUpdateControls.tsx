@@ -49,7 +49,7 @@ const count = (behind: number, noun: string): string =>
  * runs; in Agent Center Preview it promotes main to Agent Center.
  */
 export function hostUpdateSummary(view: HostView | undefined): HostUpdateSummary {
-  if (!view?.available || !view.isHostProject) return { visible: false }
+  if (!view?.available || !view.isHostProject || view.promotion) return { visible: false }
   const dev = view.build === 'dev'
   const error = view.update?.phase === 'failed' ? view.update.message : undefined
   const canRollBack = !dev && Boolean(view.previous)

@@ -1,3 +1,4 @@
+import { watchPreviewSources } from './previewSources/previewSources'
 import { context } from 'esbuild'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
@@ -113,8 +114,12 @@ let restarting = false
 let stopping = false
 let restartQueue = Promise.resolve()
 
+const preview = await watchPreviewSources({ root: checkout })
+env.AGENT_CENTER_PREVIEW_SOURCES = preview.destination
 const watcher = await context({
   ...desktopBuildOptions().options,
+  absWorkingDir: preview.destination,
+  outdir: path.join(checkout, 'desktop', '.build'),
   plugins: [
     {
       name: 'restart-electron',
@@ -165,13 +170,13 @@ function startChild(): void {
           console.error('Could not rebuild the Agent Center renderer.', error)
           stopping = true
           process.exitCode = 1
-          void watcher.dispose()
+          void watcher.dispose().then(() => preview.close())
         })
       return
     }
     stopping = true
     process.exitCode = code ?? 1
-    void watcher.dispose()
+    void watcher.dispose().then(() => preview.close())
   })
 }
 process.on('SIGINT', () => child?.kill('SIGTERM'))

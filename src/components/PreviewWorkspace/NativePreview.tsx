@@ -1,3 +1,7 @@
+import type {
+  PromotionCandidate,
+  PromotionSelection,
+} from '../../core/git/previewPromotion/previewPromotion'
 import { useEffect, useRef, useState } from 'react'
 import type { NotificationItem } from '../NotificationPopover/NotificationPopover'
 import type { BrowserHistoryEntry } from '../../lib/browserHistory'
@@ -52,6 +56,11 @@ export type HostView =
       latestCommit: string | null
       behind: number
       updateAvailable: boolean
+      promotion?: {
+        main: string
+        candidates: PromotionCandidate[]
+        summary?: HostUpdateSummary
+      }
       /** A newer snapshot is ready; Agent Center restarts into it when no agent runs. */
       restartPending?: boolean
       /** An update is being prepared, by this app, Agent Center Preview or the CLI. */
@@ -166,7 +175,7 @@ declare global {
        * Prepares a snapshot of local main in the background. Agent Center
        * restarts into it once no agent runs; Agent Center Preview only prepares it.
        */
-      updateHost?: () => Promise<unknown>
+      updateHost?: (selection?: PromotionSelection) => Promise<unknown>
       /** Restores the previous snapshot and restarts; refused while an agent runs. */
       rollbackHost?: () => Promise<unknown>
       /** Starts a Database Update Agent conversation in the Agent Center project. */

@@ -1,3 +1,4 @@
+import { promotionCandidates } from '../../src/core/git/previewPromotion/previewPromotion'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -8,6 +9,7 @@ import {
   readHostState,
   updateHostSnapshot,
   updateInProgress,
+  updateSummary,
 } from '../hostSnapshot/hostSnapshot'
 import { readUpdateLog } from '../hostUpdateLog/hostUpdateLog'
 import {
@@ -145,8 +147,10 @@ export function createHostUpdater(props: {
      * Prepares a snapshot of local main in the background. It resolves once the
      * build started; the phase reports progress and failures.
      */
-    update: async (): Promise<void> => {
-      if (preparing) return
+    update: async (promotion?: unknown): Promise<void> => {
+      if (promotion !== undefined && props.build !== 'dev')
+        throw new Error('Only Preview can promote changes.')
+      if (preparing) throw new Error('An update is already in progress.')
       if (props.build === 'everyday') {
         restartRequested = true
         // Promoted elsewhere and ready: Update only restarts into it.
@@ -157,7 +161,7 @@ export function createHostUpdater(props: {
       preparing = true
       phase = { phase: 'idle' }
       props.onChange?.()
-      void updateHostSnapshot({ repo, userData: props.userData })
+      void updateHostSnapshot({ repo, userData: props.userData, promotion })
         .then(() => {
           preparing = false
           props.onChange?.()
@@ -193,7 +197,23 @@ export async function readHostView(props: {
       build: props.build,
     }
   const status = await hostStatus({ repo, userData: props.userData })
+  const promotion =
+    props.build === 'dev' && status.latestCommit
+      ? {
+          main: status.latestCommit,
+          candidates: (await promotionCandidates({ repo, main: status.latestCommit }))
+            .candidates,
+          summary: status.updateAvailable
+            ? await updateSummary({
+                repo,
+                from: status.current?.commit ?? null,
+                to: status.latestCommit,
+              })
+            : undefined,
+        }
+      : undefined
   return {
+    promotion,
     available: true as const,
     build: props.build,
     repo,

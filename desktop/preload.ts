@@ -61,7 +61,7 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   removeProject: () => ipcRenderer.invoke('project:remove'),
   revealProject: () => ipcRenderer.invoke('project:reveal'),
   hostStatus: () => ipcRenderer.invoke('host:status'),
-  updateHost: () => ipcRenderer.invoke('host:update'),
+  updateHost: (selection?: unknown) => ipcRenderer.invoke('host:update', selection),
   rollbackHost: () => ipcRenderer.invoke('host:rollback'),
   startDatabaseAgent: () => ipcRenderer.invoke('host:database-agent'),
   takePendingConversation: () => ipcRenderer.invoke('conversations:take-pending'),

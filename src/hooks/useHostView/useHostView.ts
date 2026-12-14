@@ -16,7 +16,9 @@ export function useHostView() {
           ? 1_000
           : latest?.available && latest.restartPending
             ? 3_000
-            : 60_000,
+            : latest?.available && latest.build === 'dev'
+              ? 8_000
+              : 60_000,
       revalidateOnFocus: true,
     },
   )

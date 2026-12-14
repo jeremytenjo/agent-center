@@ -14,6 +14,7 @@ import {
 import path from 'node:path'
 import { promisify } from 'node:util'
 
+import { preparePromotion } from '../../src/core/git/previewPromotion/previewPromotion'
 import { runGitOrThrow } from '../../src/core/git/runGit/runGit'
 import {
   runLogged,
@@ -389,6 +390,7 @@ export async function updateHostSnapshot(
     repo: string
     userData: string
     ref?: string
+    promotion?: unknown
     busy?: () => Promise<string | null>
     /** Also receives each line of the update's log, as the terminal does. */
     onLog?: UpdateLogger
@@ -405,7 +407,17 @@ export async function updateHostSnapshot(
         mirror: props.onLog,
       })
       try {
-        const state = await prepareSnapshot({ ...props, log, describe })
+        const plan =
+          props.promotion === undefined
+            ? undefined
+            : await preparePromotion({ repo: props.repo, request: props.promotion })
+        const state = await prepareSnapshot({
+          ...props,
+          ref: plan?.commit ?? props.ref,
+          beforePublish: plan?.apply,
+          log,
+          describe,
+        })
         finish({
           ok: true,
           message: `Agent Center ${state.current?.commit.slice(0, 7) ?? ''} is ready.`,
@@ -428,6 +440,7 @@ async function prepareSnapshot(
     userData: string
     ref?: string
     log: UpdateLogger
+    beforePublish?: () => Promise<void>
     describe?: (summary: HostUpdateSummary) => void
   } & Hooks,
 ): Promise<HostState> {
@@ -470,6 +483,7 @@ async function prepareSnapshot(
       log: props.log,
     })
     await (props.prepare ?? buildDesktop)({ path: target, log: props.log })
+    await props.beforePublish?.()
   } catch (error) {
     props.log('Removing the unfinished snapshot')
     await removeSnapshot({

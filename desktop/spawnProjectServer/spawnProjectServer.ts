@@ -32,7 +32,10 @@ export function spawnProjectServer(props: {
       '--strictPort',
     ],
     {
-      cwd: props.home,
+      cwd:
+        process.env.AGENT_CENTER_SOURCE === '1'
+          ? (process.env.AGENT_CENTER_PREVIEW_SOURCES ?? props.home)
+          : props.home,
       detached: process.platform !== 'win32',
       env: {
         ...process.env,

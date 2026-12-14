@@ -1818,11 +1818,11 @@ if (hasSingleInstanceLock)
       if (!target) throw new Error('Invalid sender')
       return readHostView({ build, home, userData, target, update: hostUpdater.phase() })
     })
-    ipcMain.handle('host:update', async (event) => {
+    ipcMain.handle('host:update', async (event, selection: unknown) => {
       const target = windowFor(event.sender)
       if (!target) throw new Error('Invalid sender')
       // Prepared in the background; Agent Center restarts into it once idle.
-      await hostUpdater.update()
+      await hostUpdater.update(selection)
     })
     ipcMain.handle('host:database-agent', (event) => {
       if (!windowFor(event.sender)) throw new Error('Invalid sender')

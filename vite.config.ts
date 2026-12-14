@@ -127,6 +127,17 @@ export default defineConfig(async ({ mode, isPreview }) => {
   return {
     plugins,
     server: {
+      ...(process.env.AGENT_CENTER_SOURCE === '1' &&
+      process.env.AGENT_CENTER_PREVIEW_SOURCES === integrationDirectory
+        ? {
+            fs: {
+              allow: [
+                integrationDirectory,
+                resolve(integrationDirectory, '../../node_modules'),
+              ],
+            },
+          }
+        : {}),
       host: '127.0.0.1',
       port: 5174,
       allowedHosts: tailnetHosts,

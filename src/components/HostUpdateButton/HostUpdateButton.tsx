@@ -1,3 +1,5 @@
+import { PromotionDialog, type PromotionReview } from '../PromotionDialog/PromotionDialog'
+import type { PromotionSelection } from '../../core/git/previewPromotion/previewPromotion'
 import { useState } from 'react'
 import { ArrowUpCircleIcon, CheckIcon } from 'lucide-react'
 
@@ -22,19 +24,25 @@ export type TitleBarUpdate =
 
 const short = (commit: string | null | undefined): string => (commit ?? '').slice(0, 7)
 
-/**
- * The title bar button beside New feature, on the projects screen too. Agent
- * Center shows Update while its snapshot is older than local main, the code
- * Agent Center Preview runs, or while a promoted snapshot waits for a restart. Agent Center Preview always shows it: Promote
- * builds Agent Center from local main, and it reads Promoted, disabled, when
- * Agent Center is already up to date. The Agent Center project shows neither,
- * since its update controls already offer both.
- */
+// Preview uses one review button across projects. Older desktop hosts
+// still provide their own update controls on the Agent Center project.
 export function titleBarUpdate(view: HostView | undefined): TitleBarUpdate {
-  if (!view?.available || view.isHostProject) return { visible: false }
+  if (!view?.available || (view.isHostProject && !view.promotion))
+    return { visible: false }
   const dev = view.build === 'dev'
   if (!dev && view.build !== 'everyday') return { visible: false }
-  if (!view.current)
+  if (dev && view.promotion && !view.preparing && view.update?.phase !== 'preparing') {
+    const pending = view.promotion.candidates.length
+    if (pending || view.updateAvailable || !view.current)
+      return {
+        visible: true,
+        label: pending ? 'Promote (' + pending + ')' : 'Promote',
+        title: 'Review changes before building Agent Center.',
+        canUpdate: true,
+        busyLabel: 'Promoting…',
+      }
+  }
+  if (!view.current && !view.preparing && view.update?.phase !== 'preparing')
     // Without a snapshot there is no Agent Center to update; Promote creates it.
     return dev
       ? {
@@ -51,11 +59,12 @@ export function titleBarUpdate(view: HostView | undefined): TitleBarUpdate {
       visible: true,
       label: busyLabel,
       title: dev
-        ? 'Building Agent Center from local main in the background. It restarts into the update once no agent runs there.'
+        ? 'Building Agent Center in the background. Click Update in Agent Center when ready.'
         : 'Preparing the update in the background. Agent Center restarts into it once no agent is running, and your project windows reopen.',
       canUpdate: false,
       busyLabel,
     }
+  if (!view.current) return { visible: false }
   // A snapshot promoted from Agent Center Preview waits until Update is clicked.
   if (!dev && view.restartPending)
     return view.update?.phase === 'waiting'
@@ -79,7 +88,7 @@ export function titleBarUpdate(view: HostView | undefined): TitleBarUpdate {
           visible: true,
           label: 'Promoted',
           upToDate: true,
-          title: `Agent Center runs ${short(view.current.commit)}, the latest local main. Commit to main to promote more.`,
+          title: `Agent Center runs ${short(view.current.commit)}, the latest local main. No pending agent changes.`,
           canUpdate: false,
           busyLabel,
         }
@@ -88,7 +97,7 @@ export function titleBarUpdate(view: HostView | undefined): TitleBarUpdate {
     ? {
         visible: true,
         label: 'Promote',
-        title: `Agent Center runs ${short(view.current.commit)}; local main is at ${short(view.latestCommit)}. Promoting builds Agent Center from local main in the background, and it restarts into it once no agent runs there.`,
+        title: `Agent Center runs ${short(view.current.commit)}; local main is at ${short(view.latestCommit)}. Promoting prepares an update in the background.`,
         canUpdate: true,
         busyLabel,
       }
@@ -106,14 +115,19 @@ export function HostUpdateButton() {
   const { data, mutate } = useHostView()
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState('')
+  const [review, setReview] = useState<PromotionReview>()
+  const promotion = data?.available ? data.promotion : undefined
+  const failure =
+    data?.available && data.update?.phase === 'failed' ? data.update.message : ''
   const update = titleBarUpdate(data)
   if (!update.visible) return null
 
-  const run = async (): Promise<void> => {
+  const run = async (selection?: PromotionSelection): Promise<void> => {
     setStarting(true)
     setError('')
     try {
-      await window.agentCenterDesktop?.updateHost?.()
+      await window.agentCenterDesktop?.updateHost?.(selection)
+      setReview(undefined)
     } catch (caught) {
       setError(
         caught instanceof Error
@@ -131,13 +145,22 @@ export function HostUpdateButton() {
 
   return (
     <>
-      {error ? (
+      {review ? (
+        <PromotionDialog
+          review={review}
+          close={() => setReview(undefined)}
+          busy={starting}
+          error={error}
+          promote={run}
+        />
+      ) : null}
+      {!review && (error || failure) ? (
         <span
           role='alert'
           className='max-w-80 truncate text-xs text-destructive [app-region:no-drag]'
-          title={error}
+          title={error || failure}
         >
-          {error}
+          {error || failure}
         </span>
       ) : null}
       <Button
@@ -147,7 +170,12 @@ export function HostUpdateButton() {
         className={cn('[app-region:no-drag]', !update.upToDate && 'text-info')}
         title={update.title}
         disabled={!update.canUpdate || starting}
-        onClick={() => void run()}
+        onClick={() => {
+          if (promotion) {
+            setError('')
+            setReview(promotion)
+          } else void run()
+        }}
       >
         {update.upToDate ? (
           <CheckIcon data-icon='inline-start' />

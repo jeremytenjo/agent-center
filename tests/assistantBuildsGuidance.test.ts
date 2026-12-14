@@ -11,8 +11,11 @@ test('the Agent Center Assistant develops Preview without touching Agent Center'
     prompt,
     /AGENT_CENTER_BUILD` is `dev` in Preview and `everyday` in Agent Center/,
   )
-  assert.match(prompt, /your edits never change the app you run in/)
-  assert.match(prompt, /git -C <checkout> merge <branch>/)
+  assert.match(prompt, /leave the everyday app unchanged/)
+  assert.match(prompt, /Always make your changes visible in Agent Center Preview/)
+  assert.match(prompt, /including uncommitted edits/)
+  assert.match(prompt, /If Preview is closed, start/)
+  assert.doesNotMatch(prompt, /git -C <checkout> merge/)
   // Agent Center changes only through a promotion and a manual Update.
   assert.match(
     prompt,

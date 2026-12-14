@@ -13,13 +13,25 @@ The Raycast extension (`raycast/`) has a command for each build: **Agent Center*
 
 The first `npm run desktop` creates the snapshot of local `main` before it opens, which takes a few minutes.
 
+## Seeing agent changes in Preview
+
+Start Preview once from the main checkout. It watches the checkout and registered Agent Center worktrees under `.agent-center/worktrees/<group>/<id>` on matching `ac/<group>/<id>` branches. It combines changes since each branch’s common ancestor with the checkout in a temporary directory, including uncommitted edits, new files and deletions. Vite reloads the UI and the desktop watcher restarts Preview for Electron changes. Removing a worktree or reverting an edit removes its contribution.
+
+The checkout takes priority. If a patch conflicts, Preview logs the skipped worktree in the launch terminal. It also skips worktrees with detected migration changes because both apps use the same database. Preview uses the checkout’s installed dependencies. Changes to the launcher itself need a fresh `npm run desktop:dev`.
+
+Previewing changes leaves Git branches and the everyday app alone.
+
 ## Promoting to Agent Center
 
-When you are happy with what is on local `main`, promote it once. You can do this from any of three places:
+1. Test the changes in Preview. Click **Promote** beside **New feature** in any project. The number counts pending agent worktrees, including those still being edited.
+2. Expand a row to review its commits and files. Select the changes you want and click **Merge and promote**. Local `main` is always included. To build only the commits already on `main`, leave the boxes clear and click **Promote main**.
+3. When the build is ready, click **Update** in Agent Center.
 
-- **Agent Center Preview:** click **Promote** beside **New feature** in the title bar of any project, or in the Agent Center project choose **Promote … to Agent Center** from its update menu.
-- **Agent Center:** click **Update** beside **New feature**, or in the Agent Center project choose **Update to …** from its update menu.
-- **A terminal:** run `npm run promote`.
+Preview builds the combined revision before advancing local `main`. It checks the selected revisions again before publishing. Conflicts, a failed build or changes to the reviewed revisions stop the promotion. No branches are pushed or removed. Unrelated unstaged edits in the checkout stay local. Finish staged changes before merging.
+
+Only committed conversation branches with a clean worktree are selectable. Agents should commit finished changes in their own worktrees. Feature branches still require the feature merge review. Database migrations need separate review before they reach the shared database.
+
+The terminal command `npm run promote` and updates started in Agent Center build local `main` directly without merging agent worktrees.
 
 The new snapshot is built in the background while you keep working, and Agent Center Preview shows its output in a sidebar. Only one update builds at a time, whichever app or terminal asked for it. A promotion never restarts Agent Center by itself: when it is ready, Agent Center shows **Update**, and clicking it restarts Agent Center into the new snapshot as soon as no agent is running. Every project window that was open comes back. An update started from Agent Center itself restarts the same way once it is built. Agent Center Preview never restarts for a promotion.
 
