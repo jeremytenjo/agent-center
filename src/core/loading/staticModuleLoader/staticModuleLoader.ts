@@ -1,7 +1,14 @@
-import { readFile, realpath, stat } from 'node:fs/promises'
-import { dirname, isAbsolute, relative, resolve } from 'node:path'
+import { readFile } from 'node:fs/promises'
+import { dirname, resolve } from 'node:path'
 
 import * as ts from 'typescript'
+
+import {
+  collectImportBindings,
+  DEFINE_FUNCTIONS,
+  type ImportBinding,
+} from './collectImportBindings'
+import { resolveModuleFile, scriptKindForPath } from './resolveModuleFile'
 
 export type LoaderDiagnostic = {
   code: string
@@ -10,46 +17,12 @@ export type LoaderDiagnostic = {
   line?: number
 }
 
-type ImportBinding =
-  | { kind: 'local'; path: string; imported: string }
-  | { kind: 'define'; name: string }
-  | { kind: 'unsupported'; reason: string }
-
 type LocalBinding = {
   file: string
   node: ts.Expression
 }
 
 type ModuleExports = Record<string, unknown>
-
-const DEFINE_FUNCTIONS = new Set([
-  'defineFeature',
-  'defineTask',
-  'defineRubric',
-  'defineEvaluation',
-  'defineProductionEvaluation',
-  'defineDecision',
-  'defineAgentCenterConfig',
-])
-
-const RESOLVE_EXTENSIONS = [
-  '',
-  '.ts',
-  '.tsx',
-  '.js',
-  '.mjs',
-  '.cjs',
-  '/index.ts',
-  '/index.tsx',
-  '/index.js',
-]
-
-const scriptKindForPath = (path: string): ts.ScriptKind => {
-  if (path.endsWith('.tsx')) return ts.ScriptKind.TSX
-  if (path.endsWith('.js') || path.endsWith('.mjs') || path.endsWith('.cjs'))
-    return ts.ScriptKind.JS
-  return ts.ScriptKind.TS
-}
 
 type ModuleState = {
   imports: Map<string, ImportBinding>
@@ -180,12 +153,18 @@ export class StaticModuleLoader {
             code: 'AC100',
             message: `Only named const/let declarations with an initializer can be used in a ${this.label}.`,
             file: props.file,
-            line: this.lineOf({ sourceFile: props.sourceFile, node: declaration }),
+            line: this.lineOf({
+              sourceFile: props.sourceFile,
+              node: declaration,
+            }),
           })
           continue
         }
         const name = declaration.name.text
-        props.state.locals.set(name, { file: props.file, node: declaration.initializer })
+        props.state.locals.set(name, {
+          file: props.file,
+          node: declaration.initializer,
+        })
         if (exported) props.state.exportNodes.set(name, declaration.initializer)
       }
       return
@@ -248,79 +227,22 @@ export class StaticModuleLoader {
     state: ModuleState
     file: string
   }): void {
-    const clause = props.declaration.importClause
-    if (!clause) return
-    if (clause.phaseModifier === ts.SyntaxKind.TypeKeyword) return
-
-    const specifier = ts.isStringLiteral(props.declaration.moduleSpecifier)
-      ? props.declaration.moduleSpecifier.text
-      : null
-    if (!specifier) return
-
-    const runtimeBindings: { local: string; imported: string }[] = []
-    if (clause.name)
-      runtimeBindings.push({ local: clause.name.text, imported: 'default' })
-
-    if (clause.namedBindings) {
-      if (ts.isNamespaceImport(clause.namedBindings)) {
-        runtimeBindings.push({ local: clause.namedBindings.name.text, imported: '*' })
-      } else {
-        for (const element of clause.namedBindings.elements) {
-          if (element.isTypeOnly) continue
-          runtimeBindings.push({
-            local: element.name.text,
-            imported: (element.propertyName ?? element.name).text,
-          })
-        }
-      }
-    }
-
-    if (!runtimeBindings.length) return
-
-    for (const binding of runtimeBindings) {
-      if (specifier === '@agent-center/schemas/define') {
-        if (binding.imported === '*' || !DEFINE_FUNCTIONS.has(binding.imported)) {
-          this.addDiagnostic({
-            code: 'AC101',
-            message: `Only the Agent Center definition helpers may be imported from ${specifier}.`,
-            file: props.file,
-            line: this.lineOf({ sourceFile: props.sourceFile, node: props.declaration }),
-          })
-          continue
-        }
-        props.state.imports.set(binding.local, { kind: 'define', name: binding.imported })
-        continue
-      }
-
-      if (!specifier.startsWith('./') && !specifier.startsWith('../')) {
-        this.addDiagnostic({
-          code: 'AC101',
-          message: `Runtime import "${specifier}" is not allowed in a ${this.label}. Use a relative import or import types only.`,
-          file: props.file,
-          line: this.lineOf({ sourceFile: props.sourceFile, node: props.declaration }),
-        })
-        props.state.imports.set(binding.local, {
-          kind: 'unsupported',
-          reason: `Unsupported runtime import ${specifier}.`,
-        })
-        continue
-      }
-
-      if (binding.imported === '*') {
-        props.state.imports.set(binding.local, {
-          kind: 'unsupported',
-          reason: `Namespace imports are not supported in ${this.label}s.`,
-        })
-        continue
-      }
-
-      const resolved = resolve(dirname(props.file), specifier)
-      props.state.imports.set(binding.local, {
-        kind: 'local',
-        path: resolved,
-        imported: binding.imported,
+    const { bindings, errors } = collectImportBindings({
+      declaration: props.declaration,
+      file: props.file,
+      label: this.label,
+    })
+    for (const message of errors)
+      this.addDiagnostic({
+        code: 'AC101',
+        message,
+        file: props.file,
+        line: this.lineOf({
+          sourceFile: props.sourceFile,
+          node: props.declaration,
+        }),
       })
-    }
+    for (const [local, binding] of bindings) props.state.imports.set(local, binding)
   }
 
   private collectExportDeclaration(props: {
@@ -468,7 +390,10 @@ export class StaticModuleLoader {
             code: 'AC100',
             message: 'Template literal expressions must resolve to strings or numbers.',
             file: props.file,
-            line: this.lineOf({ sourceFile: props.sourceFile, node: span.expression }),
+            line: this.lineOf({
+              sourceFile: props.sourceFile,
+              node: span.expression,
+            }),
           })
           return undefined
         }
@@ -481,13 +406,19 @@ export class StaticModuleLoader {
       const values: unknown[] = []
       for (const element of node.elements) {
         if (ts.isSpreadElement(element)) {
-          const spread = await this.evaluate({ ...props, node: element.expression })
+          const spread = await this.evaluate({
+            ...props,
+            node: element.expression,
+          })
           if (!Array.isArray(spread)) {
             this.addDiagnostic({
               code: 'AC100',
               message: `Only arrays can be spread inside a ${this.label} array.`,
               file: props.file,
-              line: this.lineOf({ sourceFile: props.sourceFile, node: element }),
+              line: this.lineOf({
+                sourceFile: props.sourceFile,
+                node: element,
+              }),
             })
             continue
           }
@@ -512,11 +443,17 @@ export class StaticModuleLoader {
               code: 'AC100',
               message: `Computed property names are not supported in ${this.label}s.`,
               file: props.file,
-              line: this.lineOf({ sourceFile: props.sourceFile, node: property.name }),
+              line: this.lineOf({
+                sourceFile: props.sourceFile,
+                node: property.name,
+              }),
             })
             continue
           }
-          value[name] = await this.evaluate({ ...props, node: property.initializer })
+          value[name] = await this.evaluate({
+            ...props,
+            node: property.initializer,
+          })
           continue
         }
         if (ts.isShorthandPropertyAssignment(property)) {
@@ -527,13 +464,19 @@ export class StaticModuleLoader {
           continue
         }
         if (ts.isSpreadAssignment(property)) {
-          const spread = await this.evaluate({ ...props, node: property.expression })
+          const spread = await this.evaluate({
+            ...props,
+            node: property.expression,
+          })
           if (!spread || typeof spread !== 'object' || Array.isArray(spread)) {
             this.addDiagnostic({
               code: 'AC100',
               message: `Only objects can be spread inside a ${this.label} object.`,
               file: props.file,
-              line: this.lineOf({ sourceFile: props.sourceFile, node: property }),
+              line: this.lineOf({
+                sourceFile: props.sourceFile,
+                node: property,
+              }),
             })
             continue
           }
@@ -589,7 +532,10 @@ export class StaticModuleLoader {
         })
         return undefined
       }
-      const key = await this.evaluate({ ...props, node: node.argumentExpression })
+      const key = await this.evaluate({
+        ...props,
+        node: node.argumentExpression,
+      })
       if (typeof key !== 'string' && typeof key !== 'number') {
         this.addDiagnostic({
           code: 'AC100',
@@ -770,25 +716,14 @@ export class StaticModuleLoader {
   }
 
   private async resolveExistingFile(candidate: string): Promise<string | null> {
-    const base = isAbsolute(candidate) ? candidate : resolve(candidate)
-
-    for (const extension of RESOLVE_EXTENSIONS) {
-      const path = `${base}${extension}`
-      const info = await stat(path).catch(() => null)
-      if (!info?.isFile()) continue
-      const real = await realpath(path).catch(() => null)
-      if (!real) continue
-      const relativePath = relative(this.allowedRoot, real)
-      if (relativePath.startsWith('..') || isAbsolute(relativePath)) {
-        this.addDiagnostic({
-          code: 'AC102',
-          message: `${this.labelTitle} imports must stay inside ${this.allowedRoot}.`,
-          file: path,
-        })
-        return null
-      }
-      return real
-    }
+    const found = await resolveModuleFile({ candidate, allowedRoot: this.allowedRoot })
+    if (!found) return null
+    if ('path' in found) return found.path
+    this.addDiagnostic({
+      code: 'AC102',
+      message: `${this.labelTitle} imports must stay inside ${this.allowedRoot}.`,
+      file: found.escaped,
+    })
     return null
   }
 
