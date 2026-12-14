@@ -64,7 +64,8 @@ function TabsList({
     animated?: boolean
   }) {
   const layoutId = React.useId()
-  const animatedVariant = animated && (variant === 'default' || variant === 'pill') ? variant : undefined
+  const animatedVariant =
+    animated && (variant === 'default' || variant === 'pill') ? variant : undefined
   const list = (
     <TabsPrimitive.List
       data-slot='tabs-list'
@@ -85,7 +86,9 @@ function TabsList({
             </motion.div>
           </LayoutGroup>
         </MotionConfig>
-      ) : list}
+      ) : (
+        list
+      )}
     </AnimatedTabsContext>
   )
 }
@@ -137,7 +140,11 @@ function TabsTrigger({
           aria-hidden='true'
         />
       )}
-      {asChild && animatedVariant ? <Slot.Slottable>{children}</Slot.Slottable> : children}
+      {asChild && animatedVariant ? (
+        <Slot.Slottable>{children}</Slot.Slottable>
+      ) : (
+        children
+      )}
     </TabsPrimitive.Trigger>
   )
 }

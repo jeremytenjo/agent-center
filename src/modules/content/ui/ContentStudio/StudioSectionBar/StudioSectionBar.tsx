@@ -33,7 +33,11 @@ export function StudioSubsection(props: {
       hidden={!props.active}
       className='min-h-0 data-[state=inactive]:hidden'
     >
-      <SubTabs value={props.value} onValueChange={props.onChange} className='h-full min-h-0 gap-0'>
+      <SubTabs
+        value={props.value}
+        onValueChange={props.onChange}
+        className='h-full min-h-0 gap-0'
+      >
         <div className='shrink-0 overflow-x-auto border-b px-4 py-2 @xl:px-6'>
           <SubTabsList aria-label={props.label}>
             {props.options.map(([value, label]) => (

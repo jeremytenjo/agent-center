@@ -40,4 +40,3 @@ The `@agent-center/schemas/define` import is provided by Agent Center, not by a 
 Existing agent sessions retain their session identifiers when assigned a worktree. Worktrees start from committed project code: uncommitted changes in the original checkout remain there and are not copied into an agent's worktree. Previously pruned feature workspaces stay pruned.
 
 Agent Center no longer reads the former Feature Manager names. Run `npm run migrate:agent-center -- --root <project-path>` once for a project created by an older build; it renames every state directory, rewrites the schema import in `agent-center.config.ts`, and updates stored agent types and conversation snapshots. The migration is idempotent and accepts `--dry-run`.
-

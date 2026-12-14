@@ -2,10 +2,10 @@
 
 You run two builds of Agent Center while developing it. A distributable production build will come later.
 
-| Build | Start it with | Runs from | Use it for |
-| --- | --- | --- | --- |
-| **Agent Center Preview** | `npm run desktop:dev` | This checkout, live | Coding Agent Center. It restarts when its code changes. |
-| **Agent Center** | `npm run desktop` | A snapshot of local `main` in `<userData>/host/` | Everything else. Agent edits to the checkout never touch it. |
+| Build                    | Start it with         | Runs from                                        | Use it for                                                   |
+| ------------------------ | --------------------- | ------------------------------------------------ | ------------------------------------------------------------ |
+| **Agent Center Preview** | `npm run desktop:dev` | This checkout, live                              | Coding Agent Center. It restarts when its code changes.      |
+| **Agent Center**         | `npm run desktop`     | A snapshot of local `main` in `<userData>/host/` | Everything else. Agent edits to the checkout never touch it. |
 
 The two builds are separate apps, with their own names, icons (Preview's is amber), Dock entries and a **Preview** badge in Preview's title bar. You can run both at once. They share your data: the database, the projects list, settings and conversations. Each keeps its own window layouts, browser sessions and Raycast launcher socket. Preview keeps these in `<userData>/builds/dev/`.
 

@@ -29,7 +29,12 @@ export type ElectronPreviewView = {
   targets: ElectronPreviewTarget[]
   targetId: string | null
 }
-export type ElectronPreviewFrame = { data: string; width: number; height: number; at: number }
+export type ElectronPreviewFrame = {
+  data: string
+  width: number
+  height: number
+  at: number
+}
 export type ElectronPreviewEvent =
   | { type: 'status'; preview: ElectronPreviewView }
   | { type: 'frame'; frame: ElectronPreviewFrame }
@@ -76,7 +81,8 @@ const exists = (path: string): Promise<boolean> =>
     () => true,
     () => false,
   )
-const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+const delay = (ms: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, ms))
 
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -141,7 +147,10 @@ function connectCdp(props: {
     const socket = new WebSocket(props.url)
     let next = 1
     let opened = false
-    const pending = new Map<number, { resolve: (value: any) => void; reject: (error: Error) => void }>()
+    const pending = new Map<
+      number,
+      { resolve: (value: any) => void; reject: (error: Error) => void }
+    >()
     socket.addEventListener('open', () => {
       opened = true
       resolve({
@@ -159,7 +168,13 @@ function connectCdp(props: {
       })
     })
     socket.addEventListener('message', (event) => {
-      let message: { id?: number; method?: string; params?: unknown; result?: unknown; error?: { message?: string } }
+      let message: {
+        id?: number
+        method?: string
+        params?: unknown
+        result?: unknown
+        error?: { message?: string }
+      }
       try {
         message = JSON.parse(String(event.data))
       } catch {
@@ -168,14 +183,17 @@ function connectCdp(props: {
       if (typeof message.id === 'number') {
         const request = pending.get(message.id)
         pending.delete(message.id)
-        if (message.error) request?.reject(new Error(message.error.message ?? 'Request failed.'))
+        if (message.error)
+          request?.reject(new Error(message.error.message ?? 'Request failed.'))
         else request?.resolve(message.result)
         return
       }
       if (message.method) props.onEvent(message.method, message.params)
     })
     socket.addEventListener('close', () => {
-      pending.forEach((request) => request.reject(new Error('The preview connection closed.')))
+      pending.forEach((request) =>
+        request.reject(new Error('The preview connection closed.')),
+      )
       pending.clear()
       if (opened) props.onClose()
       else reject(new Error('Could not connect to the app’s debugging port.'))
@@ -186,7 +204,9 @@ function connectCdp(props: {
 
 async function sameLock(a: string, b: string): Promise<boolean> {
   const [left, right] = await Promise.all(
-    [a, b].map((dir) => readFile(join(dir, 'package-lock.json'), 'utf8').catch(() => null)),
+    [a, b].map((dir) =>
+      readFile(join(dir, 'package-lock.json'), 'utf8').catch(() => null),
+    ),
   )
   return left !== null && left === right
 }
@@ -239,18 +259,27 @@ export function createElectronPreviews(props: {
     preview.log = (preview.log + text).slice(-logLimit)
   }
 
-  const npmCi = (input: { checkout: string; log: (text: string) => void }): Promise<void> =>
+  const npmCi = (input: {
+    checkout: string
+    log: (text: string) => void
+  }): Promise<void> =>
     new Promise((resolve, reject) => {
       input.log('$ npm ci\n')
-      const child = spawn(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['ci', '--no-audit', '--no-fund'], {
-        cwd: input.checkout,
-        stdio: ['ignore', 'pipe', 'pipe'],
-      })
+      const child = spawn(
+        process.platform === 'win32' ? 'npm.cmd' : 'npm',
+        ['ci', '--no-audit', '--no-fund'],
+        {
+          cwd: input.checkout,
+          stdio: ['ignore', 'pipe', 'pipe'],
+        },
+      )
       child.stdout?.on('data', (chunk: Buffer) => input.log(chunk.toString()))
       child.stderr?.on('data', (chunk: Buffer) => input.log(chunk.toString()))
       child.once('error', reject)
       child.once('exit', (code) =>
-        code === 0 ? resolve() : reject(new Error(`npm ci failed with exit code ${code}.`)),
+        code === 0
+          ? resolve()
+          : reject(new Error(`npm ci failed with exit code ${code}.`)),
       )
     })
 
@@ -278,13 +307,18 @@ export function createElectronPreviews(props: {
     }
   }
 
-  const connect = async (preview: Preview, target: { id: string; webSocketDebuggerUrl: string }): Promise<void> => {
+  const connect = async (
+    preview: Preview,
+    target: { id: string; webSocketDebuggerUrl: string },
+  ): Promise<void> => {
     const generation = preview.generation
     const cdp = await connectCdp({
       url: target.webSocketDebuggerUrl,
       onEvent: (method, params) => {
         if (method !== 'Page.screencastFrame' || preview.cdp !== cdp) return
-        void cdp.send('Page.screencastFrameAck', { sessionId: params.sessionId }).catch(() => undefined)
+        void cdp
+          .send('Page.screencastFrameAck', { sessionId: params.sessionId })
+          .catch(() => undefined)
         const frame: ElectronPreviewFrame = {
           data: String(params.data),
           width: Number(params.metadata?.deviceWidth) || 0,
@@ -299,8 +333,16 @@ export function createElectronPreviews(props: {
         preview.cdp = undefined
         preview.frame = undefined
         // The window closed or reloaded into a new target: wait for the next one.
-        if (preview.child && preview.generation === generation && preview.status !== 'stopped') {
-          update(preview, { status: 'starting', message: 'Waiting for a window…', targetId: null })
+        if (
+          preview.child &&
+          preview.generation === generation &&
+          preview.status !== 'stopped'
+        ) {
+          update(preview, {
+            status: 'starting',
+            message: 'Waiting for a window…',
+            targetId: null,
+          })
           void attach(preview, generation)
         }
       },
@@ -311,8 +353,14 @@ export function createElectronPreviews(props: {
     }
     preview.cdp = cdp
     await cdp.send('Page.enable')
-    await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => undefined)
-    await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 70, everyNthFrame: 1 })
+    await cdp
+      .send('Emulation.setFocusEmulationEnabled', { enabled: true })
+      .catch(() => undefined)
+    await cdp.send('Page.startScreencast', {
+      format: 'jpeg',
+      quality: 70,
+      everyNthFrame: 1,
+    })
     update(preview, { status: 'running', message: null, targetId: target.id })
   }
 
@@ -356,7 +404,10 @@ export function createElectronPreviews(props: {
           await connect(preview, target)
           return
         } catch (error) {
-          appendLog(preview, `${error instanceof Error ? error.message : String(error)}\n`)
+          appendLog(
+            preview,
+            `${error instanceof Error ? error.message : String(error)}\n`,
+          )
         }
       }
       await delay(500)
@@ -388,12 +439,14 @@ export function createElectronPreviews(props: {
     if (!app.electron)
       throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
-        message: 'This workspace is not an Electron app: its package.json does not depend on electron.',
+        message:
+          'This workspace is not an Electron app: its package.json does not depend on electron.',
       })
     if (!app.launch)
       throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
-        message: app.message ?? 'Agent Center cannot tell how to start this Electron app.',
+        message:
+          app.message ?? 'Agent Center cannot tell how to start this Electron app.',
       })
     const preview: Preview = {
       ...stopped(input.workspaceId),
@@ -505,7 +558,10 @@ export function createElectronPreviews(props: {
       const preview = running(workspaceId)
       await preview.cdp.send('Page.bringToFront')
     },
-    selectTarget: async (workspaceId: string, targetId: string): Promise<ElectronPreviewView> => {
+    selectTarget: async (
+      workspaceId: string,
+      targetId: string,
+    ): Promise<ElectronPreviewView> => {
       const preview = previews.get(workspaceId)
       if (!preview?.child || !preview.port)
         throw new AgentCenterError({
@@ -546,9 +602,14 @@ export function createElectronPreviews(props: {
           type: event.action,
           ...(event.key !== undefined ? { key: event.key } : {}),
           ...(event.code !== undefined ? { code: event.code } : {}),
-          ...(event.text !== undefined ? { text: event.text, unmodifiedText: event.text } : {}),
+          ...(event.text !== undefined
+            ? { text: event.text, unmodifiedText: event.text }
+            : {}),
           ...(event.keyCode !== undefined
-            ? { windowsVirtualKeyCode: event.keyCode, nativeVirtualKeyCode: event.keyCode }
+            ? {
+                windowsVirtualKeyCode: event.keyCode,
+                nativeVirtualKeyCode: event.keyCode,
+              }
             : {}),
           modifiers: event.modifiers ?? 0,
         })

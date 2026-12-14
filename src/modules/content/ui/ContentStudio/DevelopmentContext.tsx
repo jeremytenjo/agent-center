@@ -80,12 +80,7 @@ export function DevelopmentContext(props: {
     diagnostics: { message: string }[]
   }>(
     props.active
-      ? [
-          'studio-knowledge',
-          props.projectId,
-          props.featureId,
-          props.conversationId,
-        ]
+      ? ['studio-knowledge', props.projectId, props.featureId, props.conversationId]
       : null,
     () =>
       knowledgeApi({

@@ -96,7 +96,9 @@ export function PublishingAccounts(props: { active: boolean; projectId?: string 
               {item.username ? ' · @' + item.username : ''}
             </span>
             <Badge variant='outline'>{label(item.destination)}</Badge>
-            <Badge variant='secondary'>{item.projectId ? 'This project' : 'Personal'}</Badge>
+            <Badge variant='secondary'>
+              {item.projectId ? 'This project' : 'Personal'}
+            </Badge>
             <span className='text-xs text-muted-foreground'>
               {item.connected
                 ? item.expiresAt && item.expiresAt <= Date.now()
@@ -172,7 +174,9 @@ export function PublishingAccounts(props: { active: boolean; projectId?: string 
                 { value: 'personal', label: 'Personal' },
                 { value: 'project', label: 'This project only' },
               ]}
-              onChange={(value) => setOwnership(value === 'project' ? 'project' : 'personal')}
+              onChange={(value) =>
+                setOwnership(value === 'project' ? 'project' : 'personal')
+              }
             />
           )}
           {accountDestination?.accountTarget && (

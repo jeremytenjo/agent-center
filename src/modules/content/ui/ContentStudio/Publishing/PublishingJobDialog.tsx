@@ -218,7 +218,12 @@ export function PublishingJobDialog(props: {
             {job.parts.map((part, index) => (
               <div key={index} className='flex flex-wrap gap-2'>
                 {part.url ? (
-                  <a href={part.url} target='_blank' rel='noreferrer' className='underline'>
+                  <a
+                    href={part.url}
+                    target='_blank'
+                    rel='noreferrer'
+                    className='underline'
+                  >
                     {part.id ?? 'Publication link'}
                   </a>
                 ) : (
@@ -235,32 +240,38 @@ export function PublishingJobDialog(props: {
                 {part}
               </pre>
             ))}
-            {current && payloadText !== undefined && current.body.trimEnd() !== payloadText && (
-              <details>
-                <summary className='cursor-pointer'>Changes in current Markdown</summary>
-                <pre className='my-2 max-h-44 overflow-auto whitespace-pre-wrap rounded-md bg-muted p-2 text-xs'>
-                  {diffLines(payloadText, current.body.trimEnd()).map((change, index) => (
-                    <span
-                      key={index}
-                      className={
-                        change.added
-                          ? 'text-success'
-                          : change.removed
-                            ? 'text-destructive'
-                            : undefined
-                      }
-                    >
-                      {change.added || change.removed
-                        ? change.value
-                            .split('\n')
-                            .map((line) => (change.added ? '+ ' : '− ') + line)
-                            .join('\n')
-                        : change.value}
-                    </span>
-                  ))}
-                </pre>
-              </details>
-            )}
+            {current &&
+              payloadText !== undefined &&
+              current.body.trimEnd() !== payloadText && (
+                <details>
+                  <summary className='cursor-pointer'>
+                    Changes in current Markdown
+                  </summary>
+                  <pre className='my-2 max-h-44 overflow-auto whitespace-pre-wrap rounded-md bg-muted p-2 text-xs'>
+                    {diffLines(payloadText, current.body.trimEnd()).map(
+                      (change, index) => (
+                        <span
+                          key={index}
+                          className={
+                            change.added
+                              ? 'text-success'
+                              : change.removed
+                                ? 'text-destructive'
+                                : undefined
+                          }
+                        >
+                          {change.added || change.removed
+                            ? change.value
+                                .split('\n')
+                                .map((line) => (change.added ? '+ ' : '− ') + line)
+                                .join('\n')
+                            : change.value}
+                        </span>
+                      ),
+                    )}
+                  </pre>
+                </details>
+              )}
             {job.accountId && ['scheduled', 'missed', 'ready'].includes(job.status) && (
               <details>
                 <summary className='cursor-pointer'>Reschedule</summary>
@@ -274,7 +285,11 @@ export function PublishingJobDialog(props: {
                       onChange={(event) => setReplaceAt(event.target.value)}
                     />
                   </Field>
-                  <StudioText label='Time zone' value={replaceZone} onChange={setReplaceZone} />
+                  <StudioText
+                    label='Time zone'
+                    value={replaceZone}
+                    onChange={setReplaceZone}
+                  />
                   <Button
                     variant='outline'
                     size='sm'

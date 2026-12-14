@@ -1,4 +1,9 @@
-import { SubTabs, SubTabsContent, SubTabsList, SubTabsTrigger } from '../../../components/ui/sub-tabs'
+import {
+  SubTabs,
+  SubTabsContent,
+  SubTabsList,
+  SubTabsTrigger,
+} from '../../../components/ui/sub-tabs'
 import type { DebugSection } from '../../../hooks/useHashRoute'
 import { withAgentCenterParams } from '../../../lib/agentFeatureUrl'
 import { TerminalProcessesSettings } from './TerminalProcessesSettings/TerminalProcessesSettings'

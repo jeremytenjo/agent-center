@@ -90,7 +90,8 @@ export function ConversationRow(props: {
               <span
                 className={cn(
                   'ml-auto flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground transition-opacity',
-                  hasActions && 'sm:group-hover:opacity-0 sm:group-focus-within:opacity-0',
+                  hasActions &&
+                    'sm:group-hover:opacity-0 sm:group-focus-within:opacity-0',
                   hasActions && props.settling && 'sm:opacity-0',
                 )}
               >

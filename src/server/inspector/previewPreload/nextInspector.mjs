@@ -12,24 +12,38 @@ const require = createRequire(import.meta.url)
  */
 function projectInspectorPlugin(projectRoot) {
   const source = dirname(require.resolve('code-inspector-plugin'))
-  const target = join(projectRoot, 'node_modules', '.cache', 'agent-center', 'code-inspector-plugin')
+  const target = join(
+    projectRoot,
+    'node_modules',
+    '.cache',
+    'agent-center',
+    'code-inspector-plugin',
+  )
   const targetDist = join(target, 'dist')
   mkdirSync(targetDist, { recursive: true })
   for (const file of ['index.js']) {
     const from = join(source, file)
     const to = join(targetDist, file)
-    if (!existsSync(to) || !readFileSync(to).equals(readFileSync(from))) copyFileSync(from, to)
+    if (!existsSync(to) || !readFileSync(to).equals(readFileSync(from)))
+      copyFileSync(from, to)
   }
   globalThis.__agentCenterInspectorRedirects ??= []
   if (!globalThis.__agentCenterInspectorRedirects.some((entry) => entry.from === target))
-    globalThis.__agentCenterInspectorRedirects.push({ from: target, to: join(source, 'index.js') })
+    globalThis.__agentCenterInspectorRedirects.push({
+      from: target,
+      to: join(source, 'index.js'),
+    })
   return createRequire(join(targetDist, 'index.js'))('./index.js')
 }
 
 // The plugin's class name is minified; its options name its own output folder.
 function isInspectorPlugin(plugin) {
   const output = plugin?.options?.output
-  return typeof output === 'string' && 'bundler' in plugin.options && output.includes('code-inspector')
+  return (
+    typeof output === 'string' &&
+    'bundler' in plugin.options &&
+    output.includes('code-inspector')
+  )
 }
 
 function hasInspector(value) {
@@ -55,11 +69,7 @@ export async function withNextInspector(config, settings, projectRoot) {
       typeof previousWebpack === 'function'
         ? (previousWebpack(webpackConfig, context) ?? webpackConfig)
         : webpackConfig
-    if (
-      context?.dev &&
-      !context.isServer &&
-      !result.plugins?.some(isInspectorPlugin)
-    )
+    if (context?.dev && !context.isServer && !result.plugins?.some(isInspectorPlugin))
       result.plugins = [
         ...(result.plugins ?? []),
         codeInspectorPlugin({ bundler: 'webpack', ...options }),

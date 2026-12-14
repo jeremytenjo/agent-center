@@ -69,8 +69,10 @@ test('switching tabs and reopening keeps an unsaved draft bound to its project',
       const body = JSON.parse(String(request?.body))
       if (String(url).includes('/api/content/publishing'))
         return Response.json({ ...catalog, accounts: [], destinations: [], jobs: [] })
-      if (body.operation === 'post.conversation') return Response.json({ conversation: null })
-      if (body.operation === 'post.conversations') return Response.json({ conversations: {} })
+      if (body.operation === 'post.conversation')
+        return Response.json({ conversation: null })
+      if (body.operation === 'post.conversations')
+        return Response.json({ conversations: {} })
       if (body.operation === 'projects') return Response.json(catalog)
       if (body.operation === 'list')
         return Response.json({
@@ -496,9 +498,7 @@ test('opportunities show their evidence and support generation and multi-selecti
   await screen
     .getByRole('checkbox', { name: 'Select Cache keeps repeated work local' })
     .click()
-  await expect
-    .element(screen.getByRole('status'))
-    .toHaveTextContent('2 selected')
+  await expect.element(screen.getByRole('status')).toHaveTextContent('2 selected')
   await combined.click()
   expect(generate).toHaveBeenLastCalledWith({
     projectId: 'one',
@@ -589,7 +589,9 @@ test('the posts homepage toggles between a table and a board with publishing-own
   await expect
     .element(screen.getByRole('button', { name: 'Content Studio Settings' }))
     .toBeVisible()
-  await expect.element(screen.getByRole('cell', { name: 'Status', exact: true })).toBeVisible()
+  await expect
+    .element(screen.getByRole('cell', { name: 'Status', exact: true }))
+    .toBeVisible()
   await expect.element(screen.getByText('x · published')).toBeVisible()
   await expect
     .element(screen.getByRole('img', { name: 'Unread Content Agent reply' }))
@@ -603,20 +605,24 @@ test('the posts homepage toggles between a table and a board with publishing-own
 
   // A published post can only be archived by hand.
   await screen.getByRole('button', { name: 'Move Live post' }).click()
-  expect(screen.getByRole('menuitem').elements().map((item) => item.textContent)).toEqual([
-    'Move to archived',
-  ])
+  expect(
+    screen
+      .getByRole('menuitem')
+      .elements()
+      .map((item) => item.textContent),
+  ).toEqual(['Move to archived'])
   await screen.getByRole('menuitem', { name: 'Move to archived' }).click()
   await expect.poll(() => writes.length).toBe(1)
   expect(writes[0]).toEqual({ action: 'archive', id: 'live', expected: 'token-live' })
 
   // A draft moves between the editorial columns, never into publishing ones.
   await screen.getByRole('button', { name: 'Move Drafted post' }).click()
-  expect(screen.getByRole('menuitem').elements().map((item) => item.textContent)).toEqual([
-    'Move to in review',
-    'Move to approved',
-    'Move to archived',
-  ])
+  expect(
+    screen
+      .getByRole('menuitem')
+      .elements()
+      .map((item) => item.textContent),
+  ).toEqual(['Move to in review', 'Move to approved', 'Move to archived'])
   const listed = lists
   await screen.getByRole('menuitem', { name: 'Move to approved' }).click()
   await expect.poll(() => writes.length).toBe(2)
@@ -635,10 +641,16 @@ test('Content Studio Settings holds sources, writing settings and publishing acc
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, request?: RequestInit) => {
-      if (url === '/api/knowledge') return Response.json({ contexts: [], diagnostics: [] })
+      if (url === '/api/knowledge')
+        return Response.json({ contexts: [], diagnostics: [] })
       const body = JSON.parse(String(request?.body ?? '{}'))
       if (String(url).includes('/api/content/publishing'))
-        return Response.json({ ...studioCatalog, accounts: [], destinations: [], jobs: [] })
+        return Response.json({
+          ...studioCatalog,
+          accounts: [],
+          destinations: [],
+          jobs: [],
+        })
       if (body.operation === 'projects' || body.operation === 'list')
         return Response.json({ ...studioCatalog, entries: [] })
       return Response.json({})
@@ -669,7 +681,12 @@ test('a post starts its own Content Agent chat with the post file in the kickoff
       const body = JSON.parse(String(request?.body ?? '{}'))
       posts.push({ url: String(url), body })
       if (String(url).includes('/api/content/publishing'))
-        return Response.json({ ...studioCatalog, accounts: [], destinations: [], jobs: [] })
+        return Response.json({
+          ...studioCatalog,
+          accounts: [],
+          destinations: [],
+          jobs: [],
+        })
       if (String(url).includes('/api/agent-conversations/post-chat/messages'))
         return Response.json({ ok: true })
       // The chat pane's own requests are out of scope here.
@@ -678,7 +695,8 @@ test('a post starts its own Content Agent chat with the post file in the kickoff
       if (body.operation === 'projects') return Response.json(studioCatalog)
       if (body.operation === 'list')
         return Response.json({ ...studioCatalog, entries: [postRow(draft)] })
-      if (body.operation === 'post.conversations') return Response.json({ conversations: {} })
+      if (body.operation === 'post.conversations')
+        return Response.json({ conversations: {} })
       if (body.operation === 'post.conversation') {
         if (body.create) created = true
         return Response.json({ conversation: created ? { id: 'post-chat' } : null })
@@ -700,7 +718,12 @@ test('a post starts its own Content Agent chat with the post file in the kickoff
   expect(
     posts.find((post) => post.body.operation === 'post.conversation' && post.body.create)
       ?.body,
-  ).toEqual({ operation: 'post.conversation', projectId: 'project-one', id: 'launch', create: true })
+  ).toEqual({
+    operation: 'post.conversation',
+    projectId: 'project-one',
+    id: 'launch',
+    create: true,
+  })
   const kickoff = posts.find((post) => post.url.includes('/post-chat/messages'))!
   expect(String(kickoff.body.message)).toContain('content/posts/launch/index.md')
   expect(String(kickoff.body.message)).toContain('"Launch notes"')

@@ -86,6 +86,9 @@ test('default tabs stay static unless they opt into animation', async () => {
 
   expect(screen.getByRole('tablist').element().hasAttribute('data-animated')).toBe(false)
   expect(
-    screen.getByRole('tab', { name: 'First' }).element().querySelector('[data-slot="tabs-indicator"]'),
+    screen
+      .getByRole('tab', { name: 'First' })
+      .element()
+      .querySelector('[data-slot="tabs-indicator"]'),
   ).toBeNull()
 })

@@ -160,7 +160,8 @@ export async function claimTask(props: {
         root: worktreeRoot,
         files: task.files,
         featureId: props.feature.id,
-        featuresPath: (await resolveFeaturesRoot({ root: props.root ?? worktreeRoot })).featuresPath,
+        featuresPath: (await resolveFeaturesRoot({ root: props.root ?? worktreeRoot }))
+          .featuresPath,
       })
     : undefined
   const session = props.session?.trim() || `session-${randomUUID()}`
@@ -327,7 +328,8 @@ export async function completeTask(props: {
             root: scopeRoot,
             files: task.files,
             featureId: props.feature.id,
-            featuresPath: (await resolveFeaturesRoot({ root: props.root ?? scopeRoot })).featuresPath,
+            featuresPath: (await resolveFeaturesRoot({ root: props.root ?? scopeRoot }))
+              .featuresPath,
             ...(current.baseRevision ? { baseRevision: current.baseRevision } : {}),
             ...(current.claimChangedFiles
               ? { claimChangedFiles: current.claimChangedFiles }
@@ -790,7 +792,8 @@ export async function verifyTask(props: {
             root: scopeRoot,
             files: task.files,
             featureId: props.feature.id,
-            featuresPath: (await resolveFeaturesRoot({ root: props.root ?? scopeRoot })).featuresPath,
+            featuresPath: (await resolveFeaturesRoot({ root: props.root ?? scopeRoot }))
+              .featuresPath,
             ...(current.baseRevision ? { baseRevision: current.baseRevision } : {}),
             ...(current.claimChangedFiles
               ? { claimChangedFiles: current.claimChangedFiles }

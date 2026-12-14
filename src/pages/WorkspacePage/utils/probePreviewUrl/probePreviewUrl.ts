@@ -19,7 +19,9 @@ export type PreviewProbeResult = {
 const isLocalHttpUrl = (props: { url: string }): boolean => {
   try {
     const parsed = new URL(props.url)
-    return ['http:', 'https:'].includes(parsed.protocol) && localHosts.has(parsed.hostname)
+    return (
+      ['http:', 'https:'].includes(parsed.protocol) && localHosts.has(parsed.hostname)
+    )
   } catch {
     return false
   }

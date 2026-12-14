@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type WheelEvent } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type WheelEvent,
+} from 'react'
 import useSWR from 'swr'
 import {
   AppWindowIcon,
@@ -24,7 +31,13 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '../ui/empty'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../ui/select'
 import type { ElectronAppView } from '../../core/repositories/electronApp/electronApp'
 import type {
   ElectronPreviewFrame,
@@ -88,7 +101,14 @@ export function keyInput(
   const modifiers = modifierBits(event)
   const printable = event.key.length === 1 && !event.ctrlKey && !event.metaKey
   if (action === 'up')
-    return { type: 'key', action: 'keyUp', key: event.key, code: event.code, keyCode: event.keyCode, modifiers }
+    return {
+      type: 'key',
+      action: 'keyUp',
+      key: event.key,
+      code: event.code,
+      keyCode: event.keyCode,
+      modifiers,
+    }
   if (printable)
     return {
       type: 'key',
@@ -116,7 +136,10 @@ const statusLabel: Record<ElectronPreviewView['status'], string> = {
   running: 'Running',
   error: 'Error',
 }
-const statusVariant: Record<ElectronPreviewView['status'], 'outline' | 'info' | 'success' | 'destructive'> = {
+const statusVariant: Record<
+  ElectronPreviewView['status'],
+  'outline' | 'info' | 'success' | 'destructive'
+> = {
   stopped: 'outline',
   starting: 'info',
   running: 'success',
@@ -144,10 +167,14 @@ export function ElectronPreviewPanel(props: { workspaceId: string }) {
     frame.current = null
     setHasFrame(false)
     const source = new EventSource(
-      apiUrl(`/api/electron-preview/stream?workspaceId=${encodeURIComponent(props.workspaceId)}`),
+      apiUrl(
+        `/api/electron-preview/stream?workspaceId=${encodeURIComponent(props.workspaceId)}`,
+      ),
     )
     source.addEventListener('status', (event) => {
-      const next = JSON.parse((event as MessageEvent).data) as { preview: ElectronPreviewView }
+      const next = JSON.parse((event as MessageEvent).data) as {
+        preview: ElectronPreviewView
+      }
       setPreview(next.preview)
       if (next.preview.status !== 'running') {
         frame.current = null
@@ -155,7 +182,9 @@ export function ElectronPreviewPanel(props: { workspaceId: string }) {
       }
     })
     source.addEventListener('frame', (event) => {
-      const next = JSON.parse((event as MessageEvent).data) as { frame: ElectronPreviewFrame }
+      const next = JSON.parse((event as MessageEvent).data) as {
+        frame: ElectronPreviewFrame
+      }
       frame.current = next.frame
       // Frames bypass React state so a busy app does not re-render the panel.
       if (image.current) image.current.src = `data:image/jpeg;base64,${next.frame.data}`
@@ -170,7 +199,11 @@ export function ElectronPreviewPanel(props: { workspaceId: string }) {
     try {
       const result = await apiPost<{ preview: ElectronPreviewView }>({
         path: '/api/electron-preview',
-        body: { workspaceId: props.workspaceId, action, ...(targetId ? { targetId } : {}) },
+        body: {
+          workspaceId: props.workspaceId,
+          action,
+          ...(targetId ? { targetId } : {}),
+        },
       })
       setPreview(result.preview)
       void mutate()
@@ -187,7 +220,12 @@ export function ElectronPreviewPanel(props: { workspaceId: string }) {
       body: { workspaceId: props.workspaceId, event },
     }).catch(() => undefined)
   }
-  const moveQueued = useRef<{ x: number; y: number; buttons: number; modifiers: number } | null>(null)
+  const moveQueued = useRef<{
+    x: number
+    y: number
+    buttons: number
+    modifiers: number
+  } | null>(null)
   const point = (event: { clientX: number; clientY: number }) => {
     const current = frame.current
     const element = image.current
@@ -201,20 +239,21 @@ export function ElectronPreviewPanel(props: { workspaceId: string }) {
   }
   const button = (value: number): 'left' | 'middle' | 'right' =>
     value === 1 ? 'middle' : value === 2 ? 'right' : 'left'
-  const onPointer = (action: 'mousePressed' | 'mouseReleased') => (event: PointerEvent) => {
-    const at = point(event)
-    if (!at) return
-    event.preventDefault()
-    if (action === 'mousePressed') event.currentTarget.parentElement?.focus()
-    send({
-      type: 'mouse',
-      action,
-      ...at,
-      button: button(event.button),
-      clickCount: Math.max(1, event.detail || 1),
-      modifiers: modifierBits(event),
-    })
-  }
+  const onPointer =
+    (action: 'mousePressed' | 'mouseReleased') => (event: PointerEvent) => {
+      const at = point(event)
+      if (!at) return
+      event.preventDefault()
+      if (action === 'mousePressed') event.currentTarget.parentElement?.focus()
+      send({
+        type: 'mouse',
+        action,
+        ...at,
+        button: button(event.button),
+        clickCount: Math.max(1, event.detail || 1),
+        modifiers: modifierBits(event),
+      })
+    }
   const onPointerMove = (event: PointerEvent) => {
     const at = point(event)
     if (!at) return
@@ -299,7 +338,11 @@ export function ElectronPreviewPanel(props: { workspaceId: string }) {
   )
 }
 
-function ElectronPreviewMessage(props: { title: string; body?: string; action?: React.ReactNode }) {
+function ElectronPreviewMessage(props: {
+  title: string
+  body?: string
+  action?: React.ReactNode
+}) {
   return (
     <Empty className='h-full'>
       <EmptyHeader>
@@ -307,7 +350,9 @@ function ElectronPreviewMessage(props: { title: string; body?: string; action?: 
           <MonitorIcon />
         </EmptyMedia>
         <EmptyTitle>{props.title}</EmptyTitle>
-        {props.body ? <EmptyDescription className='text-pretty'>{props.body}</EmptyDescription> : null}
+        {props.body ? (
+          <EmptyDescription className='text-pretty'>{props.body}</EmptyDescription>
+        ) : null}
       </EmptyHeader>
       {props.action ? <EmptyContent>{props.action}</EmptyContent> : null}
     </Empty>
@@ -344,7 +389,9 @@ export function ElectronPreviewView(props: {
     <div className='flex h-full min-h-0 flex-col'>
       <div className='flex shrink-0 items-center gap-2 border-b border-border px-3 py-2'>
         <span className='truncate text-sm font-medium'>{app.name}</span>
-        <Badge variant={statusVariant[preview.status]}>{statusLabel[preview.status]}</Badge>
+        <Badge variant={statusVariant[preview.status]}>
+          {statusLabel[preview.status]}
+        </Badge>
         {preview.targets.length > 1 ? (
           <Select
             value={preview.targetId ?? undefined}
@@ -375,11 +422,21 @@ export function ElectronPreviewView(props: {
                 <AppWindowIcon data-icon='inline-start' />
                 Show Window
               </Button>
-              <Button variant='ghost' size='sm' disabled={busy} onClick={() => props.onAction('restart')}>
+              <Button
+                variant='ghost'
+                size='sm'
+                disabled={busy}
+                onClick={() => props.onAction('restart')}
+              >
                 <RotateCwIcon data-icon='inline-start' />
                 Restart
               </Button>
-              <Button variant='outline' size='sm' disabled={busy} onClick={() => props.onAction('stop')}>
+              <Button
+                variant='outline'
+                size='sm'
+                disabled={busy}
+                onClick={() => props.onAction('stop')}
+              >
                 <SquareIcon data-icon='inline-start' />
                 Stop
               </Button>

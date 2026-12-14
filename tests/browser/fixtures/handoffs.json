@@ -819,13 +819,9 @@
           "initiativeId": "0475318d-58cc-4b94-9455-fb77e3e90ff2",
           "version": 1,
           "scope": "Optimize dashboard queries.",
-          "requirements": [
-            "Add indexes"
-          ],
+          "requirements": ["Add indexes"],
           "constraints": [],
-          "acceptanceCriteria": [
-            "Dashboard loads under one second"
-          ],
+          "acceptanceCriteria": ["Dashboard loads under one second"],
           "exclusions": [],
           "limits": {
             "maxConcurrentRuns": 1,
@@ -941,13 +937,9 @@
           "initiativeId": "01b73ace-f0cb-405b-b8a3-bada3658e899",
           "version": 1,
           "scope": "Logging only.",
-          "requirements": [
-            "Quiet logs"
-          ],
+          "requirements": ["Quiet logs"],
           "constraints": [],
-          "acceptanceCriteria": [
-            "No noise"
-          ],
+          "acceptanceCriteria": ["No noise"],
           "exclusions": [],
           "limits": {
             "maxConcurrentRuns": 1,
@@ -1223,9 +1215,7 @@
           "instructions": "Add an index on events(project_id, occurred_at) and measure.",
           "requirements": [],
           "constraints": [],
-          "acceptanceCriteria": [
-            "Dashboard loads under one second"
-          ],
+          "acceptanceCriteria": ["Dashboard loads under one second"],
           "verification": [],
           "reason": null,
           "sourceMessageId": null,
@@ -1358,9 +1348,7 @@
         {
           "outcome": "completed",
           "summary": "Added the index and measured the dashboard.",
-          "requirementsAddressed": [
-            "Add indexes"
-          ],
+          "requirementsAddressed": ["Add indexes"],
           "acceptanceCriteria": [
             {
               "criterion": "Dashboard loads under one second",
@@ -1369,9 +1357,7 @@
             }
           ],
           "changes": [],
-          "filesChanged": [
-            "src/db/indexes.sql"
-          ],
+          "filesChanged": ["src/db/indexes.sql"],
           "tests": [
             {
               "command": "npm run test",
@@ -1462,9 +1448,7 @@
             }
           ],
           "deficiencies": [],
-          "verificationGaps": [
-            "No runtime-recorded timing for the dashboard."
-          ],
+          "verificationGaps": ["No runtime-recorded timing for the dashboard."],
           "requiredCorrections": [],
           "createdAt": "2026-12-12T02:01:38.802Z"
         }
@@ -1517,9 +1501,7 @@
           "instructions": "Add an index on events(project_id, occurred_at) and measure.",
           "requirements": [],
           "constraints": [],
-          "acceptanceCriteria": [
-            "Dashboard loads under one second"
-          ],
+          "acceptanceCriteria": ["Dashboard loads under one second"],
           "verification": [],
           "reason": null,
           "sourceMessageId": null,
@@ -1652,9 +1634,7 @@
         {
           "outcome": "completed",
           "summary": "Added the index and measured the dashboard.",
-          "requirementsAddressed": [
-            "Add indexes"
-          ],
+          "requirementsAddressed": ["Add indexes"],
           "acceptanceCriteria": [
             {
               "criterion": "Dashboard loads under one second",
@@ -1663,9 +1643,7 @@
             }
           ],
           "changes": [],
-          "filesChanged": [
-            "src/db/indexes.sql"
-          ],
+          "filesChanged": ["src/db/indexes.sql"],
           "tests": [
             {
               "command": "npm run test",
@@ -1756,9 +1734,7 @@
             }
           ],
           "deficiencies": [],
-          "verificationGaps": [
-            "No runtime-recorded timing for the dashboard."
-          ],
+          "verificationGaps": ["No runtime-recorded timing for the dashboard."],
           "requiredCorrections": [],
           "createdAt": "2026-12-12T02:01:38.802Z"
         }
@@ -2317,9 +2293,7 @@
           "changeType": "unknown",
           "addedLines": null,
           "removedLines": null,
-          "provenance": [
-            "agent_reported"
-          ],
+          "provenance": ["agent_reported"],
           "diffSource": "none",
           "diffAvailable": false,
           "fileExists": false,
@@ -2386,9 +2360,7 @@
           "instructions": "Add an index on events(project_id, occurred_at) and measure.",
           "requirements": [],
           "constraints": [],
-          "acceptanceCriteria": [
-            "Dashboard loads under one second"
-          ],
+          "acceptanceCriteria": ["Dashboard loads under one second"],
           "verification": [],
           "reason": null,
           "sourceMessageId": null,
@@ -2544,9 +2516,7 @@
           "instructions": "Add an index on events(project_id, occurred_at) and measure.",
           "requirements": [],
           "constraints": [],
-          "acceptanceCriteria": [
-            "Dashboard loads under one second"
-          ],
+          "acceptanceCriteria": ["Dashboard loads under one second"],
           "verification": [],
           "reason": null,
           "sourceMessageId": null,
@@ -3053,9 +3023,7 @@
           "instructions": "Add an index on events(project_id, occurred_at) and measure.",
           "requirements": [],
           "constraints": [],
-          "acceptanceCriteria": [
-            "Dashboard loads under one second"
-          ],
+          "acceptanceCriteria": ["Dashboard loads under one second"],
           "verification": [],
           "reason": null,
           "sourceMessageId": null,
@@ -3124,9 +3092,7 @@
           "instructions": "Add an index on events(project_id, occurred_at) and measure.",
           "requirements": [],
           "constraints": [],
-          "acceptanceCriteria": [
-            "Dashboard loads under one second"
-          ],
+          "acceptanceCriteria": ["Dashboard loads under one second"],
           "verification": [],
           "reason": null,
           "sourceMessageId": null,

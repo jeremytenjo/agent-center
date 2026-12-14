@@ -42,11 +42,18 @@ export function PostsTable(props: {
       <Table>
         <TableHeader>
           <TableRow>
-            {['Title', 'Status', 'Publishing', 'Feature', 'Type', 'Updated', 'Media', 'Sources'].map(
-              (label) => (
-                <TableHead key={label}>{label}</TableHead>
-              ),
-            )}
+            {[
+              'Title',
+              'Status',
+              'Publishing',
+              'Feature',
+              'Type',
+              'Updated',
+              'Media',
+              'Sources',
+            ].map((label) => (
+              <TableHead key={label}>{label}</TableHead>
+            ))}
           </TableRow>
         </TableHeader>
         <TableBody>

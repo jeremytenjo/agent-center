@@ -122,7 +122,10 @@ export async function writeProviderSource(props: {
       throw new Error('That project already uses this project’s accounts.')
   }
   const file = sourceFile({ root: props.root })
-  const directory = join(settingsRootFor({ root: props.root }).settingsRoot, '.agent-center')
+  const directory = join(
+    settingsRootFor({ root: props.root }).settingsRoot,
+    '.agent-center',
+  )
   await mkdir(directory, { recursive: true, mode: 0o700 })
   const temporary = `${file}.${process.pid}.tmp`
   await writeFile(temporary, `${JSON.stringify(source, null, 2)}\n`, { mode: 0o600 })

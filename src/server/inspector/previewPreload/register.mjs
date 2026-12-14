@@ -60,7 +60,11 @@ function patchNextConfig(options) {
         return originalResolve.call(
           this,
           request,
-          { ...parent, filename: redirect.to, paths: Module._nodeModulePaths(dirname(redirect.to)) },
+          {
+            ...parent,
+            filename: redirect.to,
+            paths: Module._nodeModulePaths(dirname(redirect.to)),
+          },
           ...rest,
         )
       }

@@ -37,7 +37,9 @@ export function PostsBoard(props: {
   const [dragging, setDragging] = useState<BoardPost>()
   const [over, setOver] = useState<EditorialStatus>()
   const posts = props.rows.flatMap((row) =>
-    row.id && isPostStatus(row.status) ? [{ ...row, id: row.id, status: row.status }] : [],
+    row.id && isPostStatus(row.status)
+      ? [{ ...row, id: row.id, status: row.status }]
+      : [],
   )
   const canDrop = (status: EditorialStatus) =>
     Boolean(dragging && postMoveTargets({ status: dragging.status }).includes(status))
@@ -58,7 +60,9 @@ export function PostsBoard(props: {
               event.dataTransfer.dropEffect = 'move'
               setOver(status)
             }}
-            onDragLeave={() => setOver((current) => (current === status ? undefined : current))}
+            onDragLeave={() =>
+              setOver((current) => (current === status ? undefined : current))
+            }
             onDrop={(event) => {
               event.preventDefault()
               const row = dragging
@@ -76,10 +80,15 @@ export function PostsBoard(props: {
               <h3 className='flex items-center gap-1.5 text-sm font-medium'>
                 {column.label}
                 {locked && (
-                  <LockIcon className='size-3 text-muted-foreground' aria-label={lockedExplanation} />
+                  <LockIcon
+                    className='size-3 text-muted-foreground'
+                    aria-label={lockedExplanation}
+                  />
                 )}
               </h3>
-              <span className='text-xs text-muted-foreground tabular-nums'>{items.length}</span>
+              <span className='text-xs text-muted-foreground tabular-nums'>
+                {items.length}
+              </span>
             </header>
             {items.map((post) => {
               const targets = postMoveTargets({ status: post.status })
@@ -122,7 +131,9 @@ export function PostsBoard(props: {
                         {targets.map((target) => (
                           <DropdownMenuItem
                             key={target}
-                            onSelect={() => void props.onMove({ row: post, status: target })}
+                            onSelect={() =>
+                              void props.onMove({ row: post, status: target })
+                            }
                           >
                             Move to {postStatus({ status: target }).label.toLowerCase()}
                           </DropdownMenuItem>

@@ -25,7 +25,10 @@ export function recordQuestionAnswers(props: {
       : []
     const custom = typeof reply?.custom === 'string' ? reply.custom.trim() : ''
     return {
-      question: String(asked.question ?? '').replace(/\s+/g, ' ').trim().slice(0, 2_000),
+      question: String(asked.question ?? '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 2_000),
       answer: [...picks, ...(custom ? [custom] : [])].join(', ').slice(0, 4_000),
     }
   })

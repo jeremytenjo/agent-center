@@ -152,7 +152,10 @@ export async function contentRequest(props: {
       ...catalog,
     }
   }
-  if (request.operation === 'post.conversation' || request.operation === 'post.conversations') {
+  if (
+    request.operation === 'post.conversation' ||
+    request.operation === 'post.conversations'
+  ) {
     // Agent conversations belong to the project this window serves.
     if (project.projectId !== currentProjectId)
       contentError({

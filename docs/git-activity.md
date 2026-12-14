@@ -48,16 +48,16 @@ The classifier recognizes project-level and feature-level `content/`, `posts/`, 
 
 The benchmark uses local synthetic repositories with 100 changing file paths, 10 branch refs per repository, and a shared private SQLite database. Run it with `node --import tsx scripts/benchmarkGitActivity/benchmarkGitActivity.ts`. The measurements below are one run on macOS arm64 with Node 26.13.1 and Git 2.54.0. They measure the collector directly with warm local filesystem caches, alongside a separate correlation measurement.
 
-| Scenario | Measurement |
-| --- | ---: |
-| First import, 750 commits in three pages | 280.77 ms |
-| Unchanged poll, average of three | 11.30 ms |
-| One new commit | 66.46 ms |
-| Correlation after one explicit session trailer | 13.54 ms |
-| Rewritten branch tip | 49.09 ms |
-| Three concurrent 400-commit repositories | 190.59 ms |
-| SQLite growth for the first 750 commits | 664 KiB |
-| Total growth for 1,952 indexed commits | 1.70 MiB |
+| Scenario                                       | Measurement |
+| ---------------------------------------------- | ----------: |
+| First import, 750 commits in three pages       |   280.77 ms |
+| Unchanged poll, average of three               |    11.30 ms |
+| One new commit                                 |    66.46 ms |
+| Correlation after one explicit session trailer |    13.54 ms |
+| Rewritten branch tip                           |    49.09 ms |
+| Three concurrent 400-commit repositories       |   190.59 ms |
+| SQLite growth for the first 750 commits        |     664 KiB |
+| Total growth for 1,952 indexed commits         |    1.70 MiB |
 
 ## Coverage limits
 

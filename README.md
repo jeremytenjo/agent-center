@@ -53,16 +53,16 @@ npm run migrate:agent-center -- --root <project-path>
 
 ## Development
 
-| Command                                   | What it does                               |
-| ----------------------------------------- | ------------------------------------------ |
-| `npm run desktop`                         | Start Agent Center (a snapshot of main) |
+| Command                                   | What it does                                        |
+| ----------------------------------------- | --------------------------------------------------- |
+| `npm run desktop`                         | Start Agent Center (a snapshot of main)             |
 | `npm run desktop:dev`                     | Start Agent Center Preview, live from this checkout |
 | `npm run promote`                         | Update Agent Center to local main in the background |
-| `npm run typecheck`                       | Check types                                |
-| `npm test`                                | Run the integration tests                  |
-| `npm run build`                           | Build the React UI                         |
-| `npm run lint` / `npm run lint:fix`       | Check with Oxlint, or apply its safe fixes |
-| `npm run format:check` / `npm run format` | Check or write formatting with Oxfmt       |
+| `npm run typecheck`                       | Check types                                         |
+| `npm test`                                | Run the integration tests                           |
+| `npm run build`                           | Build the React UI                                  |
+| `npm run lint` / `npm run lint:fix`       | Check with Oxlint, or apply its safe fixes          |
+| `npm run format:check` / `npm run format` | Check or write formatting with Oxfmt                |
 
 See [Agent Center builds](./docs/builds.md) for how the two builds share your data and how promoting works.
 

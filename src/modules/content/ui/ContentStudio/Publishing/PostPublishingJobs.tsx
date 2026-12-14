@@ -10,15 +10,21 @@ import {
   publishingJobStatuses,
   publishingJobTime,
 } from './PublishingJobDialog'
-import { publishingApi, type PublishingCatalog, type PublishingJob } from './publishingApi'
+import {
+  publishingApi,
+  type PublishingCatalog,
+  type PublishingJob,
+} from './publishingApi'
 
-const publicationLabels: Record<ContentMetadata['publications'][number]['status'], string> =
-  {
-    draft: 'Remote draft',
-    scheduled: 'Scheduled',
-    published: 'Published',
-    withdrawn: 'Withdrawn',
-  }
+const publicationLabels: Record<
+  ContentMetadata['publications'][number]['status'],
+  string
+> = {
+  draft: 'Remote draft',
+  scheduled: 'Scheduled',
+  published: 'Published',
+  withdrawn: 'Withdrawn',
+}
 
 /**
  * A post's own publishing status: where it is live, what is still scheduled,
@@ -57,7 +63,9 @@ export function PostPublishingJobs(props: {
   return (
     <div className='flex flex-col gap-3'>
       <section aria-label='Publishing status' className='flex flex-col gap-1'>
-        <h4 className='text-xs font-medium text-muted-foreground'>Status by destination</h4>
+        <h4 className='text-xs font-medium text-muted-foreground'>
+          Status by destination
+        </h4>
         {props.publications.length ? (
           <ul className='flex flex-col gap-1'>
             {props.publications.map((item) => (

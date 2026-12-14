@@ -26,9 +26,7 @@ const HOT_KEY_ALIASES = {
 
 function normalizeHotKeys(hotKeys) {
   if (!hotKeys) return hotKeys
-  return hotKeys.map(
-    (key) => HOT_KEY_ALIASES[String(key).trim().toLowerCase()] || key,
-  )
+  return hotKeys.map((key) => HOT_KEY_ALIASES[String(key).trim().toLowerCase()] || key)
 }
 
 function resolveEditorCli(editor) {
@@ -108,10 +106,7 @@ export async function withCodeInspectorMetro(config, options) {
             enhanced(request, response, next)
             return
           }
-          void ensureInspectorServer().then(
-            () => enhanced(request, response, next),
-            next,
-          )
+          void ensureInspectorServer().then(() => enhanced(request, response, next), next)
         }
       },
     },

@@ -67,7 +67,8 @@ export function parseHash(hash: string): Route {
     }
   }
   if (segments[0] === 'projects') return { name: 'projects' }
-  if (segments[0] === 'content-studio') return { name: 'workspace', studioScope: 'active' }
+  if (segments[0] === 'content-studio')
+    return { name: 'workspace', studioScope: 'active' }
   if (segments[0] === 'settings')
     return segments[1] === 'debug'
       ? { name: 'app-settings', tab: 'debug', section: 'terminal-processes' }

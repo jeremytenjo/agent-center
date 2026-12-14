@@ -49,7 +49,8 @@ export async function appendManagerNotices(props: {
       const conversationId =
         typeof event.details.conversationId === 'string'
           ? event.details.conversationId
-          : event.actor.kind === 'conversation' && event.actor.conversationId !== managerId
+          : event.actor.kind === 'conversation' &&
+              event.actor.conversationId !== managerId
             ? event.actor.conversationId
             : undefined
       return [

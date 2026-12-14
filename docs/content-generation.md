@@ -37,17 +37,17 @@ The repository suite passed 845 tests. The targeted generation and writing check
 - The live evaluation used authenticated Claude Code with `sonnet` and a synthetic local indexing scenario. The draft preserved the 500-file scope, 180 ms and 65 ms medians, and 10-run count. It separated the unapproved parallel hashing idea from the measured change and preserved the absence of customer or public-release evidence. Manual review found no invented measurements, customer outcomes, or personal anecdotes. The validator marked one exact verified statement as supported, three items for human review, and two as inferred. The run took 20.8 seconds with 2,135 reported input tokens, 2,430 reported output tokens, and 2.25 ms of deterministic validation.
 - The fixture benchmark used three projects, 720 editorial entries, 180 opportunity contexts, and 400 writing examples. It included four examples in the generation context and eight simultaneous requests for the same draft. It used a fixture model for timing and deduplication.
 
-| Fixture measurement | Result |
-| --- | ---: |
-| Initial discovery for 180 changed contexts | 64.32 ms |
-| Discovery on unchanged input | 0.34 ms and zero contexts processed |
-| Cold generation preview and context assembly | 414.85 ms |
-| Simultaneous request deduplication | 1 model call and 7 duplicate requests deferred |
-| Fixture model and result validation | 25 ms and 1.46 ms, respectively |
-| Repository draft save | 83.41 ms |
-| Private recovery write and read | 0.36 ms and 11.80 ms, respectively |
-| Global content filtering | 0.56 ms median and 1.38 ms p95 |
-| SQLite growth for evidence and generation fixtures | 598,016 bytes |
+| Fixture measurement                                |                                         Result |
+| -------------------------------------------------- | ---------------------------------------------: |
+| Initial discovery for 180 changed contexts         |                                       64.32 ms |
+| Discovery on unchanged input                       |            0.34 ms and zero contexts processed |
+| Cold generation preview and context assembly       |                                      414.85 ms |
+| Simultaneous request deduplication                 | 1 model call and 7 duplicate requests deferred |
+| Fixture model and result validation                |                25 ms and 1.46 ms, respectively |
+| Repository draft save                              |                                       83.41 ms |
+| Private recovery write and read                    |             0.36 ms and 11.80 ms, respectively |
+| Global content filtering                           |                 0.56 ms median and 1.38 ms p95 |
+| SQLite growth for evidence and generation fixtures |                                  598,016 bytes |
 
 The packaged fixture opened and displayed the initial Content Studio list in 418 ms, aggregated projects in 207 ms, and opened the Markdown editor in 1,709 ms. [Opportunities](../test-results/content-generation/opportunities.png) · [Evidence and authorization](../test-results/content-generation/evidence-and-authorization.png) · [Draft and claim review](../test-results/content-generation/draft-and-claims.png)
 

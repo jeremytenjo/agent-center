@@ -9,7 +9,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 function deepEqual(left: unknown, right: unknown): boolean {
   if (left === right) return true
   if (Array.isArray(left) && Array.isArray(right))
-    return left.length === right.length && left.every((item, i) => deepEqual(item, right[i]))
+    return (
+      left.length === right.length && left.every((item, i) => deepEqual(item, right[i]))
+    )
   if (isRecord(left) && isRecord(right)) {
     const keys = Object.keys(left).filter((key) => left[key] !== undefined)
     const otherKeys = Object.keys(right).filter((key) => right[key] !== undefined)
@@ -28,7 +30,8 @@ function literal(value: unknown, indent: string): string {
   if (typeof value === 'string') return JSON.stringify(value)
   if (typeof value === 'number' || typeof value === 'boolean' || value === null)
     return String(value)
-  if (Array.isArray(value)) return `[${value.map((item) => literal(item, indent)).join(', ')}]`
+  if (Array.isArray(value))
+    return `[${value.map((item) => literal(item, indent)).join(', ')}]`
   if (isRecord(value)) {
     const entries = Object.entries(value).filter(([, item]) => item !== undefined)
     if (entries.length === 0) return '{}'
@@ -107,7 +110,11 @@ function editObject(props: {
       continue
     }
     const initializer = unwrap(property.initializer)
-    if (isRecord(next) && isRecord(current[name]) && ts.isObjectLiteralExpression(initializer)) {
+    if (
+      isRecord(next) &&
+      isRecord(current[name]) &&
+      ts.isObjectLiteralExpression(initializer)
+    ) {
       editObject({
         source,
         object: initializer,

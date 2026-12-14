@@ -49,7 +49,11 @@ export type RecoveryDraft = z.input<typeof recoveryInput>
 /** Drafts saved before changelog removal may carry release edits; drop them. */
 const withoutReleaseDrafts = (value: unknown): unknown => {
   if (!value || typeof value !== 'object') return value
-  const { releaseDrafts: _releaseDrafts, fields, ...rest } = value as Record<string, unknown>
+  const {
+    releaseDrafts: _releaseDrafts,
+    fields,
+    ...rest
+  } = value as Record<string, unknown>
   if (!fields || typeof fields !== 'object') return { ...rest, fields }
   const { release: _release, ...kept } = fields as Record<string, unknown>
   return { ...rest, fields: kept }

@@ -116,10 +116,7 @@ export function ContentEditor(props: {
   const recovery = useContentRecovery({
     active: props.active,
     reference: props.reference,
-    draft:
-      dirty && entry
-        ? { token: entry.token, body, fields, listDrafts }
-        : undefined,
+    draft: dirty && entry ? { token: entry.token, body, fields, listDrafts } : undefined,
   })
   const conflict = Boolean(dirty && base && latest && base.token !== latest.token)
   useEffect(() => {

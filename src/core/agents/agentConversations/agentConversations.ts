@@ -389,8 +389,8 @@ export async function createAgentConversation(props: {
     // itself; neither runs in an agent worktree.
     agentWorktree:
       input.subject || (type.builtIn && type.id === DATABASE_UPDATE_AGENT_TYPE_ID)
-      ? false
-      : (projectConfig.config.workspaces?.agentWorktrees ?? false),
+        ? false
+        : (projectConfig.config.workspaces?.agentWorktrees ?? false),
     ...(input.subject ? { subject: input.subject } : {}),
     ...(input.workspaceId ? { workspaceId: input.workspaceId } : {}),
     ...(input.workspaceBranch ? { workspaceBranch: input.workspaceBranch } : {}),

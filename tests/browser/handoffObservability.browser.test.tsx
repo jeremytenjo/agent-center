@@ -26,7 +26,12 @@ afterEach(() => {
 test('Live Output renders agent plan, tool calls, terminal output, and pending question interaction', async () => {
   const detailPath = `/api/handoffs/${encodeURIComponent(ids.accepted)}?evidence=1`
   const view = structuredClone(baseResponses[detailPath]) as {
-    runs: { id: string; status: string; destinationConversationId: string; revision: number }[]
+    runs: {
+      id: string
+      status: string
+      destinationConversationId: string
+      revision: number
+    }[]
   }
   const run = view.runs[0]!
   run.status = 'running'
@@ -107,10 +112,7 @@ test('Live Output renders agent plan, tool calls, terminal output, and pending q
             {
               id: 'scope-q',
               question: 'Should the index cover archived events?',
-              options: [
-                { label: 'Yes, include archived' },
-                { label: 'No, active only' },
-              ],
+              options: [{ label: 'Yes, include archived' }, { label: 'No, active only' }],
             },
           ],
         },
@@ -133,9 +135,13 @@ test('Live Output renders agent plan, tool calls, terminal output, and pending q
   await expect.element(live.getByText('Create database index')).toBeVisible()
   await expect.element(live.getByTestId('handoff-live-activities')).toBeVisible()
   await expect.element(live.getByText('Command')).toBeVisible()
-  await expect.element(live.getByText('agent-center-handoffs · handoff_get_assignment')).toBeVisible()
+  await expect
+    .element(live.getByText('agent-center-handoffs · handoff_get_assignment'))
+    .toBeVisible()
   await expect.element(live.getByTestId('handoff-live-question')).toBeVisible()
-  await expect.element(live.getByText('Should the index cover archived events?')).toBeVisible()
+  await expect
+    .element(live.getByText('Should the index cover archived events?'))
+    .toBeVisible()
 
   // Expand command activity to inspect terminal output and exit code
   await live.getByRole('button', { name: /Command/ }).click()
@@ -232,7 +238,8 @@ test('Artifacts tab renders provenance, lazy Git diff, test evidence, screenshot
             description: 'Referenced in implementation report',
             provenance: 'agent_reported',
             available: false,
-            unavailableReason: 'Referenced file does not exist in the implementation workspace.',
+            unavailableReason:
+              'Referenced file does not exist in the implementation workspace.',
             previewUrl: null,
             downloadUrl: null,
             canOpenInEditor: false,
@@ -286,13 +293,23 @@ test('Artifacts tab renders provenance, lazy Git diff, test evidence, screenshot
   await expect.element(artifacts.getByText('Runtime-observed').first()).toBeVisible()
   await expect.element(artifacts.getByText('Agent-reported').first()).toBeVisible()
   await expect.element(artifacts.getByText(/1 with runtime evidence/)).toBeVisible()
-  await expect.element(artifacts.getByText('Referenced file does not exist in the implementation workspace.')).toBeVisible()
-  await expect.element(artifacts.getByText('Unsupported URL scheme "javascript:" is blocked.')).toBeVisible()
+  await expect
+    .element(
+      artifacts.getByText(
+        'Referenced file does not exist in the implementation workspace.',
+      ),
+    )
+    .toBeVisible()
+  await expect
+    .element(artifacts.getByText('Unsupported URL scheme "javascript:" is blocked.'))
+    .toBeVisible()
 
   // Lazy-load diff only after clicking Diff
   expect(fetch.mock.calls.some(([p]) => String(p) === diffPath)).toBe(false)
   await artifacts.getByRole('button', { name: 'Diff' }).click()
-  await expect.element(artifacts.getByTestId('handoff-artifact-diff-viewer')).toBeVisible()
+  await expect
+    .element(artifacts.getByTestId('handoff-artifact-diff-viewer'))
+    .toBeVisible()
   expect(fetch.mock.calls.some(([p]) => String(p) === diffPath)).toBe(true)
 
   // Open browser preview via existing workspace-open-browser-url event

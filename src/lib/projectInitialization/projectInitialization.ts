@@ -4,7 +4,13 @@
  * its own steps (inspect element) in the same shape.
  */
 export type ProjectInitStepStatus =
-  'pending' | 'running' | 'done' | 'waiting' | 'skipped' | 'warning' | 'failed'
+  | 'pending'
+  | 'running'
+  | 'done'
+  | 'waiting'
+  | 'skipped'
+  | 'warning'
+  | 'failed'
 
 export type ProjectInitStep = {
   id: string

@@ -159,8 +159,8 @@ export function HandoffArtifacts(props: {
           <span className='text-muted-foreground'>{artifacts.workspace.label}</span>
         </div>
         <div className='text-muted-foreground' data-testid='handoff-git-diff-attribution'>
-          <span className='font-medium text-foreground'>Recorded by Agent Center</span>{' '}
-          · {artifacts.gitDiff.label}
+          <span className='font-medium text-foreground'>Recorded by Agent Center</span> ·{' '}
+          {artifacts.gitDiff.label}
           {artifacts.gitDiff.unavailableReason
             ? ` — ${artifacts.gitDiff.unavailableReason}`
             : ''}
@@ -176,7 +176,10 @@ export function HandoffArtifacts(props: {
 
       {/* 1. File changes & lazy Git diff preview */}
       {artifacts.files.length > 0 ? (
-        <section className='flex min-w-0 flex-col gap-1.5' data-testid='handoff-artifact-files'>
+        <section
+          className='flex min-w-0 flex-col gap-1.5'
+          data-testid='handoff-artifact-files'
+        >
           <h4 className='flex items-center gap-1.5 text-xs font-semibold'>
             <FileDiffIcon aria-hidden className='size-3.5 text-muted-foreground' />
             File changes ({artifacts.files.length})
@@ -257,7 +260,9 @@ export function HandoffArtifacts(props: {
               data-testid='handoff-artifact-diff-viewer'
             >
               <div className='flex flex-wrap items-center justify-between gap-2 text-[11px]'>
-                <span className='truncate font-mono font-medium'>{selectedDiff.path}</span>
+                <span className='truncate font-mono font-medium'>
+                  {selectedDiff.path}
+                </span>
                 <span className='text-muted-foreground'>
                   {diffResource.data?.label ?? 'Loading diff…'}
                 </span>
@@ -288,7 +293,10 @@ export function HandoffArtifacts(props: {
 
       {/* 2. Tests & verification evidence */}
       {artifacts.tests.items.length > 0 ? (
-        <section className='flex min-w-0 flex-col gap-1.5' data-testid='handoff-artifact-tests'>
+        <section
+          className='flex min-w-0 flex-col gap-1.5'
+          data-testid='handoff-artifact-tests'
+        >
           <h4 className='flex items-center gap-1.5 text-xs font-semibold'>
             <TestTube2Icon aria-hidden className='size-3.5 text-muted-foreground' />
             Tests & verification
@@ -445,7 +453,10 @@ export function HandoffArtifacts(props: {
                 className='flex flex-col gap-1 rounded-md border border-border/60 bg-card/30 p-2'
               >
                 <div className='flex flex-wrap items-center justify-between gap-1'>
-                  <span className='truncate font-mono text-foreground' title={preview.url}>
+                  <span
+                    className='truncate font-mono text-foreground'
+                    title={preview.url}
+                  >
                     {preview.url}
                   </span>
                   <Button

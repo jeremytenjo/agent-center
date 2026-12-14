@@ -179,17 +179,18 @@ function linterFromDependencies(
   return null
 }
 
-export function detectProjectLinter(props: {
-  root: string
-  target?: string
-}): {
+export function detectProjectLinter(props: { root: string; target?: string }): {
   linter: ProjectLinterChoice
 } {
   const rootDir = resolve(props.root)
   const dirs: string[] = []
   if (props.target) {
     let current = resolve(dirname(props.target))
-    while (current === rootDir || current.startsWith(`${rootDir}/`) || current.startsWith(`${rootDir}\\`)) {
+    while (
+      current === rootDir ||
+      current.startsWith(`${rootDir}/`) ||
+      current.startsWith(`${rootDir}\\`)
+    ) {
       dirs.push(current)
       if (current === rootDir) break
       const parent = dirname(current)

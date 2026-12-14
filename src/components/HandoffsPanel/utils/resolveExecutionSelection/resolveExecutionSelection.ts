@@ -27,11 +27,15 @@ export function resolveExecutionSelection(props: {
     view.revisions.at(-1)?.revision ??
     null
 
-  const pickDefaultRunForRevision = (revisionNumber: number | null): HandoffRun | null => {
+  const pickDefaultRunForRevision = (
+    revisionNumber: number | null,
+  ): HandoffRun | null => {
     if (revisionNumber === null) return null
     const revRuns = view.runs.filter((run) => run.revision === revisionNumber)
     if (revRuns.length === 0) return null
-    const active = revRuns.find((run) => run.status === 'running' || run.status === 'reserved')
+    const active = revRuns.find(
+      (run) => run.status === 'running' || run.status === 'reserved',
+    )
     if (active) return active
     const nonCancelled = [...revRuns].reverse().find((run) => run.status !== 'cancelled')
     return nonCancelled ?? revRuns.at(-1) ?? null
@@ -41,7 +45,7 @@ export function resolveExecutionSelection(props: {
 
   // 1. Explicit run selection takes priority if that run still exists on this handoff.
   const explicitRun = props.selectedRunId
-    ? view.runs.find((run) => run.id === props.selectedRunId) ?? null
+    ? (view.runs.find((run) => run.id === props.selectedRunId) ?? null)
     : null
 
   const resolvedRevisionNumber = explicitRun
@@ -53,13 +57,11 @@ export function resolveExecutionSelection(props: {
 
   const revision =
     resolvedRevisionNumber !== null
-      ? view.revisions.find((r) => r.revision === resolvedRevisionNumber) ?? null
+      ? (view.revisions.find((r) => r.revision === resolvedRevisionNumber) ?? null)
       : null
 
   const revisionRuns =
-    revision !== null
-      ? view.runs.filter((run) => run.revision === revision.revision)
-      : []
+    revision !== null ? view.runs.filter((run) => run.revision === revision.revision) : []
 
   const run = explicitRun ?? pickDefaultRunForRevision(revision?.revision ?? null)
   const attemptNumber = run ? view.runs.findIndex((item) => item.id === run.id) + 1 : null
@@ -68,7 +70,7 @@ export function resolveExecutionSelection(props: {
     (revision &&
       currentRevisionNumber !== null &&
       revision.revision !== currentRevisionNumber) ||
-      (run && currentRun && run.id !== currentRun.id),
+    (run && currentRun && run.id !== currentRun.id),
   )
 
   return {

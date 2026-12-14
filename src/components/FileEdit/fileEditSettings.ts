@@ -36,7 +36,9 @@ export function readFileEditSettings(): FileEditSettings {
   }
 }
 
-export function writeFileEditSettings(patch: Partial<FileEditSettings>): FileEditSettings {
+export function writeFileEditSettings(
+  patch: Partial<FileEditSettings>,
+): FileEditSettings {
   const next = { ...readFileEditSettings(), ...patch }
   localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
   return next

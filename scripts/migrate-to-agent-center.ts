@@ -19,13 +19,7 @@ const root = resolve(
   rootFlag >= 0 ? (args[rootFlag + 1] ?? process.cwd()) : process.cwd(),
 )
 
-const skipDirectories = new Set([
-  'node_modules',
-  '.git',
-  'dist',
-  'release',
-  '.build',
-])
+const skipDirectories = new Set(['node_modules', '.git', 'dist', 'release', '.build'])
 
 type Action = { action: string; path: string }
 

@@ -1,7 +1,12 @@
 import { useState } from 'react'
 import { ArrowLeftIcon } from 'lucide-react'
 import { Button } from '../../../../../components/ui/button'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../../../components/ui/tabs'
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '../../../../../components/ui/tabs'
 import type { StudioProject } from '../studioApi'
 import type { GenerationTarget } from '../ContentGeneration'
 import { DevelopmentContext } from '../DevelopmentContext'
@@ -33,7 +38,12 @@ export function StudioSettings(props: {
   return (
     <div className='flex h-full min-h-0 flex-col'>
       <div className='flex shrink-0 items-center gap-2 border-b px-4 py-2 @xl:px-6'>
-        <Button size='icon-sm' variant='ghost' onClick={props.onBack} aria-label='Back to posts'>
+        <Button
+          size='icon-sm'
+          variant='ghost'
+          onClick={props.onBack}
+          aria-label='Back to posts'
+        >
           <ArrowLeftIcon />
         </Button>
         <h2 className='text-base font-semibold'>Content Studio Settings</h2>
@@ -115,7 +125,10 @@ export function StudioSettings(props: {
         </StudioSubsection>
         <TabsContent value='publishing' className='min-h-0 overflow-auto'>
           <div className='mx-auto flex w-full max-w-4xl flex-col gap-4 p-4 @xl:p-6'>
-            <PublishingAccounts active={shown('publishing')} projectId={props.projectId} />
+            <PublishingAccounts
+              active={shown('publishing')}
+              projectId={props.projectId}
+            />
           </div>
         </TabsContent>
       </Tabs>

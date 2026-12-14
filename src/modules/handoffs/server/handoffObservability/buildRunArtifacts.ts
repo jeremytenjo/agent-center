@@ -32,9 +32,19 @@ const normalizeChangeType = (
   kind: string | undefined,
 ): HandoffArtifactFile['changeType'] => {
   const lower = (kind ?? '').toLowerCase()
-  if (lower.startsWith('add') || lower === 'a' || lower === 'create' || lower === 'created')
+  if (
+    lower.startsWith('add') ||
+    lower === 'a' ||
+    lower === 'create' ||
+    lower === 'created'
+  )
     return 'added'
-  if (lower.startsWith('del') || lower === 'd' || lower === 'remove' || lower === 'removed')
+  if (
+    lower.startsWith('del') ||
+    lower === 'd' ||
+    lower === 'remove' ||
+    lower === 'removed'
+  )
     return 'deleted'
   if (lower.startsWith('ren') || lower.startsWith('r')) return 'renamed'
   if (lower.startsWith('mod') || lower === 'm' || lower === 'edit' || lower === 'update')
@@ -200,11 +210,11 @@ export async function buildRunArtifacts(props: {
 
   const hasCommitRange = Boolean(
     directory &&
-      run.baseCommitSha &&
-      run.headCommitSha &&
-      SHA_RE.test(run.baseCommitSha) &&
-      SHA_RE.test(run.headCommitSha) &&
-      run.baseCommitSha !== run.headCommitSha,
+    run.baseCommitSha &&
+    run.headCommitSha &&
+    SHA_RE.test(run.baseCommitSha) &&
+    SHA_RE.test(run.headCommitSha) &&
+    run.baseCommitSha !== run.headCommitSha,
   )
   const commitRangeFiles =
     hasCommitRange && directory && run.baseCommitSha && run.headCommitSha
@@ -232,7 +242,7 @@ export async function buildRunArtifacts(props: {
     if (!pathKey) return
     const existing = fileMap.get(pathKey)
     const validationNote =
-      safe && !safe.ok ? safe.message : existing?.validationNote ?? null
+      safe && !safe.ok ? safe.message : (existing?.validationNote ?? null)
     const fileExists = safe && safe.ok ? safe.exists && safe.isFile : false
     const canOpen = Boolean(
       safe && safe.ok && fileExists && workspace.exists && workspace.workspaceId,
@@ -240,13 +250,13 @@ export async function buildRunArtifacts(props: {
     const nextDiffSource: HandoffArtifactFile['diffSource'] =
       existing && existing.diffSource !== 'none'
         ? existing.diffSource
-        : entry.diffSource ?? 'none'
+        : (entry.diffSource ?? 'none')
     fileMap.set(pathKey, {
       path: pathKey,
       changeType:
         existing && existing.changeType !== 'unknown'
           ? existing.changeType
-          : entry.changeType ?? 'unknown',
+          : (entry.changeType ?? 'unknown'),
       addedLines: existing?.addedLines ?? entry.addedLines ?? null,
       removedLines: existing?.removedLines ?? entry.removedLines ?? null,
       provenance: addProvenance(existing?.provenance ?? [], entry.provenance),
@@ -310,7 +320,9 @@ export async function buildRunArtifacts(props: {
     Boolean(c.diff),
   )
   const currentWorktreeAvailable = Boolean(
-    directory && existsSync(directory) && (await runGit({ root: directory, args: ['rev-parse', '--is-inside-work-tree'] })).ok,
+    directory &&
+    existsSync(directory) &&
+    (await runGit({ root: directory, args: ['rev-parse', '--is-inside-work-tree'] })).ok,
   )
   const gitDiff: HandoffRunArtifacts['gitDiff'] = hasCommitRange
     ? {
@@ -345,7 +357,8 @@ export async function buildRunArtifacts(props: {
   const testItems: HandoffArtifactTest[] = (report?.tests ?? []).map((entry) => {
     const needle = normalizeCommand(entry.command)
     const match = commandActivities.find((activity) => {
-      const cmd = typeof activity.command === 'string' ? normalizeCommand(activity.command) : ''
+      const cmd =
+        typeof activity.command === 'string' ? normalizeCommand(activity.command) : ''
       return cmd && (cmd === needle || cmd.includes(needle) || needle.includes(cmd))
     })
     const output =
@@ -529,7 +542,10 @@ export async function buildRunFileDiff(props: {
     workspaceBranch: run.workspaceBranch,
   })
   if (directory) {
-    const safe = resolveSafeWorkspaceFile({ workspaceDir: directory, rawPath: props.path })
+    const safe = resolveSafeWorkspaceFile({
+      workspaceDir: directory,
+      rawPath: props.path,
+    })
     if (!safe.ok)
       throw new AgentCenterError({
         code: ERROR_CODES.invalidArguments,
@@ -556,7 +572,9 @@ export async function buildRunFileDiff(props: {
         isCurrentWorktree: false,
         diff: truncated ? raw.slice(0, MAX_DIFF_CHARS) : raw,
         truncated,
-        unavailableReason: raw ? null : 'No recorded turn diff is available for this file.',
+        unavailableReason: raw
+          ? null
+          : 'No recorded turn diff is available for this file.',
       },
     }
   }
@@ -634,7 +652,9 @@ export async function buildRunFileDiff(props: {
       isCurrentWorktree: true,
       diff: truncated ? raw.slice(0, MAX_DIFF_CHARS) : raw,
       truncated,
-      unavailableReason: raw ? null : 'No uncommitted changes in the current worktree for this file.',
+      unavailableReason: raw
+        ? null
+        : 'No uncommitted changes in the current worktree for this file.',
     },
   }
 }

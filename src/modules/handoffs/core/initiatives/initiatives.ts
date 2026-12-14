@@ -14,7 +14,10 @@ import {
   type InitiativeScopeVersion,
 } from '../../../../schemas/handoff.schema'
 import { requireManagerConversation } from '../handoffConversations/handoffConversations'
-import { assertInitiativeTransition, closedInitiativeStatuses } from '../handoffLifecycle/handoffLifecycle'
+import {
+  assertInitiativeTransition,
+  closedInitiativeStatuses,
+} from '../handoffLifecycle/handoffLifecycle'
 import {
   actorJson,
   decodeCursor,
@@ -44,7 +47,10 @@ export type InitiativeDetails = {
 }
 
 const managerActor = (props: { initiative: Pick<Initiative, 'managerConversationId'> }) =>
-  ({ kind: 'conversation', conversationId: props.initiative.managerConversationId }) as const
+  ({
+    kind: 'conversation',
+    conversationId: props.initiative.managerConversationId,
+  }) as const
 
 function insertScopeVersion(props: {
   store: HandoffStore
@@ -96,7 +102,10 @@ export async function createInitiative(props: {
   const { store } = await openHandoffStore({ root: props.root })
   const id = newId()
   const at = now()
-  const actor = { kind: 'conversation', conversationId: input.managerConversationId } as const
+  const actor = {
+    kind: 'conversation',
+    conversationId: input.managerConversationId,
+  } as const
   runTransaction({
     database: store.database,
     run: () => {
@@ -175,7 +184,10 @@ export async function listInitiatives(props: {
   root: string
   query?: unknown
 }): Promise<{ initiatives: Initiative[]; nextCursor: string | null }> {
-  const query = parseInput({ schema: initiativeListQuerySchema, value: props.query ?? {} })
+  const query = parseInput({
+    schema: initiativeListQuerySchema,
+    value: props.query ?? {},
+  })
   const { after } = decodeCursor({ cursor: query.cursor })
   const { store } = await openHandoffStore({ root: props.root })
   const rows = store.database
@@ -219,7 +231,10 @@ export async function reviseInitiativeScope(props: {
   initiativeId: string
   input: unknown
 }): Promise<{ initiative: Initiative; scopeVersion: InitiativeScopeVersion }> {
-  const input = parseInput({ schema: reviseInitiativeScopeInputSchema, value: props.input })
+  const input = parseInput({
+    schema: reviseInitiativeScopeInputSchema,
+    value: props.input,
+  })
   const { store } = await openHandoffStore({ root: props.root })
   const existing = readInitiativeRow({ store, initiativeId: props.initiativeId })
   await requireManagerConversation({
@@ -232,7 +247,9 @@ export async function reviseInitiativeScope(props: {
     run: () => {
       const initiative = readInitiativeRow({ store, initiativeId: props.initiativeId })
       if (closedInitiativeStatuses.includes(initiative.status))
-        throw invalidTransition(`An initiative in the ${initiative.status} state cannot change its scope.`)
+        throw invalidTransition(
+          `An initiative in the ${initiative.status} state cannot change its scope.`,
+        )
       if (input.expectedScopeVersion !== initiative.currentScopeVersion)
         throw new AgentCenterError({
           code: ERROR_CODES.staleVersion,
@@ -268,17 +285,25 @@ export async function reviseInitiativeScope(props: {
         actor,
         occurredAt: at,
         scopeVersion: next,
-        details: { previousScopeVersion: initiative.currentScopeVersion, reason: input.reason },
+        details: {
+          previousScopeVersion: initiative.currentScopeVersion,
+          reason: input.reason,
+        },
       })
       return next
     },
   })
   const scopeVersion = toScopeVersion(
     store.database
-      .prepare('SELECT * FROM initiative_scope_versions WHERE initiative_id = ? AND version = ?')
+      .prepare(
+        'SELECT * FROM initiative_scope_versions WHERE initiative_id = ? AND version = ?',
+      )
       .get(props.initiativeId, version) as Row,
   )
-  return { initiative: readInitiativeRow({ store, initiativeId: props.initiativeId }), scopeVersion }
+  return {
+    initiative: readInitiativeRow({ store, initiativeId: props.initiativeId }),
+    scopeVersion,
+  }
 }
 
 /** Marks the current scope version as ready for a human to authorize. */
@@ -304,7 +329,10 @@ export async function requestInitiativeAuthorization(props: {
           message: `The initiative is at scope version ${initiative.currentScopeVersion}, not ${props.expectedScopeVersion}.`,
           details: { currentScopeVersion: initiative.currentScopeVersion },
         })
-      assertInitiativeTransition({ from: initiative.status, to: 'awaiting_authorization' })
+      assertInitiativeTransition({
+        from: initiative.status,
+        to: 'awaiting_authorization',
+      })
       store.database
         .prepare(
           "UPDATE initiatives SET status = 'awaiting_authorization', updated_at = ? WHERE id = ?",

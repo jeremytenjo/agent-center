@@ -11,7 +11,12 @@ export type ElectronLaunch =
   | { kind: 'electron-binary'; main: string }
 export type ElectronAppView =
   | { electron: false }
-  | { electron: true; name: string; launch: ElectronLaunch | null; message: string | null }
+  | {
+      electron: true
+      name: string
+      launch: ElectronLaunch | null
+      message: string | null
+    }
 
 type Manifest = {
   name?: unknown
@@ -31,16 +36,23 @@ const preferredScripts = [
   'electron:start',
   'start',
 ]
-const runsElectron = (command: string): boolean => /\belectron(-forge|-vite)?\b/.test(command)
+const runsElectron = (command: string): boolean =>
+  /\belectron(-forge|-vite)?\b/.test(command)
 
-export async function detectElectronApp(props: { root: string }): Promise<ElectronAppView> {
+export async function detectElectronApp(props: {
+  root: string
+}): Promise<ElectronAppView> {
   let manifest: Manifest
   try {
-    manifest = JSON.parse(await readFile(join(props.root, 'package.json'), 'utf8')) as Manifest
+    manifest = JSON.parse(
+      await readFile(join(props.root, 'package.json'), 'utf8'),
+    ) as Manifest
   } catch {
     return { electron: false }
   }
-  const depends = Boolean(manifest.dependencies?.electron ?? manifest.devDependencies?.electron)
+  const depends = Boolean(
+    manifest.dependencies?.electron ?? manifest.devDependencies?.electron,
+  )
   if (!depends) return { electron: false }
   const name = typeof manifest.name === 'string' ? manifest.name : 'Electron app'
   const scripts = Object.entries(manifest.scripts ?? {}).filter(

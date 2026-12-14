@@ -29,7 +29,8 @@ export function fileEditCompletions(props: {
         const before = line.text.slice(0, context.pos - line.from)
         const afterDot = before.endsWith('.')
         const word = context.matchBefore(/(?:\w+\.)*\w*/)
-        if (!context.explicit && !afterDot && (!word || word.from === word.to)) return null
+        if (!context.explicit && !afterDot && (!word || word.from === word.to))
+          return null
 
         const originalText = context.state.sliceDoc()
         if (context.aborted) return null

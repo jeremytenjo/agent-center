@@ -56,9 +56,12 @@ export function ProcessLogsCard(props: {
 }) {
   const [copied, setCopied] = useState(false)
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  useEffect(() => () => {
-    if (copyTimer.current) clearTimeout(copyTimer.current)
-  }, [])
+  useEffect(
+    () => () => {
+      if (copyTimer.current) clearTimeout(copyTimer.current)
+    },
+    [],
+  )
   const hasBody = props.steps.length > 0 || props.output.length > 0
   const hasFooter = Boolean(props.hint || props.actions)
   if (!hasBody && !hasFooter) return null

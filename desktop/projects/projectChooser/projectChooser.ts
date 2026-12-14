@@ -42,10 +42,7 @@ export function createProjectChooser<Target extends ChooserWindow>(deps: {
       steps: Omit<ProjectInitStep, 'status'>[]
     },
   ) => ProjectInit
-  openProjectWindow: (props: {
-    directory: string
-    init?: ProjectInit
-  }) => Promise<void>
+  openProjectWindow: (props: { directory: string; init?: ProjectInit }) => Promise<void>
   projectWindow: (directory: string) => { serverUrl?: string } | undefined
   prepareInspector: (props: { url: string; init: ProjectInit }) => Promise<void>
 }) {

@@ -6,13 +6,13 @@ Publishing owns the **Scheduled** and **Published** editorial statuses. A post w
 
 ## Destination capabilities
 
-| Destination | Connected account | Supported operations | Manual workflow |
-| --- | --- | --- | --- |
-| X | User-context OAuth 2.0 via browser and PKCE, or a user token in Keychain | Short posts, links, ordered threads, up to four JPEG/PNG/WebP images or one MP4, image alt text, returned post references, authenticated post lookup and deletion of a post or whole thread | Copy a post or thread, open the X composer, use exported media and record the published reference |
-| LinkedIn | Personal or organization OAuth access token in Keychain | Text and inline links, up to nine JPEG/PNG/GIF images or one MP4 with alt text, as the member or an organization page, with a returned post identifier, reference and deletion | Open LinkedIn and post text, links and media using the account's available features |
-| Project website | Existing project deployment or CMS account | Repository Markdown and media handoff, local Git status, optional public site link, user-confirmed public URL | Use the project's release process and check the resulting page |
-| MDX website (GitHub) | Website repository credential in Keychain | Commit the entry as validated MDX, with selected images, to a Git-based website that has a `publishing.json` manifest; edit, move to a new slug with a redirect, unpublish, and check the deployed page | Use the project website or manual export workflow |
-| Manual export | No connection required | Copy exact text or individual posts, export Markdown or plain text, and download a ZIP with selected media and a manifest | Confirm the URL or external identifier and publication time after publishing |
+| Destination          | Connected account                                                        | Supported operations                                                                                                                                                                                    | Manual workflow                                                                                   |
+| -------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| X                    | User-context OAuth 2.0 via browser and PKCE, or a user token in Keychain | Short posts, links, ordered threads, up to four JPEG/PNG/WebP images or one MP4, image alt text, returned post references, authenticated post lookup and deletion of a post or whole thread             | Copy a post or thread, open the X composer, use exported media and record the published reference |
+| LinkedIn             | Personal or organization OAuth access token in Keychain                  | Text and inline links, up to nine JPEG/PNG/GIF images or one MP4 with alt text, as the member or an organization page, with a returned post identifier, reference and deletion                          | Open LinkedIn and post text, links and media using the account's available features               |
+| Project website      | Existing project deployment or CMS account                               | Repository Markdown and media handoff, local Git status, optional public site link, user-confirmed public URL                                                                                           | Use the project's release process and check the resulting page                                    |
+| MDX website (GitHub) | Website repository credential in Keychain                                | Commit the entry as validated MDX, with selected images, to a Git-based website that has a `publishing.json` manifest; edit, move to a new slug with a redirect, unpublish, and check the deployed page | Use the project website or manual export workflow                                                 |
+| Manual export        | No connection required                                                   | Copy exact text or individual posts, export Markdown or plain text, and download a ZIP with selected media and a manifest                                                                               | Confirm the URL or external identifier and publication time after publishing                      |
 
 All connected API destinations use the local scheduler. The current adapters expose capabilities through the registry. Account access can further limit what the providers accept.
 
@@ -92,12 +92,12 @@ Automated coverage exercises adapter discovery, account isolation and expiry, sc
 
 The local benchmark uses 20 short fixture entries and a mocked destination. Run it with `node --import tsx scripts/benchmarkPublishing/benchmarkPublishing.ts`. The measurements include SQLite and repository work and exclude provider latency.
 
-| Operation | Median | P95 |
-| --- | ---: | ---: |
-| Preview assembly | 2.14 ms | 4.62 ms |
-| Schedule insertion | 0.13 ms | 0.35 ms |
-| Idle scheduling scan | 0.13 ms | 0.34 ms |
-| Due job processing | 9.86 ms | 18.07 ms |
+| Operation               |  Median |      P95 |
+| ----------------------- | ------: | -------: |
+| Preview assembly        | 2.14 ms |  4.62 ms |
+| Schedule insertion      | 0.13 ms |  0.35 ms |
+| Idle scheduling scan    | 0.13 ms |  0.34 ms |
+| Due job processing      | 9.86 ms | 18.07 ms |
 | Local metadata recovery | 8.56 ms | 14.98 ms |
 
 Authenticated live integration and public test publication were outside this verification run. LinkedIn media, organization posting, GitHub release assets, and remote edits and deletions are covered by mocked official-contract fixtures only. The macOS background command was exercised without installing a LaunchAgent.

@@ -187,7 +187,10 @@ export async function authorizeInitiative(props: {
       })
     },
   })
-  const authorization = readActiveAuthorization({ store, initiativeId: props.initiativeId })
+  const authorization = readActiveAuthorization({
+    store,
+    initiativeId: props.initiativeId,
+  })
   if (!authorization) throw conflict('The authorization was not recorded.')
   return {
     initiative: readInitiativeRow({ store, initiativeId: props.initiativeId }),
@@ -209,7 +212,10 @@ async function humanAction(props: {
     at: string
   }) => void
 }): Promise<{ initiative: Initiative }> {
-  const input = parseInput({ schema: initiativeHumanActionInputSchema, value: props.input })
+  const input = parseInput({
+    schema: initiativeHumanActionInputSchema,
+    value: props.input,
+  })
   const { store } = await openHandoffStore({ root: props.root })
   const at = now()
   runTransaction({
@@ -287,8 +293,13 @@ export async function resumeInitiative(props: {
     trustedHost: props.trustedHost,
     apply: ({ store, initiative, actor, reason, at }) => {
       if (!['paused', 'awaiting_decision'].includes(initiative.status))
-        throw invalidTransition(`An initiative in the ${initiative.status} state cannot be resumed.`)
-      const authorization = readActiveAuthorization({ store, initiativeId: initiative.id })
+        throw invalidTransition(
+          `An initiative in the ${initiative.status} state cannot be resumed.`,
+        )
+      const authorization = readActiveAuthorization({
+        store,
+        initiativeId: initiative.id,
+      })
       if (!authorization || authorization.scopeVersion !== initiative.currentScopeVersion)
         throw invalidTransition(
           'The current scope version is not authorized. Authorize it before resuming.',
@@ -329,8 +340,12 @@ export async function revokeInitiativeAuthorization(props: {
     input: props.input,
     trustedHost: props.trustedHost,
     apply: ({ store, initiative, actor, reason, at }) => {
-      const authorization = readActiveAuthorization({ store, initiativeId: initiative.id })
-      if (!authorization) throw invalidTransition('This initiative has no active authorization.')
+      const authorization = readActiveAuthorization({
+        store,
+        initiativeId: initiative.id,
+      })
+      if (!authorization)
+        throw invalidTransition('This initiative has no active authorization.')
       endAuthorization({
         store,
         authorization,
@@ -412,7 +427,13 @@ function closeInitiativeRecords(props: {
       reason: `The initiative was ${props.to}.`,
       at,
     })
-  releaseReservedRuns({ store, initiativeId: initiative.id, actor, reason: props.reason, at })
+  releaseReservedRuns({
+    store,
+    initiativeId: initiative.id,
+    actor,
+    reason: props.reason,
+    at,
+  })
   const open = store.database
     .prepare(
       `SELECT id FROM handoffs WHERE initiative_id = ? AND status NOT IN (${closedHandoffStatuses.map(() => '?').join(', ')})`,
@@ -526,7 +547,8 @@ export async function closeInitiative(props: {
         to: props.outcome,
         actor: { kind: 'conversation', conversationId: initiative.managerConversationId },
         reason: props.reason,
-        eventType: props.outcome === 'completed' ? 'initiative_completed' : 'initiative_failed',
+        eventType:
+          props.outcome === 'completed' ? 'initiative_completed' : 'initiative_failed',
         at,
       })
     },

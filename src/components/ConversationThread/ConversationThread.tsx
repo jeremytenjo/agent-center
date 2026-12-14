@@ -9,10 +9,7 @@ import {
   WrenchIcon,
 } from 'lucide-react'
 
-import {
-  AgentPlanCard,
-  type AgentPlanCardItem,
-} from '../AgentPlanCard/AgentPlanCard'
+import { AgentPlanCard, type AgentPlanCardItem } from '../AgentPlanCard/AgentPlanCard'
 import {
   AgentApprovalCard,
   AnsweredQuestionLines,
@@ -124,7 +121,10 @@ function activityText(value: unknown): string {
   return value == null ? '' : String(value)
 }
 
-export function ConversationActivity(props: { item: ConversationItem; compact: boolean }) {
+export function ConversationActivity(props: {
+  item: ConversationItem
+  compact: boolean
+}) {
   const [open, setOpen] = useState(false)
   const { item } = props
   const activity = item.type
@@ -503,10 +503,7 @@ export function ConversationThread(props: {
           onRespond={props.approval.onRespond}
         />
       ) : props.working?.active && !workingAboveActivity ? (
-        <LiveAgentWork
-          startedAt={props.working.startedAt}
-          progress={workingProgress}
-        />
+        <LiveAgentWork startedAt={props.working.startedAt} progress={workingProgress} />
       ) : null}
     </div>
   )

@@ -150,7 +150,9 @@ test.describe('Phase 4 execution observability workflow', () => {
     const run1Id = afterRev1.runs[0]!.id
 
     // Open handoff detail in panel
-    const row = panel.getByTestId('handoff-row').filter({ hasText: 'Add metrics handler' })
+    const row = panel
+      .getByTestId('handoff-row')
+      .filter({ hasText: 'Add metrics handler' })
     await expect(row).toBeVisible({ timeout: 15_000 })
     await row.click()
     const detail = window.getByTestId('handoff-detail')
@@ -268,7 +270,11 @@ test.describe('Phase 4 execution observability workflow', () => {
     await shot(window, 'phase4-5-historical-revision-selected')
 
     // Verify historical execution API isolates Attempt 1 from Attempt 2
-    const exec1 = await launched.api<{ runId: string; revision: number; turns: { text: string }[] }>({
+    const exec1 = await launched.api<{
+      runId: string
+      revision: number
+      turns: { text: string }[]
+    }>({
       path: `/api/handoffs/${handoffId}/runs/${run1Id}/execution`,
     })
     expect(exec1.runId).toBe(run1Id)

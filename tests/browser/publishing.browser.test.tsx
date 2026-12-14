@@ -150,7 +150,9 @@ test('a post shows its own publishing jobs and their reconciliation details', as
   expect(requests[0]).toEqual(
     expect.objectContaining({ operation: 'catalog', projectId, contentId: 'launch' }),
   )
-  await mount.getByRole('button', { name: 'Connect one in Content Studio Settings' }).click()
+  await mount
+    .getByRole('button', { name: 'Connect one in Content Studio Settings' })
+    .click()
   expect(onOpenSettings).toHaveBeenCalled()
   await mount.getByRole('button', { name: 'X', exact: true }).click()
   await expect.element(mount.getByRole('dialog')).toBeVisible()

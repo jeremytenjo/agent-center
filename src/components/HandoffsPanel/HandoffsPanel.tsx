@@ -160,7 +160,11 @@ export function HandoffsPanel() {
             >
               Current Agent
             </SubTabsTrigger>
-            <SubTabsTrigger value='project' className='px-2 text-xs' aria-controls={listId}>
+            <SubTabsTrigger
+              value='project'
+              className='px-2 text-xs'
+              aria-controls={listId}
+            >
               Current Project
             </SubTabsTrigger>
           </SubTabsList>

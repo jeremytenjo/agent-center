@@ -189,7 +189,8 @@ export function validatePreviewUrl(props: { raw: string }): PreviewUrlValidation
     }
   }
   const host = parsed.hostname.toLowerCase()
-  const local = host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]'
+  const local =
+    host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]'
   return { ok: true, url: parsed.toString(), local, hostname: parsed.hostname }
 }
 
@@ -212,5 +213,7 @@ export function parseDiffLineCounts(props: { diff: string | undefined }): {
     if (line.startsWith('+') && !line.startsWith('+++')) added += 1
     else if (line.startsWith('-') && !line.startsWith('---')) removed += 1
   })
-  return sawHunk ? { addedLines: added, removedLines: removed } : { addedLines: null, removedLines: null }
+  return sawHunk
+    ? { addedLines: added, removedLines: removed }
+    : { addedLines: null, removedLines: null }
 }

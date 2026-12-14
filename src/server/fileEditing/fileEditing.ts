@@ -40,7 +40,10 @@ export async function formatAndSaveProjectFile(props: {
     text: props.text,
   })
   // The editor reports a broken formatter setup instead of saving unformatted.
-  if (!formatted.formatted && (formatted.reason === 'not-installed' || formatted.reason === 'failed'))
+  if (
+    !formatted.formatted &&
+    (formatted.reason === 'not-installed' || formatted.reason === 'failed')
+  )
     throw new Error(formatted.message)
   const text = formatted.text
   const result = await saveProjectFile({
@@ -73,7 +76,10 @@ export async function formatProjectFileText(props: {
 }): Promise<string> {
   await resolveProjectFile({ root: props.root, path: props.path })
   const formatted = await formatProjectSource(props)
-  if (!formatted.formatted && (formatted.reason === 'not-installed' || formatted.reason === 'failed'))
+  if (
+    !formatted.formatted &&
+    (formatted.reason === 'not-installed' || formatted.reason === 'failed')
+  )
     throw new Error(formatted.message)
   return formatted.text
 }
@@ -177,9 +183,7 @@ function getOrCreateOxlintSession(props: {
   const command =
     props.executable.kind === 'node' ? process.execPath : props.executable.executable
   const args =
-    props.executable.kind === 'node'
-      ? [props.executable.executable, '--lsp']
-      : ['--lsp']
+    props.executable.kind === 'node' ? [props.executable.executable, '--lsp'] : ['--lsp']
   const child = spawn(command, args, {
     cwd: realRoot,
     stdio: 'pipe',
@@ -238,7 +242,8 @@ function getOrCreateOxlintSession(props: {
   }
 
   const initTimer = setTimeout(() => {
-    if (!initialized) session.dispose(new Error('Oxlint language server timed out during startup.'))
+    if (!initialized)
+      session.dispose(new Error('Oxlint language server timed out during startup.'))
   }, 8000).unref()
 
   child.on('error', (error) => {
@@ -317,8 +322,7 @@ function getOrCreateOxlintSession(props: {
             from:
               (starts[diagnostic.range.start.line] ?? 0) +
               diagnostic.range.start.character,
-            to:
-              (starts[diagnostic.range.end.line] ?? 0) + diagnostic.range.end.character,
+            to: (starts[diagnostic.range.end.line] ?? 0) + diagnostic.range.end.character,
             severity:
               diagnostic.severity === 1 ? ('error' as const) : ('warning' as const),
             message: diagnostic.message,
@@ -499,8 +503,7 @@ async function lintWithEslint(props: {
     const startLine = Math.max(0, (item.line ?? 1) - 1)
     const startCol = Math.max(0, (item.column ?? 1) - 1)
     const from = (starts[startLine] ?? 0) + startCol
-    const endLine =
-      item.endLine !== undefined ? Math.max(0, item.endLine - 1) : startLine
+    const endLine = item.endLine !== undefined ? Math.max(0, item.endLine - 1) : startLine
     const endCol =
       item.endColumn !== undefined ? Math.max(0, item.endColumn - 1) : startCol + 1
     const to = Math.max(from, (starts[endLine] ?? 0) + endCol)
@@ -646,9 +649,7 @@ export async function diagnoseProjectFile(props: {
   }
   const results = await Promise.allSettled(tasks.map((task) => task.promise))
   const unavailableSources = tasks
-    .filter(
-      (task, index) => !task.optional && results[index]?.status === 'rejected',
-    )
+    .filter((task, index) => !task.optional && results[index]?.status === 'rejected')
     .map((task) => task.name)
   return {
     diagnostics: diagnostics.map((diagnostic) => ({

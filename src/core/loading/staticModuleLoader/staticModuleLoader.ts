@@ -595,7 +595,10 @@ export class StaticModuleLoader {
           code: 'AC100',
           message: `Only string and number indexes are supported in ${this.label}s.`,
           file: props.file,
-          line: this.lineOf({ sourceFile: props.sourceFile, node: node.argumentExpression }),
+          line: this.lineOf({
+            sourceFile: props.sourceFile,
+            node: node.argumentExpression,
+          }),
         })
         return undefined
       }
@@ -605,7 +608,10 @@ export class StaticModuleLoader {
           code: 'AC103',
           message: `Index ${JSON.stringify(key)} does not exist on the referenced ${this.label} value.`,
           file: props.file,
-          line: this.lineOf({ sourceFile: props.sourceFile, node: node.argumentExpression }),
+          line: this.lineOf({
+            sourceFile: props.sourceFile,
+            node: node.argumentExpression,
+          }),
         })
       }
       return value

@@ -34,7 +34,13 @@ export function fileEditLanguage(props: { path: string }) {
     const typescript = /\.[cm]?tsx?$/i.test(props.path)
     const jsx = /\.[jt]sx$/i.test(props.path)
     return {
-      label: typescript ? (jsx ? 'TypeScript JSX' : 'TypeScript') : jsx ? 'JavaScript JSX' : 'JavaScript',
+      label: typescript
+        ? jsx
+          ? 'TypeScript JSX'
+          : 'TypeScript'
+        : jsx
+          ? 'JavaScript JSX'
+          : 'JavaScript',
       extensions: [javascript({ typescript, jsx })],
     }
   }
@@ -42,7 +48,10 @@ export function fileEditLanguage(props: { path: string }) {
   if (/\.ya?ml$/i.test(props.path)) return { label: 'YAML', extensions: [yaml()] }
   if (/\.toml$/i.test(props.path))
     return { label: 'TOML', extensions: [StreamLanguage.define(toml)] }
-  if (/\.(?:sh|bash|zsh|env)$/i.test(props.path) || /(?:^|\/)\.env(?:\.[^/]+)?$/i.test(props.path))
+  if (
+    /\.(?:sh|bash|zsh|env)$/i.test(props.path) ||
+    /(?:^|\/)\.env(?:\.[^/]+)?$/i.test(props.path)
+  )
     return { label: 'Shell', extensions: [StreamLanguage.define(shell)] }
   if (/\.html?$/i.test(props.path)) return { label: 'HTML', extensions: [html()] }
   if (/\.(?:css|scss|less)$/i.test(props.path))

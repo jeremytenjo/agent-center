@@ -30,7 +30,10 @@ function PlanStatusIcon(props: { status: AgentPlanCardItem['status'] }) {
   const className = 'size-4 shrink-0'
   if (props.status === 'completed')
     return (
-      <CircleCheckIcon aria-hidden='true' className={cn(className, 'text-muted-foreground')} />
+      <CircleCheckIcon
+        aria-hidden='true'
+        className={cn(className, 'text-muted-foreground')}
+      />
     )
   if (props.status === 'in_progress')
     return (
@@ -40,8 +43,15 @@ function PlanStatusIcon(props: { status: AgentPlanCardItem['status'] }) {
       />
     )
   if (props.status === 'attention')
-    return <CircleAlertIcon aria-hidden='true' className={cn(className, 'text-warning')} />
-  return <CircleIcon aria-hidden='true' className={cn(className, 'text-muted-foreground/70')} />
+    return (
+      <CircleAlertIcon aria-hidden='true' className={cn(className, 'text-warning')} />
+    )
+  return (
+    <CircleIcon
+      aria-hidden='true'
+      className={cn(className, 'text-muted-foreground/70')}
+    />
+  )
 }
 
 /**

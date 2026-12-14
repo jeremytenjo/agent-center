@@ -50,7 +50,10 @@ async function setup() {
     root: fixture.root,
     input: { typeId: MANAGER_AGENT_TYPE_ID, title: 'Improve architecture' },
   })
-  const task = await createAgentConversation({ root: fixture.root, input: { typeId: 'task' } })
+  const task = await createAgentConversation({
+    root: fixture.root,
+    input: { typeId: 'task' },
+  })
   const otherTask = await createAgentConversation({
     root: fixture.root,
     input: { typeId: 'task' },
@@ -98,7 +101,11 @@ const revision = {
   verification: ['npm run test'],
 }
 
-async function readyHandoff(props: { root: string; initiativeId: string; destination: string }) {
+async function readyHandoff(props: {
+  root: string
+  initiativeId: string
+  destination: string
+}) {
   const { handoff } = await createHandoff({
     root: props.root,
     input: {
@@ -113,7 +120,9 @@ async function readyHandoff(props: { root: string; initiativeId: string; destina
     handoffId: handoff.id,
     input: { conversationId: props.destination, expectedConversationId: null },
   })
-  return { handoff: (await getHandoff({ root: props.root, handoffId: handoff.id })).handoff }
+  return {
+    handoff: (await getHandoff({ root: props.root, handoffId: handoff.id })).handoff,
+  }
 }
 
 test('only a built-in Manager conversation can originate an initiative', async () => {
@@ -196,7 +205,11 @@ test('authorization is explicit, human-only, and tied to one immutable scope ver
       })
     // Not requested yet, and never from an untrusted caller even with confirmHuman.
     await assert.rejects(authorize(1), /has not requested authorization/)
-    await requestInitiativeAuthorization({ root, initiativeId: initiative.id, expectedScopeVersion: 1 })
+    await requestInitiativeAuthorization({
+      root,
+      initiativeId: initiative.id,
+      expectedScopeVersion: 1,
+    })
     await assert.rejects(authorize(1, false), /desktop host/)
 
     // A scope change before authorization makes the earlier view stale.
@@ -219,7 +232,9 @@ test('authorization is explicit, human-only, and tied to one immutable scope ver
     assert.throws(
       () =>
         database
-          .prepare("UPDATE initiative_scope_versions SET scope_json = '{}' WHERE initiative_id = ?")
+          .prepare(
+            "UPDATE initiative_scope_versions SET scope_json = '{}' WHERE initiative_id = ?",
+          )
           .run(initiative.id),
       /immutable/,
     )
@@ -233,7 +248,12 @@ test('authorization is explicit, human-only, and tied to one immutable scope ver
         reason: 'Also redo pricing.',
         scope: {
           scope: 'Onboarding plus pricing.',
-          limits: { maxConcurrentRuns: 5, maxAttemptsPerHandoff: 9, maxRevisionCycles: 9, maxTotalAttempts: 99 },
+          limits: {
+            maxConcurrentRuns: 5,
+            maxAttemptsPerHandoff: 9,
+            maxRevisionCycles: 9,
+            maxTotalAttempts: 99,
+          },
         },
       },
     })
@@ -262,13 +282,30 @@ test('pause, resume, revoke and cancel follow the lifecycle and block new work',
   const { fixture, root, manager, task } = await setup()
   try {
     const { initiative } = await authorizedInitiative({ root, managerId: manager.id })
-    const { handoff } = await readyHandoff({ root, initiativeId: initiative.id, destination: task.id })
+    const { handoff } = await readyHandoff({
+      root,
+      initiativeId: initiative.id,
+      destination: task.id,
+    })
     assert.equal(handoff.status, 'ready')
 
-    await pauseInitiative({ root, initiativeId: initiative.id, input: human, trustedHost: false })
-    await assert.rejects(reserveHandoffRun({ root, handoffId: handoff.id }), /paused state/)
+    await pauseInitiative({
+      root,
+      initiativeId: initiative.id,
+      input: human,
+      trustedHost: false,
+    })
     await assert.rejects(
-      resumeInitiative({ root, initiativeId: initiative.id, input: human, trustedHost: false }),
+      reserveHandoffRun({ root, handoffId: handoff.id }),
+      /paused state/,
+    )
+    await assert.rejects(
+      resumeInitiative({
+        root,
+        initiativeId: initiative.id,
+        input: human,
+        trustedHost: false,
+      }),
       /desktop host/,
     )
     const resumed = await resumeInitiative({
@@ -290,9 +327,17 @@ test('pause, resume, revoke and cancel follow the lifecycle and block new work',
     const after = await getHandoff({ root, handoffId: handoff.id })
     assert.equal(after.runs.find((item) => item.id === run.id)?.status, 'cancelled')
     assert.equal(after.handoff.status, 'ready')
-    await assert.rejects(reserveHandoffRun({ root, handoffId: handoff.id }), /cannot start new/)
     await assert.rejects(
-      resumeInitiative({ root, initiativeId: initiative.id, input: human, trustedHost: true }),
+      reserveHandoffRun({ root, handoffId: handoff.id }),
+      /cannot start new/,
+    )
+    await assert.rejects(
+      resumeInitiative({
+        root,
+        initiativeId: initiative.id,
+        input: human,
+        trustedHost: true,
+      }),
       /cannot be resumed/,
     )
 
@@ -304,14 +349,24 @@ test('pause, resume, revoke and cancel follow the lifecycle and block new work',
     })
     assert.equal(cancelled.initiative.status, 'cancelled')
     assert.ok(cancelled.initiative.closedAt)
-    assert.equal((await getHandoff({ root, handoffId: handoff.id })).handoff.status, 'cancelled')
+    assert.equal(
+      (await getHandoff({ root, handoffId: handoff.id })).handoff.status,
+      'cancelled',
+    )
     await assert.rejects(
-      pauseInitiative({ root, initiativeId: initiative.id, input: human, trustedHost: false }),
+      pauseInitiative({
+        root,
+        initiativeId: initiative.id,
+        input: human,
+        trustedHost: false,
+      }),
       /cannot move from cancelled/,
     )
     // The conversations are untouched.
     const events = await listInitiativeHistory({ root, initiativeId: initiative.id })
-    assert.ok(events.events.some((event) => event.type === 'initiative_authorization_revoked'))
+    assert.ok(
+      events.events.some((event) => event.type === 'initiative_authorization_revoked'),
+    )
     assert.ok(events.events.some((event) => event.type === 'initiative_cancelled'))
   } finally {
     await fixture.cleanup()
@@ -340,7 +395,10 @@ test('destinations must be eligible conversations of this project', async () => 
       input: { typeId: MANAGER_AGENT_TYPE_ID },
     })
     await assert.rejects(assign(otherManager.id), /Manager conversation cannot be/)
-    const setup2 = await createAgentConversation({ root, input: { typeId: 'setup-assistant' } })
+    const setup2 = await createAgentConversation({
+      root,
+      input: { typeId: 'setup-assistant' },
+    })
     await assert.rejects(assign(setup2.id), /not implementation destinations/)
     // Another project's conversation does not exist here.
     const elsewhere = await createTempRepository()
@@ -359,9 +417,17 @@ test('destinations must be eligible conversations of this project', async () => 
     // A custom type is eligible.
     const custom = await createAgentType({
       root,
-      input: { name: 'Builder', systemPrompt: 'Build.', defaultModelId: 'deepseek-flash', defaultEffort: 'low' },
+      input: {
+        name: 'Builder',
+        systemPrompt: 'Build.',
+        defaultModelId: 'deepseek-flash',
+        defaultEffort: 'low',
+      },
     })
-    const builder = await createAgentConversation({ root, input: { typeId: custom.type.id } })
+    const builder = await createAgentConversation({
+      root,
+      input: { typeId: custom.type.id },
+    })
     const assigned = await assign(builder.id)
     assert.equal(assigned.handoff.destinationConversationId, builder.id)
     // Still a draft until it has instructions.
@@ -372,7 +438,11 @@ test('destinations must be eligible conversations of this project', async () => 
     await assignHandoffDestination({
       root,
       handoffId: handoff.id,
-      input: { conversationId: task.id, expectedConversationId: builder.id, reason: 'Builder is busy.' },
+      input: {
+        conversationId: task.id,
+        expectedConversationId: builder.id,
+        reason: 'Builder is busy.',
+      },
     })
     const details = await getHandoff({ root, handoffId: handoff.id })
     assert.deepEqual(
@@ -382,8 +452,14 @@ test('destinations must be eligible conversations of this project', async () => 
         [task.id, true],
       ],
     )
-    const byOld = await listHandoffs({ root, query: { destinationConversationId: builder.id } })
-    assert.deepEqual(byOld.handoffs.map((item) => item.id), [handoff.id])
+    const byOld = await listHandoffs({
+      root,
+      query: { destinationConversationId: builder.id },
+    })
+    assert.deepEqual(
+      byOld.handoffs.map((item) => item.id),
+      [handoff.id],
+    )
   } finally {
     await fixture.cleanup()
   }
@@ -393,7 +469,11 @@ test('revisions are immutable once dispatched and keep earlier instructions', as
   const { fixture, root, manager, task } = await setup()
   try {
     const { initiative } = await authorizedInitiative({ root, managerId: manager.id })
-    const { handoff } = await readyHandoff({ root, initiativeId: initiative.id, destination: task.id })
+    const { handoff } = await readyHandoff({
+      root,
+      initiativeId: initiative.id,
+      destination: task.id,
+    })
     assert.equal(handoff.currentRevision, 1)
     const { run } = await reserveHandoffRun({ root, handoffId: handoff.id })
     assert.equal(run.revision, 1)
@@ -409,11 +489,17 @@ test('revisions are immutable once dispatched and keep earlier instructions', as
     assert.throws(
       () =>
         database
-          .prepare("UPDATE handoff_revisions SET instructions = 'edited' WHERE handoff_id = ?")
+          .prepare(
+            "UPDATE handoff_revisions SET instructions = 'edited' WHERE handoff_id = ?",
+          )
           .run(handoff.id),
       /immutable/,
     )
-    await startHandoffRun({ root, runId: run.id, references: { activitySessionId: 'session-1' } })
+    await startHandoffRun({
+      root,
+      runId: run.id,
+      references: { activitySessionId: 'session-1' },
+    })
     await finishHandoffRun({
       root,
       runId: run.id,
@@ -437,7 +523,12 @@ test('revisions are immutable once dispatched and keep earlier instructions', as
     const second = await createHandoffRevision({
       root,
       handoffId: handoff.id,
-      input: { ...revision, expectedRevision: 1, instructions: 'Also measure.', reason: 'Review feedback.' },
+      input: {
+        ...revision,
+        expectedRevision: 1,
+        instructions: 'Also measure.',
+        reason: 'Review feedback.',
+      },
     })
     assert.equal(second.revision.revision, 2)
     assert.equal(second.handoff.status, 'ready')
@@ -446,10 +537,13 @@ test('revisions are immutable once dispatched and keep earlier instructions', as
     const details = await getHandoff({ root, handoffId: handoff.id })
     assert.equal(details.revisions[0]?.instructions, revision.instructions)
     assert.ok(details.revisions[0]?.committedAt)
-    assert.deepEqual(details.runs.map((item) => [item.revision, item.status]), [
-      [1, 'completed'],
-      [2, 'reserved'],
-    ])
+    assert.deepEqual(
+      details.runs.map((item) => [item.revision, item.status]),
+      [
+        [1, 'completed'],
+        [2, 'reserved'],
+      ],
+    )
     assert.equal(details.runs[0]?.activitySessionId, 'session-1')
     assert.equal(details.runs[0]?.reportMessageId, 'message-9')
   } finally {
@@ -463,10 +557,23 @@ test('one active reservation per implementation conversation, reused across hand
     const { initiative } = await authorizedInitiative({
       root,
       managerId: manager.id,
-      limits: { maxConcurrentRuns: 3, maxAttemptsPerHandoff: 3, maxRevisionCycles: 3, maxTotalAttempts: 20 },
+      limits: {
+        maxConcurrentRuns: 3,
+        maxAttemptsPerHandoff: 3,
+        maxRevisionCycles: 3,
+        maxTotalAttempts: 20,
+      },
     })
-    const first = await readyHandoff({ root, initiativeId: initiative.id, destination: task.id })
-    const second = await readyHandoff({ root, initiativeId: initiative.id, destination: task.id })
+    const first = await readyHandoff({
+      root,
+      initiativeId: initiative.id,
+      destination: task.id,
+    })
+    const second = await readyHandoff({
+      root,
+      initiativeId: initiative.id,
+      destination: task.id,
+    })
     const { run } = await reserveHandoffRun({ root, handoffId: first.handoff.id })
     await assert.rejects(
       reserveHandoffRun({ root, handoffId: second.handoff.id }),
@@ -474,7 +581,9 @@ test('one active reservation per implementation conversation, reused across hand
     )
     // The storage constraint backs the domain check.
     const { database } = getDatabase({})
-    const row = database.prepare('SELECT * FROM handoff_runs WHERE id = ?').get(run.id) as Record<string, string>
+    const row = database
+      .prepare('SELECT * FROM handoff_runs WHERE id = ?')
+      .get(run.id) as Record<string, string>
     assert.throws(() =>
       database
         .prepare(
@@ -489,7 +598,10 @@ test('one active reservation per implementation conversation, reused across hand
     // The same conversation takes the next related handoff once it is free.
     const next = await reserveHandoffRun({ root, handoffId: second.handoff.id })
     assert.equal(next.run.destinationConversationId, task.id)
-    const history = await listHandoffs({ root, query: { destinationConversationId: task.id } })
+    const history = await listHandoffs({
+      root,
+      query: { destinationConversationId: task.id },
+    })
     assert.equal(history.handoffs.length, 2)
   } finally {
     await fixture.cleanup()
@@ -502,29 +614,55 @@ test('execution limits stop for a human decision and failed attempts keep histor
     const { initiative } = await authorizedInitiative({
       root,
       managerId: manager.id,
-      limits: { maxConcurrentRuns: 1, maxAttemptsPerHandoff: 2, maxRevisionCycles: 0, maxTotalAttempts: 5 },
+      limits: {
+        maxConcurrentRuns: 1,
+        maxAttemptsPerHandoff: 2,
+        maxRevisionCycles: 0,
+        maxTotalAttempts: 5,
+      },
     })
-    const { handoff } = await readyHandoff({ root, initiativeId: initiative.id, destination: task.id })
+    const { handoff } = await readyHandoff({
+      root,
+      initiativeId: initiative.id,
+      destination: task.id,
+    })
     const attempt = async () => {
       const { run } = await reserveHandoffRun({ root, handoffId: handoff.id })
       await startHandoffRun({ root, runId: run.id, references: {} })
-      await finishHandoffRun({ root, runId: run.id, outcome: { status: 'failed', failure: 'Tests failed.' } })
+      await finishHandoffRun({
+        root,
+        runId: run.id,
+        outcome: { status: 'failed', failure: 'Tests failed.' },
+      })
       return run
     }
     await attempt()
     await attempt()
-    await assert.rejects(reserveHandoffRun({ root, handoffId: handoff.id }), /maxAttemptsPerHandoff/)
+    await assert.rejects(
+      reserveHandoffRun({ root, handoffId: handoff.id }),
+      /maxAttemptsPerHandoff/,
+    )
     const details = await getInitiative({ root, initiativeId: initiative.id })
     assert.equal(details.initiative.status, 'awaiting_decision')
     const runs = (await getHandoff({ root, handoffId: handoff.id })).runs
-    assert.deepEqual(runs.map((run) => run.status), ['failed', 'failed'])
+    assert.deepEqual(
+      runs.map((run) => run.status),
+      ['failed', 'failed'],
+    )
     // Revision cycles: zero allowed after the first dispatch.
     await assert.rejects(
-      createHandoffRevision({ root, handoffId: handoff.id, input: { ...revision, expectedRevision: 1 } }),
+      createHandoffRevision({
+        root,
+        handoffId: handoff.id,
+        input: { ...revision, expectedRevision: 1 },
+      }),
       /revision cycle limit/,
     )
     const events = await listInitiativeHistory({ root, initiativeId: initiative.id })
-    assert.equal(events.events.filter((event) => event.type === 'execution_limit_reached').length, 2)
+    assert.equal(
+      events.events.filter((event) => event.type === 'execution_limit_reached').length,
+      2,
+    )
   } finally {
     await fixture.cleanup()
   }
@@ -534,14 +672,25 @@ test('stale scope references, deleted Managers and unavailable destinations cann
   const { fixture, root, manager, task, otherTask } = await setup()
   try {
     const { initiative } = await authorizedInitiative({ root, managerId: manager.id })
-    const { handoff } = await readyHandoff({ root, initiativeId: initiative.id, destination: task.id })
+    const { handoff } = await readyHandoff({
+      root,
+      initiativeId: initiative.id,
+      destination: task.id,
+    })
     // Revision 1 was written under scope 1; scope 2 gets authorized.
     await reviseInitiativeScope({
       root,
       initiativeId: initiative.id,
-      input: { expectedScopeVersion: 1, reason: 'Narrow it.', scope: { scope: 'Only one index.' } },
+      input: {
+        expectedScopeVersion: 1,
+        reason: 'Narrow it.',
+        scope: { scope: 'Only one index.' },
+      },
     })
-    await assert.rejects(reserveHandoffRun({ root, handoffId: handoff.id }), /awaiting_authorization state/)
+    await assert.rejects(
+      reserveHandoffRun({ root, handoffId: handoff.id }),
+      /awaiting_authorization state/,
+    )
     await authorizeInitiative({
       root,
       initiativeId: initiative.id,
@@ -552,22 +701,36 @@ test('stale scope references, deleted Managers and unavailable destinations cann
       reserveHandoffRun({ root, handoffId: handoff.id }),
       /written under scope version 1/,
     )
-    await createHandoffRevision({ root, handoffId: handoff.id, input: { ...revision, expectedRevision: 1 } })
+    await createHandoffRevision({
+      root,
+      handoffId: handoff.id,
+      input: { ...revision, expectedRevision: 1 },
+    })
 
     // A deleted destination is no longer eligible; a replacement can be assigned.
     await deleteAgentConversation({ root, id: task.id })
-    await assert.rejects(reserveHandoffRun({ root, handoffId: handoff.id }), /does not exist/)
+    await assert.rejects(
+      reserveHandoffRun({ root, handoffId: handoff.id }),
+      /does not exist/,
+    )
     await assignHandoffDestination({
       root,
       handoffId: handoff.id,
-      input: { conversationId: otherTask.id, expectedConversationId: task.id, reason: 'Deleted.' },
+      input: {
+        conversationId: otherTask.id,
+        expectedConversationId: task.id,
+        reason: 'Deleted.',
+      },
     })
     const { run } = await reserveHandoffRun({ root, handoffId: handoff.id })
     await releaseHandoffRun({ root, runId: run.id, reason: 'Dispatch failed.' })
 
     // Deleting the Manager stops new work under its initiatives.
     await deleteAgentConversation({ root, id: manager.id })
-    await assert.rejects(reserveHandoffRun({ root, handoffId: handoff.id }), /Manager conversation no longer exists/)
+    await assert.rejects(
+      reserveHandoffRun({ root, handoffId: handoff.id }),
+      /Manager conversation no longer exists/,
+    )
     const details = await getHandoff({ root, handoffId: handoff.id })
     assert.equal(details.runs.length, 1)
     assert.equal(details.assignments.length, 2)
@@ -581,34 +744,64 @@ test('handoffs stay with their initiative and accepted handoffs cannot reopen', 
   try {
     const one = await authorizedInitiative({ root, managerId: manager.id })
     const two = await authorizedInitiative({ root, managerId: manager.id })
-    const otherManager = await createAgentConversation({ root, input: { typeId: MANAGER_AGENT_TYPE_ID } })
+    const otherManager = await createAgentConversation({
+      root,
+      input: { typeId: MANAGER_AGENT_TYPE_ID },
+    })
     const three = await authorizedInitiative({ root, managerId: otherManager.id })
-    const { handoff } = await readyHandoff({ root, initiativeId: one.initiative.id, destination: task.id })
+    const { handoff } = await readyHandoff({
+      root,
+      initiativeId: one.initiative.id,
+      destination: task.id,
+    })
     const { database } = getDatabase({})
     assert.throws(
-      () => database.prepare('UPDATE handoffs SET initiative_id = ? WHERE id = ?').run(two.initiative.id, handoff.id),
+      () =>
+        database
+          .prepare('UPDATE handoffs SET initiative_id = ? WHERE id = ?')
+          .run(two.initiative.id, handoff.id),
       /cannot move between initiatives/,
     )
     // Handoffs from different initiatives can share the same conversations.
     await readyHandoff({ root, initiativeId: two.initiative.id, destination: task.id })
     await readyHandoff({ root, initiativeId: three.initiative.id, destination: task.id })
-    const byManager = await listInitiatives({ root, query: { managerConversationId: manager.id } })
+    const byManager = await listInitiatives({
+      root,
+      query: { managerConversationId: manager.id },
+    })
     assert.equal(byManager.initiatives.length, 2)
 
     const { run } = await reserveHandoffRun({ root, handoffId: handoff.id })
     await startHandoffRun({ root, runId: run.id, references: {} })
     await finishHandoffRun({ root, runId: run.id, outcome: { status: 'completed' } })
     await assert.rejects(
-      reviewHandoff({ root, handoffId: handoff.id, actorConversationId: otherManager.id, decision: 'accepted' }),
+      reviewHandoff({
+        root,
+        handoffId: handoff.id,
+        actorConversationId: otherManager.id,
+        decision: 'accepted',
+      }),
       /own Manager/,
     )
-    await reviewHandoff({ root, handoffId: handoff.id, actorConversationId: manager.id, decision: 'accepted' })
+    await reviewHandoff({
+      root,
+      handoffId: handoff.id,
+      actorConversationId: manager.id,
+      decision: 'accepted',
+    })
     await assert.rejects(
-      cancelHandoff({ root, handoffId: handoff.id, actor: { kind: 'human', name: 'Jordan', trusted: false } }),
+      cancelHandoff({
+        root,
+        handoffId: handoff.id,
+        actor: { kind: 'human', name: 'Jordan', trusted: false },
+      }),
       /cannot move from accepted/,
     )
     assert.throws(
-      () => database.prepare("UPDATE handoffs SET status = 'ready', closed_at = NULL WHERE id = ?").run(handoff.id),
+      () =>
+        database
+          .prepare("UPDATE handoffs SET status = 'ready', closed_at = NULL WHERE id = ?")
+          .run(handoff.id),
       /reopen/,
     )
     const closed = await closeInitiative({
@@ -630,7 +823,11 @@ test('deliveries are idempotent and keep failed attempts', async () => {
   const { fixture, root, manager, task } = await setup()
   try {
     const { initiative } = await authorizedInitiative({ root, managerId: manager.id })
-    const { handoff } = await readyHandoff({ root, initiativeId: initiative.id, destination: task.id })
+    const { handoff } = await readyHandoff({
+      root,
+      initiativeId: initiative.id,
+      destination: task.id,
+    })
     const input = {
       handoffId: handoff.id,
       purpose: 'implementation_instructions',
@@ -649,7 +846,14 @@ test('deliveries are idempotent and keep failed attempts', async () => {
       /different delivery/,
     )
     await assert.rejects(
-      recordHandoffDelivery({ root, input: { ...input, revision: undefined, idempotencyKey: 'instructions-without-revision' } }),
+      recordHandoffDelivery({
+        root,
+        input: {
+          ...input,
+          revision: undefined,
+          idempotencyKey: 'instructions-without-revision',
+        },
+      }),
       /specific revision/,
     )
     const failed = await recordHandoffDeliveryOutcome({
@@ -665,16 +869,26 @@ test('deliveries are idempotent and keep failed attempts', async () => {
     })
     assert.equal(delivered.delivery.attemptCount, 2)
     await assert.rejects(
-      recordHandoffDeliveryOutcome({ root, deliveryId: first.delivery.id, outcome: { status: 'failed', failure: 'x' } }),
+      recordHandoffDeliveryOutcome({
+        root,
+        deliveryId: first.delivery.id,
+        outcome: { status: 'failed', failure: 'x' },
+      }),
       /delivered state cannot change/,
     )
     const report = await recordHandoffDelivery({
       root,
-      input: { handoffId: handoff.id, purpose: 'implementation_report', idempotencyKey: `report:${handoff.id}` },
+      input: {
+        handoffId: handoff.id,
+        purpose: 'implementation_report',
+        idempotencyKey: `report:${handoff.id}`,
+      },
     })
     assert.equal(report.delivery.sourceConversationId, task.id)
     assert.equal(report.delivery.destinationConversationId, manager.id)
-    const types = (await listInitiativeHistory({ root, initiativeId: initiative.id })).events.map((event) => event.type)
+    const types = (
+      await listInitiativeHistory({ root, initiativeId: initiative.id })
+    ).events.map((event) => event.type)
     assert.ok(types.includes('delivery_failed'))
     assert.ok(types.includes('delivery_succeeded'))
   } finally {
@@ -686,20 +900,37 @@ test('records persist across connections and state commits atomically with event
   const { fixture, root, manager, task } = await setup()
   try {
     const { initiative } = await authorizedInitiative({ root, managerId: manager.id })
-    const { handoff } = await readyHandoff({ root, initiativeId: initiative.id, destination: task.id })
-    const before = (await listInitiativeHistory({ root, initiativeId: initiative.id })).events.length
+    const { handoff } = await readyHandoff({
+      root,
+      initiativeId: initiative.id,
+      destination: task.id,
+    })
+    const before = (await listInitiativeHistory({ root, initiativeId: initiative.id }))
+      .events.length
     // A failed transition rolls back its events too.
     await assert.rejects(
-      reviewHandoff({ root, handoffId: handoff.id, actorConversationId: manager.id, decision: 'accepted' }),
+      reviewHandoff({
+        root,
+        handoffId: handoff.id,
+        actorConversationId: manager.id,
+        decision: 'accepted',
+      }),
       /cannot move from ready/,
     )
-    assert.equal((await listInitiativeHistory({ root, initiativeId: initiative.id })).events.length, before)
+    assert.equal(
+      (await listInitiativeHistory({ root, initiativeId: initiative.id })).events.length,
+      before,
+    )
     closeDatabase({})
     const reopened = await getInitiative({ root, initiativeId: initiative.id })
     assert.equal(reopened.initiative.status, 'authorized')
     assert.equal(reopened.handoffs[0]?.id, handoff.id)
     assert.equal(reopened.handoffs[0]?.destinationConversationId, task.id)
-    const page = await listInitiativeHistory({ root, initiativeId: initiative.id, limit: 2 })
+    const page = await listInitiativeHistory({
+      root,
+      initiativeId: initiative.id,
+      limit: 2,
+    })
     assert.equal(page.events.length, 2)
     assert.ok(page.nextSequence)
     const rest = await listInitiativeHistory({
@@ -709,7 +940,10 @@ test('records persist across connections and state commits atomically with event
     })
     assert.equal(page.events.length + rest.events.length, before)
     const { database } = getDatabase({})
-    assert.throws(() => database.prepare('DELETE FROM handoff_events').run(), /append-only/)
+    assert.throws(
+      () => database.prepare('DELETE FROM handoff_events').run(),
+      /append-only/,
+    )
   } finally {
     await fixture.cleanup()
   }
@@ -736,7 +970,10 @@ test('project isolation and pagination of initiatives', async () => {
     const first = await listInitiatives({ root, query: { limit: '2' } })
     assert.equal(first.initiatives.length, 2)
     assert.ok(first.nextCursor)
-    const second = await listInitiatives({ root, query: { limit: '2', cursor: first.nextCursor } })
+    const second = await listInitiatives({
+      root,
+      query: { limit: '2', cursor: first.nextCursor },
+    })
     assert.equal(second.initiatives.length, 1)
     assert.equal(second.nextCursor, null)
     assert.deepEqual(
@@ -744,7 +981,10 @@ test('project isolation and pagination of initiatives', async () => {
       created.map((item) => item.id).sort(),
     )
     assert.equal((await listInitiatives({ root: other.root })).initiatives.length, 0)
-    await assert.rejects(getInitiative({ root: other.root, initiativeId: created[0]!.id }), /does not exist in this project/)
+    await assert.rejects(
+      getInitiative({ root: other.root, initiativeId: created[0]!.id }),
+      /does not exist in this project/,
+    )
   } finally {
     await other.cleanup()
     await fixture.cleanup()

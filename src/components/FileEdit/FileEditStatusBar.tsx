@@ -28,11 +28,23 @@ export function FileEditStatusBar(props: {
           title='Toggle problems panel'
           onClick={props.onToggleProblems}
         >
-          <span className={props.errors > 0 ? 'inline-flex items-center gap-1 text-destructive' : 'inline-flex items-center gap-1'}>
+          <span
+            className={
+              props.errors > 0
+                ? 'inline-flex items-center gap-1 text-destructive'
+                : 'inline-flex items-center gap-1'
+            }
+          >
             <AlertCircleIcon className='size-3' aria-hidden='true' />
             {props.errors}
           </span>
-          <span className={props.warnings > 0 ? 'inline-flex items-center gap-1 text-warning' : 'inline-flex items-center gap-1'}>
+          <span
+            className={
+              props.warnings > 0
+                ? 'inline-flex items-center gap-1 text-warning'
+                : 'inline-flex items-center gap-1'
+            }
+          >
             <AlertTriangleIcon className='size-3' aria-hidden='true' />
             {props.warnings}
           </span>
@@ -49,7 +61,9 @@ export function FileEditStatusBar(props: {
           onClick={props.onGoToLine}
         >
           Ln {props.cursor.line}, Col {props.cursor.column}
-          {props.cursor.selectedChars > 0 ? ` (${props.cursor.selectedChars} selected)` : ''}
+          {props.cursor.selectedChars > 0
+            ? ` (${props.cursor.selectedChars} selected)`
+            : ''}
           {props.cursor.cursorCount > 1 ? ` (${props.cursor.cursorCount} cursors)` : ''}
         </button>
         <span>Spaces: {props.tabSize}</span>

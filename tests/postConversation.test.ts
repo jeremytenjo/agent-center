@@ -60,7 +60,10 @@ test('a post has no conversation until one is started, then always the same one'
 
 test('post conversations are listed by content id and unknown posts are refused', async (t) => {
   const { root, id } = await fixture({ t })
-  await contentRequest({ root, request: { operation: 'post.conversation', id, create: true } })
+  await contentRequest({
+    root,
+    request: { operation: 'post.conversation', id, create: true },
+  })
   const listed = (await contentRequest({
     root,
     request: { operation: 'post.conversations', ids: [id, 'another-post'] },

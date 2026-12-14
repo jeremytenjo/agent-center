@@ -1100,8 +1100,11 @@ test('publishing owns the approved, scheduled and published editorial statuses',
     'scheduled',
   )
   assert.equal(
-    publishingEditorialStatus({ status: 'scheduled', publications: published, pendingJobs: 1 })
-      .status,
+    publishingEditorialStatus({
+      status: 'scheduled',
+      publications: published,
+      pendingJobs: 1,
+    }).status,
     'published',
   )
   assert.equal(
@@ -1111,7 +1114,8 @@ test('publishing owns the approved, scheduled and published editorial statuses',
   )
   ;(['draft', 'in-review', 'archived'] as const).forEach((status) =>
     assert.equal(
-      publishingEditorialStatus({ status, publications: published, pendingJobs: 1 }).status,
+      publishingEditorialStatus({ status, publications: published, pendingJobs: 1 })
+        .status,
       status,
     ),
   )
@@ -1123,7 +1127,10 @@ test('a scheduled job marks its post scheduled and cancelling it returns the pos
   const { preview } = await publishingPreview({
     project: result.project,
     adapter: result.adapter,
-    selection: { ...result.selection, scheduledAt: new Date(Date.now() + 3_600_000).toISOString() },
+    selection: {
+      ...result.selection,
+      scheduledAt: new Date(Date.now() + 3_600_000).toISOString(),
+    },
   })
   const { job } = queue.submit({ preview })
   const status = async () =>
@@ -1136,13 +1143,16 @@ test('a scheduled job marks its post scheduled and cancelling it returns the pos
   assert.equal(await status(), 'approved')
 })
 
-test('the catalog lists only one post\'s jobs when asked for its content id', async (t) => {
+test("the catalog lists only one post's jobs when asked for its content id", async (t) => {
   const result = await fixture({ t, publish: async () => assert.fail('Must not send') })
   const queue = publishingQueue({ project: result.project, adapters: result.adapters })
   const { preview } = await publishingPreview({
     project: result.project,
     adapter: result.adapter,
-    selection: { ...result.selection, scheduledAt: new Date(Date.now() + 3_600_000).toISOString() },
+    selection: {
+      ...result.selection,
+      scheduledAt: new Date(Date.now() + 3_600_000).toISOString(),
+    },
   })
   queue.submit({ preview })
   const catalog = (contentId: string) =>

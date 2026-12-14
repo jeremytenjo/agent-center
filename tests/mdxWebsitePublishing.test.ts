@@ -95,7 +95,9 @@ function mockWebsite() {
   ])
   let head = gitSha('root')
   commits.set(head, addTree(initial))
-  let searchIndex: { id: string; path: string }[] = [{ id: 'older-post', path: '/blog/older' }]
+  let searchIndex: { id: string; path: string }[] = [
+    { id: 'older-post', path: '/blog/older' },
+  ]
   let page: { status: number; html: string } = { status: 404, html: '' }
   const pushes: string[] = []
 
@@ -121,7 +123,12 @@ function mockWebsite() {
       const file = decodeURIComponent(path.slice('/contents/'.length))
       const id = files().get(file)
       return id
-        ? json({ type: 'file', sha: id, encoding: 'base64', content: blobs.get(id)!.toString('base64') })
+        ? json({
+            type: 'file',
+            sha: id,
+            encoding: 'base64',
+            content: blobs.get(id)!.toString('base64'),
+          })
         : json({ message: 'Not Found' }, 404)
     }
     if (path === '/git/ref/heads/main') return json({ object: { sha: head } })
@@ -266,7 +273,10 @@ test('validation explains missing website fields before anything is sent', async
     payload: payload({
       description: undefined,
       options: {},
-      media: [...payload().media, { name: 'demo.mp4', size: 10, fingerprint: 'f'.repeat(64) }],
+      media: [
+        ...payload().media,
+        { name: 'demo.mp4', size: 10, fingerprint: 'f'.repeat(64) },
+      ],
     }),
     account,
     project,
@@ -326,12 +336,14 @@ test('publishing refuses unknown projects and slugs owned by another entry', asy
   const website = mockWebsite()
   await assert.rejects(
     publish(website, payload({ options: { category: 'games', projects: 'nope' } })),
-    (error) => error instanceof PublishingFailure && /no project "nope"/.test(error.message),
+    (error) =>
+      error instanceof PublishingFailure && /no project "nope"/.test(error.message),
   )
   await publish(website)
   await assert.rejects(
     publish(website, payload({ contentId: 'another-post' })),
-    (error) => error instanceof PublishingFailure && /different entry/.test(error.message),
+    (error) =>
+      error instanceof PublishingFailure && /different entry/.test(error.message),
   )
   assert.equal(website.pushes.length, 1)
 })
@@ -354,7 +366,10 @@ test('an edit that changes the slug moves the file and redirects the old URL', a
     previous: payload(),
   })
   assert.equal(result.receipt.url, site + '/build-log/pet-runner-prototype')
-  assert.equal(website.read('content/changelogs/prototyping-the-pet-runner/index.mdx'), undefined)
+  assert.equal(
+    website.read('content/changelogs/prototyping-the-pet-runner/index.mdx'),
+    undefined,
+  )
   const moved = readWebsiteDocument(
     website.read('content/changelogs/pet-runner-prototype/index.mdx')!,
   )!
@@ -418,7 +433,11 @@ test('connecting requires push access and a publishing manifest', async () => {
   assert.equal(identity.externalId, repo)
   assert.equal(identity.displayName, 'owner/site (www.example.com)')
   await assert.rejects(
-    website.adapter.connect!({ token: 'token', target: 'not a repo', project: {} as never }),
+    website.adapter.connect!({
+      token: 'token',
+      target: 'not a repo',
+      project: {} as never,
+    }),
     /owner\/repo/,
   )
 })

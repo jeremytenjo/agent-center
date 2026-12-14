@@ -70,8 +70,8 @@ export async function buildRunExecution(props: {
 
   const live = Boolean(
     isActiveRun &&
-      liveInspect &&
-      (liveInspect.busy || liveInspect.question || liveInspect.approval),
+    liveInspect &&
+    (liveInspect.busy || liveInspect.question || liveInspect.approval),
   )
 
   const activities: Record<string, unknown>[] = live
@@ -88,8 +88,8 @@ export async function buildRunExecution(props: {
     : run.status === 'reserved'
       ? 'This attempt is reserved and has not started executing yet.'
       : !live && activities.length === 0 && attributed.turns.length === 0
-        ? attributed.attributionNote ??
-          'No runtime activity snapshot or retained turn messages are available for this historical attempt.'
+        ? (attributed.attributionNote ??
+          'No runtime activity snapshot or retained turn messages are available for this historical attempt.')
         : !live && activities.length === 0
           ? 'Detailed tool-call and terminal activity was not captured for this historical attempt; showing attributed conversation messages.'
           : null
@@ -123,8 +123,8 @@ export async function buildRunExecution(props: {
       runtimeError,
       ownershipUncertain: Boolean(
         liveInspect &&
-          'ownershipUncertain' in liveInspect &&
-          (liveInspect as { ownershipUncertain?: boolean }).ownershipUncertain,
+        'ownershipUncertain' in liveInspect &&
+        (liveInspect as { ownershipUncertain?: boolean }).ownershipUncertain,
       ),
       plan,
       activities,

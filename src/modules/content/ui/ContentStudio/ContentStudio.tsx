@@ -16,7 +16,12 @@ import {
   PROJECT_FILE_CHANGES_KEY,
   subscribeProjectFileChanges,
 } from '../../../../lib/workspaceProjectFile/workspaceProjectFile'
-import { contentApi, mutateEntry, type ContentReference, type StudioList } from './studioApi'
+import {
+  contentApi,
+  mutateEntry,
+  type ContentReference,
+  type StudioList,
+} from './studioApi'
 import { StudioError, StudioText } from './StudioControls'
 import { ContentEditor, retainedContentReferences } from './ContentEditor'
 import { ContentOpportunities } from './ContentOpportunities'
@@ -28,7 +33,12 @@ import { PostAgentChat } from './PostAgentChat/PostAgentChat'
 
 type StudioPage = 'posts' | 'opportunities' | 'settings'
 
-const studioCacheKeys = ['studio-list', 'studio-entry', 'studio-evidence', 'studio-knowledge']
+const studioCacheKeys = [
+  'studio-list',
+  'studio-entry',
+  'studio-evidence',
+  'studio-knowledge',
+]
 
 /**
  * The project's Content Studio: the posts homepage, opportunities, Content
@@ -72,8 +82,7 @@ export function ContentStudio(props: {
     )
       return
     const timer = window.setTimeout(
-      () =>
-        void mutate((key) => Array.isArray(key) && studioCacheKeys.includes(key[0])),
+      () => void mutate((key) => Array.isArray(key) && studioCacheKeys.includes(key[0])),
       200,
     )
     return () => window.clearTimeout(timer)
@@ -110,7 +119,8 @@ export function ContentStudio(props: {
           },
         },
       })
-      if (result.entry) openPost({ projectId: currentProjectId, id: result.entry.metadata.id })
+      if (result.entry)
+        openPost({ projectId: currentProjectId, id: result.entry.metadata.id })
       setCreating(undefined)
       void mutate((key) => Array.isArray(key) && key[0] === 'studio-list')
     } catch (error) {
@@ -149,7 +159,9 @@ export function ContentStudio(props: {
       ) : (
         <Tabs
           value={page}
-          onValueChange={(value) => setPage(value === 'opportunities' ? 'opportunities' : 'posts')}
+          onValueChange={(value) =>
+            setPage(value === 'opportunities' ? 'opportunities' : 'posts')
+          }
           className='min-h-0 flex-1 gap-0'
         >
           <StudioSectionBar />
@@ -180,7 +192,9 @@ export function ContentStudio(props: {
                       })
                     }
                     onBack={() => setEditor(undefined)}
-                    onOpenFile={editor.projectId === currentProjectId ? onOpenFile : undefined}
+                    onOpenFile={
+                      editor.projectId === currentProjectId ? onOpenFile : undefined
+                    }
                     onOpenSettings={() => setPage('settings')}
                     onChanged={() => {
                       void mutate(
@@ -243,7 +257,9 @@ export function ContentStudio(props: {
           <DialogHeader>
             <DialogTitle>Create post</DialogTitle>
             <DialogDescription>
-              {creating?.featureId ? 'Owner · ' + creating.featureId : 'Project-owned post'}
+              {creating?.featureId
+                ? 'Owner · ' + creating.featureId
+                : 'Project-owned post'}
             </DialogDescription>
           </DialogHeader>
           <form

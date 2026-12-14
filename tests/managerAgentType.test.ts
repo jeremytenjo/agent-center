@@ -16,9 +16,7 @@ import {
   listAgentTypes,
   updateAgentType,
 } from '../src/core/agents/agentTypes/agentTypes'
-import {
-  buildManagerAgentPrompt,
-} from '../src/core/agents/managerAgentPrompt/managerAgentPrompt'
+import { buildManagerAgentPrompt } from '../src/core/agents/managerAgentPrompt/managerAgentPrompt'
 import { resolveAgentInstructionProfile } from '../src/core/agents/agentProfiles/agentProfiles'
 import { isManagerConversation } from '../src/modules/handoffs/core'
 import { MANAGER_AGENT_TYPE_ID } from '../src/schemas/agentType.schema'
@@ -31,7 +29,10 @@ test('the built-in Manager type is registered, startable, and general', async ()
     const manager = types.find((type) => type.id === MANAGER_AGENT_TYPE_ID)
     assert.ok(manager)
     assert.equal(manager.name, 'Manager')
-    assert.equal(manager.description, 'Plan, delegate, coordinate, and review implementations.')
+    assert.equal(
+      manager.description,
+      'Plan, delegate, coordinate, and review implementations.',
+    )
     assert.equal(manager.builtIn, true)
     assert.equal(manager.requiresFeature, false)
     assert.equal(isStartableAgentType({ type: manager }), true)
@@ -39,7 +40,11 @@ test('the built-in Manager type is registered, startable, and general', async ()
     // Exactly one Manager type: no subtypes.
     assert.equal(types.filter((type) => /manager/i.test(type.name)).length, 1)
     await assert.rejects(
-      updateAgentType({ root: fixture.root, id: MANAGER_AGENT_TYPE_ID, input: { name: 'Boss' } }),
+      updateAgentType({
+        root: fixture.root,
+        id: MANAGER_AGENT_TYPE_ID,
+        input: { name: 'Boss' },
+      }),
       /built-in Manager type cannot be edited/,
     )
     await assert.rejects(

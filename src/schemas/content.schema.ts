@@ -66,10 +66,21 @@ export const contentFieldsSchema = z
             destination: name,
             id: z.uuid().optional(),
             accountId: z.uuid().optional(),
-            fingerprint: z.string().regex(/^[a-f0-9]{64}$/).optional(),
-            payloadFingerprint: z.string().regex(/^[a-f0-9]{64}$/).optional(),
-            verification: z.enum(['user-confirmed', 'provider-confirmed', 'verified']).optional(),
-            parts: z.array(z.object({ externalId: name.optional(), url: link.optional() })).max(25).optional(),
+            fingerprint: z
+              .string()
+              .regex(/^[a-f0-9]{64}$/)
+              .optional(),
+            payloadFingerprint: z
+              .string()
+              .regex(/^[a-f0-9]{64}$/)
+              .optional(),
+            verification: z
+              .enum(['user-confirmed', 'provider-confirmed', 'verified'])
+              .optional(),
+            parts: z
+              .array(z.object({ externalId: name.optional(), url: link.optional() }))
+              .max(25)
+              .optional(),
             status: z.enum(['draft', 'scheduled', 'published', 'withdrawn']),
             scheduledAt: timestamp.optional(),
             publishedAt: timestamp.optional(),

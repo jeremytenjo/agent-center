@@ -11,16 +11,23 @@ import {
 const userData = '/Users/me/Library/Application Support/agent-center'
 
 test('the build follows desktop/start.ts, else where the code runs from', () => {
-  assert.equal(resolveBuild({ env: { AGENT_CENTER_BUILD: 'dev' }, home: '/x', userData }).build, 'dev')
   assert.equal(
-    resolveBuild({ env: {}, home: join(userData, 'host', '0123456789ab'), userData }).build,
+    resolveBuild({ env: { AGENT_CENTER_BUILD: 'dev' }, home: '/x', userData }).build,
+    'dev',
+  )
+  assert.equal(
+    resolveBuild({ env: {}, home: join(userData, 'host', '0123456789ab'), userData })
+      .build,
     'everyday',
   )
   assert.equal(
     resolveBuild({ env: {}, home: '/Users/me/Dev/agent-center', userData }).build,
     'dev',
   )
-  assert.equal(resolveBuild({ env: {}, home: join(userData, 'host'), userData }).build, 'dev')
+  assert.equal(
+    resolveBuild({ env: {}, home: join(userData, 'host'), userData }).build,
+    'dev',
+  )
 })
 
 test('Agent Center Preview is a separate app that keeps its own Electron state', () => {
@@ -46,6 +53,9 @@ test('both builds have their icon artwork in the repository', async () => {
   for (const build of ['everyday', 'dev'] as const) {
     const identity = buildIdentity({ build, home })
     assert.ok(existsSync(identity.iconPath), identity.iconPath)
-    assert.ok(existsSync(join(identity.iconComposerPath, 'icon.json')), identity.iconComposerPath)
+    assert.ok(
+      existsSync(join(identity.iconComposerPath, 'icon.json')),
+      identity.iconComposerPath,
+    )
   }
 })

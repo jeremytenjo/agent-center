@@ -5,7 +5,10 @@ import {
   summarizeAgentConversation,
   type AgentConversationSummary,
 } from '../../../../../core/agents/agentConversations/agentConversations'
-import { AgentCenterError, ERROR_CODES } from '../../../../../core/errors/AgentCenterError'
+import {
+  AgentCenterError,
+  ERROR_CODES,
+} from '../../../../../core/errors/AgentCenterError'
 import { CONTENT_AGENT_TYPE_ID } from '../../../../../schemas/agentType.schema'
 
 /**
@@ -38,7 +41,8 @@ export async function postConversation(props: {
       throw error
     },
   )
-  if (existing) return { conversation: summarizeAgentConversation({ conversation: existing }) }
+  if (existing)
+    return { conversation: summarizeAgentConversation({ conversation: existing }) }
   if (!props.create) return { conversation: null }
   const title = 'Post: ' + (props.title?.trim() || props.contentId)
   const conversation = await createAgentConversation({
@@ -66,7 +70,9 @@ export async function postConversations(props: {
   )
   return {
     conversations: Object.fromEntries(
-      found.flatMap((item) => (item.conversation ? [[item.contentId, item.conversation]] : [])),
+      found.flatMap((item) =>
+        item.conversation ? [[item.contentId, item.conversation]] : [],
+      ),
     ),
   }
 }

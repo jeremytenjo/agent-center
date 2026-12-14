@@ -44,7 +44,8 @@ function nextInspectorLayout(props: { major: number; minor: number }): {
   turbopackField: 'none' | 'experimental-turbo' | 'turbopack'
 } {
   if (props.major < 15) return { turbopackField: 'none' }
-  if (props.major === 15 && props.minor < 3) return { turbopackField: 'experimental-turbo' }
+  if (props.major === 15 && props.minor < 3)
+    return { turbopackField: 'experimental-turbo' }
   return { turbopackField: 'turbopack' }
 }
 

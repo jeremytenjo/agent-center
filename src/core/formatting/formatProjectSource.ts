@@ -62,7 +62,10 @@ export async function formatProjectSource(props: {
     return { formatted: false, text: props.text, reason: 'no-formatter' }
   if (!supportsFormatter({ formatter, path: props.path }))
     return { formatted: false, text: props.text, reason: 'unsupported-file' }
-  const executable = resolveFormatterExecutable({ root: props.root, name: formatter.name })
+  const executable = resolveFormatterExecutable({
+    root: props.root,
+    name: formatter.name,
+  })
   if (!executable)
     return {
       formatted: false,

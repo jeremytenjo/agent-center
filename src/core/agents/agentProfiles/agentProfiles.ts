@@ -1,7 +1,4 @@
-import {
-  FEATURE_AGENT_TYPE_ID,
-  type AgentType,
-} from '../../../schemas/agentType.schema'
+import { FEATURE_AGENT_TYPE_ID, type AgentType } from '../../../schemas/agentType.schema'
 
 export type AgentInstructionProfile = 'feature' | 'general' | 'task'
 

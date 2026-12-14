@@ -126,7 +126,10 @@ export async function findProjectConfigFiles(props: {
     } catch {
       continue
     }
-    if (current.depth > 0 && (await isLinkedWorktree({ directory: current.directory, entries })))
+    if (
+      current.depth > 0 &&
+      (await isLinkedWorktree({ directory: current.directory, entries }))
+    )
       continue
     entries.sort((left, right) => left.name.localeCompare(right.name))
     for (const entry of entries) {
@@ -455,7 +458,9 @@ const serializeProjectConfig = (config: ProjectConfig): string => {
     lines.push('    website: {')
     lines.push(`      workflow: ${quote(config.publishing.website.workflow)},`)
     if (config.publishing.website.publicBaseUrl)
-      lines.push(`      publicBaseUrl: ${quote(config.publishing.website.publicBaseUrl)},`)
+      lines.push(
+        `      publicBaseUrl: ${quote(config.publishing.website.publicBaseUrl)},`,
+      )
     lines.push('    },')
     lines.push('  },')
   }

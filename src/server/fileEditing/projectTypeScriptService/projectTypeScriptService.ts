@@ -3,7 +3,10 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 import { realpathSync, statSync } from 'node:fs'
 import ts from 'typescript'
 
-import { readProjectFile, resolveProjectFile } from '../../../core/repositories/projectFiles/projectFiles'
+import {
+  readProjectFile,
+  resolveProjectFile,
+} from '../../../core/repositories/projectFiles/projectFiles'
 
 const require = createRequire(import.meta.url)
 const typescriptRoot = dirname(require.resolve('typescript/package.json'))
@@ -48,7 +51,10 @@ function realPathOrSelf(value: string): string {
   }
 }
 
-function identifierPrefixAt(text: string, position: number): { from: number; prefix: string } {
+function identifierPrefixAt(
+  text: string,
+  position: number,
+): { from: number; prefix: string } {
   let from = position
   while (from > 0 && /[\w$]/.test(text[from - 1]!)) from -= 1
   return { from, prefix: text.slice(from, position) }
@@ -79,7 +85,9 @@ function createSafeSys(root: string): ts.System {
         : [],
     readDirectory: (dir, extensions, exclude, include, depth) =>
       allowed(dir)
-        ? (ts.sys.readDirectory(dir, extensions, exclude, include, depth) ?? []).filter(allowed)
+        ? (ts.sys.readDirectory(dir, extensions, exclude, include, depth) ?? []).filter(
+            allowed,
+          )
         : [],
     realpath: (file) => {
       if (!allowed(file)) return file
@@ -244,7 +252,9 @@ function withLanguageService<T>(props: {
 
 async function assertTypeScriptFile(props: { root: string; path: string }) {
   if (!/\.[cm]?[jt]sx?$/i.test(props.path))
-    throw new Error('TypeScript intelligence is only available for JavaScript and TypeScript files.')
+    throw new Error(
+      'TypeScript intelligence is only available for JavaScript and TypeScript files.',
+    )
   const { target } = await resolveProjectFile({ root: props.root, path: props.path })
   await readProjectFile({ root: props.root, path: props.path })
   return target
@@ -408,9 +418,7 @@ export async function findProjectHover(props: {
       const quick = service.getQuickInfoAtPosition(target, props.position)
       if (!quick) return null
       const display = ts.displayPartsToString(quick.displayParts)
-      const docs = quick.documentation
-        ? ts.displayPartsToString(quick.documentation)
-        : ''
+      const docs = quick.documentation ? ts.displayPartsToString(quick.documentation) : ''
       const tags = (quick.tags ?? [])
         .map((tag) => `@${tag.name} ${ts.displayPartsToString(tag.text ?? [])}`)
         .join('\n')
@@ -600,11 +608,7 @@ export async function organizeProjectImports(props: {
     target,
     text: props.text,
     run: (service) => {
-      const changes = service.organizeImports(
-        { type: 'file', fileName: target },
-        {},
-        {},
-      )
+      const changes = service.organizeImports({ type: 'file', fileName: target }, {}, {})
       const edits = editsFromFileChanges(changes, target).sort((a, b) => b.from - a.from)
       if (!edits.length) return { text: props.text }
       let next = props.text

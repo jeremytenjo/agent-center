@@ -94,7 +94,8 @@ export function markdownToWebsiteMdx(props: {
           break
         }
         if (demote) {
-          if (node.depth === 6) errors.push(`Headings can only go six levels deep${line(node)}.`)
+          if (node.depth === 6)
+            errors.push(`Headings can only go six levels deep${line(node)}.`)
           else edits.push({ start: at.start, end: at.start, value: '#' })
         }
         break
@@ -106,12 +107,13 @@ export function markdownToWebsiteMdx(props: {
           let end = at.end
           while (end < source.length && end - at.end < 2 && source[end] === '\n') end += 1
           edits.push({ start: at.start, end, value: '' })
-        }
-        else if (/^<br\s*\/?>$/i.test(raw)) edits.push({ ...at, value: '<br />' })
+        } else if (/^<br\s*\/?>$/i.test(raw)) edits.push({ ...at, value: '<br />' })
         else if (parent && inline.has(parent.type)) {
           // Prose such as `Array<string>` parses as inline HTML; show it as written.
           edits.push({ ...at, value: node.value.replace(/[<{}]/g, '\\$&') })
-          warnings.push(`Inline HTML is shown as text on the website${line(node)}: ${raw.slice(0, 60)}`)
+          warnings.push(
+            `Inline HTML is shown as text on the website${line(node)}: ${raw.slice(0, 60)}`,
+          )
         } else
           errors.push(
             `Raw HTML is not supported on the website${line(node)}: ${raw.slice(0, 60)}`,
@@ -128,7 +130,8 @@ export function markdownToWebsiteMdx(props: {
       case 'image': {
         if (!at) return
         const alt = (node.alt ?? '').trim()
-        if (!alt) errors.push(`Add alternative text to the image "${node.url}"${line(node)}.`)
+        if (!alt)
+          errors.push(`Add alternative text to the image "${node.url}"${line(node)}.`)
         let src: string | undefined
         if (/^[a-z][a-z\d+.-]*:/i.test(node.url) || node.url.startsWith('//')) {
           let host = ''
@@ -167,7 +170,9 @@ export function markdownToWebsiteMdx(props: {
         if (!at) return
         if (/^(`{3,}|~{3,})/.test(source.slice(at.start, at.end).trimStart())) return
         if (parent?.type !== 'root') {
-          errors.push(`Use a fenced code block (\`\`\`) inside lists and quotes${line(node)}.`)
+          errors.push(
+            `Use a fenced code block (\`\`\`) inside lists and quotes${line(node)}.`,
+          )
           return
         }
         const fence = node.value.includes('```') ? '~~~' : '```'

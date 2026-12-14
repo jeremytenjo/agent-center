@@ -1,4 +1,11 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 
 export const NEXT_CONFIG_FILES = [
@@ -36,7 +43,13 @@ export function installNextConfigOverlay(props: {
   root: string
   wrapperPath: string
 }): NextConfigOverlayState {
-  const cacheDirectory = join(props.root, 'node_modules', '.cache', 'agent-center', 'next-inspector')
+  const cacheDirectory = join(
+    props.root,
+    'node_modules',
+    '.cache',
+    'agent-center',
+    'next-inspector',
+  )
   mkdirSync(cacheDirectory, { recursive: true })
   const installedPath = join(props.root, 'next.config.mjs')
   if (existsSync(installedPath) && isManagedConfig(installedPath))

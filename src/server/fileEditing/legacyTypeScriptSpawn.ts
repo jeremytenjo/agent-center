@@ -1,7 +1,10 @@
 import { createRequire } from 'node:module'
 import { isAbsolute, join, relative, sep } from 'node:path'
 
-import { readProjectFile, resolveProjectFile } from '../../core/repositories/projectFiles/projectFiles'
+import {
+  readProjectFile,
+  resolveProjectFile,
+} from '../../core/repositories/projectFiles/projectFiles'
 import { run } from '../../core/formatting/runProcess'
 
 const require = createRequire(import.meta.url)

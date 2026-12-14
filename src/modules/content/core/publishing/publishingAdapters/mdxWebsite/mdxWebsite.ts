@@ -90,8 +90,9 @@ export function mdxWebsiteAdapter(props: { fetch?: typeof fetch } = {}): {
       await response.body?.cancel().catch(() => undefined)
       return undefined
     }
-    return (await transport.parse({ response, schema: props.schema, mutation: props.mutation }))
-      .data
+    return (
+      await transport.parse({ response, schema: props.schema, mutation: props.mutation })
+    ).data
   }
 
   const contentsPath = (target: string, path: string, ref?: string) =>
@@ -287,7 +288,10 @@ export function mdxWebsiteAdapter(props: { fetch?: typeof fetch } = {}): {
         )
       sources[media.name] = `${manifest.media.publicPath}/${payload.contentId}/${name}`
     }
-    const converted = markdownToWebsiteMdx({ markdown: payload.text.join('\n\n'), media: sources })
+    const converted = markdownToWebsiteMdx({
+      markdown: payload.text.join('\n\n'),
+      media: sources,
+    })
     if (converted.errors.length)
       throw new PublishingFailure('rejected', converted.errors.join(' '))
 
@@ -296,7 +300,14 @@ export function mdxWebsiteAdapter(props: { fetch?: typeof fetch } = {}): {
       ['plugins', entry.plugins],
     ] as const)
       for (const id of ids)
-        if (!(await readFile({ token, target, path: `${manifest.contentRoot}/${kind}/${id}.json`, ref: manifest.branch })))
+        if (
+          !(await readFile({
+            token,
+            target,
+            path: `${manifest.contentRoot}/${kind}/${id}.json`,
+            ref: manifest.branch,
+          }))
+        )
           throw new PublishingFailure(
             'rejected',
             `The website has no ${kind.slice(0, -1)} "${id}".`,
@@ -336,7 +347,9 @@ export function mdxWebsiteAdapter(props: { fetch?: typeof fetch } = {}): {
     const now = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
     const publishedAt =
       typeof base?.data.publishedAt === 'string' || base?.data.publishedAt instanceof Date
-        ? new Date(base.data.publishedAt as string).toISOString().replace(/\.\d{3}Z$/, 'Z')
+        ? new Date(base.data.publishedAt as string)
+            .toISOString()
+            .replace(/\.\d{3}Z$/, 'Z')
         : now
     const redirectFrom = [
       ...new Set([
@@ -376,7 +389,10 @@ export function mdxWebsiteAdapter(props: { fetch?: typeof fetch } = {}): {
     // Keep the existing file when only the timestamp would change, so retries are no-ops.
     const unchanged =
       current &&
-      writeWebsiteDocument({ data: { ...current.data, updatedAt: undefined }, body: current.body }) ===
+      writeWebsiteDocument({
+        data: { ...current.data, updatedAt: undefined },
+        body: current.body,
+      }) ===
         writeWebsiteDocument({
           data: { ...readWebsiteDocument(document)!.data, updatedAt: undefined },
           body: converted.mdx,
@@ -461,7 +477,10 @@ export function mdxWebsiteAdapter(props: { fetch?: typeof fetch } = {}): {
           }
         const prepared = prepareWebsiteEntry({ payload: props.payload })
         const sources = Object.fromEntries(
-          props.payload.media.map((media) => [media.name, '/' + publishedMediaName(media)]),
+          props.payload.media.map((media) => [
+            media.name,
+            '/' + publishedMediaName(media),
+          ]),
         )
         const converted = markdownToWebsiteMdx({
           markdown: props.payload.text.join('\n\n'),
@@ -478,10 +497,14 @@ export function mdxWebsiteAdapter(props: { fetch?: typeof fetch } = {}): {
             ...prepared.warnings,
             ...converted.warnings,
             ...(unused.length
-              ? [`These attachments are committed but not shown in the post: ${unused.join(', ')}.`]
+              ? [
+                  `These attachments are committed but not shown in the post: ${unused.join(', ')}.`,
+                ]
               : []),
             ...(props.payload.entry?.relatedPosts.length
-              ? ['Related posts are linked only when they are already published on the website.']
+              ? [
+                  'Related posts are linked only when they are already published on the website.',
+                ]
               : []),
             'Project and plugin ids and the slug are checked against the website repository when publishing.',
             'Verify after the website finishes deploying; the page is checked live.',
@@ -491,7 +514,10 @@ export function mdxWebsiteAdapter(props: { fetch?: typeof fetch } = {}): {
       async connect(props) {
         const target = props.target ?? ''
         if (!repository.test(target) || target.endsWith('/.') || target.endsWith('/..'))
-          throw new PublishingFailure('rejected', 'Enter the website repository as owner/repo.')
+          throw new PublishingFailure(
+            'rejected',
+            'Enter the website repository as owner/repo.',
+          )
         const data = await github({
           token: props.token,
           path: target,
@@ -501,13 +527,19 @@ export function mdxWebsiteAdapter(props: { fetch?: typeof fetch } = {}): {
           }),
         })
         if (!data)
-          throw new PublishingFailure('rejected', 'GitHub could not find that repository.')
+          throw new PublishingFailure(
+            'rejected',
+            'GitHub could not find that repository.',
+          )
         if (!data.permissions?.push)
           throw new PublishingFailure(
             'auth',
             'GitHub did not report push permission for that repository.',
           )
-        const { manifest } = await readManifest({ token: props.token, target: data.full_name })
+        const { manifest } = await readManifest({
+          token: props.token,
+          target: data.full_name,
+        })
         return {
           identity: {
             externalId: data.full_name.toLowerCase(),
@@ -540,10 +572,13 @@ export function mdxWebsiteAdapter(props: { fetch?: typeof fetch } = {}): {
         if (!props.receipt.url) return { verified: false }
         const { status, html } = await readPage(props.receipt.url)
         if (status !== 200) return { verified: false }
-        const canonical = /<link\b[^>]*\brel="canonical"[^>]*\bhref="([^"]+)"/i.exec(html)?.[1]
+        const canonical = /<link\b[^>]*\brel="canonical"[^>]*\bhref="([^"]+)"/i.exec(
+          html,
+        )?.[1]
         return {
           verified:
-            canonical === props.receipt.url && html.includes(escapeHtml(props.payload.title.trim())),
+            canonical === props.receipt.url &&
+            html.includes(escapeHtml(props.payload.title.trim())),
         }
       },
       async remove(props) {
@@ -556,7 +591,12 @@ export function mdxWebsiteAdapter(props: { fetch?: typeof fetch } = {}): {
             'This publication’s URL does not belong to the website’s sections.',
           )
         const path = documentPath(manifest, located.collection, located.slug)
-        const file = await readFile({ token: props.token, target, path, ref: manifest.branch })
+        const file = await readFile({
+          token: props.token,
+          target,
+          path,
+          ref: manifest.branch,
+        })
         const document = file ? readWebsiteDocument(file.text) : undefined
         if (!document || document.data.status === 'unpublished') return { removed: true }
         if (document.data.id !== props.payload.contentId)

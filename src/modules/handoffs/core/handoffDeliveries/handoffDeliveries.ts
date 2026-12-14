@@ -66,7 +66,10 @@ const needsRevision: HandoffDeliveryPurpose[] = [
   'revision_instructions',
 ]
 
-function readDeliveryRow(props: { store: HandoffStore; deliveryId: string }): HandoffDelivery {
+function readDeliveryRow(props: {
+  store: HandoffStore
+  deliveryId: string
+}): HandoffDelivery {
   const row = props.store.database
     .prepare('SELECT * FROM handoff_deliveries WHERE id = ? AND project_id = ?')
     .get(props.deliveryId, props.store.projectId) as Row | undefined
@@ -106,13 +109,17 @@ export async function recordHandoffDelivery(props: {
         ? toRun(run as Row).destinationConversationId
         : handoff.destinationConversationId
       if (!destination)
-        throw invalidTransition('The handoff has no destination conversation to deliver to.')
+        throw invalidTransition(
+          'The handoff has no destination conversation to deliver to.',
+        )
       const manager = handoff.managerConversationId
       const [source, target] = fromManager.includes(input.purpose)
         ? [manager, destination]
         : [destination, manager]
       const existing = store.database
-        .prepare('SELECT * FROM handoff_deliveries WHERE project_id = ? AND idempotency_key = ?')
+        .prepare(
+          'SELECT * FROM handoff_deliveries WHERE project_id = ? AND idempotency_key = ?',
+        )
         .get(store.projectId, input.idempotencyKey) as Row | undefined
       if (existing) {
         const delivery = toDelivery(existing)
@@ -185,7 +192,9 @@ export async function recordHandoffDeliveryOutcome(props: {
     run: () => {
       const delivery = readDeliveryRow({ store, deliveryId: props.deliveryId })
       if (delivery.status === 'delivered' || delivery.status === 'cancelled')
-        throw invalidTransition(`A delivery in the ${delivery.status} state cannot change.`)
+        throw invalidTransition(
+          `A delivery in the ${delivery.status} state cannot change.`,
+        )
       const attempted = outcome.status === 'cancelled' ? 0 : 1
       store.database
         .prepare(

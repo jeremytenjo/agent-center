@@ -7,7 +7,9 @@ import {
 } from '../src/components/CommandBar/utils/buildAgentTypeCommands/buildAgentTypeCommands'
 import { FEATURE_AGENT_TYPE_ID, type AgentType } from '../src/schemas/agentType.schema'
 
-const makeType = (props: Partial<AgentType> & { id: string; name: string }): AgentType => ({
+const makeType = (
+  props: Partial<AgentType> & { id: string; name: string },
+): AgentType => ({
   id: props.id,
   name: props.name,
   description: props.description ?? '',
@@ -24,12 +26,18 @@ const makeType = (props: Partial<AgentType> & { id: string; name: string }): Age
 
 test('formats command labels without duplicating Agent or Assistant suffixes', () => {
   assert.equal(agentTypeCommandLabel({ name: 'Task' }).label, 'New Task Agent')
-  assert.equal(agentTypeCommandLabel({ name: 'Feature Agent' }).label, 'New Feature Agent')
+  assert.equal(
+    agentTypeCommandLabel({ name: 'Feature Agent' }).label,
+    'New Feature Agent',
+  )
   assert.equal(
     agentTypeCommandLabel({ name: 'Agent Center Assistant' }).label,
     'New Agent Center Assistant',
   )
-  assert.equal(agentTypeCommandLabel({ name: 'Content Agent' }).label, 'New Content Agent')
+  assert.equal(
+    agentTypeCommandLabel({ name: 'Content Agent' }).label,
+    'New Content Agent',
+  )
   assert.equal(
     agentTypeCommandLabel({ name: 'code reviewer' }).label,
     'New Code Reviewer Agent',
@@ -40,7 +48,12 @@ test('formats command labels without duplicating Agent or Assistant suffixes', (
 test('orders Task and Feature Agent first, includes custom types, and skips archived types', () => {
   const { commands } = buildAgentTypeCommands({
     types: [
-      makeType({ id: FEATURE_AGENT_TYPE_ID, name: 'Feature Agent', builtIn: true, requiresFeature: true }),
+      makeType({
+        id: FEATURE_AGENT_TYPE_ID,
+        name: 'Feature Agent',
+        builtIn: true,
+        requiresFeature: true,
+      }),
       makeType({ id: 'setup-assistant', name: 'Agent Center Assistant', builtIn: true }),
       makeType({ id: 'task', name: 'Task', builtIn: true }),
       makeType({ id: 'content-agent', name: 'Content Agent', builtIn: true }),
@@ -72,7 +85,11 @@ test('orders Task and Feature Agent first, includes custom types, and skips arch
         label: 'New Content Agent',
         isFeatureAgent: false,
       },
-      { id: 'new-agent-bug-triage', label: 'New Bug Triage Agent', isFeatureAgent: false },
+      {
+        id: 'new-agent-bug-triage',
+        label: 'New Bug Triage Agent',
+        isFeatureAgent: false,
+      },
     ],
   )
 })

@@ -149,10 +149,7 @@ function reconcile(props: Index & { featureId?: string; rebuild?: boolean }) {
           }),
         ),
       )
-      if (
-        metadata &&
-        (metadata.revisions.length || metadata.knowledgeRecords.length)
-      )
+      if (metadata && (metadata.revisions.length || metadata.knowledgeRecords.length))
         facet.run(...key, 'evidence', 'present')
       metadata?.tags.forEach((tag) => facet.run(...key, 'tag', tag))
       metadata?.contexts.forEach((context) => facet.run(...key, 'context', context))

@@ -25,7 +25,9 @@ export function PostChatMarker(props: { chat: PostChats[string] }) {
         (props.chat.unread || props.chat.workingSince) && 'text-primary',
       )}
     >
-      <MessageCircleIcon className={cn('size-3.5', props.chat.workingSince && 'motion-safe:animate-pulse')} />
+      <MessageCircleIcon
+        className={cn('size-3.5', props.chat.workingSince && 'motion-safe:animate-pulse')}
+      />
     </span>
   )
 }

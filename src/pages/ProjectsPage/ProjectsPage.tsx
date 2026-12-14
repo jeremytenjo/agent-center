@@ -1,23 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
-import {
-  FolderGit2Icon,
-  FolderOpenIcon,
-  PlusIcon,
-  SearchIcon,
-} from 'lucide-react'
+import { FolderGit2Icon, FolderOpenIcon, PlusIcon, SearchIcon } from 'lucide-react'
 import { cn } from 'cn'
 
 import { AppPageHeader } from '../../components/AppPageHeader/AppPageHeader'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { PinStateIcon } from '../../components/ui/PinStateIcon'
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '../../components/ui/card'
+import { Card, CardDescription, CardHeader, CardTitle } from '../../components/ui/card'
 import { EmptyState } from '../../components/ui/Ui'
 import { apiGet } from '../../utils/api'
 import { ProjectInitProgress } from '../../components/ProjectInitProgress/ProjectInitProgress'
@@ -298,9 +288,7 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
                   }
                   className={cn(
                     'h-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                    project.available
-                      ? 'cursor-pointer hover:bg-muted/40'
-                      : 'opacity-60',
+                    project.available ? 'cursor-pointer hover:bg-muted/40' : 'opacity-60',
                   )}
                   onKeyDown={(event) => {
                     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -312,9 +300,7 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
                         searchRef.current?.focus()
                       else {
                         const next =
-                          availableProjects[
-                            index + (event.key === 'ArrowDown' ? 1 : -1)
-                          ]
+                          availableProjects[index + (event.key === 'ArrowDown' ? 1 : -1)]
                         if (next) resultRefs.current.get(next.path)?.focus()
                       }
                       return

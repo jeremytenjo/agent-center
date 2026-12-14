@@ -16,7 +16,10 @@ export function createProjectInitTracker(props: {
   steps: Omit<ProjectInitStep, 'status'>[]
   send: (progress: ProjectInitProgress) => void
 }) {
-  let steps: ProjectInitStep[] = props.steps.map((step) => ({ ...step, status: 'pending' }))
+  let steps: ProjectInitStep[] = props.steps.map((step) => ({
+    ...step,
+    status: 'pending',
+  }))
   const send = (extra: { finished?: boolean; error?: string } = {}) =>
     props.send({
       flow: props.flow,

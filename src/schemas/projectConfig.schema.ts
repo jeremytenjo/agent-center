@@ -19,7 +19,8 @@ const projectLogoPathSchema = z
   .min(1)
   .max(1024)
   .refine(
-    (value) => !value.includes('\0') && !value.startsWith('/') && !/^[A-Za-z]:/.test(value),
+    (value) =>
+      !value.includes('\0') && !value.startsWith('/') && !/^[A-Za-z]:/.test(value),
     { message: 'Choose a project-relative image path.' },
   )
   .refine((value) => !invalidLogoPathSegment(value), {
@@ -54,8 +55,7 @@ export const projectConfigSchema = z
         (value) =>
           [value.npmScript, value.script, value.command].filter(Boolean).length <= 1,
         {
-          message:
-            'Set only one of preview.npmScript or preview.command.',
+          message: 'Set only one of preview.npmScript or preview.command.',
         },
       )
       .optional(),
@@ -71,15 +71,23 @@ export const projectConfigSchema = z
       })
       .strict()
       .optional(),
-    publishing: z.strictObject({
-      website: z.strictObject({
-        workflow: z.enum(['repository', 'deployment', 'cms', 'manual']),
-        publicBaseUrl: z.url({ protocol: /^https$/ }).max(1024).refine((value) => {
-          const url = new URL(value)
-          return !url.username && !url.password && !url.search && !url.hash
-        }).optional(),
-      }).optional(),
-    }).optional(),
+    publishing: z
+      .strictObject({
+        website: z
+          .strictObject({
+            workflow: z.enum(['repository', 'deployment', 'cms', 'manual']),
+            publicBaseUrl: z
+              .url({ protocol: /^https$/ })
+              .max(1024)
+              .refine((value) => {
+                const url = new URL(value)
+                return !url.username && !url.password && !url.search && !url.hash
+              })
+              .optional(),
+          })
+          .optional(),
+      })
+      .optional(),
     project: z
       .object({
         logoPath: projectLogoPathSchema.optional(),
@@ -106,7 +114,10 @@ const previewPatchSchema = z
 export const projectConfigPatchSchema = z
   .object({
     preview: previewPatchSchema.optional(),
-    features: z.object({ path: z.string().trim().max(256).nullable() }).strict().optional(),
+    features: z
+      .object({ path: z.string().trim().max(256).nullable() })
+      .strict()
+      .optional(),
     workspaces: z
       .object({ agentWorktrees: z.boolean().nullable().optional() })
       .strict()

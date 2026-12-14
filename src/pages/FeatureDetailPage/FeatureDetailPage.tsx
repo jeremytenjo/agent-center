@@ -833,10 +833,7 @@ export function FeatureDetailPage(props: {
       >
         <div className='flex flex-col overflow-hidden'>
           <div>
-            <TabsList
-              variant='pill'
-              className='h-auto w-max min-w-full justify-start'
-            >
+            <TabsList variant='pill' className='h-auto w-max min-w-full justify-start'>
               {visibleTabs.map((tab) => (
                 <TabsTrigger
                   key={tab.id}

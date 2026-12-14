@@ -18,7 +18,11 @@ import {
 } from '../../../../../components/ui/collapsible'
 import { FieldGroup } from '../../../../../components/ui/field'
 import { Skeleton } from '../../../../../components/ui/skeleton'
-import { SubTabs, SubTabsList, SubTabsTrigger } from '../../../../../components/ui/sub-tabs'
+import {
+  SubTabs,
+  SubTabsList,
+  SubTabsTrigger,
+} from '../../../../../components/ui/sub-tabs'
 import { EmptyState } from '../../../../../components/ui/Ui'
 import { contentApi, type StudioList } from '../studioApi'
 import { StudioError, StudioSelect, StudioText } from '../StudioControls'
@@ -93,7 +97,8 @@ export function PostsHome(props: {
             type: searchFilters.type.trim() || undefined,
             context: searchFilters.context.trim() || undefined,
             // The board shows every status as a column.
-            status: board || searchFilters.status === 'all' ? undefined : searchFilters.status,
+            status:
+              board || searchFilters.status === 'all' ? undefined : searchFilters.status,
             sort: searchFilters.sort,
             offset: board ? 0 : offset,
             limit: board ? boardLimit : pageSize,
@@ -122,11 +127,16 @@ export function PostsHome(props: {
       // Remembering the layout is optional.
     }
   }
-  const advancedFilters = [filters.type, filters.tag, filters.context, filters.featureId].filter(
-    Boolean,
-  ).length
+  const advancedFilters = [
+    filters.type,
+    filters.tag,
+    filters.context,
+    filters.featureId,
+  ].filter(Boolean).length
   const hasListFilters = Boolean(
-    advancedFilters || filters.search || (!board && filters.status !== initialFilters.status),
+    advancedFilters ||
+    filters.search ||
+    (!board && filters.status !== initialFilters.status),
   )
   const rows = list.data?.entries ?? []
   return (
@@ -180,7 +190,9 @@ export function PostsHome(props: {
                   label='Status'
                   hideLabel
                   value={filters.status}
-                  onChange={(status) => setFilters((previous) => ({ ...previous, status }))}
+                  onChange={(status) =>
+                    setFilters((previous) => ({ ...previous, status }))
+                  }
                   options={[
                     { value: 'all', label: 'All statuses' },
                     ...postStatuses.map((value) => ({
@@ -207,7 +219,9 @@ export function PostsHome(props: {
               <Button variant='outline' size='sm'>
                 <ListFilterIcon data-icon='inline-start' />
                 Filters
-                {advancedFilters > 0 && <Badge variant='secondary'>{advancedFilters}</Badge>}
+                {advancedFilters > 0 && (
+                  <Badge variant='secondary'>{advancedFilters}</Badge>
+                )}
               </Button>
             </CollapsibleTrigger>
             {hasListFilters && (
@@ -254,7 +268,9 @@ export function PostsHome(props: {
           </CollapsibleContent>
         </Collapsible>
         <StudioError error={list.error ?? moveError} />
-        {list.isLoading && !list.data && <Skeleton className='h-32' aria-label='Loading posts' />}
+        {list.isLoading && !list.data && (
+          <Skeleton className='h-32' aria-label='Loading posts' />
+        )}
         {list.data && !rows.length ? (
           <EmptyState
             title='No posts found'

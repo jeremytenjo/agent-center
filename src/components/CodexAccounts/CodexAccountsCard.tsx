@@ -65,7 +65,9 @@ export function CodexAccountsCard(props: { onChanged?: () => void }) {
         {signedIn ? (
           <p className='truncate text-xs text-foreground/75'>
             Signed in
-            {selected ? ` as ${selected.name} · ${codexAccountSource(selected, owner)}` : ''}
+            {selected
+              ? ` as ${selected.name} · ${codexAccountSource(selected, owner)}`
+              : ''}
           </p>
         ) : (
           <p className='text-xs text-pretty text-warning'>

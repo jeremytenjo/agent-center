@@ -1,6 +1,13 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import {
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -13,7 +20,10 @@ export function bundleIconHash(props: { iconPath: string; iconComposerPath?: str
 } {
   const hash = createHash('sha256').update(readFileSync(props.iconPath))
   if (props.iconComposerPath && existsSync(props.iconComposerPath)) {
-    const files = readdirSync(props.iconComposerPath, { recursive: true, withFileTypes: true })
+    const files = readdirSync(props.iconComposerPath, {
+      recursive: true,
+      withFileTypes: true,
+    })
       .filter((entry) => entry.isFile())
       .map((entry) => path.join(entry.parentPath, entry.name))
       .sort()

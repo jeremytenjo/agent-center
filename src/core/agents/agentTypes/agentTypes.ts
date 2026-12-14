@@ -33,9 +33,7 @@ import {
   agentTypeConversationCounts,
   referencedAgentTypeIds,
 } from '../agentConversations/agentConversations'
-import {
-  buildManagerAgentPrompt,
-} from '../managerAgentPrompt/managerAgentPrompt'
+import { buildManagerAgentPrompt } from '../managerAgentPrompt/managerAgentPrompt'
 import { globalProviderRoot } from '../providerSource/providerSource'
 import { readProjects } from '../../repositories/readProjects/readProjects'
 import { resolveUserDataDirectory } from '../../storage/resolveUserDataDirectory/resolveUserDataDirectory'
@@ -679,7 +677,9 @@ export async function describeAgentType(props: {
     })
   }
   const roots =
-    layer === 'global' ? [...new Set([props.root, ...registeredProjectRoots()])] : [props.root]
+    layer === 'global'
+      ? [...new Set([props.root, ...registeredProjectRoots()])]
+      : [props.root]
   let conversations = 0
   for (const root of roots) {
     const counts = await agentTypeConversationCounts({ root }).catch(() => new Map())
