@@ -8,7 +8,14 @@
         {
           "glass" : false,
           "image-name" : "sphere.png",
-          "name" : "sphere"
+          "name" : "sphere",
+          "position" : {
+            "scale" : 1.3,
+            "translation-in-points" : [
+              0,
+              0
+            ]
+          }
         }
       ],
       "shadow" : {
