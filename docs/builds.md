@@ -29,7 +29,7 @@ Previewing changes leaves Git branches and the everyday app alone.
 
 Preview builds the combined revision before advancing local `main`. It checks the selected revisions again before publishing. Conflicts, a failed build or changes to the reviewed revisions stop the promotion. No branches are pushed or removed. Unrelated unstaged edits in the checkout stay local. Finish staged changes before merging.
 
-Only committed conversation branches with a clean worktree are selectable. Agents should commit finished changes in their own worktrees. Feature branches still require the feature merge review. Database migrations need separate review before they reach the shared database.
+Opening the promotion dialog generates an editable subject for each eligible draft using the Agent Center repository’s **Commit message model** and effort from AI Providers. Only the uncommitted diff is included. You can type your own message while generation runs or if it fails. For app and test files, **Commit and promote** builds the reviewed files and commits them to the agent branch before merging. If those files change, reopen the dialog to review them again. Staged changes and files outside the app and tests need a separate commit. Feature branches still require the feature merge review. Database migrations need separate review before they reach the shared database.
 
 The terminal equivalent, `npm run promote`, builds local `main` directly without merging agent worktrees. Agent Center only offers **Update** after a promotion finishes and a different snapshot is ready. Committing to `main` alone leaves the button hidden.
 

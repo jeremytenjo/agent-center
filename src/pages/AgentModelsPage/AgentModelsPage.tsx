@@ -1032,7 +1032,7 @@ export function AgentModelsPage(
           <DefaultModelRow
             title='Commit message model'
             badges={overrideBadge(['commitMessageModelId', 'commitMessageEffort'])}
-            description='Model used by Source control to generate commit messages.'
+            description='Model and effort used for all AI-generated commit messages.'
             modelId={settings.commitMessageModelId}
             models={settings.models.filter((model) => model.enabled)}
             onModelChange={(value) => void setCommitMessageModel(value)}

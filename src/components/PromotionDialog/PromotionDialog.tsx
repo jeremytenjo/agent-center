@@ -1,7 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { z } from 'zod'
+import { apiPost } from '../../utils/api'
 import type { PromotionSelection } from '../../core/git/previewPromotion/previewPromotion'
 import type { HostView } from '../PreviewWorkspace/NativePreview'
 import { Button } from '../ui/button'
+import { Input } from '../ui/input'
 import { Checkbox } from '../ui/checkbox'
 import {
   Dialog,
@@ -27,10 +30,47 @@ export function PromotionDialog(props: {
   const [branches, setBranches] = useState(() =>
     candidates.filter((item) => !item.blocked).map((item) => item.branch),
   )
+  const [messages, setMessages] = useState<Record<string, string>>({})
+  const started = useRef(new Set<string>())
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  useEffect(() => {
+    for (const { branch, head, draft, blocked } of candidates) {
+      if (!draft || blocked || started.current.has(branch)) continue
+      started.current.add(branch)
+      void apiPost({
+        path: '/api/source-control/promotion-message',
+        body: { branch, head, draft },
+        schema: z.object({ message: z.string().trim().min(1).max(200) }),
+      })
+        .then(({ message }) => {
+          // Even clearing the field counts as an edit.
+          setMessages((current) =>
+            current[branch] === undefined ? { ...current, [branch]: message } : current,
+          )
+        })
+        .catch((error: unknown) =>
+          setErrors((current) => ({
+            ...current,
+            [branch]:
+              error instanceof Error
+                ? error.message.slice(0, 300)
+                : 'Couldn’t generate a commit message.',
+          })),
+        )
+    }
+  }, [candidates])
   const selected = candidates
     .filter((item) => branches.includes(item.branch))
-    .map(({ branch, head }) => ({ branch, head }))
-  const ready = Boolean(selected.length || summary)
+    .map(({ branch, head, draft }) => ({
+      branch,
+      head,
+      draft,
+      message: draft ? messages[branch]?.trim() : undefined,
+    }))
+  const includesDraft = selected.some((item) => item.draft)
+  const ready =
+    Boolean(selected.length || summary) &&
+    selected.every((item) => !item.draft || item.message)
   return (
     <Dialog
       open
@@ -91,6 +131,32 @@ export function PromotionDialog(props: {
                 >
                   {item.commits[0]?.replace(/^[a-f0-9]+ /, '') || 'Uncommitted changes'}
                 </label>
+                {item.draft && branches.includes(item.branch) ? (
+                  <label className='my-1 flex flex-col gap-1 text-xs text-muted-foreground'>
+                    Commit message
+                    <Input
+                      className='text-foreground'
+                      required
+                      maxLength={200}
+                      disabled={props.busy}
+                      value={messages[item.branch] ?? ''}
+                      placeholder={
+                        messages[item.branch] === undefined && !errors[item.branch]
+                          ? 'Generating commit message…'
+                          : 'Describe what changed'
+                      }
+                      onChange={(event) => {
+                        const value = event.currentTarget.value
+                        setMessages((current) => ({ ...current, [item.branch]: value }))
+                      }}
+                    />
+                    {errors[item.branch] && !messages[item.branch] ? (
+                      <span role='status'>
+                        {errors[item.branch]} You can enter a message manually.
+                      </span>
+                    ) : null}
+                  </label>
+                ) : null}
                 {item.blocked ? (
                   <p className='text-xs text-muted-foreground'>{item.blocked}</p>
                 ) : null}
@@ -134,9 +200,11 @@ export function PromotionDialog(props: {
           >
             {props.busy
               ? 'Promoting…'
-              : selected.length
-                ? 'Merge and promote'
-                : 'Promote main'}
+              : includesDraft
+                ? 'Commit and promote'
+                : selected.length
+                  ? 'Merge and promote'
+                  : 'Promote main'}
           </Button>
         </DialogFooter>
       </DialogContent>
