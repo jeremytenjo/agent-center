@@ -5,7 +5,8 @@ import { LayoutGroup, MotionConfig, motion } from 'motion/react'
 import { Slot, Tabs as TabsPrimitive } from 'radix-ui'
 
 const TabsValueContext = React.createContext('')
-const PillTabsContext = React.createContext(false)
+// The variant whose selected tab shows a sliding indicator, or undefined when it does not animate.
+const AnimatedTabsContext = React.createContext<'default' | 'pill' | undefined>(undefined)
 
 function Tabs({
   className,
@@ -37,7 +38,7 @@ function Tabs({
 }
 
 const tabsListVariants = cva(
-  'group/tabs-list inline-flex w-fit items-center justify-center rounded-lg p-[3px] text-muted-foreground group-data-horizontal/tabs:h-8 group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col data-[variant=line]:rounded-none',
+  'group/tabs-list inline-flex w-fit data-animated:isolate items-center justify-center rounded-lg p-[3px] text-muted-foreground group-data-horizontal/tabs:h-8 group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col data-[variant=line]:rounded-none',
   {
     variants: {
       variant: {
@@ -55,23 +56,28 @@ const tabsListVariants = cva(
 function TabsList({
   className,
   variant = 'default',
+  animated = variant === 'pill',
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.List> &
-  VariantProps<typeof tabsListVariants>) {
+  VariantProps<typeof tabsListVariants> & {
+    /** Slides an indicator to the selected tab. Pill lists always animate. */
+    animated?: boolean
+  }) {
   const layoutId = React.useId()
-  const isPill = variant === 'pill'
+  const animatedVariant = animated && (variant === 'default' || variant === 'pill') ? variant : undefined
   const list = (
     <TabsPrimitive.List
       data-slot='tabs-list'
       data-variant={variant}
+      data-animated={animatedVariant ? '' : undefined}
       className={cn(tabsListVariants({ variant }), className)}
       {...props}
     />
   )
 
   return (
-    <PillTabsContext value={isPill}>
-      {isPill ? (
+    <AnimatedTabsContext value={animatedVariant}>
+      {animatedVariant ? (
         <MotionConfig reducedMotion='user'>
           <LayoutGroup id={layoutId}>
             <motion.div layoutScroll className='min-w-0 overflow-x-auto'>
@@ -80,7 +86,7 @@ function TabsList({
           </LayoutGroup>
         </MotionConfig>
       ) : list}
-    </PillTabsContext>
+    </AnimatedTabsContext>
   )
 }
 
@@ -91,9 +97,9 @@ function TabsTrigger({
   value,
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
-  const isPill = React.useContext(PillTabsContext)
+  const animatedVariant = React.useContext(AnimatedTabsContext)
   const selectedValue = React.useContext(TabsValueContext)
-  const showIndicator = isPill && selectedValue === value
+  const showIndicator = animatedVariant !== undefined && selectedValue === value
 
   return (
     <TabsPrimitive.Trigger
@@ -104,6 +110,8 @@ function TabsTrigger({
         "relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-1.5 py-0.5 text-sm font-medium whitespace-nowrap text-foreground/60 transition-[background-color,color,border-color,box-shadow] group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start hover:text-foreground focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 dark:text-muted-foreground dark:hover:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-sm group-data-[variant=line]/tabs-list:data-active:shadow-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         'group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-active:bg-transparent dark:group-data-[variant=line]/tabs-list:data-active:border-transparent dark:group-data-[variant=line]/tabs-list:data-active:bg-transparent',
         'data-active:bg-background data-active:text-foreground dark:data-active:border-input dark:data-active:bg-input/30 dark:data-active:text-foreground',
+        // Animated lists paint the selected background on the sliding indicator instead.
+        'group-data-animated/tabs-list:data-active:border-transparent group-data-animated/tabs-list:data-active:bg-transparent group-data-animated/tabs-list:data-active:shadow-none dark:group-data-animated/tabs-list:data-active:border-transparent dark:group-data-animated/tabs-list:data-active:bg-transparent',
         'group-data-[variant=pill]/tabs-list:bg-transparent group-data-[variant=pill]/tabs-list:data-active:border-transparent group-data-[variant=pill]/tabs-list:data-active:bg-transparent dark:group-data-[variant=pill]/tabs-list:data-active:border-transparent dark:group-data-[variant=pill]/tabs-list:data-active:bg-transparent',
         'after:absolute after:bg-foreground after:opacity-0 after:transition-opacity group-data-horizontal/tabs:after:inset-x-0 group-data-horizontal/tabs:after:bottom-0 group-data-horizontal/tabs:after:h-0.5 group-data-vertical/tabs:after:inset-y-0 group-data-vertical/tabs:after:-right-1 group-data-vertical/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-active:after:opacity-100',
         // Boxed focus ring for default and pill tabs; line tabs show focus as their underline.
@@ -117,13 +125,18 @@ function TabsTrigger({
         <motion.span
           data-slot='tabs-indicator'
           layoutId='selected-tab'
-          className='pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-secondary shadow-sm'
+          className={cn(
+            'pointer-events-none absolute -z-10 rounded-[inherit] shadow-sm',
+            animatedVariant === 'pill'
+              ? 'inset-0 bg-secondary'
+              : '-inset-px border border-transparent bg-background dark:border-input dark:bg-input/30',
+          )}
           initial={false}
           transition={{ duration: 0.18, ease: 'easeInOut' }}
           aria-hidden='true'
         />
       )}
-      {asChild && isPill ? <Slot.Slottable>{children}</Slot.Slottable> : children}
+      {asChild && animatedVariant ? <Slot.Slottable>{children}</Slot.Slottable> : children}
     </TabsPrimitive.Trigger>
   )
 }

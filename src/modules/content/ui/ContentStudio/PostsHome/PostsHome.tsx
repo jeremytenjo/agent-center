@@ -18,7 +18,7 @@ import {
 } from '../../../../../components/ui/collapsible'
 import { FieldGroup } from '../../../../../components/ui/field'
 import { Skeleton } from '../../../../../components/ui/skeleton'
-import { Tabs, TabsList, TabsTrigger } from '../../../../../components/ui/tabs'
+import { SubTabs, SubTabsList, SubTabsTrigger } from '../../../../../components/ui/sub-tabs'
 import { EmptyState } from '../../../../../components/ui/Ui'
 import { contentApi, type StudioList } from '../studioApi'
 import { StudioError, StudioSelect, StudioText } from '../StudioControls'
@@ -153,18 +153,18 @@ export function PostsHome(props: {
         />
         <Collapsible className='flex flex-col gap-3'>
           <div className='flex flex-wrap items-end gap-2'>
-            <Tabs value={layout} onValueChange={changeLayout}>
-              <TabsList aria-label='Posts layout'>
-                <TabsTrigger value='table' className='px-3'>
+            <SubTabs value={layout} onValueChange={changeLayout}>
+              <SubTabsList aria-label='Posts layout'>
+                <SubTabsTrigger value='table' className='px-3'>
                   <TableIcon data-icon='inline-start' />
                   Table
-                </TabsTrigger>
-                <TabsTrigger value='board' className='px-3'>
+                </SubTabsTrigger>
+                <SubTabsTrigger value='board' className='px-3'>
                   <KanbanSquareIcon data-icon='inline-start' />
                   Board
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
+                </SubTabsTrigger>
+              </SubTabsList>
+            </SubTabs>
             <div className='w-full @lg:w-64'>
               <StudioText
                 label='Search'

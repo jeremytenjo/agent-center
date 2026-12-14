@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
+import { TabsContent } from '../../../../../components/ui/tabs'
 import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '../../../../../components/ui/tabs'
+  SubTabs,
+  SubTabsList,
+  SubTabsTrigger,
+} from '../../../../../components/ui/sub-tabs'
 import { PageHeaderTabs } from '../../../../../components/PageHeader/PageHeader'
 
 const studioSections = [
@@ -33,18 +33,18 @@ export function StudioSubsection(props: {
       hidden={!props.active}
       className='min-h-0 data-[state=inactive]:hidden'
     >
-      <Tabs value={props.value} onValueChange={props.onChange} className='h-full min-h-0 gap-0'>
+      <SubTabs value={props.value} onValueChange={props.onChange} className='h-full min-h-0 gap-0'>
         <div className='shrink-0 overflow-x-auto border-b px-4 py-2 @xl:px-6'>
-          <TabsList aria-label={props.label}>
+          <SubTabsList aria-label={props.label}>
             {props.options.map(([value, label]) => (
-              <TabsTrigger key={value} value={value} className='px-3'>
+              <SubTabsTrigger key={value} value={value} className='px-3'>
                 {label}
-              </TabsTrigger>
+              </SubTabsTrigger>
             ))}
-          </TabsList>
+          </SubTabsList>
         </div>
         {props.children}
-      </Tabs>
+      </SubTabs>
     </TabsContent>
   )
 }

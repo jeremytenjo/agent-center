@@ -19,7 +19,7 @@ import {
   SelectValue,
 } from '../../ui/select'
 import { Skeleton } from '../../ui/skeleton'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../ui/tabs'
+import { SubTabs, SubTabsContent, SubTabsList, SubTabsTrigger } from '../../ui/sub-tabs'
 import { ConversationLink } from '../ConversationLink/ConversationLink'
 import { StatusText } from '../StatusText/StatusText'
 import {
@@ -321,17 +321,17 @@ export function HandoffDetail(props: {
           </p>
         ) : null}
       </div>
-      <Tabs
+      <SubTabs
         value={props.tab}
         onValueChange={(value) => props.onTabChange(value as HandoffsPanelTab)}
         className='min-w-0'
       >
-        <TabsList className='w-full'>
-          <TabsTrigger value='exchange'>Exchange</TabsTrigger>
-          <TabsTrigger value='live'>Live Output</TabsTrigger>
-          <TabsTrigger value='artifacts'>Artifacts</TabsTrigger>
-        </TabsList>
-        <TabsContent value='exchange' className='flex min-w-0 flex-col gap-4 pt-2'>
+        <SubTabsList className='w-full'>
+          <SubTabsTrigger value='exchange'>Exchange</SubTabsTrigger>
+          <SubTabsTrigger value='live'>Live Output</SubTabsTrigger>
+          <SubTabsTrigger value='artifacts'>Artifacts</SubTabsTrigger>
+        </SubTabsList>
+        <SubTabsContent value='exchange' className='flex min-w-0 flex-col gap-4 pt-2'>
           <HandoffExchange
             view={view}
             events={history.data?.events ?? []}
@@ -360,8 +360,8 @@ export function HandoffDetail(props: {
               )}
             </CollapsibleContent>
           </Collapsible>
-        </TabsContent>
-        <TabsContent value='live' className='pt-2'>
+        </SubTabsContent>
+        <SubTabsContent value='live' className='pt-2'>
           <HandoffLiveOutput
             view={view}
             selection={selection}
@@ -369,15 +369,15 @@ export function HandoffDetail(props: {
             onSelectRun={props.onSelectRun}
             onOpenArtifacts={() => props.onTabChange('artifacts')}
           />
-        </TabsContent>
-        <TabsContent value='artifacts' className='pt-2'>
+        </SubTabsContent>
+        <SubTabsContent value='artifacts' className='pt-2'>
           <HandoffArtifacts
             view={view}
             selection={selection}
             activeTab={props.tab === 'artifacts'}
           />
-        </TabsContent>
-      </Tabs>
+        </SubTabsContent>
+      </SubTabs>
     </div>
   )
 }

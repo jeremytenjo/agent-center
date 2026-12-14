@@ -2,6 +2,7 @@ import { expect, test, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 
+import { SubTabs, SubTabsList, SubTabsTrigger } from '../../src/components/ui/sub-tabs'
 import { Tabs, TabsList, TabsTrigger } from '../../src/components/ui/tabs'
 
 test('pill tabs move the shared highlight on keyboard selection', async () => {
@@ -48,4 +49,43 @@ test('pill tabs move the shared highlight on keyboard selection', async () => {
   } finally {
     observer.disconnect()
   }
+})
+
+test('sub-tabs slide the selected background between options', async () => {
+  const screen = await render(
+    <SubTabs defaultValue='table'>
+      <SubTabsList aria-label='Layout'>
+        <SubTabsTrigger value='table'>Table</SubTabsTrigger>
+        <SubTabsTrigger value='board'>Board</SubTabsTrigger>
+      </SubTabsList>
+    </SubTabs>,
+  )
+
+  const list = screen.getByRole('tablist')
+  const table = screen.getByRole('tab', { name: 'Table' })
+  const board = screen.getByRole('tab', { name: 'Board' })
+  const indicator = '[data-slot="tabs-indicator"]'
+  await expect.element(list).toHaveAttribute('data-variant', 'default')
+  await expect.element(list).toHaveAttribute('data-animated', '')
+  expect(table.element().querySelector(indicator)).not.toBeNull()
+
+  await board.click()
+  await expect.element(board).toHaveAttribute('aria-selected', 'true')
+  await expect.poll(() => board.element().querySelector(indicator)).not.toBeNull()
+  expect(table.element().querySelector(indicator)).toBeNull()
+})
+
+test('default tabs stay static unless they opt into animation', async () => {
+  const screen = await render(
+    <Tabs defaultValue='first'>
+      <TabsList aria-label='Static'>
+        <TabsTrigger value='first'>First</TabsTrigger>
+      </TabsList>
+    </Tabs>,
+  )
+
+  expect(screen.getByRole('tablist').element().hasAttribute('data-animated')).toBe(false)
+  expect(
+    screen.getByRole('tab', { name: 'First' }).element().querySelector('[data-slot="tabs-indicator"]'),
+  ).toBeNull()
 })
