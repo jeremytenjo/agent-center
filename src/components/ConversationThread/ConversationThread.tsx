@@ -350,8 +350,10 @@ export function LiveAgentWork(props: { startedAt?: string | null; progress?: str
 }
 
 export type ConversationThreadActions = {
-  featureId: string
-  agentId: string | null
+  featureId?: string
+  agentId?: string | null
+  /** Set for an agent conversation, whose changed files its own routes serve. */
+  conversationId?: string
   attachments?: (
     item: ConversationItem,
   ) => { id: string; name: string; src: string }[] | undefined
@@ -433,7 +435,11 @@ export function ConversationThread(props: {
         ? props.empty
         : props.groups.map((entry) =>
             'changes' in entry ? (
-              <ConversationFileChanges key={entry.changes[0].id} items={entry.changes} />
+              <ConversationFileChanges
+                key={entry.changes[0].id}
+                items={entry.changes}
+                source={props.actions}
+              />
             ) : 'activity' in entry ? (
               <ConversationActivityGroup
                 key={entry.activity[0].id}
@@ -456,15 +462,15 @@ export function ConversationThread(props: {
               <ConversationUpdate
                 key={entry.item.id}
                 item={entry.item}
-                featureId={props.actions.featureId}
-                agentId={props.actions.agentId}
+                featureId={props.actions.featureId ?? ''}
+                agentId={props.actions.agentId ?? null}
               />
             ) : (
               <ConversationMessage
                 key={entry.item.id}
                 item={entry.item}
-                featureId={props.actions.featureId}
-                agentId={props.actions.agentId}
+                featureId={props.actions.featureId ?? ''}
+                agentId={props.actions.agentId ?? null}
                 compact={props.compact}
                 attachments={props.actions.attachments?.(entry.item)}
                 onEditMessage={props.actions.onEditMessage}

@@ -647,8 +647,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
         className='min-h-0 flex-1 gap-4 overflow-y-auto px-1 pb-2'
         groups={groups}
         actions={{
-          featureId: '',
-          agentId: null,
+          conversationId: props.conversationId,
           attachments: attachmentsFor,
           onEditMessage: (text, ids) => void editMessage(text, ids),
           onRetryMessage: (text, ids) => void retryMessage(text, ids),

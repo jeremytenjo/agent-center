@@ -38,6 +38,7 @@ import {
 import { assertPersonAnswersHandoffRun } from '../../../../modules/handoffs/server'
 import { readBody, sendJson } from '../../http/http'
 import type { Route } from '../../routeContext/routeContext'
+import { conversationMediaFile } from './utils/conversationMediaFile/conversationMediaFile'
 
 const agentTypeIdBodySchema = z
   .string()
@@ -160,6 +161,34 @@ export const conversationRoutes: Route[] = [
         'Content-Security-Policy': "sandbox; default-src 'none'",
       })
       createReadStream(path).pipe(response)
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/api\/agent-conversations\/([A-Za-z0-9-]+)\/files$/,
+    handle: async ({ response, url, options, match: conversationFile }) => {
+      const conversation = await getAgentConversation({
+        root: options.root,
+        id: conversationFile[1],
+      })
+      const { file } = await conversationMediaFile({
+        root: options.root,
+        conversationId: conversation.id,
+        agentWorktree: conversation.agentWorktree,
+        path: url.searchParams.get('path') ?? '',
+      })
+      if (!file)
+        throw new AgentCenterError({
+          code: ERROR_CODES.invalidArguments,
+          message: 'Media file not found.',
+        })
+      response.writeHead(200, {
+        'Content-Type': file.contentType,
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "sandbox; default-src 'none'",
+      })
+      createReadStream(file.path).pipe(response)
     },
   },
   {

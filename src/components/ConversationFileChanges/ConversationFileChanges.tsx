@@ -14,13 +14,37 @@ import {
 import { cn } from '../../lib/utils'
 import { summarizeFileChanges } from '../../lib/fileChanges/fileChanges'
 import type { ConversationItem } from '../../hooks/useConversation'
+import { changedMedia } from '../../lib/changedMedia/changedMedia'
+import {
+  changedMediaSrc,
+  type ChangedFilesSource,
+} from './utils/changedMediaSrc/changedMediaSrc'
+
+/** A changed image, video, or audio file, shown as the media itself. */
+function ChangedMediaPreview(props: { path: string; src: string }) {
+  const { kind } = changedMedia({ path: props.path })
+  const frame = 'max-h-80 max-w-full rounded-lg border border-border/60 bg-muted/30'
+  if (kind === 'video') return <video src={props.src} controls className={frame} />
+  if (kind === 'audio') return <audio src={props.src} controls className='w-full' />
+  return (
+    <img
+      src={props.src}
+      alt={`Preview of ${props.path}`}
+      className={cn(frame, 'object-contain')}
+    />
+  )
+}
 
 /**
  * The file changes a runtime reported for one stretch of work: how many files,
  * the added and removed line counts, and the path list. A row expands to show
- * its diff, and the last row reveals the rest of the list.
+ * its diff, or the media itself for a changed image, video, or audio file, and
+ * the last row reveals the rest of the list.
  */
-export function ConversationFileChanges(props: { items: ConversationItem[] }) {
+export function ConversationFileChanges(props: {
+  items: ConversationItem[]
+  source?: ChangedFilesSource
+}) {
   const [expanded, setExpanded] = useState(false)
   const [openPath, setOpenPath] = useState<string | null>(null)
   const [viewOpen, setViewOpen] = useState(false)
@@ -28,6 +52,14 @@ export function ConversationFileChanges(props: { items: ConversationItem[] }) {
   if (summary.files.length === 0) return null
   const visible = expanded ? summary.files : summary.files.slice(0, 4)
   const hidden = summary.files.length - visible.length
+  const mediaFor = (file: { path: string; kind?: string }) => {
+    const { src } = changedMediaSrc({
+      path: file.path,
+      kind: file.kind,
+      source: props.source,
+    })
+    return src ? <ChangedMediaPreview path={file.path} src={src} /> : null
+  }
   return (
     <div className='overflow-hidden rounded-xl border border-border/70 bg-card/40'>
       <div className='flex items-center gap-3 p-3'>
@@ -79,13 +111,14 @@ export function ConversationFileChanges(props: { items: ConversationItem[] }) {
                       <span className='text-destructive'>−{file.deletions}</span>
                     </span>
                   </div>
-                  {file.diff ? (
-                    <DiffLines diff={file.diff} />
-                  ) : (
-                    <p className='text-xs text-muted-foreground'>
-                      No diff recorded for this file.
-                    </p>
-                  )}
+                  {mediaFor(file) ??
+                    (file.diff ? (
+                      <DiffLines diff={file.diff} />
+                    ) : (
+                      <p className='text-xs text-muted-foreground'>
+                        No diff recorded for this file.
+                      </p>
+                    ))}
                 </section>
               ))}
             </div>
@@ -119,9 +152,9 @@ export function ConversationFileChanges(props: { items: ConversationItem[] }) {
                 <span className='text-destructive'>−{file.deletions}</span>
               </span>
             </button>
-            {openPath === file.path && file.diff ? (
+            {openPath === file.path && (mediaFor(file) || file.diff) ? (
               <div className='px-3 pb-3'>
-                <DiffLines diff={file.diff} />
+                {mediaFor(file) ?? <DiffLines diff={file.diff ?? ''} />}
               </div>
             ) : null}
           </li>
