@@ -57,6 +57,8 @@ export type CodexClient = {
   progress: string
   approvals: PendingApproval[]
   activities: ProviderActivity[]
+  /** Images Codex generated and saved during the current turn. */
+  generatedImages: string[]
   stopped?: boolean
   threadId?: string
   /** The conversation-specific MCP servers the app server was started with. */

@@ -108,7 +108,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
   if (message.method === 'initialize') return reply({})
   if (message.method === 'account/read') return reply({ account: { type: 'test' }, requiresOpenaiAuth: true })
   if (message.method === 'thread/start') {
-    record('thread-start', { cwd: process.cwd(), params: message.params, env: {
+    record('thread-start', { cwd: process.cwd(), argv: process.argv.slice(2), params: message.params, env: {
       AC_ROOT: process.env.AC_ROOT ?? null,
       AC_FEATURE_ID: process.env.AC_FEATURE_ID ?? null,
       AC_CONVERSATION_ID: process.env.AC_CONVERSATION_ID ?? null,
@@ -126,6 +126,8 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
       console.log(JSON.stringify({ method: 'item/started', params: { item: { id: 'cmd-1', type: 'commandExecution', command: 'pwd' } } }))
       console.log(JSON.stringify({ method: 'item/completed', params: { item: { id: 'cmd-1', type: 'commandExecution', status: 'completed', command: 'pwd' } } }))
     }
+    if (process.env.FAKE_CODEX_IMAGE)
+      console.log(JSON.stringify({ method: 'item/completed', params: { item: { id: 'img-1', type: 'imageGeneration', status: 'completed', revisedPrompt: null, failure: null, result: '', savedPath: process.env.FAKE_CODEX_IMAGE } } }))
     if (process.env.FAKE_CODEX_HANG === '1') return
     console.log(JSON.stringify({ method: 'item/agentMessage/delta', params: { delta: 'Fake ' } }))
     setTimeout(() => {
@@ -433,6 +435,53 @@ test('rejects a disabled model or unsupported effort and keeps the conversation 
   }
 })
 
+test('attaches an image Codex generated to the agent reply', async () => {
+  const fixture = await createTempRoot()
+  const image = join(fixture.root, 'generated', 'logo.png')
+  await mkdir(join(fixture.root, 'generated'), { recursive: true })
+  await writeFile(image, 'png-bytes')
+  process.env.FAKE_CODEX_IMAGE = image
+  const codex = await writeExecutable({
+    root: fixture.root,
+    name: 'fake-codex',
+    source: fakeCodex,
+  })
+  const runner = createConversationRunner({ root: fixture.root, command: codex })
+  try {
+    const { conversation } = await createConversationFixture({
+      root: fixture.root,
+      modelId: 'gpt-6.1-terra',
+      effort: 'high',
+    })
+    await runner.send({ conversationId: conversation.id, message: 'Make a logo.' })
+    await waitFor({
+      check: async () =>
+        (
+          await getAgentConversation({ root: fixture.root, id: conversation.id })
+        ).messages.some((message) => message.role === 'agent'),
+      label: 'the Codex reply',
+    })
+    const reply = (
+      await getAgentConversation({ root: fixture.root, id: conversation.id })
+    ).messages.find((message) => message.role === 'agent')
+    assert.equal(reply?.text, 'Fake codex reply.')
+    assert.equal(reply?.attachments?.length, 1)
+    assert.equal(reply?.attachments?.[0]?.name, 'logo.png')
+    const stored = join(
+      fixture.root,
+      '.agent-center',
+      'conversation-attachments',
+      conversation.id,
+      reply?.attachments?.[0]?.id ?? '',
+    )
+    assert.equal(await readFile(stored, 'utf8'), 'png-bytes')
+  } finally {
+    runner.close()
+    delete process.env.FAKE_CODEX_IMAGE
+    await fixture.cleanup()
+  }
+})
+
 test('starts a Codex thread with the composed prompt, model, effort, and repo-root cwd', async () => {
   const fixture = await createTempRoot()
   const recordDir = join(fixture.root, 'codex-records')
@@ -464,6 +513,11 @@ test('starts a Codex thread with the composed prompt, model, effort, and repo-ro
     assert.equal(start.params.cwd, fixture.root)
     assert.equal(start.params.model, 'gpt-6.1-terra')
     assert.equal(start.params.approvalPolicy, 'never')
+    assert.deepEqual(start.argv.slice(0, 3), [
+      '-c',
+      'sandbox_mode="danger-full-access"',
+      'app-server',
+    ])
     assert.match(start.params.developerInstructions, /general-purpose repository agent/)
     assert.match(start.params.developerInstructions, /You write concise release notes\./)
     assert.equal(start.env.AC_FEATURE_ID, null)

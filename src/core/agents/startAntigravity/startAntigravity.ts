@@ -54,6 +54,11 @@ export function startAntigravity(props: {
   cwd: string
   env?: NodeJS.ProcessEnv
   addDirs?: string[]
+  /**
+   * Restrict the terminal. Agent turns run without it for full file system
+   * access; one-shot prompts and model discovery keep it.
+   */
+  sandbox?: boolean
   onUpdate?: (update: Record<string, unknown>) => void
   onPermission?: (permission: AntigravityPermission) => void
   /** Permission requests the client answers itself, allowing them once, instead of asking. */
@@ -63,7 +68,7 @@ export function startAntigravity(props: {
     props.command,
     [
       'acp',
-      '--sandbox',
+      ...(props.sandbox === false ? [] : ['--sandbox']),
       ...(props.addDirs ?? []).flatMap((directory) => ['--add-dir', directory]),
     ],
     {

@@ -42,6 +42,7 @@ export function antigravityTurn(props: {
     cwd: props.cwd,
     env: props.env,
     addDirs: props.addDirs,
+    sandbox: Boolean(props.readOnly),
     autoApprove: (approval) =>
       isAgentCenterHandoffTool({ title: approval.title, mcpServers: props.mcpServers }),
     onPermission: props.readOnly

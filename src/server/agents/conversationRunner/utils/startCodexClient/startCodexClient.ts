@@ -19,7 +19,12 @@ import {
   translateProviderEvent,
 } from '../../../providerEvents/providerEvents'
 import { describeCodexTurnFailure } from '../../../runtimeFailures/runtimeFailures'
+import { codexSandboxMode } from '../../../../../core/agents/codexSandboxMode/codexSandboxMode'
 import type { CodexClient } from '../../conversationRunnerTypes'
+import {
+  generatedImagePath,
+  saveGeneratedImages,
+} from '../saveGeneratedImages/saveGeneratedImages'
 
 type RpcMessage = {
   id?: number | string
@@ -61,7 +66,15 @@ export async function startCodexClient(args: {
   })
   const child = spawn(
     args.connection.command,
-    ['app-server', ...codexCapabilities.cliArgs, '--listen', 'stdio://'],
+    [
+      // Conversations get full file system access; Codex defaults to read-only.
+      '-c',
+      `sandbox_mode="${codexSandboxMode().sandbox}"`,
+      'app-server',
+      ...codexCapabilities.cliArgs,
+      '--listen',
+      'stdio://',
+    ],
     {
       cwd: runtimeRoot,
       env: {
@@ -89,6 +102,7 @@ export async function startCodexClient(args: {
     progress: '',
     approvals: [],
     activities: [],
+    generatedImages: [],
     runtimeRoot,
     baseline: [],
     startRevision: null,
@@ -199,6 +213,11 @@ export async function startCodexClient(args: {
       )
       return
     }
+    if (message.method === 'item/completed') {
+      const { path } = generatedImagePath({ item: message.params?.item })
+      if (path) client.generatedImages.push(path)
+      return
+    }
     if (message.method === 'item/agentMessage/delta') {
       const event = normalized.find((item) => item.kind === 'message')
       client.progress = (
@@ -221,6 +240,8 @@ export async function startCodexClient(args: {
         status,
       })
       client.approvals = []
+      const generatedImages = client.generatedImages
+      client.generatedImages = []
       const stopped = Boolean(client.stopped)
       const activity = client.activity
       client.stopped = false
@@ -257,12 +278,24 @@ export async function startCodexClient(args: {
           })
           if (status === 'completed') {
             const text = client.progress.trim()
-            if (text) {
+            const { attachments } = await saveGeneratedImages({
+              root: args.root,
+              conversationId: args.conversationId,
+              paths: generatedImages,
+            }).catch(() => ({ attachments: [] }))
+            if (text || attachments.length) {
               await appendAgentConversationMessages({
                 root: args.root,
                 id: args.conversationId,
                 activitySession: activity?.session(),
-                messages: [{ role: 'agent', text, changes }],
+                messages: [
+                  {
+                    role: 'agent',
+                    text,
+                    changes,
+                    ...(attachments.length ? { attachments } : {}),
+                  },
+                ],
               })
                 .then(() => dropFileChangeActivities(client.activities))
                 .catch(() => undefined)

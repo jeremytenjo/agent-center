@@ -37,7 +37,7 @@ import {
 import type { ProviderActivity } from '../../../schemas/providerEvent.schema'
 import { decodeAttachments } from '../attachments/attachments'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { runGit } from '../../../core/git/runGit/runGit'
+import { planFileChanges } from './utils/planFileChanges/planFileChanges'
 import {
   createRuntimeTurnHandlers,
   type RuntimeTurnEvent,
@@ -55,6 +55,7 @@ import { createInterface } from 'node:readline'
 import { reserveRun, updateRun } from '../../../core/agents/agentRuns/agentRuns'
 import { describeCodexTurnFailure } from '../runtimeFailures/runtimeFailures'
 import { worktreeSandboxDirectories } from '../../../core/agents/agentWorktrees/agentWorktrees'
+import { codexSandboxMode } from '../../../core/agents/codexSandboxMode/codexSandboxMode'
 import {
   appendFeatureAgentMessages,
   deleteFeatureAgent,
@@ -154,32 +155,6 @@ const featureBrowserAgentId = (featureId: string, runId: string): string =>
 const emptyThreadError = (message: string): boolean =>
   message.includes('list_turns is not supported yet')
 
-/**
- * A feature agent's own worktree is only for code. Agent Center tooling runs
- * against the canonical root, so a dirty plan path in the worktree means the
- * agent bypassed the tools (or wrote state locally). Surface it instead of
- * letting the UI and the agent disagree about the plan.
- */
-const planFileChanges = async (props: {
-  root: string
-  featureId: string
-}): Promise<string[]> => {
-  const { featuresPath } = await resolveFeaturesRoot({ root: props.root }).catch(() => ({
-    featuresPath: null,
-  }))
-  if (featuresPath === null) return []
-  const result = await runGit({
-    root: props.root,
-    args: ['status', '--porcelain', '--', `${featuresPath}/${props.featureId}`],
-    trim: false,
-    maxBuffer: 1024 * 1024,
-  })
-  if (!result.ok) return []
-  return result.stdout
-    .split('\n')
-    .map((line) => line.slice(3).trim())
-    .filter((path) => path && !path.includes('/.agent-center/'))
-}
 type ThreadItem = {
   id?: string
   type?: string
@@ -1288,6 +1263,8 @@ export function createAgentRunner(props: {
       root: props.root,
       featureId: args.featureId,
     })
+    const { agents } = readFeatureAgents({ state })
+    const runAgent = agents.find((candidate) => candidate.id === args.run.agentId)
     const active = (state.agentRuns ?? []).find(
       (candidate) =>
         candidate.id !== args.run.id &&
@@ -1332,6 +1309,7 @@ export function createAgentRunner(props: {
             threadId: args.run.threadId,
             cwd: args.cwd ?? props.root,
             approvalPolicy: 'never',
+            ...codexSandboxMode({ readOnly: Boolean(runAgent?.worktreePrunedAt) }),
           })
           return client
         } catch (error) {
@@ -1398,6 +1376,7 @@ export function createAgentRunner(props: {
           cwd: args.runtimeRoot ?? props.root,
           model: args.model.model,
           approvalPolicy: 'never',
+          ...codexSandboxMode({ readOnly: Boolean(current?.worktreePrunedAt) }),
           developerInstructions,
         })
         const threadId = result?.thread?.id
@@ -1767,19 +1746,15 @@ export function createAgentRunner(props: {
         })
         const result = await client.call(
           run.threadId ? 'thread/resume' : 'thread/start',
-          run.threadId
-            ? {
-                threadId: run.threadId,
-                cwd: props.root,
-                approvalPolicy: 'never',
-                developerInstructions,
-              }
-            : {
-                cwd: props.root,
-                model: resolved.model.model,
-                approvalPolicy: 'never',
-                developerInstructions,
-              },
+          {
+            ...(run.threadId
+              ? { threadId: run.threadId }
+              : { model: resolved.model.model }),
+            cwd: props.root,
+            approvalPolicy: 'never',
+            ...codexSandboxMode(),
+            developerInstructions,
+          },
         )
         const threadId = result?.thread?.id
         if (typeof threadId !== 'string' || !threadId)
