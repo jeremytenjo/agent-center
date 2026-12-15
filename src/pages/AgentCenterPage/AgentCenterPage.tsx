@@ -47,6 +47,7 @@ import { EmptyState, ErrorState, Section, StatusBadge } from '../../components/u
 import type { ComposerCommand } from '../../components/ComposerInput/ComposerInput'
 import { FeaturePlanNotice } from '../../components/FeaturePlanNotice/FeaturePlanNotice'
 import { SourceControlPanel } from '../../components/SourceControl/SourceControlPanel'
+import { useSourceControlPanel } from '../../hooks/useSourceControlPanel/useSourceControlPanel'
 import {
   AgentComposer,
   type ComposerQueuedMessage,
@@ -183,7 +184,7 @@ export function AgentCenterPage(props: {
   const [savingAgent, setSavingAgent] = useState(false)
   const [agentFormError, setAgentFormError] = useState<string | null>(null)
   const [deleteAgentOpen, setDeleteAgentOpen] = useState(false)
-  const [sourceControlOpen, setSourceControlOpen] = useState(false)
+  const sourceControlPanel = useSourceControlPanel()
   const [sourceControlBusy, setSourceControlBusy] = useState(false)
   const [sourceControlToast, setSourceControlToast] = useState<{
     ok: boolean
@@ -758,7 +759,7 @@ export function AgentCenterPage(props: {
       return
     }
     if (command === 'source-control') {
-      setSourceControlOpen(true)
+      sourceControlPanel.open()
       return
     }
     if (command === 'new-agent') {
@@ -1040,7 +1041,7 @@ export function AgentCenterPage(props: {
           visible: true,
           busy: sourceControlBusy,
           changedFiles: sourceControlStatus?.changedFiles,
-          onOpen: () => setSourceControlOpen(true),
+          onOpen: () => sourceControlPanel.open(),
           onRefresh: () => void mutateSourceControlStatus(),
           onGeneratePush: () => void generatePushCommit(),
         }
@@ -1107,6 +1108,7 @@ export function AgentCenterPage(props: {
       void retryMessage(text, attachmentNames),
     onRegenerate: regenerate,
     onDeleteMessage: deleteMessage,
+    onOpenChanges: sourceControlPanel.open,
   }
   const threadBanners = (
     <>
@@ -1296,8 +1298,7 @@ export function AgentCenterPage(props: {
           </div>
         ) : null}
         <SourceControlPanel
-          open={sourceControlOpen}
-          onOpenChange={setSourceControlOpen}
+          {...sourceControlPanel.props}
           basePath={sourceControlBasePath}
         />
         <Dialog
@@ -1567,8 +1568,7 @@ export function AgentCenterPage(props: {
         </div>
       ) : null}
       <SourceControlPanel
-        open={sourceControlOpen}
-        onOpenChange={setSourceControlOpen}
+        {...sourceControlPanel.props}
         basePath={sourceControlBasePath}
       />
     </div>

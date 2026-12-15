@@ -270,7 +270,7 @@ test('a file change card summarizes the files and collapses the list', () => {
       changes: [{ path: `src/file-${index}.ts`, diff: '+added\n-removed' }],
     }))
   const three = renderToStaticMarkup(
-    createElement(ConversationFileChanges, { items: files(3) }),
+    createElement(ConversationFileChanges, { items: files(3), onOpen: () => undefined }),
   )
   assert.match(three, /Edited 3 files/)
   assert.match(three, /View changes/)

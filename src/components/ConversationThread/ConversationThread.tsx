@@ -352,8 +352,8 @@ export function LiveAgentWork(props: { startedAt?: string | null; progress?: str
 export type ConversationThreadActions = {
   featureId?: string
   agentId?: string | null
-  /** Set for an agent conversation, whose changed files its own routes serve. */
-  conversationId?: string
+  /** Opens Source control on a changed file's diff, or on its changes list. */
+  onOpenChanges?: (path?: string) => void
   attachments?: (
     item: ConversationItem,
   ) => { id: string; name: string; src: string }[] | undefined
@@ -438,7 +438,7 @@ export function ConversationThread(props: {
               <ConversationFileChanges
                 key={entry.changes[0].id}
                 items={entry.changes}
-                source={props.actions}
+                onOpen={props.actions.onOpenChanges}
               />
             ) : 'activity' in entry ? (
               <ConversationActivityGroup

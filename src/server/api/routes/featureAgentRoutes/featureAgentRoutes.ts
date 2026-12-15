@@ -20,7 +20,6 @@ import {
 import { readBody, sendJson } from '../../http/http'
 import { handleSourceControl } from '../../handleSourceControl/handleSourceControl'
 import { nextRoute, type Route } from '../../routeContext/routeContext'
-import { mediaContentTypes } from '../../../../lib/changedMedia/changedMedia'
 
 export const featureAgentRoutes: Route[] = [
   {
@@ -608,6 +607,16 @@ export const featureAgentRoutes: Route[] = [
           code: ERROR_CODES.invalidArguments,
           message: 'Missing image path.',
         })
+      const imageTypes: Record<string, string> = {
+        '.png': 'image/png',
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.gif': 'image/gif',
+        '.webp': 'image/webp',
+        '.svg': 'image/svg+xml',
+        '.avif': 'image/avif',
+        '.bmp': 'image/bmp',
+      }
       const agents = await listFeatureAgents({
         root: options.root,
         featureId: imageFeatureId,
@@ -636,15 +645,13 @@ export const featureAgentRoutes: Route[] = [
         const relativePath = relative(base, resolved)
         if (!relativePath || relativePath.startsWith('..') || isAbsolute(relativePath))
           continue
-        const contentType = mediaContentTypes[extname(resolved).toLowerCase()]
+        const contentType = imageTypes[extname(resolved).toLowerCase()]
         if (!contentType) continue
         const info = await stat(resolved).catch(() => null)
         if (!info?.isFile()) continue
         response.writeHead(200, {
           'Content-Type': contentType,
           'Cache-Control': 'no-store',
-          'X-Content-Type-Options': 'nosniff',
-          'Content-Security-Policy': "sandbox; default-src 'none'",
         })
         createReadStream(resolved).pipe(response)
         return

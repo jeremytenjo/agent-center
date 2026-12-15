@@ -110,6 +110,8 @@ export function SourceControlPanel(props: {
   onOpenChange: (open: boolean) => void
   basePath?: string
   inline?: boolean
+  /** A changed file whose diff opens with the panel, such as a row of an agent's changes card. */
+  initialPath?: string | null
 }) {
   const messageId = useId()
   const [status, setStatus] = useState<SourceControlStatus | null>(null)
@@ -196,6 +198,7 @@ export function SourceControlPanel(props: {
 
   useEffect(() => {
     if (!props.open) return
+    diffTabsRef.current = []
     setDiffTabs([])
     setActiveTab('changes')
     void loadStatus()
@@ -223,8 +226,8 @@ export function SourceControlPanel(props: {
     return () => window.removeEventListener('focus', refresh)
   }, [loadStatus, props.open, props.inline, refreshAllOpenDiffs])
 
-  const openDiff = async (file: SourceControlFile): Promise<void> => {
-    if (diffTabs.some((tab) => tab.path === file.path)) {
+  const openDiff = async (file: { path: string }): Promise<void> => {
+    if (diffTabsRef.current.some((tab) => tab.path === file.path)) {
       setActiveTab(file.path)
       return
     }
@@ -245,6 +248,10 @@ export function SourceControlPanel(props: {
       })
     }
   }
+
+  useEffect(() => {
+    if (props.open && props.initialPath) void openDiff({ path: props.initialPath })
+  }, [props.open, props.initialPath])
 
   const closeDiff = (path: string): void => {
     setDiffTabs((tabs) => tabs.filter((tab) => tab.path !== path))

@@ -43,6 +43,7 @@ import type {
 import { useAgentRequestAnswers } from './utils/useAgentRequestAnswers/useAgentRequestAnswers'
 import { apiGet, apiPost, apiUrl } from '../../utils/api'
 import { loadConversationAttachments } from './utils/loadConversationAttachments/loadConversationAttachments'
+import { useConversationSourceControl } from './utils/useConversationSourceControl/useConversationSourceControl'
 import {
   agentDraftKey,
   readAgentDraft,
@@ -146,11 +147,6 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     '/api/agent-models',
     (path: string) => apiGet<AgentModelSettingsView>({ path }),
   )
-  const sourceControlStatus = useSWR<{ changedFiles?: number }>(
-    '/api/source-control/status',
-    (path: string) => apiGet<{ changedFiles?: number }>({ path }),
-    { shouldRetryOnError: false },
-  )
   const conversation = inspection.data?.conversation
   const isProjectSetup =
     conversation?.title === 'Project setup' &&
@@ -182,6 +178,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   const [stopping, setStopping] = useState(false)
   const typedAnswerRef = useRef<((text: string) => boolean) | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  const sourceControl = useConversationSourceControl({ onError: setActionError })
   const [hiddenMessageIds, setHiddenMessageIds] = useState<string[]>([])
   const [queueOpen, setQueueOpen] = useState(true)
   const queuePaused = useRef(false)
@@ -197,8 +194,6 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   const composerRef = useRef<HTMLTextAreaElement | null>(null)
   const modelTriggerRef = useRef<HTMLButtonElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
-  const [sourceControlOpen, setSourceControlOpen] = useState(false)
-  const [sourceControlBusy, setSourceControlBusy] = useState(false)
 
   useEffect(() => {
     if (!conversation) return
@@ -449,7 +444,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   const runCommand = (command: ComposerCommand): void => {
     if (command === 'model') modelTriggerRef.current?.click()
     else if (command === 'attach') fileInputRef.current?.click()
-    else if (command === 'source-control') setSourceControlOpen(true)
+    else if (command === 'source-control') sourceControl.panel.open()
     else if (command === 'settings') {
       openProjectSettings()
     } else if (command === 'clear') {
@@ -471,28 +466,6 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
       }
     }
   }
-  const generatePush = async (): Promise<void> => {
-    if (sourceControlBusy) return
-    setSourceControlBusy(true)
-    try {
-      const generated = await apiPost<{ message: string }>({
-        path: '/api/source-control/generate-message',
-        body: {},
-      })
-      await apiPost({
-        path: '/api/source-control/commit',
-        body: { message: generated.message },
-      })
-      await apiPost({ path: '/api/source-control/push', body: {} })
-      setActionError(null)
-      void sourceControlStatus.mutate()
-    } catch (error) {
-      setActionError(messageOf(error))
-    } finally {
-      setSourceControlBusy(false)
-    }
-  }
-
   const stop = async (): Promise<void> => {
     queuePaused.current = true
     clearPending()
@@ -647,7 +620,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
         className='min-h-0 flex-1 gap-4 overflow-y-auto px-1 pb-2'
         groups={groups}
         actions={{
-          conversationId: props.conversationId,
+          onOpenChanges: sourceControl.panel.open,
           attachments: attachmentsFor,
           onEditMessage: (text, ids) => void editMessage(text, ids),
           onRetryMessage: (text, ids) => void retryMessage(text, ids),
@@ -680,7 +653,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
         scrollRef={messagesRef}
       />
 
-      <SourceControlPanel open={sourceControlOpen} onOpenChange={setSourceControlOpen} />
+      <SourceControlPanel {...sourceControl.panel.props} />
       {isProjectSetup && !inspection.data?.question ? (
         <SetupConversationProgress
           conversationId={props.conversationId}
@@ -779,11 +752,11 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
           }}
           sourceControl={{
             visible: true,
-            busy: sourceControlBusy,
-            changedFiles: sourceControlStatus.data?.changedFiles,
-            onOpen: () => setSourceControlOpen(true),
-            onRefresh: () => void sourceControlStatus.mutate(),
-            onGeneratePush: () => void generatePush(),
+            busy: sourceControl.busy,
+            changedFiles: sourceControl.status.data?.changedFiles,
+            onOpen: () => sourceControl.panel.open(),
+            onRefresh: () => void sourceControl.status.mutate(),
+            onGeneratePush: () => void sourceControl.generatePush(),
           }}
           fileInputRef={fileInputRef}
           onSend={submitMessage}

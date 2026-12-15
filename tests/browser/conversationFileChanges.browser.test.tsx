@@ -1,22 +1,8 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 
 import { ConversationFileChanges } from '../../src/components/ConversationFileChanges/ConversationFileChanges'
 import type { ConversationItem } from '../../src/hooks/useConversation'
-
-const svgDiff = [
-  'diff --git a/Resources/logo.svg b/Resources/logo.svg',
-  '--- /dev/null',
-  '+++ b/Resources/logo.svg',
-  '@@ -0,0 +1 @@',
-  '+<svg xmlns="http://www.w3.org/2000/svg"></svg>',
-].join('\n')
-const readmeDiff = [
-  '--- a/README.md',
-  '+++ b/README.md',
-  '@@ -1 +1,2 @@',
-  '+A logo',
-].join('\n')
 
 const items = [
   {
@@ -24,39 +10,33 @@ const items = [
     type: 'fileChange',
     status: 'completed',
     changes: [
-      { path: 'README.md', kind: 'M', diff: readmeDiff },
-      { path: 'Resources/logo.svg', kind: 'A', diff: svgDiff },
-      { path: 'old.png', kind: 'D', diff: 'Binary files a/old.png and /dev/null differ' },
+      { path: 'README.md', kind: 'M', diff: '--- a/README.md\n+++ b/README.md\n+A logo' },
+      { path: 'Resources/logo.svg', kind: 'A', diff: '+<svg></svg>' },
     ],
   } as ConversationItem,
 ]
 
-test('a changed media file opens as the media and other files as their diff', async () => {
-  const screen = await render(
-    <ConversationFileChanges items={items} source={{ conversationId: 'c-1' }} />,
-  )
+test('a changed file opens in Source control instead of expanding its diff', async () => {
+  const onOpen = vi.fn()
+  const screen = await render(<ConversationFileChanges items={items} onOpen={onOpen} />)
 
-  await screen.getByRole('button', { name: /Resources\/logo\.svg/ }).click()
-  const preview = screen.getByRole('img', { name: 'Preview of Resources/logo.svg' })
-  await expect.element(preview).toBeVisible()
-  await expect
-    .element(preview)
-    .toHaveAttribute(
-      'src',
-      '/api/agent-conversations/c-1/files?path=Resources%2Flogo.svg',
-    )
-  await expect.element(screen.getByText(/xmlns/)).not.toBeInTheDocument()
+  await screen
+    .getByRole('button', { name: 'Open Resources/logo.svg in Source control' })
+    .click()
+  expect(onOpen).toHaveBeenLastCalledWith('Resources/logo.svg')
+  await expect.element(screen.getByText('<svg></svg>')).not.toBeInTheDocument()
 
-  await screen.getByRole('button', { name: /README\.md/ }).click()
-  await expect.element(screen.getByText(/A logo/)).toBeVisible()
-
-  // A deleted image has nothing left to show, so it keeps its diff.
-  await screen.getByRole('button', { name: /old\.png/ }).click()
-  await expect.element(screen.getByText(/Binary files/)).toBeVisible()
+  await screen.getByRole('button', { name: 'View changes' }).click()
+  expect(onOpen).toHaveBeenLastCalledWith()
 })
 
-test('without a workspace to read from, a media file keeps its diff', async () => {
+test('without Source control the card lists the files without actions', async () => {
   const screen = await render(<ConversationFileChanges items={items} />)
-  await screen.getByRole('button', { name: /Resources\/logo\.svg/ }).click()
-  await expect.element(screen.getByText(/xmlns/)).toBeVisible()
+  await expect.element(screen.getByText('README.md')).toBeVisible()
+  await expect
+    .element(screen.getByRole('button', { name: 'View changes' }))
+    .not.toBeInTheDocument()
+  await expect
+    .element(screen.getByRole('button', { name: /Open README\.md/ }))
+    .not.toBeInTheDocument()
 })

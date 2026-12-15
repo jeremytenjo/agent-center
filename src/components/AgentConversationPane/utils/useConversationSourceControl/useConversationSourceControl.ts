@@ -1,0 +1,48 @@
+import { useState } from 'react'
+import useSWR from 'swr'
+
+import { useSourceControlPanel } from '../../../../hooks/useSourceControlPanel/useSourceControlPanel'
+import { apiGet, apiPost } from '../../../../utils/api'
+
+/**
+ * The Source control of a conversation: its changed-file count, its panel, and
+ * the one-step commit and push.
+ */
+export function useConversationSourceControl(props: {
+  /** Reports a failed commit and push, and clears it (null) after one succeeds. */
+  onError: (message: string | null) => void
+}) {
+  const status = useSWR<{ changedFiles?: number }>(
+    '/api/source-control/status',
+    (path: string) => apiGet<{ changedFiles?: number }>({ path }),
+    { shouldRetryOnError: false },
+  )
+  const panel = useSourceControlPanel()
+  const [busy, setBusy] = useState(false)
+
+  const generatePush = async (): Promise<void> => {
+    if (busy) return
+    setBusy(true)
+    try {
+      const generated = await apiPost<{ message: string }>({
+        path: '/api/source-control/generate-message',
+        body: {},
+      })
+      await apiPost({
+        path: '/api/source-control/commit',
+        body: { message: generated.message },
+      })
+      await apiPost({ path: '/api/source-control/push', body: {} })
+      props.onError(null)
+      void status.mutate()
+    } catch (error) {
+      props.onError(
+        error instanceof Error ? error.message : 'The conversation request failed.',
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return { status, panel, busy, generatePush }
+}

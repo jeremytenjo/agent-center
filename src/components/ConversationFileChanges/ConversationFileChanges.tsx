@@ -1,65 +1,27 @@
 import { useState } from 'react'
 import { ChevronDownIcon, FileCodeIcon } from 'lucide-react'
 
-import { DiffLines } from '../DiffLines/DiffLines'
 import { Button } from '../ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '../ui/dialog'
 import { cn } from '../../lib/utils'
 import { summarizeFileChanges } from '../../lib/fileChanges/fileChanges'
 import type { ConversationItem } from '../../hooks/useConversation'
-import { changedMedia } from '../../lib/changedMedia/changedMedia'
-import {
-  changedMediaSrc,
-  type ChangedFilesSource,
-} from './utils/changedMediaSrc/changedMediaSrc'
-
-/** A changed image, video, or audio file, shown as the media itself. */
-function ChangedMediaPreview(props: { path: string; src: string }) {
-  const { kind } = changedMedia({ path: props.path })
-  const frame = 'max-h-80 max-w-full rounded-lg border border-border/60 bg-muted/30'
-  if (kind === 'video') return <video src={props.src} controls className={frame} />
-  if (kind === 'audio') return <audio src={props.src} controls className='w-full' />
-  return (
-    <img
-      src={props.src}
-      alt={`Preview of ${props.path}`}
-      className={cn(frame, 'object-contain')}
-    />
-  )
-}
 
 /**
  * The file changes a runtime reported for one stretch of work: how many files,
- * the added and removed line counts, and the path list. A row expands to show
- * its diff, or the media itself for a changed image, video, or audio file, and
- * the last row reveals the rest of the list.
+ * the added and removed line counts, and the path list. A row opens its diff in
+ * Source control, where media files show as media, and View changes opens the
+ * whole changes list there. The last row reveals the rest of the list.
  */
 export function ConversationFileChanges(props: {
   items: ConversationItem[]
-  source?: ChangedFilesSource
+  /** Opens Source control on one file's diff, or on its changes list without a path. */
+  onOpen?: (path?: string) => void
 }) {
   const [expanded, setExpanded] = useState(false)
-  const [openPath, setOpenPath] = useState<string | null>(null)
-  const [viewOpen, setViewOpen] = useState(false)
   const summary = summarizeFileChanges(props.items)
   if (summary.files.length === 0) return null
   const visible = expanded ? summary.files : summary.files.slice(0, 4)
   const hidden = summary.files.length - visible.length
-  const mediaFor = (file: { path: string; kind?: string }) => {
-    const { src } = changedMediaSrc({
-      path: file.path,
-      kind: file.kind,
-      source: props.source,
-    })
-    return src ? <ChangedMediaPreview path={file.path} src={src} /> : null
-  }
   return (
     <div className='overflow-hidden rounded-xl border border-border/70 bg-card/40'>
       <div className='flex items-center gap-3 p-3'>
@@ -80,62 +42,22 @@ export function ConversationFileChanges(props: {
             </p>
           ) : null}
         </div>
-        <Dialog open={viewOpen} onOpenChange={setViewOpen}>
-          <DialogTrigger asChild>
-            <Button type='button' variant='outline' size='sm' className='shrink-0'>
-              View changes
-            </Button>
-          </DialogTrigger>
-          <DialogContent className='flex max-h-[80vh] max-w-3xl flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl'>
-            <DialogHeader className='border-b border-border px-4 py-3'>
-              <DialogTitle>Changes</DialogTitle>
-              <DialogDescription className='tabular-nums'>
-                Edited {summary.files.length}{' '}
-                {summary.files.length === 1 ? 'file' : 'files'} ·{' '}
-                <span className='text-success'>+{summary.additions}</span>{' '}
-                <span className='text-destructive'>−{summary.deletions}</span>
-              </DialogDescription>
-            </DialogHeader>
-            <div className='flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4'>
-              {summary.files.map((file) => (
-                <section key={file.path} className='flex flex-col gap-1.5'>
-                  <div className='flex items-center gap-3'>
-                    <span
-                      className='min-w-0 flex-1 truncate font-mono text-xs text-foreground'
-                      title={file.path}
-                    >
-                      {file.path}
-                    </span>
-                    <span className='shrink-0 text-xs tabular-nums'>
-                      <span className='text-success'>+{file.additions}</span>{' '}
-                      <span className='text-destructive'>−{file.deletions}</span>
-                    </span>
-                  </div>
-                  {mediaFor(file) ??
-                    (file.diff ? (
-                      <DiffLines diff={file.diff} />
-                    ) : (
-                      <p className='text-xs text-muted-foreground'>
-                        No diff recorded for this file.
-                      </p>
-                    ))}
-                </section>
-              ))}
-            </div>
-          </DialogContent>
-        </Dialog>
+        {props.onOpen ? (
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            className='shrink-0'
+            onClick={() => props.onOpen?.()}
+          >
+            View changes
+          </Button>
+        ) : null}
       </div>
       <ul className='border-t border-border/60'>
-        {visible.map((file) => (
-          <li key={file.path} className='border-b border-border/40 last:border-b-0'>
-            <button
-              type='button'
-              onClick={() =>
-                setOpenPath((current) => (current === file.path ? null : file.path))
-              }
-              aria-expanded={openPath === file.path}
-              className='flex w-full items-center gap-3 px-3 py-2 text-left text-xs transition-colors hover:bg-muted/40'
-            >
+        {visible.map((file) => {
+          const row = (
+            <>
               <span
                 className='min-w-0 flex-1 truncate font-mono text-muted-foreground'
                 title={file.path}
@@ -151,14 +73,25 @@ export function ConversationFileChanges(props: {
                 <span className='text-success'>+{file.additions}</span>{' '}
                 <span className='text-destructive'>−{file.deletions}</span>
               </span>
-            </button>
-            {openPath === file.path && (mediaFor(file) || file.diff) ? (
-              <div className='px-3 pb-3'>
-                {mediaFor(file) ?? <DiffLines diff={file.diff ?? ''} />}
-              </div>
-            ) : null}
-          </li>
-        ))}
+            </>
+          )
+          return (
+            <li key={file.path} className='border-b border-border/40 last:border-b-0'>
+              {props.onOpen ? (
+                <button
+                  type='button'
+                  onClick={() => props.onOpen?.(file.path)}
+                  aria-label={`Open ${file.path} in Source control`}
+                  className='flex w-full items-center gap-3 px-3 py-2 text-left text-xs transition-colors hover:bg-muted/40'
+                >
+                  {row}
+                </button>
+              ) : (
+                <div className='flex items-center gap-3 px-3 py-2 text-xs'>{row}</div>
+              )}
+            </li>
+          )
+        })}
       </ul>
       {summary.files.length > 4 ? (
         <button
