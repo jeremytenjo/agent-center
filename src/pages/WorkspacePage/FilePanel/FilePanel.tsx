@@ -8,6 +8,7 @@ import { apiUrl } from '../../../utils/api'
 import { getProjectMedia } from '../../../lib/projectMedia/projectMedia'
 import { Skeleton } from '../../../components/ui/skeleton'
 import { WorkspaceIdentityContext, closePanel } from '../workspaceDockContext'
+import { useFileRevision } from './utils/useFileRevision/useFileRevision'
 
 export const FileEdit = lazy(() =>
   import('../../../components/FileEdit/FileEdit').then((module) => ({
@@ -25,11 +26,14 @@ export type FileParams = {
 export function FilePanel(props: IDockviewPanelProps<FileParams>) {
   const workspaceId = useContext(WorkspaceIdentityContext)
   const { media } = getProjectMedia({ path: props.params.path })
+  const { revision } = useFileRevision({ path: props.params.path })
   const [failed, setFailed] = useState(false)
-  useEffect(() => setFailed(false), [props.params.path, workspaceId])
+  useEffect(() => setFailed(false), [props.params.path, workspaceId, revision])
   if (media) {
+    // The revision changes the URL when the file changes on disk, so the
+    // preview loads the new contents instead of keeping the first ones.
     const source = apiUrl(
-      `/api/project/media?path=${encodeURIComponent(props.params.path)}&workspace=${encodeURIComponent(workspaceId)}`,
+      `/api/project/media?path=${encodeURIComponent(props.params.path)}&workspace=${encodeURIComponent(workspaceId)}&revision=${revision}`,
     )
     const filename = props.params.path.split('/').pop() ?? props.params.path
     return (
