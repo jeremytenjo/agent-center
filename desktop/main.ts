@@ -13,7 +13,6 @@ import {
   session,
   Tray,
   Menu,
-  nativeImage,
   Notification,
   utilityProcess,
 } from 'electron'
@@ -42,6 +41,8 @@ import {
   type TitleBarMenuState,
 } from './buildTitleBarMenu/buildTitleBarMenu'
 import { buildTrayMenu, trayCountTitle } from './tray/tray'
+import { createAppTray } from './tray/createAppTray/createAppTray'
+import { startPromoteTray } from './promoteTray/promoteTray'
 import { readInspectorRequest } from './inspectorRequest/inspectorRequest'
 import { launchScreenHtml } from './launchScreenHtml/launchScreenHtml'
 import { projectTransitionHtml } from './projectTransition/projectTransition'
@@ -745,8 +746,8 @@ const notificationHub = createNotificationHub({
     tray?.setTitle(trayCountTitle({ count }), { fontType: 'monospacedDigit' })
     tray?.setToolTip(
       count > 0
-        ? `Agent Center · ${count} unread notification${count === 1 ? '' : 's'}`
-        : 'Agent Center',
+        ? `${app.getName()} · ${count} unread notification${count === 1 ? '' : 's'}`
+        : app.getName(),
     )
   },
 })
@@ -1436,16 +1437,15 @@ if (hasSingleInstanceLock)
       const target = windowFor(event.sender)
       if (target) target.editableFocus = editable === true
     })
-    const trayIcon = nativeImage
-      .createFromPath(path.join(home, 'public', 'agent-center-logo.png'))
-      .resize({ width: 18, height: 18 })
-    tray = new Tray(trayIcon)
-    tray.setToolTip('Agent Center')
-    tray.on('click', () => {
-      void showTrayMenu()
-    })
-    tray.on('right-click', () => {
-      void showTrayMenu()
+    tray = createAppTray({ home, build, onOpen: () => void showTrayMenu() })
+    startPromoteTray({
+      host: { build, home, userData, phase: () => hostUpdater.phase() },
+      open: () => {
+        const target = recentWindow()
+        if (!target) return void openProjectsWindow().catch(reportError)
+        focusWindow(target)
+        target.window.webContents.send('host:open-promotion')
+      },
     })
     const layoutPath = (
       project: string,

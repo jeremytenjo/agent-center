@@ -184,6 +184,8 @@ declare global {
        * restarts into it once no agent runs; Agent Center Preview only prepares it.
        */
       updateHost?: (selection?: PromotionSelection) => Promise<unknown>
+      /** The menu bar Promote item asks this window to open the Promote review. */
+      onOpenPromotion?: (callback: () => void) => () => void
       /** Restores the previous snapshot and restarts; refused while an agent runs. */
       rollbackHost?: () => Promise<unknown>
       /** Starts a Database Update Agent conversation in the Agent Center project. */

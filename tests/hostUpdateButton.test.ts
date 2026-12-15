@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { titleBarUpdate } from '../src/components/HostUpdateButton/HostUpdateButton'
+import { titleBarUpdate } from '../src/lib/hostUpdate/titleBarUpdate/titleBarUpdate'
 import type { HostView } from '../src/components/PreviewWorkspace/NativePreview'
 
 const snapshot = (commit: string) => ({

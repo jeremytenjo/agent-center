@@ -198,8 +198,8 @@ export async function readHostView(props: {
   if (!repo)
     return {
       available: false as const,
-      isHostProject: false,
-      runningFromSnapshot: false,
+      isHostProject: false as const,
+      runningFromSnapshot: false as const,
       build: props.build,
     }
   const status = await hostStatus({ repo, userData: props.userData })
