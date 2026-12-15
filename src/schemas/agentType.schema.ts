@@ -135,6 +135,16 @@ export const CUSTOM_AGENT_CREATOR_TYPE_PROMPT = [
   '- Global types shared by every project are managed in Agent Center settings; if the person wants one, tell them where to create it instead of writing a global file.',
 ].join('\n')
 
+/**
+ * Built-in types that ship their own model instead of starting on the
+ * person's default model. A per-type default in settings still wins, and an
+ * unconnected model falls back to a connected one.
+ */
+export const builtInAgentTypeModels: Record<string, { modelId: string; effort: string }> =
+  {
+    [CUSTOM_AGENT_CREATOR_TYPE_ID]: { modelId: 'claude-haiku-5-5', effort: 'medium' },
+  }
+
 /** The type this built-in absorbed; stored copies are dropped on read. */
 export const LEGACY_AGENT_CENTER_ASSISTANT_TYPE_ID = 'agent-center-assistant'
 

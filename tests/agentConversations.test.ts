@@ -202,6 +202,7 @@ test('the Database Update Agent works in the checkout even where agents get work
     assert.equal(creator.agentWorktree, false)
     assert.equal(creator.typeBuiltIn, true)
     assert.equal(creator.typeName, 'Custom Agent Creator')
+    assert.equal(creator.modelId, 'claude-haiku-5-5')
   } finally {
     await fixture.cleanup()
   }

@@ -20,6 +20,7 @@ import {
   SETUP_ASSISTANT_AGENT_TYPE_PROMPT,
   agentTypeInputSchema,
   agentTypeSchema,
+  builtInAgentTypeModels,
   agentTypeUpdateInputSchema,
   agentTypesFileSchema,
   type AgentType,
@@ -180,8 +181,8 @@ export function builtInCustomAgentCreatorType(): AgentType {
     description:
       'Helps you design a custom agent type for this project: it asks what the agent should do, drafts its prompt and defaults, and saves the type once you approve.',
     systemPrompt: CUSTOM_AGENT_CREATOR_TYPE_PROMPT,
-    defaultModelId: defaultAgentModelSettings.defaultModelId,
-    defaultEffort: defaultAgentModelSettings.defaultEffort,
+    defaultModelId: builtInAgentTypeModels[CUSTOM_AGENT_CREATOR_TYPE_ID].modelId,
+    defaultEffort: builtInAgentTypeModels[CUSTOM_AGENT_CREATOR_TYPE_ID].effort,
     builtIn: true,
     instructionProfile: 'general' as const,
     requiresFeature: false,
