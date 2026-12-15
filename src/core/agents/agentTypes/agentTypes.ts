@@ -8,6 +8,8 @@ import {
   LEGACY_FEATURE_AGENT_TYPE_ID,
   CONTENT_AGENT_TYPE_ID,
   CONTENT_AGENT_TYPE_PROMPT,
+  CUSTOM_AGENT_CREATOR_TYPE_ID,
+  CUSTOM_AGENT_CREATOR_TYPE_PROMPT,
   DATABASE_UPDATE_AGENT_TYPE_ID,
   DATABASE_UPDATE_AGENT_TYPE_PROMPT,
   LEGACY_CONTENT_AGENT_TYPE_ID,
@@ -171,6 +173,23 @@ export function builtInDatabaseUpdateAgentType(): AgentType {
   })
 }
 
+export function builtInCustomAgentCreatorType(): AgentType {
+  return agentTypeSchema.parse({
+    id: CUSTOM_AGENT_CREATOR_TYPE_ID,
+    name: 'Custom Agent Creator',
+    description:
+      'Helps you design a custom agent type for this project: it asks what the agent should do, drafts its prompt and defaults, and saves the type once you approve.',
+    systemPrompt: CUSTOM_AGENT_CREATOR_TYPE_PROMPT,
+    defaultModelId: defaultAgentModelSettings.defaultModelId,
+    defaultEffort: defaultAgentModelSettings.defaultEffort,
+    builtIn: true,
+    instructionProfile: 'general' as const,
+    requiresFeature: false,
+    createdAt: builtInTimestamp,
+    updatedAt: builtInTimestamp,
+  })
+}
+
 const builtInAgentTypes = (): AgentType[] => [
   builtInFeatureAgentType(),
   builtInSetupAssistantAgentType(),
@@ -178,6 +197,7 @@ const builtInAgentTypes = (): AgentType[] => [
   builtInContentAgentType(),
   builtInManagerAgentType(),
   builtInDatabaseUpdateAgentType(),
+  builtInCustomAgentCreatorType(),
 ]
 
 /**

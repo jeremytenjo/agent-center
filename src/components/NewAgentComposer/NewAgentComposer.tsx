@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import useSWR from 'swr'
 import {
   BotIcon,
+  BotMessageSquareIcon,
   CheckIcon,
   ChevronDownIcon,
   DatabaseIcon,
@@ -24,6 +25,7 @@ import {
 } from '../ui/dropdown-menu'
 import {
   CONTENT_AGENT_TYPE_ID,
+  CUSTOM_AGENT_CREATOR_TYPE_ID,
   DATABASE_UPDATE_AGENT_TYPE_ID,
   MANAGER_AGENT_TYPE_ID,
   SETUP_ASSISTANT_AGENT_TYPE_ID,
@@ -57,6 +59,7 @@ const agentTypeIcons: Record<string, LucideIcon> = {
   [CONTENT_AGENT_TYPE_ID]: PenLineIcon,
   [MANAGER_AGENT_TYPE_ID]: WorkflowIcon,
   [DATABASE_UPDATE_AGENT_TYPE_ID]: DatabaseIcon,
+  [CUSTOM_AGENT_CREATOR_TYPE_ID]: BotMessageSquareIcon,
 }
 const iconOf = (type: AgentType | null): LucideIcon =>
   (type && agentTypeIcons[type.id]) ?? BotIcon

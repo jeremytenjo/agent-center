@@ -29,6 +29,7 @@ test('the built-in Task type is startable without a feature and owns the task pr
       .sort()
     assert.deepEqual(ids, [
       'content-agent',
+      'custom-agent-creator',
       'database-update-agent',
       'feature-agent',
       'manager',

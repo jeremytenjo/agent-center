@@ -27,6 +27,7 @@ import {
   setAgentTypeDefault,
 } from '../src/core/agents/agentModelSettings/agentModelSettings'
 import {
+  CUSTOM_AGENT_CREATOR_TYPE_ID,
   DATABASE_UPDATE_AGENT_TYPE_ID,
   FEATURE_AGENT_TYPE_ID,
 } from '../src/schemas/agentType.schema'
@@ -193,6 +194,14 @@ test('the Database Update Agent works in the checkout even where agents get work
     assert.equal(database.agentWorktree, false)
     assert.equal(database.typeBuiltIn, true)
     assert.equal(database.typeName, 'Database Update Agent')
+    // It writes the project's local agent types file, so it runs at the root.
+    const creator = await createAgentConversation({
+      root: fixture.root,
+      input: { typeId: CUSTOM_AGENT_CREATOR_TYPE_ID },
+    })
+    assert.equal(creator.agentWorktree, false)
+    assert.equal(creator.typeBuiltIn, true)
+    assert.equal(creator.typeName, 'Custom Agent Creator')
   } finally {
     await fixture.cleanup()
   }
