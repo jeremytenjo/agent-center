@@ -309,7 +309,12 @@
   background-color: var(--background);
   padding-inline: 4px;
 }
-/* Dockview's own tab selectors outrank class rules, so sub tabs set its variables. */
+/*
+ * Dockview's own tab selectors outrank class rules, so sub tabs set its
+ * variables. Dockview puts the theme class on a wrapper above the element with
+ * this class, so the variables go on this element, which holds the tabs.
+ */
+.agent-center-subtabs,
 .agent-center-subtabs.dockview-theme-dark,
 .agent-center-subtabs .dockview-theme-dark {
   --dv-activegroup-visiblepanel-tab-background-color: var(--accent);
