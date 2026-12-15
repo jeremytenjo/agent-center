@@ -124,6 +124,25 @@ function writeQueue(props: {
   return next
 }
 
+/** The stored queue of an agent conversation, as its pane reads it. */
+export function conversationQueueKey(props: { conversationId: string }): { key: string } {
+  return { key: `ac:agent-queue:conversation:${props.conversationId}` }
+}
+
+/**
+ * Adds a message to a conversation's stored queue before its pane opens. The
+ * pane sends it once loaded, showing the message and its working state while
+ * the agent starts instead of waiting for the server to accept the turn.
+ */
+export async function enqueueConversationMessage(props: {
+  conversationId: string
+  message: ComposerQueuedMessage
+}): Promise<void> {
+  const key = projectStorageKey(conversationQueueKey(props))
+  const { messages } = await readQueue({ key })
+  await writeQueue({ key, messages: [...messages, props.message] })
+}
+
 export function useConversationQueue(props: { queueKey: string | null }): {
   messages: ComposerQueuedMessage[]
   setMessages: (value: SetStateAction<ComposerQueuedMessage[]>) => void

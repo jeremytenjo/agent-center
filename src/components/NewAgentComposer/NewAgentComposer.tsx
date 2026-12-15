@@ -38,10 +38,10 @@ import { apiGet, apiPost } from '../../utils/api'
 import { capitalizeName } from '../../lib/formatName'
 import { cn } from '../../lib/utils'
 import { writeAgentDraft } from '../../lib/agentDrafts'
+import { enqueueConversationMessage } from '../../hooks/useConversationQueue/useConversationQueue'
 import {
   attachmentLimitError,
   attachmentsFit,
-  encodeAttachments,
 } from '../../lib/chatAttachments/chatAttachments'
 
 export type NewAgentComposerProps = {
@@ -135,10 +135,11 @@ export function NewAgentComposer(props: NewAgentComposerProps) {
         },
       })
       conversationId = created.conversation.id
-      const encoded = await encodeAttachments({ files: attachments })
-      await apiPost({
-        path: `/api/agent-conversations/${encodeURIComponent(conversationId)}/messages`,
-        body: { message: text, attachments: encoded.attachments },
+      // The conversation pane sends the first message from its queue, so the
+      // message and the working state show at once while the agent starts.
+      await enqueueConversationMessage({
+        conversationId,
+        message: { id: `queued-${Date.now()}`, text, files: attachments },
       })
       setDraft('')
       setAttachments([])

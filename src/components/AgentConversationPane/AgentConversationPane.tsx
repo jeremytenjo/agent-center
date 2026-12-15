@@ -24,7 +24,10 @@ import {
 } from '../ConversationThread/ConversationThread'
 import { AgentComposer, type ComposerQueuedMessage } from '../AgentComposer/AgentComposer'
 import { AgentQuestionCard } from '../AgentInteractionCards/AgentInteractionCards'
-import { useConversationQueue } from '../../hooks/useConversationQueue/useConversationQueue'
+import {
+  conversationQueueKey,
+  useConversationQueue,
+} from '../../hooks/useConversationQueue/useConversationQueue'
 import {
   useOptimisticMessages,
   type OptimisticChatMessage,
@@ -39,6 +42,7 @@ import type {
 } from '../../schemas/agentType.schema'
 import { useAgentRequestAnswers } from './utils/useAgentRequestAnswers/useAgentRequestAnswers'
 import { apiGet, apiPost, apiUrl } from '../../utils/api'
+import { loadConversationAttachments } from './utils/loadConversationAttachments/loadConversationAttachments'
 import {
   agentDraftKey,
   readAgentDraft,
@@ -187,7 +191,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     ready: queueReady,
     error: queueError,
   } = useConversationQueue({
-    queueKey: `ac:agent-queue:conversation:${props.conversationId}`,
+    queueKey: conversationQueueKey({ conversationId: props.conversationId }).key,
   })
   const messagesRef = useRef<HTMLDivElement | null>(null)
   const composerRef = useRef<HTMLTextAreaElement | null>(null)
@@ -374,9 +378,11 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     setQueueOpen(true)
     queuePaused.current = false
   }
+  // A queued message leaves the queue as it is sent; a send that fails puts it back.
   const sendQueued = async (message: ComposerQueuedMessage): Promise<void> => {
-    if (await send({ text: message.text, files: message.files }))
-      setQueuedMessages((current) => current.filter((item) => item.id !== message.id))
+    setQueuedMessages((current) => current.filter((item) => item.id !== message.id))
+    if (!(await send({ text: message.text, files: message.files })))
+      setQueuedMessages((current) => [message, ...current])
   }
   useEffect(() => {
     if (
@@ -391,23 +397,14 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     void sendQueued(queuedMessages[0])
   }, [queueReady, busy, sending, conversation?.id, queuedMessages.length])
 
-  const loadAttachments = async (ids: string[]): Promise<File[]> => {
-    return Promise.all(
-      ids.map(async (id) => {
-        const file = conversation?.messages
-          .flatMap((message) => message.attachments ?? [])
-          .find((item) => item.id === id)
-        if (!file) throw new Error('An attachment is no longer available.')
-        const response = await fetch(
-          apiUrl(
-            `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/attachments/${encodeURIComponent(id)}`,
-          ),
-        )
-        if (!response.ok) throw new Error(`Could not load ${file.name}.`)
-        return new File([await response.blob()], file.name)
-      }),
-    )
-  }
+  const loadAttachments = async (ids: string[]): Promise<File[]> =>
+    (
+      await loadConversationAttachments({
+        conversationId: props.conversationId,
+        messages: conversation?.messages ?? [],
+        ids,
+      })
+    ).files
   const editMessage = async (text: string, ids: string[] = []): Promise<void> => {
     try {
       const files = await loadAttachments(ids)

@@ -4,6 +4,7 @@ import { userEvent } from 'vitest/browser'
 import { SWRConfig } from 'swr'
 
 import { AgentConversationPane } from '../../src/components/AgentConversationPane/AgentConversationPane'
+import { enqueueConversationMessage } from '../../src/hooks/useConversationQueue/useConversationQueue'
 import {
   aiProviderRequiredMessage,
   codexSignInRequiredMessage,
@@ -176,4 +177,56 @@ test('typing part of a setup option in the composer picks it', async () => {
   await userEvent.keyboard('{Enter}')
   await expect.poll(() => posted).toContain('/api/project/git-init')
   expect(posted.some((path) => path.endsWith('/messages'))).toBe(false)
+})
+
+test('a first message queued before the pane opens shows with the working state while it sends', async () => {
+  const posts: string[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (path: string, init?: RequestInit) => {
+      if (init?.method === 'POST' && path.endsWith('/messages')) {
+        posts.push(path)
+        // The server answers only once the agent has started its turn.
+        return new Promise<Response>(() => undefined)
+      }
+      const responses: Record<string, unknown> = {
+        '/api/agent-conversations/first-message': {
+          conversation: {
+            id: 'first-message',
+            typeId: 'task',
+            typeName: 'Task',
+            modelId: 'deepseek-flash',
+            effort: 'medium',
+            messages: [],
+          },
+          busy: false,
+        },
+        '/api/agent-models': readyModels,
+        '/api/project/config': {
+          source: 'config',
+          diagnostics: [],
+          config: { preview: {} },
+        },
+        '/api/project/git-checkout': { isRepo: true },
+      }
+      return Response.json(responses[path] ?? {})
+    }),
+  )
+  await enqueueConversationMessage({
+    conversationId: 'first-message',
+    message: { id: 'queued-first', text: 'Create a logo for this repo', files: [] },
+  })
+
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <AgentConversationPane conversationId='first-message' />
+    </SWRConfig>,
+  )
+
+  await expect.element(screen.getByText('Create a logo for this repo')).toBeVisible()
+  await expect
+    .element(screen.getByRole('status').filter({ hasText: /Working/ }))
+    .toBeVisible()
+  await expect.element(screen.getByText(/1 queued/)).not.toBeInTheDocument()
+  expect(posts).toEqual(['/api/agent-conversations/first-message/messages'])
 })
