@@ -393,6 +393,36 @@ function readEntry(props: Index & { entry: ContentCandidate; id: string }) {
   }
 }
 
+/** The ids of the posts at these repository paths (entry folders), keyed by path. */
+export async function postIdsAtPaths(props: {
+  project: ActivityProject
+  paths: string[]
+}): Promise<{ ids: Record<string, string> }> {
+  if (!props.paths.length) return { ids: {} }
+  const index = await openIndex(props)
+  return runTransaction({
+    database: index.database,
+    run: () => {
+      reconcile(index)
+      const select = index.database.prepare(`
+        SELECT content_id FROM content_entries
+        WHERE project_id = ? AND checkout = ? AND path = ? AND category = 'posts'
+        AND content_id IS NOT NULL LIMIT 1
+      `)
+      const ids: Record<string, string> = {}
+      for (const path of new Set(props.paths)) {
+        const row = select.get(
+          index.project.projectId,
+          index.project.repositoryRoot,
+          path,
+        )
+        if (row?.content_id) ids[path] = String(row.content_id)
+      }
+      return { ids }
+    },
+  }).result
+}
+
 export async function loadContent(props: { project: ActivityProject; id: string }) {
   const index = await openIndex(props)
   return runTransaction({

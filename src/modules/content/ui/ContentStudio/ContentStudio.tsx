@@ -29,7 +29,8 @@ import { ContentGeneration, type GenerationTarget } from './ContentGeneration'
 import { StudioSectionBar } from './StudioSectionBar/StudioSectionBar'
 import { PostsHome } from './PostsHome/PostsHome'
 import { StudioSettings } from './StudioSettings/StudioSettings'
-import { PostAgentChat } from './PostAgentChat/PostAgentChat'
+import { PostAgentButton } from './PostAgentButton/PostAgentButton'
+import { startPostConversation } from './utils/startPostConversation/startPostConversation'
 
 type StudioPage = 'posts' | 'opportunities' | 'settings'
 
@@ -119,8 +120,13 @@ export function ContentStudio(props: {
           },
         },
       })
-      if (result.entry)
-        openPost({ projectId: currentProjectId, id: result.entry.metadata.id })
+      if (result.entry) {
+        const reference = { projectId: currentProjectId, id: result.entry.metadata.id }
+        openPost(reference)
+        // Every new post gets its Content Agent conversation in the agents rail.
+        await startPostConversation(reference).catch(() => undefined)
+        void mutate((key) => Array.isArray(key) && key[0] === 'post-conversation')
+      }
       setCreating(undefined)
       void mutate((key) => Array.isArray(key) && key[0] === 'studio-list')
     } catch (error) {
@@ -196,6 +202,11 @@ export function ContentStudio(props: {
                       editor.projectId === currentProjectId ? onOpenFile : undefined
                     }
                     onOpenSettings={() => setPage('settings')}
+                    actions={
+                      editor.projectId === currentProjectId ? (
+                        <PostAgentButton reference={editor} active={postsVisible} />
+                      ) : undefined
+                    }
                     onChanged={() => {
                       void mutate(
                         (key) =>
@@ -205,12 +216,6 @@ export function ContentStudio(props: {
                     }}
                   />
                 </div>
-                <PostAgentChat
-                  key={editor.projectId + editor.id}
-                  reference={editor}
-                  active={postsVisible}
-                  canChat={editor.projectId === currentProjectId}
-                />
               </div>
             ) : (
               <PostsHome

@@ -1,3 +1,4 @@
+import type { AgentConversation } from '../../../schemas/agentType.schema'
 import { buildAgentPrompt } from '../../../core/agents/agentPrompt/buildAgentPrompt'
 import { resolveFeaturesRoot } from '../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import {
@@ -18,6 +19,8 @@ export async function conversationInstructions(props: {
   systemPrompt: string
   /** Runtime guidance that overrides the snapshot, such as the current handoff tools. */
   runtimeGuidance?: string | null
+  /** What the conversation is about, such as its post. */
+  subject?: AgentConversation['subject']
 }): Promise<string> {
   const { featuresPath } = await resolveFeaturesRoot({ root: props.root })
   const basePrompt = buildAgentPrompt({
@@ -30,6 +33,9 @@ export async function conversationInstructions(props: {
   return [
     appendCapabilityPrompts({ basePrompt, capabilities }).prompt,
     props.runtimeGuidance?.trim(),
+    props.subject?.kind === 'post'
+      ? `This conversation is about one post: the Content Studio post whose front matter id is \`${props.subject.contentId}\`. Find its index.md under a content/posts/ folder before you work on it.`
+      : undefined,
   ]
     .filter(Boolean)
     .join('\n\n')

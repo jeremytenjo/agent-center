@@ -6,7 +6,7 @@
   "src/core/agents/mergeReview/mergeReview.ts": 1109,
   "src/core/validation/validatePlan/validatePlan.ts": 932,
   "src/modules/content/core/publishing/publishingQueue/publishingQueue.ts": 905,
-  "src/modules/content/ui/ContentStudio/ContentEditor.tsx": 862,
+  "src/modules/content/ui/ContentStudio/ContentEditor.tsx": 855,
   "src/modules/content/ui/ContentStudio/WritingStudio.tsx": 1152,
   "src/pages/AgentCenterPage/AgentCenterPage.tsx": 1577,
   "src/pages/AgentCenterPage/AgentSidebar/AgentSidebar.tsx": 2052,
@@ -17,6 +17,6 @@
   "src/pages/WorkspacePage/WebsitePanel/WebsitePanel.tsx": 848,
   "src/pages/WorkspacePage/WebsiteToolbar.tsx": 850,
   "src/server/agents/agentRunner/agentRunner.ts": 2442,
-  "src/server/agents/conversationRunner/conversationRunner.ts": 1100,
+  "src/server/agents/conversationRunner/conversationRunner.ts": 1099,
   "src/server/agents/runtimeRecovery/supervisor.ts": 1151
 }

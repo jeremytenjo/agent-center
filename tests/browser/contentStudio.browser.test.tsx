@@ -671,38 +671,44 @@ test('Content Studio Settings holds sources, writing settings and publishing acc
   await expect.element(screen.getByRole('heading', { name: 'Posts' })).toBeVisible()
 })
 
-test('a post starts its own Content Agent chat with the post file in the kickoff', async () => {
+function postAgentFetch(props: {
+  posts: { url: string; body: Record<string, unknown> }[]
+  conversation: () => { id: string } | null
+  onCreate?: () => void
+}) {
   const draft = { id: 'launch', title: 'Launch notes', status: 'draft' }
+  return vi.fn(async (url: string, request?: RequestInit) => {
+    const body = JSON.parse(String(request?.body ?? '{}'))
+    props.posts.push({ url: String(url), body })
+    if (String(url).includes('/api/content/publishing'))
+      return Response.json({ ...studioCatalog, accounts: [], destinations: [], jobs: [] })
+    if (!String(url).startsWith('/api/content'))
+      return Response.json({ error: { message: 'Not mocked' } }, { status: 404 })
+    if (body.operation === 'projects') return Response.json(studioCatalog)
+    if (body.operation === 'list')
+      return Response.json({ ...studioCatalog, entries: [postRow(draft)] })
+    if (body.operation === 'post.conversations')
+      return Response.json({ conversations: {} })
+    if (body.operation === 'post.conversation') {
+      if (body.create) props.onCreate?.()
+      return Response.json({ conversation: props.conversation() })
+    }
+    if (body.operation === 'mutate') return Response.json({ entry: postEntry(draft) })
+    if (body.operation === 'load') return Response.json({ entry: postEntry(draft) })
+    return Response.json({})
+  })
+}
+
+test('a post opens its Content Agent conversation in the agents rail, not beside the editor', async () => {
+  window.location.hash = '#/'
   const posts: { url: string; body: Record<string, unknown> }[] = []
   let created = false
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url: string, request?: RequestInit) => {
-      const body = JSON.parse(String(request?.body ?? '{}'))
-      posts.push({ url: String(url), body })
-      if (String(url).includes('/api/content/publishing'))
-        return Response.json({
-          ...studioCatalog,
-          accounts: [],
-          destinations: [],
-          jobs: [],
-        })
-      if (String(url).includes('/api/agent-conversations/post-chat/messages'))
-        return Response.json({ ok: true })
-      // The chat pane's own requests are out of scope here.
-      if (!String(url).startsWith('/api/content'))
-        return Response.json({ error: { message: 'Not mocked' } }, { status: 404 })
-      if (body.operation === 'projects') return Response.json(studioCatalog)
-      if (body.operation === 'list')
-        return Response.json({ ...studioCatalog, entries: [postRow(draft)] })
-      if (body.operation === 'post.conversations')
-        return Response.json({ conversations: {} })
-      if (body.operation === 'post.conversation') {
-        if (body.create) created = true
-        return Response.json({ conversation: created ? { id: 'post-chat' } : null })
-      }
-      if (body.operation === 'load') return Response.json({ entry: postEntry(draft) })
-      return Response.json({})
+    postAgentFetch({
+      posts,
+      conversation: () => (created ? { id: 'post-chat' } : null),
+      onCreate: () => (created = true),
     }),
   )
   const screen = await render(
@@ -711,10 +717,11 @@ test('a post starts its own Content Agent chat with the post file in the kickoff
     </SWRConfig>,
   )
   await screen.getByRole('button', { name: 'Launch notes' }).click()
-  await screen.getByRole('button', { name: 'Start chat' }).click()
-  await expect
-    .poll(() => posts.some((post) => post.url.includes('/post-chat/messages')))
-    .toBe(true)
+  await expect.element(screen.getByRole('button', { name: 'Start agent' })).toBeVisible()
+  expect(document.querySelector('[aria-label="Content Agent chat"]')).toBeNull()
+  await screen.getByRole('button', { name: 'Start agent' }).click()
+  await expect.poll(() => window.location.hash).toContain('conversation=post-chat')
+  await expect.element(screen.getByRole('button', { name: 'Open agent' })).toBeVisible()
   expect(
     posts.find((post) => post.body.operation === 'post.conversation' && post.body.create)
       ?.body,
@@ -724,7 +731,29 @@ test('a post starts its own Content Agent chat with the post file in the kickoff
     id: 'launch',
     create: true,
   })
-  const kickoff = posts.find((post) => post.url.includes('/post-chat/messages'))!
-  expect(String(kickoff.body.message)).toContain('content/posts/launch/index.md')
-  expect(String(kickoff.body.message)).toContain('"Launch notes"')
+})
+
+test('creating a post starts its Content Agent conversation in the agents rail', async () => {
+  window.location.hash = '#/'
+  const posts: { url: string; body: Record<string, unknown> }[] = []
+  vi.stubGlobal(
+    'fetch',
+    postAgentFetch({ posts, conversation: () => ({ id: 'post-chat' }) }),
+  )
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
+      <ContentStudio workspaceId='main' />
+    </SWRConfig>,
+  )
+  await screen.getByRole('button', { name: 'Create post' }).click()
+  await screen.getByRole('textbox', { name: 'Title' }).fill('Launch notes')
+  await screen.getByRole('dialog').getByRole('button', { name: 'Create post' }).click()
+  await expect.poll(() => window.location.hash).toContain('conversation=post-chat')
+  const order = posts.flatMap((post) =>
+    post.body.operation === 'mutate' ||
+    (post.body.operation === 'post.conversation' && post.body.create)
+      ? [String(post.body.operation)]
+      : [],
+  )
+  expect(order).toEqual(['mutate', 'post.conversation'])
 })

@@ -191,11 +191,10 @@ export function createConversationRunner(props: {
     conversation: ResolvedConversation['conversation'],
     handoff: HandoffCapability,
   ) =>
+    // The snapshot's type, prompt and subject, with the current handoff tools.
     conversationInstructions({
+      ...conversation,
       root: props.root,
-      typeId: conversation.typeId,
-      typeName: conversation.typeName,
-      systemPrompt: conversation.systemPrompt,
       runtimeGuidance: handoff.guidance,
     })
   // The handoff tools and guidance this turn gets, bound to the conversation by its credential.

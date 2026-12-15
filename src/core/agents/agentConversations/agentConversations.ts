@@ -26,6 +26,7 @@ import {
   agentConversationSchema,
   migrateAgentTypeId,
   agentConversationUpdateInputSchema,
+  CONTENT_AGENT_TYPE_ID,
   DATABASE_UPDATE_AGENT_TYPE_ID,
   MANAGER_AGENT_TYPE_ID,
   conversationChangeDiffLimit,
@@ -384,11 +385,13 @@ export async function createAgentConversation(props: {
     systemPrompt: type.systemPrompt,
     modelId: input.modelId ?? resolved.modelId,
     effort: input.effort ?? resolved.effort,
-    // A post conversation edits the post in the repository, so Content Studio
-    // shows its changes live, and the Database Update Agent works on main
-    // itself; neither runs in an agent worktree.
+    // The Content Agent edits posts in the repository, so Content Studio shows
+    // its changes live, and the Database Update Agent works on main itself;
+    // neither runs in an agent worktree.
     agentWorktree:
-      input.subject || (type.builtIn && type.id === DATABASE_UPDATE_AGENT_TYPE_ID)
+      input.subject ||
+      (type.builtIn &&
+        (type.id === DATABASE_UPDATE_AGENT_TYPE_ID || type.id === CONTENT_AGENT_TYPE_ID))
         ? false
         : (projectConfig.config.workspaces?.agentWorktrees ?? false),
     ...(input.subject ? { subject: input.subject } : {}),
@@ -563,6 +566,26 @@ export async function updateAgentConversationRuntime(props: {
     ...(props.patch.lastActivityAt !== undefined
       ? { lastActivityAt: props.patch.lastActivityAt }
       : {}),
+    updatedAt: new Date().toISOString(),
+  })
+  await writeConversationFile({ root: props.root, conversation })
+  return conversation
+}
+
+/**
+ * Ties a conversation to what it is about, such as the post a Content Agent
+ * conversation created. A conversation already tied to something keeps it.
+ */
+export async function setAgentConversationSubject(props: {
+  root: string
+  id: string
+  subject: NonNullable<AgentConversation['subject']>
+}): Promise<AgentConversation> {
+  const existing = await readConversation({ root: props.root, id: props.id })
+  if (existing.subject) return existing
+  const conversation = agentConversationSchema.parse({
+    ...existing,
+    subject: props.subject,
     updatedAt: new Date().toISOString(),
   })
   await writeConversationFile({ root: props.root, conversation })

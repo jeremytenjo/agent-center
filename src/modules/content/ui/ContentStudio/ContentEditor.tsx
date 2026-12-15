@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import useSWR from 'swr'
 import { ArrowLeftIcon, SaveIcon, PanelRightIcon } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
@@ -34,6 +34,7 @@ import {
 import { useContentRecovery } from './useContentRecovery/useContentRecovery'
 import { PostPublishing } from './Publishing/PostPublishing'
 import { GeneratedContentInspector } from './GeneratedContentInspector'
+import { listFields } from './utils/contentListFields/contentListFields'
 import { MarkdownEditor } from '../../../../components/MarkdownEditor/MarkdownEditor'
 import { uniqueMediaName } from '../../../../lib/uniqueMediaName/uniqueMediaName'
 
@@ -67,17 +68,6 @@ function clearRetainedDraft(props: { key: string }) {
     window.removeEventListener('beforeunload', warnBeforeDiscardingDrafts)
 }
 
-const listFields = [
-  ['tags', 'Tags'],
-  ['audience', 'Audience'],
-  ['destinations', 'Publishing destinations'],
-  ['contexts', 'Development context IDs'],
-  ['features', 'Associated features'],
-  ['relatedPosts', 'Related content IDs'],
-  ['revisions', 'Git revisions'],
-  ['knowledgeRecords', 'Knowledge record IDs'],
-] as const
-
 export function ContentEditor(props: {
   reference: ContentReference
   projectName: string
@@ -87,6 +77,8 @@ export function ContentEditor(props: {
   onGenerate?: () => void
   onOpenFile?: (path: string) => void
   onOpenSettings?: () => void
+  /** Extra toolbar actions, such as opening the post's agent. */
+  actions?: ReactNode
 }) {
   const { projectId, id } = props.reference
   const { data, error, mutate, isLoading } = useSWR<{ entry: StudioEntry }>(
@@ -290,6 +282,7 @@ export function ContentEditor(props: {
             Generate from entry
           </Button>
         )}
+        {props.actions}
         <Button
           size='sm'
           variant='outline'

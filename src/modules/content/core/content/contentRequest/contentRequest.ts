@@ -163,10 +163,11 @@ export async function contentRequest(props: {
         message: 'Open this project in its own window to chat about its posts.',
       })
     if (request.operation === 'post.conversations')
-      return postConversations({ root: props.root, contentIds: request.ids })
+      return postConversations({ root: props.root, project, contentIds: request.ids })
     const { entry } = await loadContent({ project, id: request.id })
     return postConversation({
       root: props.root,
+      project,
       contentId: entry.metadata.id,
       title: entry.metadata.title,
       create: request.create,
