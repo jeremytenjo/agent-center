@@ -1,3 +1,4 @@
+import { projectStorageKey } from '../../lib/projectStorage/projectStorage'
 import { useSyncExternalStore } from 'react'
 import {
   agentSidebarWidthKey,
@@ -7,28 +8,57 @@ import {
 const storageKey = 'ac:composer-view'
 const changeEvent = 'ac:composer-view-change'
 
+/** The desktop app's value for this page, read from the host once. */
+let desktopValue: boolean | undefined
+
+/** Outside the desktop app the view is kept in this project's browser storage. */
+function browserKey(): string {
+  return projectStorageKey({ key: storageKey })
+}
+
 export function readComposerView(): boolean {
   if (typeof window === 'undefined') return false
+  const bridge = window.agentCenterDesktop
+  if (bridge?.savedComposerView) {
+    if (desktopValue === undefined) {
+      try {
+        desktopValue = bridge.savedComposerView() === true
+      } catch {
+        desktopValue = false
+      }
+    }
+    return desktopValue
+  }
   try {
-    return window.localStorage.getItem(storageKey) === '1'
+    return window.localStorage.getItem(browserKey()) === '1'
   } catch {
     return false
   }
 }
 
+/**
+ * Turns Composer View on or off and saves it for this project. The desktop app
+ * keeps it with the host, because the page's origin changes on every reload.
+ */
 export function setComposerView(enabled: boolean): void {
   if (typeof window === 'undefined') return
-  try {
-    window.localStorage.setItem(storageKey, enabled ? '1' : '0')
-  } catch {
-    /* The view still changes for this session. */
+  const bridge = window.agentCenterDesktop
+  if (bridge?.saveComposerView) {
+    desktopValue = enabled
+    void bridge.saveComposerView(enabled).catch(() => undefined)
+  } else {
+    try {
+      window.localStorage.setItem(browserKey(), enabled ? '1' : '0')
+    } catch {
+      /* The view still changes for this session. */
+    }
   }
   window.dispatchEvent(new Event(changeEvent))
 }
 
 function subscribe(onChange: () => void): () => void {
   const onStorage = (event: StorageEvent): void => {
-    if (event.key === storageKey) onChange()
+    if (event.key === browserKey()) onChange()
   }
   window.addEventListener(changeEvent, onChange)
   window.addEventListener('storage', onStorage)
@@ -40,8 +70,8 @@ function subscribe(onChange: () => void): () => void {
 
 /**
  * Composer View: the project shell shows only the agents rail, with its
- * composer, and hides the workspace panels and their tabs. Persisted like the
- * agents rail and toggled from the window's More actions menu.
+ * composer, and hides the workspace panels and their tabs. Saved per project
+ * and toggled from the window's More actions menu.
  */
 export function useComposerView(): { enabled: boolean; toggle: () => void } {
   const enabled = useSyncExternalStore(subscribe, readComposerView, () => false)

@@ -90,6 +90,10 @@ declare global {
       setComposerView?: (
         request: { enabled: false } | { enabled: true; width: number },
       ) => Promise<void>
+      /** This project's saved Composer View, read once when the page loads. */
+      savedComposerView?: () => boolean
+      /** Saves Composer View for this project. */
+      saveComposerView?: (enabled: boolean) => Promise<void>
       /** macOS Screen Recording and Accessibility access, which agents inherit. */
       systemPermissions?: () => Promise<SystemPermissionStatus>
       /** Shows the macOS prompt, or opens its System Settings pane once answered. */

@@ -5,6 +5,9 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   toggleAlwaysOnTop: () => ipcRenderer.invoke('window:toggle-always-on-top'),
   setComposerView: (request: unknown) =>
     ipcRenderer.invoke('window:composer-view', request),
+  savedComposerView: (): boolean => ipcRenderer.sendSync('window:read-composer-view'),
+  saveComposerView: (enabled: boolean) =>
+    ipcRenderer.invoke('window:save-composer-view', enabled),
   systemPermissions: () => ipcRenderer.invoke('permissions:status'),
   requestSystemPermission: (permission: string) =>
     ipcRenderer.invoke('permissions:request', permission),

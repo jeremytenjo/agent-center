@@ -103,8 +103,8 @@ import {
   createProjectSwitchQueue,
   projectIsolation,
 } from './projects/projectIsolation/projectIsolation'
-import { readWindowPreferences } from './windowPreferences/windowPreferences'
 import { registerWindowControls } from './windowControls/registerWindowControls'
+import { restoreWindowPin } from './windowControls/restoreWindowPin'
 
 // An Electron Preview of Agent Center runs with its own user data folder, so it
 // never opens the host's projects, settings, or provider accounts.
@@ -878,6 +878,7 @@ async function loadProject(
   await stopServer(target)
   target.project = directory
   target.projectsScreen = isHome
+  restoreWindowPin({ target, userDataDirectory: app.getPath('userData') })
   const browserControlToken = isHome ? undefined : randomBytes(24).toString('hex')
   target.browserControlToken = browserControlToken
   const publishingHostToken = randomBytes(32).toString('hex')
@@ -1272,8 +1273,6 @@ function createAppWindow(props: {
     show: true,
     backgroundColor: '#070708',
     title: props.projectsScreen ? 'Agent Center' : path.basename(props.directory),
-    alwaysOnTop: readWindowPreferences({ directory: app.getPath('userData') })
-      .alwaysOnTop,
     ...(process.platform === 'darwin'
       ? {
           titleBarStyle: 'hiddenInset' as const,
@@ -1407,7 +1406,7 @@ if (hasSingleInstanceLock)
     registerSystemPermissionHandlers()
     registerHandoffControl({ appFrame })
     registerWindowControls({
-      windowOf: (sender) => windowFor(sender)?.window,
+      windowOf: (sender) => windowFor(sender),
       userDataDirectory: app.getPath('userData'),
     })
     /**

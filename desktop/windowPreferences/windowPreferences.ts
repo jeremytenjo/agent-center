@@ -2,35 +2,73 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-export function readWindowPreferences(props: { directory: string }): {
+/** A project window's saved state: Pin to Top and Composer View. */
+export type ProjectWindowPreferences = { alwaysOnTop: boolean; composerView: boolean }
+
+type StoredPreferences = {
+  /** The app-wide pin from before it was saved per project: a fallback only. */
   alwaysOnTop: boolean
-} {
+  projects: Record<string, Partial<ProjectWindowPreferences>>
+}
+
+const fileName = 'window-preferences.json'
+
+function readStored(props: { directory: string }): StoredPreferences {
   try {
     const value: unknown = JSON.parse(
-      readFileSync(join(props.directory, 'window-preferences.json'), 'utf8'),
+      readFileSync(join(props.directory, fileName), 'utf8'),
     )
-    return {
-      alwaysOnTop:
-        !!value &&
-        typeof value === 'object' &&
-        (value as { alwaysOnTop?: unknown }).alwaysOnTop === true,
+    if (!value || typeof value !== 'object') return { alwaysOnTop: false, projects: {} }
+    const record = value as { alwaysOnTop?: unknown; projects?: unknown }
+    const projects: StoredPreferences['projects'] = {}
+    if (record.projects && typeof record.projects === 'object') {
+      for (const [project, entry] of Object.entries(record.projects)) {
+        if (!entry || typeof entry !== 'object') continue
+        const flags = entry as { alwaysOnTop?: unknown; composerView?: unknown }
+        projects[project] = {
+          ...(typeof flags.alwaysOnTop === 'boolean'
+            ? { alwaysOnTop: flags.alwaysOnTop }
+            : {}),
+          ...(typeof flags.composerView === 'boolean'
+            ? { composerView: flags.composerView }
+            : {}),
+        }
+      }
     }
+    return { alwaysOnTop: record.alwaysOnTop === true, projects }
   } catch {
-    return { alwaysOnTop: false }
+    return { alwaysOnTop: false, projects: {} }
   }
 }
 
-export function writeWindowPreferences(props: {
+/** The saved state of a project's window; a project never saved uses the old app-wide pin. */
+export function readProjectWindowPreferences(props: {
   directory: string
-  alwaysOnTop: boolean
+  project: string
+}): ProjectWindowPreferences {
+  const stored = readStored({ directory: props.directory })
+  const entry = stored.projects[props.project] ?? {}
+  return {
+    alwaysOnTop: entry.alwaysOnTop ?? stored.alwaysOnTop,
+    composerView: entry.composerView ?? false,
+  }
+}
+
+/** Saves the given flags for one project and keeps every other project's. */
+export function writeProjectWindowPreferences(props: {
+  directory: string
+  project: string
+  preferences: Partial<ProjectWindowPreferences>
 }): { saved: true } {
-  const target = join(props.directory, 'window-preferences.json')
+  const stored = readStored({ directory: props.directory })
+  stored.projects[props.project] = {
+    ...stored.projects[props.project],
+    ...props.preferences,
+  }
+  const target = join(props.directory, fileName)
   const temporary = join(props.directory, `.window-preferences-${randomUUID()}.tmp`)
   try {
-    writeFileSync(temporary, JSON.stringify({ alwaysOnTop: props.alwaysOnTop }), {
-      encoding: 'utf8',
-      mode: 0o600,
-    })
+    writeFileSync(temporary, JSON.stringify(stored), { encoding: 'utf8', mode: 0o600 })
     renameSync(temporary, target)
     return { saved: true }
   } finally {

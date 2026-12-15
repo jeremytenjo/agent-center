@@ -1,26 +1,45 @@
 import { ipcMain, type BrowserWindow } from 'electron'
 import { setComposerViewWindow, type ComposerViewRequest } from './composerViewWindow'
-import { writeWindowPreferences } from '../windowPreferences/windowPreferences'
+import {
+  readProjectWindowPreferences,
+  writeProjectWindowPreferences,
+} from '../windowPreferences/windowPreferences'
 
-/** The window renderer IPC: Pin to Top and Composer View. */
+export type ControlledWindow = {
+  window: BrowserWindow
+  project: string
+  projectsScreen: boolean
+}
+
+/**
+ * The window renderer IPC: Pin to Top and Composer View. Both are saved per
+ * project, so a reload or a later window of the project restores them.
+ */
 export function registerWindowControls(props: {
-  windowOf: (sender: Electron.WebContents) => BrowserWindow | undefined
+  windowOf: (sender: Electron.WebContents) => ControlledWindow | undefined
   userDataDirectory: string
 }): void {
-  const windowOf = (sender: Electron.WebContents): BrowserWindow => {
-    const window = props.windowOf(sender)
-    if (!window) throw new Error('Invalid window')
-    return window
+  const windowOf = (sender: Electron.WebContents): ControlledWindow => {
+    const target = props.windowOf(sender)
+    if (!target) throw new Error('Invalid window')
+    return target
   }
+  // The Projects screen is not a project, so its state is not saved.
+  const projectOf = (target: ControlledWindow): string | undefined =>
+    target.projectsScreen ? undefined : target.project
   ipcMain.handle('window:toggle-always-on-top', (event) => {
-    const window = windowOf(event.sender)
+    const target = windowOf(event.sender)
+    const { window } = target
     const pinned = !window.isAlwaysOnTop()
     window.setAlwaysOnTop(pinned)
     const actual = window.isAlwaysOnTop()
+    const project = projectOf(target)
+    if (!project) return actual
     try {
-      writeWindowPreferences({
+      writeProjectWindowPreferences({
         directory: props.userDataDirectory,
-        alwaysOnTop: actual,
+        project,
+        preferences: { alwaysOnTop: actual },
       })
     } catch (error) {
       window.setAlwaysOnTop(!pinned)
@@ -29,9 +48,28 @@ export function registerWindowControls(props: {
     return actual
   })
   ipcMain.handle('window:is-always-on-top', (event) =>
-    windowOf(event.sender).isAlwaysOnTop(),
+    windowOf(event.sender).window.isAlwaysOnTop(),
   )
   ipcMain.handle('window:composer-view', (event, request: ComposerViewRequest) => {
-    setComposerViewWindow(windowOf(event.sender), request)
+    setComposerViewWindow(windowOf(event.sender).window, request)
+  })
+  // Read synchronously so the page starts in the saved view, without a flash.
+  ipcMain.on('window:read-composer-view', (event) => {
+    const target = props.windowOf(event.sender)
+    const project = target ? projectOf(target) : undefined
+    event.returnValue = project
+      ? readProjectWindowPreferences({ directory: props.userDataDirectory, project })
+          .composerView
+      : false
+  })
+  ipcMain.handle('window:save-composer-view', (event, enabled: unknown) => {
+    if (typeof enabled !== 'boolean') throw new Error('Invalid composer view')
+    const project = projectOf(windowOf(event.sender))
+    if (!project) return
+    writeProjectWindowPreferences({
+      directory: props.userDataDirectory,
+      project,
+      preferences: { composerView: enabled },
+    })
   })
 }
