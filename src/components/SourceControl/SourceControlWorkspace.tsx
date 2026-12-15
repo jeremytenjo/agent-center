@@ -1,6 +1,5 @@
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
 import {
-  DockviewDefaultTab,
   DockviewReact,
   themeDark,
   type DockviewApi,
@@ -9,6 +8,8 @@ import {
   type IDockviewPanelProps,
 } from 'dockview-react'
 import 'dockview-react/dist/styles/dockview.css'
+import { cn } from 'cn'
+import { PanelTab, panelTabsClassName } from '../PanelTab/PanelTab'
 
 import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
 import { useDockTabCycle } from '../../hooks/useDockTabCycle/useDockTabCycle'
@@ -38,15 +39,11 @@ function WorkspaceTab(props: IDockviewPanelHeaderProps) {
   const panels = useContext(PanelContext)
   const panel = panels[props.api.id]
   return (
-    <div className='flex min-w-0 items-center' title={panel?.tooltip ?? panel?.title}>
-      <DockviewDefaultTab
-        api={props.api}
-        containerApi={props.containerApi}
-        params={props.params}
-        tabLocation={props.tabLocation}
-        hideClose={panel ? !panel.closable : false}
-      />
-    </div>
+    <PanelTab
+      tab={props}
+      tooltip={panel?.tooltip ?? panel?.title}
+      hideClose={panel ? !panel.closable : false}
+    />
   )
 }
 
@@ -215,7 +212,7 @@ export function SourceControlWorkspace(props: {
     <div ref={container} className='size-full min-h-0 min-w-0 overflow-hidden'>
       <PanelContext.Provider value={panelMap}>
         <DockviewReact
-          className='size-full agent-center-subtabs'
+          className={cn('size-full', panelTabsClassName)}
           theme={themeDark}
           components={components}
           defaultTabComponent={WorkspaceTab}

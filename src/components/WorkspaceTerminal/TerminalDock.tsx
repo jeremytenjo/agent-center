@@ -10,7 +10,6 @@ import {
   useState,
 } from 'react'
 import {
-  DockviewDefaultTab,
   DockviewReact,
   themeDark,
   type DockviewApi,
@@ -20,6 +19,8 @@ import {
 } from 'dockview-react'
 import { PlusIcon, TerminalIcon } from 'lucide-react'
 import { Button } from '../ui/button'
+import { cn } from 'cn'
+import { PanelTab, panelTabsClassName } from '../PanelTab/PanelTab'
 import { forgetTerminalCommand } from './utils/terminalCommands/terminalCommands'
 import { useDockPanelVisibility } from '../DockableWorkspace/DockableWorkspace'
 import { Skeleton } from '../ui/skeleton'
@@ -80,24 +81,21 @@ function TerminalPanel(props: IDockviewPanelProps<TerminalParams>) {
 
 function TerminalTab(props: IDockviewPanelHeaderProps) {
   return (
-    <div className='flex min-w-0 items-center gap-1'>
-      <TerminalIcon
-        aria-hidden='true'
-        className='ml-1 size-3.5 shrink-0 text-muted-foreground'
-      />
-      <DockviewDefaultTab
-        api={props.api}
-        containerApi={props.containerApi}
-        params={props.params}
-        tabLocation={props.tabLocation}
-        closeActionOverride={() => {
-          window.dispatchEvent(
-            new CustomEvent('workspace-terminal-close', { detail: props.api.id }),
-          )
-          props.api.close()
-        }}
-      />
-    </div>
+    <PanelTab
+      tab={props}
+      icon={
+        <TerminalIcon
+          aria-hidden='true'
+          className='size-3.5 shrink-0 text-muted-foreground'
+        />
+      }
+      onClose={() => {
+        window.dispatchEvent(
+          new CustomEvent('workspace-terminal-close', { detail: props.api.id }),
+        )
+        props.api.close()
+      }}
+    />
   )
 }
 
@@ -458,7 +456,7 @@ export function TerminalDock() {
     <div ref={element} className='size-full min-h-0 min-w-0 overflow-hidden'>
       <AddTerminalContext.Provider value={add}>
         <DockviewReact
-          className='size-full agent-center-subtabs'
+          className={cn('size-full', panelTabsClassName)}
           theme={themeDark}
           components={components}
           defaultTabComponent={TerminalTab}

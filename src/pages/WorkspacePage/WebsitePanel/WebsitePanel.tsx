@@ -1,9 +1,5 @@
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import {
-  DockviewDefaultTab,
-  type IDockviewPanelHeaderProps,
-  type IDockviewPanelProps,
-} from 'dockview-react'
+import { type IDockviewPanelHeaderProps, type IDockviewPanelProps } from 'dockview-react'
 import { GlobeIcon, PlayIcon, RotateCwIcon, XIcon } from 'lucide-react'
 import { NativePreview } from '../../../components/PreviewWorkspace/NativePreview'
 import {
@@ -14,6 +10,7 @@ import { Button } from '../../../components/ui/button'
 import { ProjectPreviewEmpty } from './ProjectPreviewEmpty/ProjectPreviewEmpty'
 import { useProjectConfigFileChange } from '../../../hooks/useProjectConfigFileChange/useProjectConfigFileChange'
 import { PinStateIcon } from '../../../components/ui/PinStateIcon'
+import { PanelTab } from '../../../components/PanelTab/PanelTab'
 import { apiGet } from '../../../utils/api'
 import {
   getNpmScriptRunsSnapshot,
@@ -214,36 +211,36 @@ export function WebsiteTab(props: IDockviewPanelHeaderProps<WebsiteParams>) {
     return () => subscription.dispose()
   }, [props.api, props.params.favicon])
   return (
-    <div className='flex h-full max-w-72 items-center gap-2 [&_.dv-default-tab]:min-w-0 [&_.dv-default-tab-action]:shrink-0 [&_.dv-default-tab-content]:min-w-0 [&_.dv-default-tab-content]:truncate'>
-      {pinned ? (
-        <PinStateIcon
-          pinned
-          label='Pinned'
-          className='ml-1 size-3 shrink-0 text-muted-foreground'
-        />
-      ) : null}
-      {favicon ? (
-        <img
-          src={favicon}
-          alt=''
-          className={pinned ? 'size-4 shrink-0' : 'ml-1 size-4 shrink-0'}
-          onError={() => setFavicon(undefined)}
-        />
-      ) : null}
-      <DockviewDefaultTab
-        api={props.api}
-        containerApi={props.containerApi}
-        params={props.params}
-        tabLocation={props.tabLocation}
-        hideClose={props.params.project === true || pinned}
-        closeActionOverride={() => {
-          window.agentCenterDesktop?.removePreview(
-            previewIdFor({ workspaceId, panelId: props.api.id }),
-          )
-          props.api.close()
-        }}
-      />
-    </div>
+    <PanelTab
+      tab={props}
+      className='max-w-72'
+      icon={
+        <>
+          {pinned ? (
+            <PinStateIcon
+              pinned
+              label='Pinned'
+              className='size-3 shrink-0 text-muted-foreground'
+            />
+          ) : null}
+          {favicon ? (
+            <img
+              src={favicon}
+              alt=''
+              className='size-4 shrink-0'
+              onError={() => setFavicon(undefined)}
+            />
+          ) : null}
+        </>
+      }
+      hideClose={props.params.project === true || pinned}
+      onClose={() => {
+        window.agentCenterDesktop?.removePreview(
+          previewIdFor({ workspaceId, panelId: props.api.id }),
+        )
+        props.api.close()
+      }}
+    />
   )
 }
 

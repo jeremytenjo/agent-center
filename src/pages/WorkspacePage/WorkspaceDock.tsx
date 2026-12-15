@@ -13,6 +13,8 @@ import {
 import 'dockview-react/dist/styles/dockview.css'
 import { PlusIcon } from 'lucide-react'
 import { Button } from '../../components/ui/button'
+import { cn } from 'cn'
+import { panelTabsClassName } from '../../components/PanelTab/PanelTab'
 import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
 import { useDockTabCycle } from '../../hooks/useDockTabCycle/useDockTabCycle'
 import { getPersistablePreviewUrl, readWorkspaceLayout } from './utils/workspaceLayout'
@@ -663,7 +665,7 @@ export function WorkspaceDock(props: {
           >
             <AddWebsiteContext.Provider value={addWebsiteTab}>
               <DockviewReact
-                className='size-full agent-center-subtabs'
+                className={cn('size-full', panelTabsClassName)}
                 theme={themeDark}
                 components={components}
                 tabComponents={tabComponents}

@@ -5,7 +5,10 @@ import {
   SubTabsList,
   SubTabsTrigger,
 } from '../../../../../components/ui/sub-tabs'
-import { PageHeaderTabs } from '../../../../../components/PageHeader/PageHeader'
+import {
+  PanelTabList,
+  PanelTabTrigger,
+} from '../../../../../components/PanelTab/PanelTab'
 
 const studioSections = [
   { id: 'posts', label: 'Posts' },
@@ -13,7 +16,17 @@ const studioSections = [
 ]
 
 export function StudioSectionBar() {
-  return <PageHeaderTabs label='Content Studio views' tabs={studioSections} />
+  return (
+    <div className='shrink-0 overflow-x-auto border-b border-border px-4 py-2 sm:px-6'>
+      <PanelTabList aria-label='Content Studio views'>
+        {studioSections.map(({ id, label }) => (
+          <PanelTabTrigger key={id} value={id}>
+            {label}
+          </PanelTabTrigger>
+        ))}
+      </PanelTabList>
+    </div>
+  )
 }
 
 /** A tab panel with its own row of sub-tabs. */

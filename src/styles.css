@@ -305,25 +305,40 @@
   padding: 0 14px;
 }
 
-.agent-center-subtabs .dv-tabs-and-actions-container {
+.agent-center-panel-tabs .dv-tabs-and-actions-container {
   background-color: var(--background);
   padding-inline: 4px;
 }
 /*
- * Dockview's own tab selectors outrank class rules, so sub tabs set its
- * variables. Dockview puts the theme class on a wrapper above the element with
- * this class, so the variables go on this element, which holds the tabs.
+ * Panel tabs (PanelTab): the selected tab is a chip with a hairline border and
+ * the others stay clear. Dockview's own tab selectors outrank class rules, so
+ * the colours go through its variables. Dockview puts the theme class on a
+ * wrapper above the element with this class, so the variables go on this
+ * element, which holds the tabs.
  */
-.agent-center-subtabs,
-.agent-center-subtabs.dockview-theme-dark,
-.agent-center-subtabs .dockview-theme-dark {
-  --dv-activegroup-visiblepanel-tab-background-color: var(--accent);
-  --dv-inactivegroup-visiblepanel-tab-background-color: var(--accent);
+.agent-center-panel-tabs,
+.agent-center-panel-tabs.dockview-theme-dark,
+.agent-center-panel-tabs .dockview-theme-dark {
+  --dv-activegroup-visiblepanel-tab-background-color: var(--popover);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--popover);
   --dv-activegroup-hiddenpanel-tab-background-color: transparent;
   --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
 }
-.agent-center-subtabs .dv-tab {
-  margin: 3px 2px;
-  padding: 0.25rem 0.5rem;
-  border-radius: var(--radius);
+/* Same height as a small Button (h-7), centred in the 36px tab bar. */
+.agent-center-panel-tabs .dv-tab {
+  box-sizing: border-box;
+  height: 1.75rem;
+  margin: 4px 2px;
+  padding: 0 0.5rem;
+  display: flex;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius) - 3px);
+}
+.agent-center-panel-tabs .dv-tab.dv-active-tab {
+  border-color: var(--accent);
+}
+.agent-center-panel-tabs .dv-default-tab-action svg {
+  width: 8px;
+  height: 8px;
 }
