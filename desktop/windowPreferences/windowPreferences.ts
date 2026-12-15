@@ -2,8 +2,12 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-/** A project window's saved state: Pin to Top and Composer View. */
-export type ProjectWindowPreferences = { alwaysOnTop: boolean; composerView: boolean }
+/** A project window's saved state: Pin to Top, Composer View and hidden panel tabs. */
+export type ProjectWindowPreferences = {
+  alwaysOnTop: boolean
+  composerView: boolean
+  hiddenPanels: string[]
+}
 
 type StoredPreferences = {
   /** The app-wide pin from before it was saved per project: a fallback only. */
@@ -24,13 +28,24 @@ function readStored(props: { directory: string }): StoredPreferences {
     if (record.projects && typeof record.projects === 'object') {
       for (const [project, entry] of Object.entries(record.projects)) {
         if (!entry || typeof entry !== 'object') continue
-        const flags = entry as { alwaysOnTop?: unknown; composerView?: unknown }
+        const flags = entry as {
+          alwaysOnTop?: unknown
+          composerView?: unknown
+          hiddenPanels?: unknown
+        }
         projects[project] = {
           ...(typeof flags.alwaysOnTop === 'boolean'
             ? { alwaysOnTop: flags.alwaysOnTop }
             : {}),
           ...(typeof flags.composerView === 'boolean'
             ? { composerView: flags.composerView }
+            : {}),
+          ...(Array.isArray(flags.hiddenPanels)
+            ? {
+                hiddenPanels: flags.hiddenPanels.filter(
+                  (id): id is string => typeof id === 'string',
+                ),
+              }
             : {}),
         }
       }
@@ -51,6 +66,7 @@ export function readProjectWindowPreferences(props: {
   return {
     alwaysOnTop: entry.alwaysOnTop ?? stored.alwaysOnTop,
     composerView: entry.composerView ?? false,
+    hiddenPanels: entry.hiddenPanels ?? [],
   }
 }
 
@@ -68,7 +84,10 @@ export function writeProjectWindowPreferences(props: {
   const target = join(props.directory, fileName)
   const temporary = join(props.directory, `.window-preferences-${randomUUID()}.tmp`)
   try {
-    writeFileSync(temporary, JSON.stringify(stored), { encoding: 'utf8', mode: 0o600 })
+    writeFileSync(temporary, JSON.stringify(stored), {
+      encoding: 'utf8',
+      mode: 0o600,
+    })
     renameSync(temporary, target)
     return { saved: true }
   } finally {

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import useSWR from 'swr'
-import { ArrowLeftIcon, SaveIcon, PanelRightIcon } from 'lucide-react'
+import { ArrowLeftIcon } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
 import { Badge } from '../../../../components/ui/badge'
 import { Textarea } from '../../../../components/ui/textarea'
@@ -31,6 +31,7 @@ import {
   WritingReferences,
 } from './ContentEvidenceInspector'
 
+import { ContentEditorToolbar } from './ContentEditorToolbar/ContentEditorToolbar'
 import { useContentRecovery } from './useContentRecovery/useContentRecovery'
 import { PostPublishing } from './Publishing/PostPublishing'
 import { GeneratedContentInspector } from './GeneratedContentInspector'
@@ -162,7 +163,7 @@ export function ContentEditor(props: {
       <div className='flex flex-col gap-3 p-3'>
         <Button size='sm' variant='outline' className='self-start' onClick={props.onBack}>
           <ArrowLeftIcon />
-          Back to list
+          Back to posts
         </Button>
         <StudioError error={error} />
         {isLoading && <Skeleton className='h-36' />}
@@ -251,56 +252,25 @@ export function ContentEditor(props: {
         else upload(event.dataTransfer.files[0])
       }}
     >
-      <div className='flex flex-wrap items-center gap-2 border-b px-3 py-2'>
-        <Button
-          size='sm'
-          variant='ghost'
-          onClick={() =>
-            discard(() => {
-              reset()
-              props.onBack()
-            })
-          }
-          disabled={busy}
-        >
-          <ArrowLeftIcon />
-          Back to list
-        </Button>
-        <span className='min-w-0 flex-1 truncate text-xs text-muted-foreground'>
-          {props.projectName} / {entry.featureId ?? 'Project content'}
-        </span>
-        <Badge variant='secondary' aria-live='polite'>
-          {busy ? 'Working…' : dirty ? 'Unsaved changes' : 'Saved'}
-        </Badge>
-        {props.onGenerate && (
-          <Button
-            size='sm'
-            variant='outline'
-            disabled={busy || dirty}
-            onClick={props.onGenerate}
-          >
-            Generate from entry
-          </Button>
-        )}
-        {props.actions}
-        <Button
-          size='sm'
-          variant='outline'
-          onClick={() => setInspector(!inspector)}
-          aria-pressed={inspector}
-        >
-          <PanelRightIcon />
-          Inspector
-        </Button>
-        <Button
-          size='sm'
-          onClick={save}
-          disabled={!dirty || busy || conflict || Boolean(error)}
-        >
-          <SaveIcon />
-          Save
-        </Button>
-      </div>
+      <ContentEditorToolbar
+        title={metadata.title || id}
+        path={entry.path}
+        active={props.active}
+        busy={busy}
+        dirty={dirty}
+        canSave={dirty && !busy && !conflict && !error}
+        inspector={inspector}
+        onBack={() =>
+          discard(() => {
+            reset()
+            props.onBack()
+          })
+        }
+        onSave={save}
+        onToggleInspector={() => setInspector(!inspector)}
+        onGenerate={props.onGenerate}
+        actions={props.actions}
+      />
       {recovery.recovered && (
         <div className='flex flex-col gap-2 border-b p-3'>
           <p className='font-medium'>Unsaved edits from an earlier session</p>

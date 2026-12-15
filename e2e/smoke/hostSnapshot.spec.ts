@@ -368,7 +368,7 @@ if (process.argv[2] === 'auth') {
     await review.getByRole('checkbox', { name: /I reviewed the original claims/ }).check()
     await review.getByRole('button', { name: 'Save new draft' }).click()
     await expect(await markdownBody()).toHaveValue('The fixture scan took 20 ms.')
-    await page.getByRole('button', { name: 'Back to list', exact: true }).click()
+    await page.getByRole('button', { name: 'Back to posts', exact: true }).click()
   })
 
   test('Publishing opens and prepares a manual preview in the packaged app', async () => {
@@ -544,7 +544,7 @@ if (process.argv[2] === 'auth') {
     await measure('workspace tab and initial list', async () => {
       await studio.click()
       // An earlier test can leave a post open.
-      const backToList = page.getByRole('button', { name: 'Back to list', exact: true })
+      const backToList = page.getByRole('button', { name: 'Back to posts', exact: true })
       if (await backToList.isVisible()) await backToList.click()
       await expect(
         page.getByRole('button', { name: 'Feature implementation notes' }),
@@ -652,7 +652,7 @@ if (process.argv[2] === 'auth') {
         )
         .toBe(24)
     })
-    await page.getByRole('button', { name: 'Back to list' }).click()
+    await page.getByRole('button', { name: 'Back to posts' }).click()
     await page.getByRole('button', { name: 'Create post' }).click()
     await page
       .getByRole('dialog')
@@ -662,7 +662,7 @@ if (process.argv[2] === 'auth') {
     await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(
       'Improved keyboard navigation',
     )
-    await page.getByRole('button', { name: 'Back to list' }).click()
+    await page.getByRole('button', { name: 'Back to posts' }).click()
     await expect(
       page.getByRole('button', { name: 'Improved keyboard navigation' }),
     ).toBeVisible()
@@ -748,7 +748,7 @@ if (process.argv[2] === 'auth') {
     await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(
       'Renamed externally',
     )
-    await page.getByRole('button', { name: 'Back to list' }).click()
+    await page.getByRole('button', { name: 'Back to posts' }).click()
     await page.evaluate(() => {
       window.location.hash = '#/workspace'
     })

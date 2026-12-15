@@ -5,11 +5,14 @@ type TitleBarAction =
   | 'toggle-pin'
   | 'toggle-composer-view'
   | 'open-app-settings'
+  | 'open-panel-tabs'
 
 export type TitleBarMenuState = {
   agentsOpen?: boolean
   pinned?: boolean
   composerView?: boolean
+  /** The project page offers the Panel Tabs checklist. */
+  panelTabs?: boolean
 }
 
 export function buildTitleBarMenu(
@@ -42,6 +45,14 @@ export function buildTitleBarMenu(
   if (typeof props.agentsOpen === 'boolean' && !props.composerView) {
     items.push(
       { label: 'Composer View', click: () => props.onAction('toggle-composer-view') },
+      { type: 'separator' },
+    )
+  }
+  // A native menu closes on every click, so the tab checklist opens in the
+  // page, where it stays open while tabs are toggled.
+  if (typeof props.agentsOpen === 'boolean' && !props.composerView && props.panelTabs) {
+    items.push(
+      { label: 'Panel Tabs…', click: () => props.onAction('open-panel-tabs') },
       { type: 'separator' },
     )
   }

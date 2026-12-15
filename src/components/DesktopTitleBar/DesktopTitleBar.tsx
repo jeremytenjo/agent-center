@@ -32,6 +32,7 @@ import { NEW_FEATURE_EVENT } from '../../lib/newFeatureEvent'
 import { requestOpenNotification } from '../../lib/openNotificationEvent'
 import { usePendingConversation } from '../../hooks/usePendingConversation/usePendingConversation'
 import { NotificationPopover } from '../NotificationPopover/NotificationPopover'
+import { PanelTabsMenu } from './PanelTabsMenu/PanelTabsMenu'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -132,6 +133,7 @@ function BreadcrumbMenu(props: {
 
 export function DesktopTitleBar() {
   const [pinned, setPinned] = useState(false)
+  const [panelTabsOpen, setPanelTabsOpen] = useState(false)
   const [pending, setPending] = useState(false)
   const [showProjectLogos, setShowProjectLogos] = useState(false)
   const [projectError, setProjectError] = useState('')
@@ -162,6 +164,7 @@ export function DesktopTitleBar() {
       if (action === 'toggle-pin') void togglePinRef.current()
       if (action === 'toggle-agents') toggleAgentsRef.current()
       if (action === 'toggle-composer-view') composerView.toggle()
+      if (action === 'open-panel-tabs') setPanelTabsOpen(true)
       if (action === 'open-app-settings')
         window.location.hash = withAgentCenterParams('#/settings/ai-providers')
     })
@@ -418,7 +421,7 @@ export function DesktopTitleBar() {
           {projectError || workspaceError}
         </span>
       ) : null}
-      <div className='ml-auto flex shrink-0 items-center min-[400px]:gap-1 lg:gap-2'>
+      <div className='relative ml-auto flex shrink-0 items-center min-[400px]:gap-1 lg:gap-2'>
         {outsideProject ? null : <HostUpdateControls />}
         {outsideProject ? null : <ProviderUsageStatus />}
         {/* Promote / Update concern the app, not a project, so they show everywhere. */}
@@ -486,12 +489,15 @@ export function DesktopTitleBar() {
               composerView: composerView.enabled,
               // The agents sidebar toggle lives in this menu; pages outside a
               // project have no sidebar.
-              ...(outsideProject ? {} : { agentsOpen: agentsRail.open }),
+              ...(outsideProject ? {} : { agentsOpen: agentsRail.open, panelTabs: true }),
             })
           }
         >
           <EllipsisIcon className='size-4' />
         </Button>
+        {outsideProject ? null : (
+          <PanelTabsMenu open={panelTabsOpen} onOpenChange={setPanelTabsOpen} />
+        )}
       </div>
     </header>
   )

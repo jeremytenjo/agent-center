@@ -128,7 +128,14 @@ test('switching tabs and reopening keeps an unsaved draft bound to its project',
   await screen.getByRole('tab', { name: 'Posts' }).click()
   await markdownTab(screen)
   await expect.element(editor).toHaveValue('Unsaved draft')
-  await expect.element(screen.getByText('Project one / Project content')).toBeVisible()
+  await expect
+    .element(
+      screen
+        .getByRole('navigation', { name: 'Breadcrumb' })
+        .getByText('Local draft', { exact: true }),
+    )
+    .toBeVisible()
+  await expect.element(screen.getByText('Unsaved changes')).toBeVisible()
   await screen.unmount()
   const reopened = await renderStudio()
   await markdownTab(reopened)

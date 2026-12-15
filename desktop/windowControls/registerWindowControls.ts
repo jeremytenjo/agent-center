@@ -12,8 +12,9 @@ export type ControlledWindow = {
 }
 
 /**
- * The window renderer IPC: Pin to Top and Composer View. Both are saved per
- * project, so a reload or a later window of the project restores them.
+ * The window renderer IPC: Pin to Top, Composer View and hidden panel tabs. All
+ * are saved per project, so a reload or a later window of the project restores
+ * them.
  */
 export function registerWindowControls(props: {
   windowOf: (sender: Electron.WebContents) => ControlledWindow | undefined
@@ -58,8 +59,10 @@ export function registerWindowControls(props: {
     const target = props.windowOf(event.sender)
     const project = target ? projectOf(target) : undefined
     event.returnValue = project
-      ? readProjectWindowPreferences({ directory: props.userDataDirectory, project })
-          .composerView
+      ? readProjectWindowPreferences({
+          directory: props.userDataDirectory,
+          project,
+        }).composerView
       : false
   })
   ipcMain.handle('window:save-composer-view', (event, enabled: unknown) => {
@@ -70,6 +73,31 @@ export function registerWindowControls(props: {
       directory: props.userDataDirectory,
       project,
       preferences: { composerView: enabled },
+    })
+  })
+  ipcMain.on('window:read-hidden-panels', (event) => {
+    const target = props.windowOf(event.sender)
+    const project = target ? projectOf(target) : undefined
+    event.returnValue = project
+      ? readProjectWindowPreferences({
+          directory: props.userDataDirectory,
+          project,
+        }).hiddenPanels
+      : []
+  })
+  ipcMain.handle('window:save-hidden-panels', (event, hiddenPanels: unknown) => {
+    if (
+      !Array.isArray(hiddenPanels) ||
+      hiddenPanels.some((id) => typeof id !== 'string' || id.length > 200) ||
+      hiddenPanels.length > 50
+    )
+      throw new Error('Invalid hidden panels')
+    const project = projectOf(windowOf(event.sender))
+    if (!project) return
+    writeProjectWindowPreferences({
+      directory: props.userDataDirectory,
+      project,
+      preferences: { hiddenPanels: hiddenPanels as string[] },
     })
   })
 }

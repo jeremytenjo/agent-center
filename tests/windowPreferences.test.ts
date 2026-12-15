@@ -20,7 +20,11 @@ function withDirectory(run: (directory: string) => void): void {
 test('pin and composer view are saved per project and survive reload', () => {
   withDirectory((directory) => {
     const read = (project: string) => readProjectWindowPreferences({ directory, project })
-    assert.deepEqual(read('/a'), { alwaysOnTop: false, composerView: false })
+    assert.deepEqual(read('/a'), {
+      alwaysOnTop: false,
+      composerView: false,
+      hiddenPanels: [],
+    })
     writeProjectWindowPreferences({
       directory,
       project: '/a',
@@ -36,14 +40,26 @@ test('pin and composer view are saved per project and survive reload', () => {
       project: '/b',
       preferences: { composerView: false },
     })
-    assert.deepEqual(read('/a'), { alwaysOnTop: true, composerView: true })
-    assert.deepEqual(read('/b'), { alwaysOnTop: false, composerView: false })
+    assert.deepEqual(read('/a'), {
+      alwaysOnTop: true,
+      composerView: true,
+      hiddenPanels: [],
+    })
+    assert.deepEqual(read('/b'), {
+      alwaysOnTop: false,
+      composerView: false,
+      hiddenPanels: [],
+    })
     writeProjectWindowPreferences({
       directory,
       project: '/a',
       preferences: { alwaysOnTop: false },
     })
-    assert.deepEqual(read('/a'), { alwaysOnTop: false, composerView: true })
+    assert.deepEqual(read('/a'), {
+      alwaysOnTop: false,
+      composerView: true,
+      hiddenPanels: [],
+    })
   })
 })
 
@@ -66,11 +82,52 @@ test('invalid preference files fall back safely', () => {
   withDirectory((directory) => {
     const read = () => readProjectWindowPreferences({ directory, project: '/a' })
     writeFileSync(join(directory, 'window-preferences.json'), '{invalid')
-    assert.deepEqual(read(), { alwaysOnTop: false, composerView: false })
+    assert.deepEqual(read(), {
+      alwaysOnTop: false,
+      composerView: false,
+      hiddenPanels: [],
+    })
     writeFileSync(
       join(directory, 'window-preferences.json'),
       '{"alwaysOnTop":"true","projects":{"/a":{"composerView":"yes"}}}',
     )
-    assert.deepEqual(read(), { alwaysOnTop: false, composerView: false })
+    assert.deepEqual(read(), {
+      alwaysOnTop: false,
+      composerView: false,
+      hiddenPanels: [],
+    })
+  })
+})
+
+test('hidden panel tabs are saved per project', () => {
+  withDirectory((directory) => {
+    const read = (project: string) => readProjectWindowPreferences({ directory, project })
+    writeProjectWindowPreferences({
+      directory,
+      project: '/a',
+      preferences: { hiddenPanels: ['notes', 'handoffs'] },
+    })
+    writeProjectWindowPreferences({
+      directory,
+      project: '/a',
+      preferences: { composerView: true },
+    })
+    assert.deepEqual(read('/a').hiddenPanels, ['notes', 'handoffs'])
+    assert.deepEqual(read('/b').hiddenPanels, [])
+  })
+})
+
+test('hidden panel tabs keep only string ids from a hand-edited file', () => {
+  withDirectory((directory) => {
+    writeFileSync(
+      join(directory, 'window-preferences.json'),
+      JSON.stringify({
+        projects: { '/a': { hiddenPanels: ['notes', 4, null] } },
+      }),
+    )
+    assert.deepEqual(
+      readProjectWindowPreferences({ directory, project: '/a' }).hiddenPanels,
+      ['notes'],
+    )
   })
 })

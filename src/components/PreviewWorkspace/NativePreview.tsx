@@ -94,6 +94,10 @@ declare global {
       savedComposerView?: () => boolean
       /** Saves Composer View for this project. */
       saveComposerView?: (enabled: boolean) => Promise<void>
+      /** The panel tabs this project hides. */
+      savedHiddenPanels?: () => string[]
+      /** Saves the panel tabs this project hides. */
+      saveHiddenPanels?: (hiddenPanels: string[]) => Promise<void>
       /** macOS Screen Recording and Accessibility access, which agents inherit. */
       systemPermissions?: () => Promise<SystemPermissionStatus>
       /** Shows the macOS prompt, or opens its System Settings pane once answered. */
@@ -106,6 +110,7 @@ declare global {
         pinned?: boolean
         composerView?: boolean
         agentsOpen?: boolean
+        panelTabs?: boolean
       }) => void
       onTitleBarMenuAction?: (callback: (action: string) => void) => () => void
       projectBootstrap?: () => Promise<ProjectStartup | null>

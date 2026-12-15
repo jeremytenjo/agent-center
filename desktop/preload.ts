@@ -8,6 +8,9 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   savedComposerView: (): boolean => ipcRenderer.sendSync('window:read-composer-view'),
   saveComposerView: (enabled: boolean) =>
     ipcRenderer.invoke('window:save-composer-view', enabled),
+  savedHiddenPanels: (): string[] => ipcRenderer.sendSync('window:read-hidden-panels'),
+  saveHiddenPanels: (hiddenPanels: string[]) =>
+    ipcRenderer.invoke('window:save-hidden-panels', hiddenPanels),
   systemPermissions: () => ipcRenderer.invoke('permissions:status'),
   requestSystemPermission: (permission: string) =>
     ipcRenderer.invoke('permissions:request', permission),

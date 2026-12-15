@@ -37,6 +37,8 @@ export type DockableWorkspacePanel = {
   inactive?: boolean
   scrollable?: boolean
   mountOnFirstShow?: boolean
+  /** Left out of the dock, as when the project hides its tab. */
+  hidden?: boolean
 }
 export type DockableWorkspaceProps = {
   panels: DockableWorkspacePanel[]
@@ -50,6 +52,10 @@ export type DockableWorkspaceProps = {
   startupLayout?: unknown
   layoutPending?: boolean
   migrateLayout?: (props: { api: DockviewApi }) => void
+}
+
+function visiblePanels(panels: DockableWorkspacePanel[]) {
+  return panels.filter((panel) => !panel.hidden)
 }
 
 const PanelVisibility = createContext(true)
@@ -186,6 +192,7 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
       return panel.id
     }),
   ])
+  const visibleIds = JSON.stringify(visiblePanels(props.panels).map((panel) => panel.id))
   const components = useMemo(() => {
     const ids: string[] = JSON.parse(panelIds)
     return Object.fromEntries(
@@ -222,11 +229,14 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
     if (!api) return
     if (restoringRef.current) return
     if (persistingRef.current || configRef.current.layoutPending) return
-    if (api.panels.length !== configRef.current.panels.length) return
+    if (api.panels.length !== visiblePanels(configRef.current.panels).length) return
     persistingRef.current = true
     try {
       removeEmptyGroups()
-      const layout = { ...api.toJSON(), layoutVersion: configRef.current.layoutVersion }
+      const layout = {
+        ...api.toJSON(),
+        layoutVersion: configRef.current.layoutVersion,
+      }
       const serialized = JSON.stringify(layout)
       if (serialized === lastSavedRef.current) return
       const result = saveDockableWorkspaceLayout({
@@ -287,6 +297,12 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
             configRef.current.migrateLayout?.({ api: event.api })
           restored = true
           lastSavedRef.current = ''
+          configRef.current.panels
+            .filter((panel) => panel.hidden)
+            .forEach((panel) => {
+              const hidden = event.api.getPanel(panel.id)
+              if (hidden) event.api.removePanel(hidden)
+            })
         }
       } catch {
         event.api.clear()
@@ -299,11 +315,11 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
         ids.every((id) => configRef.current.panels.some((panel) => panel.id === id))
       if (!valid) {
         event.api.clear()
-        configRef.current.panels.forEach((panel) => {
+        visiblePanels(configRef.current.panels).forEach((panel) => {
           addPanel(event.api, panel)
         })
       } else {
-        configRef.current.panels
+        visiblePanels(configRef.current.panels)
           .filter((panel) => !ids.includes(panel.id))
           .forEach((panel) => {
             addPanel(event.api, panel)
@@ -338,7 +354,7 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
     const api = apiRef.current
     if (!api || restoringRef.current) return
     const wanted = new Set(
-      configRef.current.panels.map((panel) => {
+      visiblePanels(configRef.current.panels).map((panel) => {
         return panel.id
       }),
     )
@@ -351,14 +367,14 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
         return panel.id
       }),
     )
-    configRef.current.panels
+    visiblePanels(configRef.current.panels)
       .filter((panel) => !present.has(panel.id))
       .forEach((panel) => addPanel(api, panel))
     if (configRef.current.activePanel) {
       const active = api.getPanel(configRef.current.activePanel)
       if (active && api.activePanel?.id !== active.id) active.api.setActive()
     }
-  }, [addPanel, panelIds, removeEmptyGroups])
+  }, [addPanel, visibleIds, removeEmptyGroups])
 
   useEffect(() => {
     if (!props.layoutPending) schedule()

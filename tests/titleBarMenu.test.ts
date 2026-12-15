@@ -34,3 +34,29 @@ test('Composer View is not offered outside a project page', () => {
   })
   assert.ok(!labels(menu.items).includes('Composer View'))
 })
+
+test('Panel Tabs… opens the in-page checklist on project pages', () => {
+  const actions: string[] = []
+  const menu = buildTitleBarMenu({
+    agentsOpen: true,
+    panelTabs: true,
+    onAction: (action) => actions.push(action),
+    onReload: () => undefined,
+  })
+  menu.items
+    .find((item) => item.label === 'Panel Tabs…')
+    ?.click?.({} as never, undefined as never, undefined as never)
+  assert.deepEqual(actions, ['open-panel-tabs'])
+})
+
+test('Panel Tabs… is not offered in Composer View or outside a project', () => {
+  const run = (state: Parameters<typeof buildTitleBarMenu>[0]) =>
+    labels(buildTitleBarMenu(state).items)
+  const noop = { onAction: () => undefined, onReload: () => undefined }
+  assert.ok(!run({ panelTabs: true, ...noop }).includes('Panel Tabs…'))
+  assert.ok(
+    !run({ agentsOpen: true, composerView: true, panelTabs: true, ...noop }).includes(
+      'Panel Tabs…',
+    ),
+  )
+})

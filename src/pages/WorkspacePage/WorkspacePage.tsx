@@ -60,6 +60,11 @@ import {
   loadDockableWorkspaceLayout,
   normalizeDockableWorkspaceLayout,
 } from '../../components/DockableWorkspace/layoutStorage'
+import {
+  publishPanelTabs,
+  useHiddenPanels,
+} from '../../hooks/useHiddenPanels/useHiddenPanels'
+import { applyHiddenPanels, panelTabOptions } from './utils/panelTabs/panelTabs'
 
 const ContentStudio = lazy(() =>
   import('../../modules/content/ui').then((module) => ({
@@ -246,11 +251,13 @@ export function WorkspacePage(props: {
   )
   const projectFavicon = logo?.favicon
   const [fileSearchOpen, setFileSearchOpen] = useState(false)
-  const [fileRequest, setFileRequest] = useState<{ path: string; id: number } | null>(
-    null,
-  )
+  const [fileRequest, setFileRequest] = useState<{
+    path: string
+    id: number
+  } | null>(null)
   const fileRequestId = useRef(0)
   const [npmScriptsOpen, setNpmScriptsOpen] = useState(false)
+  const hiddenPanels = useHiddenPanels()
   // Contextual "View handoff" actions open the panel only where it exists.
   useEffect(() => registerHandoffsPanelHost().unregister, [])
   useEffect(() => {
@@ -464,6 +471,17 @@ export function WorkspacePage(props: {
         }
       : null
 
+  const withHiddenPanels = (panels: DockableWorkspacePanel[]) => {
+    publishPanelTabs(panelTabOptions({ panels }))
+    return applyHiddenPanels({ panels, hidden: hiddenPanels, activePanel })
+  }
+  const activePanel = props.studioScope
+    ? 'content-studio'
+    : props.settingsTab
+      ? 'settings'
+      : props.featureRoute && featurePanel
+        ? 'feature'
+        : undefined
   return (
     <>
       <DockableWorkspace
@@ -490,15 +508,7 @@ export function WorkspacePage(props: {
           })
         }}
         className='min-h-0 min-w-0 flex-1'
-        activePanel={
-          props.studioScope
-            ? 'content-studio'
-            : props.settingsTab
-              ? 'settings'
-              : props.featureRoute && featurePanel
-                ? 'feature'
-                : undefined
-        }
+        activePanel={activePanel}
         onActivePanelChange={(panelId) => {
           if (panelId === 'content-studio' && props.featureRoute) {
             props.navigate({
@@ -524,7 +534,7 @@ export function WorkspacePage(props: {
               ? JSON.stringify(featureRoute)
               : undefined)
         }
-        panels={[
+        panels={withHiddenPanels([
           {
             id: 'main',
             title: (
@@ -689,7 +699,7 @@ export function WorkspacePage(props: {
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,
           },
-        ]}
+        ])}
       />
       <Suspense fallback={null}>
         <Dialog open={npmScriptsOpen} onOpenChange={setNpmScriptsOpen}>
