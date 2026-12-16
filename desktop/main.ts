@@ -111,6 +111,8 @@ import {
 import { registerWindowControls } from './windowControls/registerWindowControls'
 import { restoreWindowPin } from './windowControls/restoreWindowPin'
 import { createProjectWheel } from './projectWheel/createProjectWheel/createProjectWheel'
+import { parseLauncher, syncOpenAtLogin } from './openAtLogin/openAtLogin'
+import { installApplicationMenu } from './applicationMenu/applicationMenu'
 
 // An Electron Preview of Agent Center runs with its own user data folder, so it
 // never opens the host's projects, settings, or provider accounts.
@@ -1056,6 +1058,12 @@ const projectWheel = createProjectWheel<AppWindow>({
   projectsContents: () => projectsWindow()?.window.webContents,
   notifications: () => notificationHub.list({ includeArchived: false, refresh: false }),
   isAppWindow: (sender) => Boolean(windowFor(sender)),
+  openAtLogin: (enabled) =>
+    syncOpenAtLogin({
+      enabled,
+      ...parseLauncher({ value: process.env.AGENT_CENTER_LAUNCHER }),
+      log: path.join(userData, 'logs', 'open-at-login.log'),
+    }),
   reportError,
 })
 async function showTrayMenu() {
@@ -1117,49 +1125,6 @@ function refreshDockMenu(): void {
     },
   })
   app.dock.setMenu(Menu.buildFromTemplate(items))
-}
-
-function installApplicationMenu(): void {
-  const isMac = process.platform === 'darwin'
-  const template: Electron.MenuItemConstructorOptions[] = [
-    ...(isMac ? [{ role: 'appMenu' as const }] : []),
-    {
-      label: 'File',
-      submenu: [
-        {
-          label: 'Show Projects',
-          click: () => void openProjectsWindow().catch(reportError),
-        },
-        {
-          label: 'Close Tab',
-          accelerator: 'CmdOrCtrl+W',
-          click: () => {
-            const focused = BrowserWindow.getFocusedWindow()
-            const target = liveWindows().find((item) => item.window === focused)
-            target?.window.webContents.send('app:close-active-tab')
-          },
-        },
-        { type: 'separator' },
-        { role: 'quit' },
-      ],
-    },
-    { role: 'editMenu' },
-    { role: 'viewMenu' },
-    {
-      label: 'Window',
-      submenu: [
-        { role: 'minimize' },
-        ...(isMac
-          ? [
-              { role: 'zoom' as const },
-              { type: 'separator' as const },
-              { role: 'front' as const },
-            ]
-          : []),
-      ],
-    },
-  ]
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
 
 const previewSessions = new Set<Electron.Session>()
@@ -1349,7 +1314,19 @@ if (hasSingleInstanceLock)
       .then((started) => started.url)
       .catch(() => undefined)
     await launcherSocket.start().catch(() => undefined)
-    installApplicationMenu()
+    installApplicationMenu({
+      appName: app.getName(),
+      openProjects: () => void openProjectsWindow().catch(reportError),
+      closeActiveTab: () =>
+        liveWindows()
+          .find((item) => item.window === BrowserWindow.getFocusedWindow())
+          ?.window.webContents.send('app:close-active-tab'),
+      // With the wheel on, ⌘Q closes the windows and keeps the shortcut alive.
+      quit: () =>
+        projectWheel.keepsRunning()
+          ? liveWindows().forEach((item) => item.window.close())
+          : app.quit(),
+    })
     registerSystemPermissionHandlers()
     registerHandoffControl({ appFrame })
     projectWheel.start()
@@ -2282,8 +2259,9 @@ if (hasSingleInstanceLock)
             ),
           Promise.resolve(),
         )
-      else await openProjectsWindow()
-      if (!liveWindows().length) await openProjectsWindow()
+      // A login item starts with --hidden: only the menu bar and the wheel.
+      if (!liveWindows().length && !process.argv.includes('--hidden'))
+        await openProjectsWindow()
     } catch (error) {
       // A project that cannot open still leaves the Projects window.
       await openProjectsWindow().catch(() => undefined)

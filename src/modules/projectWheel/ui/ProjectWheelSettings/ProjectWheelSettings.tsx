@@ -134,6 +134,31 @@ export function ProjectWheelSettings() {
             ) : null}
           </div>
         ) : null}
+        {status?.login.supported ? (
+          <div className='flex items-start justify-between gap-4 border-t pt-4'>
+            <div className='flex flex-col gap-1'>
+              <span>Open at login</span>
+              <span className='max-w-xl text-pretty text-muted-foreground'>
+                Start Agent Center in the menu bar when you log in, so the wheel works
+                before you open a window. While the wheel is on, ⌘Q closes the windows and
+                keeps Agent Center in the menu bar; quit it from the menu bar menu.
+              </span>
+            </div>
+            <Switch
+              aria-label='Open at login'
+              checked={status.settings.openAtLogin}
+              disabled={saving}
+              onCheckedChange={(openAtLogin) =>
+                void save({ ...status.settings, openAtLogin })
+              }
+            />
+          </div>
+        ) : null}
+        {status?.login.error ? (
+          <p role='alert' className='text-pretty text-destructive'>
+            {status.login.error}
+          </p>
+        ) : null}
         {status?.error ? (
           <p role='alert' className='text-pretty text-destructive'>
             {status.error}

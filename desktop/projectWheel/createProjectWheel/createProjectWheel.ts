@@ -57,6 +57,8 @@ export function createProjectWheel<T extends { window: BrowserWindow }>(props: {
     notifications: { kind: string; projectPath: string }[]
   }>
   isAppWindow: (sender: Electron.WebContents) => boolean
+  /** Adds or removes the login item; reports whether this build supports it. */
+  openAtLogin: (enabled: boolean) => ProjectWheelStatus['login']
   reportError: (error: unknown) => void
 }) {
   const page = projectWheelPage(props.buildDirectory)
@@ -146,7 +148,7 @@ export function createProjectWheel<T extends { window: BrowserWindow }>(props: {
     }).modifiers
     if (registration.registered && existsSync(page)) overlay.prepare()
     if (!settings.enabled) overlay.dispose()
-    status = { settings, ...registration }
+    status = { settings, ...registration, login: props.openAtLogin(settings.openAtLogin) }
     return status
   }
 
@@ -155,6 +157,10 @@ export function createProjectWheel<T extends { window: BrowserWindow }>(props: {
   }
 
   return {
+    /** While the wheel is on, ⌘Q leaves Agent Center running in the menu bar. */
+    keepsRunning(): boolean {
+      return Boolean(status?.settings.enabled && status.registered)
+    },
     start(): void {
       ipcMain.handle('projectWheel:activate', async (event, itemId: unknown) => {
         if (!overlay.owns(event.sender) || typeof itemId !== 'string')

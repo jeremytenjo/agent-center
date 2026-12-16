@@ -27,6 +27,11 @@ const env = { ...process.env }
 delete env.ELECTRON_RUN_AS_NODE
 // Tells the app that exiting with a restart code starts it again.
 env.AGENT_CENTER_SUPERVISED = '1'
+// How a login item starts Agent Center again (desktop/openAtLogin).
+env.AGENT_CENTER_LAUNCHER = JSON.stringify({
+  node: process.execPath,
+  checkout: path.resolve(__dirname, '..'),
+})
 
 // Agent Center owns its Screen Recording and Accessibility grants instead of
 // borrowing them from whatever started it (see disclaimedLauncher).

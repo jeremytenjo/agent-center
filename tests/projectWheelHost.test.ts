@@ -338,6 +338,7 @@ test('Project Wheel settings default, save normalized, and refuse invalid shortc
   assert.deepEqual(readProjectWheelSettings({ root }).settings, {
     enabled: true,
     shortcut: 'Shift+Space',
+    openAtLogin: false,
   })
   writeProjectWheelSettings({
     root,
@@ -346,7 +347,13 @@ test('Project Wheel settings default, save normalized, and refuse invalid shortc
   assert.deepEqual(readProjectWheelSettings({ root }).settings, {
     enabled: false,
     shortcut: 'Command+Shift+K',
+    openAtLogin: false,
   })
+  writeProjectWheelSettings({
+    root,
+    settings: { enabled: true, shortcut: 'Shift+Space', openAtLogin: true },
+  })
+  assert.equal(readProjectWheelSettings({ root }).settings.openAtLogin, true)
   assert.throws(() =>
     writeProjectWheelSettings({
       root,
@@ -360,7 +367,7 @@ test('Project Wheel settings default, save normalized, and refuse invalid shortc
     }),
   )
   const file = join(root, '.agent-center', 'project-wheel.json')
-  assert.equal(JSON.parse(readFileSync(file, 'utf8')).shortcut, 'Command+Shift+K')
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).shortcut, 'Shift+Space')
   mkdirSync(join(root, '.agent-center'), { recursive: true })
   writeFileSync(file, '{ not json')
   assert.equal(readProjectWheelSettings({ root }).settings.shortcut, 'Shift+Space')

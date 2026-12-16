@@ -38,6 +38,7 @@ export function writeProjectWheelSettings(props: { root: string; settings: unkno
     enabled: parsed.enabled,
     shortcut:
       parseAccelerator({ accelerator: parsed.shortcut }).accelerator ?? parsed.shortcut,
+    openAtLogin: parsed.openAtLogin,
   }
   mkdirSync(join(props.root, '.agent-center'), { recursive: true, mode: 0o700 })
   const file = settingsFile(props)

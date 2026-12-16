@@ -23,7 +23,9 @@ export function createProjectWheelShortcut(props: {
   }
 
   return {
-    apply(settings: ProjectWheelSettings): { registration: ShortcutRegistration } {
+    apply(settings: Pick<ProjectWheelSettings, 'enabled' | 'shortcut'>): {
+      registration: ShortcutRegistration
+    } {
       release()
       if (!settings.enabled) return { registration: { registered: false } }
       const { accelerator, error } = parseAccelerator({ accelerator: settings.shortcut })
