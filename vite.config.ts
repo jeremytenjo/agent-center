@@ -112,6 +112,25 @@ function desktopPreview(props: { mode: string }): Plugin {
 export default defineConfig(async ({ mode, isPreview }) => {
   const build = { outDir: 'dist', sourcemap: true }
   const alias = { '@agent-center': resolve(integrationDirectory, 'src') }
+  // The Project Wheel overlay: one page the desktop host loads from a file.
+  if (mode === 'project-wheel')
+    return {
+      root: resolve(integrationDirectory, 'src/modules/projectWheel/ui'),
+      base: './',
+      publicDir: false as const,
+      plugins: [react(), tailwindcss()],
+      resolve: { alias },
+      build: {
+        outDir: resolve(integrationDirectory, 'desktop/.build/project-wheel'),
+        emptyOutDir: true,
+        rollupOptions: {
+          input: resolve(
+            integrationDirectory,
+            'src/modules/projectWheel/ui/projectWheel.html',
+          ),
+        },
+      },
+    }
   if (mode === 'desktop-renderer')
     return {
       plugins: [react(), tailwindcss()],

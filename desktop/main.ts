@@ -48,6 +48,11 @@ import { launchScreenHtml } from './launchScreenHtml/launchScreenHtml'
 import { projectTransitionHtml } from './projectTransition/projectTransition'
 import { readPreviewPopupAction } from './previewPopup/previewPopup'
 import { browserFavoritesPath } from './browserFavoritesPath/browserFavoritesPath'
+import {
+  mergeBrowserHistory,
+  normalizeBrowserHistoryEntry,
+  type BrowserHistoryEntry,
+} from './browserHistory/browserHistory'
 import { readPreviewHistoryShortcut } from './previewHistoryShortcut/previewHistoryShortcut'
 import {
   isAppHistoryUrl,
@@ -105,6 +110,7 @@ import {
 } from './projects/projectIsolation/projectIsolation'
 import { registerWindowControls } from './windowControls/registerWindowControls'
 import { restoreWindowPin } from './windowControls/restoreWindowPin'
+import { createProjectWheel } from './projectWheel/createProjectWheel/createProjectWheel'
 
 // An Electron Preview of Agent Center runs with its own user data folder, so it
 // never opens the host's projects, settings, or provider accounts.
@@ -510,13 +516,6 @@ function changePreviewZoom(
   content.setZoomLevel(Math.max(-5, Math.min(5, level)))
 }
 
-type BrowserHistoryEntry = {
-  url: string
-  title: string
-  favicon?: string
-  visitedAt: number
-}
-
 function browserHistoryPath(project: string): string {
   return projectIsolation({ userData, project }).historyFile
 }
@@ -534,74 +533,6 @@ function readBrowserFavorites(project: string): BrowserHistoryEntry[] {
   } catch {
     return []
   }
-}
-
-function normalizeBrowserHistoryEntry(value: unknown): BrowserHistoryEntry | null {
-  if (!value || typeof value !== 'object') return null
-  const entry = value as Record<string, unknown>
-  if (typeof entry.url !== 'string' || typeof entry.title !== 'string') return null
-  let url: URL
-  try {
-    url = new URL(entry.url)
-  } catch {
-    return null
-  }
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password)
-    return null
-  let favicon: string | undefined
-  if (typeof entry.favicon === 'string' && entry.favicon.length <= 262144) {
-    try {
-      const parsed = new URL(entry.favicon)
-      if (
-        (['http:', 'https:'].includes(parsed.protocol) && entry.favicon.length <= 2000) ||
-        (parsed.protocol === 'data:' &&
-          (entry.favicon.length <= 2000 ||
-            /^data:image\/(?:png|gif|jpeg|webp);base64,/i.test(entry.favicon)))
-      )
-        favicon = entry.favicon
-    } catch {
-      /* Ignore malformed favicons. */
-    }
-  }
-  const visitedAt = Number(entry.visitedAt)
-  return {
-    url: url.href,
-    title: entry.title.trim().slice(0, 500) || url.hostname,
-    ...(favicon ? { favicon } : {}),
-    visitedAt: Number.isFinite(visitedAt) ? visitedAt : Date.now(),
-  }
-}
-
-function mergeBrowserHistory(
-  current: BrowserHistoryEntry[],
-  incoming: BrowserHistoryEntry[],
-): BrowserHistoryEntry[] {
-  const merged = new Map<string, BrowserHistoryEntry>()
-  for (const entry of [...current, ...incoming]) {
-    const existing = merged.get(entry.url)
-    if (!existing) {
-      merged.set(entry.url, entry)
-      continue
-    }
-    const hostname = new URL(entry.url).hostname
-    const title =
-      entry.title && entry.title !== hostname
-        ? entry.title
-        : existing.title || entry.title
-    if (entry.visitedAt >= existing.visitedAt) {
-      merged.set(entry.url, {
-        ...existing,
-        ...entry,
-        title,
-        favicon: entry.favicon ?? existing.favicon,
-      })
-    } else {
-      merged.set(entry.url, { ...existing, title })
-    }
-  }
-  return [...merged.values()]
-    .sort((left, right) => right.visitedAt - left.visitedAt)
-    .slice(0, 150)
 }
 
 function readBrowserHistory(project: string): BrowserHistoryEntry[] {
@@ -740,7 +671,10 @@ const notificationHub = createNotificationHub({
     notification.on('click', () => void openHostNotification(item).catch(() => undefined))
     notification.show()
   },
-  onChange: () => sendToAll('notifications:changed'),
+  onChange: () => {
+    sendToAll('notifications:changed')
+    projectWheel.refresh()
+  },
   onUnreadCount: (count) => {
     // The menu bar shows the unread count beside the Agent Center icon.
     tray?.setTitle(trayCountTitle({ count }), { fontType: 'monospacedDigit' })
@@ -1111,6 +1045,19 @@ const projectChooser = createProjectChooser<AppWindow>({
   projectWindow,
   prepareInspector,
 })
+const projectWheel = createProjectWheel<AppWindow>({
+  buildDirectory: __dirname,
+  settingsRoot: globalSettingsRoot,
+  projects: () => readProjects(projectFiles()).projects,
+  findWindow: projectWindow,
+  focusWindow,
+  launchProject: (directory) => openProjectWindow({ directory }),
+  openProjects: openProjectsWindow,
+  projectsContents: () => projectsWindow()?.window.webContents,
+  notifications: () => notificationHub.list({ includeArchived: false, refresh: false }),
+  isAppWindow: (sender) => Boolean(windowFor(sender)),
+  reportError,
+})
 async function showTrayMenu() {
   // Servers belong to the project window used last.
   const current = recentProjectWindow()
@@ -1405,6 +1352,7 @@ if (hasSingleInstanceLock)
     installApplicationMenu()
     registerSystemPermissionHandlers()
     registerHandoffControl({ appFrame })
+    projectWheel.start()
     registerWindowControls({
       windowOf: (sender) => windowFor(sender),
       userDataDirectory: app.getPath('userData'),
@@ -2349,6 +2297,7 @@ app.on('before-quit', (event) => {
   sessionFlushStarted = true
   event.preventDefault()
   hostUpdater.stop()
+  projectWheel.dispose()
   void Promise.all([
     launcherSocket.close(),
     browserControlServer.close(),

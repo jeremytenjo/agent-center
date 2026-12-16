@@ -83,6 +83,15 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
     ipcRenderer.on('conversations:pending', listener)
     return () => ipcRenderer.removeListener('conversations:pending', listener)
   },
+  projectWheelSettings: () => ipcRenderer.invoke('projectWheel:settings'),
+  saveProjectWheelSettings: (settings: unknown) =>
+    ipcRenderer.invoke('projectWheel:save-settings', settings),
+  takeNewProjectRequest: () => ipcRenderer.invoke('project:take-new-request'),
+  onNewProjectRequest: (callback: () => void) => {
+    const listener = () => callback()
+    ipcRenderer.on('project:new-request', listener)
+    return () => ipcRenderer.removeListener('project:new-request', listener)
+  },
   chooseProject: () => ipcRenderer.invoke('project:choose'),
   initGitAndOpenProject: () => ipcRenderer.invoke('project:init-git'),
   onProjectInitProgress: (callback: (progress: unknown) => void) => {

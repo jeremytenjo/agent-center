@@ -1,0 +1,206 @@
+import { existsSync, statSync } from 'node:fs'
+import path from 'node:path'
+
+import { globalShortcut, ipcMain, screen, type BrowserWindow } from 'electron'
+import { ZodError } from 'zod'
+
+import {
+  acceleratorHoldModifiers,
+  type HoldModifier,
+  type ProjectWheelStatus,
+} from '../../../src/modules/projectWheel/core'
+import { runningAgentCount } from '../../hostUpdater/hostUpdater'
+import { readProjectLogo } from '../../projects/projects'
+import { createWheelActivator } from '../activateWheelItem/activateWheelItem'
+import { createOverlayWindow } from '../createOverlayWindow/createOverlayWindow'
+import { createProjectWheelOverlay } from '../projectWheelOverlay/projectWheelOverlay'
+import {
+  readProjectWheelSettings,
+  writeProjectWheelSettings,
+} from '../projectWheelSettingsFile/projectWheelSettingsFile'
+import { createProjectWheelShortcut } from '../projectWheelShortcut/projectWheelShortcut'
+import { createProjectWheelState } from '../projectWheelState/projectWheelState'
+import { watchAgentActivity } from '../watchAgentActivity/watchAgentActivity'
+
+/** Where `vite build --mode project-wheel` writes the overlay page. */
+export const projectWheelPage = (buildDirectory: string): string =>
+  path.join(buildDirectory, 'project-wheel', 'projectWheel.html')
+
+/** Changes when the overlay page or its preload is rebuilt. */
+const pageVersion = (files: string[]): string =>
+  files
+    .map((file) => {
+      try {
+        return String(statSync(file).mtimeMs)
+      } catch {
+        return 'missing'
+      }
+    })
+    .join(':')
+
+/**
+ * The Project Wheel: a global shortcut that opens a radial project switcher
+ * over whatever app has focus. It reads projects, windows and agents from the
+ * host's existing state and switches through the host's own window actions.
+ */
+export function createProjectWheel<T extends { window: BrowserWindow }>(props: {
+  /** desktop/.build, where the overlay page and its preload are built. */
+  buildDirectory: string
+  settingsRoot: () => string
+  projects: () => { name: string; path: string; available: boolean }[]
+  findWindow: (directory: string) => T | undefined
+  focusWindow: (target: T) => void
+  launchProject: (directory: string) => Promise<void>
+  openProjects: () => Promise<void>
+  projectsContents: () => Electron.WebContents | undefined
+  notifications: () => Promise<{
+    notifications: { kind: string; projectPath: string }[]
+  }>
+  isAppWindow: (sender: Electron.WebContents) => boolean
+  reportError: (error: unknown) => void
+}) {
+  const page = projectWheelPage(props.buildDirectory)
+  const preload = path.join(props.buildDirectory, 'projectWheelPreload.cjs')
+  let loadedVersion = ''
+  let holdModifiers: HoldModifier[] = []
+  let status: ProjectWheelStatus | undefined
+  let pendingNewProject = false
+  let activity: { close: () => void } | undefined
+
+  const state = createProjectWheelState({
+    projects: props.projects,
+    windowState: (directory) => {
+      const target = props.findWindow(directory)
+      if (!target || target.window.isDestroyed()) return 'closed'
+      return target.window.isMinimized() ? 'minimized' : 'open'
+    },
+    runningAgents: (root) => runningAgentCount({ root }).count,
+    readLogo: async (directory) => (await readProjectLogo({ directory })).favicon,
+    attention: async () =>
+      new Set(
+        (await props.notifications()).notifications
+          .filter((item) => item.kind === 'merge-review')
+          .map((item) => item.projectPath),
+      ),
+    onChange: () => overlay.update(state.snapshot().snapshot),
+  })
+
+  const overlay = createProjectWheelOverlay({
+    createWindow: () => {
+      loadedVersion = pageVersion([page, preload])
+      return createOverlayWindow({ page, preload })
+    },
+    // Agent Center Preview rebuilds the page while it runs; pick up a new build.
+    stale: () => pageVersion([page, preload]) !== loadedVersion,
+    cursorDisplay: () => {
+      const cursor = screen.getCursorScreenPoint()
+      // The work area keeps the wheel clear of the menu bar and the Dock.
+      return { cursor, bounds: screen.getDisplayNearestPoint(cursor).workArea }
+    },
+    onClose: () => {
+      activity?.close()
+      activity = undefined
+    },
+  })
+
+  const activator = createWheelActivator<T>({
+    projects: props.projects,
+    findWindow: props.findWindow,
+    focusWindow: props.focusWindow,
+    launchProject: props.launchProject,
+    openProjects: props.openProjects,
+    requestNewProject: async () => {
+      pendingNewProject = true
+      await props.openProjects()
+      props.projectsContents()?.send('project:new-request')
+    },
+  })
+
+  const show = (): void => {
+    if (overlay.isOpen()) return overlay.cycle(1)
+    if (!existsSync(page)) {
+      props.reportError(new Error('The Project Wheel page is not built yet.'))
+      return
+    }
+    void overlay
+      .open({ snapshot: state.snapshot().snapshot, holdModifiers })
+      .catch(props.reportError)
+    activity?.close()
+    activity = watchAgentActivity({
+      roots: props
+        .projects()
+        .filter((project) => project.available)
+        .map((project) => project.path),
+      onChange: () => overlay.update(state.snapshot().snapshot),
+    })
+    void state.refresh()
+  }
+
+  const shortcut = createProjectWheelShortcut({ globalShortcut, onPress: show })
+
+  const apply = (settings: ProjectWheelStatus['settings']): ProjectWheelStatus => {
+    const { registration } = shortcut.apply(settings)
+    holdModifiers = acceleratorHoldModifiers({
+      accelerator: settings.shortcut,
+      platform: process.platform,
+    }).modifiers
+    if (registration.registered && existsSync(page)) overlay.prepare()
+    if (!settings.enabled) overlay.dispose()
+    status = { settings, ...registration }
+    return status
+  }
+
+  const fromAppWindow = (sender: Electron.WebContents): void => {
+    if (!props.isAppWindow(sender)) throw new Error('Invalid sender')
+  }
+
+  return {
+    start(): void {
+      ipcMain.handle('projectWheel:activate', async (event, itemId: unknown) => {
+        if (!overlay.owns(event.sender) || typeof itemId !== 'string')
+          throw new Error('Invalid sender')
+        overlay.close()
+        await activator.activate(itemId).catch(props.reportError)
+      })
+      ipcMain.on('projectWheel:dismiss', (event) => {
+        if (overlay.owns(event.sender)) overlay.close()
+      })
+      ipcMain.handle('projectWheel:settings', (event) => {
+        fromAppWindow(event.sender)
+        return status
+      })
+      ipcMain.handle('projectWheel:save-settings', (event, input: unknown) => {
+        fromAppWindow(event.sender)
+        try {
+          return apply(
+            writeProjectWheelSettings({ root: props.settingsRoot(), settings: input })
+              .settings,
+          )
+        } catch (error) {
+          if (error instanceof ZodError) throw new Error('Choose a valid shortcut.')
+          throw error
+        }
+      })
+      ipcMain.handle('project:take-new-request', (event) => {
+        fromAppWindow(event.sender)
+        const pending = pendingNewProject
+        pendingNewProject = false
+        return pending
+      })
+      apply(readProjectWheelSettings({ root: props.settingsRoot() }).settings)
+      // Read logos once early so the first opening already has them.
+      setTimeout(() => void state.refresh(), 3000).unref?.()
+    },
+    /** Pushes fresh state to an open wheel, after an inbox change for example. */
+    refresh(): void {
+      if (!overlay.isOpen()) return
+      overlay.update(state.snapshot().snapshot)
+      void state.refresh()
+    },
+    dispose(): void {
+      activity?.close()
+      shortcut.dispose()
+      overlay.dispose()
+    },
+  }
+}

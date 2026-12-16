@@ -116,6 +116,25 @@ let restartQueue = Promise.resolve()
 
 const preview = await watchPreviewSources({ root: checkout })
 env.AGENT_CENTER_PREVIEW_SOURCES = preview.destination
+// The Project Wheel page is loaded from a file, so Preview rebuilds it on change.
+const projectWheelBuild = fromSource
+  ? spawn(
+      process.execPath,
+      [
+        path.join(checkout, 'node_modules/vite/bin/vite.js'),
+        'build',
+        '--mode',
+        'project-wheel',
+        '--watch',
+        '--logLevel',
+        'warn',
+        '--outDir',
+        path.join(checkout, 'desktop', '.build', 'project-wheel'),
+      ],
+      { cwd: preview.destination, stdio: 'inherit', env: process.env },
+    )
+  : undefined
+process.on('exit', () => projectWheelBuild?.kill())
 const watcher = await context({
   ...desktopBuildOptions().options,
   absWorkingDir: preview.destination,

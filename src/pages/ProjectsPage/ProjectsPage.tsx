@@ -60,6 +60,17 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
       ),
     [],
   )
+  // The Project Wheel's New project item opens this page with the dialog open.
+  useEffect(() => {
+    const bridge = window.agentCenterDesktop
+    const take = (): void =>
+      void bridge
+        ?.takeNewProjectRequest?.()
+        .then((requested) => requested && setCreateOpen(true))
+        .catch(() => undefined)
+    take()
+    return bridge?.onNewProjectRequest?.(take)
+  }, [])
   const [search, setSearch] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
   const resultRefs = useRef(new Map<string, HTMLDivElement>())

@@ -20,6 +20,7 @@ import type {
 import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { setActiveProviderScope } from '../../lib/providerScope/providerScope'
 import { ContentStudioSettings } from '../../modules/content/ui'
+import { ProjectWheelSettings } from '../../modules/projectWheel/ui'
 import { AgentModelsPage } from '../AgentModelsPage/AgentModelsPage'
 import { AgentTypesPage } from '../AgentTypesPage/AgentTypesPage'
 import { AgentTypeDetailPage } from '../AgentTypeDetailPage/AgentTypeDetailPage'
@@ -29,10 +30,11 @@ import { ComputerUseSetting } from './ComputerUseSetting/ComputerUseSetting'
 import { PermissionsSettings } from './PermissionsSettings/PermissionsSettings'
 
 const APP_SETTINGS_TABS: { id: AppSettingsTab; label: string }[] = [
-  { id: 'ai-providers', label: 'AI providers' },
-  { id: 'agent-types', label: 'Agent types' },
+  { id: 'ai-providers', label: 'AI Providers' },
+  { id: 'agent-types', label: 'Agent Types' },
   { id: 'content-studio', label: 'Content Studio' },
   { id: 'permissions', label: 'Permissions' },
+  { id: 'project-wheel', label: 'Project Wheel' },
   { id: 'debug', label: 'Debug' },
 ]
 
@@ -91,6 +93,7 @@ function AppSettingsContent(props: {
   const permissions = props.tab === 'permissions'
   const providers = props.tab === 'ai-providers'
   const contentStudio = props.tab === 'content-studio'
+  const projectWheel = props.tab === 'project-wheel'
   return (
     <div
       className={
@@ -130,7 +133,9 @@ function AppSettingsContent(props: {
                     ? 'Shared provider accounts and model defaults across projects.'
                     : contentStudio
                       ? 'Publishing accounts shared by every project’s Content Studio.'
-                      : 'Agent types every project can start. A project can override them in its own settings.'}
+                      : projectWheel
+                        ? 'A shortcut that switches between project windows from any app.'
+                        : 'Agent types every project can start. A project can override them in its own settings.'}
             </p>
             <TabsContent value='ai-providers' className='flex flex-col gap-8'>
               {error ? (
@@ -193,6 +198,21 @@ function AppSettingsContent(props: {
             <TabsContent value='permissions' className='flex flex-col gap-6'>
               <ComputerUseSetting />
               <PermissionsSettings />
+            </TabsContent>
+            <TabsContent value='project-wheel' className='flex flex-col gap-6'>
+              {window.agentCenterDesktop?.projectWheelSettings ? (
+                <ProjectWheelSettings />
+              ) : (
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyTitle>The Project Wheel needs the desktop app</EmptyTitle>
+                    <EmptyDescription className='text-pretty'>
+                      Its global shortcut is available when Agent Center runs as the
+                      desktop app.
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              )}
             </TabsContent>
             <TabsContent value='debug' className='flex flex-col gap-6'>
               <DebugSettings section={props.section ?? 'terminal-processes'} />

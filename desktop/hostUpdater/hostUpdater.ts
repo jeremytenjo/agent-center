@@ -38,37 +38,43 @@ const pidAlive = (pid: number): boolean => {
 }
 
 /**
- * Restarting the host would cut off a running agent. Agent runs keep a journal
- * under `.agent-center/agent-runtime/`; any journal still starting or running
- * with a live owner means wait.
+ * Agent runs keep a journal under `.agent-center/agent-runtime/`; a journal
+ * still starting or running with a live owner is a running agent.
  */
-export function runningAgentReason(props: { roots: Iterable<string> }): string | null {
-  for (const root of new Set(props.roots)) {
-    const directory = path.join(root, '.agent-center', 'agent-runtime')
-    let files: string[] = []
-    try {
-      files = readdirSync(directory).filter((file) => file.endsWith('.json'))
-    } catch {
-      continue
-    }
-    for (const file of files) {
+export function runningAgentCount(props: { root: string }): { count: number } {
+  const directory = path.join(props.root, '.agent-center', 'agent-runtime')
+  let files: string[] = []
+  try {
+    files = readdirSync(directory).filter((file) => file.endsWith('.json'))
+  } catch {
+    return { count: 0 }
+  }
+  return {
+    count: files.filter((file) => {
       try {
         const journal = JSON.parse(readFileSync(path.join(directory, file), 'utf8')) as {
           status?: string
           ownerPid?: number
         }
-        if (
+        return (
           (journal.status === 'starting' || journal.status === 'running') &&
           Number.isInteger(journal.ownerPid) &&
           pidAlive(Number(journal.ownerPid))
         )
-          return `An agent is still running in ${path.basename(root)}.`
       } catch {
         /* An unreadable journal is not a running agent. */
+        return false
       }
-    }
+    }).length,
   }
-  return null
+}
+
+/** Restarting the host would cut off a running agent; any one means wait. */
+export function runningAgentReason(props: { roots: Iterable<string> }): string | null {
+  const busy = [...new Set(props.roots)].find(
+    (root) => runningAgentCount({ root }).count > 0,
+  )
+  return busy ? `An agent is still running in ${path.basename(busy)}.` : null
 }
 
 // A newer main commit alone is never an installable update.

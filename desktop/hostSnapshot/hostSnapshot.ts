@@ -193,6 +193,8 @@ async function npmCi(props: { path: string; log?: UpdateLogger }): Promise<void>
   })
 }
 
+export const projectWheelEntry = 'src/modules/projectWheel/ui/projectWheel.html'
+
 export async function buildDesktopRenderer(props: {
   path: string
   log?: UpdateLogger
@@ -209,6 +211,20 @@ export async function buildDesktopRenderer(props: {
     env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
     log: props.log,
   })
+  // The Project Wheel overlay is its own small page, loaded from a file.
+  if (existsSync(path.join(props.path, projectWheelEntry)))
+    await runLogged({
+      command: process.execPath,
+      args: [
+        path.join(props.path, 'node_modules/vite/bin/vite.js'),
+        'build',
+        '--mode',
+        'project-wheel',
+      ],
+      cwd: props.path,
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+      log: props.log,
+    })
 }
 
 export async function ensureDesktopRenderer(props: {
@@ -233,6 +249,10 @@ export async function buildDesktop(props: {
   const { build } = await import('esbuild')
   const browserMcpEntry = path.join(props.path, 'src/mcp/browserServer.ts')
   const handoffMcpEntry = path.join(props.path, 'src/mcp/handoffServer.ts')
+  const projectWheelPreloadEntry = path.join(
+    props.path,
+    'desktop/projectWheel/projectWheelPreload.ts',
+  )
   await ensureDesktopRenderer(props)
   props.log?.('Bundling the desktop host')
   await build({
@@ -243,6 +263,9 @@ export async function buildDesktop(props: {
       notificationWorker: 'desktop/notifications/notificationWorker.ts',
       ...(existsSync(browserMcpEntry) ? { browserMcp: 'src/mcp/browserServer.ts' } : {}),
       ...(existsSync(handoffMcpEntry) ? { handoffMcp: 'src/mcp/handoffServer.ts' } : {}),
+      ...(existsSync(projectWheelPreloadEntry)
+        ? { projectWheelPreload: 'desktop/projectWheel/projectWheelPreload.ts' }
+        : {}),
     },
     outdir: 'desktop/.build',
     outExtension: { '.js': '.cjs' },

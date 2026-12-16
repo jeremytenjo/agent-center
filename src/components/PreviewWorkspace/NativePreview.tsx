@@ -202,6 +202,12 @@ declare global {
       /** The conversation the host started for this window, taken once. */
       takePendingConversation?: () => Promise<string | null>
       onConversationPending?: (callback: () => void) => () => void
+      /** The Project Wheel settings and whether its shortcut is registered. */
+      projectWheelSettings?: () => Promise<unknown>
+      saveProjectWheelSettings?: (settings: unknown) => Promise<unknown>
+      /** Whether the Project Wheel asked the Projects page to start a new project, taken once. */
+      takeNewProjectRequest?: () => Promise<boolean>
+      onNewProjectRequest?: (callback: () => void) => () => void
       chooseProject: () => Promise<
         | import('../../../desktop/projects/projectChooser/projectChooser').ChooseProjectResult
         | void
