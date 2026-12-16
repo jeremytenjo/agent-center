@@ -15,7 +15,7 @@ test.describe('Project Settings panel', () => {
     await window.getByRole('tab', { name: 'Project Settings', exact: true }).click()
     await expect(window.getByRole('heading', { name: 'Project settings' })).toBeVisible()
     const sections = window.getByRole('tablist', { name: 'Project settings sections' })
-    await sections.getByRole('tab', { name: 'Project configuration' }).click()
+    await sections.getByRole('tab', { name: 'Project Configuration' }).click()
   }
 
   test.beforeAll(async () => {

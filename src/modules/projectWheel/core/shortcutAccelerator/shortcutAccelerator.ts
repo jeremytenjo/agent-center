@@ -69,16 +69,19 @@ function normalizeKey(token: string): string | null {
 
 /**
  * Validates a global shortcut in Electron's accelerator format and returns it in
- * a canonical order. It needs a key and Command, Control or Option, so it can
- * never take over plain typing.
+ * a canonical order: any modifiers, then one key. A shortcut without modifiers
+ * has nothing to hold, so its wheel opens for clicking and the keyboard.
  */
 export function parseAccelerator(props: { accelerator: string }): {
   accelerator: string | null
   error?: string
 } {
   const tokens = props.accelerator.split('+').map((token) => token.trim())
-  if (tokens.length < 2 || tokens.some((token) => !token))
-    return { accelerator: null, error: 'Use a modifier and a key, such as Option+Tab.' }
+  if (tokens.some((token) => !token))
+    return {
+      accelerator: null,
+      error: 'Use a key, with any modifiers, such as Option+Tab.',
+    }
   const key = normalizeKey(tokens[tokens.length - 1]!)
   if (!key) return { accelerator: null, error: 'That key cannot be used in a shortcut.' }
   const modifiers = tokens
@@ -92,8 +95,6 @@ export function parseAccelerator(props: { accelerator: string }): {
   const unique = new Set(modifiers as Modifier[])
   if (unique.size !== modifiers.length)
     return { accelerator: null, error: 'A modifier appears twice.' }
-  if (![...unique].some((modifier) => modifier !== 'Shift'))
-    return { accelerator: null, error: 'Include Command, Control or Option.' }
   return {
     accelerator: [...MODIFIER_ORDER.filter((modifier) => unique.has(modifier)), key].join(
       '+',

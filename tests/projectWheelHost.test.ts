@@ -134,7 +134,7 @@ test('a shortcut another app holds, or an invalid one, reports why it is not reg
   const taken = shortcut.apply({ enabled: true, shortcut: 'Alt+Tab' }).registration
   assert.equal(taken.registered, false)
   assert.match(taken.error ?? '', /already uses this shortcut/)
-  const invalid = shortcut.apply({ enabled: true, shortcut: 'Tab' }).registration
+  const invalid = shortcut.apply({ enabled: true, shortcut: 'Alt+Hyper' }).registration
   assert.equal(invalid.registered, false)
   assert.ok(invalid.error)
   const throwing = createProjectWheelShortcut({
@@ -348,7 +348,10 @@ test('Project Wheel settings default, save normalized, and refuse invalid shortc
     shortcut: 'Command+Shift+K',
   })
   assert.throws(() =>
-    writeProjectWheelSettings({ root, settings: { enabled: true, shortcut: 'K' } }),
+    writeProjectWheelSettings({
+      root,
+      settings: { enabled: true, shortcut: 'Alt+Escape' },
+    }),
   )
   assert.throws(() =>
     writeProjectWheelSettings({

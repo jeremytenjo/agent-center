@@ -229,7 +229,7 @@ test('accents are normalized for the dark wheel and fall back to the icon tone',
   )
 })
 
-test('shortcuts need a key and Command, Control or Option', () => {
+test('shortcuts are one key with any modifiers', () => {
   assert.deepEqual(parseAccelerator({ accelerator: 'Alt+Tab' }), {
     accelerator: 'Alt+Tab',
   })
@@ -239,8 +239,10 @@ test('shortcuts need a key and Command, Control or Option', () => {
   assert.deepEqual(parseAccelerator({ accelerator: 'CmdOrCtrl+Shift+p' }), {
     accelerator: 'CommandOrControl+Shift+P',
   })
-  assert.equal(parseAccelerator({ accelerator: 'Tab' }).accelerator, null)
-  assert.equal(parseAccelerator({ accelerator: 'Shift+A' }).accelerator, null)
+  assert.deepEqual(parseAccelerator({ accelerator: 'f13' }), { accelerator: 'F13' })
+  assert.deepEqual(parseAccelerator({ accelerator: 'Shift+a' }), {
+    accelerator: 'Shift+A',
+  })
   assert.equal(parseAccelerator({ accelerator: 'Alt+Alt+A' }).accelerator, null)
   assert.equal(parseAccelerator({ accelerator: 'Alt+Hyper+A' }).accelerator, null)
   assert.equal(parseAccelerator({ accelerator: 'Alt+Escape' }).accelerator, null)
@@ -285,7 +287,8 @@ test('a recorded key press becomes a shortcut, using the physical key', () => {
   })
   assert.deepEqual(press('Backquote', { ctrlKey: true }), { accelerator: 'Control+`' })
   assert.deepEqual(press('AltLeft', { altKey: true }), { accelerator: null })
-  assert.equal(press('KeyA', {}).accelerator, null)
+  assert.deepEqual(press('KeyA', {}), { accelerator: 'A' })
+  assert.deepEqual(press('F13', { shiftKey: true }), { accelerator: 'Shift+F13' })
   assert.deepEqual(acceleratorLabels({ accelerator: 'Alt+Tab', isMac: true }).labels, [
     'Option',
     'Tab',

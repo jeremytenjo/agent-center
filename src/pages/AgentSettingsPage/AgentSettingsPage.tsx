@@ -26,9 +26,9 @@ export type AgentSettingsTab = 'general' | 'config' | 'shortcuts' | 'danger'
 
 const SETTINGS_TABS: { id: AgentSettingsTab; label: string }[] = [
   { id: 'general', label: 'General' },
-  { id: 'config', label: 'Project configuration' },
-  { id: 'shortcuts', label: 'Keyboard shortcuts' },
-  { id: 'danger', label: 'Danger zone' },
+  { id: 'config', label: 'Project Configuration' },
+  { id: 'shortcuts', label: 'Keyboard Shortcuts' },
+  { id: 'danger', label: 'Danger Zone' },
 ]
 
 export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {

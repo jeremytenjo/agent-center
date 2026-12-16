@@ -23,7 +23,7 @@ The hub shows the selected project's name and how many agents it is running. Onl
 
 ## Settings
 
-**Settings → Project Wheel** turns the wheel on or off and changes the shortcut. Click **Change shortcut** and press the new combination. It needs a key plus Command, Control or Option, so it can never take over ordinary typing. If another app already holds the shortcut, the page says so and the wheel stays off until you choose another one.
+**Settings → Project Wheel** turns the wheel on or off and changes the shortcut. Click **Change shortcut** and press the new combination. Any key works, with or without modifiers. A key on its own is taken from every app while the wheel is on, and with no modifier to hold, the wheel opens for clicking or the arrow keys and Enter. If another app already holds the shortcut, the page says so and the wheel stays off until you choose another one.
 
 The settings are saved with Agent Center's other app-wide settings in `<userData>/global-settings/Agent Center/.agent-center/project-wheel.json`. Agent Center and Agent Center Preview share them. A global shortcut belongs to one app at a time, though, so with both running, the build that registered it first keeps it. The other build's settings page reports the shortcut as already in use.
 
