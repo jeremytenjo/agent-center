@@ -1,7 +1,7 @@
-import type { ProjectWheelProject, WheelItem } from '../projectWheelTypes'
+import type { ProjectWheelProject, WheelItem } from "../projectWheelTypes";
 
 /** The most positions the wheel shows; more would shrink labels until unreadable. */
-export const WHEEL_CAPACITY = 8
+export const WHEEL_CAPACITY = 8;
 
 /**
  * The wheel's positions, in the order the projects arrive (the project list's
@@ -10,29 +10,33 @@ export const WHEEL_CAPACITY = 8
  * capacity the last position becomes More projects.
  */
 export function wheelItems(props: {
-  projects: ProjectWheelProject[]
-  capacity?: number
+  projects: ProjectWheelProject[];
+  capacity?: number;
 }): { items: WheelItem[] } {
-  const capacity = Math.max(1, props.capacity ?? WHEEL_CAPACITY)
+  const capacity = Math.max(1, props.capacity ?? WHEEL_CAPACITY);
   const asItem = (project: ProjectWheelProject): WheelItem => ({
-    kind: 'project',
+    kind: "project",
     id: project.id,
     project,
-  })
+  });
   if (props.projects.length < capacity)
     return {
-      items: [...props.projects.map(asItem), { kind: 'new-project', id: 'new-project' }],
-    }
-  if (props.projects.length === capacity) return { items: props.projects.map(asItem) }
-  const shown = props.projects.slice(0, capacity - 1)
+      items: [
+        ...props.projects.map(asItem),
+        { kind: "new-project", id: "new-project" },
+      ],
+    };
+  if (props.projects.length === capacity)
+    return { items: props.projects.map(asItem) };
+  const shown = props.projects.slice(0, capacity - 1);
   return {
     items: [
       ...shown.map(asItem),
       {
-        kind: 'more-projects',
-        id: 'more-projects',
+        kind: "more-projects",
+        id: "more-projects",
         hidden: props.projects.length - shown.length,
       },
     ],
-  }
+  };
 }

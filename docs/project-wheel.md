@@ -1,11 +1,12 @@
 # Project Wheel
 
-The Project Wheel is a radial project switcher you can open from any app. Hold the shortcut (**Shift+Space** by default), move the pointer toward a project and release. Agent Center then brings that project's window forward.
+The Project Wheel is a radial project switcher you can open from any app. Hold the shortcut (**Shift+Space** by default), hover a project and click it. Agent Center then brings that project's window forward.
 
 ## Using it
 
-- **Hold, point, release.** The wheel opens centered on the pointer, on the display under it. The wedge you point at is highlighted, and releasing the shortcut's modifier opens it. Pointing past the ring still counts, so a quick flick works.
-- **Center to cancel or browse.** Releasing while the pointer is in the hub opens nothing and leaves the wheel open. A quick tap of the shortcut does the same. You can then click a wedge, use the arrow keys or Tab and press Enter, or press 1–8.
+- **Hover, then click.** The wheel opens centered on the pointer, on the display under it. The wedge you point at is highlighted in its project's colour, and pointing past the ring still counts. Nothing opens until you click.
+- **Let go to close.** Releasing the shortcut's modifier closes the wheel without opening anything. A shortcut with no modifier has nothing to hold, so its wheel stays open until you click or press Escape.
+- **Keyboard.** The arrow keys or Tab move the highlight; Enter opens it, and 1–8 open a position directly.
 - **Press the shortcut again** while it is open to move to the next wedge, like ⌘ Tab.
 - **Escape**, a click outside the wheel or switching to another app closes it without opening anything.
 
@@ -23,7 +24,7 @@ The hub shows the selected project's name and how many agents it is running. Onl
 
 ## Settings
 
-**Settings → Project Wheel** turns the wheel on or off and changes the shortcut. Click **Change shortcut** and press the new combination. Any key works, with or without modifiers. A key on its own is taken from every app while the wheel is on, and with no modifier to hold, the wheel opens for clicking or the arrow keys and Enter. If another app already holds the shortcut, the page says so and the wheel stays off until you choose another one.
+**Settings → Project Wheel** turns the wheel on or off and changes the shortcut. Click **Change shortcut** and press the new combination. Any key works, with or without modifiers. A key on its own is taken from every app while the wheel is on. If another app already holds the shortcut, the page says so and the wheel stays off until you choose another one.
 
 The settings are saved with Agent Center's other app-wide settings in `<userData>/global-settings/Agent Center/.agent-center/project-wheel.json`. Agent Center and Agent Center Preview share them. A global shortcut belongs to one app at a time, though, so with both running, the build that registered it first keeps it. The other build's settings page reports the shortcut as already in use.
 
@@ -46,12 +47,12 @@ Going to another Space depends on the macOS setting **System Settings → Deskto
 | Wiring into the host's windows and inbox                       | `desktop/main.ts` (`createProjectWheel`)                                                 |
 
 - **Overlay window.** It is a frameless, transparent window that is created once and kept hidden between activations. Opening it only moves it, sends the state and shows it. On macOS it is a panel window: it can take keyboard focus without activating Agent Center, joins every Space, floats above full-screen apps (`screen-saver` level, `visibleOnFullScreen`) and stays out of the Dock and Mission Control. Its page is built by `vite build --mode project-wheel` into `desktop/.build/project-wheel/` and loaded from a file. Its own preload (`projectWheelPreload`) exposes only open, state, cycle and close events, plus activate and dismiss. The host accepts those two only from the overlay's own page.
-- **Detecting release.** Electron's `globalShortcut` reports only the key press. The wheel needs no native keyboard hook. Because the panel takes keyboard focus, its page sees the modifier's `keyup` and the modifier flags on pointer events. If the first input shows the modifiers already up, the shortcut was only tapped and the wheel stays open in click mode. A release is never missed silently.
+- **Detecting release.** Electron's `globalShortcut` reports only the key press. The wheel needs no native keyboard hook: because the panel takes keyboard focus without activating Agent Center, its page sees the modifier's `keyup` and the modifier flags on pointer events. A pointer event that shows the modifiers already up closes the wheel too, so a missed `keyup` only delays the close until the pointer moves. A project opens only on a click, Enter or a number key.
 - **State.** Projects come from the project registry, window state from the open project windows, running agents from the agent runtime journals that the updater already reads (`runningAgentCount`), and attention from the notification inbox. The host caches logos for a minute. The overlay samples each logo's colour once per run and keeps it. While the wheel is open, it watches the projects' runtime journal folders and inbox changes, so its dots stay current without polling.
 
 ## Limitations
 
-- Releasing the modifier is detected through the overlay's own keyboard focus. If macOS does not give the panel focus, the wheel still opens, but it stays in click mode.
+- Releasing the modifier is seen through the overlay's own keyboard focus. If macOS does not give the panel focus, the wheel closes on the next pointer move instead, and clicks still work.
 - Moving to another Space follows the macOS setting described above.
 - Whether the wheel appears over a full-screen app is up to macOS. Some full-screen apps and system overlays may still cover it.
 - Projects have no configured accent colour yet. The colour always comes from the logo, or the neutral icon tone.

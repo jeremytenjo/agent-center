@@ -1,1 +1,1 @@
-export { ProjectWheelSettings } from './ProjectWheelSettings/ProjectWheelSettings'
+export { ProjectWheelSettings } from "./ProjectWheelSettings/ProjectWheelSettings";
