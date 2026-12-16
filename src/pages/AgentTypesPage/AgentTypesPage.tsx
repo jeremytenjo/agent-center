@@ -38,6 +38,8 @@ import type { AgentModelSettingsView } from '../../schemas/agentModel.schema'
 import type { AgentType } from '../../schemas/agentType.schema'
 import type { AgentTypeOrigins } from '../../core/agents/agentTypes/agentTypes'
 import { agentTypeHref, agentTypeNote, type AgentTypeScope } from './agentTypeNotes'
+import { AgentTypeModelDefault } from './AgentTypeModelDefault/AgentTypeModelDefault'
+import { useProviderSource } from '../AgentSettingsPage/ProviderSourceSettings/ProviderSourceSettings'
 import { apiDelete, apiPost } from '../../utils/api'
 
 const effortLabel = (value: string): string =>
@@ -99,6 +101,23 @@ export function AgentTypesPage(props: { scope?: 'global' | 'project' }) {
   const overrides = (type: AgentType): boolean =>
     !global && Boolean(origins[type.id]?.overridesGlobal)
   const canCreate = models.length > 0
+  const { data: providerSource } = useProviderSource()
+  // A project on Agent Center or shared accounts inherits each type default it does not set.
+  const overriddenDefault = (type: AgentType): boolean =>
+    !global &&
+    Boolean(providerSource) &&
+    providerSource?.source.type !== 'own' &&
+    (providerSource?.overriddenDefaults ?? []).includes(`typeDefaults:${type.id}`)
+  // Custom types belong to one project; Agent Center defaults cover the built-in ones.
+  const modelDefault = (type: AgentType) =>
+    modelsResource.data && !type.archivedAt && (!global || type.builtIn) ? (
+      <AgentTypeModelDefault
+        type={type}
+        settings={modelsResource.data}
+        onSaved={modelsResource.refresh}
+        onError={setActionError}
+      />
+    ) : null
 
   const openNew = (): void => {
     setEditing(null)
@@ -236,12 +255,14 @@ export function AgentTypesPage(props: { scope?: 'global' | 'project' }) {
                     <TypeLink scope={scope} type={type} />
                   </CardTitle>
                   <Badge tone='info'>Built-in</Badge>
+                  {overriddenDefault(type) ? <Badge>Overridden</Badge> : null}
                 </div>
                 <p className='text-sm text-pretty text-muted-foreground'>
                   {type.description}
                 </p>
               </CardHeader>
               <CardContent className='flex flex-col gap-2'>
+                {modelDefault(type)}
                 <p className='text-xs text-pretty text-muted-foreground'>
                   {agentTypeNote({ type })}
                 </p>
@@ -278,6 +299,7 @@ export function AgentTypesPage(props: { scope?: 'global' | 'project' }) {
                     {overrides(type) ? (
                       <Badge tone='info'>Overrides Agent Center</Badge>
                     ) : null}
+                    {overriddenDefault(type) ? <Badge>Overridden</Badge> : null}
                   </div>
                   {type.description ? (
                     <p className='text-sm text-pretty text-muted-foreground'>
@@ -286,10 +308,12 @@ export function AgentTypesPage(props: { scope?: 'global' | 'project' }) {
                   ) : null}
                 </CardHeader>
                 <CardContent className='flex flex-col gap-3'>
-                  <p className='text-xs text-muted-foreground'>
-                    {model?.label ?? type.defaultModelId} ·{' '}
-                    {effortLabel(type.defaultEffort)} effort
-                  </p>
+                  {modelDefault(type) ?? (
+                    <p className='text-xs text-muted-foreground'>
+                      {model?.label ?? type.defaultModelId} ·{' '}
+                      {effortLabel(type.defaultEffort)} effort
+                    </p>
+                  )}
                   <p className='line-clamp-2 font-mono text-xs text-muted-foreground'>
                     {type.systemPrompt}
                   </p>
