@@ -1,11 +1,8 @@
-import { z } from "zod";
+import { z } from 'zod'
 
-import { parseAccelerator } from "../shortcutAccelerator/shortcutAccelerator";
+import { parseAccelerator } from '../shortcutAccelerator/shortcutAccelerator'
 
-export const DEFAULT_PROJECT_WHEEL_SETTINGS = {
-  enabled: true,
-  shortcut: "Shift+Space",
-};
+export const DEFAULT_PROJECT_WHEEL_SETTINGS = { enabled: true, shortcut: 'Shift+Space' }
 
 export const projectWheelSettingsSchema = z
   .object({
@@ -14,23 +11,19 @@ export const projectWheelSettingsSchema = z
       .string()
       .min(1)
       .max(64)
-      .refine(
-        (value) =>
-          parseAccelerator({ accelerator: value }).accelerator !== null,
-        {
-          message: "Invalid shortcut.",
-        },
-      ),
+      .refine((value) => parseAccelerator({ accelerator: value }).accelerator !== null, {
+        message: 'Invalid shortcut.',
+      }),
   })
-  .strict();
+  .strict()
 
-export type ProjectWheelSettings = z.infer<typeof projectWheelSettingsSchema>;
+export type ProjectWheelSettings = z.infer<typeof projectWheelSettingsSchema>
 
 /** The saved settings and whether the shortcut is registered right now. */
 export const projectWheelStatusSchema = z.object({
   settings: projectWheelSettingsSchema,
   registered: z.boolean(),
   error: z.string().optional(),
-});
+})
 
-export type ProjectWheelStatus = z.infer<typeof projectWheelStatusSchema>;
+export type ProjectWheelStatus = z.infer<typeof projectWheelStatusSchema>

@@ -1,93 +1,80 @@
-import { useId } from "react";
-import { EllipsisIcon, FolderGit2Icon, PlusIcon } from "lucide-react";
+import { useId } from 'react'
+import { EllipsisIcon, FolderGit2Icon, PlusIcon } from 'lucide-react'
 
-import { cn } from "../../../../lib/utils";
+import { cn } from '../../../../lib/utils'
 import {
   FALLBACK_ACCENT,
   SELECTED_GRADIENT_STOPS,
   WHEEL_DIMENSIONS,
   wheelWedges,
   type WheelItem,
-} from "../../core";
+} from '../../core'
 
 /** Room around the outer ring for the wheel's backdrop disc. */
-export const WHEEL_PADDING = 12;
-export const WHEEL_SIZE = (WHEEL_DIMENSIONS.outerRadius + WHEEL_PADDING) * 2;
+export const WHEEL_PADDING = 12
+export const WHEEL_SIZE = (WHEEL_DIMENSIONS.outerRadius + WHEEL_PADDING) * 2
 
-const CONTENT_WIDTH = 112;
-const CONTENT_HEIGHT = 84;
+const CONTENT_WIDTH = 112
+const CONTENT_HEIGHT = 84
 
 function itemName(item: WheelItem): string {
-  if (item.kind === "project") return item.project.name;
-  return item.kind === "new-project" ? "New project" : "More projects";
+  if (item.kind === 'project') return item.project.name
+  return item.kind === 'new-project' ? 'New project' : 'More projects'
 }
 
 /** Green while agents run, amber when a merge review waits, grey otherwise. */
 function StatusDot(props: { item: WheelItem }) {
-  if (props.item.kind !== "project")
-    return <span aria-hidden="true" className="size-1.5" />;
-  const { project } = props.item;
+  if (props.item.kind !== 'project')
+    return <span aria-hidden='true' className='size-1.5' />
+  const { project } = props.item
   return (
     <span
-      aria-hidden="true"
+      aria-hidden='true'
       className={cn(
-        "size-1.5 rounded-full",
+        'size-1.5 rounded-full',
         project.needsAttention
-          ? "bg-warning"
+          ? 'bg-warning'
           : project.runningAgents > 0
-            ? "bg-success"
-            : "bg-muted-foreground/40",
+            ? 'bg-success'
+            : 'bg-muted-foreground/40',
       )}
     />
-  );
+  )
 }
 
 function ItemIcon(props: { item: WheelItem }) {
-  const { item } = props;
+  const { item } = props
   return (
-    <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-muted">
-      {item.kind === "project" && item.project.logo ? (
-        <img
-          src={item.project.logo}
-          alt=""
-          className="size-full object-contain"
-        />
-      ) : item.kind === "project" ? (
-        <FolderGit2Icon
-          aria-hidden="true"
-          className="size-4.5 text-muted-foreground"
-        />
-      ) : item.kind === "new-project" ? (
-        <PlusIcon
-          aria-hidden="true"
-          className="size-4.5 text-muted-foreground"
-        />
+    <span className='flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-muted'>
+      {item.kind === 'project' && item.project.logo ? (
+        <img src={item.project.logo} alt='' className='size-full object-contain' />
+      ) : item.kind === 'project' ? (
+        <FolderGit2Icon aria-hidden='true' className='size-4.5 text-muted-foreground' />
+      ) : item.kind === 'new-project' ? (
+        <PlusIcon aria-hidden='true' className='size-4.5 text-muted-foreground' />
       ) : (
-        <EllipsisIcon
-          aria-hidden="true"
-          className="size-4.5 text-muted-foreground"
-        />
+        <EllipsisIcon aria-hidden='true' className='size-4.5 text-muted-foreground' />
       )}
     </span>
-  );
+  )
 }
 
 function Hub(props: { item: WheelItem | undefined; radius: number }) {
-  const { item } = props;
+  const { item } = props
   const detail = !item
     ? null
-    : item.kind === "project"
+    : item.kind === 'project'
       ? item.project.runningAgents === 0
-        ? "No agents running"
-        : `${item.project.runningAgents} agent${item.project.runningAgents === 1 ? "" : "s"} running`
-      : item.kind === "new-project"
-        ? "Create or add a project"
-        : `${item.hidden} more in Projects`;
+        ? 'No agents running'
+        : `${item.project.runningAgents} agent${item.project.runningAgents === 1 ? '' : 's'} running`
+      : item.kind === 'new-project'
+        ? 'Create or add a project'
+        : `${item.hidden} more in Projects`
   return (
     <g>
       <circle
         r={props.radius}
-        className="fill-background stroke-border"
+        className='fill-background stroke-border'
         strokeWidth={1}
       />
       <foreignObject
@@ -95,30 +82,30 @@ function Hub(props: { item: WheelItem | undefined; radius: number }) {
         y={-props.radius}
         width={props.radius * 2}
         height={props.radius * 2}
-        className="pointer-events-none"
+        className='pointer-events-none'
       >
         <div
-          aria-live="polite"
-          className="flex size-full flex-col items-center justify-center gap-1 px-5 text-center"
+          aria-live='polite'
+          className='flex size-full flex-col items-center justify-center gap-1 px-5 text-center'
         >
-          <span className="text-[10px] font-medium tracking-[0.14em] text-muted-foreground uppercase">
+          <span className='text-[10px] font-medium tracking-[0.14em] text-muted-foreground uppercase'>
             Switch project
           </span>
           <span
             className={cn(
-              "max-w-full truncate text-sm font-semibold",
-              item ? "text-foreground" : "text-muted-foreground",
+              'max-w-full truncate text-sm font-semibold',
+              item ? 'text-foreground' : 'text-muted-foreground',
             )}
           >
-            {item ? itemName(item) : "Select a project"}
+            {item ? itemName(item) : 'Select a project'}
           </span>
           {detail ? (
-            <span className="text-xs text-muted-foreground">{detail}</span>
+            <span className='text-xs text-muted-foreground'>{detail}</span>
           ) : null}
         </div>
       </foreignObject>
     </g>
-  );
+  )
 }
 
 /**
@@ -127,33 +114,33 @@ function Hub(props: { item: WheelItem | undefined; radius: number }) {
  * grows from the center toward the wedge's outer edge.
  */
 export function ProjectWheel(props: {
-  items: WheelItem[];
-  selection: number | null;
-  accents: Record<string, string>;
-  onActivate: (index: number) => void;
+  items: WheelItem[]
+  selection: number | null
+  accents: Record<string, string>
+  onActivate: (index: number) => void
 }) {
-  const idPrefix = useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  const { wedges } = wheelWedges({ count: props.items.length });
-  const hubRadius = WHEEL_DIMENSIONS.innerRadius - WHEEL_DIMENSIONS.gap;
-  const half = WHEEL_SIZE / 2;
+  const idPrefix = useId().replace(/[^a-zA-Z0-9_-]/g, '')
+  const { wedges } = wheelWedges({ count: props.items.length })
+  const hubRadius = WHEEL_DIMENSIONS.innerRadius - WHEEL_DIMENSIONS.gap
+  const half = WHEEL_SIZE / 2
   return (
     <svg
-      role="menu"
-      aria-label="Switch project"
+      role='menu'
+      aria-label='Switch project'
       width={WHEEL_SIZE}
       height={WHEEL_SIZE}
       viewBox={`${-half} ${-half} ${WHEEL_SIZE} ${WHEEL_SIZE}`}
-      className="overflow-visible"
+      className='overflow-visible'
     >
       <defs>
         {wedges.map((wedge) => {
-          const item = props.items[wedge.index]!;
-          const accent = props.accents[item.id] ?? FALLBACK_ACCENT;
+          const item = props.items[wedge.index]!
+          const accent = props.accents[item.id] ?? FALLBACK_ACCENT
           return (
             <linearGradient
               key={item.id}
               id={`${idPrefix}-gradient-${wedge.index}`}
-              gradientUnits="userSpaceOnUse"
+              gradientUnits='userSpaceOnUse'
               x1={wedge.gradient.x1}
               y1={wedge.gradient.y1}
               x2={wedge.gradient.x2}
@@ -167,41 +154,37 @@ export function ProjectWheel(props: {
                 />
               ))}
             </linearGradient>
-          );
+          )
         })}
       </defs>
-      <circle
-        r={half - 1}
-        className="fill-background/90 stroke-border"
-        strokeWidth={1}
-      />
+      <circle r={half - 1} className='fill-background/90 stroke-border' strokeWidth={1} />
       {wedges.map((wedge) => {
-        const item = props.items[wedge.index]!;
-        const selected = props.selection === wedge.index;
-        const accent = props.accents[item.id] ?? FALLBACK_ACCENT;
+        const item = props.items[wedge.index]!
+        const selected = props.selection === wedge.index
+        const accent = props.accents[item.id] ?? FALLBACK_ACCENT
         return (
           <g
             key={item.id}
-            role="menuitem"
+            role='menuitem'
             aria-label={itemName(item)}
-            aria-current={selected ? "true" : undefined}
+            aria-current={selected ? 'true' : undefined}
           >
             <path
               d={wedge.path}
-              fillRule="evenodd"
-              className="fill-card stroke-border"
+              fillRule='evenodd'
+              className='fill-card stroke-border'
               strokeWidth={1}
               onClick={() => props.onActivate(wedge.index)}
             />
             <path
               d={wedge.path}
-              fillRule="evenodd"
+              fillRule='evenodd'
               fill={`url(#${idPrefix}-gradient-${wedge.index})`}
               strokeWidth={1.25}
               style={{ stroke: accent, strokeOpacity: 0.75 }}
               className={cn(
-                "pointer-events-none transition-opacity duration-150 ease-out motion-reduce:transition-none",
-                selected ? "opacity-100" : "opacity-0",
+                'pointer-events-none transition-opacity duration-150 ease-out motion-reduce:transition-none',
+                selected ? 'opacity-100' : 'opacity-0',
               )}
             />
             <foreignObject
@@ -209,14 +192,14 @@ export function ProjectWheel(props: {
               y={wedge.contentPoint.y - CONTENT_HEIGHT / 2}
               width={CONTENT_WIDTH}
               height={CONTENT_HEIGHT}
-              className="pointer-events-none"
+              className='pointer-events-none'
             >
-              <div className="flex size-full flex-col items-center justify-center gap-1.5">
+              <div className='flex size-full flex-col items-center justify-center gap-1.5'>
                 <ItemIcon item={item} />
                 <span
                   className={cn(
-                    "max-w-full truncate px-1 text-xs font-medium transition-colors duration-150 motion-reduce:transition-none",
-                    selected ? "text-foreground" : "text-foreground/75",
+                    'max-w-full truncate px-1 text-xs font-medium transition-colors duration-150 motion-reduce:transition-none',
+                    selected ? 'text-foreground' : 'text-foreground/75',
                   )}
                 >
                   {itemName(item)}
@@ -225,14 +208,12 @@ export function ProjectWheel(props: {
               </div>
             </foreignObject>
           </g>
-        );
+        )
       })}
       <Hub
-        item={
-          props.selection === null ? undefined : props.items[props.selection]
-        }
+        item={props.selection === null ? undefined : props.items[props.selection]}
         radius={hubRadius}
       />
     </svg>
-  );
+  )
 }

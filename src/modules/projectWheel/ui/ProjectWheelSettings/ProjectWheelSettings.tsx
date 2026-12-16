@@ -1,9 +1,9 @@
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useState, type KeyboardEvent } from 'react'
 
-import { Button } from "../../../../components/ui/button";
-import { Skeleton } from "../../../../components/ui/skeleton";
-import { Switch } from "../../../../components/ui/switch";
-import { Section } from "../../../../components/ui/Ui";
+import { Button } from '../../../../components/ui/button'
+import { Skeleton } from '../../../../components/ui/skeleton'
+import { Switch } from '../../../../components/ui/switch'
+import { Section } from '../../../../components/ui/Ui'
 import {
   acceleratorFromKeyEvent,
   acceleratorLabels,
@@ -11,18 +11,18 @@ import {
   projectWheelStatusSchema,
   type ProjectWheelSettings as Settings,
   type ProjectWheelStatus,
-} from "../../core";
+} from '../../core'
 
 /**
  * Turns the Project Wheel on or off and records its global shortcut. Saving
  * registers the shortcut right away and reports when another app holds it.
  */
 export function ProjectWheelSettings() {
-  const bridge = window.agentCenterDesktop;
-  const [status, setStatus] = useState<ProjectWheelStatus | null>(null);
-  const [recording, setRecording] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const bridge = window.agentCenterDesktop
+  const [status, setStatus] = useState<ProjectWheelStatus | null>(null)
+  const [recording, setRecording] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     void bridge
@@ -30,109 +30,97 @@ export function ProjectWheelSettings() {
       .then((value) => setStatus(projectWheelStatusSchema.parse(value)))
       .catch((reason: unknown) =>
         setError(reason instanceof Error ? reason.message : String(reason)),
-      );
-  }, [bridge]);
+      )
+  }, [bridge])
 
   const save = async (settings: Settings): Promise<void> => {
-    setSaving(true);
-    setError(null);
+    setSaving(true)
+    setError(null)
     try {
       setStatus(
         projectWheelStatusSchema.parse(
           await bridge?.saveProjectWheelSettings?.(settings),
         ),
-      );
+      )
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      setError(reason instanceof Error ? reason.message : String(reason))
     } finally {
-      setSaving(false);
+      setSaving(false)
     }
-  };
+  }
 
   const record = (event: KeyboardEvent<HTMLButtonElement>): void => {
-    if (!recording || !status) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (
-      event.key === "Escape" &&
-      !event.metaKey &&
-      !event.ctrlKey &&
-      !event.altKey
-    ) {
-      setRecording(false);
-      return;
+    if (!recording || !status) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (event.key === 'Escape' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      setRecording(false)
+      return
     }
-    const recorded = acceleratorFromKeyEvent(event);
-    if (recorded.error) setError(recorded.error);
-    if (!recorded.accelerator) return;
-    setRecording(false);
-    void save({ ...status.settings, shortcut: recorded.accelerator });
-  };
+    const recorded = acceleratorFromKeyEvent(event)
+    if (recorded.error) setError(recorded.error)
+    if (!recorded.accelerator) return
+    setRecording(false)
+    void save({ ...status.settings, shortcut: recorded.accelerator })
+  }
 
-  if (!bridge?.projectWheelSettings) return null;
-  if (!status && !error) return <Skeleton className="h-36 w-full" />;
+  if (!bridge?.projectWheelSettings) return null
+  if (!status && !error) return <Skeleton className='h-36 w-full' />
 
   const { labels } = acceleratorLabels({
-    accelerator:
-      status?.settings.shortcut ?? DEFAULT_PROJECT_WHEEL_SETTINGS.shortcut,
+    accelerator: status?.settings.shortcut ?? DEFAULT_PROJECT_WHEEL_SETTINGS.shortcut,
     isMac: bridge.isMac,
-  });
+  })
   return (
     <Section
-      title="Project Wheel"
+      title='Project Wheel'
       action={
         status ? (
           <Switch
-            aria-label="Project Wheel"
+            aria-label='Project Wheel'
             checked={status.settings.enabled}
             disabled={saving}
-            onCheckedChange={(enabled) =>
-              void save({ ...status.settings, enabled })
-            }
+            onCheckedChange={(enabled) => void save({ ...status.settings, enabled })}
           />
         ) : null
       }
     >
-      <div className="flex flex-col gap-4 text-sm">
-        <p className="max-w-xl text-pretty text-muted-foreground">
-          Hold the shortcut in any app to show your projects in a wheel.
-          Hovering highlights a project; click it to switch to its window, on
-          whichever Space it is. Letting go of the shortcut closes the wheel.
+      <div className='flex flex-col gap-4 text-sm'>
+        <p className='max-w-xl text-pretty text-muted-foreground'>
+          Hold the shortcut in any app to show your projects in a wheel. Hovering
+          highlights a project; click it to switch to its window, on whichever Space it
+          is. Letting go of the shortcut closes the wheel.
         </p>
         {status ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-muted-foreground">Shortcut</span>
-            <span
-              className="flex items-center gap-1"
-              aria-label={labels.join(" ")}
-            >
+          <div className='flex flex-wrap items-center gap-3'>
+            <span className='text-muted-foreground'>Shortcut</span>
+            <span className='flex items-center gap-1' aria-label={labels.join(' ')}>
               {labels.map((label) => (
                 <kbd
                   key={label}
-                  className="rounded-md border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground"
+                  className='rounded-md border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground'
                 >
                   {label}
                 </kbd>
               ))}
             </span>
             <Button
-              variant="outline"
-              size="sm"
+              variant='outline'
+              size='sm'
               disabled={saving || !status.settings.enabled}
               onClick={() => {
-                setError(null);
-                setRecording((current) => !current);
+                setError(null)
+                setRecording((current) => !current)
               }}
               onKeyDown={record}
               onBlur={() => setRecording(false)}
             >
-              {recording ? "Press the new shortcut…" : "Change shortcut"}
+              {recording ? 'Press the new shortcut…' : 'Change shortcut'}
             </Button>
-            {status.settings.shortcut !==
-            DEFAULT_PROJECT_WHEEL_SETTINGS.shortcut ? (
+            {status.settings.shortcut !== DEFAULT_PROJECT_WHEEL_SETTINGS.shortcut ? (
               <Button
-                variant="ghost"
-                size="sm"
+                variant='ghost'
+                size='sm'
                 disabled={saving}
                 onClick={() =>
                   void save({
@@ -147,16 +135,16 @@ export function ProjectWheelSettings() {
           </div>
         ) : null}
         {status?.error ? (
-          <p role="alert" className="text-pretty text-destructive">
+          <p role='alert' className='text-pretty text-destructive'>
             {status.error}
           </p>
         ) : null}
         {error ? (
-          <p role="alert" className="text-pretty text-destructive">
+          <p role='alert' className='text-pretty text-destructive'>
             {error}
           </p>
         ) : null}
       </div>
     </Section>
-  );
+  )
 }
