@@ -337,7 +337,7 @@ test('Project Wheel settings default, save normalized, and refuse invalid shortc
   const root = mkdtempSync(join(tmpdir(), 'project-wheel-settings-'))
   assert.deepEqual(readProjectWheelSettings({ root }).settings, {
     enabled: true,
-    shortcut: 'Alt+Tab',
+    shortcut: 'Shift+Space',
   })
   writeProjectWheelSettings({
     root,
@@ -363,5 +363,5 @@ test('Project Wheel settings default, save normalized, and refuse invalid shortc
   assert.equal(JSON.parse(readFileSync(file, 'utf8')).shortcut, 'Command+Shift+K')
   mkdirSync(join(root, '.agent-center'), { recursive: true })
   writeFileSync(file, '{ not json')
-  assert.equal(readProjectWheelSettings({ root }).settings.shortcut, 'Alt+Tab')
+  assert.equal(readProjectWheelSettings({ root }).settings.shortcut, 'Shift+Space')
 })

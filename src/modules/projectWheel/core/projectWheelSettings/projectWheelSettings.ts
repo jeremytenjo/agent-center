@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import { parseAccelerator } from '../shortcutAccelerator/shortcutAccelerator'
 
-export const DEFAULT_PROJECT_WHEEL_SETTINGS = { enabled: true, shortcut: 'Alt+Tab' }
+export const DEFAULT_PROJECT_WHEEL_SETTINGS = { enabled: true, shortcut: 'Shift+Space' }
 
 export const projectWheelSettingsSchema = z
   .object({

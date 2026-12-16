@@ -80,7 +80,7 @@ export function parseAccelerator(props: { accelerator: string }): {
   if (tokens.some((token) => !token))
     return {
       accelerator: null,
-      error: 'Use a key, with any modifiers, such as Option+Tab.',
+      error: 'Use a key, with any modifiers, such as Shift+Space.',
     }
   const key = normalizeKey(tokens[tokens.length - 1]!)
   if (!key) return { accelerator: null, error: 'That key cannot be used in a shortcut.' }

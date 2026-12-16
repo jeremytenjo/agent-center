@@ -1,6 +1,6 @@
 # Project Wheel
 
-The Project Wheel is a radial project switcher you can open from any app. Hold the shortcut (**Option+Tab** by default), move the pointer toward a project and release. Agent Center then brings that project's window forward.
+The Project Wheel is a radial project switcher you can open from any app. Hold the shortcut (**Shift+Space** by default), move the pointer toward a project and release. Agent Center then brings that project's window forward.
 
 ## Using it
 
