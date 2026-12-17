@@ -43,13 +43,13 @@ function ProviderStatus(props: { model: AgentModelSummary }) {
       rel={settings.target ? 'noreferrer' : undefined}
       title={`${description} · Open provider settings`}
       aria-label={`Open AI provider settings. ${description}`}
-      className='inline-flex min-w-0 items-center gap-1.5 max-lg:[&>span]:hidden rounded-md px-1.5 py-0.5 text-xs text-muted-foreground tabular-nums transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none [app-region:no-drag]'
+      className='inline-flex shrink-0 items-center gap-1.5 max-lg:[&>span]:hidden rounded-md px-1.5 py-0.5 text-xs text-muted-foreground tabular-nums whitespace-nowrap transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none [app-region:no-drag]'
     >
       <ProviderLogo
         provider={props.model.provider}
-        className='size-3.5 text-foreground'
+        className='size-3.5 shrink-0 text-foreground'
       />
-      <span className='truncate'>{details}</span>
+      <span>{details}</span>
     </a>
   )
 }
@@ -85,7 +85,7 @@ export function ProviderUsageStatus() {
     <div
       role='group'
       aria-label='AI provider usage'
-      className='hidden max-w-[32vw] min-w-0 items-center gap-1 overflow-hidden md:flex lg:gap-3 [app-region:no-drag]'
+      className='hidden shrink-0 items-center gap-1 md:flex lg:gap-2 [app-region:no-drag]'
     >
       {providers.map((model) => (
         <ProviderStatus key={model.providerName} model={model} />

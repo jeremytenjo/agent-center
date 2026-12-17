@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUp, Square } from 'lucide-react'
+import { ArrowDown } from 'lucide-react'
 
 import { Button } from '../../../../components/ui/button'
 import { Skeleton } from '../../../../components/ui/skeleton'
-import { Textarea } from '../../../../components/ui/textarea'
 import { ErrorState } from '../../../../components/ui/Ui'
 import { AgentQuestionCard } from '../../../../components/AgentInteractionCards/AgentInteractionCards'
 import {
@@ -19,6 +18,25 @@ import type {
 import { useOptimisticMessages } from '../../../../hooks/useOptimisticMessages/useOptimisticMessages'
 import { apiPost } from '../../../../utils/api'
 import { PhoneHeader } from '../PhoneHeader/PhoneHeader'
+import { PhoneComposer } from './PhoneComposer/PhoneComposer'
+import { useVisualViewport } from './useVisualViewport/useVisualViewport'
+
+const readDraft = (key: string): string => {
+  try {
+    return sessionStorage.getItem(key) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+const saveDraft = (key: string, value: string): void => {
+  try {
+    if (value) sessionStorage.setItem(key, value)
+    else sessionStorage.removeItem(key)
+  } catch {
+    /* Storage can be unavailable in private browsing. */
+  }
+}
 
 type Decision = 'accept' | 'acceptForSession' | 'decline'
 
@@ -54,29 +72,49 @@ export function PhoneChat(props: {
   const optimistic = useOptimisticMessages({
     recorded: props.recordedUserTexts.map((text) => ({ text, attachments: [] })),
   })
-  const [draft, setDraft] = useState('')
+  const draftKey = `phone-draft:${props.basePath}`
+  const [draft, setDraft] = useState(() => readDraft(draftKey))
   const [actionError, setActionError] = useState<string | null>(null)
   const [stopping, setStopping] = useState(false)
   const [questionBusy, setQuestionBusy] = useState(false)
   const [questionError, setQuestionError] = useState<string | null>(null)
   const [approvalBusy, setApprovalBusy] = useState<Decision | null>(null)
   const [approvalError, setApprovalError] = useState<string | null>(null)
+  const [showJumpToBottom, setShowJumpToBottom] = useState(false)
   const scrollRef = useRef<HTMLDivElement | null>(null)
+  const viewport = useVisualViewport()
 
-  // Follow new messages while the person is at the bottom of the thread.
+  const updateDraft = (value: string) => {
+    setDraft(value)
+    saveDraft(draftKey, value)
+  }
+
+  // Follow new messages (and keyboard open) while the person is near the bottom.
   const messageCount = props.groups.length + optimistic.messages.length
   useEffect(() => {
     const element = scrollRef.current
     if (!element) return
     if (element.scrollHeight - element.scrollTop - element.clientHeight < 160)
       element.scrollTop = element.scrollHeight
-  }, [messageCount, props.busy])
+  }, [messageCount, props.busy, viewport.height])
+
+  useEffect(() => {
+    const element = scrollRef.current
+    if (!element) return
+    const onScroll = () => {
+      const distance = element.scrollHeight - element.scrollTop - element.clientHeight
+      setShowJumpToBottom(distance > 200)
+    }
+    onScroll()
+    element.addEventListener('scroll', onScroll, { passive: true })
+    return () => element.removeEventListener('scroll', onScroll)
+  }, [props.loaded])
 
   const send = async (text: string): Promise<void> => {
     const message = text.trim()
     if (!message || props.busy) return
     setActionError(null)
-    setDraft('')
+    updateDraft('')
     const id = optimistic.append({ text: message })
     try {
       await apiPost({ path: `${props.basePath}/messages`, body: { message } })
@@ -147,59 +185,81 @@ export function PhoneChat(props: {
     )
 
   return (
-    <div className='flex h-dvh flex-col'>
+    <div
+      className='flex h-dvh flex-col overflow-hidden'
+      style={viewport.height ? { height: `${viewport.height}px` } : undefined}
+    >
       <PhoneHeader
         title={props.title}
         {...(props.subtitle ? { subtitle: props.subtitle } : {})}
         backHref={props.backHref}
       />
       {!props.loaded ? (
-        <div className='flex flex-col gap-3 p-3'>
+        <div className='flex flex-1 flex-col gap-3 p-3'>
           <Skeleton className='h-16 rounded-xl' />
           <Skeleton className='ml-auto h-10 w-2/3 rounded-xl' />
           <Skeleton className='h-24 rounded-xl' />
         </div>
       ) : (
-        <ConversationThread
-          compact
-          className='min-h-0 flex-1 gap-4 overflow-y-auto px-3 py-3'
-          groups={props.groups}
-          actions={{
-            ...(props.attachments ? { attachments: props.attachments } : {}),
-            onRetryMessage: (text) => void send(text),
-          }}
-          optimisticMessages={optimistic.messages}
-          optimisticActions={{
-            onRetry: (message) => {
-              optimistic.remove(message.id)
-              void send(message.text)
-            },
-            onDelete: (id) => optimistic.remove(id),
-          }}
-          working={{
-            active: props.busy,
-            startedAt: props.workingSince,
-            progress: props.progress,
-          }}
-          plan={props.plan}
-          question={props.question}
-          approval={
-            props.approval
-              ? {
-                  value: props.approval,
-                  busy: approvalBusy,
-                  error: approvalError,
-                  onRespond: (decision) => void respond(decision),
-                }
-              : null
-          }
-          scrollRef={scrollRef}
-          empty={
-            <p className='p-6 text-center text-sm text-muted-foreground'>
-              Write the first message below.
-            </p>
-          }
-        />
+        <div className='relative flex min-h-0 flex-1 flex-col'>
+          <ConversationThread
+            compact
+            className='min-h-0 flex-1 gap-4 overflow-y-auto overscroll-y-contain px-3 py-3'
+            groups={props.groups}
+            actions={{
+              ...(props.attachments ? { attachments: props.attachments } : {}),
+              onRetryMessage: (text) => void send(text),
+            }}
+            optimisticMessages={optimistic.messages}
+            optimisticActions={{
+              onRetry: (message) => {
+                optimistic.remove(message.id)
+                void send(message.text)
+              },
+              onDelete: (id) => optimistic.remove(id),
+            }}
+            working={{
+              active: props.busy,
+              startedAt: props.workingSince,
+              progress: props.progress,
+            }}
+            plan={props.plan}
+            question={props.question}
+            approval={
+              props.approval
+                ? {
+                    value: props.approval,
+                    busy: approvalBusy,
+                    error: approvalError,
+                    onRespond: (decision) => void respond(decision),
+                  }
+                : null
+            }
+            scrollRef={scrollRef}
+            empty={
+              <p className='p-6 text-center text-sm text-muted-foreground'>
+                Write the first message below.
+              </p>
+            }
+          />
+          {showJumpToBottom ? (
+            <Button
+              type='button'
+              size='icon'
+              variant='secondary'
+              aria-label='Jump to latest message'
+              onClick={() =>
+                scrollRef.current?.scrollTo({
+                  top: scrollRef.current.scrollHeight,
+                  behavior: 'smooth',
+                })
+              }
+              className='absolute right-3 bottom-3 size-9 touch-manipulation rounded-full border shadow-md'
+            >
+              <ArrowDown className='size-4' />
+            </Button>
+          ) : null}
+        </div>
       )}
       {props.runtimeError ? (
         <p role='alert' className='shrink-0 px-3 text-xs text-pretty text-destructive'>
@@ -222,44 +282,16 @@ export function PhoneChat(props: {
           />
         </div>
       ) : null}
-      <form
-        className='flex shrink-0 items-end gap-2 border-t bg-background px-3 pt-2 pb-[max(env(safe-area-inset-bottom),0.5rem)]'
-        onSubmit={(event) => {
-          event.preventDefault()
-          void send(draft)
-        }}
-      >
-        <Textarea
-          aria-label='Message'
-          placeholder={props.busy ? 'The agent is working…' : 'Message the agent…'}
-          value={draft}
-          rows={1}
-          className='max-h-40 min-h-10 flex-1 resize-none text-base'
-          disabled={!props.loaded}
-          onChange={(event) => setDraft(event.target.value)}
-        />
-        {props.busy ? (
-          <Button
-            type='button'
-            size='icon-lg'
-            variant='secondary'
-            aria-label='Stop'
-            disabled={stopping}
-            onClick={() => void stop()}
-          >
-            <Square className='size-4' />
-          </Button>
-        ) : (
-          <Button
-            type='submit'
-            size='icon-lg'
-            aria-label='Send'
-            disabled={!props.loaded || !draft.trim()}
-          >
-            <ArrowUp className='size-5' />
-          </Button>
-        )}
-      </form>
+      <PhoneComposer
+        draft={draft}
+        onDraftChange={updateDraft}
+        onSend={() => void send(draft)}
+        onStop={() => void stop()}
+        busy={props.busy}
+        stopping={stopping}
+        disabled={!props.loaded}
+        keyboardOpen={viewport.keyboardOpen}
+      />
     </div>
   )
 }

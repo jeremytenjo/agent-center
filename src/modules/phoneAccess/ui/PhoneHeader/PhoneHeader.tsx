@@ -12,7 +12,7 @@ export function PhoneHeader(props: {
   action?: ReactNode
 }) {
   return (
-    <header className='sticky top-0 z-10 flex shrink-0 items-center gap-2 border-b bg-background/95 px-3 pt-[max(env(safe-area-inset-top),0.75rem)] pb-3 backdrop-blur'>
+    <header className='sticky top-0 z-10 flex shrink-0 items-center gap-2 border-b bg-background/95 px-3 pt-[calc(env(safe-area-inset-top,0px)+0.75rem)] pb-3 backdrop-blur'>
       {props.backHref ? (
         <a
           href={props.backHref}

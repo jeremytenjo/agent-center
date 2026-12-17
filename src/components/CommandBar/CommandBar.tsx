@@ -4,6 +4,7 @@ import {
   ArrowRightLeftIcon,
   BotIcon,
   CodeIcon,
+  FileTextIcon,
   FolderIcon,
   GlobeIcon,
   HomeIcon,
@@ -45,6 +46,7 @@ import {
   recordCommandBarRecent,
 } from '../../lib/commandBarRecents/commandBarRecents'
 import { buildAgentTypeCommands } from './utils/buildAgentTypeCommands/buildAgentTypeCommands'
+import { listStudioPosts, requestOpenStudioPost } from '../../modules/content/ui'
 
 export type WorkspaceTabPanelId =
   | 'main'
@@ -118,7 +120,7 @@ export const WORKSPACE_TAB_COMMANDS: TabCommand[] = [
 
 type CommandEntry = {
   id: string
-  group: 'tabs' | 'agents' | 'actions'
+  group: 'tabs' | 'posts' | 'agents' | 'actions'
   label: string
   value: string
   icon: typeof GlobeIcon
@@ -149,16 +151,22 @@ export function CommandBar(props: {
     (path: string) => apiGet<AgentTypesResponse>({ path }),
     { revalidateOnFocus: true, shouldRetryOnError: false },
   )
+  const { data: studioPostsData, mutate: mutateStudioPosts } = useSWR(
+    props.open ? 'command-bar:studio-posts' : null,
+    () => listStudioPosts(),
+    { revalidateOnFocus: false, shouldRetryOnError: false },
+  )
   const bindings = resolveKeyboardShortcuts({ overrides: data?.shortcuts })
   const mac = isMacPlatform()
   const [recents, setRecents] = useState<string[]>([])
 
-  // Re-read on open: the project scope or agent types can change while the bar is mounted.
+  // Re-read on open: the project scope, agent types, or posts can change while the bar is mounted.
   useEffect(() => {
     if (!props.open) return
     setRecents(readCommandBarRecents())
     void mutateAgentTypes()
-  }, [mutateAgentTypes, props.open])
+    void mutateStudioPosts()
+  }, [mutateAgentTypes, mutateStudioPosts, props.open])
 
   const shortcutFor = (actionId: KeyboardShortcutActionId): string | null => {
     const binding = bindings[actionId]
@@ -189,6 +197,18 @@ export function CommandBar(props: {
       shortcut: null,
       onSelect: () => props.onFocusTab('content-studio'),
     },
+    ...(studioPostsData?.posts ?? []).map((post): CommandEntry => ({
+      id: `post:${post.projectId}:${post.id}`,
+      group: 'posts',
+      label: post.title,
+      value: `${post.title} ${post.status ?? ''} post content studio ${post.id}`,
+      icon: FileTextIcon,
+      shortcut: post.status,
+      onSelect: () => {
+        requestOpenStudioPost({ projectId: post.projectId, id: post.id })
+        props.onFocusTab('content-studio')
+      },
+    })),
     ...agentTypeCommands.map((item): CommandEntry => ({
       id: item.id,
       group: 'agents',
@@ -238,6 +258,9 @@ export function CommandBar(props: {
   const tabCommands = commands.filter(
     (command) => command.group === 'tabs' && !recentIds.has(command.id),
   )
+  const postCommands = commands.filter(
+    (command) => command.group === 'posts' && !recentIds.has(command.id),
+  )
   const agentCommands = commands.filter(
     (command) => command.group === 'agents' && !recentIds.has(command.id),
   )
@@ -265,6 +288,7 @@ export function CommandBar(props: {
   const groups = [
     { heading: 'Recent', items: recentCommands },
     { heading: 'Focus tab', items: tabCommands },
+    { heading: 'Posts', items: postCommands },
     { heading: 'New agent', items: agentCommands },
     { heading: 'Actions', items: actionCommands },
   ].filter((group) => group.items.length > 0)
@@ -274,10 +298,10 @@ export function CommandBar(props: {
       open={props.open}
       onOpenChange={props.onOpenChange}
       title='Command bar'
-      description='Focus a workspace tab or run a command.'
+      description='Focus a workspace tab, open a post, or run a command.'
     >
       <Command>
-        <CommandInput placeholder='Type a command or focus a tab…' />
+        <CommandInput placeholder='Type a command, post, or tab…' />
         <CommandList>
           <CommandEmpty>No matching commands.</CommandEmpty>
           {groups.map((group, index) => (

@@ -31,6 +31,10 @@ import { PostsHome } from './PostsHome/PostsHome'
 import { StudioSettings } from './StudioSettings/StudioSettings'
 import { PostAgentButton } from './PostAgentButton/PostAgentButton'
 import { startPostConversation } from './utils/startPostConversation/startPostConversation'
+import {
+  subscribeOpenStudioPost,
+  takePendingStudioPost,
+} from './utils/openStudioPost/openStudioPost'
 
 type StudioPage = 'posts' | 'opportunities' | 'settings'
 
@@ -55,7 +59,7 @@ export function ContentStudio(props: {
   const [page, setPage] = useState<StudioPage>('posts')
   const [generation, setGeneration] = useState<GenerationTarget>()
   const [editor, setEditor] = useState<ContentReference | undefined>(
-    () => retainedContentReferences().posts,
+    () => takePendingStudioPost().post ?? retainedContentReferences().posts,
   )
   const [creating, setCreating] = useState<{ featureId?: string; contextId?: string }>()
   const [title, setTitle] = useState('')
@@ -96,6 +100,19 @@ export function ContentStudio(props: {
     setEditor({ projectId: reference.projectId, id: reference.id })
     setPage('posts')
   }
+  useEffect(() => {
+    const { post } = takePendingStudioPost()
+    if (post) {
+      setEditor({ projectId: post.projectId, id: post.id })
+      setPage('posts')
+    }
+    return subscribeOpenStudioPost({
+      onOpen: (reference) => {
+        setEditor({ projectId: reference.projectId, id: reference.id })
+        setPage('posts')
+      },
+    }).unsubscribe
+  }, [])
   const openCreate = () => {
     setTitle('')
     setType('article')

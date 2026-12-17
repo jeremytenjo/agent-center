@@ -40,7 +40,7 @@ export function PhoneApp() {
     return <PhonePairing code={route.code} onPaired={() => void session.mutate()} />
   if (session.error)
     return (
-      <div className='p-3 pt-[max(env(safe-area-inset-top),0.75rem)]'>
+      <div className='p-3 pt-[calc(env(safe-area-inset-top,0px)+0.75rem)]'>
         <ErrorState
           message={
             session.error instanceof Error ? session.error.message : String(session.error)
@@ -51,7 +51,7 @@ export function PhoneApp() {
     )
   if (!session.data)
     return (
-      <div className='flex flex-col gap-2 p-3 pt-[max(env(safe-area-inset-top),0.75rem)]'>
+      <div className='flex flex-col gap-2 p-3 pt-[calc(env(safe-area-inset-top,0px)+0.75rem)]'>
         <Skeleton className='h-10 rounded-xl' />
         <Skeleton className='h-14 rounded-xl' />
         <Skeleton className='h-14 rounded-xl' />

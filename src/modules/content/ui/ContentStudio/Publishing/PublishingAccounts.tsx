@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import useSWR from 'swr'
+import { ChevronRightIcon } from 'lucide-react'
 import { Badge } from '../../../../../components/ui/badge'
 import { Button } from '../../../../../components/ui/button'
 import {
@@ -9,8 +10,14 @@ import {
   CardHeader,
   CardTitle,
 } from '../../../../../components/ui/card'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '../../../../../components/ui/collapsible'
 import { FieldGroup } from '../../../../../components/ui/field'
 import type { PublishingRequest } from '../../../../../schemas/publishing.schema'
+import { SocialAccountsSettings } from '../../SocialAccounts/SocialAccountsSettings'
 import { StudioError, StudioSelect, StudioText } from '../StudioControls'
 import { confirmPublishing, publishingApi, type PublishingCatalog } from './publishingApi'
 
@@ -37,7 +44,8 @@ export function PublishingAccounts(props: { active: boolean; projectId?: string 
     (item) => item.id === accountAdapter,
   )
   const accounts = (catalog.data?.accounts ?? []).filter(
-    (item) => !item.projectId || item.projectId === projectId,
+    (item) =>
+      item.mode !== 'browser' && (!item.projectId || item.projectId === projectId),
   )
 
   async function action(request: PublishingRequest) {
@@ -79,16 +87,34 @@ export function PublishingAccounts(props: { active: boolean; projectId?: string 
   }
 
   return (
-    <Card size='sm'>
-      <CardHeader>
-        <CardTitle>Publishing accounts</CardTitle>
-        <CardDescription className='text-pretty'>
-          Posts publish through these accounts. In macOS Keychain, save your provider
-          credential under service “Agent Center Publishing” followed by the destination
-          ID, then enter the Keychain account name below.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className='flex flex-col gap-3'>
+    <div className='flex flex-col gap-6'>
+      <SocialAccountsSettings />
+      <Collapsible>
+        <CollapsibleTrigger asChild>
+          <Button
+            type='button'
+            variant='ghost'
+            size='sm'
+            className='group text-muted-foreground hover:text-foreground'
+          >
+            <ChevronRightIcon
+              aria-hidden='true'
+              className='size-3.5 transition-transform group-data-[state=open]:rotate-90'
+            />
+            Advanced: API &amp; website publishing (Keychain / OAuth)
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent className='pt-3'>
+          <Card size='sm'>
+            <CardHeader>
+              <CardTitle>API &amp; website publishing</CardTitle>
+              <CardDescription className='text-pretty'>
+                Optional direct API or MDX website publishing. Save your provider
+                credential in macOS Keychain under service “Agent Center Publishing”
+                followed by the destination ID, or connect via OAuth below.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className='flex flex-col gap-3'>
         {accounts.map((item) => (
           <div key={item.id} className='flex flex-wrap items-center gap-2 text-sm'>
             <span>
@@ -257,6 +283,9 @@ export function PublishingAccounts(props: { active: boolean; projectId?: string 
           </FieldGroup>
         )}
       </CardContent>
-    </Card>
+          </Card>
+        </CollapsibleContent>
+      </Collapsible>
+    </div>
   )
 }
