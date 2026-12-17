@@ -23,6 +23,7 @@ const LOCATION = /(?::(\d+)(?::(\d+))?|#L(\d+)(?:C(\d+))?(?:-L?\d+)?)$/
 export function chatFileLink(props: {
   value: string
   root?: string
+  roots?: string[]
 }): ChatFileLink | null {
   let value = props.value.trim()
   if (!value) return null
@@ -41,9 +42,16 @@ export function chatFileLink(props: {
   if (!/\.[A-Za-z0-9]{1,10}$/.test(name)) return null
   let path = value.replace(/^\.\//, '')
   if (path.startsWith('/')) {
-    const root = props.root?.replace(/\/+$/, '')
-    if (!root || !path.startsWith(`${root}/`)) return null
-    path = path.slice(root.length + 1)
+    const candidates = [
+      ...(props.roots ?? []),
+      ...(props.root ? [props.root] : []),
+    ]
+      .map((candidate) => candidate.replace(/\/+$/, ''))
+      .filter(Boolean)
+      .sort((a, b) => b.length - a.length)
+    const matchedRoot = candidates.find((candidate) => path.startsWith(`${candidate}/`))
+    if (!matchedRoot) return null
+    path = path.slice(matchedRoot.length + 1)
   } else if (path.startsWith('~')) return null
   if (
     !path ||
@@ -57,6 +65,20 @@ export function chatFileLink(props: {
     ...(line ? { line } : {}),
     ...(column ? { column } : {}),
   }
+}
+
+/**
+ * Preserves `file://` URLs through `react-markdown`'s URL sanitizer (whose
+ * `defaultUrlTransform` strips `file://` to `""`) so the link renderer can
+ * resolve project file references and open them in the workspace Browser panel.
+ */
+export function chatMarkdownUrlTransform(props: {
+  url: string
+  fallback: (url: string) => string
+}): { url: string } {
+  const trimmed = props.url.trim()
+  if (/^file:\/\//i.test(trimmed)) return { url: trimmed }
+  return { url: props.fallback(props.url) }
 }
 
 /** Opens a file reference as a tab in the workspace Browser panel. */

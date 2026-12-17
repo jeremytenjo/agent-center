@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { chatFileLink } from '../src/lib/chatFileLinks/chatFileLinks'
+import { defaultUrlTransform } from 'react-markdown'
+import {
+  chatFileLink,
+  chatMarkdownUrlTransform,
+} from '../src/lib/chatFileLinks/chatFileLinks'
 
 const root = '/Users/me/Dev/app'
 
@@ -69,4 +73,41 @@ test('rejects paths outside the workspace and text that is not a file path', () 
   ])
     assert.equal(chatFileLink({ value, root }), null, value)
   assert.equal(chatFileLink({ value: `${root}/src/a.ts` }), null)
+})
+
+test('chatMarkdownUrlTransform preserves file:// URLs while keeping javascript: sanitized', () => {
+  const fileUrl = `file://${root}/src/schemas/agentType.schema.ts#L62-L85`
+  assert.equal(
+    chatMarkdownUrlTransform({ url: fileUrl, fallback: defaultUrlTransform }).url,
+    fileUrl,
+  )
+  assert.equal(
+    chatMarkdownUrlTransform({
+      url: 'javascript:alert(1)',
+      fallback: defaultUrlTransform,
+    }).url,
+    '',
+  )
+  assert.equal(
+    chatMarkdownUrlTransform({
+      url: 'https://example.com/docs',
+      fallback: defaultUrlTransform,
+    }).url,
+    'https://example.com/docs',
+  )
+})
+
+test('resolves worktree paths against the longest matching workspace root', () => {
+  const worktree = `${root}/.agent-center/worktrees/conversations/abc`
+  assert.deepEqual(
+    chatFileLink({
+      value: `file://${worktree}/src/schemas/agentType.schema.ts#L62-L85`,
+      root,
+      roots: [root, worktree],
+    }),
+    {
+      path: 'src/schemas/agentType.schema.ts',
+      line: 62,
+    },
+  )
 })

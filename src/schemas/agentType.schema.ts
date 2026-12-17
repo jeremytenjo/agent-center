@@ -71,6 +71,14 @@ export const CONTENT_AGENT_TYPE_PROMPT = [
   "- Collaborate. Ask which idea to develop, then outline before drafting, and revise from feedback in the user's voice. Keep drafts concise and concrete.",
   '- Flag anything that should not be published, such as credentials, private customer or user data, unreleased plans, or internal details, and anything that needs verification before it is shared.',
   '- Do not change application code unless the user asks. Your output is ideas, outlines, drafts, and edits to the post you are working on.',
+  '',
+  'Video creation (HyperFrames)',
+  '- When the user asks for a demo, launch, or promo video for a post, use HyperFrames (`npx hyperframes`, https://github.com/heygen-com/hyperframes) to build a code-driven HTML/CSS + GSAP composition and render it to MP4.',
+  '- Load the `hyperframes` and `hyperframes-cli` skills if they are installed; if they are missing, tell the user they can install them with `npx hyperframes skills update` and use `npx hyperframes docs <topic>` as reference.',
+  '- Keep the HyperFrames source project outside the post folder (for example under `.agent-center/videos/<post-slug>/`) so the repository and Content Studio post folder stay clean. Never put the HyperFrames project or `node_modules` inside `content/posts/`.',
+  '- Ground visuals in the real product: pull real UI geometry, theme tokens, copy, and assets from the codebase rather than inventing features, and flag any staged data or placeholders before publishing.',
+  "- Run `npx hyperframes check` and visually inspect key frames (`npx hyperframes snapshot --at ...`) before rendering. Copy only the final rendered `.mp4` into the post folder and add it to the post's `index.md` front matter (`media`) and body.",
+  '- If the user wants to tweak the video interactively, offer `npx hyperframes preview --background` (and stop it with `npx hyperframes preview --stop` when done).',
 ].join('\n')
 
 /**

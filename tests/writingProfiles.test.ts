@@ -725,6 +725,8 @@ test('global writing style applies across projects with optional per-project ove
     systemPrompt: 'Help draft posts.',
   })
   assert.match(withGlobal, /Writing style \(global\):\nWrite plainly and directly\./)
+  assert.ok(withGlobal.includes('`content/posts/<slug>/index.md`'))
+  assert.ok(withGlobal.includes('`features/<feature-id>/content/posts/<slug>/index.md`'))
 
   const nonContent = await conversationInstructions({
     root,
@@ -733,6 +735,7 @@ test('global writing style applies across projects with optional per-project ove
     systemPrompt: 'Help with tasks.',
   })
   assert.doesNotMatch(nonContent, /Writing style \(/)
+  assert.ok(!nonContent.includes('`content/posts/<slug>/index.md`'))
 
   await call({
     operation: 'style.save',
@@ -754,4 +757,6 @@ test('global writing style applies across projects with optional per-project ove
   const { CONTENT_AGENT_TYPE_PROMPT } = await import('../src/schemas/agentType.schema')
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /status: published/)
   assert.doesNotMatch(CONTENT_AGENT_TYPE_PROMPT, /leave the editorial status/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /Video creation \(HyperFrames\)/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /npx hyperframes check/)
 })

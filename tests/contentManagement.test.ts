@@ -119,7 +119,13 @@ test('manual and CLI content in projects without feature definitions reconcile i
     argv: ['content', 'create', '--title', 'CLI post', '--type', 'discovery', '--json'],
   })
   assert.equal(result.exitCode, 0, result.stderr)
-  assert.equal(JSON.parse(result.stdout).entry.metadata.title, 'CLI post')
+  const { entry } = JSON.parse(result.stdout)
+  assert.equal(entry.metadata.title, 'CLI post')
+  assert.match(entry.path, /^content\/posts\/[^/]+$/)
+  assert.match(
+    await readFile(join(root, entry.path, 'index.md'), 'utf8'),
+    /title: CLI post/,
+  )
   await rename(manual, join(root, 'content/posts/renamed-in-editor'))
   assert.equal((await reconcileContent({ project })).removed, 1)
   assert.match(

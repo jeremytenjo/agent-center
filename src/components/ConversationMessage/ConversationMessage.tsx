@@ -1,5 +1,5 @@
 import { useMemo, useState, type MouseEvent, type ReactNode } from 'react'
-import Markdown from 'react-markdown'
+import Markdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
   CheckIcon,
@@ -24,6 +24,7 @@ import { apiUrl } from '../../utils/api'
 import { openWorkspaceBrowser } from '../../lib/workspaceBrowser/workspaceBrowser'
 import {
   chatFileLink,
+  chatMarkdownUrlTransform,
   openChatFileLink,
   type ChatFileLink,
 } from '../../lib/chatFileLinks/chatFileLinks'
@@ -147,13 +148,15 @@ const isPlainClick = (event: MouseEvent<HTMLElement>): boolean =>
   !event.shiftKey &&
   !event.altKey
 
-/** The active workspace folder, which file references in chat resolve against. */
-function useFileLinkRoot(): string | undefined {
+/** The active workspace folder and known workspace roots for resolving file references. */
+function useFileLinkRoots(): { root?: string; roots: string[] } {
   const workspaceId = useActiveWorkspaceId()
   const { data } = useWorkspaces()
-  return data?.workspaces.find((workspace) =>
+  const root = data?.workspaces.find((workspace) =>
     workspaceId === 'main' ? workspace.main : workspace.id === workspaceId,
   )?.path
+  const roots = (data?.workspaces ?? []).map((workspace) => workspace.path).filter(Boolean)
+  return { root, roots }
 }
 
 function FileLinkCode(props: { link: ChatFileLink; children?: ReactNode }) {
@@ -177,11 +180,14 @@ export function MessageText(props: {
   featureId: string
   agentId: string | null
 }) {
-  const root = useFileLinkRoot()
+  const { root, roots } = useFileLinkRoots()
   return (
     <div className='chat-markdown min-w-0 max-w-full [overflow-wrap:anywhere]'>
       <Markdown
         remarkPlugins={[remarkGfm]}
+        urlTransform={(url) =>
+          chatMarkdownUrlTransform({ url, fallback: defaultUrlTransform }).url
+        }
         components={{
           img: ({ src, alt }) => (
             <ChatImage
@@ -198,24 +204,36 @@ export function MessageText(props: {
             const text = reactNodeText(children)
             const link =
               !className && !text.includes('\n')
-                ? chatFileLink({ value: text, root })
+                ? chatFileLink({ value: text, root, roots })
                 : null
             if (link) return <FileLinkCode link={link}>{children}</FileLinkCode>
             return <code className={className}>{children}</code>
           },
           a: ({ href, children }) => {
             const fileLink =
-              href && !/^https?:/i.test(href) ? chatFileLink({ value: href, root }) : null
+              href && !/^https?:/i.test(href)
+                ? chatFileLink({ value: href, root, roots })
+                : null
+            const isFileUrl = Boolean(href && /^file:\/\//i.test(href))
             return (
               <a
                 href={href}
-                target='_blank'
-                rel='noopener noreferrer'
+                target={fileLink || isFileUrl ? undefined : '_blank'}
+                rel={fileLink || isFileUrl ? undefined : 'noopener noreferrer'}
+                title={
+                  fileLink
+                    ? `Open ${fileLink.path}${fileLink.line ? `:${fileLink.line}` : ''} in the browser panel`
+                    : undefined
+                }
                 onClick={(event) => {
                   // Web links and project file links open in the workspace
                   // Browser panel; modified clicks and other schemes keep the
                   // default behaviour.
-                  if (!href) return
+                  if (!href || isFileUrl) {
+                    event.preventDefault()
+                    if (fileLink) openChatFileLink({ link: fileLink })
+                    return
+                  }
                   if (fileLink) {
                     event.preventDefault()
                     openChatFileLink({ link: fileLink })
