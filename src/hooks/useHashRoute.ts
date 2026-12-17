@@ -32,7 +32,7 @@ export type AppSettingsTab =
   | 'phone-access'
   | 'debug'
 export type DebugSection = 'terminal-processes'
-export type ContentStudioSection = 'social-accounts' | 'writing-style'
+export type ContentStudioSection = 'social-accounts' | 'portfolio' | 'writing-style'
 
 export type Route =
   | { name: 'projects' }
@@ -88,7 +88,9 @@ export function parseHash(hash: string): Route {
             name: 'app-settings',
             tab: 'content-studio',
             section:
-              segments[2] === 'writing-style' ? 'writing-style' : 'social-accounts',
+              segments[2] === 'writing-style' || segments[2] === 'portfolio'
+                ? segments[2]
+                : 'social-accounts',
           }
         : segments[1] === 'agent-types'
           ? { name: 'app-settings', tab: 'agent-types', ...agentTypeSegment(segments[2]) }

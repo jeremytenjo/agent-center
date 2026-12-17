@@ -14,6 +14,7 @@ import {
   type CredentialReader,
 } from '../publishingCredentials/publishingCredentials'
 import { exchangePublishingOAuth } from '../publishingOAuth/publishingOAuth'
+import { PORTFOLIO_DESTINATION, type PortfolioSite } from '../portfolioSite/portfolioSite'
 
 export function publishingAccounts(props: {
   project: ActivityProject
@@ -301,6 +302,65 @@ export function publishingAccounts(props: {
     })
     return { account: result.account }
   }
+  /**
+   * Links the personal portfolio website: a local repository that agents write
+   * posts into. Linking another folder replaces the current one, so there is at
+   * most one portfolio.
+   */
+  function connectPortfolio(props: { site: PortfolioSite }) {
+    const site = props.site
+    const externalId = 'portfolio:' + site.path
+    const metadata = {
+      externalId,
+      displayName: new URL(site.siteUrl).host,
+      profileUrl: site.siteUrl,
+      path: site.path,
+      collections: site.collections,
+      mode: 'local' as const,
+      permissions: ['local'],
+      capabilities: ['text', 'images', 'video', 'multiple-media', 'immediate', 'url'],
+      checkedAt: Date.now(),
+    }
+    const { result } = runTransaction({
+      database,
+      run: () => {
+        database
+          .prepare(`
+          UPDATE publishing_accounts SET connected = 0
+          WHERE destination = ? AND project_id IS NULL AND external_id != ? AND connected = 1
+        `)
+          .run(PORTFOLIO_DESTINATION, externalId)
+        const existing = database
+          .prepare(`
+          SELECT id FROM publishing_accounts
+          WHERE destination = ? AND external_id = ? AND project_id IS NULL AND connected = 1
+        `)
+          .get(PORTFOLIO_DESTINATION, externalId)
+        if (existing) {
+          const id = String(existing.id)
+          database
+            .prepare('UPDATE publishing_accounts SET metadata = ? WHERE id = ?')
+            .run(JSON.stringify(metadata), id)
+          return find({ id })
+        }
+        const id = randomUUID()
+        database
+          .prepare(`
+          INSERT INTO publishing_accounts(id, destination, external_id, project_id, reference, metadata)
+          VALUES (?, ?, ?, NULL, ?, ?)
+        `)
+          .run(
+            id,
+            PORTFOLIO_DESTINATION,
+            externalId,
+            externalId,
+            JSON.stringify(metadata),
+          )
+        return find({ id })
+      },
+    })
+    return { account: result.account }
+  }
   function disconnect(props: { id: string }) {
     find({ id: props.id, active: true })
     const { changes } = database
@@ -310,5 +370,13 @@ export function publishingAccounts(props: {
       .run(props.id)
     return { disconnected: Boolean(changes) }
   }
-  return { list, find, connect, connectBrowser, credentials, disconnect }
+  return {
+    list,
+    find,
+    connect,
+    connectBrowser,
+    connectPortfolio,
+    credentials,
+    disconnect,
+  }
 }

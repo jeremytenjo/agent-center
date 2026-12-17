@@ -26,7 +26,12 @@ export type PublishingAccount = {
   displayName: string
   username?: string
   profileUrl?: string
-  mode?: 'api' | 'browser'
+  /** `local`: a website repository on this machine that agents write posts into. */
+  mode?: 'api' | 'browser' | 'local'
+  /** A local account's repository folder. */
+  path?: string
+  /** A local website's collections from its `publishing.json`. */
+  collections?: { id: string; route: string; types: string[] }[]
   projectId?: string
   permissions: string[]
   capabilities: PublishingCapability[]

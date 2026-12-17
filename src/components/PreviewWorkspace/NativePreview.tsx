@@ -82,6 +82,8 @@ declare global {
       isMac: boolean
       connectPublishingOAuth?: (input: unknown) => Promise<unknown>
       confirmPublishing?: (input: unknown) => Promise<unknown>
+      /** Opens a folder picker for the portfolio website; resolves to null when cancelled. */
+      choosePublishingFolder?: () => Promise<string | null>
       /** Initiative decisions through the trusted desktop host (see desktop/handoffControl). */
       controlInitiative?: (input: unknown) => Promise<unknown>
       isAlwaysOnTop: () => Promise<boolean>

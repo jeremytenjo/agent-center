@@ -1,4 +1,5 @@
 import { manageExternalSchedule } from '../../../../../core/activity/externalActivity/manageExternalSchedule/manageExternalSchedule'
+import { readPortfolioSite } from '../portfolioSite/portfolioSite'
 import { loadContent } from '../../content/contentIndex/contentIndex'
 import { publishingRequestSchema } from '../../../../../schemas/publishing.schema'
 import { contentError } from '../../content/contentRepository/utils/contentFiles'
@@ -392,6 +393,21 @@ async function handlePublishingRequest(props: {
       profileUrl: request.profileUrl,
       ownership: request.ownership,
     })
+  }
+  if (request.operation === 'connect-portfolio') {
+    const { site } = await readPortfolioSite({ path: request.path })
+    if (props.describe)
+      return {
+        confirmation: {
+          title: 'Link portfolio website?',
+          detail: [
+            site.siteUrl,
+            site.path,
+            'Content Agents will write published posts into this repository.',
+          ].join('\n'),
+        },
+      }
+    return accounts.connectPortfolio({ site })
   }
   if ('accountId' in request) {
     const { account } = accounts.find({ id: request.accountId, active: true })

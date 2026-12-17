@@ -46,7 +46,9 @@ export function PublishingAccounts(props: { active: boolean; projectId?: string 
   )
   const accounts = (catalog.data?.accounts ?? []).filter(
     (item) =>
-      item.mode !== 'browser' && (!item.projectId || item.projectId === projectId),
+      item.mode !== 'browser' &&
+      item.mode !== 'local' &&
+      (!item.projectId || item.projectId === projectId),
   )
 
   async function action(request: PublishingRequest) {

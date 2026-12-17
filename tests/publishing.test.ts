@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
@@ -1165,6 +1165,83 @@ test("the catalog lists only one post's jobs when asked for its content id", asy
     [result.entry.id],
   )
   assert.deepEqual((await catalog('another-post')).jobs, [])
+})
+
+test('a portfolio website links by its local folder, replaces the previous one and needs publishing.json', async (t) => {
+  const result = await fixture({ t })
+  const site = async (name: string, manifest?: unknown) => {
+    const path = join(result.root, '..', name + '-' + Date.now())
+    await mkdir(path, { recursive: true })
+    t.after(() => rm(path, { recursive: true, force: true }))
+    if (manifest) await writeFile(join(path, 'publishing.json'), JSON.stringify(manifest))
+    return path
+  }
+  const manifest = {
+    siteUrl: 'https://www.example.com',
+    branch: 'main',
+    contentRoot: 'content',
+    collections: { posts: { route: '/blog', types: ['article'] } },
+  }
+  const first = await site('portfolio', manifest)
+  const link = (path: string, describe?: boolean) =>
+    publishingRequest({
+      root: result.root,
+      request: { operation: 'connect-portfolio', path },
+      trusted: true,
+      describe,
+    })
+
+  await assert.rejects(
+    publishingRequest({
+      root: result.root,
+      request: { operation: 'connect-portfolio', path: first },
+    }),
+    /desktop window/,
+  )
+  await assert.rejects(link(await site('no-manifest')), /publishing\.json/)
+  await assert.rejects(link('relative/folder'), /full path/)
+
+  const confirmation = (await link(first, true)) as {
+    confirmation: { title: string; detail: string }
+  }
+  assert.match(confirmation.confirmation.title, /portfolio/i)
+  assert.match(confirmation.confirmation.detail, /https:\/\/www\.example\.com/)
+
+  type Linked = {
+    account: {
+      id: string
+      destination: string
+      mode?: string
+      path?: string
+      profileUrl?: string
+      displayName: string
+      collections?: { id: string; route: string; types: string[] }[]
+    }
+  }
+  const linked = (await link(first)) as Linked
+  assert.equal(linked.account.destination, 'portfolio')
+  assert.equal(linked.account.mode, 'local')
+  assert.equal(linked.account.path, first)
+  assert.equal(linked.account.displayName, 'www.example.com')
+  assert.equal(linked.account.profileUrl, 'https://www.example.com')
+  assert.deepEqual(linked.account.collections, [
+    { id: 'posts', route: '/blog', types: ['article'] },
+  ])
+  assert.equal(((await link(first)) as Linked).account.id, linked.account.id)
+
+  const second = await site('portfolio-next', { ...manifest, siteUrl: 'https://next.example.com' })
+  const replaced = (await link(second)) as Linked
+  assert.notEqual(replaced.account.id, linked.account.id)
+  const catalog = (await publishingRequest({
+    root: result.root,
+    request: { operation: 'catalog' },
+  })) as { accounts: { destination: string; connected: boolean; path?: string }[] }
+  assert.deepEqual(
+    catalog.accounts
+      .filter((item) => item.destination === 'portfolio' && item.connected)
+      .map((item) => item.path),
+    [second],
+  )
 })
 
 test('computer-use social accounts connect by username and disconnect without an API adapter', async (t) => {

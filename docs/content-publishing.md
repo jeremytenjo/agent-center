@@ -56,6 +56,12 @@ The available workflows are `repository`, `deployment`, `cms` and `manual`. A si
 - **Verification.** Run Verify after the website deploys. It loads the page and requires its canonical URL and title to match.
 - **Edits and removal.** An edit rewrites the same entry, keeps `publishedAt` and sets `updatedAt`. Changing the slug moves the file and adds the old slug to `redirectFrom`. Changing between sections is refused. Deleting sets `status: unpublished` in the document, which removes the page on the next deploy and keeps the file and its id.
 
+## Portfolio website
+
+**Agent Center settings → Content Studio → Portfolio** links one personal portfolio website. It is published to alongside the social accounts and has its own page, so it can hold more settings later. **Link folder** opens a folder picker. The folder must be a website repository with a `publishing.json` at its root that has a `siteUrl` and its collections (see [MDX website destination](#mdx-website-destination)). Linking reads only that manifest, uses the same native desktop confirmation as other account changes, and saves the folder as a `portfolio` publishing account with `mode: 'local'`. Linking another folder replaces the current one. **Unlink** disconnects it.
+
+When you click **Publish** on a post, the message to its Content Agent includes the portfolio. The agent reads the repository's `publishing.json`, `AGENTS.md` and content docs, writes the post there in the format they require, runs the repository's content validation, then commits and pushes to the manifest's branch so the site deploys. The portfolio is not an API destination, so it does not appear in **Publish everywhere** or in the per-post account picker.
+
 ## Authorization, execution and recovery
 
 - The preview reads the saved repository revision, exact selected text and media, writing provenance, and available development evidence. It reuses existing claim and release assertion checks; a post that claims a release or deployment gets a warning to confirm it before publishing. Editing an approved entry through Content Studio sends material changes back to review unless the new edit explicitly sets a status. Evidence from permanently deleted or invalidated sources is blocked.

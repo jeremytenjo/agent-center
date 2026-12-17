@@ -19,13 +19,15 @@ function buildPublishMessage(props: {
   const connected = [
     ...new Map(props.accounts.map((item) => [item.id, item])).values(),
   ].filter((item) => item.connected)
-  const accountLines = connected.map((item) => {
+  const social = connected.filter((item) => item.mode !== 'local')
+  const portfolio = connected.find((item) => item.mode === 'local' && item.path)
+  const accountLines = social.map((item) => {
     const handle = item.username ? '@' + item.username : item.displayName
     const url = item.profileUrl ? ` (${item.profileUrl})` : ''
     return `- ${item.destination}: ${handle}${url}`
   })
   const lines = [
-    `Publish the post "${props.title}" (${props.path}) using computer use.`,
+    `Publish the post "${props.title}" (${props.path})${social.length || !portfolio ? ' using computer use' : ''}.`,
     '',
     ...(accountLines.length
       ? [
@@ -34,9 +36,18 @@ function buildPublishMessage(props: {
           '',
           'Before posting on each platform, verify the signed-in browser account matches the username above. Attach any colocated media referenced in the post.',
         ]
-      : [
-          'Verify the signed-in browser account before posting and attach any colocated media referenced in the post.',
-        ]),
+      : portfolio
+        ? []
+        : [
+            'Verify the signed-in browser account before posting and attach any colocated media referenced in the post.',
+          ]),
+    ...(portfolio
+      ? [
+          ...(accountLines.length ? [''] : []),
+          `Also publish it to the portfolio website ${portfolio.profileUrl ?? portfolio.displayName}, whose repository is at ${portfolio.path}.`,
+          "Read that repository's publishing.json, its AGENTS.md and the content docs they point to, then add the post there in the format, location and frontmatter they require, with its media. Run the repository's content validation, then commit and push to the branch publishing.json names so the site deploys. Once it is live, add the page URL to this post.",
+        ]
+      : []),
     '',
     'Once the post is published (whether you post it or the user confirms they posted it), update `status: published` in the post\'s front matter.',
   ]

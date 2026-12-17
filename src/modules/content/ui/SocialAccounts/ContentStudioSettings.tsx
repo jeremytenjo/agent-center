@@ -2,11 +2,13 @@ import { PanelTabList, PanelTabTrigger } from '../../../../components/PanelTab/P
 import { Tabs, TabsContent } from '../../../../components/ui/tabs'
 import type { ContentStudioSection } from '../../../../hooks/useHashRoute'
 import { withAgentCenterParams } from '../../../../lib/agentFeatureUrl'
+import { PortfolioSettings } from './PortfolioSettings'
 import { SocialAccountsSettings } from './SocialAccountsSettings'
 import { WritingStyleSettings } from './WritingStyleSettings'
 
 const CONTENT_STUDIO_SECTIONS: { id: ContentStudioSection; label: string }[] = [
   { id: 'social-accounts', label: 'Social accounts' },
+  { id: 'portfolio', label: 'Portfolio' },
   { id: 'writing-style', label: 'Writing style' },
 ]
 
@@ -31,6 +33,9 @@ export function ContentStudioSettings(props: { section?: ContentStudioSection })
       </PanelTabList>
       <TabsContent value='social-accounts' className='flex flex-col gap-4'>
         <SocialAccountsSettings />
+      </TabsContent>
+      <TabsContent value='portfolio' className='flex flex-col gap-4'>
+        <PortfolioSettings />
       </TabsContent>
       <TabsContent value='writing-style' className='flex flex-col gap-4'>
         <WritingStyleSettings scope='global' />

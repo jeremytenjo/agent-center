@@ -78,6 +78,11 @@ test('the Content Studio settings tab opens its social accounts section', () => 
     tab: 'content-studio',
     section: 'social-accounts',
   })
+  assert.deepEqual(parseHash('#/settings/content-studio/portfolio'), {
+    name: 'app-settings',
+    tab: 'content-studio',
+    section: 'portfolio',
+  })
 })
 
 test('agent type pages route by id in a project and in Agent Center settings', () => {
