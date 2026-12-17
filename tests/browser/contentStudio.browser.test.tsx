@@ -705,7 +705,7 @@ test('Content Studio Settings holds sources, writing settings and publishing acc
   await expect
     .element(screen.getByRole('heading', { name: 'Content Studio Settings' }))
     .toBeVisible()
-  for (const name of ['Sources', 'Writing Settings', 'Publishing Accounts'])
+  for (const name of ['Sources', 'Writing Style', 'Publishing Accounts'])
     await expect.element(screen.getByRole('tab', { name })).toBeVisible()
   await screen.getByRole('button', { name: 'Back to posts' }).click()
   await expect.element(screen.getByRole('heading', { name: 'Content Studio', exact: true })).toBeVisible()

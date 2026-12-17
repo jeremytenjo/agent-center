@@ -590,7 +590,7 @@ if (process.argv[2] === 'auth') {
     await (
       await markdownBody()
     ).fill('# Keyboard navigation\n\nThe tab sequence follows the workspace order.')
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    // Posts autosave.
     await expect(page.getByText('Saved', { exact: true })).toBeVisible()
     await measure('rich editor rendering', async () => {
       await page.getByRole('tab', { name: 'Write', exact: true }).click()
@@ -599,9 +599,8 @@ if (process.argv[2] === 'auth') {
       ).toBeVisible()
     })
     await expect(
-      page.getByRole('complementary', { name: 'Content Agent chat' }),
+      page.getByRole('button', { name: /^(Start|Open) agent$/ }),
     ).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Start chat' })).toBeVisible()
     await page.getByText('Media', { exact: true }).click()
     const png = Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jfX8AAAAASUVORK5CYII=',
@@ -622,8 +621,6 @@ if (process.argv[2] === 'auth') {
         .toBe(1)
     })
     await page.getByRole('button', { name: 'Insert reference' }).click()
-    await expect(page.getByText('Unsaved changes')).toBeVisible()
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(page.getByText('Saved', { exact: true })).toBeVisible()
     await measure('video metadata preview', async () => {
       const video = Buffer.from(
@@ -659,7 +656,7 @@ if (process.argv[2] === 'auth') {
     )
     await page.getByRole('button', { name: 'Back to posts' }).click()
     await expect(
-      page.getByRole('button', { name: 'Improved keyboard navigation' }),
+      page.getByRole('button', { name: 'Improved keyboard navigation', exact: true }),
     ).toBeVisible()
     await page.getByRole('tab', { name: 'Board', exact: true }).click()
     await expect(page.getByRole('region', { name: 'Published' })).toBeVisible()
@@ -676,23 +673,23 @@ if (process.argv[2] === 'auth') {
     ).toBeVisible()
     await page.getByRole('button', { name: 'Persist reviewed snapshot' }).click()
     await expect(page.getByText('Reviewed snapshot persisted.')).toBeVisible()
-    await page.getByRole('tab', { name: 'Writing Settings', exact: true }).click()
-
-    await measure('writing profile retrieval', async () => {
-      await page.getByRole('tab', { name: 'Writing Profiles', exact: true }).click()
-      await page.getByRole('button', { name: /Technical editor/ }).click()
-      await expect(page.getByRole('heading', { name: 'Technical editor' })).toBeVisible()
+    await page.getByRole('tab', { name: 'Writing Style', exact: true }).click()
+    await measure('writing style override', async () => {
+      await page.getByRole('switch', { name: 'Override global writing style' }).click()
+      await page
+        .getByRole('textbox', { name: 'Project writing style' })
+        .fill('Write in plain, direct first-person prose.')
+      await page.getByRole('button', { name: 'Save', exact: true }).click()
+      await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
     })
-    await shot('07-writing-profiles')
-    await page.getByRole('tab', { name: 'Writing Examples', exact: true }).click()
-    await page.getByRole('combobox', { name: 'Writing profile', exact: true }).click()
-    await page.getByRole('option', { name: 'Technical editor · Personal' }).click()
-    await expect(page.getByRole('button', { name: 'Release opening' })).toBeVisible()
-    await shot('08-writing-examples')
-    await page.getByRole('tab', { name: 'Content Strategies', exact: true }).click()
-    await page.getByRole('button', { name: /Technical article/ }).click()
-    await expect(page.getByRole('heading', { name: 'Technical article' })).toBeVisible()
-    await shot('09-content-strategies')
+    const saved = await post<{
+      style: { project: { override: boolean; prompt: string } }
+    }>('/api/writing', { operation: 'style.get' })
+    expect(saved.style.project).toMatchObject({
+      override: true,
+      prompt: 'Write in plain, direct first-person prose.',
+    })
+    await shot('07-writing-style')
     await measure('writing context resolution', async () => {
       const result = await post<{
         context: { profile: { id: string }; examples: unknown[] }
