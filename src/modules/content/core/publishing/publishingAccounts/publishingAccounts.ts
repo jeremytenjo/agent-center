@@ -240,6 +240,67 @@ export function publishingAccounts(props: {
       )
     return { account: find({ id: props.id }).account, token: credential.accessToken }
   }
+  function connectBrowser(props: {
+    destination: string
+    username: string
+    displayName?: string
+    profileUrl?: string
+    ownership: 'personal' | 'project'
+  }) {
+    const cleanUsername = props.username.trim().replace(/^@+/, '')
+    if (!cleanUsername)
+      throw new PublishingFailure('rejected', 'Enter a username or handle.')
+    const externalId = 'browser:' + cleanUsername.toLowerCase()
+    const reference = 'browser:' + props.destination + ':' + cleanUsername.toLowerCase()
+    const metadata = {
+      externalId,
+      displayName: props.displayName?.trim() || '@' + cleanUsername,
+      username: cleanUsername,
+      ...(props.profileUrl ? { profileUrl: props.profileUrl } : {}),
+      mode: 'browser' as const,
+      permissions: ['browser'],
+      capabilities: [
+        'text',
+        'images',
+        'video',
+        'multiple-media',
+        'immediate',
+        'url',
+        'identity',
+      ],
+      checkedAt: Date.now(),
+    }
+    const owner = props.ownership === 'project' ? projectId : null
+    const { result } = runTransaction({
+      database,
+      run: () => {
+        const existing = database
+          .prepare(`
+          SELECT id FROM publishing_accounts
+          WHERE destination = ? AND external_id = ? AND project_id IS ? AND connected = 1
+        `)
+          .get(props.destination, externalId, owner)
+        if (existing) {
+          const id = String(existing.id)
+          database
+            .prepare(
+              'UPDATE publishing_accounts SET reference = ?, metadata = ? WHERE id = ?',
+            )
+            .run(reference, JSON.stringify(metadata), id)
+          return find({ id })
+        }
+        const id = randomUUID()
+        database
+          .prepare(`
+          INSERT INTO publishing_accounts(id, destination, external_id, project_id, reference, metadata)
+          VALUES (?, ?, ?, ?, ?, ?)
+        `)
+          .run(id, props.destination, externalId, owner, reference, JSON.stringify(metadata))
+        return find({ id })
+      },
+    })
+    return { account: result.account }
+  }
   function disconnect(props: { id: string }) {
     find({ id: props.id, active: true })
     const { changes } = database
@@ -249,5 +310,5 @@ export function publishingAccounts(props: {
       .run(props.id)
     return { disconnected: Boolean(changes) }
   }
-  return { list, find, connect, credentials, disconnect }
+  return { list, find, connect, connectBrowser, credentials, disconnect }
 }

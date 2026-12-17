@@ -1166,3 +1166,57 @@ test("the catalog lists only one post's jobs when asked for its content id", asy
   )
   assert.deepEqual((await catalog('another-post')).jobs, [])
 })
+
+test('computer-use social accounts connect by username and disconnect without an API adapter', async (t) => {
+  const result = await fixture({ t })
+  const request = {
+    operation: 'connect-browser',
+    destination: 'youtube',
+    username: '@jeremytenjo',
+    profileUrl: 'https://youtube.com/@jeremytenjo',
+    ownership: 'personal',
+  }
+  const confirmation = (await publishingRequest({
+    root: result.root,
+    request,
+    trusted: true,
+    describe: true,
+  })) as { confirmation: { title: string; detail: string } }
+  assert.match(confirmation.confirmation.title, /computer use/i)
+  assert.match(confirmation.confirmation.detail, /@jeremytenjo/)
+
+  const connected = (await publishingRequest({
+    root: result.root,
+    request,
+    trusted: true,
+  })) as {
+    account: {
+      id: string
+      destination: string
+      username?: string
+      profileUrl?: string
+      mode?: string
+      connected: boolean
+    }
+  }
+  assert.equal(connected.account.destination, 'youtube')
+  assert.equal(connected.account.username, 'jeremytenjo')
+  assert.equal(connected.account.profileUrl, 'https://youtube.com/@jeremytenjo')
+  assert.equal(connected.account.mode, 'browser')
+  assert.equal(connected.account.connected, true)
+
+  const disconnectConfirmation = (await publishingRequest({
+    root: result.root,
+    request: { operation: 'disconnect', accountId: connected.account.id },
+    trusted: true,
+    describe: true,
+  })) as { confirmation: { title: string; detail: string } }
+  assert.match(disconnectConfirmation.confirmation.detail, /youtube/)
+
+  const disconnected = (await publishingRequest({
+    root: result.root,
+    request: { operation: 'disconnect', accountId: connected.account.id },
+    trusted: true,
+  })) as { disconnected: boolean }
+  assert.equal(disconnected.disconnected, true)
+})

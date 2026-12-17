@@ -25,6 +25,8 @@ export type PublishingAccount = {
   externalId: string
   displayName: string
   username?: string
+  profileUrl?: string
+  mode?: 'api' | 'browser'
   projectId?: string
   permissions: string[]
   capabilities: PublishingCapability[]

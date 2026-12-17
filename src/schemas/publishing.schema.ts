@@ -103,6 +103,15 @@ export const publishingRequestSchema = z.discriminatedUnion('operation', [
     ownership: z.enum(['personal', 'project']),
   }),
   z.strictObject({
+    operation: z.literal('connect-browser'),
+    ...scope,
+    destination: destinationId,
+    username: z.string().trim().min(1).max(120),
+    displayName: z.string().trim().min(1).max(120).optional(),
+    profileUrl: publicUrl.optional(),
+    ownership: z.enum(['personal', 'project']).default('personal'),
+  }),
+  z.strictObject({
     operation: z.enum(['disconnect', 'check-account']),
     ...scope,
     accountId: z.uuid(),

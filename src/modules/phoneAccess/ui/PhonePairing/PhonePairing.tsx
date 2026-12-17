@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Smartphone } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { Loader2Icon, Smartphone } from 'lucide-react'
 
 import { Button } from '../../../../components/ui/button'
 import {
@@ -20,28 +20,50 @@ const deviceName = (): string => {
   return 'Phone'
 }
 
+/** Deduplicates automatic pairing per code so StrictMode does not redeem a code twice. */
+const inFlightPairings = new Map<string, Promise<unknown>>()
+
 /**
- * Pairs this phone with the code from the QR in Agent Center settings. The
- * person presses the button, so a link preview that opens the URL does not
- * use up the code.
+ * Automatically pairs this phone with the code from the QR in Agent Center
+ * settings and redirects straight into the app once paired.
  */
 export function PhonePairing(props: { code: string; onPaired: () => void }) {
-  const [busy, setBusy] = useState(false)
+  const { code, onPaired } = props
   const [error, setError] = useState<string | null>(null)
 
-  const pair = async (): Promise<void> => {
-    setBusy(true)
+  const pair = useCallback(async (): Promise<void> => {
     setError(null)
+    let pending = inFlightPairings.get(code)
+    if (!pending) {
+      pending = pairPhone({ code, name: deviceName() }).finally(() => {
+        inFlightPairings.delete(code)
+      })
+      inFlightPairings.set(code, pending)
+    }
     try {
-      await pairPhone({ code: props.code, name: deviceName() })
+      await pending
       window.location.hash = '#/'
-      props.onPaired()
+      onPaired()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason))
-    } finally {
-      setBusy(false)
     }
-  }
+  }, [code, onPaired])
+
+  useEffect(() => {
+    void pair()
+  }, [pair])
+
+  if (!error)
+    return (
+      <Empty className='min-h-dvh'>
+        <EmptyHeader>
+          <EmptyMedia variant='icon'>
+            <Loader2Icon className='animate-spin' />
+          </EmptyMedia>
+          <EmptyTitle>Connecting…</EmptyTitle>
+        </EmptyHeader>
+      </Empty>
+    )
 
   return (
     <Empty className='min-h-dvh'>
@@ -49,21 +71,15 @@ export function PhonePairing(props: { code: string; onPaired: () => void }) {
         <EmptyMedia variant='icon'>
           <Smartphone />
         </EmptyMedia>
-        <EmptyTitle>Pair this phone</EmptyTitle>
-        <EmptyDescription className='text-pretty'>
-          This phone will be able to read and send messages in your Agent Center
-          conversations. You can remove it in Agent Center settings at any time.
+        <EmptyTitle>Could not pair this phone</EmptyTitle>
+        <EmptyDescription role='alert' className='text-pretty text-destructive'>
+          {error}
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
-        <Button size='lg' disabled={busy} onClick={() => void pair()}>
-          {busy ? 'Pairing…' : 'Pair this phone'}
+        <Button size='lg' onClick={() => void pair()}>
+          Try again
         </Button>
-        {error ? (
-          <p role='alert' className='text-sm text-pretty text-destructive'>
-            {error}
-          </p>
-        ) : null}
       </EmptyContent>
     </Empty>
   )

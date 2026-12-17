@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { RefreshCwIcon } from 'lucide-react'
 import { renderSVG } from 'uqr'
 
 import { Button } from '../../../../components/ui/button'
@@ -109,6 +110,8 @@ export function PhoneAccessSettings() {
   const enabled = Boolean(status?.settings.enabled)
   const tailscale = status?.tailscale
   const ready = enabled && Boolean(status?.listening) && tailscale?.state === 'running'
+  const needsRetry = (enabled && !ready) || Boolean(status?.error || error)
+  const retry = () => (enabled ? save(true) : run(refresh))
   return (
     <>
       <Section
@@ -150,6 +153,20 @@ export function PhoneAccessSettings() {
             <p role='alert' className='text-pretty text-destructive'>
               {error}
             </p>
+          ) : null}
+          {needsRetry ? (
+            <div>
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                disabled={saving}
+                onClick={() => void retry()}
+              >
+                <RefreshCwIcon data-icon='inline-start' />
+                {saving ? 'Retrying…' : 'Try again'}
+              </Button>
+            </div>
           ) : null}
           {ready ? (
             pairing && qr ? (

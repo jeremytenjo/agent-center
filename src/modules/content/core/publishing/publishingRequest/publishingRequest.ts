@@ -365,6 +365,34 @@ async function handlePublishingRequest(props: {
       ownership: request.ownership,
     })
   }
+  if (request.operation === 'connect-browser') {
+    const label =
+      defaultPublishingRegistry.get(request.destination)?.label ?? request.destination
+    const handle = '@' + request.username.trim().replace(/^@+/, '')
+    if (props.describe)
+      return {
+        confirmation: {
+          title: 'Add social account for computer use?',
+          detail: [
+            label,
+            handle,
+            request.profileUrl,
+            request.ownership === 'personal'
+              ? 'Available across projects'
+              : 'Restricted to this project',
+          ]
+            .filter(Boolean)
+            .join('\n'),
+        },
+      }
+    return accounts.connectBrowser({
+      destination: request.destination,
+      username: request.username,
+      displayName: request.displayName,
+      profileUrl: request.profileUrl,
+      ownership: request.ownership,
+    })
+  }
   if ('accountId' in request) {
     const { account } = accounts.find({ id: request.accountId, active: true })
     if (props.describe)
@@ -374,7 +402,11 @@ async function handlePublishingRequest(props: {
             request.operation === 'disconnect'
               ? 'Disconnect publishing account?'
               : 'Check publishing account?',
-          detail: account.displayName + ' · ' + adapterFor(account.destination).label,
+          detail:
+            account.displayName +
+            ' · ' +
+            (defaultPublishingRegistry.get(account.destination)?.label ??
+              account.destination),
         },
       }
     if (request.operation === 'disconnect') return accounts.disconnect({ id: account.id })

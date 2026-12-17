@@ -7,7 +7,7 @@ Phone access lets you read and reply to agent conversations from a phone. The de
 1. Install Tailscale on the Mac and the phone, and sign both in to the same tailnet.
 2. In the Tailscale admin console, turn on MagicDNS and HTTPS certificates.
 3. In Agent Center, open **Settings → Phone Access** and turn it on. The card shows the address, `https://<mac>.<tailnet>.ts.net:8443`.
-4. Choose **Pair a phone** and scan the QR code with the phone's camera. On the phone, press **Pair this phone**.
+4. Choose **Pair a phone** and scan the QR code with the phone's camera to connect automatically.
 5. Add the page to the Home Screen (Share → Add to Home Screen on iOS) to use it as an app.
 
 While phone access is on, ⌘Q closes the windows but leaves Agent Center in the menu bar, as the Project Wheel does. Turn on **Open at login** in the Project Wheel settings to keep it available after a restart.
