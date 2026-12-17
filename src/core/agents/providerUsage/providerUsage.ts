@@ -4,6 +4,7 @@ import {
 } from '../agentModelSettings/agentModelSettings'
 import { readCodexData } from '../agentModelSettings/discoverModels'
 import { readClaudeUsage } from '../claudeAccounts/claudeUsage'
+import { readAntigravityUsage } from './utils/readAntigravityUsage/readAntigravityUsage'
 
 export type ProviderUsage =
   | { kind: 'balance'; balances: { currency: string; total: string }[] }
@@ -83,6 +84,15 @@ export async function readProviderUsage(props: {
       command: connection.command,
       cwd: props.root,
       env: connection.env,
+    })
+    return { usage: { kind: 'limits', windows } }
+  }
+  if (model.runtime === 'antigravity') {
+    const { windows } = await readAntigravityUsage({
+      command: connection.command,
+      cwd: props.root,
+      env: connection.env,
+      model: model.model,
     })
     return { usage: { kind: 'limits', windows } }
   }

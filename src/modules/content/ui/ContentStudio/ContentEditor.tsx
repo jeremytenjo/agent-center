@@ -391,12 +391,6 @@ export function ContentEditor(props: {
       )}
       <div className='grid min-h-0 flex-1 overflow-auto @3xl:grid-cols-[minmax(0,1fr)_auto]'>
         <div className='flex min-h-96 min-w-0 flex-col gap-3 p-3 @3xl:min-h-0'>
-          <StudioText
-            label='Title'
-            value={metadata.title}
-            onChange={(value) => changeField('title', value)}
-            disabled={busy}
-          />
           <Tabs value={bodyView} onValueChange={setBodyView} className='min-h-0 flex-1'>
             <PanelTabList animated aria-label='Body editor'>
               <PanelTabTrigger value='write'>Write</PanelTabTrigger>
@@ -442,9 +436,9 @@ export function ContentEditor(props: {
           >
             <StudioSection title='Metadata' open>
               <StudioText
-                label='Content type'
-                value={metadata.type}
-                onChange={(value) => changeField('type', value)}
+                label='Title'
+                value={metadata.title}
+                onChange={(value) => changeField('title', value)}
                 disabled={busy}
               />
               <StudioSelect

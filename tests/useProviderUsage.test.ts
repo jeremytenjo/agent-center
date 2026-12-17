@@ -61,6 +61,17 @@ test('only providers with a readable usage source request usage', () => {
     }),
     { supported: true },
   )
+  assert.deepEqual(
+    providerUsageSupported({
+      model: {
+        ...base,
+        provider: 'google',
+        providerName: 'Antigravity',
+        runtime: 'antigravity',
+      },
+    }),
+    { supported: true },
+  )
 })
 
 test('usage requests share one encoded SWR key per model', () => {

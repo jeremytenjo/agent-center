@@ -13,7 +13,8 @@ export function providerUsageSupported(props: { model: AgentModelSummary }): {
       (props.model.provider === 'openai' &&
         props.model.runtime === 'codex' &&
         props.model.auth.type === 'cli') ||
-      props.model.runtime === 'claude',
+      props.model.runtime === 'claude' ||
+      props.model.runtime === 'antigravity',
   }
 }
 

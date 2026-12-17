@@ -83,3 +83,77 @@ readline.createInterface({ input: process.stdin }).on('line', line => {
     await fixture.cleanup()
   }
 })
+
+test('reads Gemini 5-hour and weekly usage limits from the Antigravity CLI', async () => {
+  const fixture = await createTempRepository()
+  const executable = join(fixture.root, 'fake-agy')
+  await writeFile(
+    executable,
+    `#!/usr/bin/env node
+if (process.argv[2] !== 'usage' || process.argv[3] !== '--json') process.exit(1)
+console.log(JSON.stringify({
+  status: 'SUCCESS',
+  command: {
+    name: 'usage',
+    data: {
+      groups: [
+        {
+          name: 'Gemini Models',
+          buckets: [
+            { id: 'gemini-weekly', window: 'weekly', remaining_fraction: 0.96, reset_time: '2026-12-24T00:25:29Z' },
+            { id: 'gemini-5h', window: '5h', remaining_fraction: 0.84, reset_time: '2026-12-17T05:25:29Z' },
+          ],
+        },
+        {
+          name: 'Claude and GPT models',
+          buckets: [
+            { id: '3p-weekly', window: 'weekly', remaining_fraction: 1 },
+            { id: '3p-5h', window: '5h', remaining_fraction: 1 },
+          ],
+        },
+      ],
+    },
+  },
+}))`,
+  )
+  await chmod(executable, 0o755)
+  try {
+    await createAgentModel({
+      root: fixture.root,
+      input: {
+        id: 'agy-gemini-4-neon',
+        label: 'Gemini 4 Neon',
+        provider: 'google',
+        providerName: 'Antigravity',
+        model: 'gemini-4-neon',
+        runtime: 'antigravity',
+        command: executable,
+        auth: { type: 'cli' },
+        enabled: true,
+      },
+    })
+    const result = await readProviderUsage({
+      root: fixture.root,
+      modelId: 'agy-gemini-4-neon',
+    })
+    assert.deepEqual(result, {
+      usage: {
+        kind: 'limits',
+        windows: [
+          {
+            minutes: 300,
+            usedPercent: 16,
+            resetsAt: Math.round(Date.parse('2026-12-17T05:25:29Z') / 1000),
+          },
+          {
+            minutes: 10080,
+            usedPercent: 4,
+            resetsAt: Math.round(Date.parse('2026-12-24T00:25:29Z') / 1000),
+          },
+        ],
+      },
+    })
+  } finally {
+    await fixture.cleanup()
+  }
+})
