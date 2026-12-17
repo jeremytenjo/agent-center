@@ -72,7 +72,6 @@ export function PanelTabTrigger(props: ComponentProps<typeof TabsTrigger>) {
         'data-active:border-accent data-active:bg-popover group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:border-accent dark:data-active:bg-popover',
         'group-data-animated/tabs-list:data-active:border-transparent group-data-animated/tabs-list:data-active:bg-transparent dark:group-data-animated/tabs-list:data-active:border-transparent dark:group-data-animated/tabs-list:data-active:bg-transparent',
         '[&_[data-slot=tabs-indicator]]:border-accent [&_[data-slot=tabs-indicator]]:bg-popover [&_[data-slot=tabs-indicator]]:shadow-none dark:[&_[data-slot=tabs-indicator]]:border-accent dark:[&_[data-slot=tabs-indicator]]:bg-popover',
-        'focus-visible:ring-2 focus-visible:ring-ring',
         props.className,
       )}
     />

@@ -11,13 +11,13 @@ import type { StudioProject } from '../studioApi'
 import type { GenerationTarget } from '../ContentGeneration'
 import { DevelopmentContext } from '../DevelopmentContext'
 import { ContentConversations } from '../ContentConversations'
-import { WritingStudio } from '../WritingStudio'
 import { PublishingAccounts } from '../Publishing/PublishingAccounts'
+import { WritingStyleSettings } from '../../SocialAccounts/WritingStyleSettings'
 import { StudioSubsection } from '../StudioSectionBar/StudioSectionBar'
 
 const sections = [
   { id: 'sources', label: 'Sources' },
-  { id: 'writing', label: 'Writing Settings' },
+  { id: 'writing', label: 'Writing Style' },
   { id: 'publishing', label: 'Publishing Accounts' },
 ]
 
@@ -31,9 +31,7 @@ export function StudioSettings(props: {
 }) {
   const [section, setSection] = useState('sources')
   const [sourceView, setSourceView] = useState('knowledge')
-  const [writingView, setWritingView] = useState('profiles')
-  const view =
-    section === 'sources' ? sourceView : section === 'writing' ? writingView : section
+  const view = section === 'sources' ? sourceView : section
   const shown = (value: string) => props.active && view === value
   return (
     <div className='flex h-full min-h-0 flex-col'>
@@ -95,34 +93,15 @@ export function StudioSettings(props: {
             />
           </TabsContent>
         </StudioSubsection>
-        <StudioSubsection
-          section='writing'
-          label='Writing settings type'
-          options={[
-            ['profiles', 'Writing Profiles'],
-            ['strategies', 'Content Strategies'],
-          ]}
-          active={section === 'writing'}
-          value={writingView}
-          onChange={setWritingView}
-        >
-          {(['profiles', 'strategies'] as const).map((mode) => (
-            <TabsContent
-              key={mode}
-              value={mode}
-              forceMount
-              hidden={view !== mode}
-              className='min-h-0 overflow-auto data-[state=inactive]:hidden'
-            >
-              <WritingStudio
-                mode={mode}
-                active={shown(mode)}
-                projectId={props.projectId}
-                projects={props.projects}
-              />
-            </TabsContent>
-          ))}
-        </StudioSubsection>
+        <TabsContent value='writing' className='min-h-0 overflow-auto p-4 @xl:p-6'>
+          <div className='mx-auto max-w-3xl'>
+            <WritingStyleSettings
+              scope='project'
+              projectId={props.projectId}
+              active={shown('writing')}
+            />
+          </div>
+        </TabsContent>
         <TabsContent value='publishing' className='min-h-0 overflow-auto'>
           <div className='mx-auto flex w-full max-w-4xl flex-col gap-4 p-4 @xl:p-6'>
             <PublishingAccounts

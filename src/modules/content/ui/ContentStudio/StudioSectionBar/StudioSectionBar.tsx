@@ -1,10 +1,5 @@
 import type { ReactNode } from 'react'
-import { TabsContent } from '../../../../../components/ui/tabs'
-import {
-  SubTabs,
-  SubTabsList,
-  SubTabsTrigger,
-} from '../../../../../components/ui/sub-tabs'
+import { Tabs, TabsContent } from '../../../../../components/ui/tabs'
 import {
   PanelTabList,
   PanelTabTrigger,
@@ -29,7 +24,7 @@ export function StudioSectionBar() {
   )
 }
 
-/** A tab panel with its own row of sub-tabs. */
+/** A tab panel with its own row of panel tabs. */
 export function StudioSubsection(props: {
   section: string
   label: string
@@ -46,22 +41,22 @@ export function StudioSubsection(props: {
       hidden={!props.active}
       className='min-h-0 data-[state=inactive]:hidden'
     >
-      <SubTabs
+      <Tabs
         value={props.value}
         onValueChange={props.onChange}
         className='h-full min-h-0 gap-0'
       >
         <div className='shrink-0 overflow-x-auto border-b px-4 py-2 @xl:px-6'>
-          <SubTabsList aria-label={props.label}>
+          <PanelTabList animated aria-label={props.label}>
             {props.options.map(([value, label]) => (
-              <SubTabsTrigger key={value} value={value} className='px-3'>
+              <PanelTabTrigger key={value} value={value} className='px-2.5'>
                 {label}
-              </SubTabsTrigger>
+              </PanelTabTrigger>
             ))}
-          </SubTabsList>
+          </PanelTabList>
         </div>
         {props.children}
-      </SubTabs>
+      </Tabs>
     </TabsContent>
   )
 }

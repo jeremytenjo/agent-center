@@ -653,3 +653,98 @@ test(
     assert.equal((await loaded.json()).profile.name, 'API writer')
   },
 )
+
+test('global writing style applies across projects with optional per-project override', async (t) => {
+  const { call, root, other } = await fixture({ t })
+  const initial = (await call({ operation: 'style.get' })) as {
+    style: {
+      global: { prompt: string }
+      project: { override: boolean; prompt: string }
+      effective: { source: string; prompt: string }
+    }
+  }
+  assert.equal(initial.style.effective.source, 'none')
+
+  const afterGlobal = (await call({
+    operation: 'style.save',
+    scope: 'global',
+    prompt: 'Write plainly and directly.',
+  })) as typeof initial
+  assert.equal(afterGlobal.style.global.prompt, 'Write plainly and directly.')
+  assert.equal(afterGlobal.style.effective.source, 'global')
+  assert.equal(afterGlobal.style.effective.prompt, 'Write plainly and directly.')
+
+  // A second project inherits the same global writing style.
+  const secondProject = (await writingRequest({
+    root: other,
+    request: { operation: 'style.get' },
+  })) as typeof initial
+  assert.equal(secondProject.style.effective.source, 'global')
+  assert.equal(secondProject.style.effective.prompt, 'Write plainly and directly.')
+
+  // Overriding on the first project leaves the second project on the global style.
+  const afterOverride = (await call({
+    operation: 'style.save',
+    scope: 'project',
+    override: true,
+    prompt: 'Keep release notes punchy and technical.',
+  })) as typeof initial
+  assert.equal(afterOverride.style.project.override, true)
+  assert.equal(afterOverride.style.effective.source, 'project')
+  assert.equal(
+    afterOverride.style.effective.prompt,
+    'Keep release notes punchy and technical.',
+  )
+  const secondStillGlobal = (await writingRequest({
+    root: other,
+    request: { operation: 'style.get' },
+  })) as typeof initial
+  assert.equal(secondStillGlobal.style.effective.source, 'global')
+
+  // Turning off the override falls back to the global style.
+  const reverted = (await writingRequest({
+    root,
+    request: {
+      operation: 'style.save',
+      scope: 'project',
+      override: false,
+      prompt: '',
+    },
+  })) as typeof initial
+  assert.equal(reverted.style.project.override, false)
+  assert.equal(reverted.style.effective.source, 'global')
+  assert.equal(reverted.style.effective.prompt, 'Write plainly and directly.')
+
+  // Content Agent conversations receive the effective writing style (global or project override).
+  const { conversationInstructions } =
+    await import('../src/server/agents/conversationInstructions/conversationInstructions')
+  const withGlobal = await conversationInstructions({
+    root,
+    typeId: 'content-agent',
+    typeName: 'Content Agent',
+    systemPrompt: 'Help draft posts.',
+  })
+  assert.match(withGlobal, /Writing style \(global\):\nWrite plainly and directly\./)
+
+  const nonContent = await conversationInstructions({
+    root,
+    typeId: 'task',
+    typeName: 'Task',
+    systemPrompt: 'Help with tasks.',
+  })
+  assert.doesNotMatch(nonContent, /Writing style \(/)
+
+  await call({
+    operation: 'style.save',
+    scope: 'project',
+    override: true,
+    prompt: 'Short launch notes only.',
+  })
+  const withOverride = await conversationInstructions({
+    root,
+    typeId: 'content-agent',
+    typeName: 'Content Agent',
+    systemPrompt: 'Help draft posts.',
+  })
+  assert.match(withOverride, /Writing style \(project override\):\nShort launch notes only\./)
+})

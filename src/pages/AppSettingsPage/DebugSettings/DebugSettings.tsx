@@ -1,9 +1,5 @@
-import {
-  SubTabs,
-  SubTabsContent,
-  SubTabsList,
-  SubTabsTrigger,
-} from '../../../components/ui/sub-tabs'
+import { PanelTabList, PanelTabTrigger } from '../../../components/PanelTab/PanelTab'
+import { Tabs, TabsContent } from '../../../components/ui/tabs'
 import type { DebugSection } from '../../../hooks/useHashRoute'
 import { withAgentCenterParams } from '../../../lib/agentFeatureUrl'
 import { TerminalProcessesSettings } from './TerminalProcessesSettings/TerminalProcessesSettings'
@@ -15,7 +11,7 @@ const DEBUG_SECTIONS: { id: DebugSection; label: string }[] = [
 /** Debugging tools that belong to the machine and project, not to one feature. */
 export function DebugSettings(props: { section: DebugSection }) {
   return (
-    <SubTabs
+    <Tabs
       value={props.section}
       onValueChange={(value) => {
         if (!DEBUG_SECTIONS.some((section) => section.id === value)) return
@@ -25,16 +21,16 @@ export function DebugSettings(props: { section: DebugSection }) {
       }}
       className='gap-4'
     >
-      <SubTabsList className='h-auto w-full justify-start sm:w-fit'>
+      <PanelTabList animated aria-label='Debug settings'>
         {DEBUG_SECTIONS.map((section) => (
-          <SubTabsTrigger key={section.id} value={section.id} className='px-3'>
+          <PanelTabTrigger key={section.id} value={section.id} className='px-2.5'>
             {section.label}
-          </SubTabsTrigger>
+          </PanelTabTrigger>
         ))}
-      </SubTabsList>
-      <SubTabsContent value='terminal-processes' className='flex flex-col gap-4'>
+      </PanelTabList>
+      <TabsContent value='terminal-processes' className='flex flex-col gap-4'>
         <TerminalProcessesSettings />
-      </SubTabsContent>
-    </SubTabs>
+      </TabsContent>
+    </Tabs>
   )
 }

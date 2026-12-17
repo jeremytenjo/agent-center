@@ -10,6 +10,7 @@ import {
   writingProfileInput,
   writingScope,
   writingStrategyInput,
+  writingTextLimit,
   writingVersion,
 } from '../../../../../schemas/writing.schema'
 import { resolveActivityProject } from '../../../../../core/activity/projectActivity/projectActivity'
@@ -59,6 +60,10 @@ import {
   saveStrategy,
   setStrategyArchive,
 } from '../writingStrategies/writingStrategies'
+import {
+  readWritingStyle,
+  saveWritingStyle,
+} from '../writingStyle/writingStyle'
 import { readBoundFeature } from '../../../../../core/runtime/boundFeature/boundFeature'
 
 const page = {
@@ -175,6 +180,13 @@ const operationSchema = z.discriminatedUnion('operation', [
   }),
   z.strictObject({ operation: z.literal('context.resolve'), input: writingContextInput }),
   z.strictObject({ operation: z.literal('brand.inspect') }),
+  z.strictObject({ operation: z.literal('style.get') }),
+  z.strictObject({
+    operation: z.literal('style.save'),
+    scope: z.enum(['global', 'project']),
+    prompt: z.string().max(writingTextLimit),
+    override: z.boolean().optional(),
+  }),
 ])
 type Operation = z.output<typeof operationSchema>
 
@@ -466,6 +478,15 @@ function executeWritingOperation(props: { store: WritingStore; request: Operatio
       return resolveWritingContext({ store: props.store, input: props.request.input })
     case 'brand.inspect':
       return readBrandGuidelines({ root: props.store.project.repositoryRoot })
+    case 'style.get':
+      return readWritingStyle({ store: props.store })
+    case 'style.save':
+      return saveWritingStyle({
+        store: props.store,
+        scope: props.request.scope,
+        prompt: props.request.prompt,
+        override: props.request.override,
+      })
   }
 }
 
@@ -481,6 +502,7 @@ const pureReads = new Set([
   'feedback.list',
   'feedback.get',
   'brand.inspect',
+  'style.get',
 ])
 export const writingRequestLimit = 6 * 1024 * 1024
 

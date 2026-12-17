@@ -21,7 +21,8 @@ import {
   SelectValue,
 } from '../ui/select'
 import { Skeleton } from '../ui/skeleton'
-import { SubTabs, SubTabsList, SubTabsTrigger } from '../ui/sub-tabs'
+import { PanelTabList, PanelTabTrigger } from '../PanelTab/PanelTab'
+import { Tabs } from '../ui/tabs'
 import { HandoffDetail } from './HandoffDetail/HandoffDetail'
 import { HandoffsList } from './HandoffsList/HandoffsList'
 import { groupByManager } from './utils/groupByManager/groupByManager'
@@ -146,29 +147,29 @@ export function HandoffsPanel() {
           className='size-3.5 shrink-0 text-muted-foreground'
         />
         <h2 className='text-sm font-semibold'>Handoffs</h2>
-        <SubTabs
+        <Tabs
           value={scope}
           onValueChange={(value) => update({ scope: value as 'agent' | 'project' })}
           className='ml-auto'
         >
-          <SubTabsList className='h-7'>
-            <SubTabsTrigger
+          <PanelTabList animated>
+            <PanelTabTrigger
               value='agent'
               className='px-2 text-xs'
               disabled={!conversationId}
               aria-controls={listId}
             >
               Current Agent
-            </SubTabsTrigger>
-            <SubTabsTrigger
+            </PanelTabTrigger>
+            <PanelTabTrigger
               value='project'
               className='px-2 text-xs'
               aria-controls={listId}
             >
               Current Project
-            </SubTabsTrigger>
-          </SubTabsList>
-        </SubTabs>
+            </PanelTabTrigger>
+          </PanelTabList>
+        </Tabs>
       </div>
       {overview.first ? (
         <Summary

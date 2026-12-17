@@ -17,3 +17,4 @@ export {
 export { defaultPublishingRegistry } from './publishing/defaultPublishingRegistry/defaultPublishingRegistry'
 export { publishingOAuth } from './publishing/publishingOAuth/publishingOAuth'
 export { writePublishingCredential } from './publishing/publishingCredentials/publishingCredentials'
+export { readEffectiveWritingStyleForRoot } from './writing/writingStyle/writingStyle'

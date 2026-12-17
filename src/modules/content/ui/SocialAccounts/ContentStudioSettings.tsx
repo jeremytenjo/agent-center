@@ -1,22 +1,20 @@
-import {
-  SubTabs,
-  SubTabsContent,
-  SubTabsList,
-  SubTabsTrigger,
-} from '../../../../components/ui/sub-tabs'
+import { PanelTabList, PanelTabTrigger } from '../../../../components/PanelTab/PanelTab'
+import { Tabs, TabsContent } from '../../../../components/ui/tabs'
 import type { ContentStudioSection } from '../../../../hooks/useHashRoute'
 import { withAgentCenterParams } from '../../../../lib/agentFeatureUrl'
 import { SocialAccountsSettings } from './SocialAccountsSettings'
+import { WritingStyleSettings } from './WritingStyleSettings'
 
 const CONTENT_STUDIO_SECTIONS: { id: ContentStudioSection; label: string }[] = [
   { id: 'social-accounts', label: 'Social accounts' },
+  { id: 'writing-style', label: 'Writing style' },
 ]
 
 /** Agent Center settings for Content Studio that apply across projects. */
 export function ContentStudioSettings(props: { section?: ContentStudioSection }) {
   const section = props.section ?? 'social-accounts'
   return (
-    <SubTabs
+    <Tabs
       value={section}
       onValueChange={(value) => {
         if (!CONTENT_STUDIO_SECTIONS.some((item) => item.id === value)) return
@@ -24,16 +22,19 @@ export function ContentStudioSettings(props: { section?: ContentStudioSection })
       }}
       className='gap-4'
     >
-      <SubTabsList className='h-auto w-full justify-start sm:w-fit'>
+      <PanelTabList animated aria-label='Content Studio settings'>
         {CONTENT_STUDIO_SECTIONS.map((item) => (
-          <SubTabsTrigger key={item.id} value={item.id} className='px-3'>
+          <PanelTabTrigger key={item.id} value={item.id} className='px-2.5'>
             {item.label}
-          </SubTabsTrigger>
+          </PanelTabTrigger>
         ))}
-      </SubTabsList>
-      <SubTabsContent value='social-accounts' className='flex flex-col gap-4'>
+      </PanelTabList>
+      <TabsContent value='social-accounts' className='flex flex-col gap-4'>
         <SocialAccountsSettings />
-      </SubTabsContent>
-    </SubTabs>
+      </TabsContent>
+      <TabsContent value='writing-style' className='flex flex-col gap-4'>
+        <WritingStyleSettings scope='global' />
+      </TabsContent>
+    </Tabs>
   )
 }

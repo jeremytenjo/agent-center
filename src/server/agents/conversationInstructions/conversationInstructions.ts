@@ -1,6 +1,10 @@
-import type { AgentConversation } from '../../../schemas/agentType.schema'
+import {
+  CONTENT_AGENT_TYPE_ID,
+  type AgentConversation,
+} from '../../../schemas/agentType.schema'
 import { buildAgentPrompt } from '../../../core/agents/agentPrompt/buildAgentPrompt'
 import { resolveFeaturesRoot } from '../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
+import { readEffectiveWritingStyleForRoot } from '../../../modules/content/core'
 import {
   appendCapabilityPrompts,
   resolveAgentCapabilities,
@@ -30,8 +34,17 @@ export async function conversationInstructions(props: {
     featuresPath,
   })
   const { capabilities } = resolveAgentCapabilities({})
+  const writingStyle =
+    props.typeId === CONTENT_AGENT_TYPE_ID
+      ? await readEffectiveWritingStyleForRoot({ root: props.root })
+      : null
+  const writingStyleSection =
+    writingStyle && writingStyle.prompt.trim()
+      ? `Writing style (${writingStyle.source === 'project' ? 'project override' : 'global'}):\n${writingStyle.prompt.trim()}`
+      : undefined
   return [
     appendCapabilityPrompts({ basePrompt, capabilities }).prompt,
+    writingStyleSection,
     props.runtimeGuidance?.trim(),
     props.subject?.kind === 'post'
       ? `This conversation is about one post: the Content Studio post whose front matter id is \`${props.subject.contentId}\`. Find its index.md under a content/posts/ folder before you work on it.`

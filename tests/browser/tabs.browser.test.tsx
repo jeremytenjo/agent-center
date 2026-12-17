@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 
-import { SubTabs, SubTabsList, SubTabsTrigger } from '../../src/components/ui/sub-tabs'
+import { PanelTabList, PanelTabTrigger } from '../../src/components/PanelTab/PanelTab'
 import { Tabs, TabsList, TabsTrigger } from '../../src/components/ui/tabs'
 
 test('pill tabs move the shared highlight on keyboard selection', async () => {
@@ -51,14 +51,14 @@ test('pill tabs move the shared highlight on keyboard selection', async () => {
   }
 })
 
-test('sub-tabs slide the selected background between options', async () => {
+test('animated panel tabs slide the selected background between options', async () => {
   const screen = await render(
-    <SubTabs defaultValue='table'>
-      <SubTabsList aria-label='Layout'>
-        <SubTabsTrigger value='table'>Table</SubTabsTrigger>
-        <SubTabsTrigger value='board'>Board</SubTabsTrigger>
-      </SubTabsList>
-    </SubTabs>,
+    <Tabs defaultValue='table'>
+      <PanelTabList animated aria-label='Layout'>
+        <PanelTabTrigger value='table'>Table</PanelTabTrigger>
+        <PanelTabTrigger value='board'>Board</PanelTabTrigger>
+      </PanelTabList>
+    </Tabs>,
   )
 
   const list = screen.getByRole('tablist')
