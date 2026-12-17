@@ -1,7 +1,7 @@
-import type { ConversationItem } from '../../../../hooks/useConversation'
-import { handoffProvenance } from '../../../../lib/handoffProvenance/handoffProvenance'
-import { isProviderSetupMessage } from '../../../../lib/projectSetup/projectSetup'
-import type { AgentConversationMessage } from '../../../../schemas/agentType.schema'
+import type { ConversationItem } from '../../hooks/useConversation'
+import { handoffProvenance } from '../handoffProvenance/handoffProvenance'
+import { isProviderSetupMessage } from '../projectSetup/projectSetup'
+import type { AgentConversationMessage } from '../../schemas/agentType.schema'
 
 /**
  * A conversation's stored messages as thread items: each message, its

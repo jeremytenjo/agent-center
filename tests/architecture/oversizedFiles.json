@@ -1,6 +1,6 @@
 {
   "desktop/browserControl/executeBrowserAction/executeBrowserAction.ts": 804,
-  "desktop/main.ts": 2297,
+  "desktop/main.ts": 2264,
   "src/components/FileEdit/FileEdit.tsx": 1073,
   "src/core/agents/agentModelSettings/agentModelSettings.ts": 1606,
   "src/core/agents/mergeReview/mergeReview.ts": 1109,
@@ -8,7 +8,7 @@
   "src/modules/content/core/publishing/publishingQueue/publishingQueue.ts": 905,
   "src/modules/content/ui/ContentStudio/ContentEditor.tsx": 825,
   "src/modules/content/ui/ContentStudio/WritingStudio.tsx": 1152,
-  "src/pages/AgentCenterPage/AgentCenterPage.tsx": 1577,
+  "src/pages/AgentCenterPage/AgentCenterPage.tsx": 1552,
   "src/pages/AgentCenterPage/AgentSidebar/AgentSidebar.tsx": 2052,
   "src/pages/AgentModelsPage/AgentModelsPage.tsx": 1810,
   "src/pages/FeatureDetailPage/FeatureDetailPage.tsx": 959,
@@ -18,5 +18,5 @@
   "src/pages/WorkspacePage/WebsiteToolbar.tsx": 850,
   "src/server/agents/agentRunner/agentRunner.ts": 2442,
   "src/server/agents/conversationRunner/conversationRunner.ts": 1099,
-  "src/server/agents/runtimeRecovery/supervisor.ts": 1151
+  "src/server/agents/runtimeRecovery/supervisor.ts": 1052
 }

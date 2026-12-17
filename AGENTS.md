@@ -20,6 +20,7 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center, the featur
 - Agent Center has two local builds that share user data: Agent Center Preview (`npm run desktop:dev`, live from the checkout) and Agent Center (`npm run desktop`, a host snapshot of `main`). They differ only in identity and Electron state (`desktop/buildIdentity`). Updates of Agent Center are prepared in the background (`desktop/hostUpdater`) and applied when no agent runs; never delete a snapshot a running app uses (`markSnapshotInUse`).
 - Project configuration is declarative and statically parsed. Never execute `agent-center.config.ts`; it may live anywhere inside the project and exactly one file is allowed.
 - Repository access must stay inside the configured root. Never accept a repository root from an MCP tool input; fix it at server startup with `--root` or `AC_ROOT`.
+- Phone access (`desktop/phoneGateway`, `src/modules/phoneAccess`) is the only path from another device to a project server. It requires a paired device token and forwards only routes on the deny-by-default allowlist in `phoneApiAccess`. Never add the desktop host token to a forwarded request, and never widen the allowlist to files, terminals, Git, configuration, approvals, or publishing without an approved decision. See `docs/phone-access.md`.
 
 ## Previewing Agent Center edits
 

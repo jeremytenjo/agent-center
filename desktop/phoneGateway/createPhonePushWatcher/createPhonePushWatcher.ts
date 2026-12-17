@@ -1,0 +1,166 @@
+import {
+  detectPushEvents,
+  pushNotificationText,
+  pushRoute,
+  type PhonePushPayload,
+  type PhonePushSubscription,
+  type PushAttention,
+  type PushConversation,
+  type PushProjectState,
+} from '../../../src/modules/phoneAccess/core'
+import { phoneProjectId } from '../../../src/modules/phoneAccess/server'
+
+type Project = { name: string; path: string; available: boolean }
+type Target = { id: string; subscription: PhonePushSubscription }
+
+const clip = (text: string, length: number): string => {
+  const flat = text.replace(/\s+/g, ' ').trim()
+  return flat.length > length ? `${flat.slice(0, length - 1)}…` : flat
+}
+
+/** How often conversations are checked while a phone has notifications on. */
+export const PUSH_POLL_MS = 4000
+
+/**
+ * Watches every registered project's conversations and pushes to the phones
+ * that turned notifications on: a finished or failed turn, and an approval
+ * or question that waits for the person. Nothing runs while no phone is
+ * subscribed, and events found while the person is at the Mac are only
+ * recorded.
+ */
+export function createPhonePushWatcher(props: {
+  projects: () => Project[]
+  readConversations: (directory: string) => Promise<PushConversation[]>
+  readAttention: (directory: string) => Promise<PushAttention[]>
+  readLastAgentText: (
+    directory: string,
+    conversationId: string,
+  ) => Promise<string | undefined>
+  targets: () => Target[]
+  send: (target: Target, payload: PhonePushPayload) => Promise<{ gone: boolean }>
+  forget: (deviceId: string) => void
+  shouldNotify: () => boolean
+  reportError: (error: unknown) => void
+}) {
+  const states = new Map<string, PushProjectState>()
+  let timer: NodeJS.Timeout | undefined
+  let running: Promise<void> | undefined
+
+  const checkProject = async (project: Project, targets: Target[]): Promise<void> => {
+    const [conversations, attention] = await Promise.all([
+      props.readConversations(project.path),
+      props.readAttention(project.path).catch(() => []),
+    ])
+    const { events, next } = detectPushEvents({
+      previous: states.get(project.path) ?? null,
+      conversations,
+      attention,
+    })
+    states.set(project.path, next)
+    if (events.length === 0 || !props.shouldNotify()) return
+    const projectId = phoneProjectId({ directory: project.path }).id
+    await Promise.all(
+      events.map(async (event) => {
+        const lastAgentText =
+          event.kind === 'finished'
+            ? await props
+                .readLastAgentText(project.path, event.conversationId)
+                .catch(() => undefined)
+            : undefined
+        const text = pushNotificationText({
+          event,
+          projectName: project.name,
+          ...(lastAgentText ? { lastAgentText } : {}),
+        })
+        const payload: PhonePushPayload = {
+          ...text,
+          ...pushRoute({
+            projectId,
+            conversationId: event.conversationId,
+            ...(event.feature ? { feature: event.feature } : {}),
+          }),
+        }
+        await Promise.all(
+          targets.map(async (target) => {
+            const result = await props.send(target, payload)
+            if (result.gone) props.forget(target.id)
+          }),
+        )
+      }),
+    )
+  }
+
+  const tick = (): Promise<void> => {
+    running ??= (async () => {
+      const targets = props.targets()
+      // With no phone subscribed, keep no baseline: the next subscriber starts fresh.
+      if (targets.length === 0) {
+        states.clear()
+        return
+      }
+      const projects = props.projects().filter((project) => project.available)
+      const known = new Set(projects.map((project) => project.path))
+      ;[...states.keys()].forEach((path) => {
+        if (!known.has(path)) states.delete(path)
+      })
+      await Promise.all(
+        projects.map((project) =>
+          checkProject(project, targets).catch(props.reportError),
+        ),
+      )
+    })().finally(() => {
+      running = undefined
+    })
+    return running
+  }
+
+  /** Pushes desktop inbox entries: feature agent turns and merge reviews. */
+  const announce = async (
+    items: {
+      projectPath: string
+      projectName: string
+      title: string
+      body?: string
+      featureId: string
+      agentId?: string
+    }[],
+  ): Promise<void> => {
+    const targets = props.targets()
+    if (targets.length === 0 || items.length === 0 || !props.shouldNotify()) return
+    await Promise.all(
+      items.map(async (item) => {
+        const payload: PhonePushPayload = {
+          title: clip(`${item.title} · ${item.projectName}`, 120),
+          body: clip(item.body ?? '', 300),
+          ...pushRoute({
+            projectId: phoneProjectId({ directory: item.projectPath }).id,
+            feature: {
+              featureId: item.featureId,
+              ...(item.agentId ? { agentId: item.agentId } : {}),
+            },
+          }),
+        }
+        await Promise.all(
+          targets.map(async (target) => {
+            const result = await props.send(target, payload)
+            if (result.gone) props.forget(target.id)
+          }),
+        )
+      }),
+    )
+  }
+
+  return {
+    announce,
+    tick,
+    start(): void {
+      timer ??= setInterval(() => void tick(), PUSH_POLL_MS)
+      timer.unref?.()
+    },
+    stop(): void {
+      if (timer) clearInterval(timer)
+      timer = undefined
+      states.clear()
+    },
+  }
+}

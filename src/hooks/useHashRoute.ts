@@ -29,6 +29,7 @@ export type AppSettingsTab =
   | 'content-studio'
   | 'permissions'
   | 'project-wheel'
+  | 'phone-access'
   | 'debug'
 export type DebugSection = 'terminal-processes'
 export type ContentStudioSection = 'social-accounts'
@@ -40,6 +41,7 @@ export type Route =
   | { name: 'app-settings'; tab: 'content-studio'; section: ContentStudioSection }
   | { name: 'app-settings'; tab: 'permissions' }
   | { name: 'app-settings'; tab: 'project-wheel' }
+  | { name: 'app-settings'; tab: 'phone-access' }
   | { name: 'app-settings'; tab: 'debug'; section: DebugSection }
   | { name: 'home' }
   | { name: 'workspace'; studioScope?: 'active' }
@@ -89,7 +91,9 @@ export function parseHash(hash: string): Route {
             ? { name: 'app-settings', tab: 'permissions' }
             : segments[1] === 'project-wheel'
               ? { name: 'app-settings', tab: 'project-wheel' }
-              : { name: 'app-settings', tab: 'ai-providers' }
+              : segments[1] === 'phone-access'
+                ? { name: 'app-settings', tab: 'phone-access' }
+                : { name: 'app-settings', tab: 'ai-providers' }
   if (segments[0] === 'agent-center') {
     if (segments[1] === 'agent-types')
       return { name: 'agent-types', ...agentTypeSegment(segments[2]) }

@@ -195,6 +195,8 @@ async function npmCi(props: { path: string; log?: UpdateLogger }): Promise<void>
 
 export const projectWheelEntry = 'src/modules/projectWheel/ui/projectWheel.html'
 
+export const phoneAppEntry = 'src/modules/phoneAccess/ui/phone.html'
+
 export async function buildDesktopRenderer(props: {
   path: string
   log?: UpdateLogger
@@ -220,6 +222,20 @@ export async function buildDesktopRenderer(props: {
         'build',
         '--mode',
         'project-wheel',
+      ],
+      cwd: props.path,
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+      log: props.log,
+    })
+  // The phone app is served by the phone gateway, not by a project server.
+  if (existsSync(path.join(props.path, phoneAppEntry)))
+    await runLogged({
+      command: process.execPath,
+      args: [
+        path.join(props.path, 'node_modules/vite/bin/vite.js'),
+        'build',
+        '--mode',
+        'phone',
       ],
       cwd: props.path,
       env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },

@@ -1,0 +1,227 @@
+import { useEffect, useMemo, useState } from 'react'
+import { renderSVG } from 'uqr'
+
+import { Button } from '../../../../components/ui/button'
+import { Skeleton } from '../../../../components/ui/skeleton'
+import { Switch } from '../../../../components/ui/switch'
+import { Section } from '../../../../components/ui/Ui'
+import {
+  phoneAccessStatusSchema,
+  phonePairingSchema,
+  type PhoneAccessStatus,
+  type PhonePairing,
+} from '../../core'
+
+const messageOf = (reason: unknown): string =>
+  reason instanceof Error
+    ? reason.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
+    : String(reason)
+
+const dateLabel = (iso: string): string =>
+  new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+/**
+ * Turns phone access on or off, shows the Tailscale address, pairs a phone
+ * with a QR code, and lists the paired phones so one can be removed.
+ */
+export function PhoneAccessSettings() {
+  const bridge = window.agentCenterDesktop
+  const [status, setStatus] = useState<PhoneAccessStatus | null>(null)
+  const [pairing, setPairing] = useState<PhonePairing | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const refresh = async (): Promise<PhoneAccessStatus | null> => {
+    try {
+      const next = phoneAccessStatusSchema.parse(await bridge?.phoneAccessStatus?.())
+      setStatus(next)
+      return next
+    } catch (reason) {
+      setError(messageOf(reason))
+      return null
+    }
+  }
+
+  useEffect(() => {
+    void refresh()
+  }, [bridge])
+
+  // While the QR code is up, watch for the phone that scans it, and drop the code when it expires.
+  useEffect(() => {
+    if (!pairing) return
+    const known = status?.devices.length ?? 0
+    const timer = setInterval(() => {
+      if (Date.now() > Date.parse(pairing.expiresAt)) return setPairing(null)
+      void refresh().then((next) => {
+        if (next && next.devices.length > known) setPairing(null)
+      })
+    }, 2000)
+    return () => clearInterval(timer)
+  }, [pairing])
+
+  const qr = useMemo(
+    () =>
+      pairing
+        ? `data:image/svg+xml;utf8,${encodeURIComponent(
+            renderSVG(pairing.url, {
+              border: 2,
+              whiteColor: '#ffffff',
+              blackColor: '#000000',
+            }),
+          )}`
+        : null,
+    [pairing],
+  )
+
+  const run = async (action: () => Promise<unknown>): Promise<void> => {
+    setSaving(true)
+    setError(null)
+    try {
+      await action()
+    } catch (reason) {
+      setError(messageOf(reason))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const save = (enabled: boolean) =>
+    run(async () => {
+      setPairing(null)
+      setStatus(
+        phoneAccessStatusSchema.parse(
+          await bridge?.savePhoneAccessSettings?.({ enabled }),
+        ),
+      )
+    })
+
+  const pair = () =>
+    run(async () => setPairing(phonePairingSchema.parse(await bridge?.pairPhone?.())))
+
+  const revoke = (id: string) =>
+    run(async () =>
+      setStatus(phoneAccessStatusSchema.parse(await bridge?.revokePhone?.(id))),
+    )
+
+  if (!bridge?.phoneAccessStatus) return null
+  if (!status && !error) return <Skeleton className='h-36 w-full' />
+
+  const enabled = Boolean(status?.settings.enabled)
+  const tailscale = status?.tailscale
+  const ready = enabled && Boolean(status?.listening) && tailscale?.state === 'running'
+  return (
+    <>
+      <Section
+        title='Phone access'
+        action={
+          status ? (
+            <Switch
+              aria-label='Phone access'
+              checked={enabled}
+              disabled={saving}
+              onCheckedChange={(checked) => void save(checked)}
+            />
+          ) : null
+        }
+      >
+        <div className='flex flex-col gap-4 text-sm'>
+          <p className='max-w-xl text-pretty text-muted-foreground'>
+            Read and reply to your agent conversations from your phone. Agent Center
+            serves a phone app over Tailscale, so only devices on your tailnet can reach
+            it, and each phone must be paired here first. While it is on, ⌘Q keeps Agent
+            Center running in the menu bar.
+          </p>
+          {enabled && tailscale ? (
+            <div className='flex flex-col gap-1'>
+              <span className='text-muted-foreground'>Address</span>
+              {tailscale.state === 'running' && tailscale.url ? (
+                <code className='font-mono text-xs break-all'>{tailscale.url}</code>
+              ) : (
+                <span className='text-pretty text-warning'>{tailscale.message}</span>
+              )}
+            </div>
+          ) : null}
+          {status?.error ? (
+            <p role='alert' className='text-pretty text-destructive'>
+              {status.error}
+            </p>
+          ) : null}
+          {error ? (
+            <p role='alert' className='text-pretty text-destructive'>
+              {error}
+            </p>
+          ) : null}
+          {ready ? (
+            pairing && qr ? (
+              <div className='flex flex-wrap items-start gap-4 border-t pt-4'>
+                <img
+                  src={qr}
+                  alt='QR code that pairs a phone'
+                  className='size-44 rounded-lg bg-white'
+                />
+                <div className='flex max-w-xs flex-col gap-2'>
+                  <span className='font-medium'>Scan with your phone’s camera</span>
+                  <span className='text-pretty text-muted-foreground'>
+                    The phone needs Tailscale, signed in to the same tailnet. Then add the
+                    page to your Home Screen to use it as an app. The code works once and
+                    expires at {new Date(pairing.expiresAt).toLocaleTimeString()}.
+                  </span>
+                  <Button
+                    variant='ghost'
+                    size='sm'
+                    className='self-start'
+                    onClick={() => setPairing(null)}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className='border-t pt-4'>
+                <Button
+                  variant='outline'
+                  size='sm'
+                  disabled={saving}
+                  onClick={() => void pair()}
+                >
+                  Pair a phone
+                </Button>
+              </div>
+            )
+          ) : null}
+        </div>
+      </Section>
+      {status && status.devices.length > 0 ? (
+        <Section title='Paired phones'>
+          <ul className='flex flex-col divide-y text-sm'>
+            {status.devices.map((device) => (
+              <li
+                key={device.id}
+                className='flex items-center gap-4 py-2 first:pt-0 last:pb-0'
+              >
+                <div className='flex min-w-0 flex-1 flex-col'>
+                  <span className='truncate font-medium'>{device.name}</span>
+                  <span className='text-xs text-muted-foreground'>
+                    Paired {dateLabel(device.createdAt)}
+                    {device.lastSeenAt
+                      ? ` · last used ${dateLabel(device.lastSeenAt)}`
+                      : ''}
+                    {device.push ? ' · notifications on' : ''}
+                  </span>
+                </div>
+                <Button
+                  variant='destructive'
+                  size='sm'
+                  disabled={saving}
+                  onClick={() => void revoke(device.id)}
+                >
+                  Remove
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
+    </>
+  )
+}

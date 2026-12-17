@@ -1,0 +1,109 @@
+import { useEffect, useMemo } from 'react'
+import useSWR from 'swr'
+
+import {
+  agentPlanFromItems,
+  groupConversationItems,
+} from '../../../../components/ConversationThread/ConversationThread'
+import type {
+  ConversationApproval,
+  ConversationItem,
+  ConversationQuestion,
+} from '../../../../hooks/useConversation'
+import { conversationMessageItems } from '../../../../lib/conversationMessageItems/conversationMessageItems'
+import type { AgentConversation } from '../../../../schemas/agentType.schema'
+import { apiGet, apiPost, apiUrl } from '../../../../utils/api'
+import { PhoneChat } from '../PhoneChat/PhoneChat'
+import { phoneHref } from '../phoneRoute/phoneRoute'
+
+type Inspection = {
+  conversation: AgentConversation
+  busy: boolean
+  progress: string
+  runtimeError: string | null
+  approval: ConversationApproval | null
+  question: ConversationQuestion | null
+  activities: ConversationItem[]
+}
+
+/**
+ * One conversation on the phone. Approvals for a conversation running a
+ * handoff are refused by the project server, because the gateway never
+ * carries the desktop host token; the approval card shows that error.
+ */
+export function PhoneConversation(props: { projectId: string; conversationId: string }) {
+  const path = `/api/agent-conversations/${encodeURIComponent(props.conversationId)}`
+  const inspection = useSWR(
+    [props.projectId, path],
+    ([, key]) => apiGet<Inspection>({ path: key }),
+    {
+      refreshInterval: 1500,
+      refreshWhenHidden: false,
+      revalidateOnFocus: true,
+      shouldRetryOnError: false,
+    },
+  )
+  const conversation = inspection.data?.conversation
+  const groups = useMemo(
+    () =>
+      groupConversationItems([
+        ...conversationMessageItems({
+          messages: conversation?.messages ?? [],
+          isProjectSetup: false,
+        }).items,
+        ...(inspection.data?.activities ?? []),
+      ]),
+    [conversation?.messages, inspection.data?.activities],
+  )
+  const plan = useMemo(
+    () => agentPlanFromItems({ items: inspection.data?.activities ?? [] }).plan,
+    [inspection.data?.activities],
+  )
+
+  // Reading the conversation here clears its unread mark, as on the Mac.
+  useEffect(() => {
+    if (!conversation?.unread) return
+    void apiPost({ path: `${path}/inbox`, body: { action: 'read' } }).catch(
+      () => undefined,
+    )
+  }, [conversation?.unread, path])
+
+  return (
+    <PhoneChat
+      title={
+        conversation ? (conversation.title ?? conversation.typeName) : 'Conversation'
+      }
+      {...(conversation ? { subtitle: conversation.typeName } : {})}
+      backHref={phoneHref({
+        name: 'project',
+        projectId: props.projectId,
+        tab: 'conversations',
+      })}
+      basePath={path}
+      loaded={Boolean(conversation)}
+      error={inspection.error}
+      refresh={() => inspection.mutate()}
+      groups={groups}
+      recordedUserTexts={(conversation?.messages ?? [])
+        .filter((message) => message.role === 'user')
+        .map((message) => message.text)}
+      busy={Boolean(inspection.data?.busy)}
+      workingSince={conversation?.workingSince ?? null}
+      progress={inspection.data?.progress ?? ''}
+      plan={plan}
+      question={inspection.data?.question ?? null}
+      approval={inspection.data?.approval ?? null}
+      runtimeError={inspection.data?.runtimeError ?? null}
+      attachments={(item) =>
+        (
+          conversation?.messages.find((message) => message.id === item.id)?.attachments ??
+          []
+        ).map((file) => ({
+          id: file.id,
+          name: file.name,
+          src: apiUrl(`${path}/attachments/${encodeURIComponent(file.id)}?preview=1`),
+        }))
+      }
+    />
+  )
+}

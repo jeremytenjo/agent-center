@@ -1,0 +1,49 @@
+const conversation = '/api/agent-conversations/[A-Za-z0-9-]+'
+const feature = '/api/features/[a-z0-9-]+'
+const featureAgent = `${feature}/chat-agents/agent-[a-z0-9-]+`
+
+/**
+ * The project API a paired phone may call: conversations and what the phone
+ * needs to start one, and features to read with their agents' chats. Everything
+ * else (files, terminals, Git, project config, plan, rubric, decision and
+ * section approvals, merges, launching tasks, source control, provider
+ * accounts, publishing) is refused before it reaches the project server.
+ * Conversations running a handoff still need the desktop host token for
+ * approvals, which the gateway never adds.
+ */
+const allowed: { method: string; path: RegExp }[] = [
+  { method: 'GET', path: /^\/api\/health$/ },
+  { method: 'GET', path: /^\/api\/events$/ },
+  { method: 'GET', path: /^\/api\/agent-types$/ },
+  { method: 'GET', path: /^\/api\/agent-models$/ },
+  { method: 'GET', path: /^\/api\/agent-conversations$/ },
+  { method: 'POST', path: /^\/api\/agent-conversations$/ },
+  { method: 'GET', path: new RegExp(`^${conversation}$`) },
+  { method: 'GET', path: new RegExp(`^${conversation}/attachments/[a-f0-9-]+$`) },
+  {
+    method: 'POST',
+    path: new RegExp(
+      `^${conversation}/(messages|stop|inbox|questions/[A-Za-z0-9-]+|approvals/[^/]+)$`,
+    ),
+  },
+  { method: 'GET', path: /^\/api\/features$/ },
+  { method: 'GET', path: new RegExp(`^${feature}/(tasks|chat-agents)$`) },
+  { method: 'GET', path: new RegExp(`^${featureAgent}/conversation$`) },
+  {
+    method: 'POST',
+    path: new RegExp(
+      `^${featureAgent}/(messages|stop|inbox|questions/[^/]+|approvals/[^/]+)$`,
+    ),
+  },
+]
+
+export function isPhoneApiRequestAllowed(props: { method: string; pathname: string }): {
+  allowed: boolean
+} {
+  const method = props.method.toUpperCase()
+  return {
+    allowed: allowed.some(
+      (rule) => rule.method === method && rule.path.test(props.pathname),
+    ),
+  }
+}

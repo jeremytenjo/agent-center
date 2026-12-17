@@ -139,7 +139,28 @@ const projectWheelBuild = fromSource
       { cwd: preview.destination, stdio: 'inherit', env: process.env },
     )
   : undefined
-process.on('exit', () => projectWheelBuild?.kill())
+// The phone gateway serves the phone app from files too.
+const phoneAppBuild = fromSource
+  ? spawn(
+      process.execPath,
+      [
+        path.join(checkout, 'node_modules/vite/bin/vite.js'),
+        'build',
+        '--mode',
+        'phone',
+        '--watch',
+        '--logLevel',
+        'warn',
+        '--outDir',
+        path.join(checkout, 'desktop', '.build', 'phone'),
+      ],
+      { cwd: preview.destination, stdio: 'inherit', env: process.env },
+    )
+  : undefined
+process.on('exit', () => {
+  projectWheelBuild?.kill()
+  phoneAppBuild?.kill()
+})
 const watcher = await context({
   ...desktopBuildOptions().options,
   absWorkingDir: preview.destination,

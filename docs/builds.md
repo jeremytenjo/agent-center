@@ -9,7 +9,7 @@ You run two builds of Agent Center while developing it. A distributable producti
 
 The two builds are separate apps, with their own names, icons (Preview's is amber), Dock entries and a **Preview** badge in Preview's title bar. You can run both at once. They share your data: the database, the projects list, settings and conversations. Each keeps its own window layouts, browser sessions and Raycast launcher socket. Preview keeps these in `<userData>/builds/dev/`.
 
-With the [Project Wheel](project-wheel.md) on, ⌘Q leaves the build that holds its shortcut running in the menu bar; **Quit** in the menu bar menu quits it. **Open at login** in the wheel's settings starts Agent Center (never Preview) hidden at login.
+With the [Project Wheel](project-wheel.md) on, ⌘Q leaves the build that holds its shortcut running in the menu bar; **Quit** in the menu bar menu quits it. **Open at login** in the wheel's settings starts Agent Center (never Preview) hidden at login. [Phone access](phone-access.md) keeps the build that serves it running the same way.
 
 The Raycast extension (`raycast/`) has a command for each build: **Agent Center** and **Agent Center Preview** (amber icon). **Agent Center Projects** opens a project in Agent Center with Enter, or in Agent Center Preview with ⌘ Enter.
 
@@ -19,7 +19,7 @@ The first `npm run desktop` creates the snapshot of local `main` before it opens
 
 Start Preview once from the main checkout. It watches the checkout and registered Agent Center worktrees under `.agent-center/worktrees/<group>/<id>` on matching `ac/<group>/<id>` branches. It combines changes since each branch’s common ancestor with the checkout in a temporary directory, including uncommitted edits, new files and deletions. Vite reloads the UI and the desktop watcher restarts Preview for Electron changes. Removing a worktree or reverting an edit removes its contribution.
 
-The checkout takes priority. If a patch conflicts, Preview logs the skipped worktree in the launch terminal. It also skips worktrees with detected migration changes because both apps use the same database. Preview uses the checkout’s installed dependencies. Changes to the launcher itself need a fresh `npm run desktop:dev`. The [Project Wheel](project-wheel.md) overlay page is loaded from a file, so Preview rebuilds it with `vite build --mode project-wheel --watch` and reloads it the next time the wheel opens. Agent Center builds it into each snapshot.
+The checkout takes priority. If a patch conflicts, Preview logs the skipped worktree in the launch terminal. It also skips worktrees with detected migration changes because both apps use the same database. Preview uses the checkout’s installed dependencies. Changes to the launcher itself need a fresh `npm run desktop:dev`. The [Project Wheel](project-wheel.md) overlay page is loaded from a file, so Preview rebuilds it with `vite build --mode project-wheel --watch` and reloads it the next time the wheel opens. Agent Center builds it into each snapshot. The [phone app](phone-access.md) is also served from files, by the phone gateway, so Preview rebuilds it with `vite build --mode phone --watch` and snapshots include it.
 
 Previewing changes leaves Git branches and the everyday app alone.
 

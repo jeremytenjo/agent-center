@@ -1,9 +1,8 @@
 import { flushActivityQueue } from '../../../core/activity/activityQueue/activityQueue'
 import { spawn } from 'node:child_process'
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { access, lstat, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { createConnection, createServer } from 'node:net'
-import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -12,7 +11,6 @@ import {
   ERROR_CODES,
   AgentCenterError,
   isAgentCenterError,
-  type ErrorCode,
 } from '../../../core/errors/AgentCenterError'
 import {
   featureAgentById,
@@ -20,6 +18,15 @@ import {
 } from '../../../core/agents/featureAgents/featureAgents'
 import { createAgentRunner } from '../agentRunner/agentRunner'
 import { createConversationRunner } from '../conversationRunner/conversationRunner'
+import {
+  digest,
+  directoryFor,
+  ping,
+  request,
+  socketFor,
+} from './utils/supervisorSocket/supervisorSocket'
+import { conversationAttention } from './utils/conversationAttention/conversationAttention'
+import { alive, groupAlive } from './utils/processAlive/processAlive'
 import { startHandoffRuntime } from './utils/startHandoffRuntime/startHandoffRuntime'
 import { createHandoffRuntimePort } from './utils/handoffRuntimePort/handoffRuntimePort'
 import { createWorkspaceCoordinator } from './utils/workspaceCoordination/workspaceCoordination'
@@ -57,6 +64,7 @@ const methods = [
   'conversationDelete',
   'conversationAnswerQuestion',
   'conversationRespondApproval',
+  'conversationAttention',
 ] as const
 type Method = (typeof methods)[number]
 type Runner = ReturnType<typeof createAgentRunner>
@@ -72,8 +80,6 @@ type Request = {
 }
 const delay = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms))
-const digest = (value: string): string =>
-  createHash('sha256').update(value).digest('hex').slice(0, 24)
 /**
  * Identifies the code and settings environment a supervisor runs with. A
  * supervisor outlives app restarts, so the server compares its own stamp with
@@ -125,120 +131,8 @@ export async function runtimeStamp(props: {
     }),
   )
 }
-const directoryFor = (root: string): string =>
-  join(tmpdir(), `ac-runtime-${process.getuid?.() ?? 'user'}-${digest(root)}`)
-const socketFor = (root: string): string => join(directoryFor(root), 'socket')
 const ownerFor = (root: string): string => join(directoryFor(root), 'owner.json')
-const alive = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM'
-  }
-}
-const groupAlive = (pid: number): boolean => {
-  try {
-    process.kill(-pid, 0)
-    return true
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM'
-  }
-}
 
-function request(props: {
-  root: string
-  method: Method | 'ping' | 'restart' | 'stamp' | 'bridge'
-  args?: unknown
-  timeout?: number
-}): Promise<any> {
-  return new Promise((resolve, reject) => {
-    const socket = createConnection(socketFor(props.root))
-    let buffer = ''
-    const timer = setTimeout(
-      () =>
-        socket.destroy(
-          new Error('Agent runtime request timed out; its outcome may be unknown.'),
-        ),
-      props.timeout ?? 45000,
-    )
-    socket.setEncoding('utf8')
-    socket.on('connect', () =>
-      socket.write(`${JSON.stringify({ method: props.method, args: props.args })}\n`),
-    )
-    socket.on('data', (chunk: string) => {
-      buffer += chunk
-      if (buffer.length > 50_000_000) {
-        socket.destroy(new Error('Agent runtime response exceeded the limit.'))
-        return
-      }
-      const newline = buffer.indexOf('\n')
-      if (newline < 0) return
-      clearTimeout(timer)
-      socket.end()
-      try {
-        const response = JSON.parse(buffer.slice(0, newline)) as {
-          value?: unknown
-          error?:
-            | string
-            | { message: string; code?: string; details?: Record<string, unknown> }
-        }
-        // A supervisor started before this build answers with this message for a
-        // method it does not know, so the fix is to restart it after its runs end.
-        const staleMessage =
-          'The running agent supervisor is out of date. After its active agents finish, restart the supervisor to use this conversation.'
-        if (!response.error) resolve(response.value)
-        else if (typeof response.error === 'string')
-          reject(
-            new Error(
-              response.error === 'Unknown agent runtime operation.'
-                ? staleMessage
-                : response.error,
-            ),
-          )
-        else if (response.error.message === 'Unknown agent runtime operation.')
-          reject(new Error(staleMessage))
-        else if (
-          response.error.code &&
-          Object.values(ERROR_CODES).includes(response.error.code as ErrorCode)
-        )
-          reject(
-            new AgentCenterError({
-              code: response.error.code as ErrorCode,
-              message: response.error.message,
-              details: response.error.details,
-            }),
-          )
-        else reject(new Error(response.error.message))
-      } catch (error) {
-        reject(error)
-      }
-    })
-    socket.on('error', (error) => {
-      clearTimeout(timer)
-      reject(error)
-    })
-    socket.on('end', () => {
-      clearTimeout(timer)
-      if (!buffer.includes('\n'))
-        reject(
-          Object.assign(
-            new Error('Agent runtime disconnected; its outcome may be unknown.'),
-            { code: 'AC_RUNTIME_NO_REPLY' },
-          ),
-        )
-    })
-  })
-}
-async function ping(props: { root: string }): Promise<boolean> {
-  try {
-    return (
-      (await request({ root: props.root, method: 'ping', timeout: 750 })) === props.root
-    )
-  } catch {
-    return false
-  }
-}
 async function waitUntilReady(props: {
   root: string
   attempts: number
@@ -861,6 +755,13 @@ async function runSupervisor(props: {
               isProcessAlive: (pid) => alive(pid) || groupAlive(pid),
               stopConversation,
               onConversationRetired: (retired) => handoffs.conversationRetired(retired),
+            })
+          } else if (message.method === 'conversationAttention') {
+            value = await conversationAttention({
+              conversations,
+              activeConversationIds: Array.from(genericActive.keys()),
+              features: runner,
+              activeFeatureAgents: [...active.values()].map((entry) => entry.journal),
             })
           } else if (message.method === 'sendFeature' || message.method === 'launch') {
             const agentId = await resolveAgentId(args)

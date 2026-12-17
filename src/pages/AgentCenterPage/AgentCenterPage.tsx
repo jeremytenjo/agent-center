@@ -1,9 +1,7 @@
 import { featureChatAttachmentUrl } from '../../lib/featureChatAttachments/featureChatAttachments'
+import { featureConversationItems } from '../../lib/featureConversationItems/featureConversationItems'
 import { useConversationQueue } from '../../hooks/useConversationQueue/useConversationQueue'
-import {
-  conversationItemImage,
-  conversationItemText,
-} from '../../components/ConversationMessage/ConversationMessage'
+import { conversationItemText } from '../../components/ConversationMessage/ConversationMessage'
 import {
   ConversationThread,
   groupConversationItems,
@@ -301,33 +299,10 @@ export function AgentCenterPage(props: {
   const [hiddenMessageIds, setHiddenMessageIds] = useState<string[]>([])
   const conversationItems = useMemo(
     () =>
-      (conversation?.history?.turns ?? [])
-        .flatMap((turn) =>
-          turn.items.map((item) => ({
-            ...item,
-            createdAt:
-              item.createdAt ??
-              (turn as { createdAt?: string }).createdAt ??
-              (turn as { startedAt?: string }).startedAt,
-          })),
-        )
-        .filter(
-          (item) =>
-            !hiddenMessageIds.includes(item.id) &&
-            ([
-              'userMessage',
-              'agentMessage',
-              'errorMessage',
-              'imageView',
-              'imageGeneration',
-              'commandExecution',
-              'fileChange',
-              'mcpToolCall',
-              'webSearch',
-              'reasoning',
-            ].includes(item.type) ||
-              Boolean(conversationItemImage(item))),
-        ),
+      featureConversationItems({
+        turns: conversation?.history?.turns ?? [],
+        hiddenIds: hiddenMessageIds,
+      }).items,
     [conversation?.history, hiddenMessageIds],
   )
   const recordedUserMessages = useMemo(

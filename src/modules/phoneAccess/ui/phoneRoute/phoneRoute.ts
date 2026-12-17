@@ -1,0 +1,66 @@
+import { useEffect, useState } from 'react'
+
+export type ProjectTab = 'conversations' | 'features'
+
+export type PhoneRoute =
+  | { name: 'projects' }
+  | { name: 'pair'; code: string }
+  | { name: 'project'; projectId: string; tab: ProjectTab }
+  | { name: 'conversation'; projectId: string; conversationId: string }
+  | { name: 'feature'; projectId: string; featureId: string }
+  | { name: 'featureAgent'; projectId: string; featureId: string; agentId: string }
+
+const conversationIdPattern = /^[A-Za-z0-9-]+$/
+const featureIdPattern = /^[a-z0-9-]+$/
+const agentIdPattern = /^agent-[a-z0-9-]+$/
+
+/** Phone routes live in the hash, so the gateway serves one page for every path. */
+export function parsePhoneRoute(hash: string): { route: PhoneRoute } {
+  const segments = hash.replace(/^#\/?/, '').split('/').filter(Boolean)
+  if (segments[0] === 'pair' && segments[1])
+    return { route: { name: 'pair', code: segments[1] } }
+  const projectId = segments[0] === 'p' ? segments[1] : undefined
+  if (!projectId || !/^[a-f0-9]{16}$/.test(projectId))
+    return { route: { name: 'projects' } }
+  const [, , section, id, child, childId] = segments
+  if (section === 'c' && id && conversationIdPattern.test(id))
+    return { route: { name: 'conversation', projectId, conversationId: id } }
+  if (section === 'f' && id && featureIdPattern.test(id)) {
+    if (child === 'a' && childId && agentIdPattern.test(childId))
+      return {
+        route: { name: 'featureAgent', projectId, featureId: id, agentId: childId },
+      }
+    return { route: { name: 'feature', projectId, featureId: id } }
+  }
+  return {
+    route: {
+      name: 'project',
+      projectId,
+      tab: section === 'features' ? 'features' : 'conversations',
+    },
+  }
+}
+
+export function phoneHref(route: PhoneRoute): string {
+  if (route.name === 'pair') return `#/pair/${route.code}`
+  if (route.name === 'project')
+    return route.tab === 'features'
+      ? `#/p/${route.projectId}/features`
+      : `#/p/${route.projectId}`
+  if (route.name === 'conversation')
+    return `#/p/${route.projectId}/c/${route.conversationId}`
+  if (route.name === 'feature') return `#/p/${route.projectId}/f/${route.featureId}`
+  if (route.name === 'featureAgent')
+    return `#/p/${route.projectId}/f/${route.featureId}/a/${route.agentId}`
+  return '#/'
+}
+
+export function usePhoneRoute(): { route: PhoneRoute } {
+  const [route, setRoute] = useState(() => parsePhoneRoute(window.location.hash).route)
+  useEffect(() => {
+    const update = (): void => setRoute(parsePhoneRoute(window.location.hash).route)
+    window.addEventListener('hashchange', update)
+    return () => window.removeEventListener('hashchange', update)
+  }, [])
+  return { route }
+}

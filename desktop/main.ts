@@ -17,7 +17,6 @@ import {
   utilityProcess,
 } from 'electron'
 import type { ChildProcess } from 'node:child_process'
-import { createServer } from 'node:net'
 import {
   existsSync,
   mkdirSync,
@@ -35,7 +34,10 @@ import {
   type BrowserControlView,
 } from './browserControl/createBrowserControlServer/createBrowserControlServer'
 import { buildDockMenu } from './buildDockMenu/buildDockMenu'
-import { spawnProjectServer } from './spawnProjectServer/spawnProjectServer'
+import {
+  startProjectServer,
+  stopProjectServer,
+} from './startProjectServer/startProjectServer'
 import {
   buildTitleBarMenu,
   type TitleBarMenuState,
@@ -72,7 +74,6 @@ import {
   setProjectPinned,
   removeProject,
 } from './projects/projects'
-import { prepareProjectSettings } from './projects/projectSettings'
 import { registerProjectCreation } from './projects/registerProjectCreation/registerProjectCreation'
 import { createProjectChooser } from './projects/projectChooser/projectChooser'
 import type {
@@ -113,6 +114,7 @@ import { restoreWindowPin } from './windowControls/restoreWindowPin'
 import { createProjectWheel } from './projectWheel/createProjectWheel/createProjectWheel'
 import { parseLauncher, syncOpenAtLogin } from './openAtLogin/openAtLogin'
 import { installApplicationMenu } from './applicationMenu/applicationMenu'
+import { createPhoneAccess } from './phoneGateway/createPhoneAccess/createPhoneAccess'
 
 // An Electron Preview of Agent Center runs with its own user data folder, so it
 // never opens the host's projects, settings, or provider accounts.
@@ -600,16 +602,6 @@ function reportError(error: unknown) {
     : dialog.showMessageBox({ type: 'error', message })
 }
 
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const socket = createServer()
-    socket.on('error', reject)
-    socket.listen(0, '127.0.0.1', () => {
-      const port = (socket.address() as import('node:net').AddressInfo).port
-      socket.close(() => resolve(port))
-    })
-  })
-}
 function closeViews(target: AppWindow) {
   target.views.forEach((view) => {
     if (!target.window.isDestroyed()) target.window.contentView.removeChildView(view)
@@ -625,19 +617,7 @@ async function stopServer(target: AppWindow) {
   target.serverUrl = undefined
   target.browserControlToken = undefined
   target.publishingHostToken = undefined
-  if (url) {
-    try {
-      await fetch(url + '/api/desktop/shutdown', {
-        method: 'POST',
-        signal: AbortSignal.timeout(1000),
-      })
-    } catch {}
-  }
-  if (child && child.pid && child.exitCode === null) {
-    try {
-      process.kill(process.platform === 'win32' ? child.pid : -child.pid, 'SIGTERM')
-    } catch {}
-  }
+  await stopProjectServer({ server: child, url })
 }
 /** Notifications the user opened for projects that are still loading. */
 const pendingNotifications = new Map<string, HostNotification>()
@@ -677,6 +657,7 @@ const notificationHub = createNotificationHub({
     sendToAll('notifications:changed')
     projectWheel.refresh()
   },
+  onFresh: (items) => phoneAccess.announce(items),
   onUnreadCount: (count) => {
     // The menu bar shows the unread count beside the Agent Center icon.
     tray?.setTitle(trayCountTitle({ count }), { fontType: 'monospacedDigit' })
@@ -804,7 +785,6 @@ async function loadProject(
   if (!isHome && !existsSync(path.join(directory, '.git')))
     throw new Error('Choose a Git project directory.')
   init?.start('server')
-  const settingsRoot = prepareProjectSettings({ userData, directory }).root
   const transition = preserveTransition
     ? showProjectTransition(target, { projectName: path.basename(directory) }).catch(
         () => undefined,
@@ -817,51 +797,26 @@ async function loadProject(
   restoreWindowPin({ target, userDataDirectory: app.getPath('userData') })
   const browserControlToken = isHome ? undefined : randomBytes(24).toString('hex')
   target.browserControlToken = browserControlToken
-  const publishingHostToken = randomBytes(32).toString('hex')
-  target.publishingHostToken = publishingHostToken
-  const port = await freePort()
-  const renderer = path.join('desktop', '.build', 'renderer')
-  const prebuilt =
-    process.env.AGENT_CENTER_SOURCE !== '1' &&
-    existsSync(path.join(home, renderer, 'index.html'))
-  const { server } = spawnProjectServer({
+  const started = await startProjectServer({
     home,
+    userData,
     directory,
-    port,
-    prebuilt,
-    renderer,
-    hostToken: publishingHostToken,
-    env: {
-      AGENT_CENTER_SETTINGS_ROOT: settingsRoot,
-      AGENT_CENTER_GLOBAL_SETTINGS_ROOT: globalSettingsRoot(),
-      AGENT_CENTER_PROJECT_SETTINGS_DIR: path.join(userData, 'project-settings'),
-      AGENT_CENTER_PROVIDER_SCOPE: isHome ? 'global' : 'project',
-      ...(browserControlUrl && browserControlToken
+    isHome,
+    globalSettingsRoot: globalSettingsRoot(),
+    env:
+      browserControlUrl && browserControlToken
         ? {
             AGENT_CENTER_BROWSER_CONTROL_URL: browserControlUrl,
             AGENT_CENTER_BROWSER_CONTROL_TOKEN: browserControlToken,
           }
-        : {}),
-    },
+        : {},
+    cancelled: () => target.window.isDestroyed(),
   })
+  const { server, url } = started
+  target.publishingHostToken = started.hostToken
   target.server = server
-  const url = `http://127.0.0.1:${port}`
   target.serverUrl = url
-  const readiness = prebuilt ? '/.agent-center/renderer-ready' : '/api/health'
-  const deadline = Date.now() + 15_000
-  let ready = false
-  while (
-    Date.now() < deadline &&
-    server.exitCode === null &&
-    server.signalCode === null &&
-    !target.window.isDestroyed()
-  ) {
-    try {
-      ready = (await fetch(url + readiness, { signal: AbortSignal.timeout(500) })).ok
-    } catch {}
-    if (ready) break
-    await new Promise((resolve) => setTimeout(resolve, 50))
-  }
+  const ready = await started.ready
 
   await transition
   if (!ready || target.window.isDestroyed()) {
@@ -1064,6 +1019,16 @@ const projectWheel = createProjectWheel<AppWindow>({
       ...parseLauncher({ value: process.env.AGENT_CENTER_LAUNCHER }),
       log: path.join(userData, 'logs', 'open-at-login.log'),
     }),
+  reportError,
+})
+const phoneAccess = createPhoneAccess({
+  buildDirectory: __dirname,
+  settingsRoot: globalSettingsRoot,
+  projects: () => readProjects(projectFiles()).projects,
+  windowServerUrl: (directory) => projectWindow(directory)?.serverUrl,
+  home,
+  userData,
+  isAppWindow: (sender) => Boolean(windowFor(sender)),
   reportError,
 })
 async function showTrayMenu() {
@@ -1323,13 +1288,14 @@ if (hasSingleInstanceLock)
           ?.window.webContents.send('app:close-active-tab'),
       // With the wheel on, ⌘Q closes the windows and keeps the shortcut alive.
       quit: () =>
-        projectWheel.keepsRunning()
+        projectWheel.keepsRunning() || phoneAccess.keepsRunning()
           ? liveWindows().forEach((item) => item.window.close())
           : app.quit(),
     })
     registerSystemPermissionHandlers()
     registerHandoffControl({ appFrame })
     projectWheel.start()
+    phoneAccess.start()
     registerWindowControls({
       windowOf: (sender) => windowFor(sender),
       userDataDirectory: app.getPath('userData'),
@@ -2277,6 +2243,7 @@ app.on('before-quit', (event) => {
   hostUpdater.stop()
   projectWheel.dispose()
   void Promise.all([
+    phoneAccess.dispose(),
     launcherSocket.close(),
     browserControlServer.close(),
     ...[session.defaultSession, ...previewSessions].map((current) =>

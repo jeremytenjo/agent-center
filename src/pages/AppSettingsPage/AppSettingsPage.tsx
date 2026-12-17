@@ -21,6 +21,7 @@ import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { setActiveProviderScope } from '../../lib/providerScope/providerScope'
 import { ContentStudioSettings } from '../../modules/content/ui'
 import { ProjectWheelSettings } from '../../modules/projectWheel/ui'
+import { PhoneAccessSettings } from '../../modules/phoneAccess/ui'
 import { AgentModelsPage } from '../AgentModelsPage/AgentModelsPage'
 import { AgentTypesPage } from '../AgentTypesPage/AgentTypesPage'
 import { AgentTypeDetailPage } from '../AgentTypeDetailPage/AgentTypeDetailPage'
@@ -35,6 +36,7 @@ const APP_SETTINGS_TABS: { id: AppSettingsTab; label: string }[] = [
   { id: 'content-studio', label: 'Content Studio' },
   { id: 'permissions', label: 'Permissions' },
   { id: 'project-wheel', label: 'Project Wheel' },
+  { id: 'phone-access', label: 'Phone Access' },
   { id: 'debug', label: 'Debug' },
 ]
 
@@ -94,6 +96,7 @@ function AppSettingsContent(props: {
   const providers = props.tab === 'ai-providers'
   const contentStudio = props.tab === 'content-studio'
   const projectWheel = props.tab === 'project-wheel'
+  const phoneAccess = props.tab === 'phone-access'
   return (
     <div
       className={
@@ -135,7 +138,9 @@ function AppSettingsContent(props: {
                       ? 'Publishing accounts shared by every project’s Content Studio.'
                       : projectWheel
                         ? 'A shortcut that switches between project windows from any app.'
-                        : 'Agent types every project can start. A project can override them in its own settings.'}
+                        : phoneAccess
+                          ? 'Your agent conversations on your phone, over your Tailscale network.'
+                          : 'Agent types every project can start. A project can override them in its own settings.'}
             </p>
             <TabsContent value='ai-providers' className='flex flex-col gap-8'>
               {error ? (
@@ -209,6 +214,20 @@ function AppSettingsContent(props: {
                     <EmptyDescription className='text-pretty'>
                       Its global shortcut is available when Agent Center runs as the
                       desktop app.
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              )}
+            </TabsContent>
+            <TabsContent value='phone-access' className='flex flex-col gap-6'>
+              {window.agentCenterDesktop?.phoneAccessStatus ? (
+                <PhoneAccessSettings />
+              ) : (
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyTitle>Phone access needs the desktop app</EmptyTitle>
+                    <EmptyDescription className='text-pretty'>
+                      Agent Center serves the phone app when it runs as the desktop app.
                     </EmptyDescription>
                   </EmptyHeader>
                 </Empty>

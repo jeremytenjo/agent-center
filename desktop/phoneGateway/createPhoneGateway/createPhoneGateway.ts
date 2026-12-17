@@ -1,0 +1,296 @@
+import {
+  createServer,
+  request as httpRequest,
+  type IncomingHttpHeaders,
+  type IncomingMessage,
+  type ServerResponse,
+} from 'node:http'
+
+import {
+  isPhoneApiRequestAllowed,
+  phonePushSubscriptionSchema,
+} from '../../../src/modules/phoneAccess/core'
+import {
+  phoneProjectId,
+  type PhoneDevices,
+  type PhonePairingCodes,
+} from '../../../src/modules/phoneAccess/server'
+import { servePhoneStatic } from '../servePhoneStatic/servePhoneStatic'
+
+export const PHONE_COOKIE = 'ac_phone'
+
+/** Headers a phone request may not carry to a project server. */
+const droppedRequestHeaders = new Set([
+  'cookie',
+  'host',
+  'origin',
+  'referer',
+  'connection',
+  'x-ac-provider-scope',
+])
+
+type Project = { name: string; path: string; available: boolean }
+
+const securityHeaders = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Content-Security-Policy':
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'",
+}
+
+function sendJson(response: ServerResponse, status: number, body: unknown): void {
+  response.writeHead(status, {
+    'Content-Type': 'application/json',
+    'Cache-Control': 'no-store',
+  })
+  response.end(JSON.stringify(body))
+}
+
+const sendError = (response: ServerResponse, status: number, message: string): void =>
+  sendJson(response, status, { error: { message } })
+
+function readCookie(headers: IncomingHttpHeaders): string | undefined {
+  return (headers.cookie ?? '')
+    .split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${PHONE_COOKIE}=`))
+    ?.slice(PHONE_COOKIE.length + 1)
+}
+
+/**
+ * A request that changes something must come from the phone app's own page.
+ * The cookie is SameSite=Strict as well; this also stops a page on another
+ * tailnet host from posting to the gateway.
+ */
+function isSameOrigin(request: IncomingMessage): boolean {
+  const site = request.headers['sec-fetch-site']
+  if (typeof site === 'string') return site === 'same-origin'
+  const origin = request.headers.origin
+  if (!origin) return false
+  const host = request.headers['x-forwarded-host'] ?? request.headers.host
+  try {
+    return new URL(origin).host === host
+  } catch {
+    return false
+  }
+}
+
+async function readJsonBody(request: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = []
+  let size = 0
+  for await (const chunk of request) {
+    size += (chunk as Buffer).length
+    if (size > 16_384) throw new Error('Request body too large.')
+    chunks.push(chunk as Buffer)
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')
+}
+
+/**
+ * The phone gateway: one loopback HTTP server that `tailscale serve` exposes
+ * over HTTPS. It serves the phone app, pairs phones, and passes a paired
+ * phone's allowed API requests to the project's server. It never forwards
+ * the desktop host token.
+ */
+export function createPhoneGateway(props: {
+  port: number
+  staticDirectory: string
+  devices: PhoneDevices
+  pairing: PhonePairingCodes
+  projects: () => Project[]
+  serverFor: (
+    directory: string,
+  ) => Promise<{ url: string; holdStream?: () => () => void }>
+  /** The VAPID public key phones subscribe with. */
+  pushPublicKey: () => string
+  reportError: (error: unknown) => void
+}) {
+  let failedPairings = 0
+
+  const projectById = (id: string): Project | undefined =>
+    props
+      .projects()
+      .find((project) => phoneProjectId({ directory: project.path }).id === id)
+
+  const proxy = async (input: {
+    request: IncomingMessage
+    response: ServerResponse
+    project: Project
+    apiPath: string
+    search: string
+  }): Promise<void> => {
+    const { request, response } = input
+    const server = await props.serverFor(input.project.path)
+    const target = new URL(input.apiPath + input.search, server.url)
+    const headers = Object.fromEntries(
+      Object.entries(request.headers).filter(
+        ([name]) =>
+          !droppedRequestHeaders.has(name) &&
+          !name.startsWith('x-forwarded-') &&
+          !name.startsWith('tailscale-'),
+      ),
+    )
+    const release = input.apiPath === '/api/events' ? server.holdStream?.() : undefined
+    const upstream = httpRequest(
+      target,
+      { method: request.method, headers: { ...headers, host: target.host } },
+      (answer) => {
+        const { 'set-cookie': _cookie, ...answerHeaders } = answer.headers
+        response.writeHead(answer.statusCode ?? 502, answerHeaders)
+        answer.pipe(response)
+      },
+    )
+    upstream.on('error', () => {
+      if (!response.headersSent)
+        sendError(response, 502, 'The project server did not answer.')
+      else response.destroy()
+    })
+    response.on('close', () => {
+      release?.()
+      upstream.destroy()
+    })
+    request.pipe(upstream)
+  }
+
+  const handle = async (request: IncomingMessage, response: ServerResponse) => {
+    Object.entries(securityHeaders).forEach(([name, value]) =>
+      response.setHeader(name, value),
+    )
+    const url = new URL(request.url ?? '/', 'http://gateway')
+    const method = request.method ?? 'GET'
+    if (method !== 'GET' && method !== 'HEAD' && !isSameOrigin(request))
+      return sendError(response, 403, 'Cross-origin requests are not allowed.')
+    const { device } = props.devices.verify({ token: readCookie(request.headers) })
+
+    if (url.pathname === '/gateway/session' && method === 'GET')
+      return sendJson(response, 200, {
+        paired: Boolean(device),
+        ...(device ? { device: { name: device.name } } : {}),
+      })
+
+    if (url.pathname === '/gateway/pair' && method === 'POST') {
+      const body = (await readJsonBody(request).catch(() => ({}))) as {
+        code?: unknown
+        name?: unknown
+      }
+      if (!props.pairing.redeem({ code: body.code }).redeemed) {
+        // The code is too long to guess; this only stops a scan from running forever.
+        if (++failedPairings >= 20) props.pairing.cancel()
+        return sendError(
+          response,
+          401,
+          'This pairing code is not valid. Show a new QR code in Agent Center settings.',
+        )
+      }
+      failedPairings = 0
+      const name = typeof body.name === 'string' ? body.name : 'Phone'
+      const { token } = props.devices.add({ name })
+      response.setHeader(
+        'Set-Cookie',
+        `${PHONE_COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=31536000`,
+      )
+      return sendJson(response, 200, { paired: true })
+    }
+
+    if (url.pathname.startsWith('/gateway/') || url.pathname.startsWith('/p/')) {
+      if (!device)
+        return sendError(response, 401, 'Pair this phone with Agent Center first.')
+    }
+
+    if (url.pathname === '/gateway/push' && device) {
+      if (method === 'GET')
+        return sendJson(response, 200, {
+          publicKey: props.pushPublicKey(),
+          subscribed: Boolean(device.push),
+        })
+      if (method === 'POST') {
+        const body = (await readJsonBody(request).catch(() => ({}))) as {
+          subscription?: unknown
+        }
+        const parsed = phonePushSubscriptionSchema.safeParse(body.subscription)
+        if (!parsed.success)
+          return sendError(response, 400, 'This browser’s push service is not supported.')
+        props.devices.setPush({ id: device.id, subscription: parsed.data })
+        return sendJson(response, 200, { subscribed: true })
+      }
+      if (method === 'DELETE') {
+        props.devices.setPush({ id: device.id, subscription: null })
+        return sendJson(response, 200, { subscribed: false })
+      }
+    }
+
+    if (url.pathname === '/gateway/projects' && method === 'GET')
+      return sendJson(response, 200, {
+        projects: props.projects().map((project) => ({
+          id: phoneProjectId({ directory: project.path }).id,
+          name: project.name,
+          available: project.available,
+        })),
+      })
+
+    const projectRequest = /^\/p\/([a-f0-9]{16})(\/api\/.*)$/.exec(url.pathname)
+    if (projectRequest) {
+      const project = projectById(projectRequest[1])
+      if (!project?.available)
+        return sendError(response, 404, 'This project is not available.')
+      if (!isPhoneApiRequestAllowed({ method, pathname: projectRequest[2] }).allowed)
+        return sendError(response, 403, 'This action is only available on your Mac.')
+      return proxy({
+        request,
+        response,
+        project,
+        apiPath: projectRequest[2],
+        search: url.search,
+      })
+    }
+
+    if (url.pathname.startsWith('/gateway/') || url.pathname.startsWith('/p/'))
+      return sendError(response, 404, 'Not found.')
+    if (method !== 'GET' && method !== 'HEAD')
+      return sendError(response, 405, 'Not allowed.')
+    servePhoneStatic({
+      directory: props.staticDirectory,
+      pathname: url.pathname,
+      response,
+    })
+  }
+
+  const server = createServer((request, response) => {
+    handle(request, response).catch((error: unknown) => {
+      props.reportError(error)
+      if (!response.headersSent)
+        sendError(
+          response,
+          503,
+          error instanceof Error ? error.message : 'The phone gateway failed.',
+        )
+      else response.destroy()
+    })
+  })
+
+  return {
+    /** The bound port; differs from `props.port` only when that is 0. */
+    port(): number {
+      const address = server.address()
+      return typeof address === 'object' && address ? address.port : props.port
+    },
+    listen(): Promise<void> {
+      return new Promise((resolve, reject) => {
+        server.once('error', reject)
+        server.listen(props.port, '127.0.0.1', () => {
+          server.off('error', reject)
+          resolve()
+        })
+      })
+    },
+    close(): Promise<void> {
+      return new Promise((resolve) => {
+        server.closeAllConnections()
+        server.close(() => resolve())
+      })
+    },
+  }
+}
+
+export type PhoneGateway = ReturnType<typeof createPhoneGateway>

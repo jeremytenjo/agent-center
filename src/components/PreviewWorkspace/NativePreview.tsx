@@ -205,6 +205,10 @@ declare global {
       /** The Project Wheel settings and whether its shortcut is registered. */
       projectWheelSettings?: () => Promise<unknown>
       saveProjectWheelSettings?: (settings: unknown) => Promise<unknown>
+      phoneAccessStatus?: () => Promise<unknown>
+      savePhoneAccessSettings?: (settings: unknown) => Promise<unknown>
+      pairPhone?: () => Promise<unknown>
+      revokePhone?: (id: string) => Promise<unknown>
       /** Whether the Project Wheel asked the Projects page to start a new project, taken once. */
       takeNewProjectRequest?: () => Promise<boolean>
       onNewProjectRequest?: (callback: () => void) => () => void

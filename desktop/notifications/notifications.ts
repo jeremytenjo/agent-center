@@ -79,6 +79,8 @@ export function createNotificationHub(props: {
   onChange: () => void
   /** The inbox size across every project, after each poll or archive. */
   onUnreadCount?: (count: number) => void
+  /** Every new entry after the first poll, whether or not it was announced here. */
+  onFresh?: (notifications: HostNotification[]) => void
 }) {
   let worker: NotificationWorker | undefined
   let nextId = 1
@@ -148,9 +150,11 @@ export function createNotificationHub(props: {
           seen,
           notifications: view.notifications,
         })
-        const announce = seen !== null && props.shouldAnnounce()
+        const baselined = seen !== null
+        const announce = baselined && props.shouldAnnounce()
         seen = result.seen
         if (announce) result.fresh.forEach((notification) => props.announce(notification))
+        if (baselined && result.fresh.length > 0) props.onFresh?.(result.fresh)
         if (result.fresh.length > 0) props.onChange()
         props.onUnreadCount?.(view.unreadCount)
         return view

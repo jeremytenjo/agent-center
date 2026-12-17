@@ -131,6 +131,22 @@ export default defineConfig(async ({ mode, isPreview }) => {
         },
       },
     }
+  // The phone app: a PWA the phone gateway serves over `tailscale serve`.
+  if (mode === 'phone')
+    return {
+      root: resolve(integrationDirectory, 'src/modules/phoneAccess/ui'),
+      base: '/',
+      publicDir: resolve(integrationDirectory, 'src/modules/phoneAccess/ui/public'),
+      plugins: [react(), tailwindcss()],
+      resolve: { alias },
+      build: {
+        outDir: resolve(integrationDirectory, 'desktop/.build/phone'),
+        emptyOutDir: true,
+        rollupOptions: {
+          input: resolve(integrationDirectory, 'src/modules/phoneAccess/ui/phone.html'),
+        },
+      },
+    }
   if (mode === 'desktop-renderer')
     return {
       plugins: [react(), tailwindcss()],

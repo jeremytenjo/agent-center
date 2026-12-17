@@ -1,0 +1,39 @@
+# Phone access
+
+Phone access lets you read and reply to agent conversations from a phone. The desktop app serves a small PWA over [Tailscale](https://tailscale.com), so only devices on your tailnet can reach it, and each phone has to be paired before it can see anything.
+
+## Setup
+
+1. Install Tailscale on the Mac and the phone, and sign both in to the same tailnet.
+2. In the Tailscale admin console, turn on MagicDNS and HTTPS certificates.
+3. In Agent Center, open **Settings → Phone Access** and turn it on. The card shows the address, `https://<mac>.<tailnet>.ts.net:8443`.
+4. Choose **Pair a phone** and scan the QR code with the phone's camera. On the phone, press **Pair this phone**.
+5. Add the page to the Home Screen (Share → Add to Home Screen on iOS) to use it as an app.
+
+While phone access is on, ⌘Q closes the windows but leaves Agent Center in the menu bar, as the Project Wheel does. Turn on **Open at login** in the Project Wheel settings to keep it available after a restart.
+
+## What the phone can do
+
+- List registered projects, and each project's conversations and features.
+- Open a conversation or a feature agent's chat, follow the agent's work live, send messages, and stop a turn.
+- Answer an agent's questions and permission prompts.
+- Start a conversation with any startable agent type.
+- Open a feature to check its status, tasks, and agents.
+- Get notifications when a conversation or feature agent's turn finishes or stops with an error, when an agent asks for an approval or has a question, or when a desktop feature notification arrives. Tapping one opens the conversation, feature, or feature agent chat.
+
+Everything else stays on the Mac: files, terminals, Git, project configuration, feature approvals, decisions, and merges, provider accounts, publishing, and handoff and initiative decisions.
+
+## Notifications
+
+On the phone app's Projects screen, choose **Turn on** under notifications. On iPhone this works only in the app added to the Home Screen (iOS 16.4 or later). The Mac sends each notification as a Web Push through the phone's push service (Apple's or Google's). The payload is encrypted for the phone, so the push service only relays it, and push delivery doesn't depend on the tailnet. Phones stay quiet while you're at the Mac: an Agent Center window has focus and the Mac has had input in the last two minutes. Settings shows which paired phones have notifications on. Removing a phone stops its notifications.
+
+## How it works
+
+- **Gateway** (`desktop/phoneGateway/createPhoneGateway`). One HTTP server in the desktop main process on `127.0.0.1:47821`. Agent Center runs `tailscale serve --bg --https=8443` in front of it, which provides the TLS certificate. Turning phone access off removes that serve entry. Port 443 is left alone.
+- **Pairing**. The QR code holds a one-time code that expires after ten minutes. Redeeming it creates a device with a random token, which is set as an `HttpOnly; Secure; SameSite=Strict` cookie. The device store (`phone-devices.json` in the global settings root) keeps only the token's SHA-256. Settings lists paired phones, and **Remove** revokes one.
+- **Requests**. Every `/gateway/*` and `/p/<project>/*` request needs a valid device cookie. Requests that change something must also be same-origin (`Sec-Fetch-Site`, or `Origin` when that header is missing). Project API requests must match the allowlist in `src/modules/phoneAccess/core/phoneApiAccess`, which denies everything else. The gateway drops the cookie, `Origin`, `Referer`, forwarded headers and the provider-scope header before forwarding, and it never adds the desktop host token. Approvals for a conversation running a handoff therefore still need the Mac (`assertPersonAnswersHandoffRun`).
+- **Project servers**. If a project has an open window, the phone shares that window's server. Otherwise the gateway starts a windowless server for it (`headlessServers`). That server stops after 15 minutes without phone requests, but never while an agent is running there.
+- **Push**. `createPhonePushWatcher` runs every four seconds, but only while a phone has notifications on. It reads each project's conversation files for turns that ended, and asks the project's agent supervisor, only if one is already running, which conversations wait on an approval or a question (the `conversationAttention` supervisor read, through `supervisorSocket`). It never starts a supervisor. The first check only records a baseline, so turning notifications on doesn't replay old turns. Pushes are signed with a VAPID key pair created on first use (`phone-push-keys.json`), with the tailnet address as the contact. They go only to known push-service hosts (`isAllowedPushEndpoint`). A subscription the push service reports gone is forgotten.
+- **Phone app** (`src/modules/phoneAccess/ui`). Built with `vite build --mode phone` into `desktop/.build/phone`. The host snapshot builds it, and Agent Center Preview rebuilds it on change. The service worker caches only the app shell, never API responses.
+
+Only one build can serve phone access at a time, because Agent Center and Agent Center Preview share the gateway port. The second build shows an error in the settings card.
