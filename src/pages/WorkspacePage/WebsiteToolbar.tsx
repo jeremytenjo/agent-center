@@ -250,18 +250,18 @@ export function WebsiteToolbar(props: {
   const navigate = async (): Promise<void> => {
     setSuggestionsOpen(false)
     setActiveSuggestion(-1)
+    const completion = inlineCompletion.current
+    const value = completion?.value === address ? completion.url : address
+    let url: URL
     try {
-      const { url } = browserAddress({
-        value:
-          inlineCompletion.current?.value === address
-            ? inlineCompletion.current.url
-            : address,
-      })
-      setError('')
-      await bridge?.navigatePreview?.(props.previewId, url.href)
+      url = browserAddress({ value }).url
     } catch {
-      setError('Enter a valid website address.')
+      return setError('Enter a valid website address.')
     }
+    setError('')
+    await Promise.resolve(bridge?.navigatePreview?.(props.previewId, url.href)).catch(
+      (failure) => setError(failure instanceof Error ? failure.message : String(failure)),
+    )
   }
 
   const runFind = (forward: boolean, findNext: boolean): void => {

@@ -111,6 +111,7 @@ import {
 import { createProjectWheel } from './projectWheel/createProjectWheel/createProjectWheel'
 import { parseLauncher, syncOpenAtLogin } from './openAtLogin/openAtLogin'
 import { installApplicationMenu } from './applicationMenu/applicationMenu'
+import { loadPreviewUrl, navigatePreviewUrl } from './loadPreviewUrl/loadPreviewUrl'
 import { createPhoneAccess } from './phoneGateway/createPhoneAccess/createPhoneAccess'
 
 // An Electron Preview of Agent Center runs with its own user data folder, so it
@@ -1957,7 +1958,7 @@ if (hasSingleInstanceLock)
         }
       }
       // An adopted popup is already loading its page and must keep its opener.
-      if (!adopted && (!retained || !sameOrigin)) await view.webContents.loadURL(url.href)
+      if (!adopted && (!retained || !sameOrigin)) await loadPreviewUrl(view, url.href)
       sendPreviewState(target, props.id, view)
       const title = view.webContents.getTitle()
       if (title && !window.isDestroyed())
@@ -1969,10 +1970,7 @@ if (hasSingleInstanceLock)
         throw new Error('Invalid preview')
       const view = target.views.get(props.id)
       if (!view) throw new Error('Preview is not available')
-      const url = new URL(props.url)
-      if (!['http:', 'https:'].includes(url.protocol))
-        throw new Error('Preview must use an HTTP or HTTPS URL')
-      await view.webContents.loadURL(url.href)
+      await navigatePreviewUrl(view, props.url)
       sendPreviewState(target, props.id, view)
     })
     ipcMain.on('preview:back', (event, props) => {
@@ -2162,3 +2160,4 @@ app.on('activate', () => {
 // Each window stops its own server when it closes. With every window closed
 // Agent Center keeps running in the menu bar; the tray or Dock opens it again.
 app.on('window-all-closed', () => undefined)
+
