@@ -1,18 +1,10 @@
 import { useEffect, type ReactNode } from 'react'
-import {
-  ArrowLeftIcon,
-  EllipsisIcon,
-  PanelRightIcon,
-  SaveIcon,
-  SparklesIcon,
-  Trash2Icon,
-} from 'lucide-react'
+import { ArrowLeftIcon, EllipsisIcon, PanelRightIcon, Trash2Icon } from 'lucide-react'
 import { Button } from '../../../../../components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../../../../../components/ui/dropdown-menu'
 import {
@@ -24,11 +16,6 @@ import {
 import { cn } from '../../../../../lib/utils'
 import type { ContentReference } from '../studioApi'
 import { PostPublishButton } from '../PostPublishButton/PostPublishButton'
-
-const saveShortcut =
-  typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
-    ? '⌘S'
-    : 'Ctrl+S'
 
 /**
  * The post editor's toolbar: a breadcrumb back to the list, the save state,
@@ -45,7 +32,6 @@ export function ContentEditorToolbar(props: {
   onBack: () => void
   onSave: () => void
   onToggleInspector: () => void
-  onGenerate?: () => void
   onRemove?: () => void
   canRemove?: boolean
   /** Local project post reference, used to ask the post's agent to publish. */
@@ -59,13 +45,20 @@ export function ContentEditorToolbar(props: {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 's') return
       event.preventDefault()
+      // Edits autosave; the shortcut saves now instead of opening the browser's dialog.
       if (canSave) onSave()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [active, canSave, onSave])
 
-  const status = props.busy ? 'Working…' : props.dirty ? 'Unsaved changes' : 'Saved'
+  const status = props.busy
+    ? 'Saving…'
+    : props.dirty
+      ? props.canSave
+        ? 'Saving…'
+        : 'Unsaved changes'
+      : 'Saved'
   return (
     <TooltipProvider delayDuration={250}>
       <div className='flex items-center gap-2 border-b px-3 py-2'>
@@ -106,15 +99,6 @@ export function ContentEditorToolbar(props: {
           {status}
         </span>
         {props.actions}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button size='sm' onClick={onSave} disabled={!canSave}>
-              <SaveIcon />
-              Save
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side='bottom'>Save ({saveShortcut})</TooltipContent>
-        </Tooltip>
         {props.publish && (
           <PostPublishButton
             reference={props.publish.reference}
@@ -125,7 +109,7 @@ export function ContentEditorToolbar(props: {
             onError={props.publish.onError}
           />
         )}
-        {(props.onGenerate || props.onRemove) && (
+        {props.onRemove && (
           <DropdownMenu>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -138,23 +122,6 @@ export function ContentEditorToolbar(props: {
               <TooltipContent side='bottom'>More actions</TooltipContent>
             </Tooltip>
             <DropdownMenuContent align='end'>
-              {props.onGenerate && (
-                <DropdownMenuItem
-                  disabled={props.busy || props.dirty}
-                  onSelect={props.onGenerate}
-                >
-                  <SparklesIcon />
-                  <span className='flex flex-col'>
-                    Generate a new draft from this post
-                    {props.dirty && (
-                      <span className='text-xs text-muted-foreground'>
-                        Save your edits first
-                      </span>
-                    )}
-                  </span>
-                </DropdownMenuItem>
-              )}
-              {props.onGenerate && props.onRemove && <DropdownMenuSeparator />}
               {props.onRemove && (
                 <DropdownMenuItem
                   variant='destructive'

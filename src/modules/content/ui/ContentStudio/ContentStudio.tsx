@@ -61,7 +61,10 @@ export function ContentStudio(props: {
   const [editor, setEditor] = useState<ContentReference | undefined>(
     () => takePendingStudioPost().post ?? retainedContentReferences().posts,
   )
-  const [creating, setCreating] = useState<{ featureId?: string; contextId?: string }>()
+  const [creating, setCreating] = useState<{
+    featureId?: string
+    contextId?: string
+  }>()
   const [title, setTitle] = useState('')
   const [type, setType] = useState('')
   const [createError, setCreateError] = useState<unknown>()
@@ -138,7 +141,10 @@ export function ContentStudio(props: {
         },
       })
       if (result.entry) {
-        const reference = { projectId: currentProjectId, id: result.entry.metadata.id }
+        const reference = {
+          projectId: currentProjectId,
+          id: result.entry.metadata.id,
+        }
         openPost(reference)
         // Every new post gets its Content Agent conversation in the agents rail.
         await startPostConversation(reference).catch(() => undefined)
@@ -208,13 +214,6 @@ export function ContentStudio(props: {
                     reference={editor}
                     active={postsVisible}
                     projectName={projectName(editor.projectId)}
-                    onGenerate={() =>
-                      setGeneration({
-                        projectId: editor.projectId,
-                        sources: { contentId: editor.id },
-                        category: 'posts',
-                      })
-                    }
                     onBack={() => setEditor(undefined)}
                     onOpenFile={
                       editor.projectId === currentProjectId ? onOpenFile : undefined

@@ -5,7 +5,6 @@ import {
   KanbanSquareIcon,
   ListFilterIcon,
   PlusIcon,
-  RefreshCwIcon,
   Settings2Icon,
   TableIcon,
 } from 'lucide-react'
@@ -18,7 +17,10 @@ import {
 } from '../../../../../components/ui/collapsible'
 import { FieldGroup } from '../../../../../components/ui/field'
 import { Skeleton } from '../../../../../components/ui/skeleton'
-import { PanelTabList, PanelTabTrigger } from '../../../../../components/PanelTab/PanelTab'
+import {
+  PanelTabList,
+  PanelTabTrigger,
+} from '../../../../../components/PanelTab/PanelTab'
 import { Tabs } from '../../../../../components/ui/tabs'
 import { EmptyState } from '../../../../../components/ui/Ui'
 import { contentApi, type StudioList } from '../studioApi'
@@ -111,7 +113,11 @@ export function PostsHome(props: {
       : null,
     () =>
       contentApi({
-        body: { operation: 'post.conversations', projectId: props.projectId, ids },
+        body: {
+          operation: 'post.conversations',
+          projectId: props.projectId,
+          ids,
+        },
       }),
     { refreshInterval: 10_000, revalidateOnFocus: false },
   )
@@ -181,66 +187,62 @@ export function PostsHome(props: {
                 hideLabel
               />
             </div>
-            {!board && (
+            <div className='ml-auto flex flex-wrap items-end gap-2'>
+              {hasListFilters && (
+                <Button
+                  variant='ghost'
+                  size='sm'
+                  onClick={() =>
+                    setFilters((previous) => ({
+                      ...initialFilters,
+                      sort: previous.sort,
+                    }))
+                  }
+                >
+                  Clear filters
+                </Button>
+              )}
+              {!board && (
+                <div className='w-36'>
+                  <StudioSelect
+                    label='Status'
+                    hideLabel
+                    value={filters.status}
+                    onChange={(status) =>
+                      setFilters((previous) => ({ ...previous, status }))
+                    }
+                    options={[
+                      { value: 'all', label: 'All statuses' },
+                      ...postStatuses.map((value) => ({
+                        value,
+                        label: postStatus({ status: value }).label,
+                      })),
+                    ]}
+                  />
+                </div>
+              )}
               <div className='w-36'>
                 <StudioSelect
-                  label='Status'
+                  label='Sort'
                   hideLabel
-                  value={filters.status}
-                  onChange={(status) =>
-                    setFilters((previous) => ({ ...previous, status }))
-                  }
+                  value={filters.sort}
+                  onChange={(sort) => setFilters((previous) => ({ ...previous, sort }))}
                   options={[
-                    { value: 'all', label: 'All statuses' },
-                    ...postStatuses.map((value) => ({
-                      value,
-                      label: postStatus({ status: value }).label,
-                    })),
+                    { value: 'updated', label: 'Last updated' },
+                    { value: 'created', label: 'Date created' },
                   ]}
                 />
               </div>
-            )}
-            <div className='w-36'>
-              <StudioSelect
-                label='Sort'
-                hideLabel
-                value={filters.sort}
-                onChange={(sort) => setFilters((previous) => ({ ...previous, sort }))}
-                options={[
-                  { value: 'updated', label: 'Last updated' },
-                  { value: 'created', label: 'Date created' },
-                ]}
-              />
+              <CollapsibleTrigger asChild>
+                <Button variant='outline' size='sm'>
+                  <ListFilterIcon data-icon='inline-start' />
+                  Filters
+                  {advancedFilters > 0 && (
+                    <Badge variant='secondary'>{advancedFilters}</Badge>
+                  )}
+                </Button>
+              </CollapsibleTrigger>
             </div>
-            <CollapsibleTrigger asChild>
-              <Button variant='outline' size='sm'>
-                <ListFilterIcon data-icon='inline-start' />
-                Filters
-                {advancedFilters > 0 && (
-                  <Badge variant='secondary'>{advancedFilters}</Badge>
-                )}
-              </Button>
-            </CollapsibleTrigger>
-            {hasListFilters && (
-              <Button
-                variant='ghost'
-                size='sm'
-                onClick={() =>
-                  setFilters((previous) => ({ ...initialFilters, sort: previous.sort }))
-                }
-              >
-                Clear filters
-              </Button>
-            )}
-            <Button
-              size='icon-sm'
-              variant='ghost'
-              className='ml-auto'
-              onClick={() => void list.mutate()}
-              aria-label='Refresh posts'
-            >
-              <RefreshCwIcon />
-            </Button>
           </div>
           <CollapsibleContent>
             <FieldGroup className='grid max-w-3xl grid-cols-2 gap-3 rounded-xl border bg-card p-3 @xl:grid-cols-4'>
@@ -257,7 +259,10 @@ export function PostsHome(props: {
                   label={item.label}
                   value={filters[item.key]}
                   onChange={(value) =>
-                    setFilters((previous) => ({ ...previous, [item.key]: value }))
+                    setFilters((previous) => ({
+                      ...previous,
+                      [item.key]: value,
+                    }))
                   }
                 />
               ))}
@@ -287,7 +292,11 @@ export function PostsHome(props: {
               onMove={async ({ row, status }) => {
                 setMoveError(undefined)
                 try {
-                  await movePost({ projectId: row.projectId, id: row.id, status })
+                  await movePost({
+                    projectId: row.projectId,
+                    id: row.id,
+                    status,
+                  })
                 } catch (error) {
                   setMoveError(error)
                 } finally {

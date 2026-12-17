@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import useSWR from 'swr'
 import { ArrowLeftIcon } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
@@ -72,13 +72,14 @@ function clearRetainedDraft(props: { key: string }) {
     window.removeEventListener('beforeunload', warnBeforeDiscardingDrafts)
 }
 
+const autosaveDelay = 800
+
 export function ContentEditor(props: {
   reference: ContentReference
   projectName: string
   active: boolean
   onBack: () => void
   onChanged: () => void
-  onGenerate?: () => void
   onOpenFile?: (path: string) => void
   onOpenSettings?: () => void
   /** Extra toolbar actions, such as opening the post's agent. */
@@ -101,7 +102,10 @@ export function ContentEditor(props: {
   const [feedback, setFeedback] = useState<unknown>()
   const [owner, setOwner] = useState('')
   const [slug, setSlug] = useState('')
-  const [mediaRename, setMediaRename] = useState<{ name: string; to: string }>()
+  const [mediaRename, setMediaRename] = useState<{
+    name: string
+    to: string
+  }>()
   const [confirmation, setConfirmation] = useState<StudioConfirmation | null>(null)
   const [bodyView, setBodyView] = useState('write')
   const dirty =
@@ -130,6 +134,21 @@ export function ContentEditor(props: {
     })
     window.addEventListener('beforeunload', warnBeforeDiscardingDrafts)
   }, [body, dirty, draftKey, entry, fields, id, listDrafts, projectId])
+  // Edits save on their own once typing pauses. The latest save closure is
+  // kept in a ref because it is built after the loading early return.
+  const autosave = useRef<{ save: () => void; canSave: boolean }>({
+    save: () => {},
+    canSave: false,
+  })
+  const draftRef = useRef({ body, fields, listDrafts })
+  draftRef.current = { body, fields, listDrafts }
+  useEffect(() => {
+    if (!dirty || busy) return
+    const timer = window.setTimeout(() => {
+      if (autosave.current.canSave) autosave.current.save()
+    }, autosaveDelay)
+    return () => window.clearTimeout(timer)
+  }, [body, busy, dirty, fields, listDrafts])
   function reset() {
     clearRetainedDraft({ key: draftKey })
     void recovery.clear()
@@ -139,8 +158,9 @@ export function ContentEditor(props: {
   }
   async function perform(propsAction: {
     operation: () => Promise<{ entry?: StudioEntry }>
-    clearsDraft?: boolean
+    clearsDraft?: boolean | (() => boolean)
     removed?: boolean
+    then?: () => void
   }) {
     if (busy) return
     setBusy(true)
@@ -151,9 +171,14 @@ export function ContentEditor(props: {
         setBase(result.entry)
         await mutate({ entry: result.entry }, false)
       }
-      if (propsAction.clearsDraft) reset()
+      const clears =
+        typeof propsAction.clearsDraft === 'function'
+          ? propsAction.clearsDraft()
+          : propsAction.clearsDraft
+      if (clears) reset()
       props.onChanged()
       if (propsAction.removed) props.onBack()
+      propsAction.then?.()
     } catch (failure) {
       setFeedback(failure)
       await mutate().catch(() => undefined)
@@ -180,21 +205,36 @@ export function ContentEditor(props: {
       operation: () => write(mutation),
       removed: mutation.action === 'remove',
     })
-  const save = () => {
+  const canSave = dirty && !busy && !conflict && !error
+  const save = (then?: () => void) => {
     try {
+      const saved = draftRef.current
       const patch: EditFields = { ...fields }
       listFields.forEach(([key]) => {
         if (listDrafts[key] !== undefined) patch[key] = split(listDrafts[key])
       })
       void perform({
         operation: () =>
-          write({ action: 'update', id, expected: entry.token, fields: patch, body }),
-        clearsDraft: true,
+          write({
+            action: 'update',
+            id,
+            expected: entry.token,
+            fields: patch,
+            body,
+          }),
+        // Keep edits typed while the write was in flight; the next autosave
+        // sends them against the new token.
+        clearsDraft: () =>
+          draftRef.current.body === saved.body &&
+          draftRef.current.fields === saved.fields &&
+          draftRef.current.listDrafts === saved.listDrafts,
+        then,
       })
     } catch (failure) {
       setFeedback(failure)
     }
   }
+  autosave.current = { save: () => save(), canSave }
   const changeField = <Key extends keyof EditFields>(key: Key, value: EditFields[Key]) =>
     setFields((previous) => ({ ...previous, [key]: value }))
   const useMedia = (name: string) =>
@@ -203,7 +243,11 @@ export function ContentEditor(props: {
     if (file && !dirty && !busy && !error)
       void perform({
         operation: () =>
-          attachStudioMedia({ reference: props.reference, token: entry.token, file }),
+          attachStudioMedia({
+            reference: props.reference,
+            token: entry.token,
+            file,
+          }),
       })
   }
   const mediaUrl = (source: string): string | undefined => {
@@ -221,8 +265,14 @@ export function ContentEditor(props: {
   // unsaved draft stays and rebases on the reloaded entry.
   const uploadImage = async (uploadProps: { file: File }) => {
     const { name } = uniqueMediaName({ fileName: uploadProps.file.name })
-    const file = new File([uploadProps.file], name, { type: uploadProps.file.type })
-    await attachStudioMedia({ reference: props.reference, token: entry.token, file })
+    const file = new File([uploadProps.file], name, {
+      type: uploadProps.file.type,
+    })
+    await attachStudioMedia({
+      reference: props.reference,
+      token: entry.token,
+      file,
+    })
     const fresh = await contentApi<{ entry: StudioEntry }>({
       body: { operation: 'load', projectId, id },
     })
@@ -277,15 +327,25 @@ export function ContentEditor(props: {
         active={props.active}
         busy={busy}
         dirty={dirty}
-        canSave={dirty && !busy && !conflict && !error}
+        canSave={canSave}
         inspector={inspector}
-        onBack={() => discard(() => { reset(); props.onBack() })}
-        onSave={save}
+        onBack={() =>
+          canSave
+            ? save(props.onBack)
+            : discard(() => {
+                reset()
+                props.onBack()
+              })
+        }
+        onSave={() => save()}
         onToggleInspector={() => setInspector(!inspector)}
-        onGenerate={props.onGenerate}
         onRemove={requestRemove}
         canRemove={!busy && !error}
-        publish={props.onOpenFile ? { reference: props.reference, onError: setFeedback } : undefined}
+        publish={
+          props.onOpenFile
+            ? { reference: props.reference, onError: setFeedback }
+            : undefined
+        }
         actions={props.actions}
       />
       {recovery.recovered && (
@@ -595,7 +655,8 @@ export function ContentEditor(props: {
                   onRemove={() =>
                     setConfirmation({
                       title: 'Remove attachment?',
-                      message: asset.name + ' will be removed from the repository directory.',
+                      message:
+                        asset.name + ' will be removed from the repository directory.',
                       action: 'Remove attachment',
                       confirm: () =>
                         runMutation({

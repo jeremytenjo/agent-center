@@ -27,7 +27,9 @@ test('the shared header switches between Projects and Settings without an app-le
     </SWRConfig>,
   )
   try {
-    const pages = screen.getByRole('navigation', { name: 'Agent Center pages' })
+    const pages = screen.getByRole('navigation', {
+      name: 'Agent Center pages',
+    })
     await expect.element(pages.getByRole('link', { name: 'Settings' })).toBeVisible()
     expect(pages.getByRole('link', { name: 'Content Studio' }).elements()).toHaveLength(0)
     await pages.getByRole('link', { name: 'Settings' }).click()
@@ -42,7 +44,7 @@ test('the shared header switches between Projects and Settings without an app-le
   }
 })
 
-test('switching tabs and reopening keeps an unsaved draft bound to its project', async () => {
+test('post edits autosave without a Save button', async () => {
   const writes: unknown[] = []
   const catalog = {
     currentProjectId: 'project-one',
@@ -68,7 +70,12 @@ test('switching tabs and reopening keeps an unsaved draft bound to its project',
     vi.fn(async (url: string, request?: RequestInit) => {
       const body = JSON.parse(String(request?.body))
       if (String(url).includes('/api/content/publishing'))
-        return Response.json({ ...catalog, accounts: [], destinations: [], jobs: [] })
+        return Response.json({
+          ...catalog,
+          accounts: [],
+          destinations: [],
+          jobs: [],
+        })
       if (body.operation === 'post.conversation')
         return Response.json({ conversation: null })
       if (body.operation === 'post.conversations')
@@ -124,10 +131,6 @@ test('switching tabs and reopening keeps an unsaved draft bound to its project',
   await markdownTab(screen)
   const editor = screen.getByRole('textbox', { name: 'Markdown body' })
   await editor.fill('Unsaved draft')
-  await screen.getByRole('tab', { name: 'Opportunities' }).click()
-  await screen.getByRole('tab', { name: 'Posts' }).click()
-  await markdownTab(screen)
-  await expect.element(editor).toHaveValue('Unsaved draft')
   await expect
     .element(
       screen
@@ -135,14 +138,10 @@ test('switching tabs and reopening keeps an unsaved draft bound to its project',
         .getByText('Local draft', { exact: true }),
     )
     .toBeVisible()
-  await expect.element(screen.getByText('Unsaved changes')).toBeVisible()
-  await screen.unmount()
-  const reopened = await renderStudio()
-  await markdownTab(reopened)
-  await expect
-    .element(reopened.getByRole('textbox', { name: 'Markdown body' }))
-    .toHaveValue('Unsaved draft')
-  await reopened.getByRole('button', { name: 'Save', exact: true }).click()
+  // Edits save on their own once typing pauses; there is no Save button.
+  expect(
+    screen.getByRole('button', { name: 'Save', exact: true }).elements(),
+  ).toHaveLength(0)
   await expect.poll(() => writes.length).toBe(1)
   expect(writes).toEqual([
     {
@@ -157,6 +156,7 @@ test('switching tabs and reopening keeps an unsaved draft bound to its project',
       },
     },
   ])
+  await expect.element(screen.getByText('Saved', { exact: true })).toBeVisible()
 })
 
 test('Markdown preview renders text and approved media without loading remote images or raw HTML', async () => {
@@ -188,7 +188,12 @@ test('generation asks for model authorization after showing its evidence', async
       if (body.operation === 'profile.list')
         return Response.json({
           profiles: [
-            { id: 'writer', name: 'Personal voice', scope: 'personal', isDefault: true },
+            {
+              id: 'writer',
+              name: 'Personal voice',
+              scope: 'personal',
+              isDefault: true,
+            },
           ],
         })
       if (body.operation === 'strategy.list')
@@ -219,7 +224,13 @@ test('generation asks for model authorization after showing its evidence', async
             authorizationKey: 'authorization',
             evidence: {
               limitations: [],
-              facts: [{ id: 'fixture', text: 'Measured 20 ms.', provenance: 'verified' }],
+              facts: [
+                {
+                  id: 'fixture',
+                  text: 'Measured 20 ms.',
+                  provenance: 'verified',
+                },
+              ],
             },
             exampleCount: 0,
           },
@@ -232,7 +243,10 @@ test('generation asks for model authorization after showing its evidence', async
   const screen = await render(
     <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
       <ContentGeneration
-        target={{ projectId: 'one', sources: { contextIds: ['feature:fixture'] } }}
+        target={{
+          projectId: 'one',
+          sources: { contextIds: ['feature:fixture'] },
+        }}
         onClose={() => {}}
         onSaved={() => {}}
       />
@@ -243,7 +257,10 @@ test('generation asks for model authorization after showing its evidence', async
   await screen.getByRole('button', { name: 'Inspect evidence' }).click()
   await screen.getByText('Evidence for this generation', { exact: true }).click()
   await expect.element(screen.getByText('Measured 20 ms.')).toBeVisible()
-  const generate = screen.getByRole('button', { name: 'Generate draft', exact: true })
+  const generate = screen.getByRole('button', {
+    name: 'Generate draft',
+    exact: true,
+  })
   await expect.element(generate).toBeDisabled()
   expect(calls).not.toContain('generate')
   await screen.getByRole('checkbox', { name: /Authorize sending this evidence/ }).click()
@@ -497,7 +514,9 @@ test('opportunities show their evidence and support generation and multi-selecti
   })
 
   await screen.getByRole('button', { name: 'Select multiple' }).click()
-  const combined = screen.getByRole('button', { name: 'Generate combined draft' })
+  const combined = screen.getByRole('button', {
+    name: 'Generate combined draft',
+  })
   await screen
     .getByRole('checkbox', { name: 'Select Search uses a smaller index' })
     .click()
@@ -575,7 +594,9 @@ test('the posts homepage toggles between a table and a board with publishing-own
         return Response.json({ ...studioCatalog, entries: rows })
       }
       if (body.operation === 'post.conversations')
-        return Response.json({ conversations: { drafted: { id: 'c', unread: true } } })
+        return Response.json({
+          conversations: { drafted: { id: 'c', unread: true } },
+        })
       if (body.operation === 'load') {
         const row = rows.find((item) => item.id === body.id)!
         return Response.json({ entry: postEntry(row) })
@@ -599,7 +620,15 @@ test('the posts homepage toggles between a table and a board with publishing-own
   await expect
     .element(screen.getByRole('cell', { name: 'Status', exact: true }))
     .toBeVisible()
-  await expect.element(screen.getByText('x · published')).toBeVisible()
+  // The table shows only title, updated and status.
+  expect(
+    screen
+      .getByRole('row')
+      .first()
+      .getByRole('cell')
+      .elements()
+      .map((cell) => cell.textContent),
+  ).toEqual(['Title', 'Updated', 'Status'])
   await expect
     .element(screen.getByRole('img', { name: 'Unread Content Agent reply' }))
     .toBeVisible()
@@ -620,7 +649,11 @@ test('the posts homepage toggles between a table and a board with publishing-own
   ).toEqual(['Move to archived'])
   await screen.getByRole('menuitem', { name: 'Move to archived' }).click()
   await expect.poll(() => writes.length).toBe(1)
-  expect(writes[0]).toEqual({ action: 'archive', id: 'live', expected: 'token-live' })
+  expect(writes[0]).toEqual({
+    action: 'archive',
+    id: 'live',
+    expected: 'token-live',
+  })
 
   // A draft moves between the editorial columns, never into publishing ones.
   await screen.getByRole('button', { name: 'Move Drafted post' }).click()
@@ -688,7 +721,12 @@ function postAgentFetch(props: {
     const body = JSON.parse(String(request?.body ?? '{}'))
     props.posts.push({ url: String(url), body })
     if (String(url).includes('/api/content/publishing'))
-      return Response.json({ ...studioCatalog, accounts: [], destinations: [], jobs: [] })
+      return Response.json({
+        ...studioCatalog,
+        accounts: [],
+        destinations: [],
+        jobs: [],
+      })
     if (!String(url).startsWith('/api/content'))
       return Response.json({ error: { message: 'Not mocked' } }, { status: 404 })
     if (body.operation === 'projects') return Response.json(studioCatalog)

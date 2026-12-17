@@ -344,7 +344,7 @@ export function NativePreview(props: {
         previewVisible &&
         Array.from(
           document.querySelectorAll(
-            '[role=dialog][data-state=open], .dv-context-menu, [role=menu][data-state=open], [role=listbox][data-state=open]',
+            '[role=dialog][data-state=open], [role=alertdialog][data-state=open], .dv-context-menu, [role=menu][data-state=open], [role=listbox][data-state=open]',
           ),
         ).some((popup) => {
           const bounds = popup.getBoundingClientRect()

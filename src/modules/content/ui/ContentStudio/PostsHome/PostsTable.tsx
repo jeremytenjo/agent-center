@@ -8,28 +8,12 @@ import {
   TableHeader,
   TableRow,
 } from '../../../../../components/ui/table'
+import { cn } from '../../../../../lib/utils'
 import type { StudioList } from '../studioApi'
 import { postStatus } from './utils/postStatus/postStatus'
 import { PostChatMarker, type PostChats } from './PostChatMarker'
 
 export type PostRow = StudioList['entries'][number]
-
-export function PostPublications(props: { row: PostRow }) {
-  if (!props.row.publications.length)
-    return <span className='text-muted-foreground'>—</span>
-  return (
-    <div className='flex flex-wrap gap-1'>
-      {props.row.publications.map((item) => (
-        <Badge
-          key={item.destination}
-          variant={item.status === 'published' ? 'success' : 'outline'}
-        >
-          {item.destination} · {item.status}
-        </Badge>
-      ))}
-    </div>
-  )
-}
 
 export function PostsTable(props: {
   rows: PostRow[]
@@ -42,18 +26,9 @@ export function PostsTable(props: {
       <Table>
         <TableHeader>
           <TableRow>
-            {[
-              'Title',
-              'Status',
-              'Publishing',
-              'Feature',
-              'Type',
-              'Updated',
-              'Media',
-              'Sources',
-            ].map((label) => (
-              <TableHead key={label}>{label}</TableHead>
-            ))}
+            <TableHead className='w-full'>Title</TableHead>
+            <TableHead className='pr-8'>Updated</TableHead>
+            <TableHead className='pr-4'>Status</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -61,15 +36,20 @@ export function PostsTable(props: {
             const id = row.id
             const status = postStatus({ status: row.status })
             return (
-              <TableRow key={row.projectId + row.path}>
+              <TableRow
+                key={row.projectId + row.path}
+                // The whole row opens the post; the title button keeps it
+                // reachable by keyboard and its click bubbles here.
+                className={cn(id && 'cursor-pointer')}
+                onClick={id ? () => props.onOpen({ ...row, id }) : undefined}
+              >
                 <TableCell className='whitespace-normal'>
                   <div className='flex items-center gap-2'>
                     {id ? (
                       <Button
                         size='sm'
                         variant='link'
-                        className='h-auto p-0 text-left whitespace-normal'
-                        onClick={() => props.onOpen({ ...row, id })}
+                        className='h-auto p-0 text-left whitespace-normal text-foreground'
                       >
                         {row.title}
                       </Button>
@@ -98,19 +78,12 @@ export function PostsTable(props: {
                     </Button>
                   )}
                 </TableCell>
-                <TableCell>
-                  {row.status && <Badge variant={status.tone}>{status.label}</Badge>}
-                </TableCell>
-                <TableCell className='whitespace-normal'>
-                  <PostPublications row={row} />
-                </TableCell>
-                <TableCell>{row.featureId ?? 'Project'}</TableCell>
-                <TableCell>{row.type ?? '—'}</TableCell>
-                <TableCell>
+                <TableCell className='pr-8 text-muted-foreground'>
                   {row.updatedAt ? new Date(row.updatedAt).toLocaleDateString() : '—'}
                 </TableCell>
-                <TableCell>{row.media.length || '—'}</TableCell>
-                <TableCell>{row.hasContext ? 'Linked' : '—'}</TableCell>
+                <TableCell className='pr-4'>
+                  {row.status && <Badge variant={status.tone}>{status.label}</Badge>}
+                </TableCell>
               </TableRow>
             )
           })}
