@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildTitleBarMenu } from '../desktop/buildTitleBarMenu/buildTitleBarMenu'
+import { phoneProjectId } from '../src/modules/phoneAccess/server'
+import { phoneProjectUrl } from '../src/modules/phoneAccess/ui/PhoneProjectQrDialog/PhoneProjectQrDialog'
 
 function labels(items: ReturnType<typeof buildTitleBarMenu>['items']): string[] {
   return items.flatMap((item) => (item.label ? [item.label] : []))
@@ -59,4 +61,38 @@ test('Panel Tabs… is not offered in Composer View or outside a project', () =>
       'Panel Tabs…',
     ),
   )
+})
+
+test('Open on Phone… is offered when phoneQr is enabled and triggers open-phone-qr', () => {
+  const actions: string[] = []
+  const menu = buildTitleBarMenu({
+    agentsOpen: true,
+    composerView: true,
+    phoneQr: true,
+    onAction: (action) => actions.push(action),
+    onReload: () => undefined,
+  })
+  assert.ok(labels(menu.items).includes('Open on Phone…'))
+  menu.items
+    .find((item) => item.label === 'Open on Phone…')
+    ?.click?.({} as never, undefined as never, undefined as never)
+  assert.deepEqual(actions, ['open-phone-qr'])
+
+  const withoutPhone = buildTitleBarMenu({
+    agentsOpen: true,
+    onAction: () => undefined,
+    onReload: () => undefined,
+  })
+  assert.ok(!labels(withoutPhone.items).includes('Open on Phone…'))
+})
+
+test('phoneProjectUrl matches the server phoneProjectId for deep-linking into a project', async () => {
+  const directory = '/Users/example/Dev/agent-center'
+  const expectedId = phoneProjectId({ directory }).id
+  const { projectId, url } = await phoneProjectUrl({
+    baseUrl: 'https://mac.tailnet.ts.net:8443/',
+    directory,
+  })
+  assert.equal(projectId, expectedId)
+  assert.equal(url, `https://mac.tailnet.ts.net:8443/#/p/${expectedId}`)
 })

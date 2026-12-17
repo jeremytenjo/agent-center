@@ -1,5 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
-import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  EditorContent,
+  ReactNodeViewRenderer,
+  useEditor,
+  useEditorState,
+  type Editor,
+} from '@tiptap/react'
 import {
   BoldIcon,
   CodeIcon,
@@ -26,12 +32,20 @@ import { Input } from '../ui/input'
 import { Separator } from '../ui/separator'
 import { cn } from '../../lib/utils'
 import { markdownExtensions } from './utils/markdownExtensions'
+import {
+  DEFAULT_ACCEPTED_MEDIA_TYPES,
+  matchesAcceptedMedia,
+} from './utils/markdownMediaKind/markdownMediaKind'
+import {
+  MarkdownMediaContext,
+  MarkdownMediaView,
+} from './MarkdownMediaView/MarkdownMediaView'
 
 export type MarkdownImageUpload = (props: {
   file: File
 }) => Promise<{ src: string } | null>
 
-const IMAGE_TYPE = /^image\/(png|jpe?g|gif|webp|avif)$/
+const mediaNodeView = ReactNodeViewRenderer(MarkdownMediaView)
 
 /** Visual styles for the editable document; they match the Markdown preview. */
 const documentClass = cn(
@@ -62,10 +76,12 @@ export function MarkdownEditor(props: {
   disabled?: boolean
   className?: string
   onBlur?: () => void
-  /** Maps a Markdown image path to a URL the browser can load. */
+  /** Maps a Markdown media path to a URL the browser can load. */
   resolveImageUrl?: (src: string) => string | undefined
-  /** Stores a pasted, dropped, or picked image and returns its Markdown path. */
+  /** Stores a pasted, dropped, or picked media file and returns its Markdown path. */
   uploadImage?: MarkdownImageUpload
+  /** Comma-separated MIME types accepted for paste, drop, and picker uploads. */
+  acceptedMediaTypes?: string
   onUploadError?: (message: string) => void
 }) {
   // The last Markdown this editor emitted, so a parent echo does not reset the cursor.
@@ -73,17 +89,20 @@ export function MarkdownEditor(props: {
   const callbacks = useRef(props)
   callbacks.current = props
   const [uploading, setUploading] = useState(false)
+  const accept = props.acceptedMediaTypes ?? DEFAULT_ACCEPTED_MEDIA_TYPES
 
-  const insertImages = (editor: Editor, files: File[], position?: number): boolean => {
-    const images = files.filter((file) => IMAGE_TYPE.test(file.type))
-    if (!images.length) return false
+  const insertMedia = (editor: Editor, files: File[], position?: number): boolean => {
+    const mediaFiles = files.filter(
+      (file) => matchesAcceptedMedia({ file, accept }).accepted,
+    )
+    if (!mediaFiles.length) return false
     const upload = callbacks.current.uploadImage
     if (!upload) {
-      callbacks.current.onUploadError?.('Images are not supported here.')
+      callbacks.current.onUploadError?.('Media uploads are not supported here.')
       return true
     }
     setUploading(true)
-    void images
+    void mediaFiles
       .reduce<Promise<void>>(
         (previous, file) =>
           previous.then(async () => {
@@ -98,7 +117,7 @@ export function MarkdownEditor(props: {
       )
       .catch((error: unknown) =>
         callbacks.current.onUploadError?.(
-          error instanceof Error ? error.message : 'Could not upload the image.',
+          error instanceof Error ? error.message : 'Could not upload the media file.',
         ),
       )
       .finally(() => setUploading(false))
@@ -109,6 +128,7 @@ export function MarkdownEditor(props: {
     extensions: markdownExtensions({
       placeholder: props.placeholder,
       resolveImageUrl: (src) => callbacks.current.resolveImageUrl?.(src),
+      mediaNodeView,
     }).extensions,
     content: props.value,
     contentType: 'markdown',
@@ -124,7 +144,7 @@ export function MarkdownEditor(props: {
       handlePaste: (view, event) => {
         const files = [...(event.clipboardData?.files ?? [])]
         return files.length > 0 && editorRef.current
-          ? insertImages(editorRef.current, files)
+          ? insertMedia(editorRef.current, files)
           : false
       },
       handleDrop: (view, event) => {
@@ -134,7 +154,7 @@ export function MarkdownEditor(props: {
           left: event.clientX,
           top: event.clientY,
         })?.pos
-        const handled = insertImages(editorRef.current, files, position)
+        const handled = insertMedia(editorRef.current, files, position)
         if (handled) event.preventDefault()
         return handled
       },
@@ -163,35 +183,44 @@ export function MarkdownEditor(props: {
     editor?.setEditable(!props.disabled)
   }, [editor, props.disabled])
 
+  const mediaContext = useMemo(
+    () => ({ resolveImageUrl: props.resolveImageUrl }),
+    [props.resolveImageUrl],
+  )
+
   return (
-    <div
-      className={cn(
-        'flex min-h-0 flex-col overflow-hidden rounded-xl border bg-muted/40',
-        props.disabled && 'opacity-50',
-        props.className,
-      )}
-    >
-      {editor && (
-        <MarkdownToolbar
+    <MarkdownMediaContext.Provider value={mediaContext}>
+      <div
+        className={cn(
+          'flex min-h-0 flex-col overflow-hidden rounded-xl border bg-muted/40',
+          props.disabled && 'opacity-50',
+          props.className,
+        )}
+      >
+        {editor && (
+          <MarkdownToolbar
+            editor={editor}
+            disabled={Boolean(props.disabled) || uploading}
+            accept={accept}
+            onPickImages={
+              props.uploadImage ? (files) => insertMedia(editor, files) : undefined
+            }
+          />
+        )}
+        <EditorContent
           editor={editor}
-          disabled={Boolean(props.disabled) || uploading}
-          onPickImages={
-            props.uploadImage ? (files) => insertImages(editor, files) : undefined
-          }
+          className='min-h-0 flex-1 overflow-auto'
+          aria-busy={uploading}
         />
-      )}
-      <EditorContent
-        editor={editor}
-        className='min-h-0 flex-1 overflow-auto'
-        aria-busy={uploading}
-      />
-    </div>
+      </div>
+    </MarkdownMediaContext.Provider>
   )
 }
 
 function MarkdownToolbar(props: {
   editor: Editor
   disabled: boolean
+  accept: string
   onPickImages?: (files: File[]) => void
 }) {
   const fileInput = useRef<HTMLInputElement>(null)
@@ -320,7 +349,7 @@ function MarkdownToolbar(props: {
       ...(props.onPickImages
         ? [
             {
-              label: 'Insert image',
+              label: props.accept.includes('video/') ? 'Insert media' : 'Insert image',
               icon: ImageIcon,
               onClick: () => fileInput.current?.click(),
             },
@@ -373,7 +402,7 @@ function MarkdownToolbar(props: {
         <input
           ref={fileInput}
           type='file'
-          accept='image/png,image/jpeg,image/gif,image/webp,image/avif'
+          accept={props.accept}
           multiple
           hidden
           onChange={(event) => {

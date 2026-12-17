@@ -5,7 +5,7 @@ status: draft
 id: e39ab7da-7c64-4660-8681-867d360d8468
 schemaVersion: 1
 createdAt: 2026-12-17T00:16:36.000Z
-updatedAt: 2026-12-17T00:16:36.000Z
+updatedAt: 2026-12-17T00:38:06.863Z
 description: A radial project switcher you can open from any app with Shift+Space.
 tags:
   - agent-center
@@ -13,7 +13,9 @@ tags:
   - project-wheel
 media:
   - path: project-wheel.mp4
-    alt: The Project Wheel opening over a macOS desktop. The pointer hovers projects, each wedge lights up in its logo's colour, and clicking agent-center switches to it.
+    alt: The Project Wheel opening over a macOS desktop. The pointer hovers
+      projects, each wedge lights up in its logo's colour, and clicking
+      agent-center switches to it.
 ---
 
 New in Agent Center: the Project Wheel.

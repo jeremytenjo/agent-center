@@ -152,6 +152,7 @@ export function ContentStudio(props: {
     )
   }
   const postsVisible = visible && page === 'posts'
+  const showSectionBar = !(page === 'posts' && editor)
   return (
     <div className='@container flex h-full min-h-0 flex-col text-sm'>
       {page === 'settings' ? (
@@ -170,7 +171,7 @@ export function ContentStudio(props: {
           }
           className='min-h-0 flex-1 gap-0'
         >
-          <StudioSectionBar />
+          {showSectionBar && <StudioSectionBar />}
           {catalog.error && (
             <div className='p-3'>
               <StudioError error={catalog.error} />

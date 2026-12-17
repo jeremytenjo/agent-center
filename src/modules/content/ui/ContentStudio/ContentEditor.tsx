@@ -5,7 +5,8 @@ import { Button } from '../../../../components/ui/button'
 import { Badge } from '../../../../components/ui/badge'
 import { Textarea } from '../../../../components/ui/textarea'
 import { Skeleton } from '../../../../components/ui/skeleton'
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../../../components/ui/tabs'
+import { Tabs, TabsContent } from '../../../../components/ui/tabs'
+import { PanelTabList, PanelTabTrigger } from '../../../../components/PanelTab/PanelTab'
 import { editorialStatusSchema } from '../../../../schemas/content.schema'
 import type { ContentMutation } from '../../core/content/contentRepository/contentRepository'
 import {
@@ -30,13 +31,14 @@ import {
   WritingContextInspector,
   WritingReferences,
 } from './ContentEvidenceInspector'
-
 import { ContentEditorToolbar } from './ContentEditorToolbar/ContentEditorToolbar'
 import { useContentRecovery } from './useContentRecovery/useContentRecovery'
 import { PostPublishing } from './Publishing/PostPublishing'
 import { GeneratedContentInspector } from './GeneratedContentInspector'
 import { listFields } from './utils/contentListFields/contentListFields'
 import { MarkdownEditor } from '../../../../components/MarkdownEditor/MarkdownEditor'
+import { CONTENT_ACCEPTED_MEDIA_TYPES } from '../../../../components/MarkdownEditor/utils/markdownMediaKind/markdownMediaKind'
+import { getProjectMedia } from '../../../../lib/projectMedia/projectMedia'
 import { uniqueMediaName } from '../../../../lib/uniqueMediaName/uniqueMediaName'
 
 type EditFields = NonNullable<Extract<ContentMutation, { action: 'update' }>['fields']>
@@ -206,7 +208,7 @@ export function ContentEditor(props: {
   const mediaUrl = (source: string): string | undefined => {
     let path: string
     try {
-      path = decodeURIComponent(source.replace(/^\.\//, ''))
+      path = decodeURIComponent(source.split(/[?#]/)[0]!.replace(/^\.\//, ''))
     } catch {
       return undefined
     }
@@ -395,10 +397,10 @@ export function ContentEditor(props: {
             disabled={busy}
           />
           <Tabs value={bodyView} onValueChange={setBodyView} className='min-h-0 flex-1'>
-            <TabsList variant='line' aria-label='Body editor'>
-              <TabsTrigger value='write'>Write</TabsTrigger>
-              <TabsTrigger value='markdown'>Markdown</TabsTrigger>
-            </TabsList>
+            <PanelTabList animated aria-label='Body editor'>
+              <PanelTabTrigger value='write'>Write</PanelTabTrigger>
+              <PanelTabTrigger value='markdown'>Markdown</PanelTabTrigger>
+            </PanelTabList>
             <TabsContent value='write' className='flex min-h-0 flex-col'>
               <MarkdownEditor
                 ariaLabel='Post body'
@@ -417,6 +419,7 @@ export function ContentEditor(props: {
                 disabled={busy}
                 resolveImageUrl={mediaUrl}
                 uploadImage={uploadImage}
+                acceptedMediaTypes={CONTENT_ACCEPTED_MEDIA_TYPES}
                 onUploadError={setFeedback}
               />
             </TabsContent>
@@ -571,22 +574,39 @@ export function ContentEditor(props: {
                   </div>
                   {!asset.lfsPointer &&
                     props.active &&
-                    (/\.(png|jpe?g|gif|webp|avif)$/i.test(asset.name) ? (
-                      <img
-                        src={useMedia(asset.name)}
-                        alt={asset.name}
-                        loading='lazy'
-                        className='h-24 w-full object-contain'
-                      />
-                    ) : /\.(mp4|mov|webm)$/i.test(asset.name) ? (
-                      <video
-                        aria-label={asset.name}
-                        controls
-                        preload='none'
-                        src={useMedia(asset.name)}
-                        className='max-h-44'
-                      />
-                    ) : null)}
+                    (() => {
+                      const kind = getProjectMedia({ path: asset.name }).media?.kind
+                      if (kind === 'image')
+                        return (
+                          <img
+                            src={useMedia(asset.name)}
+                            alt={asset.name}
+                            loading='lazy'
+                            className='h-24 w-full object-contain'
+                          />
+                        )
+                      if (kind === 'video')
+                        return (
+                          <video
+                            aria-label={asset.name}
+                            controls
+                            preload='none'
+                            src={useMedia(asset.name)}
+                            className='max-h-44'
+                          />
+                        )
+                      if (kind === 'audio')
+                        return (
+                          <audio
+                            aria-label={asset.name}
+                            controls
+                            preload='none'
+                            src={useMedia(asset.name)}
+                            className='w-full'
+                          />
+                        )
+                      return null
+                    })()}
                   <StudioText
                     label={'Alt text for ' + asset.name}
                     value={
@@ -607,12 +627,7 @@ export function ContentEditor(props: {
                       disabled={busy}
                       onClick={() =>
                         setBody(
-                          (body ?? entry.body) +
-                            '\n\n' +
-                            (/\.(png|jpe?g|gif|webp|avif)$/i.test(asset.name)
-                              ? '!'
-                              : '') +
-                            `[${asset.name}](./${encodeURIComponent(asset.name)})`,
+                          `${body ?? entry.body}\n\n${getProjectMedia({ path: asset.name }).media ? '!' : ''}[${asset.name}](./${encodeURIComponent(asset.name)})`,
                         )
                       }
                     >

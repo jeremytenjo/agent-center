@@ -6,6 +6,7 @@ type TitleBarAction =
   | 'toggle-composer-view'
   | 'open-app-settings'
   | 'open-panel-tabs'
+  | 'open-phone-qr'
 
 export type TitleBarMenuState = {
   agentsOpen?: boolean
@@ -13,6 +14,8 @@ export type TitleBarMenuState = {
   composerView?: boolean
   /** The project page offers the Panel Tabs checklist. */
   panelTabs?: boolean
+  /** Project pages in the desktop app offer a QR code to open the project on a phone. */
+  phoneQr?: boolean
 }
 
 export function buildTitleBarMenu(
@@ -53,6 +56,12 @@ export function buildTitleBarMenu(
   if (typeof props.agentsOpen === 'boolean' && !props.composerView && props.panelTabs) {
     items.push(
       { label: 'Panel Tabs…', click: () => props.onAction('open-panel-tabs') },
+      { type: 'separator' },
+    )
+  }
+  if (props.phoneQr) {
+    items.push(
+      { label: 'Open on Phone…', click: () => props.onAction('open-phone-qr') },
       { type: 'separator' },
     )
   }

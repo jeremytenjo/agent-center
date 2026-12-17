@@ -111,6 +111,7 @@ declare global {
         composerView?: boolean
         agentsOpen?: boolean
         panelTabs?: boolean
+        phoneQr?: boolean
       }) => void
       onTitleBarMenuAction?: (callback: (action: string) => void) => () => void
       projectBootstrap?: () => Promise<ProjectStartup | null>

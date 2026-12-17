@@ -33,6 +33,7 @@ import { requestOpenNotification } from '../../lib/openNotificationEvent'
 import { usePendingConversation } from '../../hooks/usePendingConversation/usePendingConversation'
 import { NotificationPopover } from '../NotificationPopover/NotificationPopover'
 import { PanelTabsMenu } from './PanelTabsMenu/PanelTabsMenu'
+import { PhoneProjectQrDialog } from '../../modules/phoneAccess/ui'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -134,6 +135,7 @@ function BreadcrumbMenu(props: {
 export function DesktopTitleBar() {
   const [pinned, setPinned] = useState(false)
   const [panelTabsOpen, setPanelTabsOpen] = useState(false)
+  const [phoneQrOpen, setPhoneQrOpen] = useState(false)
   const [pending, setPending] = useState(false)
   const [showProjectLogos, setShowProjectLogos] = useState(false)
   const [projectError, setProjectError] = useState('')
@@ -165,6 +167,7 @@ export function DesktopTitleBar() {
       if (action === 'toggle-agents') toggleAgentsRef.current()
       if (action === 'toggle-composer-view') composerView.toggle()
       if (action === 'open-panel-tabs') setPanelTabsOpen(true)
+      if (action === 'open-phone-qr') setPhoneQrOpen(true)
       if (action === 'open-app-settings')
         window.location.hash = withAgentCenterParams('#/settings/ai-providers')
     })
@@ -489,14 +492,33 @@ export function DesktopTitleBar() {
               composerView: composerView.enabled,
               // The agents sidebar toggle lives in this menu; pages outside a
               // project have no sidebar.
-              ...(outsideProject ? {} : { agentsOpen: agentsRail.open, panelTabs: true }),
+              ...(outsideProject
+                ? {}
+                : {
+                    agentsOpen: agentsRail.open,
+                    panelTabs: true,
+                    phoneQr: Boolean(
+                      currentPath && window.agentCenterDesktop?.phoneAccessStatus,
+                    ),
+                  }),
             })
           }
         >
           <EllipsisIcon className='size-4' />
         </Button>
         {outsideProject ? null : (
-          <PanelTabsMenu open={panelTabsOpen} onOpenChange={setPanelTabsOpen} />
+          <>
+            <PanelTabsMenu open={panelTabsOpen} onOpenChange={setPanelTabsOpen} />
+            <PhoneProjectQrDialog
+              open={phoneQrOpen}
+              onOpenChange={setPhoneQrOpen}
+              projectName={projectName}
+              projectPath={currentPath}
+              onOpenSettings={() => {
+                window.location.hash = withAgentCenterParams('#/settings/phone-access')
+              }}
+            />
+          </>
         )}
       </div>
     </header>
