@@ -17,18 +17,10 @@ media:
       projects, each wedge lights up in its logo's colour, and clicking
       agent-center switches to it.
 ---
-New in Agent Center: the Project Wheel.
+Built a radial project switcher for Agent Center called the Project Wheel.
 
-Hold Shift+Space in any app, point at a project, click. That project's window comes forward, even if it's on another Space.
+Hit Shift+Space anywhere on your Mac and all your projects pop up in a ring. You can see which ones have agents actively cooking (green), which ones are waiting on a merge review (amber), and which ones are quiet (grey).
 
-Each wedge shows the project's logo and a status dot:
-
-- Green: agents are running
-- Amber: a merge review is waiting
-- Grey: nothing running
-
-The centre tells you how many agents the project you're pointing at is running, so you know where work is happening before you switch.
-
-Let go of Shift and the wheel closes. Press Space again to step to the next project, like ⌘Tab. It's on by default, and you can change the shortcut in Settings.
+Point at one, click, done — it even jumps across Spaces. Or just tap Space to step through them like ⌘Tab.
 
 ![The Project Wheel switching projects](project-wheel.mp4)
