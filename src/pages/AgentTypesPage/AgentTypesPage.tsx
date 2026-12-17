@@ -1,11 +1,5 @@
 import { useState } from 'react'
-import {
-  ArrowLeftIcon,
-  PlusIcon,
-  RotateCcwIcon,
-  ShieldAlertIcon,
-  Trash2Icon,
-} from 'lucide-react'
+import { ArrowLeftIcon, PlusIcon, RotateCcwIcon, Trash2Icon } from 'lucide-react'
 
 import { AgentTypeEditor } from '../../components/AgentTypeEditor/AgentTypeEditor'
 import {
@@ -209,18 +203,6 @@ export function AgentTypesPage(props: { scope?: 'global' | 'project' }) {
           </Button>
         </div>
       </div>
-
-      <Alert variant='warning'>
-        <ShieldAlertIcon aria-hidden='true' />
-        <AlertTitle>
-          Custom agent prompts are configuration, not a security boundary
-        </AlertTitle>
-        <AlertDescription>
-          A conversation from a custom type runs at the repository root with the normal
-          shell and file tools. The system prompt can guide the agent, but it cannot
-          restrict what it reads or writes.
-        </AlertDescription>
-      </Alert>
 
       {!canCreate && !modelsResource.loading ? (
         <Alert>

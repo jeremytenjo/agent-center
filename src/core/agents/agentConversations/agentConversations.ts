@@ -30,6 +30,7 @@ import {
   CUSTOM_AGENT_CREATOR_TYPE_ID,
   DATABASE_UPDATE_AGENT_TYPE_ID,
   MANAGER_AGENT_TYPE_ID,
+  SETUP_ASSISTANT_AGENT_TYPE_ID,
   conversationChangeDiffLimit,
   type AgentConversation,
   type AgentConversationInput,
@@ -387,15 +388,17 @@ export async function createAgentConversation(props: {
     modelId: input.modelId ?? resolved.modelId,
     effort: input.effort ?? resolved.effort,
     // The Content Agent edits posts in the repository, so Content Studio shows
-    // its changes live, the Database Update Agent works on main itself, and the
-    // Custom Agent Creator writes the project's local agent types file; none
-    // runs in an agent worktree.
+    // its changes live; the Database Update Agent, Custom Agent Creator, Agent
+    // Center Assistant, and Task conversations also run directly in the main
+    // checkout rather than an isolated agent worktree.
     agentWorktree:
       input.subject ||
       (type.builtIn &&
         (type.id === DATABASE_UPDATE_AGENT_TYPE_ID ||
           type.id === CONTENT_AGENT_TYPE_ID ||
-          type.id === CUSTOM_AGENT_CREATOR_TYPE_ID))
+          type.id === CUSTOM_AGENT_CREATOR_TYPE_ID ||
+          type.id === SETUP_ASSISTANT_AGENT_TYPE_ID ||
+          type.id === 'task'))
         ? false
         : (projectConfig.config.workspaces?.agentWorktrees ?? false),
     ...(input.subject ? { subject: input.subject } : {}),

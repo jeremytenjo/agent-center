@@ -29,6 +29,7 @@ import {
 import {
   CUSTOM_AGENT_CREATOR_TYPE_ID,
   DATABASE_UPDATE_AGENT_TYPE_ID,
+  SETUP_ASSISTANT_AGENT_TYPE_ID,
   FEATURE_AGENT_TYPE_ID,
 } from '../src/schemas/agentType.schema'
 
@@ -203,6 +204,16 @@ test('the Database Update Agent works in the checkout even where agents get work
     assert.equal(creator.typeBuiltIn, true)
     assert.equal(creator.typeName, 'Custom Agent Creator')
     assert.equal(creator.modelId, 'claude-haiku-5-5')
+    const task = await createAgentConversation({
+      root: fixture.root,
+      input: { typeId: 'task' },
+    })
+    assert.equal(task.agentWorktree, false)
+    const assistant = await createAgentConversation({
+      root: fixture.root,
+      input: { typeId: SETUP_ASSISTANT_AGENT_TYPE_ID },
+    })
+    assert.equal(assistant.agentWorktree, false)
   } finally {
     await fixture.cleanup()
   }
