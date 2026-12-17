@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type MouseEvent, type ReactNode } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
@@ -22,6 +22,13 @@ import type { OptimisticChatMessage } from '../../hooks/useOptimisticMessages/us
 import { cn } from '../../lib/utils'
 import { apiUrl } from '../../utils/api'
 import { openWorkspaceBrowser } from '../../lib/workspaceBrowser/workspaceBrowser'
+import {
+  chatFileLink,
+  openChatFileLink,
+  type ChatFileLink,
+} from '../../lib/chatFileLinks/chatFileLinks'
+import { useWorkspaces } from '../../lib/workspaceServers'
+import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 import { HandoffMessageCard } from './HandoffMessageCard/HandoffMessageCard'
 import {
   featureChatAttachmentToken,
@@ -133,11 +140,44 @@ function CodeBlock({ children }: { children?: ReactNode }) {
   )
 }
 
+const isPlainClick = (event: MouseEvent<HTMLElement>): boolean =>
+  event.button === 0 &&
+  !event.metaKey &&
+  !event.ctrlKey &&
+  !event.shiftKey &&
+  !event.altKey
+
+/** The active workspace folder, which file references in chat resolve against. */
+function useFileLinkRoot(): string | undefined {
+  const workspaceId = useActiveWorkspaceId()
+  const { data } = useWorkspaces()
+  return data?.workspaces.find((workspace) =>
+    workspaceId === 'main' ? workspace.main : workspace.id === workspaceId,
+  )?.path
+}
+
+function FileLinkCode(props: { link: ChatFileLink; children?: ReactNode }) {
+  const label = `Open ${props.link.path}${props.link.line ? `:${props.link.line}` : ''} in the browser panel`
+  return (
+    <button
+      type='button'
+      title={label}
+      className='inline cursor-pointer rounded align-baseline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+      onClick={() => openChatFileLink({ link: props.link })}
+    >
+      <code className='underline decoration-muted-foreground/50 underline-offset-2 transition-colors hover:bg-foreground/15 hover:decoration-foreground'>
+        {props.children}
+      </code>
+    </button>
+  )
+}
+
 export function MessageText(props: {
   text: string
   featureId: string
   agentId: string | null
 }) {
+  const root = useFileLinkRoot()
   return (
     <div className='chat-markdown min-w-0 max-w-full [overflow-wrap:anywhere]'>
       <Markdown
@@ -152,30 +192,43 @@ export function MessageText(props: {
             />
           ),
           pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
-          a: ({ href, children }) => (
-            <a
-              href={href}
-              target='_blank'
-              rel='noopener noreferrer'
-              onClick={(event) => {
-                // Web links open in the workspace Browser panel; modified
-                // clicks and other schemes keep the default behaviour.
-                if (
-                  !href ||
-                  !/^https?:/i.test(href) ||
-                  event.button !== 0 ||
-                  event.metaKey ||
-                  event.ctrlKey ||
-                  event.shiftKey ||
-                  event.altKey
-                )
-                  return
-                if (openWorkspaceBrowser({ url: href }).handled) event.preventDefault()
-              }}
-            >
-              {children}
-            </a>
-          ),
+          code: ({ children, className }) => {
+            // Inline code that names a project file opens it in the Browser
+            // panel. Fenced blocks end with a newline and stay plain.
+            const text = reactNodeText(children)
+            const link =
+              !className && !text.includes('\n')
+                ? chatFileLink({ value: text, root })
+                : null
+            if (link) return <FileLinkCode link={link}>{children}</FileLinkCode>
+            return <code className={className}>{children}</code>
+          },
+          a: ({ href, children }) => {
+            const fileLink =
+              href && !/^https?:/i.test(href) ? chatFileLink({ value: href, root }) : null
+            return (
+              <a
+                href={href}
+                target='_blank'
+                rel='noopener noreferrer'
+                onClick={(event) => {
+                  // Web links and project file links open in the workspace
+                  // Browser panel; modified clicks and other schemes keep the
+                  // default behaviour.
+                  if (!href) return
+                  if (fileLink) {
+                    event.preventDefault()
+                    openChatFileLink({ link: fileLink })
+                    return
+                  }
+                  if (!/^https?:/i.test(href) || !isPlainClick(event)) return
+                  if (openWorkspaceBrowser({ url: href }).handled) event.preventDefault()
+                }}
+              >
+                {children}
+              </a>
+            )
+          },
         }}
       >
         {props.text}

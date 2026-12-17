@@ -1,0 +1,66 @@
+export type ChatFileLink = {
+  /** Path relative to the workspace root the file tabs read from. */
+  path: string
+  line?: number
+  column?: number
+}
+
+// A path segment never holds whitespace, quotes, angle brackets or backticks,
+// so placeholders such as `<userData>/host` and shell commands stay plain text.
+const SEGMENT = /^[^\s'"`<>|*?]+$/
+// A decoded `file://` URL may hold spaces; it was one token in the text.
+const URL_SEGMENT = /^[^\n'"`<>|*?]+$/
+const LOCATION = /(?::(\d+)(?::(\d+))?|#L(\d+)(?:C(\d+))?(?:-L?\d+)?)$/
+
+/**
+ * Reads a local file reference from chat text (inline code or a link target):
+ * an absolute path, a `file://` URL, or a relative path with a folder and a
+ * file extension, with an optional `:line[:column]` or `#L<line>` suffix.
+ * Absolute paths only resolve inside `root`, the active workspace, because
+ * the file tabs never read outside the project. Returns null for anything
+ * else, including web URLs, bare file names and paths without an extension.
+ */
+export function chatFileLink(props: {
+  value: string
+  root?: string
+}): ChatFileLink | null {
+  let value = props.value.trim()
+  if (!value) return null
+  const fromUrl = /^file:\/\//i.test(value)
+  if (fromUrl) {
+    try {
+      value = decodeURIComponent(value.slice('file://'.length))
+    } catch {
+      return null
+    }
+  } else if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return null
+  const location = value.match(LOCATION)
+  if (location) value = value.slice(0, location.index)
+  if (!(fromUrl ? URL_SEGMENT : SEGMENT).test(value) || !value.includes('/')) return null
+  const name = value.split('/').pop() ?? ''
+  if (!/\.[A-Za-z0-9]{1,10}$/.test(name)) return null
+  let path = value.replace(/^\.\//, '')
+  if (path.startsWith('/')) {
+    const root = props.root?.replace(/\/+$/, '')
+    if (!root || !path.startsWith(`${root}/`)) return null
+    path = path.slice(root.length + 1)
+  } else if (path.startsWith('~')) return null
+  if (
+    !path ||
+    path.split('/').some((part) => part === '..' || part === '' || part === '.git')
+  )
+    return null
+  const line = location ? Number(location[1] ?? location[3]) : undefined
+  const column = location ? Number(location[2] ?? location[4]) : undefined
+  return {
+    path,
+    ...(line ? { line } : {}),
+    ...(column ? { column } : {}),
+  }
+}
+
+/** Opens a file reference as a tab in the workspace Browser panel. */
+export function openChatFileLink(props: { link: ChatFileLink }): void {
+  window.dispatchEvent(new CustomEvent('workspace-show-panel', { detail: 'main' }))
+  window.dispatchEvent(new CustomEvent('workspace-open-file', { detail: props.link }))
+}
