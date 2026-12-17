@@ -126,15 +126,8 @@ export const contentMetadataSchema = contentFieldsSchema
         path: ['updatedAt'],
         message: 'Must be at or after createdAt.',
       })
-    if (
-      metadata.status === 'published' &&
-      !metadata.publications.some((item) => item.status === 'published')
-    )
-      context.addIssue({
-        code: 'custom',
-        path: ['publications'],
-        message: 'Published content requires explicit destination publication evidence.',
-      })
+    // `status: published` needs no destination record: a person may confirm a
+    // post they published outside Agent Center.
     if (
       new Set(metadata.publications.map((item) => item.id ?? item.destination)).size !==
       metadata.publications.length

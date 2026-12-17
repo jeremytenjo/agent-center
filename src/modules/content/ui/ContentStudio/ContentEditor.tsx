@@ -142,13 +142,21 @@ export function ContentEditor(props: {
   })
   const draftRef = useRef({ body, fields, listDrafts })
   draftRef.current = { body, fields, listDrafts }
+  // The draft whose save failed: autosave waits for the next edit instead of
+  // retrying the same rejected write.
+  const [failedDraft, setFailedDraft] = useState<typeof draftRef.current>()
+  const saveFailed =
+    failedDraft !== undefined &&
+    failedDraft.body === body &&
+    failedDraft.fields === fields &&
+    failedDraft.listDrafts === listDrafts
   useEffect(() => {
-    if (!dirty || busy) return
+    if (!dirty || busy || saveFailed) return
     const timer = window.setTimeout(() => {
       if (autosave.current.canSave) autosave.current.save()
     }, autosaveDelay)
     return () => window.clearTimeout(timer)
-  }, [body, busy, dirty, fields, listDrafts])
+  }, [body, busy, dirty, fields, listDrafts, saveFailed])
   function reset() {
     clearRetainedDraft({ key: draftKey })
     void recovery.clear()
@@ -161,6 +169,7 @@ export function ContentEditor(props: {
     clearsDraft?: boolean | (() => boolean)
     removed?: boolean
     then?: () => void
+    onFailure?: () => void
   }) {
     if (busy) return
     setBusy(true)
@@ -181,6 +190,7 @@ export function ContentEditor(props: {
       propsAction.then?.()
     } catch (failure) {
       setFeedback(failure)
+      propsAction.onFailure?.()
       await mutate().catch(() => undefined)
     } finally {
       setBusy(false)
@@ -205,7 +215,7 @@ export function ContentEditor(props: {
       operation: () => write(mutation),
       removed: mutation.action === 'remove',
     })
-  const canSave = dirty && !busy && !conflict && !error
+  const canSave = dirty && !busy && !conflict && !error && !saveFailed
   const save = (then?: () => void) => {
     try {
       const saved = draftRef.current
@@ -229,6 +239,7 @@ export function ContentEditor(props: {
           draftRef.current.fields === saved.fields &&
           draftRef.current.listDrafts === saved.listDrafts,
         then,
+        onFailure: () => setFailedDraft(saved),
       })
     } catch (failure) {
       setFeedback(failure)

@@ -725,7 +725,7 @@ export function publishingQueue(props: {
         expected: entry.token,
         fields: {
           publications,
-          // Published content must keep at least one live destination.
+          // Withdrawing the last live destination takes the post out of published.
           ...(entry.metadata.status === 'published' &&
           !publications.some((item) => item.status === 'published')
             ? { status: 'approved' as const }

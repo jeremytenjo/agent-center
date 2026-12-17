@@ -144,11 +144,23 @@ test('manual and CLI content in projects without feature definitions reconcile i
 test('editorial evidence, destination state, archive and optimistic concurrent writes', async (t) => {
   const { root, project } = await projectFixture({ t })
   const post = await create({ project })
-  const request = { action: 'update' as const, id: post.id, expected: post.token }
-  await assert.rejects(
-    mutateContent({ project, request: { ...request, fields: { status: 'published' } } }),
-    /publication evidence/,
-  )
+  // A person can mark a post published without a destination record.
+  const confirmed = await mutateContent({
+    project,
+    request: {
+      action: 'update',
+      id: post.id,
+      expected: post.token,
+      fields: { status: 'published' },
+    },
+  })
+  assert.ok('entry' in confirmed)
+  assert.equal(confirmed.entry.metadata.status, 'published')
+  const request = {
+    action: 'update' as const,
+    id: post.id,
+    expected: confirmed.entry.token!,
+  }
   const raced = await Promise.allSettled([
     mutateContent({
       project,
