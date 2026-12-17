@@ -81,7 +81,10 @@ function TabsList({
       {animatedVariant ? (
         <MotionConfig reducedMotion='user'>
           <LayoutGroup id={layoutId}>
-            <motion.div layoutScroll className='min-w-0 overflow-x-auto'>
+            <motion.div
+              layoutScroll
+              className='flex min-w-0 overflow-x-auto overflow-y-hidden'
+            >
               {list}
             </motion.div>
           </LayoutGroup>

@@ -32,6 +32,7 @@ import {
   WritingReferences,
 } from './ContentEvidenceInspector'
 import { ContentEditorToolbar } from './ContentEditorToolbar/ContentEditorToolbar'
+import { ContentMediaPreview } from './ContentMediaPreview/ContentMediaPreview'
 import { useContentRecovery } from './useContentRecovery/useContentRecovery'
 import { PostPublishing } from './Publishing/PostPublishing'
 import { GeneratedContentInspector } from './GeneratedContentInspector'
@@ -572,41 +573,9 @@ export function ContentEditor(props: {
                     }).format(asset.size / 1024)}
                     {asset.lfsPointer ? ' · Git LFS pointer' : ''}
                   </div>
-                  {!asset.lfsPointer &&
-                    props.active &&
-                    (() => {
-                      const kind = getProjectMedia({ path: asset.name }).media?.kind
-                      if (kind === 'image')
-                        return (
-                          <img
-                            src={useMedia(asset.name)}
-                            alt={asset.name}
-                            loading='lazy'
-                            className='h-24 w-full object-contain'
-                          />
-                        )
-                      if (kind === 'video')
-                        return (
-                          <video
-                            aria-label={asset.name}
-                            controls
-                            preload='none'
-                            src={useMedia(asset.name)}
-                            className='max-h-44'
-                          />
-                        )
-                      if (kind === 'audio')
-                        return (
-                          <audio
-                            aria-label={asset.name}
-                            controls
-                            preload='none'
-                            src={useMedia(asset.name)}
-                            className='w-full'
-                          />
-                        )
-                      return null
-                    })()}
+                  {!asset.lfsPointer && props.active && (
+                    <ContentMediaPreview name={asset.name} src={useMedia(asset.name)} />
+                  )}
                   <StudioText
                     label={'Alt text for ' + asset.name}
                     value={

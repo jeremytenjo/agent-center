@@ -10,12 +10,7 @@ import {
 } from 'lucide-react'
 import { Popover as PopoverPrimitive } from 'radix-ui'
 import { Badge, ErrorState } from '../../components/ui/Ui'
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from '../../components/ui/accordion'
+import { ProviderTabs } from './ProviderTabs/ProviderTabs'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -1047,14 +1042,9 @@ export function AgentModelsPage(
         </>
       ) : null}
       {view === 'ai-providers' ? (
-        <Accordion
-          // A new provider set remounts the list so an added provider starts open.
-          key={groups.map((group) => group.label).join('|')}
-          type='multiple'
-          defaultValue={groups.map((group) => group.label)}
-          className='flex flex-col gap-4'
-        >
-          {groups.map((group) => {
+        <ProviderTabs
+          groups={groups}
+          renderGroup={(group) => {
             const visible = group.models.filter((model) => model.enabled)
             const defaultModel =
               group.models.find(
@@ -1091,24 +1081,21 @@ export function AgentModelsPage(
               Boolean(importingModelKey?.startsWith(`${group.label}:`))
             return (
               <Card key={group.label} className='gap-0 overflow-hidden py-0'>
-                <AccordionItem value={group.label} className='border-0'>
-                  <div className='flex flex-col gap-3 px-5 py-4'>
-                    <div className='flex flex-wrap items-center justify-between gap-3'>
-                      <AccordionTrigger className='flex-none items-center gap-2.5 py-0 hover:no-underline'>
-                        <span className='flex min-w-0 flex-wrap items-center gap-2.5'>
-                          <ProviderLogo
-                            provider={group.provider}
-                            className='size-5 text-foreground/85'
-                          />
-                          <span className='text-base font-semibold text-foreground'>
-                            {group.label}
-                          </span>
-                          <span className='text-xs font-normal text-foreground/65'>
-                            {rows.length} {rows.length === 1 ? 'model' : 'models'}
-                          </span>
-                          {statusModel ? <ModelStatus model={statusModel} /> : null}
-                        </span>
-                      </AccordionTrigger>
+                <div className='flex flex-col gap-3 px-5 py-4'>
+                  <div className='flex flex-wrap items-center justify-between gap-3'>
+                    <span className='flex min-w-0 flex-wrap items-center gap-2.5'>
+                      <ProviderLogo
+                        provider={group.provider}
+                        className='size-5 text-foreground/85'
+                      />
+                      <span className='text-base font-semibold text-foreground'>
+                        {group.label}
+                      </span>
+                      <span className='text-xs font-normal text-foreground/65'>
+                        {rows.length} {rows.length === 1 ? 'model' : 'models'}
+                      </span>
+                      {statusModel ? <ModelStatus model={statusModel} /> : null}
+                    </span>
                       {defaultModel ? (
                         <Button
                           type='button'
@@ -1141,7 +1128,7 @@ export function AgentModelsPage(
                       />
                     ) : null}
                   </div>
-                  <AccordionContent className='px-5 pt-0 pb-5'>
+                  <div className='px-5 pt-0 pb-5'>
                     <div className='flex flex-col gap-4'>
                       <div className='rounded-xl bg-secondary/50 px-4 py-3.5'>
                         <h3 className='text-xs font-medium text-foreground/75'>
@@ -1383,12 +1370,11 @@ export function AgentModelsPage(
                         </div>
                       </div>
                     </div>
-                  </AccordionContent>
-                </AccordionItem>
+                  </div>
               </Card>
             )
-          })}
-        </Accordion>
+          }}
+        />
       ) : null}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
