@@ -538,6 +538,39 @@ test('inbox actions pin and settle a conversation without reordering it', async 
   }
 })
 
+test('a new user message un-settles a settled conversation, a reply does not', async () => {
+  const fixture = await createTempRoot()
+  try {
+    const { type } = await createAgentType({ root: fixture.root, input: typeInput() })
+    const conversation = await createAgentConversation({
+      root: fixture.root,
+      input: { typeId: type.id },
+    })
+    await updateAgentConversationInbox({
+      root: fixture.root,
+      id: conversation.id,
+      action: 'archive',
+    })
+    const replied = await appendAgentConversationMessages({
+      root: fixture.root,
+      id: conversation.id,
+      messages: [{ role: 'agent', text: 'Still here.' }],
+    })
+    assert.ok(replied.archivedAt)
+
+    const resumed = await appendAgentConversationMessages({
+      root: fixture.root,
+      id: conversation.id,
+      messages: [{ role: 'user', text: 'One more change' }],
+    })
+    assert.equal(resumed.archivedAt, undefined)
+    const stored = await getAgentConversation({ root: fixture.root, id: conversation.id })
+    assert.equal(stored.archivedAt, undefined)
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
 test('deletes a conversation and its attachments, but not while it is working', async () => {
   const fixture = await createTempRoot()
   try {

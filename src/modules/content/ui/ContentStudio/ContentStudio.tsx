@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import useSWR, { useSWRConfig } from 'swr'
 import useSWRSubscription from 'swr/subscription'
 import { Button } from '../../../../components/ui/button'
-import { Tabs, TabsContent } from '../../../../components/ui/tabs'
 import {
   Dialog,
   DialogContent,
@@ -26,7 +25,6 @@ import { StudioError, StudioText } from './StudioControls'
 import { ContentEditor, retainedContentReferences } from './ContentEditor'
 import { ContentOpportunities } from './ContentOpportunities'
 import { ContentGeneration, type GenerationTarget } from './ContentGeneration'
-import { StudioSectionBar } from './StudioSectionBar/StudioSectionBar'
 import { PostsHome } from './PostsHome/PostsHome'
 import { StudioSettings } from './StudioSettings/StudioSettings'
 import { PostAgentButton } from './PostAgentButton/PostAgentButton'
@@ -175,7 +173,6 @@ export function ContentStudio(props: {
     )
   }
   const postsVisible = visible && page === 'posts'
-  const showSectionBar = !(page === 'posts' && editor)
   return (
     <div className='@container flex h-full min-h-0 flex-col text-sm'>
       {page === 'settings' ? (
@@ -186,26 +183,26 @@ export function ContentStudio(props: {
           onBack={() => setPage('posts')}
           onGenerate={setGeneration}
         />
+      ) : page === 'opportunities' ? (
+        <div className='min-h-0 flex-1 overflow-auto'>
+          <ContentOpportunities
+            key={props.workspaceId}
+            active={visible}
+            projectId={currentProjectId}
+            onGenerate={setGeneration}
+            onOpen={openGenerated}
+            onOpenFile={onOpenFile}
+            onBack={() => setPage('posts')}
+          />
+        </div>
       ) : (
-        <Tabs
-          value={page}
-          onValueChange={(value) =>
-            setPage(value === 'opportunities' ? 'opportunities' : 'posts')
-          }
-          className='min-h-0 flex-1 gap-0'
-        >
-          {showSectionBar && <StudioSectionBar />}
+        <>
           {catalog.error && (
             <div className='p-3'>
               <StudioError error={catalog.error} />
             </div>
           )}
-          <TabsContent
-            value='posts'
-            forceMount
-            hidden={page !== 'posts'}
-            className='min-h-0 data-[state=inactive]:hidden'
-          >
+          <div className='min-h-0 flex-1'>
             {editor ? (
               <div className='flex h-full min-h-0'>
                 <div className='min-w-0 flex-1'>
@@ -241,23 +238,14 @@ export function ContentStudio(props: {
                 onOpen={openPost}
                 onCreate={openCreate}
                 onOpenSettings={() => setPage('settings')}
+                onOpenOpportunities={() => setPage('opportunities')}
                 onGenerate={setGeneration}
                 onOpenGenerated={openGenerated}
                 onOpenFile={onOpenFile}
               />
             )}
-          </TabsContent>
-          <TabsContent value='opportunities' className='min-h-0 overflow-auto'>
-            <ContentOpportunities
-              key={props.workspaceId}
-              active={visible && page === 'opportunities'}
-              projectId={currentProjectId}
-              onGenerate={setGeneration}
-              onOpen={openGenerated}
-              onOpenFile={onOpenFile}
-            />
-          </TabsContent>
-        </Tabs>
+          </div>
+        </>
       )}
       {generation && (
         <ContentGeneration

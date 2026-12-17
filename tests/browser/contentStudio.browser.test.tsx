@@ -290,7 +290,7 @@ test('opportunity controls keep advanced filters out of the browsing view', asyn
       <ContentStudio workspaceId='main' onOpenFile={() => {}} />
     </SWRConfig>,
   )
-  await screen.getByRole('tab', { name: 'Opportunities' }).click()
+  await screen.getByRole('button', { name: 'Opportunities', exact: true }).click()
   await expect.element(screen.getByText('No opportunities yet')).toBeVisible()
   expect(screen.getByRole('textbox', { name: 'Feature ID' }).elements()).toHaveLength(0)
   await screen.getByRole('button', { name: 'Filters', exact: true }).click()
@@ -347,7 +347,7 @@ test('conversations tab lists tracked conversation titles and their discovery ou
       <ContentStudio workspaceId='main' onOpenFile={() => {}} />
     </SWRConfig>,
   )
-  await screen.getByRole('button', { name: 'Content Studio Settings' }).click()
+  await screen.getByRole('button', { name: 'Settings', exact: true }).click()
   await screen.getByRole('tab', { name: 'Sources' }).click()
   await screen.getByRole('tab', { name: 'Conversations' }).click()
   await expect
@@ -406,7 +406,7 @@ test('exploring a conversation starts a Content Agent chat with the conversation
       <ContentStudio workspaceId='main' onOpenFile={() => {}} />
     </SWRConfig>,
   )
-  await screen.getByRole('button', { name: 'Content Studio Settings' }).click()
+  await screen.getByRole('button', { name: 'Settings', exact: true }).click()
   await screen.getByRole('tab', { name: 'Sources' }).click()
   await screen.getByRole('tab', { name: 'Conversations' }).click()
   await screen.getByRole('button', { name: 'Explore Creator offer ghosting' }).click()
@@ -615,7 +615,7 @@ test('the posts homepage toggles between a table and a board with publishing-own
   )
   await expect.element(screen.getByRole('button', { name: 'Create post' })).toBeVisible()
   await expect
-    .element(screen.getByRole('button', { name: 'Content Studio Settings' }))
+    .element(screen.getByRole('button', { name: 'Settings', exact: true }))
     .toBeVisible()
   await expect
     .element(screen.getByRole('cell', { name: 'Status', exact: true }))
@@ -701,14 +701,14 @@ test('Content Studio Settings holds sources, writing settings and publishing acc
       <ContentStudio workspaceId='main' />
     </SWRConfig>,
   )
-  await screen.getByRole('button', { name: 'Content Studio Settings' }).click()
+  await screen.getByRole('button', { name: 'Settings', exact: true }).click()
   await expect
     .element(screen.getByRole('heading', { name: 'Content Studio Settings' }))
     .toBeVisible()
   for (const name of ['Sources', 'Writing Settings', 'Publishing Accounts'])
     await expect.element(screen.getByRole('tab', { name })).toBeVisible()
   await screen.getByRole('button', { name: 'Back to posts' }).click()
-  await expect.element(screen.getByRole('heading', { name: 'Posts' })).toBeVisible()
+  await expect.element(screen.getByRole('heading', { name: 'Content Studio', exact: true })).toBeVisible()
 })
 
 function postAgentFetch(props: {

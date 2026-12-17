@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import useSWR from 'swr'
 import {
+  ArrowLeftIcon,
   BinocularsIcon,
   CheckSquareIcon,
   EllipsisIcon,
@@ -48,6 +49,7 @@ export function ContentOpportunities(props: {
   onGenerate: (target: GenerationTarget) => void
   onOpen: OpenStudioEntry
   onOpenFile?: (path: string) => void
+  onBack?: () => void
 }) {
   const [status, setStatus] = useState('all')
   const [format, setFormat] = useState('all')
@@ -154,6 +156,16 @@ export function ContentOpportunities(props: {
     <div className='mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-3 @xl:px-6'>
       <Collapsible className='flex flex-col gap-2'>
         <div className='flex flex-wrap items-center gap-2'>
+          {props.onBack && (
+            <Button
+              size='icon-sm'
+              variant='ghost'
+              onClick={props.onBack}
+              aria-label='Back to posts'
+            >
+              <ArrowLeftIcon />
+            </Button>
+          )}
           <h2 className='mr-1 text-base font-semibold'>Opportunities</h2>
           <div className='w-32'>
             <StudioSelect

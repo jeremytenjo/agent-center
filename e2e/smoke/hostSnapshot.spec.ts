@@ -282,7 +282,7 @@ if (process.argv[2] === 'auth') {
     if (await setup.isVisible()) await setup.click()
     const studio = page.getByRole('tab', { name: 'Content Studio', exact: true })
     await studio.click()
-    await page.getByRole('tab', { name: 'Opportunities', exact: true }).click()
+    await page.getByRole('button', { name: 'Opportunities', exact: true }).click()
     await expect(page.getByText('No opportunities yet', { exact: true })).toBeVisible()
     await page.screenshot({ path: test.info().outputPath('opportunities-empty.png') })
     const database = new DatabaseSync(
@@ -602,11 +602,6 @@ if (process.argv[2] === 'auth') {
       page.getByRole('complementary', { name: 'Content Agent chat' }),
     ).toBeVisible()
     await expect(page.getByRole('button', { name: 'Start chat' })).toBeVisible()
-    await page.getByText('Evidence', { exact: true }).click()
-    await expect(
-      page.getByText('Keyboard navigation evidence', { exact: false }).first(),
-    ).toBeVisible()
-    await shot('03-editor-evidence')
     await page.getByText('Media', { exact: true }).click()
     const png = Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jfX8AAAAASUVORK5CYII=',
@@ -670,7 +665,7 @@ if (process.argv[2] === 'auth') {
     await expect(page.getByRole('region', { name: 'Published' })).toBeVisible()
     await shot('05-posts-board')
     await page.getByRole('tab', { name: 'Table', exact: true }).click()
-    await page.getByRole('button', { name: 'Content Studio Settings' }).click()
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
     await page.getByRole('tab', { name: 'Development Context', exact: true }).click()
     await page.getByRole('button', { name: /Keyboard navigation evidence/ }).click()
     await expect(page.getByText(/Knowledge records/)).toBeVisible()
@@ -709,7 +704,7 @@ if (process.argv[2] === 'auth') {
       expect(result.context.examples).toHaveLength(1)
     })
     await page.getByRole('button', { name: 'Back to posts' }).click()
-    await expect(page.getByRole('heading', { name: 'Posts', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Content Studio', exact: true })).toBeVisible()
     const rows = await post<{ entries: { path: string; title: string }[] }>(
       '/api/content',
       { operation: 'list' },
@@ -754,7 +749,7 @@ if (process.argv[2] === 'auth') {
     })
     await page.reload()
     await studio.click()
-    await expect(page.getByRole('heading', { name: 'Posts', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Content Studio', exact: true })).toBeVisible()
     await page.evaluate(
       (root) => window.agentCenterDesktop?.openProject(root, { keepCaller: true }),
       other.root,

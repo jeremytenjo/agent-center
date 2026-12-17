@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 import {
+  BinocularsIcon,
   FileTextIcon,
   KanbanSquareIcon,
   ListFilterIcon,
@@ -62,6 +63,7 @@ export function PostsHome(props: {
   onOpen: (row: PostRow & { id: string }) => void
   onCreate: () => void
   onOpenSettings: () => void
+  onOpenOpportunities: () => void
   onGenerate: (target: GenerationTarget) => void
   onOpenGenerated: OpenStudioEntry
   onOpenFile?: (path: string) => void
@@ -146,11 +148,15 @@ export function PostsHome(props: {
     <div className='h-full overflow-auto'>
       <div className='mx-auto flex w-full max-w-7xl flex-col gap-5 p-4 @xl:p-6'>
         <div className='flex flex-wrap items-center justify-between gap-2'>
-          <h2 className='text-2xl font-semibold tracking-tight'>Posts</h2>
+          <h2 className='text-2xl font-semibold tracking-tight'>Content Studio</h2>
           <div className='flex flex-wrap gap-2'>
             <Button size='sm' variant='outline' onClick={props.onOpenSettings}>
               <Settings2Icon data-icon='inline-start' />
-              Content Studio Settings
+              Settings
+            </Button>
+            <Button size='sm' variant='outline' onClick={props.onOpenOpportunities}>
+              <BinocularsIcon data-icon='inline-start' />
+              Opportunities
             </Button>
             <Button size='sm' onClick={props.onCreate} disabled={!props.projectId}>
               <PlusIcon data-icon='inline-start' />

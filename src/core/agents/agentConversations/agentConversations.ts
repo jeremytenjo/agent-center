@@ -491,8 +491,9 @@ export async function appendAgentConversationMessages(props: {
     updatedAt: now,
     lastActivityAt: now,
     // An answer to the agent's questions lands mid-turn: the turn keeps its start.
+    // A new message also un-settles the conversation so it returns to the active list.
     ...(last.role === 'user' && !last.answers
-      ? { workingSince: now, lastError: undefined, unread: undefined }
+      ? { workingSince: now, lastError: undefined, unread: undefined, archivedAt: undefined }
       : {}),
     ...(last.role === 'agent'
       ? { workingSince: undefined, lastError: undefined, unread: true }

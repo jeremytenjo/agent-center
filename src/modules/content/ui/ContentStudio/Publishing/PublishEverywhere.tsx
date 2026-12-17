@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import type { PublicationSelection } from '../../../../../schemas/publishing.schema'
 import { Badge } from '../../../../../components/ui/badge'
 import { Button } from '../../../../../components/ui/button'
+import { Checkbox } from '../../../../../components/ui/checkbox'
 import { Field, FieldGroup, FieldLabel } from '../../../../../components/ui/field'
 import { Input } from '../../../../../components/ui/input'
 import { StudioError, StudioText } from '../StudioControls'
@@ -173,13 +174,12 @@ export function PublishEverywhere(props: {
           return (
             <div key={account.id} className='flex flex-col gap-2 rounded-md border p-2'>
               <label className='flex items-center gap-2 text-sm'>
-                <input
-                  type='checkbox'
+                <Checkbox
                   checked={included}
                   disabled={props.disabled || working}
-                  onChange={(event) =>
+                  onCheckedChange={(checked) =>
                     setExcluded(
-                      event.target.checked
+                      checked === true
                         ? excluded.filter((id) => id !== account.id)
                         : [...excluded, account.id],
                     )
@@ -193,17 +193,16 @@ export function PublishEverywhere(props: {
               {included &&
                 destination?.options?.map((option) =>
                   option.type === 'boolean' ? (
-                    <label key={option.id} className='flex gap-2 pl-6 text-sm'>
-                      <input
-                        type='checkbox'
+                    <label key={option.id} className='flex items-center gap-2 pl-6 text-sm'>
+                      <Checkbox
                         checked={options[account.id]?.[option.id] === true}
                         disabled={props.disabled || working}
-                        onChange={(event) =>
+                        onCheckedChange={(checked) =>
                           setOptions({
                             ...options,
                             [account.id]: {
                               ...options[account.id],
-                              [option.id]: event.target.checked,
+                              [option.id]: checked === true,
                             },
                           })
                         }
@@ -234,14 +233,13 @@ export function PublishEverywhere(props: {
         <fieldset className='flex flex-col gap-1'>
           <legend className='mb-1 text-sm font-medium'>Attachments</legend>
           {props.entry.media.map((asset) => (
-            <label key={asset.name} className='flex gap-2 text-sm'>
-              <input
-                type='checkbox'
+            <label key={asset.name} className='flex items-center gap-2 text-sm'>
+              <Checkbox
                 checked={media.includes(asset.name)}
                 disabled={props.disabled || working || asset.lfsPointer}
-                onChange={(event) =>
+                onCheckedChange={(checked) =>
                   setMedia(
-                    event.target.checked
+                    checked === true
                       ? [...media, asset.name]
                       : media.filter((name) => name !== asset.name),
                   )

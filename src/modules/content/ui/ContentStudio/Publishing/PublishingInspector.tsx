@@ -7,6 +7,7 @@ import type {
 } from '../../../../../schemas/publishing.schema'
 import { Badge } from '../../../../../components/ui/badge'
 import { Button } from '../../../../../components/ui/button'
+import { Checkbox } from '../../../../../components/ui/checkbox'
 import { Field, FieldGroup, FieldLabel } from '../../../../../components/ui/field'
 import { Input } from '../../../../../components/ui/input'
 import { StudioError, StudioSelect, StudioText } from '../StudioControls'
@@ -257,12 +258,11 @@ export function PublishingInspector(props: {
           />
           {(adapter?.capabilities.includes('threads') ||
             (accountId === 'manual' && thread)) && (
-            <label className='flex gap-2 text-sm'>
-              <input
-                type='checkbox'
+            <label className='flex items-center gap-2 text-sm'>
+              <Checkbox
                 checked={thread}
                 disabled={props.disabled || working}
-                onChange={(event) => setThread(event.target.checked)}
+                onCheckedChange={(checked) => setThread(checked === true)}
               />
               Use blank lines to separate thread posts
             </label>
@@ -270,13 +270,12 @@ export function PublishingInspector(props: {
           {accountId !== 'manual' &&
             adapter?.options?.map((option) =>
               option.type === 'boolean' ? (
-                <label key={option.id} className='flex gap-2 text-sm'>
-                  <input
-                    type='checkbox'
+                <label key={option.id} className='flex items-center gap-2 text-sm'>
+                  <Checkbox
                     checked={options[option.id] === true}
                     disabled={working || props.disabled}
-                    onChange={(event) =>
-                      setOptions({ ...options, [option.id]: event.target.checked })
+                    onCheckedChange={(checked) =>
+                      setOptions({ ...options, [option.id]: checked === true })
                     }
                   />
                   {option.label}
@@ -295,14 +294,13 @@ export function PublishingInspector(props: {
             <fieldset className='flex flex-col gap-1'>
               <legend className='mb-1 text-sm font-medium'>Attachments</legend>
               {props.entry.media.map((asset) => (
-                <label key={asset.name} className='flex gap-2 text-sm'>
-                  <input
-                    type='checkbox'
+                <label key={asset.name} className='flex items-center gap-2 text-sm'>
+                  <Checkbox
                     checked={selected.includes(asset.name)}
                     disabled={props.disabled || working || asset.lfsPointer}
-                    onChange={(event) =>
+                    onCheckedChange={(checked) =>
                       setSelected(
-                        event.target.checked
+                        checked === true
                           ? [...selected, asset.name]
                           : selected.filter((name) => name !== asset.name),
                       )

@@ -3,6 +3,7 @@ import useSWR from 'swr'
 import { ChevronRightIcon } from 'lucide-react'
 import { Badge } from '../../../../../components/ui/badge'
 import { Button } from '../../../../../components/ui/button'
+import { Checkbox } from '../../../../../components/ui/checkbox'
 import {
   Card,
   CardContent,
@@ -257,12 +258,11 @@ export function PublishingAccounts(props: { active: boolean; projectId?: string 
             <p className='text-xs text-muted-foreground'>
               Developer app callback http://127.0.0.1:39178/agent-center-publishing
             </p>
-            <label className='flex gap-2 text-sm'>
-              <input
-                type='checkbox'
+            <label className='flex items-center gap-2 text-sm'>
+              <Checkbox
                 checked={mediaScope}
                 disabled={working}
-                onChange={(event) => setMediaScope(event.target.checked)}
+                onCheckedChange={(checked) => setMediaScope(checked === true)}
               />
               Allow media uploads
             </label>

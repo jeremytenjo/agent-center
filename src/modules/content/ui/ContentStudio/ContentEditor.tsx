@@ -25,12 +25,6 @@ import {
   StudioText,
   type StudioConfirmation,
 } from './StudioControls'
-import { ConversationFields, PublicationFields } from './ContentMetadataFields'
-import {
-  ContentEvidenceInspector,
-  WritingContextInspector,
-  WritingReferences,
-} from './ContentEvidenceInspector'
 import { ContentEditorToolbar } from './ContentEditorToolbar/ContentEditorToolbar'
 import { ContentMediaItem } from './ContentMediaPreview/ContentMediaPreview'
 import { useContentRecovery } from './useContentRecovery/useContentRecovery'
@@ -100,8 +94,6 @@ export function ContentEditor(props: {
   const [inspector, setInspector] = useState(true)
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState<unknown>()
-  const [owner, setOwner] = useState('')
-  const [slug, setSlug] = useState('')
   const [mediaRename, setMediaRename] = useState<{
     name: string
     to: string
@@ -545,7 +537,7 @@ export function ContentEditor(props: {
                 multiline
                 disabled={busy}
               />
-              {listFields.slice(0, 3).map(([key, label]) => (
+              {listFields.slice(0, 1).map(([key, label]) => (
                 <StudioText
                   key={key}
                   label={label}
@@ -557,25 +549,6 @@ export function ContentEditor(props: {
                   disabled={busy}
                 />
               ))}
-            </StudioSection>
-            <StudioSection title='Associations'>
-              {listFields.slice(3).map(([key, label]) => (
-                <StudioText
-                  key={key}
-                  label={label}
-                  value={listDrafts[key] ?? entry.metadata[key].join(', ')}
-                  onChange={(value) =>
-                    setListDrafts((previous) => ({ ...previous, [key]: value }))
-                  }
-                  placeholder='Comma-separated'
-                  disabled={busy}
-                />
-              ))}
-              <ConversationFields
-                records={metadata.conversations}
-                disabled={busy}
-                onChange={(records) => changeField('conversations', records)}
-              />
             </StudioSection>
             <StudioSection title='Publishing' lazy>
               <PostPublishing
@@ -584,14 +557,6 @@ export function ContentEditor(props: {
                 disabled={disabled}
                 onRecorded={() => void mutate()}
                 onOpenSettings={props.onOpenSettings}
-              />
-            </StudioSection>
-            <StudioSection title='Evidence' lazy>
-              <ContentEvidenceInspector
-                reference={props.reference}
-                active={props.active}
-                localProject={Boolean(props.onOpenFile)}
-                entry={entry}
               />
             </StudioSection>
             {entry.metadata.generation && (
@@ -603,26 +568,6 @@ export function ContentEditor(props: {
                 />
               </StudioSection>
             )}
-            <StudioSection title='Writing profile and strategy' lazy>
-              <WritingReferences
-                projectId={projectId}
-                active={props.active}
-                metadata={metadata}
-                disabled={busy}
-                onChange={changeField}
-              />
-              <WritingContextInspector
-                active={props.active}
-                projectId={projectId}
-                metadata={{
-                  ...metadata,
-                  audience:
-                    listDrafts.audience === undefined
-                      ? metadata.audience
-                      : split(listDrafts.audience),
-                }}
-              />
-            </StudioSection>
             <StudioSection title='Media' lazy>
               <label className='flex flex-col gap-1 text-xs'>
                 Attach local file
@@ -707,100 +652,6 @@ export function ContentEditor(props: {
                   </Button>
                 </form>
               )}
-            </StudioSection>
-            <StudioSection title='Publication'>
-              <p className='text-xs text-muted-foreground'>
-                Anyone with repository access can read drafts saved there. Confirm remote
-                repository visibility separately.
-              </p>
-              <PublicationFields
-                records={metadata.publications}
-                disabled={busy}
-                onChange={(records) => changeField('publications', records)}
-              />
-            </StudioSection>
-            <StudioSection title='Ownership and lifecycle'>
-              <StudioText
-                label='Repository directory name'
-                value={slug}
-                onChange={setSlug}
-                placeholder={entry.path.split('/').at(-1)}
-                disabled={disabled}
-              />
-              <Button
-                size='sm'
-                variant='outline'
-                disabled={
-                  disabled || !slug.trim() || slug.trim() === entry.path.split('/').at(-1)
-                }
-                onClick={() =>
-                  runMutation({
-                    action: 'rename',
-                    id,
-                    expected: entry.token,
-                    slug: slug.trim(),
-                  })
-                }
-              >
-                Rename directory
-              </Button>
-              <StudioText
-                label='New owner feature ID'
-                value={owner}
-                onChange={setOwner}
-                placeholder='Leave blank for project ownership'
-                disabled={disabled}
-              />
-              <Button
-                size='sm'
-                variant='outline'
-                disabled={disabled || (owner.trim() || undefined) === entry.featureId}
-                onClick={() =>
-                  setConfirmation({
-                    title: 'Move content ownership?',
-                    message:
-                      'The Markdown and all attached media will move to ' +
-                      (owner.trim() || 'project content') +
-                      ' in ' +
-                      props.projectName +
-                      '.',
-                    action: 'Move content',
-                    confirm: () =>
-                      runMutation({
-                        action: 'reassociate',
-                        id,
-                        expected: entry.token,
-                        featureId: owner.trim() || null,
-                      }),
-                  })
-                }
-              >
-                Change owner
-              </Button>
-              <Button
-                size='sm'
-                variant='outline'
-                disabled={disabled}
-                onClick={() =>
-                  runMutation(
-                    entry.metadata.status === 'archived'
-                      ? { action: 'restore', id, expected: entry.token }
-                      : { action: 'archive', id, expected: entry.token },
-                  )
-                }
-              >
-                {entry.metadata.status === 'archived'
-                  ? 'Restore as draft'
-                  : 'Archive entry'}
-              </Button>
-              <Button
-                size='sm'
-                variant='destructive'
-                disabled={disabled}
-                onClick={requestRemove}
-              >
-                Remove entry
-              </Button>
             </StudioSection>
             {entry.diagnostics.length > 0 && (
               <StudioSection title='Diagnostics'>

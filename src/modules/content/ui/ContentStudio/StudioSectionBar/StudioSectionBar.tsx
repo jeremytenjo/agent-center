@@ -5,25 +5,6 @@ import {
   PanelTabTrigger,
 } from '../../../../../components/PanelTab/PanelTab'
 
-const studioSections = [
-  { id: 'posts', label: 'Posts' },
-  { id: 'opportunities', label: 'Opportunities' },
-]
-
-export function StudioSectionBar() {
-  return (
-    <div className='shrink-0 overflow-x-auto border-b border-border px-4 py-2 sm:px-6'>
-      <PanelTabList aria-label='Content Studio views'>
-        {studioSections.map(({ id, label }) => (
-          <PanelTabTrigger key={id} value={id}>
-            {label}
-          </PanelTabTrigger>
-        ))}
-      </PanelTabList>
-    </div>
-  )
-}
-
 /** A tab panel with its own row of panel tabs. */
 export function StudioSubsection(props: {
   section: string
