@@ -43,8 +43,10 @@ export function antigravityTurn(props: {
     env: props.env,
     addDirs: props.addDirs,
     sandbox: Boolean(props.readOnly),
-    autoApprove: (approval) =>
-      isAgentCenterHandoffTool({ title: approval.title, mcpServers: props.mcpServers }),
+    skipPermissions: !props.readOnly,
+    // Non-read-only agent turns auto-approve tool permissions, matching Claude
+    // (`--dangerously-skip-permissions`) and Codex (`approvalPolicy: 'never'`).
+    autoApprove: () => !props.readOnly,
     onPermission: props.readOnly
       ? undefined
       : (approval) =>

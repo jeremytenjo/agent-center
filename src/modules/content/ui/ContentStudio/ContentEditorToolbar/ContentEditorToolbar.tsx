@@ -5,12 +5,14 @@ import {
   PanelRightIcon,
   SaveIcon,
   SparklesIcon,
+  Trash2Icon,
 } from 'lucide-react'
 import { Button } from '../../../../../components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../../../../../components/ui/dropdown-menu'
 import {
@@ -44,6 +46,8 @@ export function ContentEditorToolbar(props: {
   onSave: () => void
   onToggleInspector: () => void
   onGenerate?: () => void
+  onRemove?: () => void
+  canRemove?: boolean
   /** Local project post reference, used to ask the post's agent to publish. */
   publish?: { reference: ContentReference; onError: (error: unknown) => void }
   /** Extra actions, such as opening the post's agent. */
@@ -121,7 +125,7 @@ export function ContentEditorToolbar(props: {
             onError={props.publish.onError}
           />
         )}
-        {props.onGenerate && (
+        {(props.onGenerate || props.onRemove) && (
           <DropdownMenu>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -134,20 +138,33 @@ export function ContentEditorToolbar(props: {
               <TooltipContent side='bottom'>More actions</TooltipContent>
             </Tooltip>
             <DropdownMenuContent align='end'>
-              <DropdownMenuItem
-                disabled={props.busy || props.dirty}
-                onSelect={props.onGenerate}
-              >
-                <SparklesIcon />
-                <span className='flex flex-col'>
-                  Generate a new draft from this post
-                  {props.dirty && (
-                    <span className='text-xs text-muted-foreground'>
-                      Save your edits first
-                    </span>
-                  )}
-                </span>
-              </DropdownMenuItem>
+              {props.onGenerate && (
+                <DropdownMenuItem
+                  disabled={props.busy || props.dirty}
+                  onSelect={props.onGenerate}
+                >
+                  <SparklesIcon />
+                  <span className='flex flex-col'>
+                    Generate a new draft from this post
+                    {props.dirty && (
+                      <span className='text-xs text-muted-foreground'>
+                        Save your edits first
+                      </span>
+                    )}
+                  </span>
+                </DropdownMenuItem>
+              )}
+              {props.onGenerate && props.onRemove && <DropdownMenuSeparator />}
+              {props.onRemove && (
+                <DropdownMenuItem
+                  variant='destructive'
+                  disabled={props.canRemove === false}
+                  onSelect={props.onRemove}
+                >
+                  <Trash2Icon />
+                  Remove post
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         )}

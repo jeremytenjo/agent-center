@@ -2,11 +2,29 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-/** A project window's saved state: Pin to Top, Composer View and hidden panel tabs. */
+export type SavedWindowBounds = {
+  x: number
+  y: number
+  width: number
+  height: number
+  maximized?: boolean
+}
+
+export type SavedMacSpace = {
+  uuid: string
+  id?: number
+}
+
+/**
+ * A project window's saved state: Pin to Top, Composer View, hidden panel tabs,
+ * screen position/size, and macOS desktop (Space).
+ */
 export type ProjectWindowPreferences = {
   alwaysOnTop: boolean
   composerView: boolean
   hiddenPanels: string[]
+  bounds?: SavedWindowBounds
+  macSpace?: SavedMacSpace
 }
 
 type StoredPreferences = {
@@ -17,6 +35,60 @@ type StoredPreferences = {
 
 const fileName = 'window-preferences.json'
 
+function parseSavedBounds(props: { value: unknown }): { bounds?: SavedWindowBounds } {
+  if (!props.value || typeof props.value !== 'object') return {}
+  const candidate = props.value as {
+    x?: unknown
+    y?: unknown
+    width?: unknown
+    height?: unknown
+    maximized?: unknown
+  }
+  if (
+    typeof candidate.x !== 'number' ||
+    typeof candidate.y !== 'number' ||
+    typeof candidate.width !== 'number' ||
+    typeof candidate.height !== 'number' ||
+    !Number.isFinite(candidate.x) ||
+    !Number.isFinite(candidate.y) ||
+    !Number.isFinite(candidate.width) ||
+    !Number.isFinite(candidate.height) ||
+    candidate.width < 200 ||
+    candidate.height < 200
+  ) {
+    return {}
+  }
+  return {
+    bounds: {
+      x: Math.round(candidate.x),
+      y: Math.round(candidate.y),
+      width: Math.round(candidate.width),
+      height: Math.round(candidate.height),
+      ...(typeof candidate.maximized === 'boolean'
+        ? { maximized: candidate.maximized }
+        : {}),
+    },
+  }
+}
+
+function parseSavedMacSpace(props: { value: unknown }): { macSpace?: SavedMacSpace } {
+  if (!props.value || typeof props.value !== 'object') return {}
+  const candidate = props.value as { uuid?: unknown; id?: unknown }
+  if (typeof candidate.uuid !== 'string' || !candidate.uuid.trim()) return {}
+  const id =
+    typeof candidate.id === 'number' &&
+    Number.isInteger(candidate.id) &&
+    candidate.id > 0
+      ? candidate.id
+      : undefined
+  return {
+    macSpace: {
+      uuid: candidate.uuid.trim(),
+      ...(id !== undefined ? { id } : {}),
+    },
+  }
+}
+
 function readStored(props: { directory: string }): StoredPreferences {
   try {
     const value: unknown = JSON.parse(
@@ -26,13 +98,17 @@ function readStored(props: { directory: string }): StoredPreferences {
     const record = value as { alwaysOnTop?: unknown; projects?: unknown }
     const projects: StoredPreferences['projects'] = {}
     if (record.projects && typeof record.projects === 'object') {
-      for (const [project, entry] of Object.entries(record.projects)) {
-        if (!entry || typeof entry !== 'object') continue
+      Object.entries(record.projects).forEach(([project, entry]) => {
+        if (!entry || typeof entry !== 'object') return
         const flags = entry as {
           alwaysOnTop?: unknown
           composerView?: unknown
           hiddenPanels?: unknown
+          bounds?: unknown
+          macSpace?: unknown
         }
+        const { bounds } = parseSavedBounds({ value: flags.bounds })
+        const { macSpace } = parseSavedMacSpace({ value: flags.macSpace })
         projects[project] = {
           ...(typeof flags.alwaysOnTop === 'boolean'
             ? { alwaysOnTop: flags.alwaysOnTop }
@@ -47,8 +123,10 @@ function readStored(props: { directory: string }): StoredPreferences {
                 ),
               }
             : {}),
+          ...(bounds ? { bounds } : {}),
+          ...(macSpace ? { macSpace } : {}),
         }
-      }
+      })
     }
     return { alwaysOnTop: record.alwaysOnTop === true, projects }
   } catch {
@@ -67,6 +145,8 @@ export function readProjectWindowPreferences(props: {
     alwaysOnTop: entry.alwaysOnTop ?? stored.alwaysOnTop,
     composerView: entry.composerView ?? false,
     hiddenPanels: entry.hiddenPanels ?? [],
+    ...(entry.bounds ? { bounds: entry.bounds } : {}),
+    ...(entry.macSpace ? { macSpace: entry.macSpace } : {}),
   }
 }
 

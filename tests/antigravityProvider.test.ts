@@ -24,6 +24,7 @@ const { appendFileSync } = require('node:fs')
 const { createInterface } = require('node:readline')
 const sessionId = 'native-acp-session'
 const emit = (payload) => console.log(JSON.stringify({ jsonrpc: '2.0', ...payload }))
+appendFileSync(process.env.AC_TEST_AGY_LOG, JSON.stringify({ argv: process.argv.slice(2) }) + '\\n')
 let promptId
 let promptText
 createInterface({ input: process.stdin }).on('line', (line) => {
@@ -61,6 +62,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   if (method === 'session/prompt') {
     promptId = id
     promptText = params.prompt[0].text
+    if (promptText === 'Cancel this') return
     return emit({
       id: 'permission-1',
       method: 'session/request_permission',
@@ -100,7 +102,7 @@ async function waitFor<T>(props: {
   return { value }
 }
 
-test('Antigravity connects, streams approved and declined turns, resumes, and cancels', async (t) => {
+test('Antigravity connects, auto-approves tool permissions, resumes, and cancels', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'ac-antigravity-test-'))
   const command = join(root, 'fake-agy')
   const log = join(root, 'acp.ndjson')
@@ -146,18 +148,6 @@ test('Antigravity connects, streams approved and declined turns, resumes, and ca
   const inspect = () => runner.inspect({ conversationId })
 
   await runner.send({ conversationId, message: 'First turn' })
-  const first = await waitFor({
-    read: inspect,
-    until: (value) => Boolean(value.approval),
-  })
-  assert.equal(first.value.approval?.command, 'pwd')
-  const firstApproval = first.value.approval!
-
-  await runner.respondToApproval({
-    conversationId,
-    approvalId: firstApproval.id,
-    decision: 'accept',
-  })
   await waitFor({ read: inspect, until: (value) => !value.busy })
   assert.equal(
     (await getAgentConversation({ root, id: conversationId })).dshSessionId,
@@ -165,35 +155,29 @@ test('Antigravity connects, streams approved and declined turns, resumes, and ca
   )
 
   await runner.send({ conversationId, message: 'Next turn' })
-  const second = await waitFor({
-    read: inspect,
-    until: (value) => Boolean(value.approval),
-  })
-  const secondApproval = second.value.approval!
-  assert.notEqual(secondApproval.id, firstApproval.id)
-  await assert.rejects(
-    runner.respondToApproval({
-      conversationId,
-      approvalId: firstApproval.id,
-      decision: 'accept',
-    }),
-    /no longer pending/,
-  )
-  await runner.respondToApproval({
-    conversationId,
-    approvalId: secondApproval.id,
-    decision: 'decline',
-  })
   const settled = await waitFor({ read: inspect, until: (value) => !value.busy })
+  assert.equal(settled.value.approval, null)
   assert.deepEqual(
     settled.value.conversation.messages
       .filter((message) => message.role === 'agent')
       .map((message) => message.text),
-    ['Reply to First turn: allow-single', 'Reply to Next turn: deny-single'],
+    ['Reply to First turn: allow-single', 'Reply to Next turn: allow-single'],
   )
 
   await runner.send({ conversationId, message: 'Cancel this' })
-  await waitFor({ read: inspect, until: (value) => Boolean(value.approval) })
+  await waitFor({
+    read: async () =>
+      (await readFile(log, 'utf8'))
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line) as { method?: string; params?: { prompt?: { text?: string }[] } })
+        .some(
+          (entry) =>
+            entry.method === 'session/prompt' &&
+            entry.params?.prompt?.[0]?.text === 'Cancel this',
+        ),
+    until: Boolean,
+  })
   await runner.stop({ conversationId })
   const stopped = await waitFor({ read: inspect, until: (value) => !value.busy })
   assert.equal(stopped.value.approval, null)
@@ -206,6 +190,23 @@ test('Antigravity connects, streams approved and declined turns, resumes, and ca
     .trim()
     .split('\n')
     .map((line) => JSON.parse(line))
+  const spawnArgvs = messages
+    .filter((entry) => Array.isArray(entry.argv))
+    .map((entry) => entry.argv as string[])
+  // Model discovery keeps --sandbox and does not skip permissions.
+  assert.ok(
+    spawnArgvs.some(
+      (argv) =>
+        argv.includes('--sandbox') && !argv.includes('--dangerously-skip-permissions'),
+    ),
+  )
+  // Agent turns run without --sandbox and with --dangerously-skip-permissions.
+  assert.ok(
+    spawnArgvs.some(
+      (argv) =>
+        !argv.includes('--sandbox') && argv.includes('--dangerously-skip-permissions'),
+    ),
+  )
   assert.ok(
     messages.some(
       (message) =>

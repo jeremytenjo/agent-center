@@ -59,6 +59,11 @@ export function startAntigravity(props: {
    * access; one-shot prompts and model discovery keep it.
    */
   sandbox?: boolean
+  /**
+   * Auto-approve all tool permission requests (`--dangerously-skip-permissions`),
+   * matching Claude and Codex agent turns. Never set for read-only or discovery runs.
+   */
+  skipPermissions?: boolean
   onUpdate?: (update: Record<string, unknown>) => void
   onPermission?: (permission: AntigravityPermission) => void
   /** Permission requests the client answers itself, allowing them once, instead of asking. */
@@ -69,6 +74,7 @@ export function startAntigravity(props: {
     [
       'acp',
       ...(props.sandbox === false ? [] : ['--sandbox']),
+      ...(props.skipPermissions ? ['--dangerously-skip-permissions'] : []),
       ...(props.addDirs ?? []).flatMap((directory) => ['--add-dir', directory]),
     ],
     {

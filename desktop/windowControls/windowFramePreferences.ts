@@ -1,0 +1,270 @@
+import path from 'node:path'
+import { BrowserWindow, screen } from 'electron'
+
+import {
+  readProjectWindowPreferences,
+  writeProjectWindowPreferences,
+  type SavedMacSpace,
+  type SavedWindowBounds,
+} from '../windowPreferences/windowPreferences'
+import { isComposerViewWindow } from './composerViewWindow'
+import {
+  moveWindowToMacSpace,
+  readWindowMacSpace,
+  windowNumberFromMediaSourceId,
+} from './macWindowSpaces'
+import type { ControlledWindow } from './registerWindowControls'
+import {
+  DEFAULT_WINDOW_HEIGHT,
+  DEFAULT_WINDOW_WIDTH,
+  nextSavedWindowBounds,
+  resolveInitialWindowBounds,
+  type ResolvedInitialWindowBounds,
+} from './windowFrameMath'
+
+const SAVE_DEBOUNCE_MS = 250
+
+/** Initial BrowserWindow geometry for a project window (or default for Projects screen). */
+export function initialProjectWindowBounds(props: {
+  directory: string
+  projectsScreen: boolean
+  userDataDirectory: string
+}): {
+  bounds: ResolvedInitialWindowBounds
+  composerView: boolean
+  macSpace?: SavedMacSpace
+} {
+  if (props.projectsScreen) {
+    return {
+      bounds: {
+        width: DEFAULT_WINDOW_WIDTH,
+        height: DEFAULT_WINDOW_HEIGHT,
+        maximized: false,
+      },
+      composerView: false,
+    }
+  }
+  const prefs = readProjectWindowPreferences({
+    directory: props.userDataDirectory,
+    project: props.directory,
+  })
+  const displays = screen.getAllDisplays().map((display) => display.workArea)
+  const { bounds } = resolveInitialWindowBounds({
+    saved: prefs.bounds,
+    displays,
+  })
+  return {
+    bounds,
+    composerView: prefs.composerView,
+    ...(prefs.macSpace ? { macSpace: prefs.macSpace } : {}),
+  }
+}
+
+function captureCurrentBounds(props: { window: BrowserWindow }): {
+  bounds: SavedWindowBounds
+} {
+  const maximized = props.window.isMaximized()
+  const rect = maximized ? props.window.getNormalBounds() : props.window.getBounds()
+  return {
+    bounds: {
+      x: Math.round(rect.x),
+      y: Math.round(rect.y),
+      width: Math.round(rect.width),
+      height: Math.round(rect.height),
+      maximized,
+    },
+  }
+}
+
+function spaceCacheDirectory(props: { userDataDirectory: string }): {
+  directory: string
+} {
+  return { directory: path.join(props.userDataDirectory, 'bin') }
+}
+
+/**
+ * Restores a project window's maximized state and macOS desktop (Space), then
+ * persists its position, size, and macOS Space whenever the window moves,
+ * resizes, focuses, or closes.
+ */
+export function attachWindowFramePersistence(props: {
+  target: ControlledWindow
+  userDataDirectory: string
+  initialMaximized: boolean
+  initialComposerView: boolean
+  initialMacSpace?: SavedMacSpace
+}): void {
+  const { target } = props
+  if (target.projectsScreen) return
+  const { window } = target
+  const { directory: cacheDirectory } = spaceCacheDirectory({
+    userDataDirectory: props.userDataDirectory,
+  })
+
+  if (props.initialMaximized && !props.initialComposerView) {
+    window.maximize()
+  }
+
+  let restoringSpace = Boolean(props.initialMacSpace && process.platform === 'darwin')
+  let saveTimer: ReturnType<typeof setTimeout> | undefined
+  let spaceCheckInFlight = false
+
+  const saveBoundsNow = (): void => {
+    if (target.projectsScreen || window.isDestroyed() || window.isMinimized()) return
+    const previous = readProjectWindowPreferences({
+      directory: props.userDataDirectory,
+      project: target.project,
+    }).bounds
+    const { bounds: current } = captureCurrentBounds({ window })
+    const { active: composerViewActive } = isComposerViewWindow({ window })
+    const { bounds } = nextSavedWindowBounds({
+      current,
+      previous,
+      composerViewActive,
+    })
+    try {
+      writeProjectWindowPreferences({
+        directory: props.userDataDirectory,
+        project: target.project,
+        preferences: { bounds },
+      })
+    } catch {
+      // Saving window bounds is best-effort.
+    }
+  }
+
+  const saveMacSpaceNow = (): void => {
+    if (
+      process.platform !== 'darwin' ||
+      restoringSpace ||
+      spaceCheckInFlight ||
+      target.projectsScreen ||
+      window.isDestroyed() ||
+      window.isMinimized() ||
+      window.isFullScreen()
+    ) {
+      return
+    }
+    const { windowId } = windowNumberFromMediaSourceId({
+      mediaSourceId: window.getMediaSourceId(),
+    })
+    if (!windowId) return
+    const project = target.project
+    spaceCheckInFlight = true
+    void readWindowMacSpace({ windowId, cacheDirectory })
+      .then(({ macSpace }) => {
+        if (!macSpace) return
+        writeProjectWindowPreferences({
+          directory: props.userDataDirectory,
+          project,
+          preferences: { macSpace },
+        })
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        spaceCheckInFlight = false
+      })
+  }
+
+  const scheduleSave = (): void => {
+    if (saveTimer) clearTimeout(saveTimer)
+    saveTimer = setTimeout(() => {
+      saveTimer = undefined
+      saveBoundsNow()
+      saveMacSpaceNow()
+    }, SAVE_DEBOUNCE_MS)
+  }
+
+  if (props.initialMacSpace && process.platform === 'darwin') {
+    const { windowId } = windowNumberFromMediaSourceId({
+      mediaSourceId: window.getMediaSourceId(),
+    })
+    if (windowId) {
+      void moveWindowToMacSpace({
+        windowId,
+        macSpace: props.initialMacSpace,
+        cacheDirectory,
+      })
+        .catch(() => undefined)
+        .finally(() => {
+          restoringSpace = false
+        })
+    } else {
+      restoringSpace = false
+    }
+  } else {
+    saveMacSpaceNow()
+  }
+
+  window.on('move', scheduleSave)
+  window.on('resize', scheduleSave)
+  window.on('maximize', () => {
+    saveBoundsNow()
+    saveMacSpaceNow()
+  })
+  window.on('unmaximize', () => {
+    saveBoundsNow()
+    saveMacSpaceNow()
+  })
+  window.on('focus', saveMacSpaceNow)
+  window.on('blur', saveMacSpaceNow)
+  window.on('close', () => {
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = undefined
+    }
+    saveBoundsNow()
+    saveMacSpaceNow()
+  })
+}
+
+/**
+ * Creates a BrowserWindow with the project's saved screen position and size,
+ * ready to have frame/Space persistence attached once wrapped as an AppWindow.
+ */
+export function createProjectBrowserWindow(props: {
+  directory: string
+  projectsScreen: boolean
+  userDataDirectory: string
+  preloadPath: string
+}): {
+  window: BrowserWindow
+  initialMaximized: boolean
+  initialComposerView: boolean
+  initialMacSpace?: SavedMacSpace
+} {
+  const { bounds, composerView, macSpace } = initialProjectWindowBounds({
+    directory: props.directory,
+    projectsScreen: props.projectsScreen,
+    userDataDirectory: props.userDataDirectory,
+  })
+  const window = new BrowserWindow({
+    ...(bounds.x !== undefined && bounds.y !== undefined
+      ? { x: bounds.x, y: bounds.y }
+      : {}),
+    width: bounds.width,
+    height: bounds.height,
+    show: true,
+    backgroundColor: '#070708',
+    title: props.projectsScreen ? 'Agent Center' : path.basename(props.directory),
+    ...(process.platform === 'darwin'
+      ? {
+          titleBarStyle: 'hiddenInset' as const,
+          trafficLightPosition: { x: 14, y: 9 },
+        }
+      : {}),
+    webPreferences: {
+      preload: props.preloadPath,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      backgroundThrottling: false,
+    },
+  })
+  return {
+    window,
+    initialMaximized: bounds.maximized,
+    initialComposerView: composerView,
+    ...(macSpace ? { initialMacSpace: macSpace } : {}),
+  }
+}

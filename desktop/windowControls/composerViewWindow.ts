@@ -10,6 +10,13 @@ const savedFrames = new WeakMap<BrowserWindow, SavedFrame>()
 
 export type ComposerViewRequest = { enabled: false } | { enabled: true; width: number }
 
+/** Whether Composer View is currently narrowing `window`. */
+export function isComposerViewWindow(props: { window: BrowserWindow }): {
+  active: boolean
+} {
+  return { active: savedFrames.has(props.window) }
+}
+
 /**
  * Narrows the window to the agents rail's width while Composer View is on, and
  * restores the frame it had before when turned off. Height and position stay.

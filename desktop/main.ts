@@ -108,6 +108,10 @@ import {
 } from './projects/projectIsolation/projectIsolation'
 import { registerWindowControls } from './windowControls/registerWindowControls'
 import { restoreWindowPin } from './windowControls/restoreWindowPin'
+import {
+  attachWindowFramePersistence,
+  createProjectBrowserWindow,
+} from './windowControls/windowFramePreferences'
 import { createProjectWheel } from './projectWheel/createProjectWheel/createProjectWheel'
 import { parseLauncher, syncOpenAtLogin } from './openAtLogin/openAtLogin'
 import { installApplicationMenu } from './applicationMenu/applicationMenu'
@@ -1141,26 +1145,14 @@ function createAppWindow(props: {
   directory: string
   projectsScreen: boolean
 }): AppWindow {
-  const window = new BrowserWindow({
-    width: 1440,
-    height: 900,
-    show: true,
-    backgroundColor: '#070708',
-    title: props.projectsScreen ? 'Agent Center' : path.basename(props.directory),
-    ...(process.platform === 'darwin'
-      ? {
-          titleBarStyle: 'hiddenInset' as const,
-          trafficLightPosition: { x: 14, y: 9 },
-        }
-      : {}),
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.cjs'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      backgroundThrottling: false,
-    },
+  const userDataDirectory = app.getPath('userData')
+  const created = createProjectBrowserWindow({
+    directory: props.directory,
+    projectsScreen: props.projectsScreen,
+    userDataDirectory,
+    preloadPath: path.join(__dirname, 'preload.cjs'),
   })
+  const { window } = created
   const target: AppWindow = {
     window,
     project: props.directory,
@@ -1172,6 +1164,13 @@ function createAppWindow(props: {
     closing: false,
     queue: createProjectSwitchQueue(),
   }
+  attachWindowFramePersistence({
+    target,
+    userDataDirectory,
+    initialMaximized: created.initialMaximized,
+    initialComposerView: created.initialComposerView,
+    initialMacSpace: created.initialMacSpace,
+  })
   target.launchProgressStartedAt = Date.now()
   target.launchScreen = window.loadURL(launchScreenAddress())
   appWindows.add(target)

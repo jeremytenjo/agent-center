@@ -241,6 +241,22 @@ export function ContentEditor(props: {
         })
       : confirm()
   const disabled = dirty || busy || Boolean(error)
+  const requestRemove = () =>
+    setConfirmation({
+      title: 'Remove post?',
+      message:
+        'The Markdown and all attachments in this directory will be removed from the repository checkout.',
+      action: 'Remove post',
+      confirm: () => {
+        reset()
+        return runMutation({
+          action: 'remove',
+          id,
+          expected: entry.token,
+          confirm: true,
+        })
+      },
+    })
   return (
     <div
       className='flex h-full min-h-0 flex-col'
@@ -267,6 +283,8 @@ export function ContentEditor(props: {
         onSave={save}
         onToggleInspector={() => setInspector(!inspector)}
         onGenerate={props.onGenerate}
+        onRemove={requestRemove}
+        canRemove={!busy && !error}
         publish={props.onOpenFile ? { reference: props.reference, onError: setFeedback } : undefined}
         actions={props.actions}
       />
@@ -707,21 +725,7 @@ export function ContentEditor(props: {
                 size='sm'
                 variant='destructive'
                 disabled={disabled}
-                onClick={() =>
-                  setConfirmation({
-                    title: 'Remove content entry?',
-                    message:
-                      'The Markdown and all attachments in this directory will be removed from the repository checkout.',
-                    action: 'Remove entry',
-                    confirm: () =>
-                      runMutation({
-                        action: 'remove',
-                        id,
-                        expected: entry.token,
-                        confirm: true,
-                      }),
-                  })
-                }
+                onClick={requestRemove}
               >
                 Remove entry
               </Button>

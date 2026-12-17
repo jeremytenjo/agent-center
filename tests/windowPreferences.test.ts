@@ -7,6 +7,14 @@ import {
   readProjectWindowPreferences,
   writeProjectWindowPreferences,
 } from '../desktop/windowPreferences/windowPreferences'
+import {
+  nextSavedWindowBounds,
+  resolveInitialWindowBounds,
+} from '../desktop/windowControls/windowFrameMath'
+import {
+  prepareMacSpaceHelper,
+  windowNumberFromMediaSourceId,
+} from '../desktop/windowControls/macWindowSpaces'
 
 function withDirectory(run: (directory: string) => void): void {
   const directory = mkdtempSync(join(tmpdir(), 'window-preferences-'))
@@ -130,4 +138,118 @@ test('hidden panel tabs keep only string ids from a hand-edited file', () => {
       ['notes'],
     )
   })
+})
+
+test('window bounds and macOS Space are saved per project and ignore malformed values', () => {
+  withDirectory((directory) => {
+    const read = (project: string) => readProjectWindowPreferences({ directory, project })
+    writeProjectWindowPreferences({
+      directory,
+      project: '/a',
+      preferences: {
+        bounds: { x: 120.4, y: 80.6, width: 1280, height: 840, maximized: false },
+        macSpace: { uuid: '04763761-A86B-B1DB-09FB-1958826D834B', id: 59 },
+      },
+    })
+    assert.deepEqual(read('/a').bounds, {
+      x: 120,
+      y: 81,
+      width: 1280,
+      height: 840,
+      maximized: false,
+    })
+    assert.deepEqual(read('/a').macSpace, {
+      uuid: '04763761-A86B-B1DB-09FB-1958826D834B',
+      id: 59,
+    })
+    assert.equal(read('/b').bounds, undefined)
+    assert.equal(read('/b').macSpace, undefined)
+
+    writeFileSync(
+      join(directory, 'window-preferences.json'),
+      JSON.stringify({
+        projects: {
+          '/bad': {
+            bounds: { x: 0, y: 0, width: 50, height: 50 },
+            macSpace: { uuid: '   ', id: -1 },
+          },
+        },
+      }),
+    )
+    assert.equal(read('/bad').bounds, undefined)
+    assert.equal(read('/bad').macSpace, undefined)
+  })
+})
+
+test('resolveInitialWindowBounds restores reachable frames and clamps disconnected displays', () => {
+  const primary = { x: 0, y: 25, width: 1728, height: 1080 }
+  const external = { x: 1728, y: 0, width: 2560, height: 1440 }
+
+  assert.deepEqual(
+    resolveInitialWindowBounds({ displays: [primary] }).bounds,
+    { width: 1440, height: 900, maximized: false },
+  )
+
+  const onExternal = resolveInitialWindowBounds({
+    saved: { x: 1900, y: 120, width: 1600, height: 1000, maximized: true },
+    displays: [primary, external],
+  }).bounds
+  assert.deepEqual(onExternal, {
+    x: 1900,
+    y: 120,
+    width: 1600,
+    height: 1000,
+    maximized: true,
+  })
+
+  // Unplugging the external monitor clamps the window back onto the primary display.
+  const afterUnplug = resolveInitialWindowBounds({
+    saved: { x: 1900, y: 120, width: 1600, height: 1000 },
+    displays: [primary],
+  }).bounds
+  assert.deepEqual(afterUnplug, {
+    x: 128,
+    y: 105,
+    width: 1600,
+    height: 1000,
+    maximized: false,
+  })
+})
+
+test('nextSavedWindowBounds preserves normal width while Composer View narrows the window', () => {
+  const previous = { x: 100, y: 100, width: 1440, height: 900, maximized: true }
+  const narrowed = { x: 320, y: 140, width: 340, height: 860, maximized: false }
+  assert.deepEqual(
+    nextSavedWindowBounds({
+      current: narrowed,
+      previous,
+      composerViewActive: true,
+    }).bounds,
+    { x: 320, y: 140, width: 1440, height: 860, maximized: true },
+  )
+  assert.deepEqual(
+    nextSavedWindowBounds({
+      current: narrowed,
+      previous,
+      composerViewActive: false,
+    }).bounds,
+    narrowed,
+  )
+})
+
+test('macWindowSpaces parses CGWindowID and compiles the helper on macOS', () => {
+  assert.equal(
+    windowNumberFromMediaSourceId({ mediaSourceId: 'window:3154:0' }).windowId,
+    3154,
+  )
+  assert.equal(
+    windowNumberFromMediaSourceId({ mediaSourceId: 'screen:1:0' }).windowId,
+    null,
+  )
+  if (process.platform === 'darwin') {
+    withDirectory((directory) => {
+      const { helper } = prepareMacSpaceHelper({ cacheDirectory: directory })
+      assert.ok(helper, 'expected macOS Space helper binary to compile')
+    })
+  }
 })
