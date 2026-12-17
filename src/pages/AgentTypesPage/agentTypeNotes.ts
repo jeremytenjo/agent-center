@@ -5,7 +5,7 @@ export type AgentTypeScope = 'global' | 'project'
 /** How each built-in type is started and what it can touch. */
 const builtInNotes: Record<string, string> = {
   'feature-agent':
-    'Start it from a feature. It works on its own branch with the feature briefing and the Agent Center CLI, and cannot approve plans or merges. Model and effort are chosen per agent.',
+    'Start it from a feature. It works on its own branch with the feature briefing and the Agent Center CLI, and cannot approve plans or merges. The model and effort above are the default; each agent can choose its own.',
   'setup-assistant':
     'Opens the Project setup conversation while a project is being set up, and can be started any time from New Agent. It cannot change feature definitions.',
   task: 'Start it from New Agent. It works in the project with the normal shell and file tools, and cannot change feature definitions.',

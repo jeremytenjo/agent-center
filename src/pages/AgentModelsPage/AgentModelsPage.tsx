@@ -22,7 +22,7 @@ import {
   AlertDialogTitle,
 } from '../../components/ui/alert-dialog'
 import { Button } from '../../components/ui/button'
-import { Card, CardContent } from '../../components/ui/card'
+import { Card } from '../../components/ui/card'
 import { Checkbox } from '../../components/ui/checkbox'
 import {
   Dialog,
@@ -62,7 +62,6 @@ import type { AgentType } from '../../schemas/agentType.schema'
 import { revalidateProviderUsage } from '../../hooks/useProviderUsage/useProviderUsage'
 import { groupAgentModels } from '../../lib/agentModels'
 import { agentTypeStartModel } from '../../lib/agentTypeStartModel/agentTypeStartModel'
-import { capitalizeName } from '../../lib/formatName'
 import { apiDelete, apiGet, apiPost } from '../../utils/api'
 import { useProviderScope } from '../../components/ProviderScope/ProviderScope'
 import { useProviderSource } from '../AgentSettingsPage/ProviderSourceSettings/ProviderSourceSettings'
@@ -114,7 +113,6 @@ export function AgentModelsPage(
   const [savingPlanningEffort, setSavingPlanningEffort] = useState(false)
   const [savingCommitModel, setSavingCommitModel] = useState(false)
   const [savingCommitEffort, setSavingCommitEffort] = useState(false)
-  const [savingTypeDefault, setSavingTypeDefault] = useState<string | null>(null)
   const [applyingDefault, setApplyingDefault] = useState(false)
   const [discoveredModels, setDiscoveredModels] = useState<DiscoveredModel[]>([])
   const [discovering, setDiscovering] = useState(false)
@@ -544,26 +542,6 @@ export function AgentModelsPage(
       setApplyingDefault(false)
     }
   }
-  const setTypeDefault = async (
-    typeId: string,
-    patch: { modelId?: string; effort?: string },
-  ): Promise<void> => {
-    setActionError(null)
-    setSavingTypeDefault(typeId)
-    try {
-      setSettings(
-        await apiPost<AgentModelSettingsView>({
-          path: '/api/agent-models/type-default',
-          body: { typeId, ...patch },
-        }),
-      )
-      window.dispatchEvent(new Event('agent-models-changed'))
-    } catch (failure) {
-      setActionError(failure instanceof Error ? failure.message : String(failure))
-    } finally {
-      setSavingTypeDefault(null)
-    }
-  }
   const setPlanningModel = async (modelId: string): Promise<void> => {
     setActionError(null)
     setSavingPlanningModel(true)
@@ -946,69 +924,6 @@ export function AgentModelsPage(
             effortDisabled={savingGlobalEffort}
             effortAriaLabel={`${scope === 'global' ? 'Agent Center' : 'Project'} default effort`}
           />
-          {(() => {
-            const types = scopedTypes.filter((type) => !type.archivedAt)
-            if (types.length === 0) return null
-            const enabled = settings.models.filter((model) => model.enabled)
-            return (
-              <Card>
-                <CardContent className='flex flex-col gap-4 p-4'>
-                  <div className='min-w-0'>
-                    <h2 className='text-sm font-medium'>Agent type defaults</h2>
-                    <p className='text-xs text-foreground/70'>
-                      Used when a conversation starts from a type. This overrides the
-                      type&apos;s own default without editing the type.
-                    </p>
-                  </div>
-                  <div className='flex flex-col gap-2.5'>
-                    {types.map((type) => {
-                      // What a new conversation of this type starts with, by the
-                      // same rule the server applies.
-                      const { modelId, effort } = agentTypeStartModel({
-                        settings,
-                        type,
-                      }).start
-                      const model = settings.models.find(
-                        (candidate) => candidate.id === modelId,
-                      )
-                      const efforts = model?.efforts?.length
-                        ? model.efforts
-                        : ['low', 'medium', 'high']
-                      return (
-                        <DefaultModelRow
-                          key={type.id}
-                          title={capitalizeName(type.name)}
-                          badges={
-                            <>
-                              {type.builtIn ? (
-                                <Badge tone='neutral'>Built-in</Badge>
-                              ) : null}
-                              {overrideBadge([`typeDefaults:${type.id}`])}
-                            </>
-                          }
-                          description={type.description || type.id}
-                          modelId={modelId}
-                          models={enabled}
-                          onModelChange={(next) =>
-                            void setTypeDefault(type.id, { modelId: next })
-                          }
-                          modelDisabled={savingTypeDefault === type.id}
-                          modelAriaLabel={`${capitalizeName(type.name)} default model`}
-                          effort={effort}
-                          efforts={efforts}
-                          onEffortChange={(next) =>
-                            void setTypeDefault(type.id, { effort: next })
-                          }
-                          effortDisabled={savingTypeDefault === type.id}
-                          effortAriaLabel={`${capitalizeName(type.name)} default effort`}
-                        />
-                      )
-                    })}
-                  </div>
-                </CardContent>
-              </Card>
-            )
-          })()}
           <DefaultModelRow
             title='Create feature model'
             badges={overrideBadge(['planningModelId', 'planningEffort'])}

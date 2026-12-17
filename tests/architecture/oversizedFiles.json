@@ -10,7 +10,7 @@
   "src/modules/content/ui/ContentStudio/WritingStudio.tsx": 1152,
   "src/pages/AgentCenterPage/AgentCenterPage.tsx": 1552,
   "src/pages/AgentCenterPage/AgentSidebar/AgentSidebar.tsx": 2052,
-  "src/pages/AgentModelsPage/AgentModelsPage.tsx": 1796,
+  "src/pages/AgentModelsPage/AgentModelsPage.tsx": 1711,
   "src/pages/FeatureDetailPage/FeatureDetailPage.tsx": 959,
   "src/pages/FeatureDetailPage/tabs/DecisionsTab.tsx": 1002,
   "src/pages/FeatureDetailPage/tabs/SummaryTab.tsx": 869,
