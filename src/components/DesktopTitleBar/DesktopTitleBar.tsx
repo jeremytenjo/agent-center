@@ -34,6 +34,11 @@ import { usePendingConversation } from '../../hooks/usePendingConversation/usePe
 import { NotificationPopover } from '../NotificationPopover/NotificationPopover'
 import { PanelTabsMenu } from './PanelTabsMenu/PanelTabsMenu'
 import { PhoneProjectQrDialog } from '../../modules/phoneAccess/ui'
+import type { TitleBarMenuState } from '../../lib/titleBarMenuActions/titleBarMenuActions'
+import {
+  setTitleBarMenuState,
+  subscribeTitleBarMenuAction,
+} from '../../lib/titleBarMenuBridge/titleBarMenuBridge'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -162,15 +167,25 @@ export function DesktopTitleBar() {
     return bridge?.onNotificationOpen?.(requestOpenNotification)
   }, [])
   useEffect(() => {
-    return window.agentCenterDesktop?.onTitleBarMenuAction?.((action) => {
+    const handleAction = (action: string): void => {
       if (action === 'toggle-pin') void togglePinRef.current()
       if (action === 'toggle-agents') toggleAgentsRef.current()
       if (action === 'toggle-composer-view') composerView.toggle()
-      if (action === 'open-panel-tabs') setPanelTabsOpen(true)
+      if (action === 'open-panel-tabs')
+        window.requestAnimationFrame(() => setPanelTabsOpen(true))
       if (action === 'open-phone-qr') setPhoneQrOpen(true)
       if (action === 'open-app-settings')
         window.location.hash = withAgentCenterParams('#/settings/ai-providers')
+      if (action === 'reload') window.agentCenterDesktop?.reloadHost?.()
+    }
+    const offDesktop = window.agentCenterDesktop?.onTitleBarMenuAction?.(handleAction)
+    const { unsubscribe: offBridge } = subscribeTitleBarMenuAction({
+      onAction: handleAction,
     })
+    return () => {
+      offDesktop?.()
+      offBridge()
+    }
   }, [])
   const { data, error: loadError } = useWorkspaces()
   const { data: projects, error: projectsError } = useSWR(
@@ -327,6 +342,27 @@ export function DesktopTitleBar() {
     if (route.typeId) items.push({ label: route.typeId })
   }
   if (route.name === 'app-settings') items.push({ label: 'Settings' })
+
+  const phoneQr = Boolean(currentPath && window.agentCenterDesktop?.phoneAccessStatus)
+  const titleBarMenuState: TitleBarMenuState = {
+    pinned,
+    composerView: composerView.enabled,
+    // The agents sidebar toggle lives in this menu; pages outside a
+    // project have no sidebar.
+    ...(outsideProject
+      ? {}
+      : {
+          agentsOpen: agentsRail.open,
+          panelTabs: true,
+          phoneQr,
+        }),
+  }
+
+  useEffect(() => {
+    setTitleBarMenuState({ state: titleBarMenuState })
+  }, [pinned, composerView.enabled, outsideProject, agentsRail.open, phoneQr])
+
+  useEffect(() => () => setTitleBarMenuState({ state: null }), [])
 
   useEffect(() => {
     void window.agentCenterDesktop
@@ -487,21 +523,7 @@ export function DesktopTitleBar() {
           aria-label='More actions'
           title='More actions'
           onClick={() =>
-            window.agentCenterDesktop?.showTitleBarMenu?.({
-              pinned,
-              composerView: composerView.enabled,
-              // The agents sidebar toggle lives in this menu; pages outside a
-              // project have no sidebar.
-              ...(outsideProject
-                ? {}
-                : {
-                    agentsOpen: agentsRail.open,
-                    panelTabs: true,
-                    phoneQr: Boolean(
-                      currentPath && window.agentCenterDesktop?.phoneAccessStatus,
-                    ),
-                  }),
-            })
+            window.agentCenterDesktop?.showTitleBarMenu?.(titleBarMenuState)
           }
         >
           <EllipsisIcon className='size-4' />

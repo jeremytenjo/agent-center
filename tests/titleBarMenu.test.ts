@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildTitleBarMenu } from '../desktop/buildTitleBarMenu/buildTitleBarMenu'
+import {
+  TITLE_BAR_MENU_ACTIONS,
+  resolveTitleBarMenuActions,
+} from '../src/lib/titleBarMenuActions/titleBarMenuActions'
+import {
+  dispatchTitleBarMenuAction,
+  subscribeTitleBarMenuAction,
+} from '../src/lib/titleBarMenuBridge/titleBarMenuBridge'
 import { phoneProjectId } from '../src/modules/phoneAccess/server'
 import { phoneProjectUrl } from '../src/modules/phoneAccess/ui/PhoneProjectQrDialog/PhoneProjectQrDialog'
 
@@ -95,4 +103,77 @@ test('phoneProjectUrl matches the server phoneProjectId for deep-linking into a 
   })
   assert.equal(projectId, expectedId)
   assert.equal(url, `https://mac.tailnet.ts.net:8443/#/p/${expectedId}`)
+})
+
+test('command palette mirrors every title bar menu option from the shared catalog', () => {
+  const fullProjectState = {
+    agentsOpen: true,
+    pinned: false,
+    composerView: false,
+    panelTabs: true,
+    phoneQr: true,
+  }
+  const { actions: menuActions } = resolveTitleBarMenuActions({
+    state: fullProjectState,
+    surface: 'menu',
+  })
+  const { actions: paletteActions } = resolveTitleBarMenuActions({
+    state: fullProjectState,
+    surface: 'command-palette',
+  })
+  assert.deepEqual(
+    paletteActions.map((action) => action.id),
+    TITLE_BAR_MENU_ACTIONS.map((action) => action.id),
+  )
+  assert.deepEqual(
+    paletteActions.map((action) => action.label),
+    menuActions.map((action) => action.label),
+  )
+  assert.deepEqual(
+    paletteActions.map((action) => action.label),
+    [
+      'Hide Agents Sidebar',
+      'Pin to Top',
+      'Composer View',
+      'Panel Tabs…',
+      'Open on Phone…',
+      'Agent Center Settings',
+      'Reload',
+    ],
+  )
+})
+
+test('command palette reflects live toggle labels when pinned, collapsed, or in Composer View', () => {
+  const { actions } = resolveTitleBarMenuActions({
+    state: {
+      agentsOpen: false,
+      pinned: true,
+      composerView: true,
+      panelTabs: true,
+      phoneQr: false,
+    },
+    surface: 'command-palette',
+  })
+  assert.deepEqual(
+    actions.map((action) => ({ id: action.id, label: action.label })),
+    [
+      { id: 'toggle-agents', label: 'Show Agents Sidebar' },
+      { id: 'toggle-pin', label: 'Unpin from Top' },
+      { id: 'toggle-composer-view', label: 'Exit Composer View' },
+      { id: 'open-app-settings', label: 'Agent Center Settings' },
+      { id: 'reload', label: 'Reload' },
+    ],
+  )
+})
+
+test('titleBarMenuBridge delivers dispatched actions to subscribers and cleans up', () => {
+  const received: string[] = []
+  const { unsubscribe } = subscribeTitleBarMenuAction({
+    onAction: (action) => received.push(action),
+  })
+  dispatchTitleBarMenuAction({ action: 'open-panel-tabs' })
+  dispatchTitleBarMenuAction({ action: 'reload' })
+  unsubscribe()
+  dispatchTitleBarMenuAction({ action: 'toggle-pin' })
+  assert.deepEqual(received, ['open-panel-tabs', 'reload'])
 })

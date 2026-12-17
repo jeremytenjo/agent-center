@@ -113,6 +113,7 @@ declare global {
         panelTabs?: boolean
         phoneQr?: boolean
       }) => void
+      reloadHost?: () => void
       onTitleBarMenuAction?: (callback: (action: string) => void) => () => void
       projectBootstrap?: () => Promise<ProjectStartup | null>
       saveProjectStartup?: (snapshot: WorkspaceStartupSnapshot) => Promise<void>
@@ -186,7 +187,7 @@ declare global {
       revealProjectCreationFolder: (name: string) => Promise<void>
       showProjects: () => Promise<void>
       removeProject: () => Promise<{ removed: string }>
-      revealProject: () => Promise<void>
+      revealProject: (relativePath?: string) => Promise<void>
       /** The pinned Agent Center snapshot the host runs from, for the Agent Center project. */
       hostStatus?: () => Promise<HostView>
       /**

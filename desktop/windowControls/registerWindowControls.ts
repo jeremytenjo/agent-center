@@ -1,4 +1,8 @@
-import { ipcMain, type BrowserWindow } from 'electron'
+import { Menu, ipcMain, type BrowserWindow } from 'electron'
+import {
+  buildTitleBarMenu,
+  type TitleBarMenuState,
+} from '../buildTitleBarMenu/buildTitleBarMenu'
 import { setComposerViewWindow, type ComposerViewRequest } from './composerViewWindow'
 import {
   readProjectWindowPreferences,
@@ -19,6 +23,7 @@ export type ControlledWindow = {
 export function registerWindowControls(props: {
   windowOf: (sender: Electron.WebContents) => ControlledWindow | undefined
   userDataDirectory: string
+  onReloadHost?: (window: BrowserWindow) => void
 }): void {
   const windowOf = (sender: Electron.WebContents): ControlledWindow => {
     const target = props.windowOf(sender)
@@ -99,5 +104,19 @@ export function registerWindowControls(props: {
       project,
       preferences: { hiddenPanels: hiddenPanels as string[] },
     })
+  })
+  ipcMain.on('window:title-menu', (event, state?: TitleBarMenuState) => {
+    const window = props.windowOf(event.sender)?.window
+    if (!window) return
+    const { items } = buildTitleBarMenu({
+      ...state,
+      onAction: (action) => window.webContents.send('window:title-menu-action', action),
+      onReload: () => props.onReloadHost?.(window),
+    })
+    Menu.buildFromTemplate(items).popup({ window })
+  })
+  ipcMain.on('window:reload-host', (event) => {
+    const window = props.windowOf(event.sender)?.window
+    if (window) props.onReloadHost?.(window)
   })
 }

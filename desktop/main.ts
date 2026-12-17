@@ -38,12 +38,9 @@ import {
   startProjectServer,
   stopProjectServer,
 } from './startProjectServer/startProjectServer'
-import {
-  buildTitleBarMenu,
-  type TitleBarMenuState,
-} from './buildTitleBarMenu/buildTitleBarMenu'
 import { buildTrayMenu, trayCountTitle } from './tray/tray'
 import { createAppTray } from './tray/createAppTray/createAppTray'
+import { revealProjectPath } from './revealProjectPath/revealProjectPath'
 import { startPromoteTray } from './promoteTray/promoteTray'
 import { readInspectorRequest } from './inspectorRequest/inspectorRequest'
 import { launchScreenHtml } from './launchScreenHtml/launchScreenHtml'
@@ -1299,6 +1296,7 @@ if (hasSingleInstanceLock)
     registerWindowControls({
       windowOf: (sender) => windowFor(sender),
       userDataDirectory: app.getPath('userData'),
+      onReloadHost: (window) => void reloadHost({ window }),
     })
     /**
      * Code Inspector opens the source line while the click still belongs to the
@@ -1312,16 +1310,6 @@ if (hasSingleInstanceLock)
       target.window.show()
       target.window.focus()
       target.window.webContents.focus()
-    })
-    ipcMain.on('window:title-menu', (event, props?: TitleBarMenuState) => {
-      const window = windowFor(event.sender)?.window
-      if (!window) return
-      const { items } = buildTitleBarMenu({
-        ...props,
-        onAction: (action) => window.webContents.send('window:title-menu-action', action),
-        onReload: () => void reloadHost({ window }),
-      })
-      Menu.buildFromTemplate(items).popup({ window })
     })
     ipcMain.on('app:editable-focus', (event, editable) => {
       const target = windowFor(event.sender)
@@ -1662,12 +1650,11 @@ if (hasSingleInstanceLock)
         logoPath,
       })
     })
-    ipcMain.handle('project:reveal', async (event) => {
+    ipcMain.handle('project:reveal', async (event, relativePath?: unknown) => {
       const target = windowFor(event.sender)
       if (!target || !target.project || target.projectsScreen)
         throw new Error('Open a project before showing its folder.')
-      const error = await shell.openPath(target.project)
-      if (error) throw new Error(error)
+      await revealProjectPath({ projectRoot: target.project, relativePath })
     })
     ipcMain.handle('project:remove', async (event) => {
       const target = windowFor(event.sender)

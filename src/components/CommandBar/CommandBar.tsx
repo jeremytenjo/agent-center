@@ -4,16 +4,21 @@ import {
   ArrowRightLeftIcon,
   BotIcon,
   CodeIcon,
+  Columns3Icon,
   FileTextIcon,
   FolderIcon,
   GlobeIcon,
   HomeIcon,
   LayersIcon,
   ListChecksIcon,
+  MessageSquareIcon,
   PanelLeftIcon,
-  RefreshCwIcon,
-  SettingsIcon,
   PenLineIcon,
+  PinIcon,
+  RefreshCwIcon,
+  RotateCwIcon,
+  SettingsIcon,
+  SmartphoneIcon,
   TerminalIcon,
 } from 'lucide-react'
 
@@ -47,6 +52,24 @@ import {
 } from '../../lib/commandBarRecents/commandBarRecents'
 import { buildAgentTypeCommands } from './utils/buildAgentTypeCommands/buildAgentTypeCommands'
 import { listStudioPosts, requestOpenStudioPost } from '../../modules/content/ui'
+import {
+  resolveTitleBarMenuActions,
+  type TitleBarMenuIcon,
+} from '../../lib/titleBarMenuActions/titleBarMenuActions'
+import {
+  dispatchTitleBarMenuAction,
+  useTitleBarMenuState,
+} from '../../lib/titleBarMenuBridge/titleBarMenuBridge'
+
+const TITLE_BAR_MENU_ICONS: Record<TitleBarMenuIcon, typeof GlobeIcon> = {
+  'panel-left': PanelLeftIcon,
+  pin: PinIcon,
+  'message-square': MessageSquareIcon,
+  columns: Columns3Icon,
+  smartphone: SmartphoneIcon,
+  settings: SettingsIcon,
+  'rotate-cw': RotateCwIcon,
+}
 
 export type WorkspaceTabPanelId =
   | 'main'
@@ -177,6 +200,31 @@ export function CommandBar(props: {
   const { commands: agentTypeCommands } = buildAgentTypeCommands({
     types: agentTypesData?.types ?? [],
   })
+  const { state: titleBarMenuState } = useTitleBarMenuState()
+  const titleBarCommands: CommandEntry[] = titleBarMenuState
+    ? resolveTitleBarMenuActions({
+        state: titleBarMenuState,
+        surface: 'command-palette',
+      }).actions.map((item): CommandEntry => ({
+        id: item.id,
+        group: 'actions',
+        label: item.label,
+        value: `${item.label} ${item.keywords.join(' ')}`,
+        icon: TITLE_BAR_MENU_ICONS[item.icon],
+        shortcut: item.shortcutActionId ? shortcutFor(item.shortcutActionId) : null,
+        onSelect: () => dispatchTitleBarMenuAction({ action: item.id }),
+      }))
+    : [
+        {
+          id: 'toggle-agents',
+          group: 'actions',
+          label: 'Toggle agents sidebar',
+          value: 'Toggle agents sidebar',
+          icon: PanelLeftIcon,
+          shortcut: shortcutFor('toggle-agents'),
+          onSelect: props.onToggleAgents,
+        },
+      ]
 
   const commands: CommandEntry[] = [
     ...WORKSPACE_TAB_COMMANDS.map((item): CommandEntry => ({
@@ -220,15 +268,7 @@ export function CommandBar(props: {
         ? props.onNewFeature
         : () => props.onCreateAgent({ typeId: item.typeId }),
     })),
-    {
-      id: 'toggle-agents',
-      group: 'actions',
-      label: 'Toggle agents sidebar',
-      value: 'Toggle agents sidebar',
-      icon: PanelLeftIcon,
-      shortcut: shortcutFor('toggle-agents'),
-      onSelect: props.onToggleAgents,
-    },
+    ...titleBarCommands,
     {
       id: 'refresh',
       group: 'actions',

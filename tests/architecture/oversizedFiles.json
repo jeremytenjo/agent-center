@@ -1,12 +1,11 @@
 {
   "desktop/browserControl/executeBrowserAction/executeBrowserAction.ts": 804,
-  "desktop/main.ts": 2264,
+  "desktop/main.ts": 2251,
   "src/components/FileEdit/FileEdit.tsx": 1073,
   "src/core/agents/agentModelSettings/agentModelSettings.ts": 1606,
   "src/core/agents/mergeReview/mergeReview.ts": 1109,
   "src/core/validation/validatePlan/validatePlan.ts": 932,
   "src/modules/content/core/publishing/publishingQueue/publishingQueue.ts": 905,
-  "src/modules/content/ui/ContentStudio/ContentEditor.tsx": 803,
   "src/modules/content/ui/ContentStudio/WritingStudio.tsx": 1152,
   "src/pages/AgentCenterPage/AgentCenterPage.tsx": 1552,
   "src/pages/AgentCenterPage/AgentSidebar/AgentSidebar.tsx": 2052,

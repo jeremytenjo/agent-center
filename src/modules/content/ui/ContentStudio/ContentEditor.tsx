@@ -32,7 +32,7 @@ import {
   WritingReferences,
 } from './ContentEvidenceInspector'
 import { ContentEditorToolbar } from './ContentEditorToolbar/ContentEditorToolbar'
-import { ContentMediaPreview } from './ContentMediaPreview/ContentMediaPreview'
+import { ContentMediaItem } from './ContentMediaPreview/ContentMediaPreview'
 import { useContentRecovery } from './useContentRecovery/useContentRecovery'
 import { PostPublishing } from './Publishing/PostPublishing'
 import { GeneratedContentInspector } from './GeneratedContentInspector'
@@ -263,15 +263,11 @@ export function ContentEditor(props: {
         dirty={dirty}
         canSave={dirty && !busy && !conflict && !error}
         inspector={inspector}
-        onBack={() =>
-          discard(() => {
-            reset()
-            props.onBack()
-          })
-        }
+        onBack={() => discard(() => { reset(); props.onBack() })}
         onSave={save}
         onToggleInspector={() => setInspector(!inspector)}
         onGenerate={props.onGenerate}
+        publish={props.onOpenFile ? { reference: props.reference, onError: setFeedback } : undefined}
         actions={props.actions}
       />
       {recovery.recovered && (
@@ -557,79 +553,44 @@ export function ContentEditor(props: {
                   : 'Drop a file into the editor or select one above.'}
               </p>
               {entry.media.map((asset) => (
-                <div key={asset.name} className='flex flex-col gap-2 border-b pb-2'>
-                  <div className='break-all font-medium'>{asset.name}</div>
-                  <div className='text-xs text-muted-foreground'>
-                    {new Intl.NumberFormat(undefined, {
-                      style: 'unit',
-                      unit: 'kilobyte',
-                      maximumFractionDigits: 1,
-                    }).format(asset.size / 1024)}
-                    {asset.lfsPointer ? ' · Git LFS pointer' : ''}
-                  </div>
-                  {!asset.lfsPointer && props.active && (
-                    <ContentMediaPreview name={asset.name} src={useMedia(asset.name)} />
-                  )}
-                  <StudioText
-                    label={'Alt text for ' + asset.name}
-                    value={
-                      metadata.media.find((item) => item.path === asset.name)?.alt ?? ''
-                    }
-                    disabled={busy}
-                    onChange={(alt) => {
-                      changeField('media', [
-                        ...metadata.media.filter((item) => item.path !== asset.name),
-                        { path: asset.name, alt: alt || undefined },
-                      ])
-                    }}
-                  />
-                  <div className='flex flex-wrap gap-1'>
-                    <Button
-                      size='xs'
-                      variant='outline'
-                      disabled={busy}
-                      onClick={() =>
-                        setBody(
-                          `${body ?? entry.body}\n\n${getProjectMedia({ path: asset.name }).media ? '!' : ''}[${asset.name}](./${encodeURIComponent(asset.name)})`,
-                        )
-                      }
-                    >
-                      Insert reference
-                    </Button>
-                    <Button
-                      size='xs'
-                      variant='outline'
-                      disabled={disabled}
-                      onClick={() => setMediaRename({ name: asset.name, to: asset.name })}
-                    >
-                      Rename
-                    </Button>
-                    <Button
-                      size='xs'
-                      variant='ghost'
-                      disabled={disabled}
-                      onClick={() =>
-                        setConfirmation({
-                          title: 'Remove attachment?',
-                          message:
-                            asset.name +
-                            ' will be removed from the repository directory.',
-                          action: 'Remove attachment',
-                          confirm: () =>
-                            runMutation({
-                              action: 'remove-media',
-                              id,
-                              expected: entry.token,
-                              name: asset.name,
-                              confirm: true,
-                            }),
-                        })
-                      }
-                    >
-                      Remove
-                    </Button>
-                  </div>
-                </div>
+                <ContentMediaItem
+                  key={asset.name}
+                  asset={asset}
+                  path={`${entry.path}/${asset.name}`}
+                  src={useMedia(asset.name)}
+                  active={props.active}
+                  alt={metadata.media.find((item) => item.path === asset.name)?.alt ?? ''}
+                  busy={busy}
+                  disabled={disabled}
+                  onAltChange={(alt) =>
+                    changeField('media', [
+                      ...metadata.media.filter((item) => item.path !== asset.name),
+                      { path: asset.name, alt: alt || undefined },
+                    ])
+                  }
+                  onInsert={() =>
+                    setBody(
+                      `${body ?? entry.body}\n\n${getProjectMedia({ path: asset.name }).media ? '!' : ''}[${asset.name}](./${encodeURIComponent(asset.name)})`,
+                    )
+                  }
+                  onRename={() => setMediaRename({ name: asset.name, to: asset.name })}
+                  onRemove={() =>
+                    setConfirmation({
+                      title: 'Remove attachment?',
+                      message: asset.name + ' will be removed from the repository directory.',
+                      action: 'Remove attachment',
+                      confirm: () =>
+                        runMutation({
+                          action: 'remove-media',
+                          id,
+                          expected: entry.token,
+                          name: asset.name,
+                          confirm: true,
+                        }),
+                    })
+                  }
+                  onError={setFeedback}
+                />
               ))}
               {mediaRename && (
                 <form

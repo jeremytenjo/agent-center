@@ -745,6 +745,13 @@ test('global writing style applies across projects with optional per-project ove
     typeId: 'content-agent',
     typeName: 'Content Agent',
     systemPrompt: 'Help draft posts.',
+    subject: { kind: 'post', contentId: 'post-123' },
   })
   assert.match(withOverride, /Writing style \(project override\):\nShort launch notes only\./)
+  assert.match(withOverride, /front matter id is `post-123`/)
+  assert.match(withOverride, /status: published/)
+
+  const { CONTENT_AGENT_TYPE_PROMPT } = await import('../src/schemas/agentType.schema')
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /status: published/)
+  assert.doesNotMatch(CONTENT_AGENT_TYPE_PROMPT, /leave the editorial status/)
 })

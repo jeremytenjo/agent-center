@@ -47,7 +47,7 @@ export async function conversationInstructions(props: {
     writingStyleSection,
     props.runtimeGuidance?.trim(),
     props.subject?.kind === 'post'
-      ? `This conversation is about one post: the Content Studio post whose front matter id is \`${props.subject.contentId}\`. Find its index.md under a content/posts/ folder before you work on it.`
+      ? `This conversation is about one post: the Content Studio post whose front matter id is \`${props.subject.contentId}\`. Find its index.md under a content/posts/ folder before you work on it. Keep its front matter \`status\` (\`draft\`, \`in-review\`, \`approved\`, \`scheduled\`, \`published\`, \`archived\`) up to date whenever the post's state changes — including setting \`status: published\` as soon as you publish it or the user confirms they published it.`
       : undefined,
   ]
     .filter(Boolean)

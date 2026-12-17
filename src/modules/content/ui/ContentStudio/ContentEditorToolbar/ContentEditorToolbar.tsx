@@ -20,6 +20,8 @@ import {
   TooltipTrigger,
 } from '../../../../../components/ui/tooltip'
 import { cn } from '../../../../../lib/utils'
+import type { ContentReference } from '../studioApi'
+import { PostPublishButton } from '../PostPublishButton/PostPublishButton'
 
 const saveShortcut =
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
@@ -42,6 +44,8 @@ export function ContentEditorToolbar(props: {
   onSave: () => void
   onToggleInspector: () => void
   onGenerate?: () => void
+  /** Local project post reference, used to ask the post's agent to publish. */
+  publish?: { reference: ContentReference; onError: (error: unknown) => void }
   /** Extra actions, such as opening the post's agent. */
   actions?: ReactNode
 }) {
@@ -107,6 +111,16 @@ export function ContentEditorToolbar(props: {
           </TooltipTrigger>
           <TooltipContent side='bottom'>Save ({saveShortcut})</TooltipContent>
         </Tooltip>
+        {props.publish && (
+          <PostPublishButton
+            reference={props.publish.reference}
+            title={props.title}
+            path={props.path}
+            dirty={props.dirty}
+            disabled={props.busy}
+            onError={props.publish.onError}
+          />
+        )}
         {props.onGenerate && (
           <DropdownMenu>
             <Tooltip>

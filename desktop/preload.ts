@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
     ipcRenderer.invoke('permissions:request', permission),
   focusWindow: () => ipcRenderer.send('window:focus'),
   showTitleBarMenu: (props: unknown) => ipcRenderer.send('window:title-menu', props),
+  reloadHost: () => ipcRenderer.send('window:reload-host'),
   onTitleBarMenuAction: (callback: (action: string) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, action: string) =>
       callback(action)
@@ -67,7 +68,8 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
     ipcRenderer.invoke('project:create-reveal', name),
   showProjects: () => ipcRenderer.invoke('project:home'),
   removeProject: () => ipcRenderer.invoke('project:remove'),
-  revealProject: () => ipcRenderer.invoke('project:reveal'),
+  revealProject: (relativePath?: string) =>
+    ipcRenderer.invoke('project:reveal', relativePath),
   hostStatus: () => ipcRenderer.invoke('host:status'),
   updateHost: (selection?: unknown) => ipcRenderer.invoke('host:update', selection),
   onOpenPromotion: (callback: () => void) => {
