@@ -153,6 +153,14 @@ export function JobsPanel(props: {
                   setOpenId(job.id)
                 }}
                 onToggle={(on) => toggle(job, on)}
+                onRun={() =>
+                  act(() =>
+                    runJobNow({
+                      id: job.id,
+                      onOpenConversation: props.onOpenConversation,
+                    }),
+                  )
+                }
               />
             ))}
       </div>

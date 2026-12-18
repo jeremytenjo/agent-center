@@ -2,6 +2,8 @@ import { StrictMode, Suspense, useEffect, type ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import './styles.css'
+import { AppErrorBoundary } from './components/AppErrorBoundary/AppErrorBoundary'
+import { Skeleton } from './components/ui/skeleton'
 import { setProjectStartup } from './lib/projectStartup/projectStartup'
 import { setProjectStorageScope } from './lib/projectStorage/projectStorage'
 import { restoreLastAgentChat } from './lib/agentFeatureUrl'
@@ -55,6 +57,12 @@ async function start(): Promise<void> {
   setProjectStorageScope({ scope: storageScope })
   restoreLastAgentChat()
 
+  const fallback = (
+    <div className='flex h-full flex-col gap-4 bg-background p-6'>
+      <Skeleton className='h-12 w-full rounded-lg' />
+      <Skeleton className='h-64 w-full rounded-xl' />
+    </div>
+  )
   const renderer = createRoot(root)
   const render = (props: { App?: ComponentType }) => {
     const content = props.App ? <props.App /> : null
@@ -67,17 +75,21 @@ async function start(): Promise<void> {
             <ProjectShellPainted />
             <div className='flex min-h-0 flex-1 overflow-hidden'>
               <div className='min-w-0 flex-1 overflow-hidden [&_.h-screen]:h-full [&_.min-h-screen]:min-h-full'>
-                <Suspense>{content}</Suspense>
+                <AppErrorBoundary>
+                  <Suspense fallback={fallback}>{content}</Suspense>
+                </AppErrorBoundary>
               </div>
               {/* The output of a running Agent Center update or promotion. */}
               {HostUpdateLogSidebar ? <HostUpdateLogSidebar /> : null}
             </div>
           </div>
         ) : (
-          <Suspense>
-            {content}
-            <ProjectShellPainted />
-          </Suspense>
+          <AppErrorBoundary>
+            <Suspense fallback={fallback}>
+              {content}
+              <ProjectShellPainted />
+            </Suspense>
+          </AppErrorBoundary>
         )}
       </StrictMode>,
     )

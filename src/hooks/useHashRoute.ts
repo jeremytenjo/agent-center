@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { startTransition, useCallback, useEffect, useState } from 'react'
 
 import { withAgentCenterParams } from '../lib/agentFeatureUrl'
 
@@ -191,7 +191,8 @@ export function useHashRoute(): {
   const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash))
 
   useEffect(() => {
-    const onChange = (): void => setRoute(parseHash(window.location.hash))
+    const onChange = (): void =>
+      startTransition(() => setRoute(parseHash(window.location.hash)))
     window.addEventListener('hashchange', onChange)
     return () => window.removeEventListener('hashchange', onChange)
   }, [])

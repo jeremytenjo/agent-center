@@ -1,3 +1,5 @@
+import { PlayIcon } from 'lucide-react'
+
 import type { JobSummary } from '../../../../schemas/job.schema'
 import { cn } from '../../../../lib/utils'
 import { Button } from '../../../../components/ui/button'
@@ -14,9 +16,11 @@ export function JobCard(props: {
   busy: boolean
   onOpen: () => void
   onToggle: (on: boolean) => void
+  onRun?: () => void
 }) {
   const { job } = props
   const added = job.state !== 'add'
+  const canRun = added && job.kind === 'scheduled' && job.state !== 'settingUp'
   return (
     <Card className='gap-0 py-0 transition-colors hover:ring-foreground/20 motion-reduce:transition-none'>
       <button
@@ -64,14 +68,29 @@ export function JobCard(props: {
         <p className='line-clamp-3 text-sm text-pretty text-muted-foreground'>
           {job.description}
         </p>
-        <p
-          className={cn(
-            'mt-auto truncate border-t border-border pt-3 text-xs text-muted-foreground',
-            job.problem && 'text-destructive',
-          )}
-        >
-          {jobRunLine({ job }).text}
-        </p>
+        <div className='mt-auto flex items-center justify-between gap-2 border-t border-border pt-3'>
+          <p
+            className={cn(
+              'min-w-0 truncate text-xs text-muted-foreground',
+              job.problem && 'text-destructive',
+            )}
+          >
+            {jobRunLine({ job }).text}
+          </p>
+          {canRun && props.onRun ? (
+            <Button
+              size='sm'
+              variant='ghost'
+              className='h-6 shrink-0 px-2 text-xs'
+              disabled={props.busy}
+              onClick={props.onRun}
+              aria-label={`Run ${job.name}`}
+            >
+              <PlayIcon data-icon='inline-start' className='size-3' />
+              Run
+            </Button>
+          ) : null}
+        </div>
       </div>
     </Card>
   )

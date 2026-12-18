@@ -166,7 +166,7 @@ export function PersonalAssistantPage(props: {
               New chat
             </Button>
           </div>
-          <div className='flex min-h-0 flex-1 flex-col'>
+          <div className='flex min-h-0 flex-1 flex-col p-4'>
             {selectedId ? (
               <AgentConversationPane
                 key={selectedId}
