@@ -80,6 +80,7 @@ export function createPhoneAccess(props: {
     devices,
     pairing,
     projects: props.projects,
+    personalRoot: props.settingsRoot,
     serverFor: async (directory) => {
       const windowUrl = props.windowServerUrl(directory)
       if (windowUrl) return { url: windowUrl }
@@ -93,6 +94,7 @@ export function createPhoneAccess(props: {
   const sources = createPhonePushSources()
   const pushes = createPhonePushWatcher({
     projects: props.projects,
+    personalRoot: props.settingsRoot,
     ...sources,
     targets: () => devices.pushTargets().targets,
     // Push services need an https contact; the tailnet address is Agent Center's own.

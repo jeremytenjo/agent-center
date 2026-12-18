@@ -7,6 +7,7 @@ import {
 } from 'node:http'
 
 import {
+  isPersonalPhoneApiRequestAllowed,
   isPhoneApiRequestAllowed,
   phonePushSubscriptionSchema,
 } from '../../../src/modules/phoneAccess/core'
@@ -99,6 +100,8 @@ export function createPhoneGateway(props: {
   devices: PhoneDevices
   pairing: PhonePairingCodes
   projects: () => Project[]
+  /** Personal Assistant's global workspace root, served under `/personal/api/*`. */
+  personalRoot?: () => string
   serverFor: (
     directory: string,
   ) => Promise<{ url: string; holdStream?: () => () => void }>
@@ -193,7 +196,11 @@ export function createPhoneGateway(props: {
       return sendJson(response, 200, { paired: true })
     }
 
-    if (url.pathname.startsWith('/gateway/') || url.pathname.startsWith('/p/')) {
+    if (
+      url.pathname.startsWith('/gateway/') ||
+      url.pathname.startsWith('/p/') ||
+      url.pathname.startsWith('/personal/')
+    ) {
       if (!device)
         return sendError(response, 401, 'Pair this phone with Agent Center first.')
     }
@@ -245,7 +252,29 @@ export function createPhoneGateway(props: {
       })
     }
 
-    if (url.pathname.startsWith('/gateway/') || url.pathname.startsWith('/p/'))
+    const personalRequest = /^\/personal(\/api\/.*)$/.exec(url.pathname)
+    if (personalRequest) {
+      const root = props.personalRoot?.()
+      if (!root) return sendError(response, 404, 'Personal Assistant is not available.')
+      if (
+        !isPersonalPhoneApiRequestAllowed({ method, pathname: personalRequest[1] })
+          .allowed
+      )
+        return sendError(response, 403, 'This action is only available on your Mac.')
+      return proxy({
+        request,
+        response,
+        project: { name: 'Personal Assistant', path: root, available: true },
+        apiPath: personalRequest[1],
+        search: url.search,
+      })
+    }
+
+    if (
+      url.pathname.startsWith('/gateway/') ||
+      url.pathname.startsWith('/p/') ||
+      url.pathname.startsWith('/personal/')
+    )
       return sendError(response, 404, 'Not found.')
     if (method !== 'GET' && method !== 'HEAD')
       return sendError(response, 405, 'Not allowed.')

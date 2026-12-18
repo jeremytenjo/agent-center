@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
 
 export type ProjectTab = 'conversations' | 'features'
+export type PersonalTab = 'conversations' | 'jobs'
 
 export type PhoneRoute =
   | { name: 'projects' }
   | { name: 'pair'; code: string }
+  | { name: 'personal'; tab: PersonalTab }
+  | { name: 'personalConversation'; conversationId: string }
   | { name: 'project'; projectId: string; tab: ProjectTab }
   | { name: 'conversation'; projectId: string; conversationId: string }
   | { name: 'feature'; projectId: string; featureId: string }
@@ -19,6 +22,18 @@ export function parsePhoneRoute(hash: string): { route: PhoneRoute } {
   const segments = hash.replace(/^#\/?/, '').split('/').filter(Boolean)
   if (segments[0] === 'pair' && segments[1])
     return { route: { name: 'pair', code: segments[1] } }
+  if (segments[0] === 'personal') {
+    if (segments[1] === 'c' && segments[2] && conversationIdPattern.test(segments[2]))
+      return {
+        route: { name: 'personalConversation', conversationId: segments[2] },
+      }
+    return {
+      route: {
+        name: 'personal',
+        tab: segments[1] === 'jobs' ? 'jobs' : 'conversations',
+      },
+    }
+  }
   const projectId = segments[0] === 'p' ? segments[1] : undefined
   if (!projectId || !/^[a-f0-9]{16}$/.test(projectId))
     return { route: { name: 'projects' } }
@@ -43,6 +58,9 @@ export function parsePhoneRoute(hash: string): { route: PhoneRoute } {
 
 export function phoneHref(route: PhoneRoute): string {
   if (route.name === 'pair') return `#/pair/${route.code}`
+  if (route.name === 'personal')
+    return route.tab === 'jobs' ? '#/personal/jobs' : '#/personal'
+  if (route.name === 'personalConversation') return `#/personal/c/${route.conversationId}`
   if (route.name === 'project')
     return route.tab === 'features'
       ? `#/p/${route.projectId}/features`

@@ -30,6 +30,11 @@ const ProjectsPage = lazy(() =>
     default: module.ProjectsPage,
   })),
 )
+const PersonalAssistantPage = lazy(() =>
+  import('./pages/PersonalAssistantPage/PersonalAssistantPage').then((module) => ({
+    default: module.PersonalAssistantPage,
+  })),
+)
 const AppSettingsPage = lazy(() =>
   import('./pages/AppSettingsPage/AppSettingsPage').then((module) => ({
     default: module.AppSettingsPage,
@@ -185,6 +190,14 @@ export function App() {
 
   if (route.name === 'projects')
     return <ProjectsPage onCurrentProject={() => navigate({ to: '#/' })} />
+  if (route.name === 'personal-assistant')
+    return (
+      <PersonalAssistantPage
+        tab={route.tab}
+        conversationId={route.conversationId}
+        onNavigate={(to) => navigate({ to })}
+      />
+    )
   if (route.name === 'app-settings')
     return (
       <AppSettingsPage

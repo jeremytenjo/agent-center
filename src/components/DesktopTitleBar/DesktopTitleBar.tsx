@@ -147,7 +147,10 @@ export function DesktopTitleBar() {
   const [workspaceError, setWorkspaceError] = useState('')
   const togglePinRef = useRef<() => Promise<void>>(async () => undefined)
   const { route } = useHashRoute()
-  const outsideProject = route.name === 'projects' || route.name === 'app-settings'
+  const outsideProject =
+    route.name === 'projects' ||
+    route.name === 'personal-assistant' ||
+    route.name === 'app-settings'
   const activeWorkspaceId = useActiveWorkspaceId()
   const agentsRail = useAgentRailOpen()
   const toggleAgentsRef = useRef(agentsRail.toggle)
@@ -293,7 +296,10 @@ export function DesktopTitleBar() {
     </>
   )
   const items: BreadcrumbItem[] = [
-    { label: 'Agent Center', href: withAgentCenterParams('#/projects') },
+    {
+      label: 'Agent Center',
+      ...(route.name === 'projects' ? {} : { href: withAgentCenterParams('#/projects') }),
+    },
   ]
   if (!outsideProject && projectName) {
     items.push({
@@ -340,6 +346,15 @@ export function DesktopTitleBar() {
   if (route.name === 'agent-types') {
     items.push({ label: 'Agent Types' })
     if (route.typeId) items.push({ label: route.typeId })
+  }
+  if (route.name === 'personal-assistant') {
+    items.push({
+      label: 'Personal Assistant',
+      ...(route.tab === 'jobs'
+        ? {}
+        : { href: withAgentCenterParams('#/personal-assistant') }),
+    })
+    if (route.tab === 'connections') items.push({ label: 'Connections' })
   }
   if (route.name === 'app-settings') items.push({ label: 'Settings' })
 

@@ -22,6 +22,7 @@ import { PhoneFeature } from '../PhoneFeature/PhoneFeature'
 import { PhoneFeatureAgent } from '../PhoneFeatureAgent/PhoneFeatureAgent'
 import { PhoneFeatures } from '../PhoneFeatures/PhoneFeatures'
 import { PhonePairing } from '../PhonePairing/PhonePairing'
+import { PhonePersonalAssistant } from '../PhonePersonalAssistant/PhonePersonalAssistant'
 import { PhoneProjects } from '../PhoneProjects/PhoneProjects'
 import { usePhoneRoute } from '../phoneRoute/phoneRoute'
 
@@ -32,9 +33,12 @@ export function PhoneApp() {
     revalidateOnFocus: true,
   })
   const projectId = 'projectId' in route ? route.projectId : null
-  // The shared API helpers reach the open project through the gateway. Set
-  // during render, because children fetch in effects that run before ours.
-  if (projectId) setApiBase(projectApiBase(projectId))
+  const isPersonal = route.name === 'personal' || route.name === 'personalConversation'
+  // The shared API helpers reach the open project (or Personal Assistant)
+  // through the gateway. Set during render, because children fetch in effects
+  // that run before ours.
+  if (isPersonal) setApiBase('/personal')
+  else if (projectId) setApiBase(projectApiBase(projectId))
 
   if (route.name === 'pair')
     return <PhonePairing code={route.code} onPaired={() => void session.mutate()} />
@@ -72,6 +76,16 @@ export function PhoneApp() {
         </EmptyHeader>
       </Empty>
     )
+  if (route.name === 'personalConversation')
+    return (
+      <PhoneConversation
+        key={route.conversationId}
+        projectId='personal'
+        conversationId={route.conversationId}
+        backHref='#/personal'
+      />
+    )
+  if (route.name === 'personal') return <PhonePersonalAssistant tab={route.tab} />
   if (projectId) return <ProjectScreen projectId={projectId} route={route} />
   return <PhoneProjects />
 }

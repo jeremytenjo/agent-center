@@ -80,9 +80,9 @@ import {
 import type { AgentModelConfig } from '../../../schemas/agentModel.schema'
 import type { ConversationHandoffMarker } from '../../../schemas/handoff.schema'
 import {
-  resolveHandoffCapability,
-  type HandoffCapability,
-} from '../../../modules/handoffs/server'
+  resolveConversationCapabilities,
+  type ConversationCapabilities,
+} from './utils/conversationCapabilities/conversationCapabilities'
 import {
   type CodexClient,
   type ConversationInspection,
@@ -189,17 +189,17 @@ export function createConversationRunner(props: {
 
   const promptFor = (
     conversation: ResolvedConversation['conversation'],
-    handoff: HandoffCapability,
+    capabilities: ConversationCapabilities,
   ) =>
-    // The snapshot's type, prompt and subject, with the current handoff tools.
+    // The snapshot's type, prompt and subject, with current runtime tools.
     conversationInstructions({
       ...conversation,
       root: props.root,
-      runtimeGuidance: handoff.guidance,
+      runtimeGuidance: capabilities.guidance,
     })
-  // The handoff tools and guidance this turn gets, bound to the conversation by its credential.
-  const handoffFor = async (conversation: ResolvedConversation['conversation']) =>
-    (await resolveHandoffCapability({ root: props.root, conversation })).capability
+  const capabilitiesFor = async (conversation: ResolvedConversation['conversation']) =>
+    (await resolveConversationCapabilities({ root: props.root, conversation }))
+      .capabilities
 
   const finishDsh = (
     job: DshJob,
@@ -337,9 +337,9 @@ export function createConversationRunner(props: {
         : props.root
     const featureSnapshot = await snapshotFeatureTree({ root: props.root })
     const { featuresPath } = await resolveFeaturesRoot({ root: props.root })
-    const handoff = await handoffFor(args.conversation)
-    const additionalServers = handoff.server ? [handoff.server] : []
-    const prompt = await promptFor(args.conversation, handoff)
+    const capabilities = await capabilitiesFor(args.conversation)
+    const additionalServers = capabilities.servers
+    const prompt = await promptFor(args.conversation, capabilities)
     const runtime = args.model.runtime
     if (runtime === 'codex') throw new Error('Codex requires its app server.')
     const runtimeLabel =
@@ -610,8 +610,8 @@ export function createConversationRunner(props: {
             })
           ).path
         : props.root
-    const handoff = await handoffFor(args.conversation)
-    const capabilityKey = JSON.stringify(handoff.server ?? null)
+    const capabilities = await capabilitiesFor(args.conversation)
+    const capabilityKey = JSON.stringify(capabilities.servers)
     const previous = codexClients.get(args.conversation.id)
     // The app server keeps its MCP servers for its lifetime; restart it when they change.
     if (previous && !previous.busy && previous.capabilityKey !== capabilityKey) {
@@ -627,7 +627,7 @@ export function createConversationRunner(props: {
         typeName: args.conversation.typeName,
         connection: args.connection,
         runtimeRoot,
-        additionalServers: handoff.server ? [handoff.server] : [],
+        additionalServers: capabilities.servers,
         codexClients,
         enqueueSettle,
       }))
@@ -645,7 +645,7 @@ export function createConversationRunner(props: {
           cwd: runtimeRoot,
           model: args.model.model,
           approvalPolicy: 'never',
-          developerInstructions: await promptFor(args.conversation, handoff),
+          developerInstructions: await promptFor(args.conversation, capabilities),
         })
         const threadId = result?.thread?.id
         if (typeof threadId !== 'string' || !threadId)
@@ -681,8 +681,8 @@ export function createConversationRunner(props: {
             // A resumed thread keeps the instructions it started with, so current
             // handoff guidance rides along with each message instead.
             text:
-              args.conversation.threadId && handoff.guidance
-                ? `${handoff.guidance}\n\n${args.message}`
+              args.conversation.threadId && capabilities.guidance
+                ? `${capabilities.guidance}\n\n${args.message}`
                 : args.message,
             text_elements: [],
           },

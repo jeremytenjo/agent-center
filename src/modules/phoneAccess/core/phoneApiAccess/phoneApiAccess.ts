@@ -37,12 +37,34 @@ const allowed: { method: string; path: RegExp }[] = [
   },
 ]
 
+const job = '/api/jobs/[a-z0-9][a-z0-9-]{0,63}'
+
+/** Extra routes allowed only on `/personal/api/*` (Personal Assistant Jobs). */
+const personalAllowed: { method: string; path: RegExp }[] = [
+  { method: 'GET', path: /^\/api\/jobs$/ },
+  { method: 'GET', path: new RegExp(`^${job}$`) },
+  { method: 'POST', path: new RegExp(`^${job}/(on|run)$`) },
+]
+
 export function isPhoneApiRequestAllowed(props: { method: string; pathname: string }): {
   allowed: boolean
 } {
   const method = props.method.toUpperCase()
   return {
     allowed: allowed.some(
+      (rule) => rule.method === method && rule.path.test(props.pathname),
+    ),
+  }
+}
+
+export function isPersonalPhoneApiRequestAllowed(props: {
+  method: string
+  pathname: string
+}): { allowed: boolean } {
+  if (isPhoneApiRequestAllowed(props).allowed) return { allowed: true }
+  const method = props.method.toUpperCase()
+  return {
+    allowed: personalAllowed.some(
       (rule) => rule.method === method && rule.path.test(props.pathname),
     ),
   }

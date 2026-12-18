@@ -30,6 +30,8 @@ export const PUSH_POLL_MS = 4000
  */
 export function createPhonePushWatcher(props: {
   projects: () => Project[]
+  /** Personal Assistant's global root, watched for turns & scheduled job runs. */
+  personalRoot?: () => string
   readConversations: (directory: string) => Promise<PushConversation[]>
   readAttention: (directory: string) => Promise<PushAttention[]>
   readLastAgentText: (
@@ -46,7 +48,10 @@ export function createPhonePushWatcher(props: {
   let timer: NodeJS.Timeout | undefined
   let running: Promise<void> | undefined
 
-  const checkProject = async (project: Project, targets: Target[]): Promise<void> => {
+  const checkProject = async (
+    project: Project & { personal?: boolean },
+    targets: Target[],
+  ): Promise<void> => {
     const [conversations, attention] = await Promise.all([
       props.readConversations(project.path),
       props.readAttention(project.path).catch(() => []),
@@ -72,13 +77,19 @@ export function createPhonePushWatcher(props: {
           projectName: project.name,
           ...(lastAgentText ? { lastAgentText } : {}),
         })
+        const route = project.personal
+          ? {
+              url: `/#/personal/c/${event.conversationId}`,
+              tag: `personal:${event.conversationId}`,
+            }
+          : pushRoute({
+              projectId,
+              conversationId: event.conversationId,
+              ...(event.feature ? { feature: event.feature } : {}),
+            })
         const payload: PhonePushPayload = {
           ...text,
-          ...pushRoute({
-            projectId,
-            conversationId: event.conversationId,
-            ...(event.feature ? { feature: event.feature } : {}),
-          }),
+          ...route,
         }
         await Promise.all(
           targets.map(async (target) => {
@@ -98,7 +109,20 @@ export function createPhonePushWatcher(props: {
         states.clear()
         return
       }
-      const projects = props.projects().filter((project) => project.available)
+      const personal = props.personalRoot?.()
+      const projects: (Project & { personal?: boolean })[] = [
+        ...(personal
+          ? [
+              {
+                name: 'Personal Assistant',
+                path: personal,
+                available: true,
+                personal: true,
+              },
+            ]
+          : []),
+        ...props.projects().filter((project) => project.available),
+      ]
       const known = new Set(projects.map((project) => project.path))
       ;[...states.keys()].forEach((path) => {
         if (!known.has(path)) states.delete(path)

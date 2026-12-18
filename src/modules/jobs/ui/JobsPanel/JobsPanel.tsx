@@ -1,0 +1,161 @@
+import { PlusIcon } from 'lucide-react'
+import { useState } from 'react'
+
+import { useApiResource } from '../../../../hooks/useApiResource'
+import { jobListResponseSchema, type JobSummary } from '../../../../schemas/job.schema'
+import { ErrorState } from '../../../../components/ui/Ui'
+import { Alert, AlertDescription, AlertTitle } from '../../../../components/ui/alert'
+import { Button } from '../../../../components/ui/button'
+import { Skeleton } from '../../../../components/ui/skeleton'
+import { JobCard } from '../JobCard/JobCard'
+import { JobDetail } from '../JobDetail/JobDetail'
+import {
+  addJob,
+  removeJob,
+  runJobNow,
+  setJobOn,
+  startNewJob,
+} from '../utils/jobsApi/jobsApi'
+
+const JOB_EVENTS = { types: ['jobs-changed', 'agent-conversations-changed'] }
+
+type JobLike = Pick<JobSummary, 'id' | 'name' | 'habit'>
+
+const seenOf = (job: JobLike) => ({
+  name: job.name,
+  ...(job.habit ? { habit: job.habit } : {}),
+})
+
+/**
+ * Personal Assistant's Jobs panel: scheduled recurring work and global habits.
+ * Adding one starts a Personal Assistant conversation that sets it up; its
+ * switch pauses it.
+ */
+export function JobsPanel(props: {
+  onOpenConversation?: (conversationId: string) => void
+}) {
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const { data, error, loading, refresh } = useApiResource({
+    path: '/api/jobs',
+    schema: jobListResponseSchema,
+    events: JOB_EVENTS,
+    pollMs: 30_000,
+  })
+
+  const act = async (run: () => Promise<void>) => {
+    setBusy(true)
+    setActionError(null)
+    try {
+      await run()
+    } catch (reason) {
+      setActionError(reason instanceof Error ? reason.message : String(reason))
+    } finally {
+      setBusy(false)
+      refresh()
+    }
+  }
+
+  const toggle = (job: JobLike, on: boolean) =>
+    act(() => setJobOn({ id: job.id, on, seen: seenOf(job) }))
+
+  if (openId)
+    return (
+      <JobDetail
+        id={openId}
+        busy={busy}
+        error={actionError}
+        onBack={() => {
+          setActionError(null)
+          setOpenId(null)
+        }}
+        onAdd={(job) =>
+          act(() =>
+            addJob({
+              id: job.id,
+              seen: seenOf(job),
+              onOpenConversation: props.onOpenConversation,
+            }),
+          )
+        }
+        onToggle={toggle}
+        onRun={(job, scheduleId) =>
+          act(() =>
+            runJobNow({
+              id: job.id,
+              scheduleId,
+              onOpenConversation: props.onOpenConversation,
+            }),
+          )
+        }
+        onRemove={(job) =>
+          act(async () => {
+            await removeJob({ id: job.id })
+            setOpenId(null)
+          })
+        }
+        onOpenConversation={props.onOpenConversation}
+      />
+    )
+
+  const jobs = data?.jobs ?? []
+  return (
+    <div className='mx-auto flex w-full max-w-5xl flex-col gap-6 p-6'>
+      <div className='flex flex-wrap items-start justify-between gap-4'>
+        <div className='flex max-w-xl flex-col gap-1'>
+          <h2 className='text-2xl font-semibold text-balance'>Jobs</h2>
+          <p className='text-sm text-pretty text-muted-foreground'>
+            Recurring work and habits run by your Personal Assistant across all projects.
+            Add one and your assistant sets it up with you; switch it off and on whenever
+            you like.
+          </p>
+        </div>
+        <Button
+          variant='outline'
+          onClick={() =>
+            act(() => startNewJob({ onOpenConversation: props.onOpenConversation }))
+          }
+          disabled={busy}
+        >
+          <PlusIcon data-icon='inline-start' />
+          New job
+        </Button>
+      </div>
+      {actionError ? <p className='text-sm text-destructive'>{actionError}</p> : null}
+      {error ? <ErrorState message={error} onRetry={refresh} /> : null}
+      {data?.errors.length ? (
+        <Alert>
+          <AlertTitle>Some custom jobs could not be read</AlertTitle>
+          <AlertDescription>
+            <ul className='flex flex-col gap-1'>
+              {data.errors.map((item) => (
+                <li key={item.file}>
+                  {item.file}: {item.message}
+                </li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3'>
+        {loading && !data
+          ? Array.from({ length: 4 }, (_, index) => (
+              <Skeleton key={index} className='h-64 rounded-xl' />
+            ))
+          : jobs.map((job) => (
+              <JobCard
+                key={job.id}
+                job={job}
+                busy={busy}
+                onOpen={() => {
+                  setActionError(null)
+                  setOpenId(job.id)
+                }}
+                onToggle={(on) => toggle(job, on)}
+              />
+            ))}
+      </div>
+    </div>
+  )
+}

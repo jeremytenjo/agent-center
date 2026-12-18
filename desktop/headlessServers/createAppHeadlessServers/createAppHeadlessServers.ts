@@ -20,12 +20,13 @@ export function createAppHeadlessServers(props: {
 }) {
   const headless = createHeadlessServers({
     start: async (directory) => {
+      const globalRoot = props.settingsRoot()
       const started = await startProjectServer({
         home: props.home,
         userData: props.userData,
         directory,
-        isHome: false,
-        globalSettingsRoot: props.settingsRoot(),
+        isHome: directory === globalRoot,
+        globalSettingsRoot: globalRoot,
       })
       const stop = () => stopProjectServer({ server: started.server, url: started.url })
       if (!(await started.ready)) {

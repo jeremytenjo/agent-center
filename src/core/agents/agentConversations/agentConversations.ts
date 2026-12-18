@@ -28,7 +28,7 @@ import {
   agentConversationUpdateInputSchema,
   CONTENT_AGENT_TYPE_ID,
   CUSTOM_AGENT_CREATOR_TYPE_ID,
-  RECIPE_AGENT_TYPE_ID,
+  PERSONAL_ASSISTANT_TYPE_ID,
   DATABASE_UPDATE_AGENT_TYPE_ID,
   MANAGER_AGENT_TYPE_ID,
   SETUP_ASSISTANT_AGENT_TYPE_ID,
@@ -389,17 +389,16 @@ export async function createAgentConversation(props: {
     modelId: input.modelId ?? resolved.modelId,
     effort: input.effort ?? resolved.effort,
     // The Content Agent edits posts in the repository, so Content Studio shows
-    // its changes live; the Database Update Agent, Custom Agent Creator, Recipe
-    // Agent, Agent
-    // Center Assistant, and Task conversations also run directly in the main
-    // checkout rather than an isolated agent worktree.
+    // its changes live; the Database Update Agent, Custom Agent Creator,
+    // Personal Assistant, Agent Center Assistant, and Task conversations also
+    // run directly in the main checkout rather than an isolated agent worktree.
     agentWorktree:
       input.subject ||
       (type.builtIn &&
         (type.id === DATABASE_UPDATE_AGENT_TYPE_ID ||
           type.id === CONTENT_AGENT_TYPE_ID ||
           type.id === CUSTOM_AGENT_CREATOR_TYPE_ID ||
-          type.id === RECIPE_AGENT_TYPE_ID ||
+          type.id === PERSONAL_ASSISTANT_TYPE_ID ||
           type.id === SETUP_ASSISTANT_AGENT_TYPE_ID ||
           type.id === 'task'))
         ? false

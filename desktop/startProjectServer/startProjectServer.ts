@@ -58,6 +58,7 @@ export async function startProjectServer(props: {
       AGENT_CENTER_SETTINGS_ROOT: settingsRoot,
       AGENT_CENTER_GLOBAL_SETTINGS_ROOT: props.globalSettingsRoot,
       AGENT_CENTER_PROJECT_SETTINGS_DIR: path.join(props.userData, 'project-settings'),
+      AGENT_CENTER_PROJECTS_FILE: path.join(props.userData, 'projects.json'),
       AGENT_CENTER_PROVIDER_SCOPE: props.isHome ? 'global' : 'project',
       ...props.env,
     },

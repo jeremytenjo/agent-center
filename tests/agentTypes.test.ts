@@ -77,7 +77,7 @@ test('seeds the built-in Agent Center type when the types file is missing', asyn
         'manager',
         'database-update-agent',
         'custom-agent-creator',
-        'recipe-agent',
+        'personal-assistant',
       ],
     )
   } finally {
@@ -121,7 +121,7 @@ test('folds the former custom Agent Center Assistant into the built-in type', as
         'manager',
         'database-update-agent',
         'custom-agent-creator',
-        'recipe-agent',
+        'personal-assistant',
       ],
     )
     assert.match(types[1]!.description ?? '', /Agent Center/)
@@ -159,7 +159,7 @@ test('creates, lists, and reloads a custom type from local storage', async () =>
         'manager',
         'database-update-agent',
         'custom-agent-creator',
-        'recipe-agent',
+        'personal-assistant',
         'release-notes',
       ],
     )
@@ -312,7 +312,7 @@ test('deletes an unreferenced custom type but never the built-in type', async ()
         'manager',
         'database-update-agent',
         'custom-agent-creator',
-        'recipe-agent',
+        'personal-assistant',
       ],
     )
     assert.equal(

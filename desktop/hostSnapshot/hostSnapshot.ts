@@ -265,6 +265,7 @@ export async function buildDesktop(props: {
   const { build } = await import('esbuild')
   const browserMcpEntry = path.join(props.path, 'src/mcp/browserServer.ts')
   const handoffMcpEntry = path.join(props.path, 'src/mcp/handoffServer.ts')
+  const gmailMcpEntry = path.join(props.path, 'src/mcp/gmailServer.ts')
   const projectWheelPreloadEntry = path.join(
     props.path,
     'desktop/projectWheel/projectWheelPreload.ts',
@@ -279,6 +280,7 @@ export async function buildDesktop(props: {
       notificationWorker: 'desktop/notifications/notificationWorker.ts',
       ...(existsSync(browserMcpEntry) ? { browserMcp: 'src/mcp/browserServer.ts' } : {}),
       ...(existsSync(handoffMcpEntry) ? { handoffMcp: 'src/mcp/handoffServer.ts' } : {}),
+      ...(existsSync(gmailMcpEntry) ? { gmailMcp: 'src/mcp/gmailServer.ts' } : {}),
       ...(existsSync(projectWheelPreloadEntry)
         ? { projectWheelPreload: 'desktop/projectWheel/projectWheelPreload.ts' }
         : {}),

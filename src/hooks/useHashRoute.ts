@@ -34,8 +34,15 @@ export type AppSettingsTab =
 export type DebugSection = 'terminal-processes'
 export type ContentStudioSection = 'social-accounts' | 'portfolio' | 'writing-style'
 
+export type PersonalAssistantTab = 'jobs' | 'connections'
+
 export type Route =
   | { name: 'projects' }
+  | {
+      name: 'personal-assistant'
+      tab: PersonalAssistantTab
+      conversationId?: string
+    }
   | { name: 'app-settings'; tab: 'ai-providers' }
   | { name: 'app-settings'; tab: 'agent-types'; typeId?: string }
   | { name: 'app-settings'; tab: 'content-studio'; section: ContentStudioSection }
@@ -78,6 +85,16 @@ export function parseHash(hash: string): Route {
     }
   }
   if (segments[0] === 'projects') return { name: 'projects' }
+  if (segments[0] === 'personal-assistant') {
+    const tab: PersonalAssistantTab =
+      segments[1] === 'connections' ? 'connections' : 'jobs'
+    const conversationId = new URLSearchParams(query).get('conversation') ?? undefined
+    return {
+      name: 'personal-assistant',
+      tab,
+      ...(conversationId ? { conversationId } : {}),
+    }
+  }
   if (segments[0] === 'content-studio')
     return { name: 'workspace', studioScope: 'active' }
   if (segments[0] === 'settings')

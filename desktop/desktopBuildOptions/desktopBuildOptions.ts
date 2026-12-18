@@ -15,6 +15,7 @@ export function desktopBuildOptions(): { options: BuildOptions } {
         notificationWorker: 'desktop/notifications/notificationWorker.ts',
         browserMcp: 'src/mcp/browserServer.ts',
         handoffMcp: 'src/mcp/handoffServer.ts',
+        gmailMcp: 'src/mcp/gmailServer.ts',
       },
       outdir: 'desktop/.build',
       outExtension: { '.js': '.cjs' },

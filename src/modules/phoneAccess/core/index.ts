@@ -9,7 +9,10 @@ export {
   type PhoneDeviceView,
   type PhonePairing,
 } from './phoneAccessSettings/phoneAccessSettings'
-export { isPhoneApiRequestAllowed } from './phoneApiAccess/phoneApiAccess'
+export {
+  isPersonalPhoneApiRequestAllowed,
+  isPhoneApiRequestAllowed,
+} from './phoneApiAccess/phoneApiAccess'
 export {
   isAllowedPushEndpoint,
   phonePushPayloadSchema,

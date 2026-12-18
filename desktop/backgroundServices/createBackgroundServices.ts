@@ -1,11 +1,14 @@
+import type { BrowserWindow } from 'electron'
+
 import type { AgentCenterBuild } from '../buildIdentity/buildIdentity'
 import { createAppHeadlessServers } from '../headlessServers/createAppHeadlessServers/createAppHeadlessServers'
+import { createAppJobScheduler } from '../jobScheduler/createAppJobScheduler/createAppJobScheduler'
+import { registerPersonalConnectionsIpc } from '../personalConnectionsIpc/personalConnectionsIpc'
 import { createPhoneAccess } from '../phoneGateway/createPhoneAccess/createPhoneAccess'
-import { createAppRecipeScheduler } from '../recipeScheduler/createAppRecipeScheduler/createAppRecipeScheduler'
 
 /**
- * Background services that share one pool of windowless project servers:
- * phone access and the recipe scheduler.
+ * Background services that share one pool of windowless servers:
+ * phone access and the global Personal Assistant job scheduler.
  */
 export function createBackgroundServices(props: {
   build: AgentCenterBuild
@@ -17,7 +20,7 @@ export function createBackgroundServices(props: {
   windowServer: (
     directory: string,
   ) => { serverUrl?: string; publishingHostToken?: string } | undefined
-  isAppWindow: (sender: Electron.WebContents) => boolean
+  windowOf: (sender: Electron.WebContents) => BrowserWindow | undefined
   reportError: (error: unknown) => void
 }) {
   const headless = createAppHeadlessServers({
@@ -32,30 +35,34 @@ export function createBackgroundServices(props: {
     projects: props.projects,
     windowServerUrl: (directory) => props.windowServer(directory)?.serverUrl,
     headless,
-    isAppWindow: props.isAppWindow,
+    isAppWindow: (sender) => Boolean(props.windowOf(sender)),
     reportError: props.reportError,
   })
-  const recipeScheduler = createAppRecipeScheduler({
+  const jobScheduler = createAppJobScheduler({
     build: props.build,
-    projects: props.projects,
+    globalRoot: props.settingsRoot,
     windowServer: props.windowServer,
     headless,
     reportError: props.reportError,
   })
   return {
     phoneAccess,
-    recipeScheduler,
+    jobScheduler,
     start(): void {
+      registerPersonalConnectionsIpc({
+        settingsRoot: props.settingsRoot,
+        windowOf: props.windowOf,
+      })
       phoneAccess.start()
-      recipeScheduler.start()
+      jobScheduler.start()
     },
     keepsRunning: (): boolean =>
-      phoneAccess.keepsRunning() || recipeScheduler.keepsRunning(),
-    trayLine: (): string | undefined => recipeScheduler.trayLine(),
+      phoneAccess.keepsRunning() || jobScheduler.keepsRunning(),
+    trayLine: (): string | undefined => jobScheduler.trayLine(),
     async dispose(): Promise<void> {
       await Promise.all([
         phoneAccess.dispose(),
-        recipeScheduler.dispose(),
+        jobScheduler.dispose(),
         headless.dispose(),
       ])
     },

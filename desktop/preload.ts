@@ -27,6 +27,14 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
     ipcRenderer.invoke('publishing:oauth', input),
   confirmPublishing: (input: unknown) => ipcRenderer.invoke('publishing:confirm', input),
   choosePublishingFolder: () => ipcRenderer.invoke('publishing:choose-folder'),
+  gmailStatus: () => ipcRenderer.invoke('personalConnections:gmail-status'),
+  connectGmailCli: (input: unknown) =>
+    ipcRenderer.invoke('personalConnections:gmail-connect-cli', input),
+  connectGmail: (input: unknown) =>
+    ipcRenderer.invoke('personalConnections:gmail-connect', input),
+  cancelGmailConnect: () => ipcRenderer.invoke('personalConnections:gmail-cancel'),
+  testGmail: () => ipcRenderer.invoke('personalConnections:gmail-test'),
+  disconnectGmail: () => ipcRenderer.invoke('personalConnections:gmail-disconnect'),
   controlInitiative: (input: unknown) => ipcRenderer.invoke('handoffs:control', input),
   projectBootstrap: () => ipcRenderer.invoke('project:bootstrap'),
   saveProjectStartup: (snapshot: unknown) =>

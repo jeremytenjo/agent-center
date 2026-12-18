@@ -31,7 +31,11 @@ type Inspection = {
  * handoff are refused by the project server, because the gateway never
  * carries the desktop host token; the approval card shows that error.
  */
-export function PhoneConversation(props: { projectId: string; conversationId: string }) {
+export function PhoneConversation(props: {
+  projectId: string
+  conversationId: string
+  backHref?: string
+}) {
   const path = `/api/agent-conversations/${encodeURIComponent(props.conversationId)}`
   const inspection = useSWR(
     [props.projectId, path],
@@ -74,11 +78,14 @@ export function PhoneConversation(props: { projectId: string; conversationId: st
         conversation ? (conversation.title ?? conversation.typeName) : 'Conversation'
       }
       {...(conversation ? { subtitle: conversation.typeName } : {})}
-      backHref={phoneHref({
-        name: 'project',
-        projectId: props.projectId,
-        tab: 'conversations',
-      })}
+      backHref={
+        props.backHref ??
+        phoneHref({
+          name: 'project',
+          projectId: props.projectId,
+          tab: 'conversations',
+        })
+      }
       basePath={path}
       loaded={Boolean(conversation)}
       error={inspection.error}

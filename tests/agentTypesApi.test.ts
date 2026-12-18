@@ -137,7 +137,7 @@ test('agent type endpoints create, validate, update, archive, and delete locally
             'manager',
             'database-update-agent',
             'custom-agent-creator',
-            'recipe-agent',
+            'personal-assistant',
           ],
         )
 

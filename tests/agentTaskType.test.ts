@@ -33,7 +33,7 @@ test('the built-in Task type is startable without a feature and owns the task pr
       'database-update-agent',
       'feature-agent',
       'manager',
-      'recipe-agent',
+      'personal-assistant',
       'setup-assistant',
       'task',
     ])

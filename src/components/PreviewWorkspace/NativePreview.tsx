@@ -84,6 +84,37 @@ declare global {
       confirmPublishing?: (input: unknown) => Promise<unknown>
       /** Opens a folder picker for the portfolio website; resolves to null when cancelled. */
       choosePublishingFolder?: () => Promise<string | null>
+      gmailStatus?: () => Promise<{
+        connected: boolean
+        mode?: 'cli' | 'oauth'
+        cli?: 'antigravity' | 'gog' | 'gws' | 'gmail'
+        binaryPath?: string
+        account?: string
+        email?: string
+        clientId?: string
+        connectedAt?: string
+        detectedClis?: {
+          cli: 'antigravity' | 'gog' | 'gws' | 'gmail'
+          label: string
+          binaryPath?: string
+          note: string
+        }[]
+      }>
+      connectGmailCli?: (input: {
+        cli: 'antigravity' | 'gog' | 'gws' | 'gmail'
+        binaryPath?: string
+        account?: string
+      }) => Promise<{ connected: boolean; cli: string; connectedAt: string }>
+      connectGmail?: (input: { clientId: string; clientSecret?: string }) => Promise<{
+        connected?: boolean
+        cancelled?: boolean
+        email?: string
+        clientId?: string
+        connectedAt?: string
+      }>
+      cancelGmailConnect?: () => Promise<{ cancelled: boolean }>
+      testGmail?: () => Promise<{ ok: boolean; email: string }>
+      disconnectGmail?: () => Promise<{ connected: boolean }>
       /** Initiative decisions through the trusted desktop host (see desktop/handoffControl). */
       controlInitiative?: (input: unknown) => Promise<unknown>
       isAlwaysOnTop: () => Promise<boolean>

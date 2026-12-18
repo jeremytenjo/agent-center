@@ -741,8 +741,9 @@ async function openProjectsWindow(): Promise<void> {
     focusWindow(open)
     return
   }
-  const target = createAppWindow({ directory: home, projectsScreen: true })
-  await target.queue.enqueue(() => loadProject(target, home, true))
+  const root = globalSettingsRoot()
+  const target = createAppWindow({ directory: root, projectsScreen: true })
+  await target.queue.enqueue(() => loadProject(target, root, true))
 }
 
 /** Start the window's Agent Center server for `directory` and load its page. */
@@ -1000,8 +1001,9 @@ const backgroundServices = createBackgroundServices({
   userData,
   settingsRoot: globalSettingsRoot,
   projects: () => readProjects(projectFiles()).projects,
-  windowServer: (directory) => projectWindow(directory),
-  isAppWindow: (sender) => Boolean(windowFor(sender)),
+  windowServer: (directory) =>
+    directory === globalSettingsRoot() ? projectsWindow() : projectWindow(directory),
+  windowOf: (sender) => windowFor(sender)?.window,
   reportError,
 })
 async function showTrayMenu() {
