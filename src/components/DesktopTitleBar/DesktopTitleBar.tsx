@@ -31,6 +31,7 @@ import { getProjectStartup } from '../../lib/projectStartup/projectStartup'
 import { NEW_FEATURE_EVENT } from '../../lib/newFeatureEvent'
 import { requestOpenNotification } from '../../lib/openNotificationEvent'
 import { usePendingConversation } from '../../hooks/usePendingConversation/usePendingConversation'
+import { usePendingPersonalAssistant } from '../../hooks/usePendingPersonalAssistant/usePendingPersonalAssistant'
 import { NotificationPopover } from '../NotificationPopover/NotificationPopover'
 import { PanelTabsMenu } from './PanelTabsMenu/PanelTabsMenu'
 import { PhoneProjectQrDialog } from '../../modules/phoneAccess/ui'
@@ -157,6 +158,7 @@ export function DesktopTitleBar() {
   toggleAgentsRef.current = agentsRail.toggle
   const composerView = useComposerView()
   usePendingConversation()
+  usePendingPersonalAssistant()
   useEffect(() => {
     // The host hands over notifications opened from the bell or from macOS,
     // including one whose project was still loading.

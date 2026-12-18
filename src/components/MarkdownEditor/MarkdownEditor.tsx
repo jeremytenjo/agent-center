@@ -32,6 +32,13 @@ import { Input } from '../ui/input'
 import { Separator } from '../ui/separator'
 import { cn } from '../../lib/utils'
 import { markdownExtensions } from './utils/markdownExtensions'
+import { markdownDocumentClass } from '../../lib/markdownDocumentClass/markdownDocumentClass'
+import {
+  defaultSlashCommands,
+  type SlashCommand,
+} from './utils/slashCommands/slashCommands'
+import { FencedBlockContext, FencedBlockView } from './FencedBlockView/FencedBlockView'
+import type { FencedBlockRenderers } from '../MarkdownView/MarkdownView'
 import {
   DEFAULT_ACCEPTED_MEDIA_TYPES,
   matchesAcceptedMedia,
@@ -46,21 +53,13 @@ export type MarkdownImageUpload = (props: {
 }) => Promise<{ src: string } | null>
 
 const mediaNodeView = ReactNodeViewRenderer(MarkdownMediaView)
+const codeBlockNodeView = ReactNodeViewRenderer(FencedBlockView)
 
-/** Visual styles for the editable document; they match the Markdown preview. */
+/** Editor-only additions to the shared document styles. */
 const documentClass = cn(
-  'min-h-full px-3 py-2 text-sm break-words outline-none',
-  '[&_a]:underline [&_blockquote]:border-l [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground',
-  '[&_h1]:text-xl [&_h1]:font-semibold [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:font-semibold',
-  '[&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5',
-  '[&_ul[data-type=taskList]]:list-none [&_ul[data-type=taskList]]:pl-0',
-  '[&_li[data-checked]]:flex [&_li[data-checked]]:items-start [&_li[data-checked]]:gap-2',
-  '[&_code]:rounded-lg [&_code]:bg-muted [&_code]:px-1 [&_code]:font-mono',
-  '[&_pre]:overflow-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_pre_code]:bg-transparent [&_pre_code]:p-0',
-  '[&_img]:max-h-80 [&_img]:rounded-lg [&_img]:object-contain [&_img.ProseMirror-selectednode]:ring-2 [&_img.ProseMirror-selectednode]:ring-ring',
-  '[&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:bg-muted [&_th]:px-2 [&_th]:py-1 [&_th]:text-left',
-  '[&_hr]:my-3 [&_hr]:border-border',
-  '[&>*+*]:mt-3',
+  markdownDocumentClass,
+  'min-h-full px-3 py-2 outline-none',
+  '[&_img.ProseMirror-selectednode]:ring-2 [&_img.ProseMirror-selectednode]:ring-ring',
   '[&_p.is-editor-empty:first-child]:before:pointer-events-none [&_p.is-editor-empty:first-child]:before:float-left [&_p.is-editor-empty:first-child]:before:h-0 [&_p.is-editor-empty:first-child]:before:text-muted-foreground [&_p.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]',
 )
 
@@ -83,6 +82,10 @@ export function MarkdownEditor(props: {
   /** Comma-separated MIME types accepted for paste, drop, and picker uploads. */
   acceptedMediaTypes?: string
   onUploadError?: (message: string) => void
+  /** Extra `/` menu commands after the built-in blocks, such as a chart. */
+  slashCommands?: SlashCommand[]
+  /** Fenced block languages drawn as something other than code. */
+  fencedBlocks?: FencedBlockRenderers
 }) {
   // The last Markdown this editor emitted, so a parent echo does not reset the cursor.
   const emitted = useRef(props.value)
@@ -90,6 +93,7 @@ export function MarkdownEditor(props: {
   callbacks.current = props
   const [uploading, setUploading] = useState(false)
   const accept = props.acceptedMediaTypes ?? DEFAULT_ACCEPTED_MEDIA_TYPES
+  const fileInput = useRef<HTMLInputElement>(null)
 
   const insertMedia = (editor: Editor, files: File[], position?: number): boolean => {
     const mediaFiles = files.filter(
@@ -129,6 +133,15 @@ export function MarkdownEditor(props: {
       placeholder: props.placeholder,
       resolveImageUrl: (src) => callbacks.current.resolveImageUrl?.(src),
       mediaNodeView,
+      codeBlockNodeView,
+      slashCommands: () => [
+        ...defaultSlashCommands({
+          onPickImages: callbacks.current.uploadImage
+            ? () => fileInput.current?.click()
+            : undefined,
+        }).commands,
+        ...(callbacks.current.slashCommands ?? []),
+      ],
     }).extensions,
     content: props.value,
     contentType: 'markdown',
@@ -189,31 +202,45 @@ export function MarkdownEditor(props: {
   )
 
   return (
-    <MarkdownMediaContext.Provider value={mediaContext}>
-      <div
-        className={cn(
-          'flex min-h-0 flex-col overflow-hidden rounded-xl border bg-muted/40',
-          props.disabled && 'opacity-50',
-          props.className,
-        )}
-      >
-        {editor && (
-          <MarkdownToolbar
-            editor={editor}
-            disabled={Boolean(props.disabled) || uploading}
+    <FencedBlockContext.Provider value={props.fencedBlocks}>
+      <MarkdownMediaContext.Provider value={mediaContext}>
+        <div
+          className={cn(
+            'flex min-h-0 flex-col overflow-hidden rounded-xl border bg-muted/40',
+            props.disabled && 'opacity-50',
+            props.className,
+          )}
+        >
+          {editor && (
+            <MarkdownToolbar
+              editor={editor}
+              disabled={Boolean(props.disabled) || uploading}
+              accept={accept}
+              onPickImages={
+                props.uploadImage ? () => fileInput.current?.click() : undefined
+              }
+            />
+          )}
+          <input
+            ref={fileInput}
+            type='file'
             accept={accept}
-            onPickImages={
-              props.uploadImage ? (files) => insertMedia(editor, files) : undefined
-            }
+            multiple
+            hidden
+            onChange={(event) => {
+              const files = [...(event.target.files ?? [])]
+              event.target.value = ''
+              if (files.length && editor) insertMedia(editor, files)
+            }}
           />
-        )}
-        <EditorContent
-          editor={editor}
-          className='min-h-0 flex-1 overflow-auto'
-          aria-busy={uploading}
-        />
-      </div>
-    </MarkdownMediaContext.Provider>
+          <EditorContent
+            editor={editor}
+            className='min-h-0 flex-1 overflow-auto'
+            aria-busy={uploading}
+          />
+        </div>
+      </MarkdownMediaContext.Provider>
+    </FencedBlockContext.Provider>
   )
 }
 
@@ -221,9 +248,8 @@ function MarkdownToolbar(props: {
   editor: Editor
   disabled: boolean
   accept: string
-  onPickImages?: (files: File[]) => void
+  onPickImages?: () => void
 }) {
-  const fileInput = useRef<HTMLInputElement>(null)
   const [linkOpen, setLinkOpen] = useState(false)
   const [linkUrl, setLinkUrl] = useState('')
   const state = useEditorState({
@@ -351,7 +377,7 @@ function MarkdownToolbar(props: {
             {
               label: props.accept.includes('video/') ? 'Insert media' : 'Insert image',
               icon: ImageIcon,
-              onClick: () => fileInput.current?.click(),
+              onClick: () => props.onPickImages?.(),
             },
           ]
         : []),
@@ -399,18 +425,6 @@ function MarkdownToolbar(props: {
             ))}
           </div>
         ))}
-        <input
-          ref={fileInput}
-          type='file'
-          accept={props.accept}
-          multiple
-          hidden
-          onChange={(event) => {
-            const files = [...(event.target.files ?? [])]
-            event.target.value = ''
-            if (files.length) props.onPickImages?.(files)
-          }}
-        />
       </div>
       {linkOpen && (
         <form

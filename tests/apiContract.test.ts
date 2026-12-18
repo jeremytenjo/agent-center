@@ -16,6 +16,7 @@ const CLIENT_PREFIXES = [
   'src/App.tsx',
   'src/modules/content/ui',
   'src/modules/jobs/ui',
+  'src/modules/hq/ui',
 ]
 
 function clientFiles(): string[] {

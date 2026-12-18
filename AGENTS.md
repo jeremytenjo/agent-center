@@ -104,6 +104,13 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center, the featur
 - The scheduler is part of the one Agent Center desktop app (`desktop/recipeScheduler`), never a separate service. Only the Agent Center build fires schedules, through the host-token route `POST /api/recipes/scheduled-runs`; do not let agents or the UI fire scheduled runs.
 - Habits reach every conversation through `conversationInstructions` in the wording the person switched on; keep them under 800 bytes.
 
+## HQ
+
+- The hq module (`src/modules/hq`) owns the project HQ tab: Notion-like pages, the Personal Assistant's journal entries and the PostHog dashboard, all tracked under `hq/` next to `agent-center.config.ts`. See `docs/hq.md`.
+- Pages and entries are Markdown with front matter; charts are validated JSON specs (a HogQL query and how to draw it), never code. Page ids never leave `hq/` (`containedHqPath`).
+- The global Personal Assistant writes HQ only through the `agent-center-hq` MCP tools, which name a project by its HQ id from the registered projects, never by path. PostHog keys live in the Keychain per project and never reach the browser, the phone or an agent.
+- Tiptap (`MarkdownEditor`) is the one rich-text editor and `MarkdownView` the one read-only renderer; both use `markdownDocumentClass`. Store Markdown, never editor JSON.
+
 ## Agent handoffs
 
 - The handoffs module (`src/modules/handoffs`) owns initiatives, initiative authorizations, handoffs, revisions, runs, deliveries and their events in SQLite. Conversation files stay authoritative; handoff records reference conversations and messages by id and never copy transcripts. An initiative is not a feature, and a handoff is not a feature task.

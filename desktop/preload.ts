@@ -89,6 +89,15 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   rollbackHost: () => ipcRenderer.invoke('host:rollback'),
   startDatabaseAgent: () => ipcRenderer.invoke('host:database-agent'),
   takePendingConversation: () => ipcRenderer.invoke('conversations:take-pending'),
+  askPersonalAssistant: (ask: unknown) =>
+    ipcRenderer.invoke('personal-assistant:ask', ask),
+  takePendingPersonalAssistant: () =>
+    ipcRenderer.invoke('personal-assistant:take-pending'),
+  onPersonalAssistantPending: (callback: () => void) => {
+    const listener = () => callback()
+    ipcRenderer.on('personal-assistant:pending', listener)
+    return () => ipcRenderer.removeListener('personal-assistant:pending', listener)
+  },
   onConversationPending: (callback: () => void) => {
     const listener = () => callback()
     ipcRenderer.on('conversations:pending', listener)

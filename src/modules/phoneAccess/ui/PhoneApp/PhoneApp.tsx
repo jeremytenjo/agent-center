@@ -21,6 +21,8 @@ import { PhoneConversations } from '../PhoneConversations/PhoneConversations'
 import { PhoneFeature } from '../PhoneFeature/PhoneFeature'
 import { PhoneFeatureAgent } from '../PhoneFeatureAgent/PhoneFeatureAgent'
 import { PhoneFeatures } from '../PhoneFeatures/PhoneFeatures'
+import { PhoneHq } from '../PhoneHq/PhoneHq'
+import { PhoneHqPage } from '../PhoneHqPage/PhoneHqPage'
 import { PhonePairing } from '../PhonePairing/PhonePairing'
 import { PhonePersonalAssistant } from '../PhonePersonalAssistant/PhonePersonalAssistant'
 import { PhoneProjects } from '../PhoneProjects/PhoneProjects'
@@ -117,6 +119,12 @@ function ProjectScreen(props: {
     )
   if (route.name === 'feature')
     return <PhoneFeature projectId={props.projectId} featureId={route.featureId} />
+  if (route.name === 'hqPage')
+    return (
+      <PhoneHqPage key={route.pageId} projectId={props.projectId} pageId={route.pageId} />
+    )
+  if (route.name === 'project' && route.tab === 'hq')
+    return <PhoneHq projectId={props.projectId} projectName={projectName} />
   if (route.name === 'project' && route.tab === 'features')
     return <PhoneFeatures projectId={props.projectId} projectName={projectName} />
   return <PhoneConversations projectId={props.projectId} projectName={projectName} />

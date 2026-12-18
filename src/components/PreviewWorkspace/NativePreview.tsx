@@ -236,6 +236,14 @@ declare global {
       startDatabaseAgent?: () => Promise<{ conversationId: string }>
       /** The conversation the host started for this window, taken once. */
       takePendingConversation?: () => Promise<string | null>
+      /** HQ asks the global Personal Assistant about this project, or one of its pages. */
+      askPersonalAssistant?: (ask: {
+        pageId?: string
+        pageTitle?: string
+      }) => Promise<{ conversationId: string }>
+      /** The Personal Assistant conversation HQ started, taken once by the Projects window. */
+      takePendingPersonalAssistant?: () => Promise<string | null>
+      onPersonalAssistantPending?: (callback: () => void) => () => void
       onConversationPending?: (callback: () => void) => () => void
       /** The Project Wheel settings and whether its shortcut is registered. */
       projectWheelSettings?: () => Promise<unknown>

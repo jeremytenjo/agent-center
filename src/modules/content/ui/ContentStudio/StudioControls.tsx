@@ -1,6 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
-import Markdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import { MarkdownView } from '../../../../components/MarkdownView/MarkdownView'
 import { Alert, AlertDescription } from '../../../../components/ui/alert'
 import {
   AlertDialog,
@@ -148,40 +147,35 @@ export function StudioMarkdown(props: {
   mediaUrl?: (source: string) => string | undefined
 }) {
   return (
-    <div className='flex flex-col gap-3 break-words [&_a]:underline [&_blockquote]:border-l [&_blockquote]:pl-3 [&_h1]:text-xl [&_h2]:text-lg [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:overflow-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_ul]:list-disc [&_ul]:pl-5'>
-      <Markdown
-        skipHtml
-        remarkPlugins={[remarkGfm]}
-        components={{
-          img: ({ src, alt }) => {
-            const url = typeof src === 'string' && props.mediaUrl?.(src)
-            return url ? (
-              <img
-                src={url}
-                alt={alt ?? ''}
-                loading='lazy'
-                className='max-h-80 object-contain'
-              />
-            ) : (
-              <span>{alt || 'Image'}</span>
-            )
-          },
-          a: ({ href, children }) => {
-            const url = href && props.mediaUrl?.(href)
-            const link = url || (href && /^https?:\/\//i.test(href) ? href : undefined)
-            return link ? (
-              <a href={link} target='_blank' rel='noopener noreferrer'>
-                {children}
-              </a>
-            ) : (
-              <span>{children}</span>
-            )
-          },
-        }}
-      >
-        {props.body}
-      </Markdown>
-    </div>
+    <MarkdownView
+      markdown={props.body}
+      components={{
+        img: ({ src, alt }) => {
+          const url = typeof src === 'string' && props.mediaUrl?.(src)
+          return url ? (
+            <img
+              src={url}
+              alt={alt ?? ''}
+              loading='lazy'
+              className='max-h-80 object-contain'
+            />
+          ) : (
+            <span>{alt || 'Image'}</span>
+          )
+        },
+        a: ({ href, children }) => {
+          const url = href && props.mediaUrl?.(href)
+          const link = url || (href && /^https?:\/\//i.test(href) ? href : undefined)
+          return link ? (
+            <a href={link} target='_blank' rel='noopener noreferrer'>
+              {children}
+            </a>
+          ) : (
+            <span>{children}</span>
+          )
+        },
+      }}
+    />
   )
 }
 

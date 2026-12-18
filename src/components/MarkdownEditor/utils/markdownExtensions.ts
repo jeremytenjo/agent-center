@@ -1,4 +1,5 @@
 import type { Extensions, NodeViewRenderer } from '@tiptap/core'
+import CodeBlock from '@tiptap/extension-code-block'
 import Image from '@tiptap/extension-image'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { TableKit } from '@tiptap/extension-table'
@@ -7,6 +8,7 @@ import { Markdown } from '@tiptap/markdown'
 import StarterKit from '@tiptap/starter-kit'
 
 import { markdownMediaKind } from './markdownMediaKind/markdownMediaKind'
+import { slashCommandsExtension, type SlashCommand } from './slashCommands/slashCommands'
 
 /**
  * Media nodes keep the Markdown source path (for example `./diagram.png` or
@@ -87,6 +89,10 @@ export function markdownExtensions(props: {
   placeholder?: string
   resolveImageUrl?: (src: string) => string | undefined
   mediaNodeView?: NodeViewRenderer
+  /** Draws fenced blocks; languages without a renderer stay code. */
+  codeBlockNodeView?: NodeViewRenderer
+  /** The `/` menu's commands, read each time it opens. */
+  slashCommands?: () => SlashCommand[]
 }): { extensions: Extensions } {
   return {
     extensions: [
@@ -94,7 +100,11 @@ export function markdownExtensions(props: {
         // Underline has no Markdown syntax, so it would be lost on save.
         underline: false,
         link: { openOnClick: false, autolink: true, defaultProtocol: 'https' },
+        codeBlock: false,
       }),
+      props.codeBlockNodeView
+        ? CodeBlock.extend({ addNodeView: () => props.codeBlockNodeView! })
+        : CodeBlock,
       TaskList,
       TaskItem.configure({ nested: true }),
       TableKit.configure({ table: { resizable: false } }),
@@ -104,6 +114,9 @@ export function markdownExtensions(props: {
       }),
       Placeholder.configure({ placeholder: props.placeholder ?? 'Write…' }),
       Markdown.configure({ markedOptions: { gfm: true } }),
+      ...(props.slashCommands
+        ? [slashCommandsExtension({ commands: props.slashCommands })]
+        : []),
     ],
   }
 }

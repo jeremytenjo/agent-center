@@ -14,6 +14,7 @@ import { workspaceRoutes } from '../routes/workspaceRoutes/workspaceRoutes'
 import { contentRoutes } from '../../../modules/content/server'
 import { handoffRoutes } from '../../../modules/handoffs/server'
 import { jobRoutes } from '../../../modules/jobs/server'
+import { hqRoutes } from '../../../modules/hq/server'
 import { sourceControlRoutes } from '../routes/sourceControlRoutes/sourceControlRoutes'
 import { featurePlanRoutes } from '../routes/featurePlanRoutes/featurePlanRoutes'
 
@@ -38,6 +39,7 @@ export const apiRoutes: Route[] = [
   ...contentRoutes,
   ...handoffRoutes,
   ...jobRoutes,
+  ...hqRoutes,
   ...sourceControlRoutes,
   ...featurePlanRoutes,
 ]

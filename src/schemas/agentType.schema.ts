@@ -396,6 +396,16 @@ export const agentConversationSubjectSchema = z.discriminatedUnion('kind', [
       .max(64)
       .optional(),
   }),
+  /** A project's HQ, or one page of it, asked about from that project's window. */
+  z.strictObject({
+    kind: z.literal('hq'),
+    projectId: z.string().regex(/^[a-f0-9]{12}$/),
+    pageId: z
+      .string()
+      .max(400)
+      .regex(/^[a-z0-9][a-z0-9-]*(\/[a-z0-9][a-z0-9-]*)*$/)
+      .optional(),
+  }),
   /** Legacy recipe subject kept readable for existing conversations. */
   z.strictObject({
     kind: z.literal('recipe'),

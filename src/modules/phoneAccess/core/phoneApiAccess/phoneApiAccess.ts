@@ -8,6 +8,8 @@ const featureAgent = `${feature}/chat-agents/agent-[a-z0-9-]+`
  * else (files, terminals, Git, project config, plan, rubric, decision and
  * section approvals, merges, launching tasks, source control, provider
  * accounts, publishing) is refused before it reaches the project server.
+ * HQ pages and journal entries may be read and saved (an approved decision,
+ * see docs/hq.md); HQ deletes, images, analytics, charts and PostHog keys may not.
  * Conversations running a handoff still need the desktop host token for
  * approvals, which the gateway never adds.
  */
@@ -35,6 +37,10 @@ const allowed: { method: string; path: RegExp }[] = [
       `^${featureAgent}/(messages|stop|inbox|questions/[^/]+|approvals/[^/]+)$`,
     ),
   },
+  { method: 'GET', path: /^\/api\/hq\/(pages|entries)$/ },
+  { method: 'POST', path: /^\/api\/hq\/pages$/ },
+  { method: 'GET', path: /^\/api\/hq\/page$/ },
+  { method: 'POST', path: /^\/api\/hq\/page$/ },
 ]
 
 const job = '/api/jobs/[a-z0-9][a-z0-9-]{0,63}'

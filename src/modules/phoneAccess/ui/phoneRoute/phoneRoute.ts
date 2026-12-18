@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-export type ProjectTab = 'conversations' | 'features'
+export type ProjectTab = 'conversations' | 'features' | 'hq'
 export type PersonalTab = 'conversations' | 'jobs'
 
 export type PhoneRoute =
@@ -12,10 +12,12 @@ export type PhoneRoute =
   | { name: 'conversation'; projectId: string; conversationId: string }
   | { name: 'feature'; projectId: string; featureId: string }
   | { name: 'featureAgent'; projectId: string; featureId: string; agentId: string }
+  | { name: 'hqPage'; projectId: string; pageId: string }
 
 const conversationIdPattern = /^[A-Za-z0-9-]+$/
 const featureIdPattern = /^[a-z0-9-]+$/
 const agentIdPattern = /^agent-[a-z0-9-]+$/
+const hqPageIdPattern = /^[a-z0-9][a-z0-9-]*(\/[a-z0-9][a-z0-9-]*){0,7}$/
 
 /** Phone routes live in the hash, so the gateway serves one page for every path. */
 export function parsePhoneRoute(hash: string): { route: PhoneRoute } {
@@ -38,6 +40,11 @@ export function parsePhoneRoute(hash: string): { route: PhoneRoute } {
   if (!projectId || !/^[a-f0-9]{16}$/.test(projectId))
     return { route: { name: 'projects' } }
   const [, , section, id, child, childId] = segments
+  if (section === 'hq' && id) {
+    const pageId = segments.slice(3).join('/')
+    if (hqPageIdPattern.test(pageId))
+      return { route: { name: 'hqPage', projectId, pageId } }
+  }
   if (section === 'c' && id && conversationIdPattern.test(id))
     return { route: { name: 'conversation', projectId, conversationId: id } }
   if (section === 'f' && id && featureIdPattern.test(id)) {
@@ -51,7 +58,8 @@ export function parsePhoneRoute(hash: string): { route: PhoneRoute } {
     route: {
       name: 'project',
       projectId,
-      tab: section === 'features' ? 'features' : 'conversations',
+      tab:
+        section === 'features' ? 'features' : section === 'hq' ? 'hq' : 'conversations',
     },
   }
 }
@@ -64,7 +72,10 @@ export function phoneHref(route: PhoneRoute): string {
   if (route.name === 'project')
     return route.tab === 'features'
       ? `#/p/${route.projectId}/features`
-      : `#/p/${route.projectId}`
+      : route.tab === 'hq'
+        ? `#/p/${route.projectId}/hq`
+        : `#/p/${route.projectId}`
+  if (route.name === 'hqPage') return `#/p/${route.projectId}/hq/${route.pageId}`
   if (route.name === 'conversation')
     return `#/p/${route.projectId}/c/${route.conversationId}`
   if (route.name === 'feature') return `#/p/${route.projectId}/f/${route.featureId}`

@@ -56,6 +56,25 @@ test('the phone may call conversation and feature-agent routes and nothing else'
   assert.ok(!allowed('GET', '/api/agent-conversations/abc/attachments/../../x'))
 })
 
+test('the phone may read and save HQ pages, but not analytics, keys or deletes', () => {
+  const allowed = (method: string, pathname: string) =>
+    isPhoneApiRequestAllowed({ method, pathname }).allowed
+  assert.ok(allowed('GET', '/api/hq/pages'))
+  assert.ok(allowed('POST', '/api/hq/pages'))
+  assert.ok(allowed('GET', '/api/hq/entries'))
+  assert.ok(allowed('GET', '/api/hq/page'))
+  assert.ok(allowed('POST', '/api/hq/page'))
+  assert.ok(!allowed('DELETE', '/api/hq/page'))
+  assert.ok(!allowed('POST', '/api/hq/page/image'))
+  assert.ok(!allowed('POST', '/api/hq/pages/order'))
+  assert.ok(!allowed('GET', '/api/hq/analytics'))
+  assert.ok(!allowed('POST', '/api/hq/analytics/key'))
+  assert.ok(!allowed('POST', '/api/hq/analytics/settings'))
+  assert.ok(!allowed('GET', '/api/hq/charts/errors-by-day/data'))
+  assert.ok(!allowed('POST', '/api/hq/query'))
+  assert.ok(!allowed('GET', '/api/project/media'))
+})
+
 test('a paired device is stored by token hash and can be revoked', () => {
   const file = join(temporary(), '.agent-center', 'phone-devices.json')
   const devices = createPhoneDevices({ file })
@@ -129,6 +148,21 @@ test('phone routes parse from the hash', () => {
     name: 'conversation',
     projectId: '0123456789abcdef',
     conversationId: 'conv-1',
+  })
+  assert.deepEqual(parsePhoneRoute('#/p/0123456789abcdef/hq').route, {
+    name: 'project',
+    projectId: '0123456789abcdef',
+    tab: 'hq',
+  })
+  assert.deepEqual(parsePhoneRoute('#/p/0123456789abcdef/hq/roadmap/q1').route, {
+    name: 'hqPage',
+    projectId: '0123456789abcdef',
+    pageId: 'roadmap/q1',
+  })
+  assert.deepEqual(parsePhoneRoute('#/p/0123456789abcdef/hq/../x').route, {
+    name: 'project',
+    projectId: '0123456789abcdef',
+    tab: 'hq',
   })
   assert.deepEqual(parsePhoneRoute('#/p/not-a-project').route, { name: 'projects' })
 })

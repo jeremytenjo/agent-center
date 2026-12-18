@@ -14,13 +14,6 @@ import {
   updateProjectConfig,
 } from '../../../../core/repositories/projectConfig/projectConfig'
 import { resolveFeaturesRoot } from '../../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
-import {
-  PROJECT_NOTES_IMAGE_MAX_BYTES,
-  PROJECT_NOTES_MAX_BYTES,
-  readProjectNotes,
-  writeProjectNotes,
-  writeProjectNotesImage,
-} from '../../../../core/repositories/projectNotes/projectNotes'
 import { ensureProjectSchemaPackage } from '../../../../core/repositories/projectSchemaPackage/projectSchemaPackage'
 import {
   readKeyboardShortcuts,
@@ -187,71 +180,6 @@ export const projectRoutes: Route[] = [
         response,
         status: 200,
         body: await initializeGitRepository({ root: options.root }),
-      })
-    },
-  },
-  // Notes belong to the project, not a workspace: they always use the
-  // canonical checkout, next to agent-center.config.ts.
-  {
-    method: 'GET',
-    path: '/api/project/notes',
-    handle: async ({ response, options }) => {
-      sendJson({
-        response,
-        status: 200,
-        body: await readProjectNotes({ root: options.root }),
-      })
-    },
-  },
-  {
-    method: 'POST',
-    path: '/api/project/notes/image',
-    handle: async ({ request, response, url, options }) => {
-      if (request.headers['content-type'] !== 'application/octet-stream')
-        throw new AgentCenterError({
-          code: ERROR_CODES.invalidArguments,
-          message: 'Upload images as application/octet-stream.',
-        })
-      const chunks: Buffer[] = []
-      let size = 0
-      for await (const chunk of request) {
-        const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
-        size += bytes.length
-        if (size > PROJECT_NOTES_IMAGE_MAX_BYTES)
-          throw new AgentCenterError({
-            code: ERROR_CODES.invalidArguments,
-            message: 'Notes images must be at most 10 MiB.',
-          })
-        chunks.push(bytes)
-      }
-      sendJson({
-        response,
-        status: 200,
-        body: await writeProjectNotesImage({
-          root: options.root,
-          fileName: url.searchParams.get('name') ?? 'image.png',
-          bytes: Buffer.concat(chunks),
-        }),
-      })
-    },
-  },
-  {
-    method: 'POST',
-    path: '/api/project/notes',
-    handle: async ({ request, response, options }) => {
-      const body = (await readBody({
-        request,
-        maxBytes: PROJECT_NOTES_MAX_BYTES * 2,
-      })) as { content?: unknown }
-      if (typeof body.content !== 'string')
-        throw new AgentCenterError({
-          code: ERROR_CODES.invalidArguments,
-          message: 'Notes content must be a string.',
-        })
-      sendJson({
-        response,
-        status: 200,
-        body: await writeProjectNotes({ root: options.root, content: body.content }),
       })
     },
   },

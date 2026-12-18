@@ -99,6 +99,7 @@ import {
   runningAgentReason,
 } from './hostUpdater/hostUpdater'
 import { createDatabaseUpdateAgentLauncher } from './databaseUpdateAgent/databaseUpdateAgent'
+import { registerPendingConversations } from './personalAssistantAsk/registerPendingConversations'
 import {
   createProjectSwitchQueue,
   projectIsolation,
@@ -1572,15 +1573,12 @@ if (hasSingleInstanceLock)
       // Prepared in the background; Agent Center restarts into it once idle.
       await hostUpdater.update(selection)
     })
-    ipcMain.handle('host:database-agent', (event) => {
-      if (!windowFor(event.sender)) throw new Error('Invalid sender')
-      return databaseAgent.start()
-    })
-    ipcMain.handle('conversations:take-pending', (event) => {
-      const target = windowFor(event.sender)
-      return target && !target.projectsScreen
-        ? databaseAgent.takePending(target.project)
-        : null
+    registerPendingConversations({
+      ipcMain,
+      windowFor,
+      openProjectsWindow,
+      projectsWindow,
+      databaseAgent,
     })
     ipcMain.handle('host:rollback', async (event) => {
       const target = windowFor(event.sender)

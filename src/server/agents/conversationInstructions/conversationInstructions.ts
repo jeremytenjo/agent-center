@@ -11,6 +11,7 @@ import { buildAgentPrompt } from '../../../core/agents/agentPrompt/buildAgentPro
 import { resolveFeaturesRoot } from '../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { readEffectiveWritingStyleForRoot } from '../../../modules/content/core'
 import { jobWorkFolder, readJobHabits } from '../../../modules/jobs/core'
+import { hqSubjectGuidance } from '../../../modules/hq/server'
 import {
   appendCapabilityPrompts,
   resolveAgentCapabilities,
@@ -102,6 +103,7 @@ export async function conversationInstructions(props: {
     props.typeId === CONTENT_AGENT_TYPE_ID
       ? `Save each post in the project repository at \`content/posts/<slug>/index.md\`, with its media files beside \`index.md\`. For a feature-owned post, use \`${featuresPath}/<feature-id>/content/posts/<slug>/index.md\` with the same media layout. When editing an existing post, update its existing file in place.`
       : undefined,
+    subject?.kind === 'hq' ? hqSubjectGuidance({ subject }).guidance : undefined,
     subject?.kind === 'post'
       ? `This conversation is about one post: the Content Studio post whose front matter id is \`${subject.contentId}\`. Find its index.md under a content/posts/ folder before you work on it. Keep its front matter \`status\` (\`draft\`, \`in-review\`, \`approved\`, \`scheduled\`, \`published\`, \`archived\`) up to date whenever the post's state changes — including setting \`status: published\` as soon as you publish it or the user confirms they published it.`
       : undefined,

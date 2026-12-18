@@ -19,6 +19,7 @@ While phone access is on, ⌘Q closes the windows but leaves Agent Center in the
 - Answer an agent's questions and permission prompts.
 - Start a conversation with any startable agent type.
 - Open a feature to check its status, tasks, and agents.
+- Open a project's HQ: read its journal entries and pages, edit and save a page, and create one. Charts show a placeholder; analytics, images, deleting pages and PostHog settings stay on the Mac (an approved decision, see `docs/hq.md`).
 - Get notifications when a conversation or feature agent's turn finishes or stops with an error, when an agent asks for an approval or has a question, or when a desktop feature notification arrives. Tapping one opens the conversation, feature, or feature agent chat.
 
 Everything else stays on the Mac: files, terminals, Git, project configuration, feature approvals, decisions, and merges, provider accounts, publishing, and handoff and initiative decisions.
