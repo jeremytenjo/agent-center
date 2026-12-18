@@ -2,7 +2,7 @@ import type {
   PromotionCandidate,
   PromotionSelection,
 } from '../../core/git/previewPromotion/previewPromotion'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { NotificationItem } from '../NotificationPopover/NotificationPopover'
 import type { BrowserHistoryEntry } from '../../lib/browserHistory'
 import type {
@@ -320,6 +320,8 @@ declare global {
         id: string
         bounds: { x: number; y: number; width: number; height: number }
         visible: boolean
+        /** Hidden because its tab was switched away; another preview may replace it. */
+        handoff?: boolean
       }) => void
       removePreview: (id: string) => void
       reloadPreview: (id: string) => void
@@ -353,7 +355,9 @@ export function NativePreview(props: {
   const onMetadata = useRef(props.onMetadata)
   onMetadata.current = props.onMetadata
   const panelVisible = useRef(props.visible !== false)
-  useEffect(() => {
+  // Apply a tab switch before the browser paints, so the native view is
+  // measured in the same frame as dockview reveals the panel.
+  useLayoutEffect(() => {
     panelVisible.current = props.visible !== false
     window.dispatchEvent(new Event('workspace-preview-update'))
   }, [props.visible])
@@ -367,6 +371,15 @@ export function NativePreview(props: {
     setPoster('')
     const bridge = window.agentCenterDesktop
     if (!bridge) return
+    // Layout changes anywhere in the app re-run `update`; only send the main
+    // process what actually changed.
+    let lastSent = ''
+    const sendBounds = (next: Parameters<typeof bridge.setPreviewBounds>[0]): void => {
+      const key = JSON.stringify(next)
+      if (key === lastSent) return
+      lastSent = key
+      bridge.setPreviewBounds(next)
+    }
     const unsubscribe = bridge.onPreviewMetadata?.((metadata) => {
       if (!disposed && metadata.id === props.id) onMetadata.current?.(metadata)
     })
@@ -381,6 +394,16 @@ export function NativePreview(props: {
         rect.height > 0 &&
         element.current.getClientRects().length > 0 &&
         getComputedStyle(element.current).visibility !== 'hidden'
+      // Hidden because another tab of the same dock took its place (the dock
+      // itself is still on screen), so the main process may keep the page
+      // painted until the replacing tab's preview shows.
+      const dockHost = element.current.closest('.dv-render-overlay')?.parentElement
+      const handoff =
+        !previewVisible &&
+        !document.body.hasAttribute('data-workspace-dragging') &&
+        dockHost != null &&
+        dockHost.getClientRects().length > 0 &&
+        getComputedStyle(dockHost).visibility !== 'hidden'
       const hasOverlappingPopup =
         previewVisible &&
         Array.from(
@@ -400,7 +423,7 @@ export function NativePreview(props: {
         })
       overlayOpen.current = hasOverlappingPopup
       if (hasOverlappingPopup && posterRef.current) {
-        bridge.setPreviewBounds({
+        sendBounds({
           id: props.id,
           bounds: {
             x: rect.x,
@@ -421,7 +444,7 @@ export function NativePreview(props: {
           posterRef.current = ''
           setPoster('')
         }
-        bridge.setPreviewBounds({
+        sendBounds({
           id: props.id,
           bounds: {
             x: rect.x,
@@ -430,12 +453,13 @@ export function NativePreview(props: {
             height: rect.height,
           },
           visible: previewVisible,
+          ...(handoff ? { handoff: true } : {}),
         })
         return
       }
       if (capturing.current) return
       if (!bridge.capturePreview) {
-        bridge.setPreviewBounds({
+        sendBounds({
           id: props.id,
           bounds: {
             x: rect.x,
@@ -469,7 +493,7 @@ export function NativePreview(props: {
           if (disposed || generation !== captureGeneration.current) return
           capturing.current = false
           if (overlayOpen.current) {
-            bridge.setPreviewBounds({
+            sendBounds({
               id: props.id,
               bounds: {
                 x: rect.x,
@@ -491,7 +515,11 @@ export function NativePreview(props: {
     const created = window.setTimeout(() => {
       void bridge
         .createPreview({ id: props.id, url: props.url })
-        .then(schedule)
+        .then(() => {
+          // Bounds sent before the view existed were dropped.
+          lastSent = ''
+          schedule()
+        })
         .catch(() => undefined)
     }, 0)
     const observer = new ResizeObserver(schedule)

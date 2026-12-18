@@ -114,6 +114,7 @@ import { createProjectWheel } from './projectWheel/createProjectWheel/createProj
 import { parseLauncher, syncOpenAtLogin } from './openAtLogin/openAtLogin'
 import { installApplicationMenu } from './applicationMenu/applicationMenu'
 import { loadPreviewUrl, navigatePreviewUrl } from './loadPreviewUrl/loadPreviewUrl'
+import { applyPreviewBounds, cancelPreviewHide } from './previewHandoff/previewHandoff'
 import { createBackgroundServices } from './backgroundServices/createBackgroundServices'
 
 // An Electron Preview of Agent Center runs with its own user data folder, so it
@@ -604,6 +605,7 @@ function reportError(error: unknown) {
 
 function closeViews(target: AppWindow) {
   target.views.forEach((view) => {
+    cancelPreviewHide(view)
     if (!target.window.isDestroyed()) target.window.contentView.removeChildView(view)
     view.webContents.close()
   })
@@ -2022,25 +2024,15 @@ if (hasSingleInstanceLock)
     ipcMain.on('preview:bounds', (event, props) => {
       const target = appFrame(event)
       if (!target) return
-      const { window, views, previewEmulations } = target
+      const { views, previewEmulations } = target
       const view = views.get(props.id)
       if (!view) return
       const b = props.bounds
       if (!b || ![b.x, b.y, b.width, b.height].every(Number.isFinite)) return
-      view.setBounds({
-        x: Math.round(b.x),
-        y: Math.round(b.y),
-        width: Math.max(0, Math.round(b.width)),
-        height: Math.max(0, Math.round(b.height)),
-      })
-      view.setVisible(Boolean(props.visible))
-      // A hidden preview can keep keyboard focus, so an editor revealed in the
-      // app UI would show the caret only after a click. Return focus to the
-      // window content when the preview steps aside, but only inside the
-      // focused window: focusing web contents also raises its window, and
-      // bounds updates arrive while the person works in another window.
-      if (!props.visible && window.isFocused() && view.webContents.isFocused())
-        window.webContents.focus()
+      const covers = () => [target.projectTransition, target.launchCover]
+      const host = { window: target.window, views, covers }
+      const { visible, handoff } = props
+      applyPreviewBounds({ host, view, bounds: b, visible, handoff })
       if (previewEmulations.has(props.id)) applyPreviewEmulation(target, props.id, view)
     })
     ipcMain.on('preview:emulate', (event, props) => {
@@ -2080,6 +2072,7 @@ if (hasSingleInstanceLock)
       previewEmulations.delete(id)
       const view = views.get(id)
       if (view) {
+        cancelPreviewHide(view)
         window.contentView.removeChildView(view)
         view.webContents.close()
         views.delete(id)
