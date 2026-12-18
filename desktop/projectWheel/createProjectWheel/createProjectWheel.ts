@@ -7,6 +7,7 @@ import { ZodError } from 'zod'
 import {
   acceleratorHoldModifiers,
   type HoldModifier,
+  type ProjectRequest,
   type ProjectWheelStatus,
 } from '../../../src/modules/projectWheel/core'
 import { runningAgentCount } from '../../hostUpdater/hostUpdater'
@@ -66,7 +67,7 @@ export function createProjectWheel<T extends { window: BrowserWindow }>(props: {
   let loadedVersion = ''
   let holdModifiers: HoldModifier[] = []
   let status: ProjectWheelStatus | undefined
-  let pendingNewProject = false
+  let pendingRequest: ProjectRequest | null = null
   let activity: { close: () => void } | undefined
 
   const state = createProjectWheelState({
@@ -105,17 +106,21 @@ export function createProjectWheel<T extends { window: BrowserWindow }>(props: {
     },
   })
 
+  // The Projects page takes the request when it loads or hears about it.
+  const requestProject = async (request: ProjectRequest): Promise<void> => {
+    pendingRequest = request
+    await props.openProjects()
+    props.projectsContents()?.send('project:new-request')
+  }
+
   const activator = createWheelActivator<T>({
     projects: props.projects,
     findWindow: props.findWindow,
     focusWindow: props.focusWindow,
     launchProject: props.launchProject,
     openProjects: props.openProjects,
-    requestNewProject: async () => {
-      pendingNewProject = true
-      await props.openProjects()
-      props.projectsContents()?.send('project:new-request')
-    },
+    requestNewProject: () => requestProject('create'),
+    requestExistingProject: () => requestProject('add-existing'),
   })
 
   const show = (): void => {
@@ -189,8 +194,8 @@ export function createProjectWheel<T extends { window: BrowserWindow }>(props: {
       })
       ipcMain.handle('project:take-new-request', (event) => {
         fromAppWindow(event.sender)
-        const pending = pendingNewProject
-        pendingNewProject = false
+        const pending = pendingRequest
+        pendingRequest = null
         return pending
       })
       apply(readProjectWheelSettings({ root: props.settingsRoot() }).settings)

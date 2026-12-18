@@ -1,8 +1,14 @@
+import {
+  ADD_EXISTING_PROJECT_ITEM_ID,
+  ADD_PROJECT_ITEM_ID,
+} from '../../../src/modules/projectWheel/core'
+
 export type WheelActivation =
   | { kind: 'focused'; directory: string }
   | { kind: 'launched'; directory: string }
   | { kind: 'projects' }
   | { kind: 'new-project' }
+  | { kind: 'add-existing-project' }
 
 /**
  * Turns a wheel selection into the existing window actions. A project with a
@@ -18,6 +24,7 @@ export function createWheelActivator<T>(props: {
   launchProject: (directory: string) => Promise<void>
   openProjects: () => Promise<void>
   requestNewProject: () => Promise<void>
+  requestExistingProject: () => Promise<void>
 }) {
   const launching = new Map<string, Promise<void>>()
 
@@ -27,9 +34,13 @@ export function createWheelActivator<T>(props: {
         await props.openProjects()
         return { activation: { kind: 'projects' } }
       }
-      if (itemId === 'new-project') {
+      if (itemId === ADD_PROJECT_ITEM_ID) {
         await props.requestNewProject()
         return { activation: { kind: 'new-project' } }
+      }
+      if (itemId === ADD_EXISTING_PROJECT_ITEM_ID) {
+        await props.requestExistingProject()
+        return { activation: { kind: 'add-existing-project' } }
       }
       if (!props.projects().some((item) => item.path === itemId && item.available))
         throw new Error('Project is not registered or is unavailable.')

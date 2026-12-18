@@ -156,12 +156,12 @@ test('hysteresis keeps the selection a few degrees past a wedge boundary', () =>
   assert.equal(select(-50, 0), 3)
 })
 
-test('wheel items keep the project order and add New project when there is room', () => {
+test('wheel items keep the project order and leave adding a project to the hub', () => {
   const projects = Array.from({ length: 5 }, (_, index) => project(index))
   const { items } = wheelItems({ projects })
   assert.deepEqual(
     items.map((item) => item.id),
-    [...projects.map((item) => item.id), 'new-project'],
+    projects.map((item) => item.id),
   )
   // Agent activity and window state never reorder the wheel.
   const busy = projects.map((item, index) => ({
@@ -173,9 +173,7 @@ test('wheel items keep the project order and add New project when there is room'
     wheelItems({ projects: busy }).items.map((item) => item.id),
     items.map((item) => item.id),
   )
-  assert.deepEqual(wheelItems({ projects: [] }).items, [
-    { kind: 'new-project', id: 'new-project' },
-  ])
+  assert.deepEqual(wheelItems({ projects: [] }).items, [])
 })
 
 test('past capacity the last position becomes More projects', () => {

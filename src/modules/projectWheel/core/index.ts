@@ -3,9 +3,11 @@ export type {
   Point,
   ProjectWheelOpening,
   ProjectWheelProject,
+  ProjectRequest,
   ProjectWheelSnapshot,
   WheelItem,
 } from './projectWheelTypes'
+export { ADD_EXISTING_PROJECT_ITEM_ID, ADD_PROJECT_ITEM_ID } from './projectWheelTypes'
 export {
   clampWheelCenter,
   polarPoint,

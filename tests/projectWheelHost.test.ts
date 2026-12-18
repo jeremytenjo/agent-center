@@ -40,6 +40,7 @@ function activator(props: { open?: string[]; launchDelay?: number } = {}) {
     },
     openProjects: async () => void calls.push('projects'),
     requestNewProject: async () => void calls.push('new project'),
+    requestExistingProject: async () => void calls.push('existing project'),
   })
   return { activate, calls }
 }
@@ -75,7 +76,8 @@ test('wheel actions open the Projects screen, and unknown projects are refused',
   const { activate, calls } = activator()
   await activate('more-projects')
   await activate('new-project')
-  assert.deepEqual(calls, ['projects', 'new project'])
+  await activate('add-existing-project')
+  assert.deepEqual(calls, ['projects', 'new project', 'existing project'])
   await assert.rejects(activate('/p/missing'), /not registered or is unavailable/)
   await assert.rejects(activate('/p/elsewhere'), /not registered or is unavailable/)
 })

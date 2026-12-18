@@ -1,6 +1,7 @@
 import { useId } from 'react'
-import { EllipsisIcon, FolderGit2Icon, PlusIcon } from 'lucide-react'
+import { EllipsisIcon, FolderGit2Icon, FolderOpenIcon, PlusIcon } from 'lucide-react'
 
+import { Button } from '../../../../components/ui/button'
 import { cn } from '../../../../lib/utils'
 import {
   FALLBACK_ACCENT,
@@ -18,8 +19,7 @@ const CONTENT_WIDTH = 112
 const CONTENT_HEIGHT = 84
 
 function itemName(item: WheelItem): string {
-  if (item.kind === 'project') return item.project.name
-  return item.kind === 'new-project' ? 'New project' : 'More projects'
+  return item.kind === 'project' ? item.project.name : 'More projects'
 }
 
 /** Green while agents run, amber when a merge review waits, grey otherwise. */
@@ -50,8 +50,6 @@ function ItemIcon(props: { item: WheelItem }) {
         <img src={item.project.logo} alt='' className='size-full object-contain' />
       ) : item.kind === 'project' ? (
         <FolderGit2Icon aria-hidden='true' className='size-4.5 text-muted-foreground' />
-      ) : item.kind === 'new-project' ? (
-        <PlusIcon aria-hidden='true' className='size-4.5 text-muted-foreground' />
       ) : (
         <EllipsisIcon aria-hidden='true' className='size-4.5 text-muted-foreground' />
       )}
@@ -59,7 +57,13 @@ function ItemIcon(props: { item: WheelItem }) {
   )
 }
 
-function Hub(props: { item: WheelItem | undefined; radius: number }) {
+function Hub(props: {
+  item: WheelItem | undefined
+  empty: boolean
+  radius: number
+  onAddProject: () => void
+  onAddExistingProject: () => void
+}) {
   const { item } = props
   const detail = !item
     ? null
@@ -67,9 +71,7 @@ function Hub(props: { item: WheelItem | undefined; radius: number }) {
       ? item.project.runningAgents === 0
         ? 'No agents running'
         : `${item.project.runningAgents} agent${item.project.runningAgents === 1 ? '' : 's'} running`
-      : item.kind === 'new-project'
-        ? 'Create or add a project'
-        : `${item.hidden} more in Projects`
+      : `${item.hidden} more in Projects`
   return (
     <g>
       <circle
@@ -97,11 +99,33 @@ function Hub(props: { item: WheelItem | undefined; radius: number }) {
               item ? 'text-foreground' : 'text-muted-foreground',
             )}
           >
-            {item ? itemName(item) : 'Select a project'}
+            {item ? itemName(item) : props.empty ? 'No projects yet' : 'Select a project'}
           </span>
           {detail ? (
             <span className='text-xs text-muted-foreground'>{detail}</span>
           ) : null}
+          <div className='pointer-events-auto mt-1 flex flex-col items-center gap-1'>
+            <Button
+              type='button'
+              variant='outline'
+              size='xs'
+              data-wheel-action=''
+              onClick={props.onAddProject}
+            >
+              <PlusIcon data-icon='inline-start' aria-hidden='true' />
+              Add project
+            </Button>
+            <Button
+              type='button'
+              variant='ghost'
+              size='xs'
+              data-wheel-action=''
+              onClick={props.onAddExistingProject}
+            >
+              <FolderOpenIcon data-icon='inline-start' aria-hidden='true' />
+              Add existing project
+            </Button>
+          </div>
         </div>
       </foreignObject>
     </g>
@@ -118,6 +142,8 @@ export function ProjectWheel(props: {
   selection: number | null
   accents: Record<string, string>
   onActivate: (index: number) => void
+  onAddProject: () => void
+  onAddExistingProject: () => void
 }) {
   const idPrefix = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const { wedges } = wheelWedges({ count: props.items.length })
@@ -212,7 +238,10 @@ export function ProjectWheel(props: {
       })}
       <Hub
         item={props.selection === null ? undefined : props.items[props.selection]}
+        empty={props.items.length === 0}
         radius={hubRadius}
+        onAddProject={props.onAddProject}
+        onAddExistingProject={props.onAddExistingProject}
       />
     </svg>
   )

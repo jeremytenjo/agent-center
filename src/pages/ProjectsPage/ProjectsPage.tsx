@@ -60,13 +60,18 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
       ),
     [],
   )
-  // The Project Wheel's New project item opens this page with the dialog open.
+  // The Project Wheel's Add project and Add existing project buttons open
+  // this page and start the matching flow.
+  const addExistingRef = useRef<() => void>(() => undefined)
   useEffect(() => {
     const bridge = window.agentCenterDesktop
     const take = (): void =>
       void bridge
         ?.takeNewProjectRequest?.()
-        .then((requested) => requested && setCreateOpen(true))
+        .then((requested) => {
+          if (requested === 'create') setCreateOpen(true)
+          else if (requested === 'add-existing') addExistingRef.current()
+        })
         .catch(() => undefined)
     take()
     return bridge?.onNewProjectRequest?.(take)
@@ -109,6 +114,7 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
       setBusy(false)
     }
   }
+  addExistingRef.current = () => void addExisting()
   const open = async (path: string): Promise<void> => {
     // In the desktop app every project has its own window; the main process
     // focuses it when it is already open. Without it, this page belongs to

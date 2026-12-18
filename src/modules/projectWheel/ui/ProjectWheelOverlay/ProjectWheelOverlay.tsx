@@ -2,6 +2,8 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 
 import { cn } from '../../../../lib/utils'
 import {
+  ADD_EXISTING_PROJECT_ITEM_ID,
+  ADD_PROJECT_ITEM_ID,
   clampWheelCenter,
   initialWheelInteraction,
   reduceWheelInteraction,
@@ -57,7 +59,9 @@ function modifiersHeld(props: {
  * The overlay page. The host opens it with the projects, the cursor and the
  * shortcut's modifiers; the wheel centers on the cursor and highlights the
  * wedge under the pointer, but opens a project only on a click, Enter or a
- * number key. Letting go of the shortcut, Escape or a click outside dismisses.
+ * number key. The hub's Add project (N) and Add existing project (O) buttons
+ * start those flows on the Projects page.
+ * Letting go of the shortcut, Escape or a click outside dismisses.
  */
 export function ProjectWheelOverlay() {
   const { bridge } = projectWheelBridge()
@@ -75,6 +79,15 @@ export function ProjectWheelOverlay() {
   live.current = { items, center, holdModifiers, phase }
   const send = (event: WheelEvent): void =>
     dispatch({ type: 'event', event, count: live.current.items.length })
+  const runAction = (itemId: string): void => {
+    if (!bridge || live.current.phase === 'hidden' || live.current.phase === 'closing')
+      return
+    setPhase('closing')
+    live.current.phase = 'closing'
+    void bridge.activate(itemId).catch(() => undefined)
+  }
+  const runActionRef = useRef(runAction)
+  runActionRef.current = runAction
 
   useEffect(() => {
     if (!bridge) return
@@ -130,6 +143,8 @@ export function ProjectWheelOverlay() {
         send({ type: 'cycle', step: -1 })
       // Space stays out: it is part of the default shortcut.
       else if (event.key === 'Enter') send({ type: 'confirm' })
+      else if (event.code === 'KeyN') runActionRef.current(ADD_PROJECT_ITEM_ID)
+      else if (event.code === 'KeyO') runActionRef.current(ADD_EXISTING_PROJECT_ITEM_ID)
       else if (digit) {
         send({ type: 'select', index: Number(digit[1]) - 1 })
         send({ type: 'confirm' })
@@ -175,16 +190,21 @@ export function ProjectWheelOverlay() {
             : 'opacity-0',
         'motion-reduce:transition-none',
       )}
-      onPointerMove={(event) =>
+      onPointerMove={(event) => {
+        // Over the hub's button no wedge is selected, even past the dead zone.
+        const onAction =
+          event.target instanceof Element && event.target.closest('[data-wheel-action]')
         send({
           type: 'pointer',
-          point: {
-            x: event.clientX - live.current.center.x,
-            y: event.clientY - live.current.center.y,
-          },
+          point: onAction
+            ? { x: 0, y: 0 }
+            : {
+                x: event.clientX - live.current.center.x,
+                y: event.clientY - live.current.center.y,
+              },
           modifiersHeld: modifiersHeld({ event, modifiers: live.current.holdModifiers }),
         })
-      }
+      }}
       onPointerDown={(event) => {
         // Anywhere but the wheel itself dismisses it.
         if (!(event.target instanceof Element && event.target.closest('svg')))
@@ -211,6 +231,8 @@ export function ProjectWheelOverlay() {
             send({ type: 'select', index })
             send({ type: 'confirm' })
           }}
+          onAddProject={() => runAction(ADD_PROJECT_ITEM_ID)}
+          onAddExistingProject={() => runAction(ADD_EXISTING_PROJECT_ITEM_ID)}
         />
       </div>
     </div>

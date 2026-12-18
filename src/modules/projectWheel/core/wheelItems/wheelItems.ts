@@ -6,8 +6,8 @@ export const WHEEL_CAPACITY = 8
 /**
  * The wheel's positions, in the order the projects arrive (the project list's
  * own order, pinned projects first), so each project keeps its place between
- * activations. New project takes the last position when there is room; past
- * capacity the last position becomes More projects.
+ * activations. Past capacity the last position becomes More projects. Adding a
+ * project is the hub's Add project button, so it never takes a position.
  */
 export function wheelItems(props: {
   projects: ProjectWheelProject[]
@@ -19,11 +19,7 @@ export function wheelItems(props: {
     id: project.id,
     project,
   })
-  if (props.projects.length < capacity)
-    return {
-      items: [...props.projects.map(asItem), { kind: 'new-project', id: 'new-project' }],
-    }
-  if (props.projects.length === capacity) return { items: props.projects.map(asItem) }
+  if (props.projects.length <= capacity) return { items: props.projects.map(asItem) }
   const shown = props.projects.slice(0, capacity - 1)
   return {
     items: [

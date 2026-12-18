@@ -13,9 +13,16 @@ export type ProjectWheelProject = {
 
 export type ProjectWheelSnapshot = { projects: ProjectWheelProject[] }
 
+/** The host action behind the wheel's Add project button. */
+export const ADD_PROJECT_ITEM_ID = 'new-project'
+/** The host action behind the wheel's Add existing project button. */
+export const ADD_EXISTING_PROJECT_ITEM_ID = 'add-existing-project'
+
+/** What the wheel asked the Projects page to start. */
+export type ProjectRequest = 'create' | 'add-existing'
+
 export type WheelItem =
   | { kind: 'project'; id: string; project: ProjectWheelProject }
-  | { kind: 'new-project'; id: 'new-project' }
   | { kind: 'more-projects'; id: 'more-projects'; hidden: number }
 
 /** A modifier the person holds while the wheel is open; releasing one closes it. */
