@@ -34,6 +34,8 @@ import {
 } from '../../hooks/useOptimisticMessages/useOptimisticMessages'
 import { EmptyState, ErrorState } from '../ui/Ui'
 import { Button } from '../ui/button'
+import { ScrollToBottomButton } from '../ScrollToBottomButton/ScrollToBottomButton'
+import { useStickToBottom } from '../../hooks/useStickToBottom/useStickToBottom'
 import { Skeleton } from '../ui/skeleton'
 import type { AgentModelSettingsView } from '../../schemas/agentModel.schema'
 import type {
@@ -190,7 +192,6 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   } = useConversationQueue({
     queueKey: conversationQueueKey({ conversationId: props.conversationId }).key,
   })
-  const messagesRef = useRef<HTMLDivElement | null>(null)
   const composerRef = useRef<HTMLTextAreaElement | null>(null)
   const modelTriggerRef = useRef<HTMLButtonElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -265,10 +266,10 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   }, [])
 
   const messageCount = conversation?.messages.length ?? 0
-  useEffect(() => {
-    const element = messagesRef.current
-    if (element) element.scrollTop = element.scrollHeight
-  }, [messageCount, optimistic.messages.length, busy, pendingSince])
+  const scroll = useStickToBottom({
+    contentDeps: [messageCount, optimistic.messages.length, busy, pendingSince],
+    resetKey: props.conversationId,
+  })
 
   // The server reports `busy` only after the run starts. Show the work state as
   // soon as the user sends so the gap never looks like a dropped message.
@@ -304,6 +305,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     const files = override?.files ?? attachments
     if ((!text && !files.length) || sendingRef.current || busy) return false
     sendingRef.current = true
+    scroll.follow()
     beginPending()
     const optimisticId = optimistic.append({ text, files })
     if (!override) {
@@ -615,43 +617,50 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
         </p>
       ) : null}
 
-      <ConversationThread
-        compact
-        className='min-h-0 flex-1 gap-4 overflow-y-auto px-1 pb-2'
-        groups={groups}
-        actions={{
-          onOpenChanges: sourceControl.panel.open,
-          attachments: attachmentsFor,
-          onEditMessage: (text, ids) => void editMessage(text, ids),
-          onRetryMessage: (text, ids) => void retryMessage(text, ids),
-          onRegenerate: regenerate,
-          onDeleteMessage: (id) => setHiddenMessageIds((current) => [...current, id]),
-          onCta: props.onCta ?? handleCta,
-        }}
-        optimisticMessages={optimistic.messages}
-        optimisticActions={{
-          onRetry: retryOptimistic,
-          onDelete: (id) => optimistic.remove(id),
-        }}
-        working={{
-          active: busy || pendingSince !== null,
-          startedAt: workingSince ?? pendingSince,
-          progress,
-        }}
-        plan={plan}
-        question={inspection.data?.question ?? null}
-        approval={
-          inspection.data?.approval
-            ? {
-                value: inspection.data.approval,
-                busy: requests.approval.busy,
-                error: requests.approval.error,
-                onRespond: requests.approval.respond,
-              }
-            : null
-        }
-        scrollRef={messagesRef}
-      />
+      <div className='relative flex min-h-0 flex-1 flex-col'>
+        <ConversationThread
+          compact
+          className='min-h-0 flex-1 gap-4 overflow-y-auto px-1 pb-2'
+          groups={groups}
+          actions={{
+            onOpenChanges: sourceControl.panel.open,
+            attachments: attachmentsFor,
+            onEditMessage: (text, ids) => void editMessage(text, ids),
+            onRetryMessage: (text, ids) => void retryMessage(text, ids),
+            onRegenerate: regenerate,
+            onDeleteMessage: (id) => setHiddenMessageIds((current) => [...current, id]),
+            onCta: props.onCta ?? handleCta,
+          }}
+          optimisticMessages={optimistic.messages}
+          optimisticActions={{
+            onRetry: retryOptimistic,
+            onDelete: (id) => optimistic.remove(id),
+          }}
+          working={{
+            active: busy || pendingSince !== null,
+            startedAt: workingSince ?? pendingSince,
+            progress,
+          }}
+          plan={plan}
+          question={inspection.data?.question ?? null}
+          approval={
+            inspection.data?.approval
+              ? {
+                  value: inspection.data.approval,
+                  busy: requests.approval.busy,
+                  error: requests.approval.error,
+                  onRespond: requests.approval.respond,
+                }
+              : null
+          }
+          scrollRef={scroll.ref}
+          onScroll={scroll.onScroll}
+        />
+        <ScrollToBottomButton
+          visible={!scroll.atBottom}
+          onClick={scroll.scrollToLatest}
+        />
+      </div>
 
       <SourceControlPanel {...sourceControl.panel.props} />
       {isProjectSetup && !inspection.data?.question ? (

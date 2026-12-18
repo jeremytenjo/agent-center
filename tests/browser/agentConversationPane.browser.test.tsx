@@ -230,3 +230,58 @@ test('a first message queued before the pane opens shows with the working state 
   await expect.element(screen.getByText(/1 queued/)).not.toBeInTheDocument()
   expect(posts).toEqual(['/api/agent-conversations/first-message/messages'])
 })
+
+test('scrolling up shows a button that returns to the latest message', async () => {
+  const messages = Array.from({ length: 40 }, (_, index) => ({
+    id: `message-${index}`,
+    role: index % 2 ? 'agent' : 'user',
+    text: `Message number ${index}`,
+    createdAt: new Date(Date.UTC(2026, 0, 1, 0, index)).toISOString(),
+  }))
+  const responses: Record<string, unknown> = {
+    '/api/agent-conversations/long': {
+      conversation: {
+        id: 'long',
+        typeId: 'task',
+        typeName: 'Task',
+        modelId: 'deepseek-flash',
+        effort: 'medium',
+        messages,
+      },
+      busy: false,
+    },
+    '/api/agent-models': readyModels,
+    '/api/project/config': { source: 'config', diagnostics: [], config: { preview: {} } },
+    '/api/project/git-checkout': { isRepo: true },
+    '/api/project/workspaces': { workspaces: [] },
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (path: string) => Response.json(responses[path] ?? {})),
+  )
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <div className='flex h-[400px] w-[480px] flex-col'>
+        <AgentConversationPane conversationId='long' />
+      </div>
+    </SWRConfig>,
+  )
+  await expect.element(screen.getByText('Message number 39')).toBeInTheDocument()
+  const region = screen.getByRole('region', { name: 'Conversation messages' })
+  const button = screen.getByRole('button', { name: 'Scroll to latest message' })
+  const distanceFromBottom = (): number => {
+    const element = region.element() as HTMLElement
+    return element.scrollHeight - element.scrollTop - element.clientHeight
+  }
+  await expect.poll(distanceFromBottom).toBeLessThan(80)
+  await expect.element(button).not.toBeInTheDocument()
+
+  const element = region.element() as HTMLElement
+  element.scrollTop = 0
+  element.dispatchEvent(new Event('scroll'))
+  await expect.element(button).toBeVisible()
+
+  await button.click()
+  await expect.element(button).not.toBeInTheDocument()
+  await expect.poll(distanceFromBottom).toBeLessThan(80)
+})
