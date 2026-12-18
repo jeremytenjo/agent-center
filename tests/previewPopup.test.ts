@@ -17,13 +17,20 @@ test('opens script-opened sign-in popups as in-app tabs', () => {
   )
 })
 
-test('sends plain links to the system browser and blocks other schemes', () => {
+test('opens plain links as in-app tabs and blocks other schemes', () => {
   assert.deepEqual(
     readPreviewPopupAction({
       url: 'https://example.com/docs',
       disposition: 'foreground-tab',
     }),
-    { action: 'external' },
+    { action: 'tab' },
+  )
+  assert.deepEqual(
+    readPreviewPopupAction({
+      url: 'https://example.com/docs',
+      disposition: 'background-tab',
+    }),
+    { action: 'tab' },
   )
   assert.deepEqual(
     readPreviewPopupAction({

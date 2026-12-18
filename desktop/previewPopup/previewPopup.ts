@@ -1,14 +1,15 @@
-export type PreviewPopupAction = 'tab' | 'external' | 'deny'
+export type PreviewPopupAction = 'tab' | 'deny'
 
 /**
- * OAuth providers need a popup that keeps the opener relationship, so
- * script-opened windows open as in-app tabs. Plain links keep opening externally.
+ * Links and popups from a preview page open as in-app Browser tabs. Script-opened
+ * windows keep the opener relationship there, so OAuth popups can post back.
+ * Other schemes are blocked.
  */
 export function readPreviewPopupAction(props: { url: string; disposition: string }): {
   action: PreviewPopupAction
 } {
-  const scriptOpened = props.disposition === 'new-window'
-  if (props.url === 'about:blank') return { action: scriptOpened ? 'tab' : 'deny' }
+  if (props.url === 'about:blank')
+    return { action: props.disposition === 'new-window' ? 'tab' : 'deny' }
   if (!/^https?:/i.test(props.url)) return { action: 'deny' }
-  return { action: scriptOpened ? 'tab' : 'external' }
+  return { action: 'tab' }
 }

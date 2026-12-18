@@ -1885,7 +1885,6 @@ if (hasSingleInstanceLock)
             url: target,
             disposition,
           }).action
-          if (action === 'external') void shell.openExternal(target)
           if (action !== 'tab') return { action: 'deny' }
           // Like VS Code's integrated browser: the popup becomes an in-app tab
           // that keeps its `window.opener`, so OAuth can post back and close it.
