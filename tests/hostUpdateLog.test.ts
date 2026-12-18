@@ -167,12 +167,28 @@ test('the update log sidebar is open while an update runs', () => {
 
   // The previous run's log is not shown as this run's output.
   const starting = updateLogPanel({
-    view: view({ build: 'everyday', preparing: true, updateLog: finished }),
+    view: view({ preparing: true, updateLog: finished }),
     ...none,
   })
   assert.ok(starting.visible)
-  assert.equal(starting.title, 'Updating Agent Center')
   assert.deepEqual(starting.lines, ['Starting…'])
+
+  // Agent Center updates quietly; only Preview shows the log.
+  assert.deepEqual(
+    updateLogPanel({
+      view: view({ build: 'everyday', preparing: true, updateLog: running }),
+      ...none,
+    }),
+    { visible: false },
+  )
+  assert.deepEqual(
+    updateLogPanel({
+      view: view({ build: 'everyday', updateLog: finished }),
+      seenRun: 'run-2',
+      dismissedRun: null,
+    }),
+    { visible: false },
+  )
 
   assert.deepEqual(
     updateLogPanel({

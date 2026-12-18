@@ -27,7 +27,8 @@ export type UpdateLogPanel =
  * What the update log sidebar shows. It is open while an update or promotion
  * runs, whichever app or terminal started it. Once the run ends it stays open
  * with the result, but only in a window that watched it run (`seenRun`) and
- * until it is closed (`dismissedRun`).
+ * until it is closed (`dismissedRun`). Only Agent Center Preview shows it:
+ * Agent Center updates itself quietly in the background.
  */
 export function updateLogPanel(props: {
   view: HostView | undefined
@@ -35,8 +36,8 @@ export function updateLogPanel(props: {
   dismissedRun: string | null
 }): UpdateLogPanel {
   const view = props.view
-  if (!view?.available) return { visible: false }
-  const title = view.build === 'dev' ? 'Promoting Agent Center' : 'Updating Agent Center'
+  if (!view?.available || view.build !== 'dev') return { visible: false }
+  const title = 'Promoting Agent Center'
   const log: HostUpdateLog | null = view.updateLog ?? null
   const running = Boolean(view.preparing || view.update?.phase === 'preparing')
   if (running) {
@@ -60,11 +61,9 @@ export function updateLogPanel(props: {
     status: log.ok ? 'succeeded' : 'failed',
     summary: log.summary,
     lines: log.lines,
-    note: !log.ok
-      ? undefined
-      : view.build === 'dev'
-        ? 'Agent Center shows Update; it restarts into this version when you click it.'
-        : 'Agent Center restarts into it once no agent is running, and your project windows reopen.',
+    note: log.ok
+      ? 'Agent Center shows Update; it restarts into this version when you click it.'
+      : undefined,
   }
 }
 
