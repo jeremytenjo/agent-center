@@ -183,7 +183,9 @@ export function SocialAccountsSettings() {
                 {connected.length > 0 ? (
                   <ul className='flex flex-col divide-y'>
                     {connected.map((item) => {
-                      const handle = item.username ? '@' + item.username : item.displayName
+                      const handle = item.username
+                        ? '@' + item.username
+                        : item.displayName
                       const showDisplayName =
                         item.displayName && item.displayName !== handle
                       return (
@@ -229,9 +231,7 @@ export function SocialAccountsSettings() {
                     })}
                   </ul>
                 ) : (
-                  !isAdding && (
-                    <p className='text-muted-foreground'>No accounts added.</p>
-                  )
+                  !isAdding && <p className='text-muted-foreground'>No accounts added.</p>
                 )}
                 {isAdding && (
                   <form
@@ -270,11 +270,7 @@ export function SocialAccountsSettings() {
                       </Field>
                     </div>
                     <div className='flex items-center gap-2'>
-                      <Button
-                        type='submit'
-                        size='sm'
-                        disabled={busy || !username.trim()}
-                      >
+                      <Button type='submit' size='sm' disabled={busy || !username.trim()}>
                         {busy ? 'Saving…' : 'Add account'}
                       </Button>
                       <Button

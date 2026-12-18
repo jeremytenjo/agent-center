@@ -42,10 +42,7 @@ export function chatFileLink(props: {
   if (!/\.[A-Za-z0-9]{1,10}$/.test(name)) return null
   let path = value.replace(/^\.\//, '')
   if (path.startsWith('/')) {
-    const candidates = [
-      ...(props.roots ?? []),
-      ...(props.root ? [props.root] : []),
-    ]
+    const candidates = [...(props.roots ?? []), ...(props.root ? [props.root] : [])]
       .map((candidate) => candidate.replace(/\/+$/, ''))
       .filter(Boolean)
       .sort((a, b) => b.length - a.length)

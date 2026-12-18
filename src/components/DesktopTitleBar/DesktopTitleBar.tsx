@@ -522,9 +522,7 @@ export function DesktopTitleBar() {
           className='[app-region:no-drag]'
           aria-label='More actions'
           title='More actions'
-          onClick={() =>
-            window.agentCenterDesktop?.showTitleBarMenu?.(titleBarMenuState)
-          }
+          onClick={() => window.agentCenterDesktop?.showTitleBarMenu?.(titleBarMenuState)}
         >
           <EllipsisIcon className='size-4' />
         </Button>

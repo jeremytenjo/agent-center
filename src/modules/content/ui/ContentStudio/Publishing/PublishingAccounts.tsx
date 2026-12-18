@@ -118,173 +118,175 @@ export function PublishingAccounts(props: { active: boolean; projectId?: string 
               </CardDescription>
             </CardHeader>
             <CardContent className='flex flex-col gap-3'>
-        {accounts.map((item) => (
-          <div key={item.id} className='flex flex-wrap items-center gap-2 text-sm'>
-            <span>
-              {item.displayName}
-              {item.username ? ' · @' + item.username : ''}
-            </span>
-            <Badge variant='outline'>{label(item.destination)}</Badge>
-            <Badge variant='secondary'>
-              {item.projectId ? 'This project' : 'Personal'}
-            </Badge>
-            <span className='text-xs text-muted-foreground'>
-              {item.connected
-                ? item.expiresAt && item.expiresAt <= Date.now()
-                  ? 'Credential expired'
-                  : 'Connected'
-                : 'Disconnected'}
-              {' · Checked '}
-              {new Date(item.checkedAt).toLocaleDateString()}
-              {!!item.permissions.length && ' · ' + item.permissions.join(', ')}
-            </span>
-            {item.connected && (
-              <>
-                <Button
-                  size='sm'
-                  variant='ghost'
-                  disabled={working || !native}
-                  onClick={() =>
-                    void action({
-                      operation: 'check-account',
-                      projectId: item.projectId ?? projectId,
-                      accountId: item.id,
-                    })
+              {accounts.map((item) => (
+                <div key={item.id} className='flex flex-wrap items-center gap-2 text-sm'>
+                  <span>
+                    {item.displayName}
+                    {item.username ? ' · @' + item.username : ''}
+                  </span>
+                  <Badge variant='outline'>{label(item.destination)}</Badge>
+                  <Badge variant='secondary'>
+                    {item.projectId ? 'This project' : 'Personal'}
+                  </Badge>
+                  <span className='text-xs text-muted-foreground'>
+                    {item.connected
+                      ? item.expiresAt && item.expiresAt <= Date.now()
+                        ? 'Credential expired'
+                        : 'Connected'
+                      : 'Disconnected'}
+                    {' · Checked '}
+                    {new Date(item.checkedAt).toLocaleDateString()}
+                    {!!item.permissions.length && ' · ' + item.permissions.join(', ')}
+                  </span>
+                  {item.connected && (
+                    <>
+                      <Button
+                        size='sm'
+                        variant='ghost'
+                        disabled={working || !native}
+                        onClick={() =>
+                          void action({
+                            operation: 'check-account',
+                            projectId: item.projectId ?? projectId,
+                            accountId: item.id,
+                          })
+                        }
+                      >
+                        Check account
+                      </Button>
+                      <Button
+                        size='sm'
+                        variant='ghost'
+                        disabled={working || !native}
+                        onClick={() =>
+                          void action({
+                            operation: 'disconnect',
+                            projectId: item.projectId ?? projectId,
+                            accountId: item.id,
+                          })
+                        }
+                      >
+                        Disconnect
+                      </Button>
+                    </>
+                  )}
+                </div>
+              ))}
+              {catalog.data && !accounts.length && (
+                <p className='text-sm text-muted-foreground'>
+                  No publishing accounts yet.
+                </p>
+              )}
+              <FieldGroup className='grid gap-2 sm:grid-cols-2'>
+                <StudioSelect
+                  label='API destination'
+                  value={accountAdapter}
+                  onChange={(value) => {
+                    setAccountAdapter(value)
+                    setTarget('')
+                  }}
+                  options={
+                    catalog.data?.destinations
+                      .filter((item) => item.api)
+                      .map((item) => ({ value: item.id, label: item.label })) ?? []
                   }
-                >
-                  Check account
-                </Button>
-                <Button
-                  size='sm'
-                  variant='ghost'
-                  disabled={working || !native}
-                  onClick={() =>
-                    void action({
-                      operation: 'disconnect',
-                      projectId: item.projectId ?? projectId,
-                      accountId: item.id,
-                    })
-                  }
-                >
-                  Disconnect
-                </Button>
-              </>
-            )}
-          </div>
-        ))}
-        {catalog.data && !accounts.length && (
-          <p className='text-sm text-muted-foreground'>No publishing accounts yet.</p>
-        )}
-        <FieldGroup className='grid gap-2 sm:grid-cols-2'>
-          <StudioSelect
-            label='API destination'
-            value={accountAdapter}
-            onChange={(value) => {
-              setAccountAdapter(value)
-              setTarget('')
-            }}
-            options={
-              catalog.data?.destinations
-                .filter((item) => item.api)
-                .map((item) => ({ value: item.id, label: item.label })) ?? []
-            }
-          />
-          <StudioText
-            label={'Keychain account name · ' + accountAdapter}
-            value={reference}
-            onChange={setReference}
-          />
-          {(!accountDestination?.accountTarget ||
-            accountDestination.accountTargetScope === 'any') && (
-            <StudioSelect
-              label='Ownership'
-              value={ownership}
-              options={[
-                { value: 'personal', label: 'Personal' },
-                { value: 'project', label: 'This project only' },
-              ]}
-              onChange={(value) =>
-                setOwnership(value === 'project' ? 'project' : 'personal')
-              }
-            />
-          )}
-          {accountDestination?.accountTarget && (
-            <StudioText
-              label={accountDestination.accountTarget}
-              value={target}
-              onChange={setTarget}
-            />
-          )}
-        </FieldGroup>
-        <StudioError error={catalog.error ?? failure} />
-        {feedback && (
-          <p role='status' className='text-xs text-muted-foreground'>
-            {feedback}
-          </p>
-        )}
-        <Button
-          size='sm'
-          className='self-start'
-          disabled={
-            !native ||
-            !projectId ||
-            working ||
-            !reference.trim() ||
-            Boolean(accountDestination?.accountTarget && !target.trim())
-          }
-          onClick={() =>
-            void action({
-              operation: 'connect',
-              projectId,
-              destination: accountAdapter,
-              credential: reference.trim(),
-              target: target.trim() || undefined,
-              ownership:
-                accountDestination?.accountTarget &&
-                accountDestination.accountTargetScope !== 'any'
-                  ? 'project'
-                  : ownership,
-            })
-          }
-        >
-          Connect account
-        </Button>
-        {accountDestination?.oauth && window.agentCenterDesktop?.isMac && (
-          <FieldGroup className='gap-2 border-t pt-3'>
-            <StudioText
-              label='OAuth public client ID'
-              value={clientId}
-              onChange={setClientId}
-              disabled={working}
-            />
-            <p className='text-xs text-muted-foreground'>
-              Developer app callback http://127.0.0.1:39178/agent-center-publishing
-            </p>
-            <label className='flex items-center gap-2 text-sm'>
-              <Checkbox
-                checked={mediaScope}
-                disabled={working}
-                onCheckedChange={(checked) => setMediaScope(checked === true)}
-              />
-              Allow media uploads
-            </label>
-            <Button
-              size='sm'
-              variant='outline'
-              className='self-start'
-              disabled={
-                working ||
-                !projectId ||
-                !clientId.trim() ||
-                !window.agentCenterDesktop.connectPublishingOAuth
-              }
-              onClick={() => void connectOAuth()}
-            >
-              Connect in browser
-            </Button>
-          </FieldGroup>
-        )}
-      </CardContent>
+                />
+                <StudioText
+                  label={'Keychain account name · ' + accountAdapter}
+                  value={reference}
+                  onChange={setReference}
+                />
+                {(!accountDestination?.accountTarget ||
+                  accountDestination.accountTargetScope === 'any') && (
+                  <StudioSelect
+                    label='Ownership'
+                    value={ownership}
+                    options={[
+                      { value: 'personal', label: 'Personal' },
+                      { value: 'project', label: 'This project only' },
+                    ]}
+                    onChange={(value) =>
+                      setOwnership(value === 'project' ? 'project' : 'personal')
+                    }
+                  />
+                )}
+                {accountDestination?.accountTarget && (
+                  <StudioText
+                    label={accountDestination.accountTarget}
+                    value={target}
+                    onChange={setTarget}
+                  />
+                )}
+              </FieldGroup>
+              <StudioError error={catalog.error ?? failure} />
+              {feedback && (
+                <p role='status' className='text-xs text-muted-foreground'>
+                  {feedback}
+                </p>
+              )}
+              <Button
+                size='sm'
+                className='self-start'
+                disabled={
+                  !native ||
+                  !projectId ||
+                  working ||
+                  !reference.trim() ||
+                  Boolean(accountDestination?.accountTarget && !target.trim())
+                }
+                onClick={() =>
+                  void action({
+                    operation: 'connect',
+                    projectId,
+                    destination: accountAdapter,
+                    credential: reference.trim(),
+                    target: target.trim() || undefined,
+                    ownership:
+                      accountDestination?.accountTarget &&
+                      accountDestination.accountTargetScope !== 'any'
+                        ? 'project'
+                        : ownership,
+                  })
+                }
+              >
+                Connect account
+              </Button>
+              {accountDestination?.oauth && window.agentCenterDesktop?.isMac && (
+                <FieldGroup className='gap-2 border-t pt-3'>
+                  <StudioText
+                    label='OAuth public client ID'
+                    value={clientId}
+                    onChange={setClientId}
+                    disabled={working}
+                  />
+                  <p className='text-xs text-muted-foreground'>
+                    Developer app callback http://127.0.0.1:39178/agent-center-publishing
+                  </p>
+                  <label className='flex items-center gap-2 text-sm'>
+                    <Checkbox
+                      checked={mediaScope}
+                      disabled={working}
+                      onCheckedChange={(checked) => setMediaScope(checked === true)}
+                    />
+                    Allow media uploads
+                  </label>
+                  <Button
+                    size='sm'
+                    variant='outline'
+                    className='self-start'
+                    disabled={
+                      working ||
+                      !projectId ||
+                      !clientId.trim() ||
+                      !window.agentCenterDesktop.connectPublishingOAuth
+                    }
+                    onClick={() => void connectOAuth()}
+                  >
+                    Connect in browser
+                  </Button>
+                </FieldGroup>
+              )}
+            </CardContent>
           </Card>
         </CollapsibleContent>
       </Collapsible>

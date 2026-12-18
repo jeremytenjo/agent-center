@@ -82,9 +82,7 @@ export function WritingStyleSettings(props: {
       setDraft(null)
       setOverride(null)
       setSavedNotice(true)
-      await mutate(
-        (key) => Array.isArray(key) && key[0] === 'studio-writing-style',
-      )
+      await mutate((key) => Array.isArray(key) && key[0] === 'studio-writing-style')
     } catch (failure) {
       setSaveError(failure)
     } finally {

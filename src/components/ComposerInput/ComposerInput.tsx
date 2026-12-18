@@ -27,10 +27,27 @@ export type ComposerCommand =
   | 'summarize'
 
 type TriggerKind = 'file' | 'skill' | 'command'
-type ComposerTrigger = { kind: TriggerKind; query: string; start: number; end: number }
+type ComposerTrigger = {
+  kind: TriggerKind
+  query: string
+  start: number
+  end: number
+}
 type ComposerMenuItem =
-  | { kind: 'file'; key: string; path: string; label: string; description: string }
-  | { kind: 'skill'; key: string; name: string; label: string; description: string }
+  | {
+      kind: 'file'
+      key: string
+      path: string
+      label: string
+      description: string
+    }
+  | {
+      kind: 'skill'
+      key: string
+      name: string
+      label: string
+      description: string
+    }
   | {
       kind: 'command'
       key: string
@@ -39,8 +56,16 @@ type ComposerMenuItem =
       description: string
     }
 
-const commands: { command: ComposerCommand; label: string; description: string }[] = [
-  { command: 'model', label: '/model', description: 'Open the model and effort picker' },
+const commands: {
+  command: ComposerCommand
+  label: string
+  description: string
+}[] = [
+  {
+    command: 'model',
+    label: '/model',
+    description: 'Open the model and effort picker',
+  },
   {
     command: 'source-control',
     label: '/source-control',
@@ -51,21 +76,37 @@ const commands: { command: ComposerCommand; label: string; description: string }
     label: '/new-agent',
     description: 'Start another agent for this feature',
   },
-  { command: 'attach', label: '/attach', description: 'Attach files or an image' },
+  {
+    command: 'attach',
+    label: '/attach',
+    description: 'Attach files or an image',
+  },
   { command: 'clear', label: '/clear', description: 'Clear the current draft' },
-  { command: 'feature', label: '/feature', description: 'Open this feature page' },
+  {
+    command: 'feature',
+    label: '/feature',
+    description: 'Open this feature page',
+  },
   {
     command: 'review',
     label: '/review',
     description: 'Template: review the current changes',
   },
-  { command: 'plan', label: '/plan', description: 'Template: break work into a plan' },
+  {
+    command: 'plan',
+    label: '/plan',
+    description: 'Template: break work into a plan',
+  },
   {
     command: 'summarize',
     label: '/summarize',
     description: 'Template: summarize state and next steps',
   },
-  { command: 'settings', label: '/settings', description: 'Open AI provider settings' },
+  {
+    command: 'settings',
+    label: '/settings',
+    description: 'Open AI provider settings',
+  },
 ]
 
 const triggerFor = (value: string, caret: number): ComposerTrigger | null => {
@@ -175,22 +216,45 @@ export function ComposerInput(props: {
       setLoading(false)
       return
     }
+    const fetchSkills = (): Promise<ComposerMenuItem[]> =>
+      apiGet<{ skills: { name: string; description: string }[] }>({
+        path: '/api/composer/skills',
+      }).then((result) =>
+        result.skills
+          .filter(
+            (skill) =>
+              !trigger.query ||
+              `${skill.name} ${skill.description}`
+                .toLowerCase()
+                .includes(trigger.query.toLowerCase()),
+          )
+          .map((skill): ComposerMenuItem => ({
+            kind: 'skill',
+            key: `skill:${skill.name}`,
+            name: skill.name,
+            label: skill.name,
+            description: skill.description,
+          })),
+      )
+    let cancelled = false
+    let commandItems: ComposerMenuItem[] = []
     if (trigger.kind === 'command') {
       const needle = trigger.query.toLowerCase()
-      setItems(
-        commands
-          .filter(
-            (item) =>
-              (!props.availableCommands ||
-                props.availableCommands.includes(item.command)) &&
-              (!needle || item.label.toLowerCase().includes(needle)),
-          )
-          .map((item) => ({ kind: 'command', key: `command:${item.command}`, ...item })),
-      )
+      commandItems = commands
+        .filter(
+          (item) =>
+            (!props.availableCommands ||
+              props.availableCommands.includes(item.command)) &&
+            (!needle || item.label.toLowerCase().includes(needle)),
+        )
+        .map((item) => ({
+          kind: 'command',
+          key: `command:${item.command}`,
+          ...item,
+        }))
+      setItems(commandItems)
       setActiveIndex(0)
-      return
     }
-    let cancelled = false
     const timer = window.setTimeout(() => {
       setLoading(true)
       const request =
@@ -206,34 +270,20 @@ export function ComposerInput(props: {
                 description: fileDirectory(file.path),
               })),
             )
-          : apiGet<{ skills: { name: string; description: string }[] }>({
-              path: '/api/composer/skills',
-            }).then((result) =>
-              result.skills
-                .filter(
-                  (skill) =>
-                    !trigger.query ||
-                    `${skill.name} ${skill.description}`
-                      .toLowerCase()
-                      .includes(trigger.query.toLowerCase()),
-                )
-                .map((skill): ComposerMenuItem => ({
-                  kind: 'skill',
-                  key: `skill:${skill.name}`,
-                  name: skill.name,
-                  label: skill.name,
-                  description: skill.description,
-                })),
-            )
+          : fetchSkills()
       void request
         .then((next) => {
-          if (!cancelled) {
-            setItems(next)
-            setActiveIndex(0)
+          if (cancelled) return
+          if (trigger.kind === 'command') {
+            // Commands are already listed; skills follow them, so keep the selection.
+            setItems([...commandItems, ...next])
+            return
           }
+          setItems(next)
+          setActiveIndex(0)
         })
         .catch(() => {
-          if (!cancelled) setItems([])
+          if (!cancelled) setItems(commandItems)
         })
         .finally(() => {
           if (!cancelled) setLoading(false)
@@ -247,11 +297,23 @@ export function ComposerInput(props: {
 
   const header = useMemo(() => {
     if (trigger?.kind === 'file')
-      return { icon: AtSignIcon, label: 'Files', hint: 'Mention a workspace file' }
+      return {
+        icon: AtSignIcon,
+        label: 'Files',
+        hint: 'Mention a workspace file',
+      }
     if (trigger?.kind === 'skill')
-      return { icon: DollarSignIcon, label: 'Skills', hint: 'Invoke a workspace skill' }
+      return {
+        icon: DollarSignIcon,
+        label: 'Skills',
+        hint: 'Invoke a workspace skill',
+      }
     if (trigger?.kind === 'command')
-      return { icon: CommandIcon, label: 'Commands', hint: 'Run a composer command' }
+      return {
+        icon: CommandIcon,
+        label: 'Commands',
+        hint: 'Run a command or invoke a skill',
+      }
     return null
   }, [trigger?.kind])
 
@@ -435,7 +497,7 @@ export function ComposerInput(props: {
                   ? 'No matching files.'
                   : trigger.kind === 'skill'
                     ? 'No matching skills.'
-                    : 'No matching commands.'}
+                    : 'No matching commands or skills.'}
               </p>
             ) : (
               items.map((item, index) => {

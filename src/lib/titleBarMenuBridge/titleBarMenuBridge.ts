@@ -9,10 +9,7 @@ let currentState: TitleBarMenuState | null = null
 const stateListeners = new Set<() => void>()
 const actionListeners = new Set<(action: TitleBarAction) => void>()
 
-function statesEqual(
-  a: TitleBarMenuState | null,
-  b: TitleBarMenuState | null,
-): boolean {
+function statesEqual(a: TitleBarMenuState | null, b: TitleBarMenuState | null): boolean {
   if (a === b) return true
   if (!a || !b) return false
   return (

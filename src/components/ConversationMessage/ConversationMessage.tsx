@@ -155,7 +155,9 @@ function useFileLinkRoots(): { root?: string; roots: string[] } {
   const root = data?.workspaces.find((workspace) =>
     workspaceId === 'main' ? workspace.main : workspace.id === workspaceId,
   )?.path
-  const roots = (data?.workspaces ?? []).map((workspace) => workspace.path).filter(Boolean)
+  const roots = (data?.workspaces ?? [])
+    .map((workspace) => workspace.path)
+    .filter(Boolean)
   return { root, roots }
 }
 

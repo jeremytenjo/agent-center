@@ -36,7 +36,10 @@ export async function readPortfolioSite(props: {
   path: string
 }): Promise<{ site: PortfolioSite }> {
   if (!isAbsolute(props.path))
-    throw new PublishingFailure('rejected', 'Choose the portfolio folder by its full path.')
+    throw new PublishingFailure(
+      'rejected',
+      'Choose the portfolio folder by its full path.',
+    )
   const path = normalize(props.path).replace(/\/+$/, '') || '/'
   const folder = await stat(path).catch(() => undefined)
   if (!folder?.isDirectory())
@@ -51,7 +54,10 @@ export async function readPortfolioSite(props: {
   try {
     json = JSON.parse(raw)
   } catch {
-    throw new PublishingFailure('rejected', 'The portfolio publishing.json is not valid JSON.')
+    throw new PublishingFailure(
+      'rejected',
+      'The portfolio publishing.json is not valid JSON.',
+    )
   }
   const parsed = portfolioManifestSchema.safeParse(json)
   if (!parsed.success)

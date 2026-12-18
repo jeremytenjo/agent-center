@@ -107,7 +107,10 @@ export function PortfolioSettings() {
                 )}
               </dd>
               <dt className='text-muted-foreground'>Folder</dt>
-              <dd className='min-w-0 truncate font-mono text-xs leading-5' title={portfolio.path}>
+              <dd
+                className='min-w-0 truncate font-mono text-xs leading-5'
+                title={portfolio.path}
+              >
                 {portfolio.path}
               </dd>
               {!!portfolio.collections?.length && (
@@ -115,7 +118,10 @@ export function PortfolioSettings() {
                   <dt className='text-muted-foreground'>Collections</dt>
                   <dd className='flex min-w-0 flex-col gap-1'>
                     {portfolio.collections.map((collection) => (
-                      <span key={collection.id} className='flex flex-wrap items-center gap-2'>
+                      <span
+                        key={collection.id}
+                        className='flex flex-wrap items-center gap-2'
+                      >
                         <span className='font-mono text-xs'>{collection.route}</span>
                         <span className='text-muted-foreground'>
                           {collection.types.join(', ')}

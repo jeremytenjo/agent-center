@@ -76,9 +76,7 @@ function parseSavedMacSpace(props: { value: unknown }): { macSpace?: SavedMacSpa
   const candidate = props.value as { uuid?: unknown; id?: unknown }
   if (typeof candidate.uuid !== 'string' || !candidate.uuid.trim()) return {}
   const id =
-    typeof candidate.id === 'number' &&
-    Number.isInteger(candidate.id) &&
-    candidate.id > 0
+    typeof candidate.id === 'number' && Number.isInteger(candidate.id) && candidate.id > 0
       ? candidate.id
       : undefined
   return {

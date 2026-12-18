@@ -59,14 +59,29 @@ export function ContentMediaItem(props: {
         onChange={props.onAltChange}
       />
       <div className='flex flex-wrap gap-1'>
-        <Button size='xs' variant='outline' disabled={props.busy} onClick={props.onInsert}>
+        <Button
+          size='xs'
+          variant='outline'
+          disabled={props.busy}
+          onClick={props.onInsert}
+        >
           Insert reference
         </Button>
         <RevealMediaButton path={props.path} onError={props.onError} />
-        <Button size='xs' variant='outline' disabled={props.disabled} onClick={props.onRename}>
+        <Button
+          size='xs'
+          variant='outline'
+          disabled={props.disabled}
+          onClick={props.onRename}
+        >
           Rename
         </Button>
-        <Button size='xs' variant='ghost' disabled={props.disabled} onClick={props.onRemove}>
+        <Button
+          size='xs'
+          variant='ghost'
+          disabled={props.disabled}
+          onClick={props.onRemove}
+        >
           Remove
         </Button>
       </div>

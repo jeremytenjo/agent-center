@@ -31,9 +31,7 @@ export function PhoneComposer(props: {
       ref={formRef}
       className={cn(
         'shrink-0 border-t bg-background/95 px-3 pt-2 backdrop-blur',
-        props.keyboardOpen
-          ? 'pb-2'
-          : 'pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)]',
+        props.keyboardOpen ? 'pb-2' : 'pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)]',
       )}
       onSubmit={(event) => {
         event.preventDefault()

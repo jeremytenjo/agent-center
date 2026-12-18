@@ -185,10 +185,11 @@ test('resolveInitialWindowBounds restores reachable frames and clamps disconnect
   const primary = { x: 0, y: 25, width: 1728, height: 1080 }
   const external = { x: 1728, y: 0, width: 2560, height: 1440 }
 
-  assert.deepEqual(
-    resolveInitialWindowBounds({ displays: [primary] }).bounds,
-    { width: 1440, height: 900, maximized: false },
-  )
+  assert.deepEqual(resolveInitialWindowBounds({ displays: [primary] }).bounds, {
+    width: 1440,
+    height: 900,
+    maximized: false,
+  })
 
   const onExternal = resolveInitialWindowBounds({
     saved: { x: 1900, y: 120, width: 1600, height: 1000, maximized: true },

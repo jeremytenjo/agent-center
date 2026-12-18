@@ -40,7 +40,11 @@ export function ProviderTabs(props: {
     <Tabs value={active} onValueChange={setSelected} className='flex flex-col gap-4'>
       <PanelTabList animated aria-label='AI providers'>
         {groups.map((group) => (
-          <PanelTabTrigger key={group.label} value={group.label} className='gap-1.5 px-2.5'>
+          <PanelTabTrigger
+            key={group.label}
+            value={group.label}
+            className='gap-1.5 px-2.5'
+          >
             <ProviderLogo
               provider={group.provider}
               className='size-3.5 text-foreground/85'

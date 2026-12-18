@@ -193,7 +193,10 @@ export function PublishEverywhere(props: {
               {included &&
                 destination?.options?.map((option) =>
                   option.type === 'boolean' ? (
-                    <label key={option.id} className='flex items-center gap-2 pl-6 text-sm'>
+                    <label
+                      key={option.id}
+                      className='flex items-center gap-2 pl-6 text-sm'
+                    >
                       <Checkbox
                         checked={options[account.id]?.[option.id] === true}
                         disabled={props.disabled || working}

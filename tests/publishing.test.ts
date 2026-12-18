@@ -1229,7 +1229,10 @@ test('a portfolio website links by its local folder, replaces the previous one a
   ])
   assert.equal(((await link(first)) as Linked).account.id, linked.account.id)
 
-  const second = await site('portfolio-next', { ...manifest, siteUrl: 'https://next.example.com' })
+  const second = await site('portfolio-next', {
+    ...manifest,
+    siteUrl: 'https://next.example.com',
+  })
   const replaced = (await link(second)) as Linked
   assert.notEqual(replaced.account.id, linked.account.id)
   const catalog = (await publishingRequest({

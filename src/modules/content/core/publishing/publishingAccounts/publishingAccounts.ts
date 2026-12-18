@@ -296,7 +296,14 @@ export function publishingAccounts(props: {
           INSERT INTO publishing_accounts(id, destination, external_id, project_id, reference, metadata)
           VALUES (?, ?, ?, ?, ?, ?)
         `)
-          .run(id, props.destination, externalId, owner, reference, JSON.stringify(metadata))
+          .run(
+            id,
+            props.destination,
+            externalId,
+            owner,
+            reference,
+            JSON.stringify(metadata),
+          )
         return find({ id })
       },
     })

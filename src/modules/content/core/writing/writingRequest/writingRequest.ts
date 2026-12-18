@@ -60,10 +60,7 @@ import {
   saveStrategy,
   setStrategyArchive,
 } from '../writingStrategies/writingStrategies'
-import {
-  readWritingStyle,
-  saveWritingStyle,
-} from '../writingStyle/writingStyle'
+import { readWritingStyle, saveWritingStyle } from '../writingStyle/writingStyle'
 import { readBoundFeature } from '../../../../../core/runtime/boundFeature/boundFeature'
 
 const page = {

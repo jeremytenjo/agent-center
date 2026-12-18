@@ -39,7 +39,8 @@ function windowMinutes(props: { window: unknown }): { minutes: number | null } {
 }
 
 function isGeminiGroup(props: { group: AntigravityUsageGroup }): boolean {
-  if (typeof props.group.name === 'string' && /gemini/i.test(props.group.name)) return true
+  if (typeof props.group.name === 'string' && /gemini/i.test(props.group.name))
+    return true
   if (Array.isArray(props.group.buckets)) {
     return props.group.buckets.some(
       (bucket) =>

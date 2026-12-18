@@ -708,7 +708,9 @@ test('Content Studio Settings holds sources, writing settings and publishing acc
   for (const name of ['Sources', 'Writing Style', 'Publishing Accounts'])
     await expect.element(screen.getByRole('tab', { name })).toBeVisible()
   await screen.getByRole('button', { name: 'Back to posts' }).click()
-  await expect.element(screen.getByRole('heading', { name: 'Content Studio', exact: true })).toBeVisible()
+  await expect
+    .element(screen.getByRole('heading', { name: 'Content Studio', exact: true }))
+    .toBeVisible()
 })
 
 function postAgentFetch(props: {

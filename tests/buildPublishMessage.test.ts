@@ -5,7 +5,9 @@ import { buildPublishMessage } from '../src/modules/content/ui/ContentStudio/uti
 
 type Account = Parameters<typeof buildPublishMessage>[0]['accounts'][number]
 
-const account = (props: Partial<Account> & Pick<Account, 'id' | 'destination'>): Account => ({
+const account = (
+  props: Partial<Account> & Pick<Account, 'id' | 'destination'>,
+): Account => ({
   externalId: props.id,
   displayName: props.id,
   permissions: [],

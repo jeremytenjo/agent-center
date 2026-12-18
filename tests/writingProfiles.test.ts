@@ -750,7 +750,10 @@ test('global writing style applies across projects with optional per-project ove
     systemPrompt: 'Help draft posts.',
     subject: { kind: 'post', contentId: 'post-123' },
   })
-  assert.match(withOverride, /Writing style \(project override\):\nShort launch notes only\./)
+  assert.match(
+    withOverride,
+    /Writing style \(project override\):\nShort launch notes only\./,
+  )
   assert.match(withOverride, /front matter id is `post-123`/)
   assert.match(withOverride, /status: published/)
 

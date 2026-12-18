@@ -131,17 +131,15 @@ export function resolveTitleBarMenuActions(props: {
       return definition.inCommandPalette(props.state)
     }
     return definition.inTitleBarMenu(props.state)
-  }).map(
-    (definition): ResolvedTitleBarMenuAction => ({
-      id: definition.id,
-      label: definition.label(props.state),
-      keywords: definition.keywords,
-      icon: definition.icon,
-      ...(definition.accelerator ? { accelerator: definition.accelerator } : {}),
-      ...(definition.shortcutActionId
-        ? { shortcutActionId: definition.shortcutActionId }
-        : {}),
-    }),
-  )
+  }).map((definition): ResolvedTitleBarMenuAction => ({
+    id: definition.id,
+    label: definition.label(props.state),
+    keywords: definition.keywords,
+    icon: definition.icon,
+    ...(definition.accelerator ? { accelerator: definition.accelerator } : {}),
+    ...(definition.shortcutActionId
+      ? { shortcutActionId: definition.shortcutActionId }
+      : {}),
+  }))
   return { actions }
 }

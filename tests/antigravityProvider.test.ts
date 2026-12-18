@@ -170,7 +170,13 @@ test('Antigravity connects, auto-approves tool permissions, resumes, and cancels
       (await readFile(log, 'utf8'))
         .trim()
         .split('\n')
-        .map((line) => JSON.parse(line) as { method?: string; params?: { prompt?: { text?: string }[] } })
+        .map(
+          (line) =>
+            JSON.parse(line) as {
+              method?: string
+              params?: { prompt?: { text?: string }[] }
+            },
+        )
         .some(
           (entry) =>
             entry.method === 'session/prompt' &&

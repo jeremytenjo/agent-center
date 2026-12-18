@@ -47,7 +47,7 @@ export function buildPublishMessage(props: {
         ]
       : []),
     '',
-    'Once the post is published (whether you post it or the user confirms they posted it), update `status: published` in the post\'s front matter.',
+    "Once the post is published (whether you post it or the user confirms they posted it), update `status: published` in the post's front matter.",
   ]
   return { message: lines.join('\n') }
 }
