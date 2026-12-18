@@ -27,6 +27,7 @@ export type AppSettingsTab =
   | 'ai-providers'
   | 'agent-types'
   | 'content-studio'
+  | 'computer-use'
   | 'permissions'
   | 'project-wheel'
   | 'phone-access'
@@ -46,6 +47,7 @@ export type Route =
   | { name: 'app-settings'; tab: 'ai-providers' }
   | { name: 'app-settings'; tab: 'agent-types'; typeId?: string }
   | { name: 'app-settings'; tab: 'content-studio'; section: ContentStudioSection }
+  | { name: 'app-settings'; tab: 'computer-use' }
   | { name: 'app-settings'; tab: 'permissions' }
   | { name: 'app-settings'; tab: 'project-wheel' }
   | { name: 'app-settings'; tab: 'phone-access' }
@@ -111,13 +113,15 @@ export function parseHash(hash: string): Route {
           }
         : segments[1] === 'agent-types'
           ? { name: 'app-settings', tab: 'agent-types', ...agentTypeSegment(segments[2]) }
-          : segments[1] === 'permissions'
-            ? { name: 'app-settings', tab: 'permissions' }
-            : segments[1] === 'project-wheel'
-              ? { name: 'app-settings', tab: 'project-wheel' }
-              : segments[1] === 'phone-access'
-                ? { name: 'app-settings', tab: 'phone-access' }
-                : { name: 'app-settings', tab: 'ai-providers' }
+          : segments[1] === 'computer-use'
+            ? { name: 'app-settings', tab: 'computer-use' }
+            : segments[1] === 'permissions'
+              ? { name: 'app-settings', tab: 'permissions' }
+              : segments[1] === 'project-wheel'
+                ? { name: 'app-settings', tab: 'project-wheel' }
+                : segments[1] === 'phone-access'
+                  ? { name: 'app-settings', tab: 'phone-access' }
+                  : { name: 'app-settings', tab: 'ai-providers' }
   if (segments[0] === 'agent-center') {
     if (segments[1] === 'agent-types')
       return { name: 'agent-types', ...agentTypeSegment(segments[2]) }
