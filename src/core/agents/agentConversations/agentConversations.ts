@@ -28,6 +28,7 @@ import {
   agentConversationUpdateInputSchema,
   CONTENT_AGENT_TYPE_ID,
   CUSTOM_AGENT_CREATOR_TYPE_ID,
+  RECIPE_AGENT_TYPE_ID,
   DATABASE_UPDATE_AGENT_TYPE_ID,
   MANAGER_AGENT_TYPE_ID,
   SETUP_ASSISTANT_AGENT_TYPE_ID,
@@ -388,7 +389,8 @@ export async function createAgentConversation(props: {
     modelId: input.modelId ?? resolved.modelId,
     effort: input.effort ?? resolved.effort,
     // The Content Agent edits posts in the repository, so Content Studio shows
-    // its changes live; the Database Update Agent, Custom Agent Creator, Agent
+    // its changes live; the Database Update Agent, Custom Agent Creator, Recipe
+    // Agent, Agent
     // Center Assistant, and Task conversations also run directly in the main
     // checkout rather than an isolated agent worktree.
     agentWorktree:
@@ -397,6 +399,7 @@ export async function createAgentConversation(props: {
         (type.id === DATABASE_UPDATE_AGENT_TYPE_ID ||
           type.id === CONTENT_AGENT_TYPE_ID ||
           type.id === CUSTOM_AGENT_CREATOR_TYPE_ID ||
+          type.id === RECIPE_AGENT_TYPE_ID ||
           type.id === SETUP_ASSISTANT_AGENT_TYPE_ID ||
           type.id === 'task'))
         ? false
@@ -493,7 +496,12 @@ export async function appendAgentConversationMessages(props: {
     // An answer to the agent's questions lands mid-turn: the turn keeps its start.
     // A new message also un-settles the conversation so it returns to the active list.
     ...(last.role === 'user' && !last.answers
-      ? { workingSince: now, lastError: undefined, unread: undefined, archivedAt: undefined }
+      ? {
+          workingSince: now,
+          lastError: undefined,
+          unread: undefined,
+          archivedAt: undefined,
+        }
       : {}),
     ...(last.role === 'agent'
       ? { workingSince: undefined, lastError: undefined, unread: true }

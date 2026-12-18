@@ -19,7 +19,7 @@ import {
   startProjectServer,
   stopProjectServer,
 } from '../../startProjectServer/startProjectServer'
-import { createHeadlessServers } from '../headlessServers/headlessServers'
+import { createHeadlessServers } from '../../headlessServers/headlessServers'
 import { createPhoneGateway } from '../createPhoneGateway/createPhoneGateway'
 import { createPhonePushWatcher } from '../createPhonePushWatcher/createPhonePushWatcher'
 import { createPhonePushSources } from '../phonePushSources/phonePushSources'

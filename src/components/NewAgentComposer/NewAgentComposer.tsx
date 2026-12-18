@@ -3,6 +3,7 @@ import useSWR from 'swr'
 import {
   BotIcon,
   BotMessageSquareIcon,
+  CookingPotIcon,
   CheckIcon,
   ChevronDownIcon,
   DatabaseIcon,
@@ -28,6 +29,7 @@ import {
   CUSTOM_AGENT_CREATOR_TYPE_ID,
   DATABASE_UPDATE_AGENT_TYPE_ID,
   MANAGER_AGENT_TYPE_ID,
+  RECIPE_AGENT_TYPE_ID,
   SETUP_ASSISTANT_AGENT_TYPE_ID,
   type AgentType,
 } from '../../schemas/agentType.schema'
@@ -60,6 +62,7 @@ const agentTypeIcons: Record<string, LucideIcon> = {
   [MANAGER_AGENT_TYPE_ID]: WorkflowIcon,
   [DATABASE_UPDATE_AGENT_TYPE_ID]: DatabaseIcon,
   [CUSTOM_AGENT_CREATOR_TYPE_ID]: BotMessageSquareIcon,
+  [RECIPE_AGENT_TYPE_ID]: CookingPotIcon,
 }
 const iconOf = (type: AgentType | null): LucideIcon =>
   (type && agentTypeIcons[type.id]) ?? BotIcon

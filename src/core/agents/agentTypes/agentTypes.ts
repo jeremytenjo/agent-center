@@ -16,6 +16,8 @@ import {
   LEGACY_AGENT_CENTER_ASSISTANT_NAME,
   LEGACY_AGENT_CENTER_ASSISTANT_TYPE_ID,
   MANAGER_AGENT_TYPE_ID,
+  RECIPE_AGENT_TYPE_ID,
+  RECIPE_AGENT_TYPE_PROMPT,
   SETUP_ASSISTANT_AGENT_TYPE_ID,
   SETUP_ASSISTANT_AGENT_TYPE_PROMPT,
   agentTypeInputSchema,
@@ -191,6 +193,23 @@ export function builtInCustomAgentCreatorType(): AgentType {
   })
 }
 
+export function builtInRecipeAgentType(): AgentType {
+  return agentTypeSchema.parse({
+    id: RECIPE_AGENT_TYPE_ID,
+    name: 'Recipe Agent',
+    description:
+      'Sets up recipes from the Recipes tab, does their scheduled runs, and helps you write new recipes for this project.',
+    systemPrompt: RECIPE_AGENT_TYPE_PROMPT,
+    defaultModelId: defaultAgentModelSettings.defaultModelId,
+    defaultEffort: defaultAgentModelSettings.defaultEffort,
+    builtIn: true,
+    instructionProfile: 'general' as const,
+    requiresFeature: false,
+    createdAt: builtInTimestamp,
+    updatedAt: builtInTimestamp,
+  })
+}
+
 const builtInAgentTypes = (): AgentType[] => [
   builtInFeatureAgentType(),
   builtInSetupAssistantAgentType(),
@@ -199,6 +218,7 @@ const builtInAgentTypes = (): AgentType[] => [
   builtInManagerAgentType(),
   builtInDatabaseUpdateAgentType(),
   builtInCustomAgentCreatorType(),
+  builtInRecipeAgentType(),
 ]
 
 /**

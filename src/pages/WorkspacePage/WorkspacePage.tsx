@@ -9,6 +9,7 @@ import {
   SettingsIcon,
   PenLineIcon,
   NotebookPenIcon,
+  CookingPotIcon,
 } from 'lucide-react'
 
 import { WorkspaceDock } from './WorkspaceDock'
@@ -66,6 +67,11 @@ import {
 } from '../../hooks/useHiddenPanels/useHiddenPanels'
 import { applyHiddenPanels, panelTabOptions } from './utils/panelTabs/panelTabs'
 
+const RecipesPanel = lazy(() =>
+  import('../../modules/recipes/ui').then((module) => ({
+    default: module.RecipesPanel,
+  })),
+)
 const ContentStudio = lazy(() =>
   import('../../modules/content/ui').then((module) => ({
     default: module.ContentStudio,
@@ -684,6 +690,20 @@ export function WorkspacePage(props: {
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,
             scrollable: false,
+          },
+          {
+            id: 'recipes',
+            title: (
+              <span className='inline-flex items-center gap-2'>
+                <CookingPotIcon aria-hidden='true' className='size-3.5' />
+                Recipes
+              </span>
+            ),
+            label: 'Recipes',
+            mountOnFirstShow: true,
+            content: <RecipesPanel />,
+            defaultPosition: { referencePanel: 'main', direction: 'within' },
+            inactive: true,
           },
           {
             id: 'settings',

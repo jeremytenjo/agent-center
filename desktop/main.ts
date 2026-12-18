@@ -74,6 +74,7 @@ import type {
   ProjectInitStep,
 } from '../src/lib/projectInitialization/projectInitialization'
 import { createProjectInitTracker, type ProjectInit } from './projectInit/projectInit'
+import { prepareInspector } from './projectInit/prepareInspector/prepareInspector'
 import { projectArgument } from './projectArgument/projectArgument'
 import { createLauncherSocket } from './launcherSocket/launcherSocket'
 import { saveReloadWindows, takeReloadWindows } from './reloadWindows/reloadWindows'
@@ -113,6 +114,7 @@ import { parseLauncher, syncOpenAtLogin } from './openAtLogin/openAtLogin'
 import { installApplicationMenu } from './applicationMenu/applicationMenu'
 import { loadPreviewUrl, navigatePreviewUrl } from './loadPreviewUrl/loadPreviewUrl'
 import { createPhoneAccess } from './phoneGateway/createPhoneAccess/createPhoneAccess'
+import { createAppRecipeScheduler } from './recipeScheduler/createAppRecipeScheduler/createAppRecipeScheduler'
 
 // An Electron Preview of Agent Center runs with its own user data folder, so it
 // never opens the host's projects, settings, or provider accounts.
@@ -744,33 +746,6 @@ async function openProjectsWindow(): Promise<void> {
   await target.queue.enqueue(() => loadProject(target, home, true))
 }
 
-/**
- * Ask the new project's server to detect its framework and prepare inspect
- * element. It never blocks opening the project: a failure becomes a warning.
- */
-async function prepareInspector(props: { url: string; init: ProjectInit }) {
-  props.init.start('framework')
-  try {
-    const response = await fetch(`${props.url}/api/project/inspector/setup`, {
-      method: 'POST',
-      signal: AbortSignal.timeout(20_000),
-    })
-    if (!response.ok) throw new Error(`The project server answered ${response.status}.`)
-    const { steps } = (await response.json()) as { steps: ProjectInitStep[] }
-    props.init.update(steps)
-  } catch (error) {
-    props.init.update([
-      { id: 'framework', label: 'Detect framework', status: 'skipped' },
-      {
-        id: 'inspector',
-        label: 'Prepare inspect element',
-        status: 'warning',
-        detail: `Not prepared: ${error instanceof Error ? error.message : String(error)}. It is set up when the preview starts.`,
-      },
-    ])
-  }
-}
-
 /** Start the window's Agent Center server for `directory` and load its page. */
 async function loadProject(
   target: AppWindow,
@@ -1029,6 +1004,15 @@ const phoneAccess = createPhoneAccess({
   isAppWindow: (sender) => Boolean(windowFor(sender)),
   reportError,
 })
+const recipeScheduler = createAppRecipeScheduler({
+  build,
+  home,
+  userData,
+  settingsRoot: globalSettingsRoot,
+  projects: () => readProjects(projectFiles()).projects,
+  windowServer: (directory) => projectWindow(directory),
+  reportError,
+})
 async function showTrayMenu() {
   // Servers belong to the project window used last.
   const current = recentProjectWindow()
@@ -1072,6 +1056,7 @@ async function showTrayMenu() {
         .catch(report)
     },
     quit: () => app.quit(),
+    background: recipeScheduler.trayLine(),
   })
   tray.popUpContextMenu(Menu.buildFromTemplate(items))
 }
@@ -1281,7 +1266,9 @@ if (hasSingleInstanceLock)
           ?.window.webContents.send('app:close-active-tab'),
       // With the wheel on, ⌘Q closes the windows and keeps the shortcut alive.
       quit: () =>
-        projectWheel.keepsRunning() || phoneAccess.keepsRunning()
+        projectWheel.keepsRunning() ||
+        phoneAccess.keepsRunning() ||
+        recipeScheduler.keepsRunning()
           ? liveWindows().forEach((item) => item.window.close())
           : app.quit(),
     })
@@ -1289,6 +1276,7 @@ if (hasSingleInstanceLock)
     registerHandoffControl({ appFrame })
     projectWheel.start()
     phoneAccess.start()
+    recipeScheduler.start()
     registerWindowControls({
       windowOf: (sender) => windowFor(sender),
       userDataDirectory: app.getPath('userData'),
@@ -2143,6 +2131,7 @@ app.on('before-quit', (event) => {
   projectWheel.dispose()
   void Promise.all([
     phoneAccess.dispose(),
+    recipeScheduler.dispose(),
     launcherSocket.close(),
     browserControlServer.close(),
     ...[session.defaultSession, ...previewSessions].map((current) =>
@@ -2160,4 +2149,3 @@ app.on('activate', () => {
 // Each window stops its own server when it closes. With every window closed
 // Agent Center keeps running in the menu bar; the tray or Dock opens it again.
 app.on('window-all-closed', () => undefined)
-

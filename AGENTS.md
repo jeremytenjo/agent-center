@@ -97,6 +97,13 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center, the featur
 - Feature conversations and custom agent conversations share one sidebar conversation list (`D-06`): feature rows open their agents, agent rows open their chat, and the New conversation action belongs to the list header. Do not reintroduce a separate Agent conversations section.
 - The Agent Center Assistant is a chat inside the project-wide agents rail; there is no separate setup panel. Manually added assistant messages may carry persisted CTAs (`ctas` on the message) that render as actions in the thread. The setup progress renders inside the Project setup conversation. Provider CTAs open the connection flow from the chat.
 
+## Recipes
+
+- The recipes module (`src/modules/recipes`) owns the project Recipes tab. Built-in recipes are Markdown strings in `core/builtinRecipes`; project recipes are local `.agent-center/recipes/<id>/RECIPE.md`. Parse them, never execute them. See `docs/recipes.md`.
+- The built-in `recipe-agent` type (displayed as Recipe Agent) sets recipes up and does their runs. It runs at the project root, never in an agent worktree. It declares schedules in the recipe's work folder (`schedules.json`); Agent Center owns pausing and run history in `.agent-center/recipes.json`, written only through `mutateRecipeState`.
+- The scheduler is part of the one Agent Center desktop app (`desktop/recipeScheduler`), never a separate service. Only the Agent Center build fires schedules, through the host-token route `POST /api/recipes/scheduled-runs`; do not let agents or the UI fire scheduled runs.
+- Habits reach every conversation through `conversationInstructions` in the wording the person switched on; keep them under 800 bytes.
+
 ## Agent handoffs
 
 - The handoffs module (`src/modules/handoffs`) owns initiatives, initiative authorizations, handoffs, revisions, runs, deliveries and their events in SQLite. Conversation files stay authoritative; handoff records reference conversations and messages by id and never copy transcripts. An initiative is not a feature, and a handoff is not a feature task.

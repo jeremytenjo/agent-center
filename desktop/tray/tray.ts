@@ -8,6 +8,8 @@ type TrayProps = {
   openProject: (path: string) => void
   controlPreview: (key: string, action: 'start' | 'stop') => void
   quit: () => void
+  /** Set while recipes run on a schedule: what runs next. */
+  background?: string
 }
 /** Menu data is derived from the active project server and local project registry. */
 type TrayItem = {
@@ -43,6 +45,12 @@ function buildTrayMenu(props: TrayProps): TrayItem[] {
   }))
   return [
     { label: 'Open Agent Center', click: props.showWindow },
+    ...(props.background
+      ? [
+          { label: 'Agent Center, running in the background', enabled: false },
+          { label: props.background, enabled: false },
+        ]
+      : []),
     { type: 'separator' },
     { label: 'Projects', enabled: false },
     ...(projects.length ? projects : [{ label: 'No projects yet', enabled: false }]),

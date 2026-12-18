@@ -3,6 +3,7 @@ import { isAgentCenterError, ERROR_CODES } from '../../../../core/errors/AgentCe
 import {
   CONTENT_AGENT_TYPE_ID,
   CUSTOM_AGENT_CREATOR_TYPE_ID,
+  RECIPE_AGENT_TYPE_ID,
   DATABASE_UPDATE_AGENT_TYPE_ID,
   FEATURE_AGENT_TYPE_ID,
   MANAGER_AGENT_TYPE_ID,
@@ -34,6 +35,7 @@ const ineligibleBuiltInTypes = new Set([
   MANAGER_AGENT_TYPE_ID,
   DATABASE_UPDATE_AGENT_TYPE_ID,
   CUSTOM_AGENT_CREATOR_TYPE_ID,
+  RECIPE_AGENT_TYPE_ID,
 ])
 
 /** Reads a conversation of this project, or null when it no longer exists. */

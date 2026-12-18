@@ -1,7 +1,13 @@
-/** A windowless server stops after this long without phone requests or open streams. */
+/** A windowless server stops after this long without requests or open streams. */
 export const HEADLESS_IDLE_MS = 15 * 60_000
 
-type Started = { url: string; stop: () => Promise<void>; exited: () => boolean }
+type Started = {
+  url: string
+  /** The desktop host token the server was started with, for host-only routes. */
+  hostToken?: string
+  stop: () => Promise<void>
+  exited: () => boolean
+}
 
 type Entry = {
   starting: Promise<Started>
@@ -11,10 +17,11 @@ type Entry = {
 }
 
 /**
- * Project servers the phone gateway starts for projects that have no window.
- * One per project, started on the first request and stopped when idle. A
- * running agent keeps its server alive: the conversation supervisor outlives
- * a server, but the phone would lose its live view.
+ * Project servers for projects that have no window, started by the phone
+ * gateway and the recipe scheduler. One per project, started on the first
+ * request and stopped when idle. A running agent keeps its server alive: the
+ * conversation supervisor outlives a server, but the phone would lose its
+ * live view.
  */
 export function createHeadlessServers(props: {
   start: (directory: string) => Promise<Started>
@@ -42,10 +49,14 @@ export function createHeadlessServers(props: {
 
   return {
     /** The server URL for a project, starting its server when there is none. */
-    async urlFor(directory: string): Promise<{ url: string }> {
+    async urlFor(directory: string): Promise<{ url: string; hostToken?: string }> {
       const entry = acquire(directory)
       entry.lastUsed = now()
-      return { url: (await entry.starting).url }
+      const started = await entry.starting
+      return {
+        url: started.url,
+        ...(started.hostToken ? { hostToken: started.hostToken } : {}),
+      }
     },
     /** Marks a long-lived stream (the events feed) open; the returned function closes it. */
     holdStream(directory: string): () => void {

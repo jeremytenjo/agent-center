@@ -57,7 +57,8 @@ async function postConversationMap(props: {
     left.createdAt.localeCompare(right.createdAt),
   )
   for (const conversation of oldestFirst) {
-    const contentId = conversation.subject?.contentId
+    const contentId =
+      conversation.subject?.kind === 'post' ? conversation.subject.contentId : undefined
     if (contentId && !conversations.has(contentId))
       conversations.set(contentId, conversation)
   }
