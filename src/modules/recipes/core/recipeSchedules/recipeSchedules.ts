@@ -6,7 +6,7 @@ import {
   type RecipeSchedule,
   type RecipeStateFile,
 } from '../../../../schemas/recipe.schema'
-import { cronProblem, nextCronRun } from '../nextCronRun/nextCronRun'
+import { cronProblem, nextCronRun, previousCronRun } from '../nextCronRun/nextCronRun'
 import { recipeWorkFolder } from '../recipePaths/recipePaths'
 import { scheduleKey } from '../recipeState/recipeState'
 
@@ -98,12 +98,30 @@ export function planRecipeSchedules(props: {
       state: props.state,
     })
     if (!after) return []
-    const { at } = nextCronRun({ cron: schedule.cron, after })
-    if (!at || at.getTime() > props.now.getTime()) return []
-    const dueAt = at.toISOString()
-    return props.now.getTime() - at.getTime() > CATCH_UP_MS
-      ? [{ kind: 'skip', recipeId: props.recipeId, schedule, dueAt }]
-      : [{ kind: 'fire', recipeId: props.recipeId, schedule, dueAt }]
+    const { at: first } = nextCronRun({ cron: schedule.cron, after })
+    if (!first || first.getTime() > props.now.getTime()) return []
+    const { at: latest } = previousCronRun({ cron: schedule.cron, atOrBefore: props.now })
+    const due = latest && latest.getTime() >= first.getTime() ? latest : first
+    if (props.now.getTime() - due.getTime() > CATCH_UP_MS)
+      return [
+        { kind: 'skip', recipeId: props.recipeId, schedule, dueAt: due.toISOString() },
+      ]
+    const missedEarlier =
+      due.getTime() > first.getTime() &&
+      props.now.getTime() - first.getTime() > CATCH_UP_MS
+        ? [
+            {
+              kind: 'skip' as const,
+              recipeId: props.recipeId,
+              schedule,
+              dueAt: first.toISOString(),
+            },
+          ]
+        : []
+    return [
+      ...missedEarlier,
+      { kind: 'fire', recipeId: props.recipeId, schedule, dueAt: due.toISOString() },
+    ]
   })
   return { steps }
 }

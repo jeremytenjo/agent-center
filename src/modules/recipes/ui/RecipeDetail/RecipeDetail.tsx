@@ -8,6 +8,17 @@ import {
 } from '../../../../schemas/recipe.schema'
 import { cn } from '../../../../lib/utils'
 import { ErrorState } from '../../../../components/ui/Ui'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '../../../../components/ui/alert-dialog'
 import { Badge } from '../../../../components/ui/badge'
 import { Button } from '../../../../components/ui/button'
 import { Skeleton } from '../../../../components/ui/skeleton'
@@ -46,7 +57,13 @@ function RecipeActions(props: {
         aria-label={`${recipe.name} on`}
       />
       {recipe.kind === 'scheduled' ? (
-        <Button variant='outline' size='sm' onClick={props.onRun} disabled={props.busy}>
+        <Button
+          variant='outline'
+          size='sm'
+          onClick={props.onRun}
+          disabled={props.busy || recipe.state === 'settingUp'}
+          title={recipe.state === 'settingUp' ? 'Finish setup before running' : undefined}
+        >
           <PlayIcon data-icon='inline-start' />
           Run now
         </Button>
@@ -62,10 +79,29 @@ function RecipeActions(props: {
           Open setup
         </Button>
       ) : null}
-      <Button variant='ghost' size='sm' onClick={props.onRemove} disabled={props.busy}>
-        <Trash2Icon data-icon='inline-start' />
-        Remove
-      </Button>
+      <AlertDialog>
+        <AlertDialogTrigger asChild>
+          <Button variant='ghost' size='sm' disabled={props.busy}>
+            <Trash2Icon data-icon='inline-start' />
+            Remove
+          </Button>
+        </AlertDialogTrigger>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove {recipe.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Its schedules and habit will stop. Its work folder and run history stay in
+              this project if you add it again later.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction variant='destructive' onClick={props.onRemove}>
+              Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
@@ -78,7 +114,7 @@ export function RecipeDetail(props: {
   onBack: () => void
   onAdd: (recipe: RecipeDetailView) => void
   onToggle: (recipe: RecipeDetailView, on: boolean) => void
-  onRun: (recipe: RecipeDetailView) => void
+  onRun: (recipe: RecipeDetailView, scheduleId?: string) => void
   onRemove: (recipe: RecipeDetailView) => void
 }) {
   const { data, error, refresh } = useApiResource({
@@ -181,14 +217,29 @@ export function RecipeDetail(props: {
               <Heading>Schedules</Heading>
               <ul className='flex flex-col gap-1 text-sm'>
                 {recipe.schedules.map((schedule) => (
-                  <li key={schedule.id} className='flex justify-between gap-4'>
+                  <li
+                    key={schedule.id}
+                    className='flex items-center justify-between gap-4'
+                  >
                     <span>{schedule.title}</span>
-                    <span className='text-muted-foreground'>
+                    <span className='flex items-center gap-2 text-muted-foreground'>
                       {schedule.paused
                         ? 'Paused'
                         : schedule.nextRunAt
                           ? `Next ${formatNextRun({ at: schedule.nextRunAt }).text.toLowerCase()}`
                           : schedule.cron}
+                      {recipe.schedules.length > 1 && recipe.state !== 'settingUp' ? (
+                        <Button
+                          variant='ghost'
+                          size='sm'
+                          disabled={props.busy}
+                          onClick={() => props.onRun(recipe, schedule.id)}
+                          aria-label={`Run ${schedule.title}`}
+                        >
+                          <PlayIcon data-icon='inline-start' />
+                          Run
+                        </Button>
+                      ) : null}
                     </span>
                   </li>
                 ))}
@@ -200,7 +251,7 @@ export function RecipeDetail(props: {
               <Heading>Recent runs</Heading>
               <ul className='flex flex-col'>
                 {recipe.runs.map((run) => (
-                  <li key={`${run.at}-${run.conversationId ?? 'skipped'}`}>
+                  <li key={`${run.at}-${run.conversationId ?? run.outcome}`}>
                     <button
                       type='button'
                       disabled={!run.conversationId}
@@ -210,8 +261,18 @@ export function RecipeDetail(props: {
                       }
                       className='flex w-full items-center justify-between gap-4 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 disabled:hover:bg-transparent'
                     >
-                      <span className='truncate'>{run.title}</span>
+                      <span
+                        className={cn(
+                          'truncate',
+                          run.outcome === 'failed' && 'text-destructive',
+                        )}
+                      >
+                        {run.title}
+                      </span>
                       <span className='flex shrink-0 items-center gap-2 text-xs text-muted-foreground'>
+                        {run.outcome === 'failed' ? (
+                          <Badge variant='destructive'>Failed</Badge>
+                        ) : null}
                         {run.working ? <Badge variant='secondary'>Working</Badge> : null}
                         {run.needsYou ? <Badge>Needs you</Badge> : null}
                         {new Date(run.at).toLocaleDateString(undefined, {

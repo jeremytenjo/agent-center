@@ -99,8 +99,9 @@ export const recipeRunRecordSchema = z
     scheduleId: recipeIdSchema.optional(),
     conversationId: z.string().min(1).max(200).optional(),
     at: z.string(),
-    /** `skipped`: the schedule came due while Agent Center was not running. */
-    outcome: z.enum(['started', 'skipped']),
+    /** `skipped`: came due while closed. `failed`: failed to start. */
+    outcome: z.enum(['started', 'skipped', 'failed']),
+    error: z.string().max(500).optional(),
   })
   .strict()
 
@@ -127,7 +128,8 @@ export const recipeRunViewSchema = z.object({
   conversationId: z.string().optional(),
   title: z.string(),
   at: z.string(),
-  outcome: z.enum(['started', 'skipped']),
+  outcome: z.enum(['started', 'skipped', 'failed']),
+  error: z.string().optional(),
   needsYou: z.boolean(),
   working: z.boolean(),
 })
@@ -146,6 +148,8 @@ export const recipeSummarySchema = z.object({
   kind: z.enum(['scheduled', 'habit']),
   /** The habit's wording, which switching the recipe on agrees to. */
   habit: z.string().optional(),
+  /** True when the recipe's habit text changed since the person last switched it on. */
+  habitChanged: z.boolean().optional(),
   setupConversationId: z.string().optional(),
   runsIn30Days: z.number(),
   neededYouIn30Days: z.number(),

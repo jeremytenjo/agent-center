@@ -1,3 +1,5 @@
+import { relative } from 'node:path'
+
 import type { AgentConversationSummary } from '../../../../core/agents/agentConversations/agentConversations'
 import type {
   Recipe,
@@ -72,6 +74,9 @@ function summarize(props: {
     state: current,
     kind: isHabitOnlyRecipe({ recipe }) ? 'habit' : 'scheduled',
     ...(recipe.habit ? { habit: recipe.habit } : {}),
+    ...(install && recipe.habit && install.habit?.text !== recipe.habit
+      ? { habitChanged: true }
+      : {}),
     ...(install?.setupConversationId
       ? { setupConversationId: install.setupConversationId }
       : {}),
@@ -161,9 +166,14 @@ export async function readRecipeDetail(props: {
         title:
           run.outcome === 'skipped'
             ? 'Skipped while Agent Center was closed'
-            : (conversation?.title ?? recipe.name),
+            : run.outcome === 'failed'
+              ? run.error
+                ? `Failed: ${run.error}`
+                : 'Failed to start'
+              : (conversation?.title ?? recipe.name),
         at: run.at,
         outcome: run.outcome,
+        ...(run.error ? { error: run.error } : {}),
         needsYou: Boolean(conversation?.unread),
         working: Boolean(conversation?.workingSince),
       }
@@ -179,7 +189,12 @@ export async function readRecipeDetail(props: {
         : {}),
       ...(recipe.file ? { file: recipe.file } : {}),
       ...(install && !isHabitOnlyRecipe({ recipe })
-        ? { workFolder: recipeWorkFolder({ root: props.root, id: recipe.id }).folder }
+        ? {
+            workFolder: relative(
+              props.root,
+              recipeWorkFolder({ root: props.root, id: recipe.id }).folder,
+            ),
+          }
         : {}),
       schedules: own.schedules.map((schedule) => {
         const last =

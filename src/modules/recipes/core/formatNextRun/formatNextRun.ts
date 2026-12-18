@@ -8,7 +8,7 @@ export function formatNextRun(props: { at: string; now?: Date }): { text: string
   const days = Math.round((startOfDay(at) - startOfDay(now)) / 86_400_000)
   if (days === 0) return { text: `Today at ${time}` }
   if (days === 1) return { text: `Tomorrow at ${time}` }
-  if (days < 7)
+  if (days > 1 && days < 7)
     return {
       text: `${at.toLocaleDateString(undefined, { weekday: 'short' })} at ${time}`,
     }

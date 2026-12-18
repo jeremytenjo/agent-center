@@ -73,7 +73,9 @@ export function RecipesPanel() {
         }}
         onAdd={(recipe) => act(() => addRecipe({ id: recipe.id, seen: seenOf(recipe) }))}
         onToggle={toggle}
-        onRun={(recipe) => act(() => runRecipeNow({ id: recipe.id }))}
+        onRun={(recipe, scheduleId) =>
+          act(() => runRecipeNow({ id: recipe.id, scheduleId }))
+        }
         onRemove={(recipe) =>
           act(async () => {
             await removeRecipe({ id: recipe.id })

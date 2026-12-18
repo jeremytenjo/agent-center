@@ -113,8 +113,7 @@ import { createProjectWheel } from './projectWheel/createProjectWheel/createProj
 import { parseLauncher, syncOpenAtLogin } from './openAtLogin/openAtLogin'
 import { installApplicationMenu } from './applicationMenu/applicationMenu'
 import { loadPreviewUrl, navigatePreviewUrl } from './loadPreviewUrl/loadPreviewUrl'
-import { createPhoneAccess } from './phoneGateway/createPhoneAccess/createPhoneAccess'
-import { createAppRecipeScheduler } from './recipeScheduler/createAppRecipeScheduler/createAppRecipeScheduler'
+import { createBackgroundServices } from './backgroundServices/createBackgroundServices'
 
 // An Electron Preview of Agent Center runs with its own user data folder, so it
 // never opens the host's projects, settings, or provider accounts.
@@ -657,7 +656,7 @@ const notificationHub = createNotificationHub({
     sendToAll('notifications:changed')
     projectWheel.refresh()
   },
-  onFresh: (items) => phoneAccess.announce(items),
+  onFresh: (items) => backgroundServices.phoneAccess.announce(items),
   onUnreadCount: (count) => {
     // The menu bar shows the unread count beside the Agent Center icon.
     tray?.setTitle(trayCountTitle({ count }), { fontType: 'monospacedDigit' })
@@ -994,23 +993,15 @@ const projectWheel = createProjectWheel<AppWindow>({
     }),
   reportError,
 })
-const phoneAccess = createPhoneAccess({
-  buildDirectory: __dirname,
-  settingsRoot: globalSettingsRoot,
-  projects: () => readProjects(projectFiles()).projects,
-  windowServerUrl: (directory) => projectWindow(directory)?.serverUrl,
-  home,
-  userData,
-  isAppWindow: (sender) => Boolean(windowFor(sender)),
-  reportError,
-})
-const recipeScheduler = createAppRecipeScheduler({
+const backgroundServices = createBackgroundServices({
   build,
+  buildDirectory: __dirname,
   home,
   userData,
   settingsRoot: globalSettingsRoot,
   projects: () => readProjects(projectFiles()).projects,
   windowServer: (directory) => projectWindow(directory),
+  isAppWindow: (sender) => Boolean(windowFor(sender)),
   reportError,
 })
 async function showTrayMenu() {
@@ -1056,7 +1047,7 @@ async function showTrayMenu() {
         .catch(report)
     },
     quit: () => app.quit(),
-    background: recipeScheduler.trayLine(),
+    background: backgroundServices.trayLine(),
   })
   tray.popUpContextMenu(Menu.buildFromTemplate(items))
 }
@@ -1266,17 +1257,14 @@ if (hasSingleInstanceLock)
           ?.window.webContents.send('app:close-active-tab'),
       // With the wheel on, ⌘Q closes the windows and keeps the shortcut alive.
       quit: () =>
-        projectWheel.keepsRunning() ||
-        phoneAccess.keepsRunning() ||
-        recipeScheduler.keepsRunning()
+        projectWheel.keepsRunning() || backgroundServices.keepsRunning()
           ? liveWindows().forEach((item) => item.window.close())
           : app.quit(),
     })
     registerSystemPermissionHandlers()
     registerHandoffControl({ appFrame })
     projectWheel.start()
-    phoneAccess.start()
-    recipeScheduler.start()
+    backgroundServices.start()
     registerWindowControls({
       windowOf: (sender) => windowFor(sender),
       userDataDirectory: app.getPath('userData'),
@@ -2130,8 +2118,7 @@ app.on('before-quit', (event) => {
   hostUpdater.stop()
   projectWheel.dispose()
   void Promise.all([
-    phoneAccess.dispose(),
-    recipeScheduler.dispose(),
+    backgroundServices.dispose(),
     launcherSocket.close(),
     browserControlServer.close(),
     ...[session.defaultSession, ...previewSessions].map((current) =>

@@ -33,10 +33,13 @@ export async function setRecipeOn(props: {
   })
 }
 
-export async function runRecipeNow(props: { id: string }): Promise<void> {
+export async function runRecipeNow(props: {
+  id: string
+  scheduleId?: string
+}): Promise<void> {
   const { conversationId } = await apiPost<{ conversationId: string }>({
     path: `/api/recipes/${props.id}/run`,
-    body: {},
+    body: props.scheduleId ? { scheduleId: props.scheduleId } : {},
   })
   openConversation({ conversationId })
 }

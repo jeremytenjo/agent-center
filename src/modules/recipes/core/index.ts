@@ -18,7 +18,13 @@ export {
   recipeStateFile,
 } from './recipePaths/recipePaths'
 export { readRecipeState, mutateRecipeState } from './recipeState/recipeState'
-export { nextCronRun, parseCron, cronProblem, CronError } from './nextCronRun/nextCronRun'
+export {
+  nextCronRun,
+  previousCronRun,
+  parseCron,
+  cronProblem,
+  CronError,
+} from './nextCronRun/nextCronRun'
 export {
   readRecipeSchedules,
   planRecipeSchedules,
@@ -31,6 +37,7 @@ export {
   claimDueRecipeRuns,
   linkRecipeSetupConversation,
   peekRecipeSchedules,
+  recordRecipeRunFailed,
   recordRecipeRunStarted,
   removeRecipe,
   setRecipeOn,

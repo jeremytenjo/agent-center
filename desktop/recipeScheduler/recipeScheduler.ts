@@ -56,25 +56,56 @@ export function createRecipeScheduler(props: {
       throw new Error(
         `Recipes in ${directory}: the project server answered ${response.status}.`,
       )
+    const body = (await response.json().catch(() => null)) as {
+      runs?: { recipeId?: string; error?: string }[]
+    } | null
+    body?.runs
+      ?.filter((run) => Boolean(run.error))
+      .forEach((run) =>
+        props.reportError(
+          new Error(`Recipe ${run.recipeId ?? 'run'} in ${directory}: ${run.error}`),
+        ),
+      )
   }
+
+  const peekProject = async (propsItem: {
+    project: { name: string; path: string; available: boolean }
+    at: Date
+  }) => ({
+    project: propsItem.project,
+    peek: await peek({ root: propsItem.project.path, now: propsItem.at }).catch(
+      (error: unknown) => {
+        props.reportError(error)
+        return null
+      },
+    ),
+  })
 
   const tick = async (): Promise<void> => {
     const at = now()
     const projects = props.projects().filter((project) => project.available)
-    const peeks = await Promise.all(
-      projects.map(async (project) => ({
-        project,
-        peek: await peek({ root: project.path, now: at }).catch((error: unknown) => {
-          props.reportError(error)
-          return null
-        }),
-      })),
+    const initialPeeks = await Promise.all(
+      projects.map((project) => peekProject({ project, at })),
     )
+    const fired = new Set<string>()
     await Promise.all(
-      peeks
+      initialPeeks
         .filter((item) => item.peek?.due)
-        .map((item) => fire(item.project.path).catch(props.reportError)),
+        .map(async (item) => {
+          fired.add(item.project.path)
+          await fire(item.project.path).catch(props.reportError)
+        }),
     )
+    const afterAt = fired.size ? now() : at
+    const peeks = fired.size
+      ? await Promise.all(
+          initialPeeks.map((item) =>
+            fired.has(item.project.path)
+              ? peekProject({ project: item.project, at: afterAt })
+              : Promise.resolve(item),
+          ),
+        )
+      : initialPeeks
     const next = peeks
       .flatMap((item) =>
         item.peek?.next ? [{ ...item.peek.next, projectName: item.project.name }] : [],

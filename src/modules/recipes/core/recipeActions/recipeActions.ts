@@ -224,7 +224,7 @@ export async function peekRecipeSchedules(props: { root: string; now?: Date }): 
 export async function claimDueRecipeRuns(props: {
   root: string
   now?: Date
-}): Promise<{ runs: DueRecipeRun[] }> {
+}): Promise<{ runs: DueRecipeRun[]; skipped: number }> {
   const now = props.now ?? new Date()
   const all = await onRecipeSchedules(props)
   const { result } = await mutateRecipeState({
@@ -251,16 +251,20 @@ export async function claimDueRecipeRuns(props: {
             },
           })
       })
-      return steps.filter((step) => step.kind === 'fire')
+      return {
+        fire: steps.filter((step) => step.kind === 'fire'),
+        skipped: steps.filter((step) => step.kind === 'skip').length,
+      }
     },
   })
   return {
-    runs: result.map((step) => ({
+    runs: result.fire.map((step) => ({
       recipe: step.recipe,
       schedule: step.schedule,
       dueAt: step.dueAt,
       workFolder: recipeWorkFolder({ root: props.root, id: step.recipe.id }).folder,
     })),
+    skipped: result.skipped,
   }
 }
 
@@ -283,6 +287,30 @@ export async function recordRecipeRunStarted(props: {
           conversationId: props.conversationId,
           at: (props.now ?? new Date()).toISOString(),
           outcome: 'started',
+        },
+      }),
+  })
+}
+
+/** Records a scheduled run that failed to start, so it appears in run history. */
+export async function recordRecipeRunFailed(props: {
+  root: string
+  recipeId: string
+  scheduleId?: string
+  error: string
+  now?: Date
+}): Promise<void> {
+  await mutateRecipeState({
+    root: props.root,
+    mutate: (state) =>
+      recordRecipeRun({
+        state,
+        run: {
+          recipeId: props.recipeId,
+          ...(props.scheduleId ? { scheduleId: props.scheduleId } : {}),
+          at: (props.now ?? new Date()).toISOString(),
+          outcome: 'failed',
+          error: props.error.slice(0, 500),
         },
       }),
   })

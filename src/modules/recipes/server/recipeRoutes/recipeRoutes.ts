@@ -16,6 +16,7 @@ import {
   recipeRunTitle,
   recipeSetupBrief,
   recipeWorkFolder,
+  recordRecipeRunFailed,
   recordRecipeRunStarted,
   removeRecipe,
   setRecipeOn,
@@ -44,6 +45,10 @@ const setOnSchema = seenHabitSchema.extend({ on: z.boolean() }).strict()
 
 const newRecipeSchema = z
   .object({ text: z.string().trim().max(4_000).optional() })
+  .strict()
+
+const runRecipeSchema = z
+  .object({ scheduleId: z.string().trim().min(1).max(64).optional() })
   .strict()
 
 const parse = async <T>(props: {
@@ -152,18 +157,25 @@ export const recipeRoutes: Route[] = [
         })
       const root = props.options.root
       const now = new Date()
-      const { runs } = await claimDueRecipeRuns({ root, now })
+      const { runs, skipped } = await claimDueRecipeRuns({ root, now })
       const started = await Promise.all(
         runs.map((run) =>
           startRun({ route: props, recipe: run.recipe, scheduleId: run.schedule.id, now })
             .then(({ conversationId }) => ({ recipeId: run.recipe.id, conversationId }))
-            .catch((error: unknown) => ({
-              recipeId: run.recipe.id,
-              error: error instanceof Error ? error.message : String(error),
-            })),
+            .catch(async (error: unknown) => {
+              const message = error instanceof Error ? error.message : String(error)
+              await recordRecipeRunFailed({
+                root,
+                recipeId: run.recipe.id,
+                scheduleId: run.schedule.id,
+                error: message,
+                now,
+              }).catch(() => undefined)
+              return { recipeId: run.recipe.id, error: message }
+            }),
         ),
       )
-      if (runs.length) changed(props)
+      if (runs.length || skipped > 0) changed(props)
       sendJson({ response: props.response, status: 200, body: { runs: started } })
     },
   },
@@ -249,6 +261,11 @@ export const recipeRoutes: Route[] = [
     method: 'POST',
     path: recipePath('/run'),
     handle: async (props) => {
+      const body = await parse({
+        schema: runRecipeSchema,
+        request: props.request,
+        message: 'Choose a valid schedule to run.',
+      })
       const root = props.options.root
       const { recipe } = await findRecipe({ root, id: props.match[1] })
       const { state } = await readRecipeState({ root })
@@ -264,10 +281,18 @@ export const recipeRoutes: Route[] = [
             'A habit has no runs: it applies to every conversation while it is on.',
         })
       const { schedules } = await readRecipeSchedules({ root, id: recipe.id })
+      if (
+        body.scheduleId &&
+        !schedules.some((schedule) => schedule.id === body.scheduleId)
+      )
+        throw new AgentCenterError({
+          code: ERROR_CODES.invalidArguments,
+          message: `There is no schedule ${body.scheduleId} on ${recipe.name}.`,
+        })
       const { conversationId } = await startRun({
         route: props,
         recipe,
-        scheduleId: schedules[0]?.id,
+        scheduleId: body.scheduleId ?? schedules[0]?.id,
         now: new Date(),
       })
       changed(props)

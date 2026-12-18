@@ -14,12 +14,7 @@ import {
   sendPhonePush,
   type PhonePushKeys,
 } from '../../../src/modules/phoneAccess/server'
-import { runningAgentCount } from '../../hostUpdater/hostUpdater'
-import {
-  startProjectServer,
-  stopProjectServer,
-} from '../../startProjectServer/startProjectServer'
-import { createHeadlessServers } from '../../headlessServers/headlessServers'
+import type { AppHeadlessServers } from '../../headlessServers/createAppHeadlessServers/createAppHeadlessServers'
 import { createPhoneGateway } from '../createPhoneGateway/createPhoneGateway'
 import { createPhonePushWatcher } from '../createPhonePushWatcher/createPhonePushWatcher'
 import { createPhonePushSources } from '../phonePushSources/phonePushSources'
@@ -32,8 +27,6 @@ import { readTailscale, serveGateway, stopServingGateway } from '../tailscale/ta
 
 /** The gateway's loopback port; `tailscale serve` forwards HTTPS to it. */
 export const PHONE_GATEWAY_PORT = 47821
-
-const SWEEP_INTERVAL_MS = 60_000
 
 /** Seconds without input after which a focused window no longer means the person is at the Mac. */
 const AWAY_AFTER_IDLE_SECONDS = 120
@@ -62,9 +55,8 @@ export function createPhoneAccess(props: {
   projects: () => { name: string; path: string; available: boolean }[]
   /** The server of the project's open window, which the phone shares. */
   windowServerUrl: (directory: string) => string | undefined
-  /** The Agent Center checkout and user data the windowless servers start from. */
-  home: string
-  userData: string
+  /** Shared windowless project servers for projects without an open window. */
+  headless: Pick<AppHeadlessServers, 'urlFor' | 'holdStream'>
   isAppWindow: (sender: Electron.WebContents) => boolean
   reportError: (error: unknown) => void
 }) {
@@ -76,36 +68,11 @@ export function createPhoneAccess(props: {
   }).settings
   let listening = false
   let error: string | undefined
-  let sweep: NodeJS.Timeout | undefined
   /** The HTTPS address, which also signs pushes as their VAPID contact. */
   let address: string | undefined
   let pushKeys: PhonePushKeys | undefined
   const keys = (): PhonePushKeys =>
     (pushKeys ??= readPhonePushKeys({ file: files().pushKeys }).keys)
-
-  const headless = createHeadlessServers({
-    start: async (directory) => {
-      const started = await startProjectServer({
-        home: props.home,
-        userData: props.userData,
-        directory,
-        isHome: false,
-        globalSettingsRoot: props.settingsRoot(),
-      })
-      const stop = () => stopProjectServer({ server: started.server, url: started.url })
-      if (!(await started.ready)) {
-        await stop()
-        throw new Error('The project server did not start.')
-      }
-      return {
-        url: started.url,
-        stop,
-        exited: () =>
-          started.server.exitCode !== null || started.server.signalCode !== null,
-      }
-    },
-    agentsRunning: (directory) => runningAgentCount({ root: directory }).count > 0,
-  })
 
   const gateway = createPhoneGateway({
     port: PHONE_GATEWAY_PORT,
@@ -116,8 +83,8 @@ export function createPhoneAccess(props: {
     serverFor: async (directory) => {
       const windowUrl = props.windowServerUrl(directory)
       if (windowUrl) return { url: windowUrl }
-      const { url } = await headless.urlFor(directory)
-      return { url, holdStream: () => headless.holdStream(directory) }
+      const { url } = await props.headless.urlFor(directory)
+      return { url, holdStream: () => props.headless.holdStream(directory) }
     },
     pushPublicKey: () => keys().publicKey,
     reportError: props.reportError,
@@ -158,23 +125,15 @@ export function createPhoneAccess(props: {
     if (served.error) error = served.error
     address = (await readTailscale()).url ?? address
     pushes.start()
-    sweep ??= setInterval(
-      () => void headless.sweep().catch(props.reportError),
-      SWEEP_INTERVAL_MS,
-    )
-    sweep.unref?.()
   }
 
   const turnOff = async (): Promise<void> => {
     error = undefined
     pairing.cancel()
     pushes.stop()
-    if (sweep) clearInterval(sweep)
-    sweep = undefined
     await stopServingGateway()
     if (listening) await gateway.close()
     listening = false
-    await headless.stopAll()
   }
 
   const status = async (): Promise<PhoneAccessStatus> => {
@@ -236,14 +195,11 @@ export function createPhoneAccess(props: {
       if (settings.enabled && listening)
         void pushes.announce(items).catch(props.reportError)
     },
-    /** Closes the gateway and windowless servers; `tailscale serve` stays for the next launch. */
+    /** Closes the gateway; `tailscale serve` stays for the next launch. */
     async dispose(): Promise<void> {
       pushes.stop()
-      if (sweep) clearInterval(sweep)
-      sweep = undefined
       if (listening) await gateway.close().catch(() => undefined)
       listening = false
-      await headless.stopAll().catch(() => undefined)
     },
   }
 }

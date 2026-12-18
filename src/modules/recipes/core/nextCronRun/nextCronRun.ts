@@ -38,7 +38,7 @@ export class CronError extends Error {}
 
 function parseValue(props: { text: string; field: Field; name: string }): number {
   const named = props.field.names?.[props.text.toLowerCase()]
-  const value = named ?? Number(props.text)
+  const value = named ?? (/^\d+$/.test(props.text) ? Number(props.text) : Number.NaN)
   if (!Number.isInteger(value) || value < props.field.min || value > props.field.max)
     throw new CronError(`"${props.text}" is not a valid ${props.name}.`)
   return value
@@ -51,14 +51,21 @@ function parseField(props: { text: string; field: Field; name: string }): {
 } {
   const values = new Set<number>()
   props.text.split(',').forEach((part) => {
-    const [range, stepText] = part.split('/')
-    const step = stepText === undefined ? 1 : Number(stepText)
+    const slashParts = part.split('/')
+    if (slashParts.length > 2)
+      throw new CronError(`"${part}" has too many "/" separators in the ${props.name}.`)
+    const [range, stepText] = slashParts
+    const step =
+      stepText === undefined ? 1 : /^\d+$/.test(stepText) ? Number(stepText) : Number.NaN
     if (!Number.isInteger(step) || step < 1)
       throw new CronError(`"${part}" has an invalid step in the ${props.name}.`)
     let start = props.field.min
     let end = props.field.max
     if (range !== '*') {
-      const [from, to] = range.split('-')
+      const dashParts = range.split('-')
+      if (dashParts.length > 2)
+        throw new CronError(`"${part}" has too many "-" separators in the ${props.name}.`)
+      const [from, to] = dashParts
       start = parseValue({ text: from, field: props.field, name: props.name })
       end =
         to === undefined
@@ -150,6 +157,41 @@ export function nextCronRun(props: { cron: string; after: Date }): { at: Date | 
   let found: Date | undefined
   Array.from({ length: SEARCH_DAYS }).some((_, offset) => {
     const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + offset)
+    if (!schedule.months.has(day.getMonth() + 1)) return false
+    if (!dayMatches({ schedule, date: day })) return false
+    found = timeOn(day)
+    return Boolean(found)
+  })
+  return { at: found ?? null }
+}
+
+/**
+ * The latest time at or before `atOrBefore` that the cron expression matches,
+ * in the machine's local time zone, or null when it never does.
+ */
+export function previousCronRun(props: { cron: string; atOrBefore: Date }): {
+  at: Date | null
+} {
+  const { schedule } = parseCron({ cron: props.cron })
+  const end = new Date(props.atOrBefore.getTime())
+  end.setSeconds(0, 0)
+  const times = [...schedule.hours]
+    .sort((a, b) => b - a)
+    .flatMap((hour) =>
+      [...schedule.minutes].sort((a, b) => b - a).map((minute) => ({ hour, minute })),
+    )
+  const timeOn = (day: Date): Date | undefined =>
+    times
+      .map(
+        ({ hour, minute }) =>
+          new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute),
+      )
+      // A daylight-saving gap moves the hour; skip times that don't exist.
+      .filter((candidate, index) => candidate.getHours() === times[index].hour)
+      .find((candidate) => candidate.getTime() <= end.getTime())
+  let found: Date | undefined
+  Array.from({ length: SEARCH_DAYS }).some((_, offset) => {
+    const day = new Date(end.getFullYear(), end.getMonth(), end.getDate() - offset)
     if (!schedule.months.has(day.getMonth() + 1)) return false
     if (!dayMatches({ schedule, date: day })) return false
     found = timeOn(day)

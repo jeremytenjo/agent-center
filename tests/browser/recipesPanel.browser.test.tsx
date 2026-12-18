@@ -88,6 +88,14 @@ const standupDetail: RecipeDetail = {
       needsYou: true,
       working: false,
     },
+    {
+      title: 'Failed: Provider offline',
+      at: '2027-03-09T09:00:00.000Z',
+      outcome: 'failed',
+      error: 'Provider offline',
+      needsYou: false,
+      working: false,
+    },
   ],
 }
 
@@ -153,6 +161,44 @@ test('a recipe page shows what it sets up, its examples, schedules and runs', as
   await expect.element(screen.getByRole('button', { name: 'Run now' })).toBeVisible()
   await expect.element(screen.getByText('Daily standup · Wed 10 Mar')).toBeVisible()
   await expect.element(screen.getByText('Needs you')).toBeVisible()
+  await expect.element(screen.getByText('Failed: Provider offline')).toBeVisible()
+  await expect.element(screen.getByText('Failed', { exact: true })).toBeVisible()
   await screen.getByRole('tab', { name: 'Example 2' }).click()
   await expect.element(screen.getByText('Mostly investigation.')).toBeVisible()
+
+  // Remove asks for confirmation before deleting.
+  await screen.getByRole('button', { name: 'Remove' }).click()
+  await expect
+    .element(screen.getByRole('heading', { name: 'Remove Daily standup?' }))
+    .toBeVisible()
+})
+
+test('toggling a changed habit from the card opens the recipe page instead of enabling it unseen', async () => {
+  const changedSummaries: RecipeSummary[] = summaries.map((item) =>
+    item.id === 'show-a-few-options' ? { ...item, habitChanged: true } : item,
+  )
+  const habitDetail: RecipeDetail = {
+    ...changedSummaries[1]!,
+    adds: [],
+    examples: [],
+    schedules: [],
+    runs: [],
+  }
+  const fetch = vi.fn(async (input: string) => {
+    const path = String(input)
+    if (path === '/api/recipes')
+      return Response.json({ recipes: changedSummaries, errors: [] })
+    if (path === '/api/recipes/show-a-few-options')
+      return Response.json({ recipe: habitDetail })
+    return Response.json({})
+  })
+  vi.stubGlobal('fetch', fetch)
+  const screen = await render(withCache(<RecipesPanel />))
+  await screen.getByRole('switch', { name: 'Show a few options on' }).click()
+  await expect
+    .element(screen.getByText('What every agent is told while it is on'))
+    .toBeVisible()
+  expect(
+    fetch.mock.calls.some(([path]) => path === '/api/recipes/show-a-few-options/on'),
+  ).toBe(false)
 })

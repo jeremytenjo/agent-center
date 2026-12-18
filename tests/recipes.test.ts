@@ -13,17 +13,20 @@ import {
   builtinRecipeFiles,
   claimDueRecipeRuns,
   cronProblem,
+  formatNextRun,
   listRecipeSummaries,
   listRecipes,
   nextCronRun,
   parseRecipe,
   peekRecipeSchedules,
   planRecipeSchedules,
+  previousCronRun,
   readRecipeDetail,
   readRecipeHabits,
   readRecipeState,
   recipeSetupBrief,
   recipeWorkFolder,
+  recordRecipeRunFailed,
   recordRecipeRunStarted,
   removeRecipe,
   setRecipeOn,
@@ -195,7 +198,20 @@ test('cron: weekdays, steps, and the day-of-month or day-of-week rule', () => {
   assert.equal(nextCronRun({ cron: '0 0 31 2 *', after: new Date(2027, 0, 1) }).at, null)
   assert.match(cronProblem({ cron: '0 9 * *' }).problem ?? '', /five fields/)
   assert.match(cronProblem({ cron: '61 9 * * *' }).problem ?? '', /minute/)
+  assert.match(cronProblem({ cron: '0,,5 9 * * *' }).problem ?? '', /minute/)
+  assert.match(cronProblem({ cron: '0, 9 * * *' }).problem ?? '', /minute/)
+  assert.match(cronProblem({ cron: '1- 9 * * *' }).problem ?? '', /minute/)
+  assert.match(cronProblem({ cron: '*/5/2 * * * *' }).problem ?? '', /too many/)
+  assert.match(cronProblem({ cron: '1-5-7 * * * *' }).problem ?? '', /too many/)
   assert.equal(cronProblem({ cron: '0 9 * * sun,sat' }).problem, null)
+  assert.deepEqual(
+    previousCronRun({ cron: '0 9 * * *', atOrBefore: new Date(2027, 2, 12, 10, 0) }).at,
+    new Date(2027, 2, 12, 9, 0),
+  )
+  assert.deepEqual(
+    previousCronRun({ cron: '0 9 * * *', atOrBefore: new Date(2027, 2, 12, 8, 59) }).at,
+    new Date(2027, 2, 11, 9, 0),
+  )
 })
 
 test('schedules fire once when due, skip when too late, and never before switch-on', () => {
@@ -241,6 +257,18 @@ test('schedules fire once when due, skip when too late, and never before switch-
   assert.deepEqual(
     plan(state(new Date(2027, 2, 10, 9, 30)), new Date(2027, 2, 10, 10, 0)),
     [],
+  )
+  // Multi-day sleep: missed Tuesday (>12h ago) is skipped, Wednesday (1h ago) still fires.
+  const multiDay = plan(
+    state(new Date(2027, 2, 8, 9, 0), new Date(2027, 2, 8, 9, 0)),
+    new Date(2027, 2, 10, 10, 0),
+  )
+  assert.deepEqual(
+    multiDay.map((step) => ({ kind: step.kind, dueAt: step.dueAt })),
+    [
+      { kind: 'skip', dueAt: new Date(2027, 2, 9, 9, 0).toISOString() },
+      { kind: 'fire', dueAt: new Date(2027, 2, 10, 9, 0).toISOString() },
+    ],
   )
 })
 
@@ -325,9 +353,55 @@ test('a run missed while Agent Center was closed is recorded as skipped', async 
   await addRecipe({ root, id: 'daily-standup', now: new Date(2027, 2, 9, 20, 0) })
   writeSchedules(root, 'daily-standup', weekdayNine)
   const evening = new Date(2027, 2, 10, 23, 0)
-  assert.equal((await claimDueRecipeRuns({ root, now: evening })).runs.length, 0)
+  const claimed = await claimDueRecipeRuns({ root, now: evening })
+  assert.equal(claimed.runs.length, 0)
+  assert.equal(claimed.skipped, 1)
   const { state } = await readRecipeState({ root })
   assert.equal(state.runs[0]?.outcome, 'skipped')
+})
+
+test('failed runs are recorded and surfaced in detail with a relative work folder', async () => {
+  const root = temporary()
+  const now = new Date(2027, 2, 10, 9, 0)
+  await addRecipe({ root, id: 'daily-standup', now })
+  await recordRecipeRunFailed({
+    root,
+    recipeId: 'daily-standup',
+    scheduleId: 'morning',
+    error: 'Provider offline',
+    now,
+  })
+  const { recipe } = await readRecipeDetail({
+    root,
+    id: 'daily-standup',
+    conversations: [],
+    now,
+  })
+  assert.equal(recipe?.runs[0]?.outcome, 'failed')
+  assert.equal(recipe?.runs[0]?.title, 'Failed: Provider offline')
+  assert.equal(recipe?.workFolder, '.agent-center/recipe-work/daily-standup')
+})
+
+test('habitChanged flags edited project habits and formatNextRun handles past dates', async () => {
+  const root = temporary()
+  const initial = `---\nname: Focus\nicon: 🎯\ndescription: Stay focused.\n---\n\n## Habit\n\nFirst wording.\n`
+  writeRecipe(root, 'focus', initial)
+  await addRecipe({
+    root,
+    id: 'focus',
+    seen: { name: 'Focus', habit: 'First wording.' },
+  })
+  await setRecipeOn({ root, id: 'focus', on: false })
+  writeRecipe(root, 'focus', initial.replace('First wording.', 'Updated wording.'))
+  const { recipes } = await listRecipeSummaries({ root, conversations: [] })
+  const focus = recipes.find((recipe) => recipe.id === 'focus')
+  assert.equal(focus?.habitChanged, true)
+
+  const past = formatNextRun({
+    at: new Date(2027, 2, 8, 9, 0).toISOString(),
+    now: new Date(2027, 2, 10, 9, 0),
+  }).text
+  assert.match(past, /8/)
 })
 
 test('a habit switches on only with the wording the person saw, and reaches every agent', async () => {
@@ -449,4 +523,41 @@ test('the scheduler asks only projects with due runs to fire, with the host toke
   assert.equal(scheduler.keepsRunning(), true)
   assert.equal(scheduler.status().next?.recipeName, 'Daily standup')
   assert.equal(scheduler.status().next?.projectName, 'due')
+})
+
+test('the scheduler reports per-run errors and refreshes next run after firing', async () => {
+  const errors: string[] = []
+  let peekCount = 0
+  const scheduler = createRecipeScheduler({
+    projects: () => [{ name: 'due', path: '/due', available: true }],
+    peek: async () => {
+      peekCount += 1
+      return peekCount === 1
+        ? {
+            due: true,
+            active: true,
+            next: { at: '2027-03-10T09:00:00.000Z', recipeName: 'Daily standup' },
+          }
+        : {
+            due: false,
+            active: true,
+            next: { at: '2027-03-11T09:00:00.000Z', recipeName: 'Daily standup' },
+          }
+    },
+    serverFor: async () => ({ url: 'http://server/due', hostToken: 'secret' }),
+    fetch: (async () =>
+      new Response(
+        JSON.stringify({ runs: [{ recipeId: 'daily-standup', error: 'boom' }] }),
+        {
+          status: 200,
+        },
+      )) as typeof fetch,
+    reportError: (error) =>
+      errors.push(error instanceof Error ? error.message : String(error)),
+  })
+  await scheduler.tick()
+  assert.equal(peekCount, 2)
+  assert.equal(scheduler.status().next?.at, '2027-03-11T09:00:00.000Z')
+  assert.equal(errors.length, 1)
+  assert.match(errors[0]!, /boom/)
 })

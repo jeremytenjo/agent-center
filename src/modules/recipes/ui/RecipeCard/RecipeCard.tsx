@@ -48,7 +48,13 @@ export function RecipeCard(props: {
             <Switch
               checked={recipe.state === 'on' || recipe.state === 'settingUp'}
               disabled={props.busy}
-              onCheckedChange={props.onToggle}
+              onCheckedChange={(on) => {
+                if (on && recipe.habitChanged) {
+                  props.onOpen()
+                  return
+                }
+                props.onToggle(on)
+              }}
               aria-label={`${recipe.name} on`}
             />
           ) : (
