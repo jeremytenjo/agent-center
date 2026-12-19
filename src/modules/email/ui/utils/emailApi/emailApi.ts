@@ -30,6 +30,11 @@ export type EmailThreadResponse = {
 
 export const EMAIL_EVENTS = { types: ['email-changed'] }
 
+export function emailContactsPath(props: { accountId: string; query: string }): string {
+  const params = new URLSearchParams({ accountId: props.accountId, q: props.query })
+  return `/api/email/contacts?${params}`
+}
+
 export function emailThreadsPath(props: {
   accountId: string
   folder: EmailFolder

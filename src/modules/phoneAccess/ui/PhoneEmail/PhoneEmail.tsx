@@ -439,6 +439,7 @@ export function PhoneEmail() {
           onOpenChange={setComposeOpen}
           accountId={activeAccount.id}
           accountLabel={activeAccount.email ?? activeAccount.label}
+          {...(activeAccount.email ? { accountEmail: activeAccount.email } : {})}
           onSent={() => {
             void threads.mutate()
           }}

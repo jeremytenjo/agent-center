@@ -19,6 +19,7 @@ export {
   getValidGmailAccessToken,
   GMAIL_MODIFY_SCOPE,
   GMAIL_READONLY_SCOPE,
+  GOOGLE_CONTACTS_SCOPE,
   runGmailOAuth,
 } from './gmailOAuth/gmailOAuth'
 export {

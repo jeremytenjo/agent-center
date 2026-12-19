@@ -7,6 +7,7 @@ import {
   getGmailProfile,
   getValidGmailAccessToken,
   GMAIL_MODIFY_SCOPE,
+  GOOGLE_CONTACTS_SCOPE,
   gmailCliKindSchema,
   readPersonalConnections,
   runGmailOAuth,
@@ -101,7 +102,7 @@ export function personalConnectionsRoutes(props: { settingsRoot: () => string })
           type: 'question',
           message: 'Connect Gmail to Agent Center?',
           detail:
-            'Your browser will open to sign in with Google. Tokens are stored in macOS Keychain so you can read, archive, delete, and reply to emails in Agent Center.',
+            'Your browser will open to sign in with Google. Tokens are stored in macOS Keychain so you can read, archive, delete, and reply to emails in Agent Center, and search your contacts when writing one.',
           buttons: ['Cancel', 'Open browser'],
           defaultId: 0,
           cancelId: 0,
@@ -116,7 +117,7 @@ export function personalConnectionsRoutes(props: { settingsRoot: () => string })
           const result = await runGmailOAuth({
             clientId: parsed.clientId,
             ...(parsed.clientSecret ? { clientSecret: parsed.clientSecret } : {}),
-            scope: GMAIL_MODIFY_SCOPE,
+            scope: `${GMAIL_MODIFY_SCOPE} ${GOOGLE_CONTACTS_SCOPE}`,
             openBrowser: (url) => shell.openExternal(url),
             signal: controller.signal,
           })

@@ -5,6 +5,13 @@ export {
   listEmailAccounts,
 } from './emailAccounts/emailAccounts'
 export {
+  contactSearchFailure,
+  mergeEmailContacts,
+  searchEmailContacts,
+  toEmailContacts,
+  type PeopleSearchResponse,
+} from './emailContacts/emailContacts'
+export {
   archiveEmailThread,
   buildEmailQuery,
   buildRawEmail,

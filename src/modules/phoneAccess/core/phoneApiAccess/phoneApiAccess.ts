@@ -53,6 +53,7 @@ const personalAllowed: { method: string; path: RegExp }[] = [
   { method: 'POST', path: new RegExp(`^${job}/(on|run)$`) },
   { method: 'GET', path: /^\/api\/email\/accounts$/ },
   { method: 'GET', path: /^\/api\/email\/threads$/ },
+  { method: 'GET', path: /^\/api\/email\/contacts$/ },
   { method: 'GET', path: new RegExp(`^${emailThread}$`) },
   {
     method: 'GET',

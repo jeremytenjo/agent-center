@@ -110,3 +110,33 @@ export const emailThreadActionSchema = z
     accountId: z.string().min(1).max(120),
   })
   .strict()
+
+export const emailContactSchema = z
+  .object({
+    email: z.string(),
+    name: z.string(),
+  })
+  .strict()
+export type EmailContact = z.infer<typeof emailContactSchema>
+
+/**
+ * `ok` searched the account's Google contacts. `reconnect` means the stored
+ * sign-in predates the contacts permission, `enable-api` that the People API
+ * is off in the OAuth client's Google Cloud project, and `unavailable` that the
+ * connection cannot search contacts.
+ */
+export const emailContactSearchStatusSchema = z.enum([
+  'ok',
+  'reconnect',
+  'enable-api',
+  'unavailable',
+])
+export type EmailContactSearchStatus = z.infer<typeof emailContactSearchStatusSchema>
+
+export const emailContactSearchSchema = z
+  .object({
+    contacts: z.array(emailContactSchema),
+    status: emailContactSearchStatusSchema,
+  })
+  .strict()
+export type EmailContactSearch = z.infer<typeof emailContactSearchSchema>

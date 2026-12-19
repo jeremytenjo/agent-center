@@ -25,6 +25,7 @@ import {
   listEmailThreads,
   modifyEmailThreadLabels,
   replyEmailThread,
+  searchEmailContacts,
   sendEmailMessage,
   trashEmailThread,
 } from '../../core'
@@ -60,6 +61,13 @@ const emailThreadConversationSchema = z
   .object({
     accountId: z.string().min(1).max(120),
     subject: z.string().trim().max(200).optional(),
+  })
+  .strict()
+
+const emailContactQuerySchema = z
+  .object({
+    accountId: z.string().min(1).max(120),
+    q: z.string().max(100),
   })
   .strict()
 
@@ -301,6 +309,29 @@ export const emailRoutes: Route[] = [
         },
       })
       send(props, { conversation })
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/email/contacts',
+    handle: async (props) => {
+      const input = emailContactQuerySchema.safeParse({
+        accountId: props.url.searchParams.get('accountId') ?? '',
+        q: props.url.searchParams.get('q') ?? '',
+      })
+      if (!input.success)
+        throw new AgentCenterError({
+          code: ERROR_CODES.invalidArguments,
+          message: 'Contact search needs an accountId and a query under 100 characters.',
+        })
+      send(
+        props,
+        await searchEmailContacts({
+          root: emailRoot(props),
+          accountId: input.data.accountId,
+          query: input.data.q,
+        }),
+      )
     },
   },
   {

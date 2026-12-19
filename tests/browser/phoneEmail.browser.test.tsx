@@ -28,6 +28,15 @@ function stubPhoneEmailApi() {
       sentPayloads.push(JSON.parse(String(init.body ?? '{}')))
       return Response.json({ id: 'sent-1' })
     }
+    if (path === '/api/email/contacts') {
+      const query = (url.searchParams.get('q') ?? '').toLowerCase()
+      return Response.json({
+        contacts: 'jordan'.startsWith(query)
+          ? [{ email: 'jordan@contacts.dev', name: 'Jordan Reyes' }]
+          : [],
+        status: 'ok',
+      })
+    }
     if (path === '/api/email/accounts') {
       accountCalls += 1
       return Response.json({
@@ -173,4 +182,57 @@ test('opens the compose dialog from the top-right button and sends an email', as
   await expect
     .element(screen.getByRole('heading', { name: 'New email' }))
     .not.toBeInTheDocument()
+})
+
+test('suggests recipients from recent threads in the compose To field', async () => {
+  const api = stubPhoneEmailApi()
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+      <PhoneEmail />
+    </SWRConfig>,
+  )
+
+  await expect.element(screen.getByText('Weekend plans')).toBeVisible()
+  await screen.getByRole('button', { name: 'Compose email' }).click()
+
+  const toField = screen.getByLabelText('To')
+  await toField.fill('tay')
+  const suggestion = screen.getByRole('option', { name: /Taylor/ })
+  await expect.element(suggestion).toBeVisible()
+  // The account's own address is never suggested.
+  await toField.fill('alex')
+  expect(screen.getByRole('option').query()).toBeNull()
+
+  await toField.fill('tay')
+  await screen.getByRole('option', { name: /Taylor/ }).click()
+  await expect.element(toField).toHaveValue('taylor@gmail.com, ')
+
+  await screen.getByLabelText('Subject').fill('Saturday')
+  await screen.getByLabelText('Message body').fill('Still on.')
+  await screen.getByRole('button', { name: 'Send' }).click()
+
+  await expect.poll(() => api.getSentPayloads().length).toBe(1)
+  expect(api.getSentPayloads()[0]?.to).toBe('taylor@gmail.com')
+})
+
+test('suggests people from Google contacts that are not in recent threads', async () => {
+  const api = stubPhoneEmailApi()
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+      <PhoneEmail />
+    </SWRConfig>,
+  )
+
+  await expect.element(screen.getByText('Weekend plans')).toBeVisible()
+  await screen.getByRole('button', { name: 'Compose email' }).click()
+
+  const toField = screen.getByLabelText('To')
+  await toField.fill('jor')
+  await screen.getByRole('option', { name: /Jordan Reyes/ }).click()
+  await expect.element(toField).toHaveValue('jordan@contacts.dev, ')
+
+  await screen.getByLabelText('Subject').fill('Hi')
+  await screen.getByLabelText('Message body').fill('Hello.')
+  await screen.getByRole('button', { name: 'Send' }).click()
+  await expect.poll(() => api.getSentPayloads()[0]?.to).toBe('jordan@contacts.dev')
 })

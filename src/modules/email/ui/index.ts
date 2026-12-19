@@ -10,6 +10,7 @@ export { EmailComposeDialog } from './EmailComposeDialog/EmailComposeDialog'
 export { ConnectEmailDialog } from './ConnectEmailDialog/ConnectEmailDialog'
 export {
   archiveThread,
+  emailContactsPath,
   emailThreadPath,
   emailThreadsPath,
   formatEmailDate,

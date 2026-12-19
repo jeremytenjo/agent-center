@@ -14,6 +14,9 @@ const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
 export const GMAIL_READONLY_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly'
 export const GMAIL_MODIFY_SCOPE =
   'https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.send'
+/** Read-only access to saved and "other" contacts, for To field suggestions. */
+export const GOOGLE_CONTACTS_SCOPE =
+  'https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly'
 
 const OAUTH_TIMEOUT_MS = 180_000
 const REFRESH_BUFFER_MS = 60_000

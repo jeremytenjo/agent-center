@@ -540,6 +540,7 @@ export function EmailClient(props: {
           onOpenChange={setComposeOpen}
           accountId={activeAccount.id}
           accountLabel={activeAccount.label}
+          {...(activeAccount.email ? { accountEmail: activeAccount.email } : {})}
           onSent={() => {
             flashStatus('Email sent')
             threadsResource.refresh()
