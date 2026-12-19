@@ -73,7 +73,8 @@ try {
     if (m.id && pending.has(m.id)) {
       const [r, j] = pending.get(m.id)
       pending.delete(m.id)
-      m.error ? j(Error(m.error.message)) : r(m.result)
+      if (m.error) j(Error(m.error.message))
+      else r(m.result)
     }
   }
   const call = (method, params = {}) =>
@@ -98,14 +99,12 @@ try {
   })
   await call('Page.navigate', { url: 'http://127.0.0.1:5188/#/workspace' })
   for (let i = 0; i < 150; i++) {
-    if (
-      await evaluate(`Boolean(document.querySelector('[data-tab-panel-id=\"files\"]'))`)
-    )
+    if (await evaluate(`Boolean(document.querySelector('[data-tab-panel-id="files"]'))`))
       break
     await pause(200)
   }
   const rect = await evaluate(
-    `(()=>{const r=document.querySelector('[data-tab-panel-id=\"files\"]').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`,
+    `(()=>{const r=document.querySelector('[data-tab-panel-id="files"]').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`,
   )
   await call('Input.dispatchMouseEvent', {
     type: 'mousePressed',

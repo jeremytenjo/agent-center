@@ -28,7 +28,7 @@ async function callBrowserBridge(props: {
     },
     body: JSON.stringify({
       action: props.action,
-      ...(props.params ?? {}),
+      ...props.params,
     }),
   })
   const parsed = (await response.json().catch(() => ({}))) as BrowserBridgeResponse

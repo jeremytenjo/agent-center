@@ -45,10 +45,7 @@ import { formatFileSize } from '../utils/phoneFormat/phoneFormat'
  * open its dedicated agent conversation from the floating bottom-right button.
  */
 export function PhoneEmailThread(props: { accountId: string; threadId: string }) {
-  const path = emailThreadPath({
-    accountId: props.accountId,
-    threadId: props.threadId,
-  })
+  const path = emailThreadPath({ accountId: props.accountId, threadId: props.threadId })
   const { mutate: globalMutate } = useSWRConfig()
   const revalidateEmailLists = (): void => {
     void globalMutate(
@@ -148,10 +145,7 @@ export function PhoneEmailThread(props: { accountId: string; threadId: string })
     setArchiving(true)
     setActionError(null)
     try {
-      await archiveThread({
-        accountId: props.accountId,
-        threadId: props.threadId,
-      })
+      await archiveThread({ accountId: props.accountId, threadId: props.threadId })
       revalidateEmailLists()
       window.location.hash = phoneHref({ name: 'email' })
     } catch (reason) {

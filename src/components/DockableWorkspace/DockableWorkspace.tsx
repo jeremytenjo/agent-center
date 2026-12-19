@@ -187,11 +187,11 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
       return [panel.id, panel]
     }),
   )
-  const panelIds = JSON.stringify([
-    ...props.panels.map((panel) => {
+  const panelIds = JSON.stringify(
+    props.panels.map((panel) => {
       return panel.id
     }),
-  ])
+  )
   const visibleIds = JSON.stringify(visiblePanels(props.panels).map((panel) => panel.id))
   const components = useMemo(() => {
     const ids: string[] = JSON.parse(panelIds)

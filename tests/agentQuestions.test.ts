@@ -151,7 +151,7 @@ test('a DeepSeek harness question is exposed and answered through the runner', a
     })
     assert.equal(conversation.question?.id, 'test')
     assert.equal(
-      (conversation.question?.questions[0] as { question: string }).question,
+      (conversation.question?.questions[0] as { question: string } | undefined)?.question,
       'Pick a color',
     )
     await runner.answerQuestion({

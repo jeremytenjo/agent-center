@@ -6,7 +6,6 @@ import { migrateDatabase, readMigrationStatus } from '../migrateDatabase/migrate
 import { openDatabase } from '../openDatabase/openDatabase'
 import {
   assertOutsideRepository,
-  databaseFileName,
   resolveDatabasePath,
 } from '../resolveDatabasePath/resolveDatabasePath'
 import { snapshotBeforeMigration } from '../snapshotBeforeMigration/snapshotBeforeMigration'

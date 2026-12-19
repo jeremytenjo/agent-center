@@ -66,7 +66,7 @@ export async function mapWithConcurrency<T, R>(props: {
   limit: number
   run: (item: T) => Promise<R>
 }): Promise<R[]> {
-  const results = new Array<R>(props.items.length)
+  const results: R[] = []
   let next = 0
   const worker = async (): Promise<void> => {
     while (next < props.items.length) {

@@ -179,7 +179,8 @@ export async function listExternalPolicyProjects(props: {
     }
   }
   if (props.preferences.policy?.inheritWorktrees) {
-    for (const root of [...roots]) {
+    // Snapshot: the loop adds worktree roots to `roots`.
+    for (const root of Array.from(roots)) {
       const git = await lstat(join(root, '.git')).catch(() => undefined)
       if (!git?.isDirectory()) continue
       const worktrees = await externalWorktreeList({ root })

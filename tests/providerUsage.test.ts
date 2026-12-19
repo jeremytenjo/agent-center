@@ -15,7 +15,7 @@ test('reads DeepSeek balances using the configured key without returning it', as
   globalThis.fetch = async (input, init) => {
     assert.equal(input, 'https://api.deepseek.com/user/balance')
     assert.equal(
-      (init?.headers as Record<string, string>).Authorization,
+      (init?.headers as Record<string, string> | undefined)?.Authorization,
       'Bearer private-test-key',
     )
     return new Response(

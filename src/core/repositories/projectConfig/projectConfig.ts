@@ -328,7 +328,7 @@ function applyProjectConfigPatch(props: {
   const next: ProjectConfig = { ...props.base }
 
   if (props.patch.preview) {
-    const preview = { ...(props.base.preview ?? {}) }
+    const preview = { ...props.base.preview }
     const patch = props.patch.preview
 
     if ('npmScript' in patch) {
@@ -369,7 +369,7 @@ function applyProjectConfigPatch(props: {
     if ('env' in patch) {
       if (patch.env === null) delete preview.env
       else if (patch.env) {
-        const merged = { ...(props.base.preview?.env ?? {}) }
+        const merged = { ...props.base.preview?.env }
         for (const [key, value] of Object.entries(patch.env)) {
           const nextValue = value.trim()
           if (nextValue) merged[key] = nextValue
@@ -396,7 +396,7 @@ function applyProjectConfigPatch(props: {
   }
 
   if (props.patch.workspaces) {
-    const workspaces = { ...(props.base.workspaces ?? {}) }
+    const workspaces = { ...props.base.workspaces }
     if ('agentWorktrees' in props.patch.workspaces) {
       const value = props.patch.workspaces.agentWorktrees
       if (value === null || value === undefined) delete workspaces.agentWorktrees
@@ -407,7 +407,7 @@ function applyProjectConfigPatch(props: {
   }
 
   if (props.patch.project) {
-    const project = { ...(props.base.project ?? {}) }
+    const project = { ...props.base.project }
     if ('logoPath' in props.patch.project) {
       const value = props.patch.project.logoPath?.trim()
       if (value) project.logoPath = value

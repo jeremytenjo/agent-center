@@ -12,11 +12,7 @@ import { useProjectConfigFileChange } from '../../../hooks/useProjectConfigFileC
 import { PinStateIcon } from '../../../components/ui/PinStateIcon'
 import { PanelTab } from '../../../components/PanelTab/PanelTab'
 import { apiGet } from '../../../utils/api'
-import {
-  getNpmScriptRunsSnapshot,
-  subscribeNpmScriptRuns,
-  workspaceHasNpmScriptRun,
-} from '../../../lib/npmScriptRuns'
+import { workspaceHasNpmScriptRun } from '../../../lib/npmScriptRuns'
 import {
   getTerminalActivitySnapshot,
   subscribeTerminalActivity,
@@ -250,11 +246,6 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   const mainFavorite = useContext(MainPreviewFavoriteContext)
   const initialUrl = useRef(props.params.url)
   const workspaceKey = props.params.workspaceId ?? 'main'
-  const runs = useSyncExternalStore(
-    subscribeNpmScriptRuns,
-    getNpmScriptRunsSnapshot,
-    getNpmScriptRunsSnapshot,
-  )
   const activities = useSyncExternalStore(
     subscribeTerminalActivity,
     getTerminalActivitySnapshot,
@@ -534,7 +525,11 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
         window.agentCenterDesktop.reloadPreview(
           previewIdFor({ workspaceId, panelId: props.api.id }),
         )
-      else if (frame.current) frame.current.src = frame.current.src
+      else if (frame.current) {
+        // Reassigning the same URL reloads a cross-origin frame.
+        const src = frame.current.src
+        frame.current.src = src
+      }
     }
     window.addEventListener('workspace-refresh-preview', refresh)
     return () => window.removeEventListener('workspace-refresh-preview', refresh)

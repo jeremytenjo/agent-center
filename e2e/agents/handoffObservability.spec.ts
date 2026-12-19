@@ -9,7 +9,6 @@ import {
   conversationOf,
   managerTurn,
   type Conversation,
-  type HandoffDetails,
   type Initiative,
 } from '../fixtures/managerTurns/managerTurns'
 

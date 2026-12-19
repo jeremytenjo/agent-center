@@ -51,7 +51,7 @@ export function registerPersonalConnectionsIpc(props: {
     return {
       connected: Boolean(connections.gmail),
       detectedClis: clis,
-      ...(connections.gmail ?? {}),
+      ...connections.gmail,
     }
   })
 

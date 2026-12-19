@@ -27,6 +27,8 @@ export function ImplementTab(props: {
     if (
       !route.startsWith('/') ||
       route.startsWith('//') ||
+      // Control characters in a route are rejected on purpose.
+      // oxlint-disable-next-line no-control-regex
       /[\\\u0000-\u001f]/.test(route)
     ) {
       setOpenError('This page route is invalid.')

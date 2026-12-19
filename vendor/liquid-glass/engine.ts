@@ -2922,7 +2922,7 @@ function createEngine(): GlassEngine | null {
       }
     }
     // A button that has left the screen (or the page) melts into nothing any more.
-    for (const v of [...nears.keys()]) {
+    for (const v of Array.from(nears.keys())) {
       if (melted.has(v)) continue
       nears.delete(v)
       changed.add(v)
@@ -3674,7 +3674,7 @@ function createEngine(): GlassEngine | null {
   const drivers = new Set<(dt: number) => boolean>()
   const stepDrivers = (dt: number) => {
     let moving = false
-    for (const step of [...drivers]) {
+    for (const step of Array.from(drivers)) {
       if (step(dt)) moving = true
       else drivers.delete(step)
     }

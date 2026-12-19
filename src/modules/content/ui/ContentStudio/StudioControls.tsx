@@ -22,7 +22,6 @@ import {
   SelectValue,
 } from '../../../../components/ui/select'
 import { Textarea } from '../../../../components/ui/textarea'
-import { Button } from '../../../../components/ui/button'
 
 export function StudioError(props: { error: unknown }) {
   if (!props.error) return null

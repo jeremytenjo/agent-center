@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import useSWR from 'swr'
 import { ArrowLeftIcon } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
-import { Badge } from '../../../../components/ui/badge'
 import { Textarea } from '../../../../components/ui/textarea'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { Tabs, TabsContent } from '../../../../components/ui/tabs'
@@ -160,7 +159,7 @@ export function ContentEditor(props: {
     operation: () => Promise<{ entry?: StudioEntry }>
     clearsDraft?: boolean | (() => boolean)
     removed?: boolean
-    then?: () => void
+    onDone?: () => void
     onFailure?: () => void
   }) {
     if (busy) return
@@ -179,7 +178,7 @@ export function ContentEditor(props: {
       if (clears) reset()
       props.onChanged()
       if (propsAction.removed) props.onBack()
-      propsAction.then?.()
+      propsAction.onDone?.()
     } catch (failure) {
       setFeedback(failure)
       propsAction.onFailure?.()
@@ -208,7 +207,7 @@ export function ContentEditor(props: {
       removed: mutation.action === 'remove',
     })
   const canSave = dirty && !busy && !conflict && !error && !saveFailed
-  const save = (then?: () => void) => {
+  const save = (onDone?: () => void) => {
     try {
       const saved = draftRef.current
       const patch: EditFields = { ...fields }
@@ -230,7 +229,7 @@ export function ContentEditor(props: {
           draftRef.current.body === saved.body &&
           draftRef.current.fields === saved.fields &&
           draftRef.current.listDrafts === saved.listDrafts,
-        then,
+        onDone,
         onFailure: () => setFailedDraft(saved),
       })
     } catch (failure) {

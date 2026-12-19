@@ -127,7 +127,7 @@ export function registerDecisionTools(props: { server: McpServer; root: string }
             root: props.root,
             featureId: args.featureId,
           })
-          const { featureId, author: authorArgs, ...input } = args
+          const { featureId: _featureId, author: authorArgs, ...input } = args
           const parsed = decisionDraftInputSchema.parse(input)
           const mutated = await mutateFeatureState({
             activityRoot: props.root,
@@ -180,7 +180,7 @@ export function registerDecisionTools(props: { server: McpServer; root: string }
             root: props.root,
             featureId: args.featureId,
           })
-          const { featureId, from, author: authorArgs, ...input } = args
+          const { featureId: _featureId, from, author: authorArgs, ...input } = args
           const parsed = decisionDraftInputSchema.parse({ ...input, supersedes: from })
           const mutated = await mutateFeatureState({
             activityRoot: props.root,

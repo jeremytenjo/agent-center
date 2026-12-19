@@ -68,7 +68,7 @@ export async function loadEmailAttachment(props: {
     apiUrl(
       `/api/email/threads/${encodeURIComponent(props.threadId)}/messages/${encodeURIComponent(props.messageId)}/attachments/${props.index}?${params}`,
     ),
-    { ...(props.signal ? { signal: props.signal } : {}) },
+    props.signal ? { signal: props.signal } : {},
   )
   if (!response.ok) {
     const text = await response.text().catch(() => '')

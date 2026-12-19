@@ -246,7 +246,7 @@ async function startBridge(props: { window: BrowserControlWindow; token: string 
         'content-type': 'application/json',
         ...(args.agent ? { [BROWSER_AGENT_HEADER]: args.agent } : {}),
       },
-      body: JSON.stringify({ action: args.action, ...(args.params ?? {}) }),
+      body: JSON.stringify({ action: args.action, ...args.params }),
     })
     return {
       status: response.status,

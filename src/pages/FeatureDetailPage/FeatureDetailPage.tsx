@@ -51,6 +51,7 @@ import { writeAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { DecisionsTab } from './tabs/DecisionsTab'
 import { EvalsTab } from './tabs/EvalsTab'
 import { ImplementTab } from './tabs/ImplementTab'
+import { useStartImplementation } from './useStartImplementation/useStartImplementation'
 import { RubricsTab } from './tabs/RubricsTab'
 import { SummaryTab } from './tabs/SummaryTab'
 import {
@@ -131,8 +132,7 @@ export function FeatureDetailPage(props: {
   const [renameValue, setRenameValue] = useState('')
   const [renameBusy, setRenameBusy] = useState(false)
   const [renameError, setRenameError] = useState<string | null>(null)
-  const [startingImplementation, setStartingImplementation] = useState(false)
-  const [implementationError, setImplementationError] = useState<string | null>(null)
+  const implementation = useStartImplementation({ featureId: props.featureId })
   const resource = useApiResource<FeatureResponse>({
     path: `/api/features/${encodeURIComponent(props.featureId)}`,
     refreshKey: props.refreshKey,
@@ -181,31 +181,6 @@ export function FeatureDetailPage(props: {
     !hasAgent &&
     detail.feature.tasks.length > 0
 
-  const startImplementation = async (): Promise<void> => {
-    setStartingImplementation(true)
-    setImplementationError(null)
-    try {
-      const result = await apiPost<{ agentId: string; started: boolean; error?: string }>(
-        {
-          path: `/api/features/${encodeURIComponent(feature.id)}/start-implementation`,
-          body: {},
-        },
-      )
-      props.onAgents()
-      writeAgentCenterParams(
-        { featureId: feature.id, agentId: result.agentId },
-        { replace: true },
-      )
-      window.dispatchEvent(new HashChangeEvent('hashchange'))
-      resource.refresh()
-      void mutateAgents()
-      if (result.error) setImplementationError(result.error)
-    } catch (cause) {
-      setImplementationError(cause instanceof Error ? cause.message : String(cause))
-    } finally {
-      setStartingImplementation(false)
-    }
-  }
   const feature = detail.feature
   const isDraft = detail.summary.status === 'draft'
   const visibleTabs = FEATURE_TABS.filter((tab) => !(isDraft && tab.id === 'implement'))
@@ -422,17 +397,31 @@ export function FeatureDetailPage(props: {
           <p className='mt-1 max-w-3xl text-sm text-pretty text-muted-foreground'>
             {feature.description}
           </p>
+          {implementation.error ? (
+            <p
+              role='alert'
+              className='mt-2 max-w-3xl text-sm text-pretty text-destructive'
+            >
+              Could not start implementation: {implementation.error}
+            </p>
+          ) : null}
         </div>
         <div className='flex w-fit shrink-0 flex-wrap items-center gap-2'>
           {canStartImplementation ? (
             <Button
               size='sm'
               className='h-7 gap-1.5 px-2.5 text-[0.8rem]'
-              disabled={startingImplementation}
-              onClick={() => void startImplementation()}
+              disabled={implementation.starting}
+              onClick={() =>
+                void implementation.start(() => {
+                  props.onAgents()
+                  resource.refresh()
+                  void mutateAgents()
+                })
+              }
             >
               <PlayIcon aria-hidden='true' className='size-3.5' />
-              {startingImplementation ? 'Starting…' : 'Start Implementation'}
+              {implementation.starting ? 'Starting…' : 'Start Implementation'}
             </Button>
           ) : null}
           <StatusBadge

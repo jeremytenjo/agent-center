@@ -62,11 +62,6 @@ const payload = (overrides: Partial<PublishingPayload>): PublishingPayload => ({
   options: {},
   ...overrides,
 })
-const receiptFor = (id: string) => ({
-  id,
-  at: new Date().toISOString(),
-  verification: 'provider-confirmed' as const,
-})
 
 test('the registry offers Bluesky and Mastodon for personal accounts and DEV with an API key', () => {
   const bluesky = defaultPublishingRegistry.get('bluesky')!

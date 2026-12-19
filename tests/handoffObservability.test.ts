@@ -38,7 +38,6 @@ import {
   buildRunFileDiff,
 } from '../src/modules/handoffs/server/handoffObservability/buildRunArtifacts'
 import { buildRunExecution } from '../src/modules/handoffs/server/handoffObservability/buildRunExecution'
-import { attributeRunMessages } from '../src/modules/handoffs/server/handoffObservability/runAttribution'
 import {
   canonicalWorkspaceKey,
   createWorkspaceCoordinator,
@@ -46,7 +45,6 @@ import {
 } from '../src/server/agents/runtimeRecovery/utils/workspaceCoordination/workspaceCoordination'
 import { resolveExecutionSelection } from '../src/components/HandoffsPanel/utils/resolveExecutionSelection/resolveExecutionSelection'
 import { MANAGER_AGENT_TYPE_ID } from '../src/schemas/agentType.schema'
-import type { HandoffRun } from '../src/schemas/handoff.schema'
 
 async function tempGitRepo(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'ac-handoff-obs-'))
@@ -477,7 +475,7 @@ test('artifact security rejects traversal, symlinks, unsafe URLs, and correlates
 
 test('resolveExecutionSelection preserves historical selections when new revisions arrive', async () => {
   const root = await tempGitRepo()
-  const { manager, handoff, run: run1 } = await setupAuthorizedHandoff(root)
+  const { handoff, run: run1 } = await setupAuthorizedHandoff(root)
   await startHandoffRun({ root, runId: run1.id, references: {} })
   await finishHandoffRun({
     root,

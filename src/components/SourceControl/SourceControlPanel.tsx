@@ -6,7 +6,6 @@ import {
 } from '../../lib/workspaceScope/workspaceScope'
 
 import { PatchDiffView } from '../PatchDiffView/PatchDiffView'
-import { type BinarySide } from './BinaryView'
 import { BranchLabel } from './BranchLabel'
 import { RemoteRepositoryLink } from './RemoteRepositoryLink'
 import {

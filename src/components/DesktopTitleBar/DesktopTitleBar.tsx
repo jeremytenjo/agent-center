@@ -143,7 +143,6 @@ export function DesktopTitleBar() {
   const [panelTabsOpen, setPanelTabsOpen] = useState(false)
   const [phoneQrOpen, setPhoneQrOpen] = useState(false)
   const [pending, setPending] = useState(false)
-  const [showProjectLogos, setShowProjectLogos] = useState(false)
   const [projectError, setProjectError] = useState('')
   const [workspaceError, setWorkspaceError] = useState('')
   const togglePinRef = useRef<() => Promise<void>>(async () => undefined)
@@ -202,9 +201,6 @@ export function DesktopTitleBar() {
   const projectName = data?.name ?? startup?.projectName
   const currentPath =
     data?.workspaces.find((workspace) => workspace.main)?.path ?? startup?.projectPath
-  const { data: logos } = useSWR(showProjectLogos ? 'desktop:project-logos' : null, () =>
-    window.agentCenterDesktop?.listProjects({ logos: true }),
-  )
   const { data: logo } = useSWR(
     !outsideProject && data ? 'desktop:project-logo' : null,
     () => window.agentCenterDesktop?.projectLogo?.(),
@@ -310,7 +306,6 @@ export function DesktopTitleBar() {
       content: (
         <BreadcrumbMenu
           label={projectName}
-          onOpen={() => setShowProjectLogos(true)}
           href={route.name !== 'home' ? withAgentCenterParams('#/') : undefined}
           current={route.name === 'home'}
           leading={
@@ -409,12 +404,7 @@ export function DesktopTitleBar() {
             Agent Center
           </a>
         ) : (
-          <DropdownMenu
-            modal={false}
-            onOpenChange={(open) => {
-              if (open) setShowProjectLogos(true)
-            }}
-          >
+          <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button
                 variant='titlebar'

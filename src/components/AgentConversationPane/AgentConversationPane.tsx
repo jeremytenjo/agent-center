@@ -181,7 +181,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   const typedAnswerRef = useRef<((text: string) => boolean) | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const sourceControl = useConversationSourceControl({ onError: setActionError })
-  const [hiddenMessageIds, setHiddenMessageIds] = useState<string[]>([])
+  const [hiddenIds, setHiddenIds] = useState<string[]>([])
   const [queueOpen, setQueueOpen] = useState(true)
   const queuePaused = useRef(false)
   const {
@@ -220,10 +220,10 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
         ...conversationMessageItems({
           messages: conversation?.messages ?? [],
           isProjectSetup,
-        }).items,
+        }).items.filter((item) => !hiddenIds.includes(item.id)),
         ...(inspection.data?.activities ?? []),
       ]),
-    [conversation?.messages, inspection.data?.activities, isProjectSetup],
+    [conversation?.messages, inspection.data?.activities, isProjectSetup, hiddenIds],
   )
   const attachmentsFor = useCallback(
     (item: ConversationItem) => {
@@ -628,7 +628,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
             onEditMessage: (text, ids) => void editMessage(text, ids),
             onRetryMessage: (text, ids) => void retryMessage(text, ids),
             onRegenerate: regenerate,
-            onDeleteMessage: (id) => setHiddenMessageIds((current) => [...current, id]),
+            onDeleteMessage: (id) => setHiddenIds((current) => [...current, id]),
             onCta: props.onCta ?? handleCta,
           }}
           optimisticMessages={optimistic.messages}

@@ -225,7 +225,6 @@ export function AgentSidebar(props: {
   const [actionError, setActionError] = useState<string | null>(null)
   const [draftsVersion, setDraftsVersion] = useState(0)
   const [creatingAgent, setCreatingAgent] = useState(false)
-  const [liveStartedAt, setLiveStartedAt] = useState<string | null>(null)
   const [notificationsEnabled] = useState(() => {
     if (typeof window === 'undefined') return false
     try {
@@ -315,7 +314,6 @@ export function AgentSidebar(props: {
     const timer = window.setTimeout(() => setSettleToast(null), 8000)
     return () => window.clearTimeout(timer)
   }, [settleToast])
-  const [searchingMessages, setSearchingMessages] = useState(false)
   const lastAgentActivity = useRef<Map<string, string | undefined>>(new Map())
   const notificationsReady = useRef(false)
   const load = useCallback(() => {
@@ -490,12 +488,10 @@ export function AgentSidebar(props: {
     const trimmed = search.trim()
     if (selectedAgentId || trimmed.length < 2) {
       setMessageMatches(new Map())
-      setSearchingMessages(false)
       return
     }
     let cancelled = false
     const timer = window.setTimeout(() => {
-      setSearchingMessages(true)
       void apiPost<{
         results: { featureId: string; agentId: string; excerpt: string }[]
         conversationResults?: { conversationId: string; excerpt: string }[]
@@ -517,9 +513,6 @@ export function AgentSidebar(props: {
         })
         .catch(() => {
           if (!cancelled) setMessageMatches(new Map())
-        })
-        .finally(() => {
-          if (!cancelled) setSearchingMessages(false)
         })
     }, 350)
     return () => {
@@ -604,7 +597,6 @@ export function AgentSidebar(props: {
       idle: 3,
     } as const
     return visibleAgents
-      .filter((agent) => true)
       .filter(
         (agent) =>
           !query ||

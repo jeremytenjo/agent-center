@@ -92,9 +92,9 @@ const runCodex = async (props: {
       if (entry) {
         clearTimeout(entry.timer)
         pending.delete(message.id)
-        message.error
-          ? entry.reject(new Error(message.error.message ?? 'Codex request failed.'))
-          : entry.resolve(message.result)
+        if (message.error)
+          entry.reject(new Error(message.error.message ?? 'Codex request failed.'))
+        else entry.resolve(message.result)
       }
       return
     }

@@ -400,7 +400,7 @@ test('creates one review agent and notification per verified plan and revision s
 })
 
 test('requires explicit, revision-bound approval before an approved local merge', async () => {
-  const { fixture, revision, base } = await setupVerifiedRepository()
+  const { fixture, base } = await setupVerifiedRepository()
   try {
     await syncMergeReviews({ root: fixture.root })
     const review = (

@@ -13,7 +13,7 @@ import { loadFeatureBundle } from '../../core/features/loadFeatureBundle/loadFea
 import { mutateFeatureState } from '../../core/repositories/stateRepository/stateRepository'
 import { resolveRubrics } from '../../core/rubrics/resolveRubrics/resolveRubrics'
 import { getBooleanFlag, getStringFlag, type ParsedArgs } from '../parseArgs/parseArgs'
-import { bulletList, section } from '../output/output'
+import { bulletList } from '../output/output'
 
 import {
   evaluationRecordInputSchema,

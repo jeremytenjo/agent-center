@@ -12,7 +12,12 @@ export function computePlanVersion(props: { feature: FeatureDefinition }): {
   planVersion: string
   contentHash: string
 } {
-  const { approval, metadata, status, ...planningContent } = props.feature
+  const {
+    approval: _approval,
+    metadata: _metadata,
+    status: _status,
+    ...planningContent
+  } = props.feature
   const content = stableStringify({ value: planningContent })
   const contentHash = createHash('sha256').update(content).digest('hex').slice(0, 16)
   return { planVersion: `v1-${contentHash}`, contentHash }

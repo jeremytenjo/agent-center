@@ -210,7 +210,7 @@ const withAgentMessages = (history: any, messages?: FeatureAgentMessage[]): any 
     ...(message.answers?.length ? { answers: message.answers } : {}),
   }))
   const turns = Array.isArray(history?.turns) ? history.turns : []
-  return { ...(history ?? {}), turns: [{ items }, ...turns] }
+  return { ...history, turns: [{ items }, ...turns] }
 }
 
 type FeatureContext = {
@@ -1073,9 +1073,9 @@ export function createAgentRunner(props: {
         if (entry) {
           clearTimeout(entry.timer)
           pending.delete(message.id)
-          message.error
-            ? entry.reject(new Error(message.error.message ?? 'Codex request failed.'))
-            : entry.resolve(message.result)
+          if (message.error)
+            entry.reject(new Error(message.error.message ?? 'Codex request failed.'))
+          else entry.resolve(message.result)
         }
       } else if (message.id !== undefined && message.method) {
         const method = message.method

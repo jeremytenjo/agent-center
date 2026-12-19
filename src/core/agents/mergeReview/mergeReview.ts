@@ -116,7 +116,6 @@ export type MergeReviewActionResult = {
 }
 
 const targetBranch = 'main'
-const reviewStoreName = 'merge-reviews'
 const reviewLockName = 'merge-reviews'
 
 const localDirectory = (props: { root: string }): string =>

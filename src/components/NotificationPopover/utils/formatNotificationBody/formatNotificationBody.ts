@@ -1,5 +1,5 @@
 export function formatNotificationBody(props: { body: string }): { body: string } {
-  const start = props.body.search(/[\[{]/)
+  const start = props.body.search(/[[{]/)
   if (start < 0) return { body: props.body }
 
   try {
