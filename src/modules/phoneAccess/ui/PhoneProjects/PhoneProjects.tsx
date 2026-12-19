@@ -9,6 +9,7 @@ import { readPhoneProjects } from '../gatewayApi/gatewayApi'
 import { PhoneHeader } from '../PhoneHeader/PhoneHeader'
 import { PhoneNotifications } from '../PhoneNotifications/PhoneNotifications'
 import { phoneHref } from '../phoneRoute/phoneRoute'
+import { preloadPhoneEndpoint } from '../utils/phoneSwr/phoneSwr'
 
 /** Every registered project. Opening one starts its server when no window has it open. */
 export function PhoneProjects() {
@@ -80,6 +81,12 @@ export function PhoneProjects() {
                   projectId: project.id,
                   tab: 'conversations',
                 })}
+                onPointerDown={() =>
+                  preloadPhoneEndpoint({
+                    scope: project.id,
+                    path: '/api/agent-conversations',
+                  })
+                }
                 className='flex min-h-16 touch-manipulation items-center gap-3 rounded-xl border bg-card px-3.5 py-3 transition-colors active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
               >
                 <span

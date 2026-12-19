@@ -29,6 +29,7 @@ import {
   PhoneSwipeToSettleRow,
 } from '../PhoneSwipeToSettle/PhoneSwipeToSettle'
 import { formatRelativeTime } from '../utils/phoneFormat/phoneFormat'
+import { preloadPhoneEndpoint, usePhoneEvents } from '../utils/phoneSwr/phoneSwr'
 
 type ConversationSummary = {
   id: string
@@ -44,21 +45,21 @@ const updatedTime = (item: ConversationSummary): number => Date.parse(item.updat
 
 /** Personal Assistant on the phone: chat threads with swipe-to-settle + Jobs toggle and Run now. */
 export function PhonePersonalAssistant(props: { tab: PersonalTab }) {
+  const { connected } = usePhoneEvents({ scope: 'personal' })
   const conversations = useSWR<{ conversations: ConversationSummary[] }>(
     ['personal', '/api/agent-conversations'],
     ([, path]: [string, string]) =>
       apiGet<{ conversations: ConversationSummary[] }>({ path }),
-    { refreshInterval: 3000 },
+    { refreshInterval: connected ? 0 : 3000, keepPreviousData: true },
   )
   const jobs = useSWR<JobListResponse>(
     props.tab === 'jobs' ? ['personal', '/api/jobs'] : null,
     ([, path]: [string, string]) => apiGet<JobListResponse>({ path }),
-    { refreshInterval: 10_000 },
+    { refreshInterval: connected ? 0 : 10_000, keepPreviousData: true },
   )
   const [startingChat, setStartingChat] = useState(false)
   const [busyJobId, setBusyJobId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
-  const [settledIds, setSettledIds] = useState<string[]>([])
   const [recentSettled, setRecentSettled] = useState<{
     id: string
     title: string
@@ -94,18 +95,40 @@ export function PhonePersonalAssistant(props: { tab: PersonalTab }) {
 
   const settleConversation = async (id: string, title: string): Promise<void> => {
     setActionError(null)
-    setSettledIds((current) => (current.includes(id) ? current : [...current, id]))
     if (toastTimer.current !== null) window.clearTimeout(toastTimer.current)
     setRecentSettled({ id, title })
     toastTimer.current = window.setTimeout(() => setRecentSettled(null), 5000)
+    const archivedAt = new Date().toISOString()
     try {
-      await apiPost({
-        path: `/api/agent-conversations/${encodeURIComponent(id)}/inbox`,
-        body: { action: 'archive' },
-      })
-      await conversations.mutate()
+      await conversations.mutate(
+        async (current) => {
+          await apiPost({
+            path: `/api/agent-conversations/${encodeURIComponent(id)}/inbox`,
+            body: { action: 'archive' },
+          })
+          return current
+            ? {
+                conversations: current.conversations.map((item) =>
+                  item.id === id ? { ...item, archivedAt } : item,
+                ),
+              }
+            : current
+        },
+        {
+          optimisticData: (current) =>
+            current
+              ? {
+                  conversations: current.conversations.map((item) =>
+                    item.id === id ? { ...item, archivedAt } : item,
+                  ),
+                }
+              : { conversations: [] },
+          rollbackOnError: true,
+          populateCache: true,
+          revalidate: true,
+        },
+      )
     } catch (reason) {
-      setSettledIds((current) => current.filter((item) => item !== id))
       setRecentSettled(null)
       setActionError(reason instanceof Error ? reason.message : String(reason))
     }
@@ -118,13 +141,35 @@ export function PhonePersonalAssistant(props: { tab: PersonalTab }) {
     setActionError(null)
     if (toastTimer.current !== null) window.clearTimeout(toastTimer.current)
     try {
-      await apiPost({
-        path: `/api/agent-conversations/${encodeURIComponent(target.id)}/inbox`,
-        body: { action: 'unarchive' },
-      })
-      setSettledIds((current) => current.filter((item) => item !== target.id))
+      await conversations.mutate(
+        async (current) => {
+          await apiPost({
+            path: `/api/agent-conversations/${encodeURIComponent(target.id)}/inbox`,
+            body: { action: 'unarchive' },
+          })
+          return current
+            ? {
+                conversations: current.conversations.map((item) =>
+                  item.id === target.id ? { ...item, archivedAt: undefined } : item,
+                ),
+              }
+            : current
+        },
+        {
+          optimisticData: (current) =>
+            current
+              ? {
+                  conversations: current.conversations.map((item) =>
+                    item.id === target.id ? { ...item, archivedAt: undefined } : item,
+                  ),
+                }
+              : { conversations: [] },
+          rollbackOnError: true,
+          populateCache: true,
+          revalidate: true,
+        },
+      )
       setRecentSettled(null)
-      await conversations.mutate()
     } catch (reason) {
       setActionError(reason instanceof Error ? reason.message : String(reason))
     } finally {
@@ -135,16 +180,42 @@ export function PhonePersonalAssistant(props: { tab: PersonalTab }) {
   const toggleJob = async (job: JobSummary, on: boolean): Promise<void> => {
     setBusyJobId(job.id)
     setActionError(null)
+    const nextState: JobSummary['state'] = on ? 'on' : 'off'
     try {
-      await apiPost({
-        path: `/api/jobs/${job.id}/on`,
-        body: {
-          on,
-          name: job.name,
-          ...(job.habit ? { habit: job.habit } : {}),
+      await jobs.mutate(
+        async (current) => {
+          await apiPost({
+            path: `/api/jobs/${job.id}/on`,
+            body: {
+              on,
+              name: job.name,
+              ...(job.habit ? { habit: job.habit } : {}),
+            },
+          })
+          return current
+            ? {
+                ...current,
+                jobs: current.jobs.map((item) =>
+                  item.id === job.id ? { ...item, state: nextState } : item,
+                ),
+              }
+            : current
         },
-      })
-      await jobs.mutate()
+        {
+          optimisticData: (current) =>
+            current
+              ? {
+                  ...current,
+                  jobs: current.jobs.map((item) =>
+                    item.id === job.id ? { ...item, state: nextState } : item,
+                  ),
+                }
+              : { jobs: [], errors: [] },
+          rollbackOnError: true,
+          populateCache: true,
+          revalidate: true,
+        },
+      )
     } catch (reason) {
       setActionError(reason instanceof Error ? reason.message : String(reason))
     } finally {
@@ -172,12 +243,7 @@ export function PhonePersonalAssistant(props: { tab: PersonalTab }) {
   }
 
   const items = (conversations.data?.conversations ?? [])
-    .filter(
-      (item) =>
-        item.typeId === PERSONAL_ASSISTANT_TYPE_ID &&
-        !item.archivedAt &&
-        !settledIds.includes(item.id),
-    )
+    .filter((item) => item.typeId === PERSONAL_ASSISTANT_TYPE_ID && !item.archivedAt)
     .sort((a, b) => updatedTime(b) - updatedTime(a))
 
   return (
@@ -350,6 +416,12 @@ export function PhonePersonalAssistant(props: { tab: PersonalTab }) {
                       name: 'personalConversation',
                       conversationId: item.id,
                     })}
+                    onPointerDown={() =>
+                      preloadPhoneEndpoint({
+                        scope: 'personal',
+                        path: `/api/agent-conversations/${encodeURIComponent(item.id)}`,
+                      })
+                    }
                     className='flex min-h-16 touch-manipulation items-center gap-3 rounded-xl border bg-card px-4 py-3 transition-colors active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
                   >
                     {item.workingSince ? (

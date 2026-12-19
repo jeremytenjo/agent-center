@@ -1,15 +1,19 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { SWRConfig } from 'swr'
 
 import '../../../styles.css'
 import './phone.css'
 import { PhoneApp } from './PhoneApp/PhoneApp'
+import { phoneSwrConfig } from './utils/phoneSwr/phoneSwr'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Root element not found.')
 createRoot(root).render(
   <StrictMode>
-    <PhoneApp />
+    <SWRConfig value={phoneSwrConfig}>
+      <PhoneApp />
+    </SWRConfig>
   </StrictMode>,
 )
 

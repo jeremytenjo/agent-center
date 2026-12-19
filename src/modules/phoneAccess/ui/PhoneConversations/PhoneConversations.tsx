@@ -13,6 +13,7 @@ import {
   PhoneSwipeToSettleRow,
 } from '../PhoneSwipeToSettle/PhoneSwipeToSettle'
 import { formatRelativeTime, plainTextPreview } from '../utils/phoneFormat/phoneFormat'
+import { preloadPhoneEndpoint, usePhoneEvents } from '../utils/phoneSwr/phoneSwr'
 
 const activityTime = (conversation: AgentConversation): number =>
   Date.parse(conversation.lastActivityAt ?? conversation.updatedAt) || 0
@@ -23,12 +24,12 @@ export function PhoneConversations(props: {
   creating: boolean
   onCloseCreate: () => void
 }) {
+  const { connected } = usePhoneEvents({ scope: props.projectId })
   const conversations = useSWR(
     [props.projectId, '/api/agent-conversations'],
     ([, path]) => apiGet<{ conversations: AgentConversation[] }>({ path }),
-    { refreshInterval: 4000 },
+    { refreshInterval: connected ? 0 : 4000, keepPreviousData: true },
   )
-  const [settledIds, setSettledIds] = useState<string[]>([])
   const [recentSettled, setRecentSettled] = useState<{
     id: string
     title: string
@@ -45,25 +46,45 @@ export function PhoneConversations(props: {
   )
 
   const visible = (conversations.data?.conversations ?? [])
-    .filter(
-      (conversation) => !conversation.archivedAt && !settledIds.includes(conversation.id),
-    )
+    .filter((conversation) => !conversation.archivedAt)
     .sort((a, b) => activityTime(b) - activityTime(a))
 
   const settleConversation = async (id: string, title: string): Promise<void> => {
     setSettleError(null)
-    setSettledIds((current) => (current.includes(id) ? current : [...current, id]))
     if (toastTimer.current !== null) window.clearTimeout(toastTimer.current)
     setRecentSettled({ id, title })
     toastTimer.current = window.setTimeout(() => setRecentSettled(null), 5000)
+    const archivedAt = new Date().toISOString()
     try {
-      await apiPost({
-        path: `/api/agent-conversations/${encodeURIComponent(id)}/inbox`,
-        body: { action: 'archive' },
-      })
-      await conversations.mutate()
+      await conversations.mutate(
+        async (current) => {
+          await apiPost({
+            path: `/api/agent-conversations/${encodeURIComponent(id)}/inbox`,
+            body: { action: 'archive' },
+          })
+          return current
+            ? {
+                conversations: current.conversations.map((item) =>
+                  item.id === id ? { ...item, archivedAt } : item,
+                ),
+              }
+            : current
+        },
+        {
+          optimisticData: (current) =>
+            current
+              ? {
+                  conversations: current.conversations.map((item) =>
+                    item.id === id ? { ...item, archivedAt } : item,
+                  ),
+                }
+              : { conversations: [] },
+          rollbackOnError: true,
+          populateCache: true,
+          revalidate: true,
+        },
+      )
     } catch (reason) {
-      setSettledIds((current) => current.filter((item) => item !== id))
       setRecentSettled(null)
       setSettleError(reason instanceof Error ? reason.message : String(reason))
     }
@@ -76,13 +97,35 @@ export function PhoneConversations(props: {
     setSettleError(null)
     if (toastTimer.current !== null) window.clearTimeout(toastTimer.current)
     try {
-      await apiPost({
-        path: `/api/agent-conversations/${encodeURIComponent(target.id)}/inbox`,
-        body: { action: 'unarchive' },
-      })
-      setSettledIds((current) => current.filter((item) => item !== target.id))
+      await conversations.mutate(
+        async (current) => {
+          await apiPost({
+            path: `/api/agent-conversations/${encodeURIComponent(target.id)}/inbox`,
+            body: { action: 'unarchive' },
+          })
+          return current
+            ? {
+                conversations: current.conversations.map((item) =>
+                  item.id === target.id ? { ...item, archivedAt: undefined } : item,
+                ),
+              }
+            : current
+        },
+        {
+          optimisticData: (current) =>
+            current
+              ? {
+                  conversations: current.conversations.map((item) =>
+                    item.id === target.id ? { ...item, archivedAt: undefined } : item,
+                  ),
+                }
+              : { conversations: [] },
+          rollbackOnError: true,
+          populateCache: true,
+          revalidate: true,
+        },
+      )
       setRecentSettled(null)
-      await conversations.mutate()
     } catch (reason) {
       setSettleError(reason instanceof Error ? reason.message : String(reason))
     } finally {
@@ -154,6 +197,12 @@ export function PhoneConversations(props: {
                       projectId: props.projectId,
                       conversationId: conversation.id,
                     })}
+                    onPointerDown={() =>
+                      preloadPhoneEndpoint({
+                        scope: props.projectId,
+                        path: `/api/agent-conversations/${encodeURIComponent(conversation.id)}`,
+                      })
+                    }
                     className='flex min-h-[4.5rem] touch-manipulation flex-col justify-center gap-1 rounded-xl border bg-card px-4 py-3 transition-colors active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
                   >
                     <span className='flex items-center gap-2'>

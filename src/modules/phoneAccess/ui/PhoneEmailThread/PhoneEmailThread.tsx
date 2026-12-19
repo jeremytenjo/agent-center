@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import useSWR from 'swr'
+import useSWR, { useSWRConfig } from 'swr'
 import {
   AlertCircle,
   ArchiveIcon,
@@ -21,6 +21,7 @@ import { cn } from '../../../../lib/utils'
 import { apiGet, apiPost } from '../../../../utils/api'
 import {
   archiveThread,
+  EmailMessageBody,
   emailThreadPath,
   formatEmailDate,
   formatSenderName,
@@ -45,6 +46,16 @@ const formatSize = (bytes: number): string =>
  */
 export function PhoneEmailThread(props: { accountId: string; threadId: string }) {
   const path = emailThreadPath({ accountId: props.accountId, threadId: props.threadId })
+  const { mutate: globalMutate } = useSWRConfig()
+  const revalidateEmailLists = (): void => {
+    void globalMutate(
+      (key) =>
+        Array.isArray(key) &&
+        key[0] === 'personal' &&
+        typeof key[1] === 'string' &&
+        key[1].startsWith('/api/email/threads'),
+    )
+  }
   const thread = useSWR<EmailThreadResponse>(
     ['personal', path],
     ([, url]: [string, string]) => apiGet<EmailThreadResponse>({ path: url }),
@@ -74,7 +85,11 @@ export function PhoneEmailThread(props: { accountId: string; threadId: string })
       accountId: props.accountId,
       threadId: props.threadId,
       unread: false,
-    }).catch(() => undefined)
+    })
+      .then(() => {
+        revalidateEmailLists()
+      })
+      .catch(() => undefined)
   }, [isUnread, props.accountId, props.threadId])
 
   const sendReply = async (): Promise<void> => {
@@ -127,6 +142,7 @@ export function PhoneEmailThread(props: { accountId: string; threadId: string })
     setActionError(null)
     try {
       await archiveThread({ accountId: props.accountId, threadId: props.threadId })
+      revalidateEmailLists()
       window.location.hash = phoneHref({ name: 'email' })
     } catch (reason) {
       setActionError(reason instanceof Error ? reason.message : String(reason))
@@ -136,13 +152,39 @@ export function PhoneEmailThread(props: { accountId: string; threadId: string })
 
   const toggleStar = async (): Promise<void> => {
     setActionError(null)
+    const nextStarred = !isStarred
+    const applyStar = (current?: EmailThreadResponse): EmailThreadResponse | undefined =>
+      current
+        ? {
+            ...current,
+            messages: current.messages.map((message) => ({
+              ...message,
+              labelIds: nextStarred
+                ? message.labelIds.includes('STARRED')
+                  ? message.labelIds
+                  : [...message.labelIds, 'STARRED']
+                : message.labelIds.filter((label) => label !== 'STARRED'),
+            })),
+          }
+        : current
     try {
-      await modifyThreadLabels({
-        accountId: props.accountId,
-        threadId: props.threadId,
-        starred: !isStarred,
-      })
-      await thread.mutate()
+      await thread.mutate(
+        async (current) => {
+          await modifyThreadLabels({
+            accountId: props.accountId,
+            threadId: props.threadId,
+            starred: nextStarred,
+          })
+          return applyStar(current)
+        },
+        {
+          optimisticData: (current) => applyStar(current) ?? { messages: [] },
+          rollbackOnError: true,
+          populateCache: true,
+          revalidate: true,
+        },
+      )
+      revalidateEmailLists()
     } catch (reason) {
       setActionError(reason instanceof Error ? reason.message : String(reason))
     }
@@ -278,9 +320,14 @@ export function PhoneEmailThread(props: { accountId: string; threadId: string })
 
                     {isOpen ? (
                       <div className='flex flex-col gap-3 border-t border-border/60 px-4 py-3.5'>
-                        <div className='whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground'>
-                          {message.body || message.snippet}
-                        </div>
+                        <EmailMessageBody
+                          html={message.html}
+                          rawMime={message.rawMime}
+                          text={message.body || message.snippet}
+                          fallback='(empty message)'
+                          title={`Email from ${sender}`}
+                          className='text-sm leading-relaxed text-foreground'
+                        />
                         {message.attachments.length > 0 ? (
                           <div className='flex flex-wrap gap-1.5 pt-1'>
                             {message.attachments.map((file, fileIndex) => (

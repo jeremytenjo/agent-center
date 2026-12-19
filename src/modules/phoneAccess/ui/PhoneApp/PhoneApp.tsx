@@ -37,6 +37,7 @@ import { PhoneProjectTabs } from '../PhoneProjectTabs/PhoneProjectTabs'
 import { PhoneProjects } from '../PhoneProjects/PhoneProjects'
 import { PhoneSettings } from '../PhoneSettings/PhoneSettings'
 import { phoneHref, usePhoneRoute, type PhoneMainTab } from '../phoneRoute/phoneRoute'
+import { clearPhoneSwrCache, usePhoneEvents } from '../utils/phoneSwr/phoneSwr'
 
 /** The phone app: pairing, then projects → conversations → one conversation. */
 export function PhoneApp() {
@@ -45,6 +46,9 @@ export function PhoneApp() {
     revalidateOnFocus: true,
   })
   const paired = Boolean(session.data?.paired)
+  useEffect(() => {
+    if (session.data && !session.data.paired) clearPhoneSwrCache()
+  }, [session.data])
   useEffect(() => {
     if (!paired) return
     const sync = (): void => {
@@ -77,6 +81,8 @@ export function PhoneApp() {
     route.name === 'email' ||
     route.name === 'emailThread' ||
     route.name === 'emailAgent'
+  const activeScope = !paired ? null : isPersonal ? 'personal' : projectId
+  usePhoneEvents({ scope: activeScope })
   // The shared API helpers reach the open project (or Personal Assistant)
   // through the gateway. Set during render, because children fetch in effects
   // that run before ours.

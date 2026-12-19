@@ -1,7 +1,10 @@
 import { FolderGit2Icon, MailIcon, SettingsIcon, SparklesIcon } from 'lucide-react'
+import { preload } from 'swr'
 
 import { GlassTabs } from '../../../../../vendor/liquid-glass'
+import { readPhoneProjects } from '../gatewayApi/gatewayApi'
 import { phoneHref, type PhoneMainTab } from '../phoneRoute/phoneRoute'
+import { preloadPhoneEndpoint } from '../utils/phoneSwr/phoneSwr'
 
 const MAIN_TABS = [
   {
@@ -39,6 +42,14 @@ const routeForTab = (tab: PhoneMainTab): string =>
         ? phoneHref({ name: 'settings' })
         : phoneHref({ name: 'projects' })
 
+const preloadTab = (tab: PhoneMainTab): void => {
+  if (tab === 'projects') void preload('/gateway/projects', readPhoneProjects)
+  else if (tab === 'personal')
+    preloadPhoneEndpoint({ scope: 'personal', path: '/api/agent-conversations' })
+  else if (tab === 'email')
+    preloadPhoneEndpoint({ scope: 'personal', path: '/api/email/accounts' })
+}
+
 /**
  * Floating Liquid Glass tab bar anchored to the bottom of the PWA's main pages
  * (Projects, Personal Assistant, Email, Settings).
@@ -51,6 +62,14 @@ export function PhoneBottomTabs(props: { active: PhoneMainTab }) {
     >
       <div
         className='pointer-events-auto w-full max-w-sm'
+        onPointerDown={(event) => {
+          const target = event.target instanceof Element ? event.target : null
+          const option = target?.closest('[role=radio]')
+          const label = option?.getAttribute('aria-label')
+          if (label === 'Projects') preloadTab('projects')
+          else if (label === 'Personal Assistant') preloadTab('personal')
+          else if (label === 'Email') preloadTab('email')
+        }}
         onClick={(event) => {
           const target = event.target instanceof Element ? event.target : null
           const activeOption = target?.closest('[role=radio][aria-checked="true"]')

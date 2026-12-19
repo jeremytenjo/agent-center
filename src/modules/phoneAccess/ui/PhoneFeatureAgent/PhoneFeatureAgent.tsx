@@ -8,6 +8,7 @@ import { featureConversationItems } from '../../../../lib/featureConversationIte
 import { apiGet, apiPost } from '../../../../utils/api'
 import { PhoneChat } from '../PhoneChat/PhoneChat'
 import { phoneHref } from '../phoneRoute/phoneRoute'
+import { usePhoneEvents } from '../utils/phoneSwr/phoneSwr'
 
 /** A feature agent's chat on the phone: read, send, stop, and answer it. */
 export function PhoneFeatureAgent(props: {
@@ -16,11 +17,12 @@ export function PhoneFeatureAgent(props: {
   agentId: string
 }) {
   const basePath = `/api/features/${encodeURIComponent(props.featureId)}/chat-agents/${encodeURIComponent(props.agentId)}`
+  const { connected } = usePhoneEvents({ scope: props.projectId })
   const conversation = useSWR(
     [props.projectId, `${basePath}/conversation`],
     ([, path]) => apiGet<Conversation>({ path }),
     {
-      refreshInterval: 1500,
+      refreshInterval: (data) => (data?.busy ? 1500 : connected ? 0 : 5000),
       refreshWhenHidden: false,
       revalidateOnFocus: true,
       shouldRetryOnError: false,

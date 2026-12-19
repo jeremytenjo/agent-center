@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import useSWR from 'swr'
+import useSWR, { useSWRConfig } from 'swr'
 import { Check, Loader2Icon, Undo2 } from 'lucide-react'
 
 import { GlassButton } from '../../../../../vendor/liquid-glass'
@@ -18,6 +18,7 @@ import type { AgentConversation } from '../../../../schemas/agentType.schema'
 import { apiGet, apiPost, apiUrl } from '../../../../utils/api'
 import { PhoneChat } from '../PhoneChat/PhoneChat'
 import { phoneHref } from '../phoneRoute/phoneRoute'
+import { usePhoneEvents } from '../utils/phoneSwr/phoneSwr'
 
 type Inspection = {
   conversation: AgentConversation
@@ -40,11 +41,14 @@ export function PhoneConversation(props: {
   backHref?: string
 }) {
   const path = `/api/agent-conversations/${encodeURIComponent(props.conversationId)}`
+  const { mutate: globalMutate } = useSWRConfig()
+  const { connected } = usePhoneEvents({ scope: props.projectId })
   const inspection = useSWR(
     [props.projectId, path],
     ([, key]) => apiGet<Inspection>({ path: key }),
     {
-      refreshInterval: 1500,
+      refreshInterval: (data) =>
+        data?.conversation.workingSince ? 1500 : connected ? 0 : 5000,
       refreshWhenHidden: false,
       revalidateOnFocus: true,
       shouldRetryOnError: false,
@@ -66,6 +70,7 @@ export function PhoneConversation(props: {
     setSettling(true)
     try {
       await apiPost({ path: `${path}/inbox`, body: { action: nextAction } })
+      void globalMutate([props.projectId, '/api/agent-conversations'])
       if (nextAction === 'archive') {
         window.location.hash = backHref
         return
@@ -94,10 +99,12 @@ export function PhoneConversation(props: {
   // Reading the conversation here clears its unread mark, as on the Mac.
   useEffect(() => {
     if (!conversation?.unread) return
-    void apiPost({ path: `${path}/inbox`, body: { action: 'read' } }).catch(
-      () => undefined,
-    )
-  }, [conversation?.unread, path])
+    void apiPost({ path: `${path}/inbox`, body: { action: 'read' } })
+      .then(() => {
+        void globalMutate([props.projectId, '/api/agent-conversations'])
+      })
+      .catch(() => undefined)
+  }, [conversation?.unread, globalMutate, path, props.projectId])
 
   return (
     <PhoneChat

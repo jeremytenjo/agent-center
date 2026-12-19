@@ -25,6 +25,7 @@ import { ErrorState } from '../../../../components/ui/Ui'
 import { cn } from '../../../../lib/utils'
 import { apiGet } from '../../../../utils/api'
 import {
+  emailThreadPath,
   emailThreadsPath,
   formatEmailDate,
   formatSenderName,
@@ -33,6 +34,7 @@ import {
 } from '../../../email/ui'
 import { PhoneHeader } from '../PhoneHeader/PhoneHeader'
 import { phoneHref } from '../phoneRoute/phoneRoute'
+import { preloadPhoneEndpoint } from '../utils/phoneSwr/phoneSwr'
 
 const SELECTED_ACCOUNT_KEY = 'phone-email-account'
 
@@ -81,7 +83,7 @@ export function PhoneEmail() {
   const threads = useSWR<EmailThreadsResponse>(
     threadsKey,
     ([, path]: [string, string]) => apiGet<EmailThreadsResponse>({ path }),
-    { revalidateOnFocus: true },
+    { revalidateOnFocus: true, keepPreviousData: true },
   )
 
   const selectAccount = (id: string): void => {
@@ -225,6 +227,15 @@ export function PhoneEmail() {
                           accountId: activeAccount.id,
                           threadId: thread.id,
                         })}
+                        onPointerDown={() =>
+                          preloadPhoneEndpoint({
+                            scope: 'personal',
+                            path: emailThreadPath({
+                              accountId: activeAccount.id,
+                              threadId: thread.id,
+                            }),
+                          })
+                        }
                         className='flex min-h-20 touch-manipulation items-center gap-3 rounded-xl border bg-card px-4 py-3 transition-colors active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
                       >
                         <span className='flex min-w-0 flex-1 flex-col gap-1'>
