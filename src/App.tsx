@@ -144,6 +144,7 @@ export function App() {
       route.name === 'projects' ||
       route.name === 'email' ||
       route.name === 'browser' ||
+      route.name === 'personal-assistant' ||
       route.name === 'app-settings'
     ) {
       navigate({ to: '#/workspace' })
@@ -260,6 +261,20 @@ export function App() {
               : {})}
           />
         ) : null}
+        <CommandBar
+          open={commandBarOpen}
+          onOpenChange={setCommandBarOpen}
+          onFocusTab={focusWorkspaceTab}
+          onToggleAgents={toggleAgents}
+          onNewFeature={() => {
+            // The new feature dialog belongs to the project pages.
+            navigate({ to: '#/workspace' })
+            setCreateFeatureOpen(true)
+          }}
+          onCreateAgent={createAgentConversation}
+          onProjectHome={goHome}
+          onRefresh={refresh}
+        />
       </GlobalShell>
     )
   }
