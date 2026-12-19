@@ -19,7 +19,9 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const args = process.argv.slice(2)
-if (args[0] !== 'app-server') {
+/** The subcommand, after any leading `-c key=value` overrides (Codex takes them first). */
+const subcommand = args.find((arg, index) => arg !== '-c' && args[index - 1] !== '-c')
+if (subcommand !== 'app-server') {
   // Status probes such as `codex login status` only need to succeed.
   console.log('Logged in using ChatGPT')
   process.exit(0)
