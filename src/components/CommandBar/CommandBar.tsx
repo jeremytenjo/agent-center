@@ -340,7 +340,7 @@ export function CommandBar(props: {
       title='Command bar'
       description='Focus a workspace tab, open a post, or run a command.'
     >
-      <Command>
+      <Command loop>
         <CommandInput placeholder='Type a command, post, or tab…' />
         <CommandList>
           <CommandEmpty>No matching commands.</CommandEmpty>
