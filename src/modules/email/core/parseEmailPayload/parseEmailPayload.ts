@@ -6,7 +6,7 @@ export type GmailPart = {
   mimeType?: string
   filename?: string
   headers?: GmailHeader[]
-  body?: { data?: string; size?: number }
+  body?: { data?: string; size?: number; attachmentId?: string }
   parts?: GmailPart[]
 }
 
@@ -171,5 +171,58 @@ export async function parseEmailPayload(props: {
     body: plainText.slice(0, MAX_PLAIN_BODY_LENGTH),
     ...(resolvedHtml ? { html: resolvedHtml.slice(0, MAX_HTML_BODY_LENGTH) } : {}),
     attachments,
+  }
+}
+
+/**
+ * Finds attachment `index` of a message, counted in the same order
+ * `parseEmailPayload` lists attachments. Returns its bytes when the message
+ * carries them inline, otherwise the Gmail `attachmentId` to fetch them with.
+ */
+export async function findEmailAttachment(props: {
+  payload?: GmailPart
+  raw?: string
+  index: number
+}): Promise<{
+  attachment?: {
+    filename: string
+    mimeType: string
+    data?: Buffer
+    attachmentId?: string
+  }
+}> {
+  if (!props.payload && props.raw) {
+    const parsed = await PostalMime.parse(decodeBase64UrlToBuffer(props.raw))
+    const match = parsed.attachments.filter((item) => item.filename)[props.index]
+    if (!match) return {}
+    const content = match.content
+    return {
+      attachment: {
+        filename: match.filename ?? 'attachment',
+        mimeType: match.mimeType || 'application/octet-stream',
+        data:
+          typeof content === 'string'
+            ? Buffer.from(content, 'utf8')
+            : Buffer.from(content instanceof Uint8Array ? content : new Uint8Array(content)),
+      },
+    }
+  }
+
+  const parts: GmailPart[] = []
+  const visit = (part: GmailPart | undefined): void => {
+    if (!part) return
+    if (part.filename) parts.push(part)
+    part.parts?.forEach(visit)
+  }
+  visit(props.payload)
+  const part = parts[props.index]
+  if (!part?.filename) return {}
+  return {
+    attachment: {
+      filename: part.filename,
+      mimeType: part.mimeType || 'application/octet-stream',
+      ...(part.body?.data ? { data: decodeBase64UrlToBuffer(part.body.data) } : {}),
+      ...(part.body?.attachmentId ? { attachmentId: part.body.attachmentId } : {}),
+    },
   }
 }

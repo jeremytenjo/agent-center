@@ -19,6 +19,7 @@ import {
   unarchiveEmailThread,
   connectEmailCliAccount,
   disconnectEmailAccount,
+  getEmailAttachment,
   getEmailThread,
   listEmailAccounts,
   listEmailThreads,
@@ -34,6 +35,8 @@ const emailRoot = (props: RouteProps): string =>
 const accountPath = /^\/api\/email\/accounts\/([a-z0-9][a-z0-9-]{0,119})$/
 const threadPath = (suffix = '') =>
   new RegExp(`^/api/email/threads/([A-Za-z0-9_-]{1,200})${suffix}$`)
+
+const attachmentPath = threadPath('/messages/([A-Za-z0-9_-]{1,200})/attachments/(\\d{1,4})')
 
 const parse = async <T>(props: {
   schema: z.ZodType<T>
@@ -148,6 +151,38 @@ export const emailRoutes: Route[] = [
           message: 'Pass ?accountId= to read an email thread.',
         })
       send(props, await getEmailThread({ root: emailRoot(props), accountId, threadId }))
+    },
+  },
+  {
+    // Bytes only, always as a download: the client knows the type from the
+    // thread and previews it from a Blob, so an attachment never renders on
+    // this origin.
+    method: 'GET',
+    path: attachmentPath,
+    handle: async (props) => {
+      const [, threadId, messageId, index] = attachmentPath.exec(props.url.pathname)!
+      const accountId = props.url.searchParams.get('accountId')?.trim() ?? ''
+      if (!accountId)
+        throw new AgentCenterError({
+          code: ERROR_CODES.invalidArguments,
+          message: 'Pass ?accountId= to read an email attachment.',
+        })
+      const attachment = await getEmailAttachment({
+        root: emailRoot(props),
+        accountId,
+        threadId: threadId!,
+        messageId: messageId!,
+        index: Number(index),
+      })
+      props.response.writeHead(200, {
+        'Content-Type': 'application/octet-stream',
+        'Content-Length': String(attachment.data.byteLength),
+        'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(attachment.filename)}`,
+        'Cache-Control': 'private, max-age=300',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "sandbox; default-src 'none'",
+      })
+      props.response.end(attachment.data)
     },
   },
   {

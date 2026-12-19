@@ -25,20 +25,19 @@ import {
   emailThreadPath,
   formatEmailDate,
   formatSenderName,
+  loadEmailAttachment,
   modifyThreadLabels,
   replyToThread,
   type EmailThreadResponse,
 } from '../../../email/ui'
+import {
+  PhoneAttachmentViewer,
+  type PhoneAttachment,
+} from '../PhoneAttachmentViewer/PhoneAttachmentViewer'
 import { useVisualViewport } from '../PhoneChat/useVisualViewport/useVisualViewport'
 import { PhoneHeader } from '../PhoneHeader/PhoneHeader'
 import { phoneHref } from '../phoneRoute/phoneRoute'
-
-const formatSize = (bytes: number): string =>
-  bytes >= 1024 * 1024
-    ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-    : bytes >= 1024
-      ? `${Math.round(bytes / 1024)} KB`
-      : `${bytes} B`
+import { formatFileSize } from '../utils/phoneFormat/phoneFormat'
 
 /**
  * One email conversation on the phone PWA: read messages, reply inline, and
@@ -67,6 +66,9 @@ export function PhoneEmailThread(props: { accountId: string; threadId: string })
   const [openingAgent, setOpeningAgent] = useState(false)
   const [archiving, setArchiving] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [preview, setPreview] = useState<
+    (PhoneAttachment & { messageId: string; index: number }) | null
+  >(null)
   const markedRead = useRef(false)
   const replyId = useId()
   const viewport = useVisualViewport()
@@ -333,14 +335,30 @@ export function PhoneEmailThread(props: { accountId: string; threadId: string })
                             {message.attachments.map((file, fileIndex) => (
                               <Badge
                                 key={`${file.filename}-${fileIndex}`}
+                                asChild
                                 variant='secondary'
-                                className='gap-1 text-xs font-normal'
+                                className='min-h-9 gap-1 px-3 text-xs font-normal'
                               >
-                                <PaperclipIcon aria-hidden='true' className='size-3' />
-                                <span className='max-w-44 truncate'>{file.filename}</span>
-                                <span className='text-muted-foreground'>
-                                  {formatSize(file.size)}
-                                </span>
+                                <button
+                                  type='button'
+                                  aria-label={`Preview ${file.filename}`}
+                                  className='touch-manipulation'
+                                  onClick={() =>
+                                    setPreview({
+                                      ...file,
+                                      messageId: message.id,
+                                      index: fileIndex,
+                                    })
+                                  }
+                                >
+                                  <PaperclipIcon aria-hidden='true' className='size-3' />
+                                  <span className='max-w-44 truncate'>{file.filename}</span>
+                                  {file.size > 0 ? (
+                                    <span className='text-muted-foreground'>
+                                      {formatFileSize({ bytes: file.size }).label}
+                                    </span>
+                                  ) : null}
+                                </button>
                               </Badge>
                             ))}
                           </div>
@@ -392,6 +410,24 @@ export function PhoneEmailThread(props: { accountId: string; threadId: string })
           </button>
         </div>
       ) : null}
+
+      <PhoneAttachmentViewer
+        attachment={preview}
+        onClose={() => setPreview(null)}
+        load={async (signal) => {
+          if (!preview) throw new Error('No attachment selected.')
+          const { file } = await loadEmailAttachment({
+            accountId: props.accountId,
+            threadId: props.threadId,
+            messageId: preview.messageId,
+            index: preview.index,
+            filename: preview.filename,
+            mimeType: preview.mimeType,
+            signal,
+          })
+          return file
+        }}
+      />
 
       {/* Inline reply composer */}
       <form

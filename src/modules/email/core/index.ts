@@ -8,6 +8,7 @@ export {
   archiveEmailThread,
   buildEmailQuery,
   buildRawEmail,
+  getEmailAttachment,
   getEmailThread,
   listEmailThreads,
   modifyEmailThreadLabels,
@@ -25,6 +26,7 @@ export {
   type EmailNotification,
 } from './emailNotifications/emailNotifications'
 export {
+  findEmailAttachment,
   parseEmailPayload,
   type GmailHeader,
   type GmailPart,

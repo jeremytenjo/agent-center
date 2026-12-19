@@ -84,6 +84,15 @@ test('personal phone routes allow email reading, replying, sending, and thread a
   assert.ok(allowed('GET', '/api/email/accounts'))
   assert.ok(allowed('GET', '/api/email/threads'))
   assert.ok(allowed('GET', '/api/email/threads/thread_123'))
+  assert.ok(allowed('GET', '/api/email/threads/thread_123/messages/msg_9/attachments/0'))
+  assert.equal(
+    isPhoneApiRequestAllowed({
+      method: 'GET',
+      pathname: '/api/email/threads/thread_123/messages/msg_9/attachments/0',
+    }).allowed,
+    false,
+  )
+  assert.equal(allowed('GET', '/api/email/threads/t/messages/m/attachments/../x'), false)
   assert.ok(allowed('POST', '/api/email/threads/thread_123/reply'))
   assert.ok(allowed('POST', '/api/email/threads/thread_123/archive'))
   assert.ok(allowed('POST', '/api/email/threads/thread_123/unarchive'))

@@ -24,3 +24,16 @@ export function plainTextPreview(props: { text: string }): { text: string } {
     .trim()
   return { text: cleaned }
 }
+
+/** A byte count as B, KB, or MB. */
+export function formatFileSize(props: { bytes: number }): { label: string } {
+  const { bytes } = props
+  return {
+    label:
+      bytes >= 1024 * 1024
+        ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+        : bytes >= 1024
+          ? `${Math.round(bytes / 1024)} KB`
+          : `${bytes} B`,
+  }
+}

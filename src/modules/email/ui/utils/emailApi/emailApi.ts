@@ -5,7 +5,7 @@ import type {
   EmailMessage,
   EmailThreadSummary,
 } from '../../../../../schemas/email.schema'
-import { apiDelete, apiPost } from '../../../../../utils/api'
+import { apiDelete, apiPost, apiUrl } from '../../../../../utils/api'
 
 export type DetectedEmailCli = {
   cli: EmailCliKind
@@ -48,6 +48,40 @@ export function emailThreadsPath(props: {
 export function emailThreadPath(props: { accountId: string; threadId: string }): string {
   const params = new URLSearchParams({ accountId: props.accountId })
   return `/api/email/threads/${encodeURIComponent(props.threadId)}?${params}`
+}
+
+/**
+ * Downloads one attachment as a `File` typed from the thread's metadata. The
+ * server always answers with opaque bytes, so previews render from a Blob.
+ */
+export async function loadEmailAttachment(props: {
+  accountId: string
+  threadId: string
+  messageId: string
+  index: number
+  filename: string
+  mimeType: string
+  signal?: AbortSignal
+}): Promise<{ file: File }> {
+  const params = new URLSearchParams({ accountId: props.accountId })
+  const response = await fetch(
+    apiUrl(
+      `/api/email/threads/${encodeURIComponent(props.threadId)}/messages/${encodeURIComponent(props.messageId)}/attachments/${props.index}?${params}`,
+    ),
+    { ...(props.signal ? { signal: props.signal } : {}) },
+  )
+  if (!response.ok) {
+    const text = await response.text().catch(() => '')
+    let message = `Could not load ${props.filename}.`
+    try {
+      message = (JSON.parse(text) as { error?: { message?: string } }).error?.message ?? message
+    } catch {
+      // Keep the generic message.
+    }
+    throw new Error(message)
+  }
+  const blob = await response.blob()
+  return { file: new File([blob], props.filename, { type: props.mimeType }) }
 }
 
 export async function connectEmailCli(props: {

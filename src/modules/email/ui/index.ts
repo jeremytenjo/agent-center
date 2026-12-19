@@ -14,6 +14,7 @@ export {
   emailThreadsPath,
   formatEmailDate,
   formatSenderName,
+  loadEmailAttachment,
   modifyThreadLabels,
   replyToThread,
   unarchiveThread,

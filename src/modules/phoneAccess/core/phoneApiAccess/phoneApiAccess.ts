@@ -55,6 +55,10 @@ const personalAllowed: { method: string; path: RegExp }[] = [
   { method: 'GET', path: /^\/api\/email\/threads$/ },
   { method: 'GET', path: new RegExp(`^${emailThread}$`) },
   {
+    method: 'GET',
+    path: new RegExp(`^${emailThread}/messages/[A-Za-z0-9_-]{1,200}/attachments/\\d{1,4}$`),
+  },
+  {
     method: 'POST',
     path: new RegExp(`^${emailThread}/(reply|archive|unarchive|labels|conversation)$`),
   },

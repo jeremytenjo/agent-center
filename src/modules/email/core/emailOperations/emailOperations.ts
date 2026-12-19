@@ -14,6 +14,7 @@ import {
 } from '../../../personalConnections/core'
 import { findEmailAccount } from '../emailAccounts/emailAccounts'
 import {
+  findEmailAttachment,
   parseEmailPayload,
   type GmailHeader,
   type GmailPart,
@@ -297,7 +298,7 @@ async function runGws<T>(props: {
   const binary = props.account.binaryPath || 'gws'
   const { stdout } = await runExec(binary, props.argv, {
     timeout: 25_000,
-    maxBuffer: 10 * 1024 * 1024,
+    maxBuffer: 48 * 1024 * 1024,
   })
   const trimmed = stdout.trim()
   if (!trimmed) return {} as T
@@ -312,7 +313,7 @@ async function runGog<T>(props: {
   const accountFlags = props.account.email ? ['--account', props.account.email] : []
   const { stdout } = await runExec(binary, [...props.argv, ...accountFlags], {
     timeout: 25_000,
-    maxBuffer: 10 * 1024 * 1024,
+    maxBuffer: 48 * 1024 * 1024,
   })
   const trimmed = stdout.trim()
   if (!trimmed) return {} as T
@@ -427,8 +428,85 @@ export async function getEmailThread(props: {
     root: props.root,
     accountId: props.accountId,
   })
-  const raw = await gmailCall<GmailApiThread>({
+  const raw = await readFullThread({ account, threadId: props.threadId })
+  const messages = await Promise.all(
+    (raw.messages ?? []).map(
+      async (message) => (await toEmailMessage({ message })).message,
+    ),
+  )
+  return { messages }
+}
+
+/**
+ * Reads the bytes of one attachment of a message in a thread. `index` counts
+ * the message's attachments in the order `getEmailThread` lists them.
+ */
+export async function getEmailAttachment(props: {
+  root: string
+  accountId: string
+  threadId: string
+  messageId: string
+  index: number
+}): Promise<{ filename: string; mimeType: string; data: Buffer }> {
+  const { account } = await findEmailAccount({
+    root: props.root,
+    accountId: props.accountId,
+  })
+  const thread = await readFullThread({ account, threadId: props.threadId })
+  const message = thread.messages?.find((item) => item.id === props.messageId)
+  const { attachment } = message
+    ? await findEmailAttachment({
+        payload: message.payload,
+        raw: message.raw,
+        index: props.index,
+      })
+    : {}
+  if (!attachment)
+    throw new AgentCenterError({
+      code: ERROR_CODES.invalidArguments,
+      message: 'That attachment is no longer in this email.',
+    })
+  if (attachment.data)
+    return {
+      filename: attachment.filename,
+      mimeType: attachment.mimeType,
+      data: attachment.data,
+    }
+  const attachmentId = attachment.attachmentId ?? ''
+  const fetched = await gmailCall<{ data?: string }>({
     account,
+    oauth: {
+      method: 'GET',
+      path: `/messages/${encodeURIComponent(props.messageId)}/attachments/${encodeURIComponent(attachmentId)}`,
+    },
+    gws: [
+      'gmail',
+      'users',
+      'messages',
+      'attachments',
+      'get',
+      '--params',
+      JSON.stringify({ userId: 'me', messageId: props.messageId, id: attachmentId }),
+    ],
+  })
+  if (!fetched.data)
+    throw new AgentCenterError({
+      code: ERROR_CODES.invalidArguments,
+      message: 'Gmail returned no data for that attachment.',
+    })
+  return {
+    filename: attachment.filename,
+    mimeType: attachment.mimeType,
+    data: Buffer.from(fetched.data.replace(/-/g, '+').replace(/_/g, '/'), 'base64'),
+  }
+}
+
+async function readFullThread(props: {
+  account: EmailStoredAccount
+  threadId: string
+}): Promise<GmailApiThread> {
+  return gmailCall<GmailApiThread>({
+    account: props.account,
     oauth: {
       method: 'GET',
       path: `/threads/${encodeURIComponent(props.threadId)}?format=full`,
@@ -443,12 +521,6 @@ export async function getEmailThread(props: {
     ],
     gog: ['gmail', 'thread', props.threadId, '--json'],
   })
-  const messages = await Promise.all(
-    (raw.messages ?? []).map(
-      async (message) => (await toEmailMessage({ message })).message,
-    ),
-  )
-  return { messages }
 }
 
 /** Applies an inbox label change to a thread. */
