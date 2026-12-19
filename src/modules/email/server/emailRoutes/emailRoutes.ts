@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto'
 import { z } from 'zod'
 
 import { createAgentConversation } from '../../../../core/agents/agentConversations/agentConversations'
-import { readAgentModelSettings } from '../../../../core/agents/agentModelSettings/agentModelSettings'
 import { runModelPrompt } from '../../../../core/agents/runModelPrompt/runModelPrompt'
 import { AgentCenterError, ERROR_CODES } from '../../../../core/errors/AgentCenterError'
 import { PERSONAL_ASSISTANT_TYPE_ID } from '../../../../schemas/agentType.schema'
@@ -14,6 +13,7 @@ import {
   modifyEmailLabelsSchema,
   replyEmailSchema,
   sendEmailSchema,
+  updateEmailSettingsSchema,
 } from '../../../../schemas/email.schema'
 import { readBody, sendJson } from '../../../../server/api/http/http'
 import type { Route, RouteProps } from '../../../../server/api/routeContext/routeContext'
@@ -24,15 +24,18 @@ import {
   disconnectEmailAccount,
   findEmailAccount,
   getEmailAttachment,
+  getEmailSettings,
   getEmailThread,
   listEmailAccounts,
   listEmailThreads,
   modifyEmailThreadLabels,
   replyEmailThread,
+  resolveEmailAgentModel,
   runEmailAgentSearch,
   searchEmailContacts,
   sendEmailMessage,
   trashEmailThread,
+  updateEmailSettings,
 } from '../../core'
 
 const emailRoot = (props: RouteProps): string =>
@@ -317,6 +320,23 @@ export const emailRoutes: Route[] = [
     },
   },
   {
+    method: 'GET',
+    path: '/api/email/settings',
+    handle: async (props) =>
+      send(props, await getEmailSettings({ root: emailRoot(props) })),
+  },
+  {
+    method: 'POST',
+    path: '/api/email/settings',
+    handle: async (props) => {
+      const input = await parse({
+        schema: updateEmailSettingsSchema,
+        request: props.request,
+      })
+      send(props, await updateEmailSettings({ root: emailRoot(props), input }))
+    },
+  },
+  {
     method: 'POST',
     path: '/api/email/agent-search',
     handle: async (props) => {
@@ -326,7 +346,7 @@ export const emailRoutes: Route[] = [
       })
       const root = emailRoot(props)
       const { account } = await findEmailAccount({ root, accountId: input.accountId })
-      const { settings } = await readAgentModelSettings({ root })
+      const model = await resolveEmailAgentModel({ root })
       send(
         props,
         await runEmailAgentSearch({
@@ -335,11 +355,11 @@ export const emailRoutes: Route[] = [
           runPrompt: ({ prompt }) =>
             runModelPrompt({
               root,
-              modelId: settings.commitMessageModelId ?? settings.defaultModelId,
-              effort: settings.commitMessageEffort ?? '',
+              modelId: model.modelId,
+              effort: model.effort,
               prompt,
               missingModelMessage:
-                'Choose an enabled model in AI Providers settings to search with the agent.',
+                'Choose an enabled model for the email agent in Settings, Email.',
             }),
           listThreads: ({ query, maxResults }) =>
             listEmailThreads({

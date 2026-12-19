@@ -15,7 +15,7 @@ export function DefaultModelRow(props: {
   badges?: React.ReactNode
   description: string
   modelId: string
-  models: AgentModelSummary[]
+  models: Pick<AgentModelSummary, 'id' | 'label' | 'providerName'>[]
   onModelChange: (modelId: string) => void
   modelDisabled?: boolean
   modelAriaLabel: string

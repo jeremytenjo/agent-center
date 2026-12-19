@@ -48,3 +48,9 @@ export {
   type GmailPart,
   type ParsedEmailAttachment,
 } from './parseEmailPayload/parseEmailPayload'
+export {
+  getEmailSettings,
+  readEmailSettings,
+  resolveEmailAgentModel,
+  updateEmailSettings,
+} from './emailSettings/emailSettings'

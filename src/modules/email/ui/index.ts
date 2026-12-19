@@ -7,6 +7,7 @@ export {
   type EmailMessageBodyProps,
 } from './EmailMessageBody/EmailMessageBody'
 export { EmailComposeDialog } from './EmailComposeDialog/EmailComposeDialog'
+export { EmailSettings } from './EmailSettings/EmailSettings'
 export { ConnectEmailDialog } from './ConnectEmailDialog/ConnectEmailDialog'
 export {
   archiveThread,

@@ -20,6 +20,7 @@ import type {
 import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { setActiveProviderScope } from '../../lib/providerScope/providerScope'
 import { ContentStudioSettings } from '../../modules/content/ui'
+import { EmailSettings } from '../../modules/email/ui'
 import { ProjectWheelSettings } from '../../modules/projectWheel/ui'
 import { PhoneAccessSettings } from '../../modules/phoneAccess/ui'
 import { AgentModelsPage } from '../AgentModelsPage/AgentModelsPage'
@@ -38,6 +39,7 @@ const APP_SETTINGS_TABS: { id: AppSettingsTab; label: string }[] = [
   { id: 'permissions', label: 'Permissions' },
   { id: 'project-wheel', label: 'Project Wheel' },
   { id: 'phone-access', label: 'Phone Access' },
+  { id: 'email', label: 'Email' },
   { id: 'debug', label: 'Debug' },
 ]
 
@@ -98,6 +100,7 @@ function AppSettingsContent(props: {
   const contentStudio = props.tab === 'content-studio'
   const projectWheel = props.tab === 'project-wheel'
   const phoneAccess = props.tab === 'phone-access'
+  const email = props.tab === 'email'
   return (
     <div className='flex min-h-0 flex-1 flex-col overflow-y-auto bg-background text-foreground'>
       <main>
@@ -127,7 +130,9 @@ function AppSettingsContent(props: {
                         ? 'A shortcut that switches between project windows from any app.'
                         : phoneAccess
                           ? 'Your agent conversations on your phone, over your Tailscale network.'
-                          : 'Agent types every project can start. A project can override them in its own settings.'}
+                          : email
+                            ? 'How the email agent finds emails when you ask it in plain language.'
+                            : 'Agent types every project can start. A project can override them in its own settings.'}
             </p>
             <TabsContent value='ai-providers' className='flex flex-col gap-8'>
               {error ? (
@@ -220,6 +225,9 @@ function AppSettingsContent(props: {
                   </EmptyHeader>
                 </Empty>
               )}
+            </TabsContent>
+            <TabsContent value='email' className='flex flex-col gap-6'>
+              <EmailSettings />
             </TabsContent>
             <TabsContent value='debug' className='flex flex-col gap-6'>
               <DebugSettings section={props.section ?? 'terminal-processes'} />

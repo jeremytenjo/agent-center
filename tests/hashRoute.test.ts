@@ -56,7 +56,7 @@ test('the debug settings tab keeps its terminal processes section', () => {
     name: 'email',
     accountId: 'work-gmail',
   })
-  assert.deepEqual(parseHash('#/settings/email'), { name: 'email' })
+  assert.deepEqual(parseHash('#/settings/email'), { name: 'app-settings', tab: 'email' })
   assert.deepEqual(parseHash('#/personal-assistant/connections'), { name: 'email' })
   assert.deepEqual(parseHash('#/settings/computer-use'), {
     name: 'app-settings',

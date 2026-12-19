@@ -165,3 +165,40 @@ export const emailAgentSearchResultSchema = z
   })
   .strict()
 export type EmailAgentSearchResult = z.infer<typeof emailAgentSearchResultSchema>
+
+/** Stored email settings: the model and effort the email agent searches with. Unset means the main default model. */
+export const emailSettingsSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    agentSearchModelId: z.string().min(1).max(64).optional(),
+    agentSearchEffort: z.string().trim().min(1).max(40).optional(),
+  })
+  .strict()
+export type EmailSettings = z.infer<typeof emailSettingsSchema>
+
+/** A change to the email settings; `null` goes back to the default. */
+export const updateEmailSettingsSchema = z
+  .object({
+    agentSearchModelId: z.string().min(1).max(64).nullable().optional(),
+    agentSearchEffort: z.string().trim().min(1).max(40).nullable().optional(),
+  })
+  .strict()
+export type UpdateEmailSettings = z.infer<typeof updateEmailSettingsSchema>
+
+/** The email settings as the settings page shows them, with the models it may choose. */
+export const emailSettingsViewSchema = z
+  .object({
+    agentSearch: z
+      .object({
+        modelId: z.string(),
+        effort: z.string(),
+        efforts: z.array(z.string()),
+        usesDefault: z.boolean(),
+      })
+      .strict(),
+    models: z.array(
+      z.object({ id: z.string(), label: z.string(), providerName: z.string() }).strict(),
+    ),
+  })
+  .strict()
+export type EmailSettingsView = z.infer<typeof emailSettingsViewSchema>

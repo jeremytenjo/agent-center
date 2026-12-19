@@ -30,6 +30,7 @@ export type AppSettingsTab =
   | 'permissions'
   | 'project-wheel'
   | 'phone-access'
+  | 'email'
   | 'debug'
 export type DebugSection = 'terminal-processes'
 export type ContentStudioSection = 'social-accounts' | 'portfolio' | 'writing-style'
@@ -50,6 +51,7 @@ export type Route =
   | { name: 'app-settings'; tab: 'permissions' }
   | { name: 'app-settings'; tab: 'project-wheel' }
   | { name: 'app-settings'; tab: 'phone-access' }
+  | { name: 'app-settings'; tab: 'email' }
   | { name: 'app-settings'; tab: 'debug'; section: DebugSection }
   | { name: 'home' }
   | { name: 'workspace'; studioScope?: 'active' }
@@ -110,7 +112,7 @@ export function parseHash(hash: string): Route {
   if (segments[0] === 'content-studio')
     return { name: 'workspace', studioScope: 'active' }
   if (segments[0] === 'settings') {
-    if (segments[1] === 'email') return { name: 'email' }
+    if (segments[1] === 'email') return { name: 'app-settings', tab: 'email' }
     return segments[1] === 'debug'
       ? { name: 'app-settings', tab: 'debug', section: 'terminal-processes' }
       : segments[1] === 'content-studio'
