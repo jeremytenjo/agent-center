@@ -119,7 +119,10 @@ test('shows the weekly window in the title bar only once it is exhausted', () =>
       createElement(ProviderUsageStatus),
     ),
   )
-  const label = html.match(/<span class="truncate">([^<]*)<\/span>/)?.[1] ?? ''
+  // The visible label is the span after the provider logo.
+  const shownLabel = (markup: string): string =>
+    markup.match(/<\/svg><span[^>]*>([^<]*)<\/span>/)?.[1] ?? ''
+  const label = shownLabel(html)
   assert.match(label, /^5-hour 0% left · resets in 3h/)
   assert.doesNotMatch(label, /Weekly/)
   // The tooltip carries the weekly reset even while that window has room left.
@@ -148,8 +151,7 @@ test('shows the weekly window in the title bar only once it is exhausted', () =>
     ),
   )
   // An exhausted weekly limit hides the shorter window it blocks.
-  const exhaustedLabel =
-    exhausted.match(/<span class="truncate">([^<]*)<\/span>/)?.[1] ?? ''
+  const exhaustedLabel = shownLabel(exhausted)
   assert.match(exhaustedLabel, /^Weekly 0% left · resets in/)
   assert.doesNotMatch(exhaustedLabel, /5-hour/)
 })
