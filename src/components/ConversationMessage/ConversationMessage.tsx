@@ -161,13 +161,19 @@ function useFileLinkRoots(): { root?: string; roots: string[] } {
   return { root, roots }
 }
 
+/**
+ * A button is always laid out as one box, and `.chat-markdown p` sets
+ * `overflow-wrap: break-word`, which never shrinks a box below its longest
+ * word. `anywhere` lets a long path wrap inside the button instead of widening
+ * the thread into a horizontal scroll.
+ */
 function FileLinkCode(props: { link: ChatFileLink; children?: ReactNode }) {
   const label = `Open ${props.link.path}${props.link.line ? `:${props.link.line}` : ''} in the browser panel`
   return (
     <button
       type='button'
       title={label}
-      className='inline cursor-pointer rounded align-baseline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+      className='inline max-w-full cursor-pointer rounded align-baseline [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
       onClick={() => openChatFileLink({ link: props.link })}
     >
       <code className='underline decoration-muted-foreground/50 underline-offset-2 transition-colors hover:bg-foreground/15 hover:decoration-foreground'>
