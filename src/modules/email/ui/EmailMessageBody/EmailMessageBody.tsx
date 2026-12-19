@@ -1,7 +1,10 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 
 import { cn } from '../../../../lib/utils'
-import { buildEmailSrcDoc, isRichEmailHtml } from './utils/buildEmailSrcDoc/buildEmailSrcDoc'
+import {
+  buildEmailSrcDoc,
+  isRichEmailHtml,
+} from './utils/buildEmailSrcDoc/buildEmailSrcDoc'
 import { parseRawMime } from './utils/parseRawMime/parseRawMime'
 import { sanitizeEmailHtml } from './utils/sanitizeEmailHtml/sanitizeEmailHtml'
 
@@ -83,10 +86,12 @@ export function EmailMessageBody(props: EmailMessageBodyProps) {
   const effectiveHtml = props.html || parsedMime?.html || ''
   const effectiveText = props.text || parsedMime?.text || props.fallback || ''
 
-  const sanitizedHtml = useMemo(
-    () => (effectiveHtml ? sanitizeEmailHtml({ html: effectiveHtml }).html : ''),
+  const sanitized = useMemo(
+    () => (effectiveHtml ? sanitizeEmailHtml({ html: effectiveHtml }) : { html: '' }),
     [effectiveHtml],
   )
+  const sanitizedHtml = sanitized.html
+  const bodyBackground = sanitized.bodyBackground
 
   const rich = useMemo(
     () => (sanitizedHtml ? isRichEmailHtml({ html: sanitizedHtml }).rich : false),
@@ -115,8 +120,9 @@ export function EmailMessageBody(props: EmailMessageBodyProps) {
       sanitizedHtml,
       rich,
       ...(hostTextColor ? { textColor: hostTextColor } : {}),
+      ...(bodyBackground ? { background: bodyBackground } : {}),
     }).srcDoc
-  }, [sanitizedHtml, rich, hostTextColor])
+  }, [sanitizedHtml, rich, hostTextColor, bodyBackground])
 
   useEffect(() => {
     return () => {
@@ -127,11 +133,15 @@ export function EmailMessageBody(props: EmailMessageBodyProps) {
 
   const measureIframe = (): void => {
     const iframe = iframeRef.current
-    const doc = iframe?.contentDocument
-    if (!doc) return
-    const bodyHeight = doc.body?.scrollHeight ?? 0
-    const docHeight = doc.documentElement?.scrollHeight ?? 0
-    const nextHeight = Math.max(bodyHeight, docHeight, 24)
+    const body = iframe?.contentDocument?.body
+    if (!body) return
+    // Measure the body, never the document: the document is at least as tall as
+    // the iframe, so including it would only ever let the height grow.
+    const nextHeight = Math.max(
+      Math.ceil(body.getBoundingClientRect().height),
+      body.scrollHeight,
+      24,
+    )
     setIframeHeight(nextHeight)
   }
 
@@ -187,6 +197,7 @@ export function EmailMessageBody(props: EmailMessageBodyProps) {
         rich && 'overflow-hidden rounded-lg bg-white ring-1 ring-border/40',
         props.className,
       )}
+      style={rich && bodyBackground ? { backgroundColor: bodyBackground } : undefined}
     >
       <iframe
         ref={iframeRef}

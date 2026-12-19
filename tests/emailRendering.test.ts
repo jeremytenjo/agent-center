@@ -6,6 +6,7 @@ import {
   buildEmailSrcDoc,
   isRichEmailHtml,
 } from '../src/modules/email/ui/EmailMessageBody/utils/buildEmailSrcDoc/buildEmailSrcDoc'
+import { extractEmailBodyBackground } from '../src/modules/email/ui/EmailMessageBody/utils/sanitizeEmailHtml/sanitizeEmailHtml'
 import { emailMessageSchema } from '../src/schemas/email.schema'
 
 const encodeBase64Url = (value: string): string =>
@@ -16,7 +17,8 @@ const encodeBase64Url = (value: string): string =>
     .replace(/=+$/, '')
 
 test('parseEmailPayload preserves both text/plain and text/html from Gmail multipart payloads', async () => {
-  const plain = 'See the *migration guide* ( https://help.openai.com/en/articles/20001600 )'
+  const plain =
+    'See the *migration guide* ( https://help.openai.com/en/articles/20001600 )'
   const html =
     '<p>See the <a href="https://help.openai.com/en/articles/20001600">migration guide</a>.</p>'
 
@@ -115,6 +117,34 @@ test('buildEmailSrcDoc enforces CSP and adapts surface for rich vs simple HTML',
   })
   assert.match(simpleDoc, /background: transparent/)
   assert.match(simpleDoc, /color: rgb\(240, 240, 240\)/)
+})
+
+test('extractEmailBodyBackground keeps the email body color that sanitizing drops', () => {
+  const read = (html: string) => extractEmailBodyBackground({ html }).background
+  assert.equal(read('<html><body bgcolor="#000000"><p>Hi</p></body></html>'), '#000000')
+  assert.equal(
+    read('<body style="margin:0; background-color: rgb(0, 0, 0) !important;">'),
+    'rgb(0, 0, 0)',
+  )
+  assert.equal(read("<body style='background:black'>"), 'black')
+  assert.equal(read('<body>'), undefined)
+  assert.equal(read('<p>No body tag</p>'), undefined)
+  assert.equal(read('<body style="background: url(https://x.test/a.png)">'), undefined)
+  assert.equal(read('<body style="background: transparent">'), undefined)
+})
+
+test('buildEmailSrcDoc paints the email body color and never stretches to the viewport', () => {
+  const { srcDoc } = buildEmailSrcDoc({
+    sanitizedHtml: '<table><tr><td>Hi</td></tr></table>',
+    rich: true,
+    background: '#000000',
+  })
+  assert.match(srcDoc, /background: #000000/)
+  assert.doesNotMatch(srcDoc, /background: #ffffff/)
+  assert.match(
+    srcDoc,
+    /:root, html > body \{ height: auto !important; min-height: 0 !important; \}/,
+  )
 })
 
 test('emailMessageSchema accepts optional html and rawMime fields', () => {

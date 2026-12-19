@@ -1,5 +1,4 @@
-const RICH_HTML_PATTERN =
-  /<(table|style|img)\b|bgcolor\s*=|background(?:-color)?\s*:/i
+const RICH_HTML_PATTERN = /<(table|style|img)\b|bgcolor\s*=|background(?:-color)?\s*:/i
 
 const EMAIL_CSP =
   "default-src 'none'; img-src https: http: data:; style-src 'unsafe-inline'; font-src https: data:;"
@@ -21,10 +20,12 @@ export function buildEmailSrcDoc(props: {
   rich: boolean
   textColor?: string
   linkColor?: string
+  /** The email's own `<body>` background, already validated as a plain color. */
+  background?: string
 }): { srcDoc: string } {
-  const bodyBackground = props.rich ? '#ffffff' : 'transparent'
-  const bodyColor = props.rich ? '#18181b' : (props.textColor || 'inherit')
-  const linkColor = props.rich ? '#2563eb' : (props.linkColor || 'currentColor')
+  const bodyBackground = props.rich ? (props.background ?? '#ffffff') : 'transparent'
+  const bodyColor = props.rich ? '#18181b' : props.textColor || 'inherit'
+  const linkColor = props.rich ? '#2563eb' : props.linkColor || 'currentColor'
   const padding = props.rich ? '14px' : '0'
   const colorScheme = props.rich ? 'light' : 'light dark'
 
@@ -41,6 +42,9 @@ export function buildEmailSrcDoc(props: {
     '*, *::before, *::after { box-sizing: border-box; }',
     `html, body { margin: 0; padding: 0; background: ${bodyBackground}; color: ${bodyColor}; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif; font-size: 14px; line-height: 1.55; -webkit-text-size-adjust: 100%; overflow-x: auto; overflow-y: hidden; overflow-wrap: anywhere; word-break: break-word; }`,
     `body { padding: ${padding}; }`,
+    // The iframe is sized to the content, so the document must never stretch to
+    // the viewport; these beat an email's own `html, body { height: 100% }`.
+    ':root, html > body { height: auto !important; min-height: 0 !important; }',
     'img { max-width: 100% !important; height: auto !important; }',
     'table { max-width: 100%; }',
     'pre, code { max-width: 100%; overflow-x: auto; }',

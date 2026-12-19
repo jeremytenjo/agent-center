@@ -47,19 +47,48 @@ const ensureHooks = (): void => {
 }
 
 const stripUnsafeStyleRules = (html: string): string =>
-  html.replace(/<style\b([^>]*)>([\s\S]*?)<\/style>/gi, (_match, attrs: string, css: string) => {
-    const cleaned = css
-      .replace(/@import\b[^;]+;?/gi, '')
-      .replace(/expression\s*\([^)]*\)/gi, '')
-      .replace(/javascript\s*:/gi, '')
-    return `<style${attrs}>${cleaned}</style>`
-  })
+  html.replace(
+    /<style\b([^>]*)>([\s\S]*?)<\/style>/gi,
+    (_match, attrs: string, css: string) => {
+      const cleaned = css
+        .replace(/@import\b[^;]+;?/gi, '')
+        .replace(/expression\s*\([^)]*\)/gi, '')
+        .replace(/javascript\s*:/gi, '')
+      return `<style${attrs}>${cleaned}</style>`
+    },
+  )
+
+const SAFE_COLOR = /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|[a-z]{3,20})$/i
+
+/**
+ * Reads the background color an email sets on its `<body>` (the `bgcolor`
+ * attribute or an inline `background`/`background-color`), which sanitizing
+ * with `FORCE_BODY` would otherwise drop. Only plain color values are kept.
+ */
+export function extractEmailBodyBackground(props: { html: string }): {
+  background?: string
+} {
+  const attrs = /<body\b([^>]*)>/i.exec(props.html)?.[1]
+  if (!attrs) return {}
+  const bgcolor = /\bbgcolor\s*=\s*["']?([^"'\s>]+)/i.exec(attrs)?.[1]
+  const style = /\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs)
+  const styleColor = /(?:^|;)\s*background(?:-color)?\s*:\s*([^;!]+)/i
+    .exec(style?.[1] ?? style?.[2] ?? '')?.[1]
+    ?.trim()
+  const candidate = styleColor ?? bgcolor
+  if (!candidate || !SAFE_COLOR.test(candidate)) return {}
+  if (/^(transparent|inherit|initial|unset|none)$/i.test(candidate)) return {}
+  return { background: candidate }
+}
 
 /**
  * Sanitizes untrusted email HTML with DOMPurify while preserving safe
  * email layout markup and stylesheets for rendering inside a sandboxed iframe.
  */
-export function sanitizeEmailHtml(props: { html: string }): { html: string } {
+export function sanitizeEmailHtml(props: { html: string }): {
+  html: string
+  bodyBackground?: string
+} {
   const trimmed = props.html.trim()
   if (!trimmed) return { html: '' }
 
@@ -90,5 +119,6 @@ export function sanitizeEmailHtml(props: { html: string }): { html: string } {
     ALLOW_DATA_ATTR: false,
   })
 
-  return { html: sanitized.trim() }
+  const { background } = extractEmailBodyBackground({ html: trimmed })
+  return { html: sanitized.trim(), ...(background ? { bodyBackground: background } : {}) }
 }
