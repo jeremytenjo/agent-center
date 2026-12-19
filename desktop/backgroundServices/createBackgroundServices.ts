@@ -1,9 +1,7 @@
-import type { BrowserWindow } from 'electron'
-
 import type { AgentCenterBuild } from '../buildIdentity/buildIdentity'
 import { createAppHeadlessServers } from '../headlessServers/createAppHeadlessServers/createAppHeadlessServers'
 import { createAppJobScheduler } from '../jobScheduler/createAppJobScheduler/createAppJobScheduler'
-import { registerPersonalConnectionsIpc } from '../personalConnectionsIpc/personalConnectionsIpc'
+import { personalConnectionsRoutes } from '../personalConnectionsRoutes/personalConnectionsRoutes'
 import { createPhoneAccess } from '../phoneGateway/createPhoneAccess/createPhoneAccess'
 
 /**
@@ -20,7 +18,6 @@ export function createBackgroundServices(props: {
   windowServer: (
     directory: string,
   ) => { serverUrl?: string; publishingHostToken?: string } | undefined
-  windowOf: (sender: Electron.WebContents) => BrowserWindow | undefined
   reportError: (error: unknown) => void
 }) {
   const headless = createAppHeadlessServers({
@@ -35,7 +32,6 @@ export function createBackgroundServices(props: {
     projects: props.projects,
     windowServerUrl: (directory) => props.windowServer(directory)?.serverUrl,
     headless,
-    isAppWindow: (sender) => Boolean(props.windowOf(sender)),
     reportError: props.reportError,
   })
   const jobScheduler = createAppJobScheduler({
@@ -48,11 +44,12 @@ export function createBackgroundServices(props: {
   return {
     phoneAccess,
     jobScheduler,
+    /** Phone access settings and the Personal Assistant's Gmail connection. */
+    routes: [
+      ...phoneAccess.routes,
+      ...personalConnectionsRoutes({ settingsRoot: props.settingsRoot }),
+    ],
     start(): void {
-      registerPersonalConnectionsIpc({
-        settingsRoot: props.settingsRoot,
-        windowOf: props.windowOf,
-      })
       phoneAccess.start()
       jobScheduler.start()
     },

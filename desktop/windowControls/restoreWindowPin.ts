@@ -1,5 +1,5 @@
 import { readProjectWindowPreferences } from '../windowPreferences/windowPreferences'
-import type { ControlledWindow } from './registerWindowControls'
+import type { ControlledWindow } from './windowControlRoutes'
 
 /** Pins the window as its project was last left; the Projects screen is never pinned. */
 export function restoreWindowPin(props: {

@@ -1,8 +1,8 @@
 import { existsSync, statSync } from 'node:fs'
 import path from 'node:path'
 
-import { globalShortcut, ipcMain, screen, type BrowserWindow } from 'electron'
-import { ZodError } from 'zod'
+import { globalShortcut, screen, type BrowserWindow } from 'electron'
+import { z, ZodError } from 'zod'
 
 import {
   acceleratorHoldModifiers,
@@ -11,6 +11,7 @@ import {
   type ProjectWheelStatus,
 } from '../../../src/modules/projectWheel/core'
 import { runningAgentCount } from '../../hostUpdater/hostUpdater'
+import { ipcRouteFor, type IpcSenders } from '../../ipcRoutes/ipcRoute'
 import { readProjectLogo } from '../../projects/projects'
 import { createWheelActivator } from '../activateWheelItem/activateWheelItem'
 import { createOverlayWindow } from '../createOverlayWindow/createOverlayWindow'
@@ -57,7 +58,6 @@ export function createProjectWheel<T extends { window: BrowserWindow }>(props: {
   notifications: () => Promise<{
     notifications: { kind: string; projectPath: string }[]
   }>
-  isAppWindow: (sender: Electron.WebContents) => boolean
   /** Adds or removes the login item; reports whether this build supports it. */
   openAtLogin: (enabled: boolean) => ProjectWheelStatus['login']
   reportError: (error: unknown) => void
@@ -157,47 +157,74 @@ export function createProjectWheel<T extends { window: BrowserWindow }>(props: {
     return status
   }
 
-  const fromAppWindow = (sender: Electron.WebContents): void => {
-    if (!props.isAppWindow(sender)) throw new Error('Invalid sender')
-  }
+  const route = ipcRouteFor<unknown>()
 
   return {
+    /** The wheel's settings in App Settings, and the Projects page's pending request. */
+    routes: [
+      route({
+        channel: 'projectWheel:settings',
+        mode: 'invoke',
+        sender: 'window',
+        handle: () => status,
+      }),
+      route({
+        channel: 'projectWheel:save-settings',
+        mode: 'invoke',
+        sender: 'window',
+        args: [z.unknown()],
+        handle: ({ args: [input] }) => {
+          try {
+            return apply(
+              writeProjectWheelSettings({ root: props.settingsRoot(), settings: input })
+                .settings,
+            )
+          } catch (error) {
+            if (error instanceof ZodError) throw new Error('Choose a valid shortcut.')
+            throw error
+          }
+        },
+      }),
+      route({
+        channel: 'project:take-new-request',
+        mode: 'invoke',
+        sender: 'window',
+        handle: () => {
+          const pending = pendingRequest
+          pendingRequest = null
+          return pending
+        },
+      }),
+    ],
+    /** What the overlay page itself calls; only the overlay may call it. */
+    overlay: {
+      senders: {
+        projectWheel: (event) => (overlay.owns(event.sender) ? overlay : undefined),
+      } satisfies IpcSenders<unknown>,
+      routes: [
+        route({
+          channel: 'projectWheel:activate',
+          mode: 'invoke',
+          sender: 'projectWheel',
+          args: [z.string()],
+          handle: async ({ args: [itemId] }) => {
+            overlay.close()
+            await activator.activate(itemId).catch(props.reportError)
+          },
+        }),
+        route({
+          channel: 'projectWheel:dismiss',
+          mode: 'send',
+          sender: 'projectWheel',
+          handle: () => overlay.close(),
+        }),
+      ],
+    },
     /** While the wheel is on, ⌘Q leaves Agent Center running in the menu bar. */
     keepsRunning(): boolean {
       return Boolean(status?.settings.enabled && status.registered)
     },
     start(): void {
-      ipcMain.handle('projectWheel:activate', async (event, itemId: unknown) => {
-        if (!overlay.owns(event.sender) || typeof itemId !== 'string')
-          throw new Error('Invalid sender')
-        overlay.close()
-        await activator.activate(itemId).catch(props.reportError)
-      })
-      ipcMain.on('projectWheel:dismiss', (event) => {
-        if (overlay.owns(event.sender)) overlay.close()
-      })
-      ipcMain.handle('projectWheel:settings', (event) => {
-        fromAppWindow(event.sender)
-        return status
-      })
-      ipcMain.handle('projectWheel:save-settings', (event, input: unknown) => {
-        fromAppWindow(event.sender)
-        try {
-          return apply(
-            writeProjectWheelSettings({ root: props.settingsRoot(), settings: input })
-              .settings,
-          )
-        } catch (error) {
-          if (error instanceof ZodError) throw new Error('Choose a valid shortcut.')
-          throw error
-        }
-      })
-      ipcMain.handle('project:take-new-request', (event) => {
-        fromAppWindow(event.sender)
-        const pending = pendingRequest
-        pendingRequest = null
-        return pending
-      })
       apply(readProjectWheelSettings({ root: props.settingsRoot() }).settings)
       // Read logos once early so the first opening already has them.
       setTimeout(() => void state.refresh(), 3000).unref?.()

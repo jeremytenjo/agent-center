@@ -14,7 +14,7 @@ import {
   readWindowMacSpace,
   windowNumberFromMediaSourceId,
 } from './macWindowSpaces'
-import type { ControlledWindow } from './registerWindowControls'
+import type { ControlledWindow } from './windowControlRoutes'
 import {
   nextSavedWindowBounds,
   resolveInitialWindowBounds,

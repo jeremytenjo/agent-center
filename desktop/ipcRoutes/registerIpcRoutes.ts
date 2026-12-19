@@ -1,38 +1,46 @@
 import { ipcMain } from 'electron'
-import { acceptIpcCall, type IpcRoute, type IpcSenders } from './ipcRoute'
+import { acceptIpcCall, type IpcEvent, type IpcRoute, type IpcSenders } from './ipcRoute'
+
+/** Channels any call has registered, so a channel never gets two handlers. */
+const registered = new Set<string>()
 
 /**
- * Serves every route on `ipcMain`. Each call passes the route's sender check
- * and argument schemas before its handler runs; a channel may have one route.
+ * Serves every route on `ipcMain`. This is the only place that calls
+ * `ipcMain`: each call passes its route's sender check and argument schemas
+ * before the handler runs.
  */
 export function registerIpcRoutes<Target>(props: {
   senders: IpcSenders<Target>
   routes: IpcRoute<Target>[]
 }): { channels: string[] } {
-  const channels = new Set<string>()
   for (const route of props.routes) {
-    if (channels.has(route.channel))
+    if (registered.has(route.channel))
       throw new Error(`Two IPC routes serve ${route.channel}.`)
-    channels.add(route.channel)
-    const accept = (
-      event: Parameters<typeof acceptIpcCall>[0]['event'],
-      args: unknown[],
-    ) => acceptIpcCall({ route, senders: props.senders, event, args })
+    if (!props.senders[route.sender])
+      throw new Error(`No ${route.sender} sender serves ${route.channel}.`)
+    registered.add(route.channel)
+    const accept = (event: IpcEvent, args: unknown[]) =>
+      acceptIpcCall({ route, senders: props.senders, event, args })
+    const run = (call: { target: Target; args: unknown[] }, event: IpcEvent) =>
+      route.handle({ target: call.target, args: call.args as never, event })
     if (route.mode === 'invoke')
       ipcMain.handle(route.channel, (event, ...args) => {
         const call = accept(event, args)
-        if ('refused' in call) {
-          if (route.refused) return route.refused.value
-          throw new Error(call.refused)
-        }
-        return route.handle({ target: call.target, args: call.args as never, event })
+        if (!('refused' in call)) return run(call, event)
+        if (route.refused) return route.refused.value
+        throw new Error(call.refused)
+      })
+    else if (route.mode === 'sync')
+      ipcMain.on(route.channel, (event, ...args) => {
+        const call = accept(event, args)
+        // A sync caller waits for a value, so a refused call still answers.
+        event.returnValue = 'refused' in call ? route.refused?.value : run(call, event)
       })
     else
       ipcMain.on(route.channel, (event, ...args) => {
         const call = accept(event, args)
-        if ('refused' in call) return
-        route.handle({ target: call.target, args: call.args as never, event })
+        if (!('refused' in call)) run(call, event)
       })
   }
-  return { channels: [...channels] }
+  return { channels: props.routes.map((route) => route.channel) }
 }

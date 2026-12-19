@@ -1,10 +1,14 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
-import { app, ipcMain, powerSaveBlocker } from 'electron'
+import { app, powerSaveBlocker } from 'electron'
+import { z } from 'zod'
 
 import type { KeepAwakeValidation } from '../../src/schemas/keepAwake.schema'
+import { ipcRouteFor } from '../ipcRoutes/ipcRoute'
 import { createKeepAwake, findSleepAssertion } from './keepAwake'
+
+const route = ipcRouteFor<unknown>()
 
 /** Runs `pmset -g assertions` and looks for this process's sleep assertion. */
 async function verifyWithPmset(): Promise<{ validation: KeepAwakeValidation }> {
@@ -27,35 +31,42 @@ async function verifyWithPmset(): Promise<{ validation: KeepAwakeValidation }> {
 }
 
 /**
- * Starts keep-awake with the app: the settings and Validate IPC the
- * Permissions tab uses, and the power assertion released when Agent Center quits.
+ * Starts keep-awake with the app, and releases its power assertion when Agent
+ * Center quits. Returns the settings and Validate routes the Permissions tab
+ * uses.
  */
-export function registerKeepAwake(props: {
+export function startKeepAwake(props: {
   settingsRoot: () => string
-  /** Whether an IPC sender is an Agent Center window; other senders are refused. */
-  isAppWindow: (sender: Electron.WebContents) => boolean
   reportError: (error: unknown) => void
-}): void {
+}) {
   const keepAwake = createKeepAwake({
     ...props,
     powerSaveBlocker,
     verify: verifyWithPmset,
   })
-  const fromAppWindow = (sender: Electron.WebContents): void => {
-    if (!props.isAppWindow(sender)) throw new Error('Invalid sender')
-  }
-  ipcMain.handle('keepAwake:status', (event) => {
-    fromAppWindow(event.sender)
-    return keepAwake.status()
-  })
-  ipcMain.handle('keepAwake:save-settings', (event, input: unknown) => {
-    fromAppWindow(event.sender)
-    return keepAwake.save(input)
-  })
-  ipcMain.handle('keepAwake:validate', (event) => {
-    fromAppWindow(event.sender)
-    return keepAwake.validate()
-  })
   app.on('will-quit', () => keepAwake.stop())
   keepAwake.start()
+  return {
+    routes: [
+      route({
+        channel: 'keepAwake:status',
+        mode: 'invoke',
+        sender: 'window',
+        handle: () => keepAwake.status(),
+      }),
+      route({
+        channel: 'keepAwake:save-settings',
+        mode: 'invoke',
+        sender: 'window',
+        args: [z.unknown()],
+        handle: ({ args: [input] }) => keepAwake.save(input),
+      }),
+      route({
+        channel: 'keepAwake:validate',
+        mode: 'invoke',
+        sender: 'window',
+        handle: () => keepAwake.validate(),
+      }),
+    ],
+  }
 }

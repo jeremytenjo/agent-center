@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, session, type Tray } from 'electron'
+import { app, BrowserWindow, dialog, session, type Tray } from 'electron'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { installApplicationMenu } from './applicationMenu/applicationMenu'
@@ -11,7 +11,7 @@ import {
 } from './browserControl/createBrowserControlServer/createBrowserControlServer'
 import { browserHistoryRoutes } from './browserHistory/browserHistoryRoutes'
 import { createPreviewSessionResolver } from './browserProfiles/createPreviewSessionResolver/createPreviewSessionResolver'
-import { registerBrowserProfileIpc } from './browserProfiles/registerBrowserProfileIpc/registerBrowserProfileIpc'
+import { browserProfileRoutes } from './browserProfiles/browserProfileRoutes/browserProfileRoutes'
 import { refreshDockMenu } from './buildDockMenu/refreshDockMenu'
 import {
   buildIdentity,
@@ -19,15 +19,15 @@ import {
   resolveBuild,
 } from './buildIdentity/buildIdentity'
 import { createDatabaseUpdateAgentLauncher } from './databaseUpdateAgent/databaseUpdateAgent'
-import { registerHandoffControl } from './handoffControl/handoffControl'
+import { handoffControlRoute } from './handoffControl/handoffControl'
 import { createHostLifecycle, type QuitState } from './hostLifecycle/hostLifecycle'
 import { registerIpcRoutes } from './ipcRoutes/registerIpcRoutes'
-import { registerKeepAwake } from './keepAwake/registerKeepAwake'
+import { startKeepAwake } from './keepAwake/startKeepAwake'
 import { createLauncherSocket } from './launcherSocket/launcherSocket'
 import { layoutRoutes } from './layoutStore/layoutRoutes'
 import { createHostNotifications } from './notifications/hostNotifications'
 import { parseLauncher, syncOpenAtLogin } from './openAtLogin/openAtLogin'
-import { registerPendingConversations } from './personalAssistantAsk/registerPendingConversations'
+import { pendingConversationRoutes } from './personalAssistantAsk/pendingConversationRoutes'
 import { previewRoutes } from './previewViews/previewRoutes'
 import { openAgentBrowserTab } from './previewViews/previewPopups'
 import { closeViews } from './previewViews/previewViews'
@@ -36,18 +36,17 @@ import { prepareInspector } from './projectInit/prepareInspector/prepareInspecto
 import { createProjectChooser } from './projects/projectChooser/projectChooser'
 import { projectRoutes } from './projects/projectRoutes'
 import { readProjects } from './projects/projects'
-import { registerProjectCreation } from './projects/registerProjectCreation/registerProjectCreation'
+import { projectCreationRoutes } from './projects/projectCreationRoutes/projectCreationRoutes'
 import { createProjectWheel } from './projectWheel/createProjectWheel/createProjectWheel'
 import { createProjectWindows } from './projectWindows/projectWindows'
 import { startPromoteTray } from './promoteTray/promoteTray'
-import { publishingConfirmRoute } from './publishingIpc/publishingConfirm'
-import { registerPublishingIpc } from './publishingIpc/publishingIpc'
+import { publishingRoutes } from './publishingIpc/publishingIpc'
 import { takeReloadWindows } from './reloadWindows/reloadWindows'
 import { flushWebSession } from './sessionPersistence/sessionPersistence'
-import { registerSystemPermissionHandlers } from './systemPermissions/systemPermissions'
+import { systemPermissionRoutes } from './systemPermissions/systemPermissions'
 import { createAppTray } from './tray/createAppTray/createAppTray'
 import { showTrayMenu } from './tray/showTrayMenu'
-import { registerWindowControls } from './windowControls/registerWindowControls'
+import { windowControlRoutes } from './windowControls/windowControlRoutes'
 import type { AppWindow } from './appWindows/appWindow'
 
 /**
@@ -228,7 +227,6 @@ const projectWheel = createProjectWheel<AppWindow>({
   openProjects: openProjectsWindow,
   projectsContents: () => windows.projectsWindow()?.window.webContents,
   notifications: () => notifications.hub.list({ includeArchived: false, refresh: false }),
-  isAppWindow: (sender) => Boolean(windows.windowFor(sender)),
   openAtLogin: (enabled) =>
     syncOpenAtLogin({
       enabled,
@@ -248,7 +246,6 @@ const backgroundServices = createBackgroundServices({
     directory === globalSettingsRoot()
       ? windows.projectsWindow()
       : windows.projectWindow(directory),
-  windowOf: (sender) => windows.windowFor(sender)?.window,
   reportError,
 })
 
@@ -305,20 +302,9 @@ if (hasSingleInstanceLock) {
           ? windows.live().forEach((item) => item.window.close())
           : app.quit(),
     })
-    registerSystemPermissionHandlers()
-    registerHandoffControl({ appFrame: windows.appFrame })
     projectWheel.start()
     backgroundServices.start()
-    registerKeepAwake({
-      settingsRoot: globalSettingsRoot,
-      isAppWindow: (sender) => Boolean(windows.windowFor(sender)),
-      reportError,
-    })
-    registerWindowControls({
-      windowOf: (sender) => windows.windowFor(sender),
-      userDataDirectory: app.getPath('userData'),
-      onReloadHost: (window) => void lifecycle.reloadHost({ window }),
-    })
+    const keepAwake = startKeepAwake({ settingsRoot: globalSettingsRoot, reportError })
     tray = createAppTray({
       home,
       build,
@@ -346,8 +332,13 @@ if (hasSingleInstanceLock) {
       senders: windows.senders,
       routes: [
         ...appWindowRoutes,
+        ...windowControlRoutes({
+          userDataDirectory: buildState,
+          onReloadHost: (window) => void lifecycle.reloadHost({ window }),
+        }),
         ...layoutRoutes({ stateDirectory: buildState, userData }),
-        publishingConfirmRoute,
+        ...publishingRoutes,
+        handoffControlRoute,
         ...notifications.routes,
         ...projectRoutes({
           projectFiles,
@@ -358,31 +349,24 @@ if (hasSingleInstanceLock) {
           chooseProject: (target) => projectChooser.chooseProject(target),
           initGitAndOpen: (target) => projectChooser.initGitAndOpen(target),
         }),
+        ...projectCreationRoutes({ projectFiles, onCreated: refreshDock }),
+        ...pendingConversationRoutes({
+          openProjectsWindow,
+          projectsWindow: windows.projectsWindow,
+          databaseAgent,
+        }),
         ...lifecycle.routes,
         ...browserHistoryRoutes({ userData }),
+        ...browserProfileRoutes({ userData, liveTargets: windows.live, closeViews }),
         ...previewRoutes({ previewSession: projectPreviewSession }),
+        ...systemPermissionRoutes,
+        ...keepAwake.routes,
+        ...projectWheel.routes,
+        ...backgroundServices.routes,
       ],
     })
-    registerPublishingIpc({ appFrame: windows.appFrame })
+    registerIpcRoutes(projectWheel.overlay)
     notifications.startPolling()
-    registerPendingConversations({
-      ipcMain,
-      windowFor: windows.windowFor,
-      openProjectsWindow,
-      projectsWindow: windows.projectsWindow,
-      databaseAgent,
-    })
-    registerProjectCreation({
-      windowFor: (event) => windows.appFrame(event)?.window,
-      projectFiles,
-      onCreated: refreshDock,
-    })
-    registerBrowserProfileIpc({
-      userData,
-      targetOf: windows.appFrame,
-      liveTargets: windows.live,
-      closeViews,
-    })
     await projectWindows.listAgentCenterProject()
     await openStartupWindows()
     await lifecycle.updater.start()

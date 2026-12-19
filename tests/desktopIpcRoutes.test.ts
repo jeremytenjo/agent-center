@@ -89,6 +89,27 @@ test('an IPC call keeps extra arguments and defaults its refusal message', () =>
   })
 })
 
+test('a sender kind the registration does not serve refuses the call', () => {
+  const overlayOnly = route({
+    channel: 'test:overlay',
+    mode: 'send',
+    sender: 'projectWheel',
+    handle: () => undefined,
+  })
+  assert.deepEqual(acceptIpcCall({ route: overlayOnly, senders, event, args: [] }), {
+    refused: 'Invalid sender',
+  })
+  assert.deepEqual(
+    acceptIpcCall({
+      route: overlayOnly,
+      senders: { projectWheel: () => own },
+      event,
+      args: [],
+    }),
+    { target: own, args: [] },
+  )
+})
+
 const key = (props: Partial<Parameters<typeof readPreviewKeyShortcut>[0]>) =>
   readPreviewKeyShortcut({
     key: '',

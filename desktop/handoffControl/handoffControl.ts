@@ -1,7 +1,9 @@
 import { userInfo } from 'node:os'
 
-import { dialog, ipcMain, type BrowserWindow } from 'electron'
+import { dialog, type BrowserWindow } from 'electron'
 import { z } from 'zod'
+
+import { ipcRouteFor } from '../ipcRoutes/ipcRoute'
 
 /**
  * The trusted path for a person's decisions about an initiative. The renderer
@@ -112,18 +114,22 @@ function personName(): string {
   }
 }
 
-export function registerHandoffControl(props: {
-  appFrame: (event: Electron.IpcMainInvokeEvent) => HostTarget | undefined
-}): void {
-  ipcMain.handle('handoffs:control', async (event, raw: unknown) => {
-    const target = props.appFrame(event)
+const NOT_FOCUSED = 'Open and focus Agent Center to answer this.'
+
+export const handoffControlRoute = ipcRouteFor<HostTarget>()({
+  channel: 'handoffs:control',
+  mode: 'invoke',
+  sender: 'appFrame',
+  denied: NOT_FOCUSED,
+  args: [z.unknown()],
+  handle: async ({ target, event, args: [raw] }) => {
     if (
-      !target?.publishingHostToken ||
+      !target.publishingHostToken ||
       !target.serverUrl ||
       event.senderFrame !== event.sender.mainFrame ||
       !target.window.isFocused()
     )
-      throw new Error('Open and focus Agent Center to answer this.')
+      throw new Error(NOT_FOCUSED)
     const input = handoffControlInputSchema.parse(raw)
     const url = target.serverUrl
     const key = target.publishingHostToken
@@ -240,5 +246,5 @@ export function registerHandoffControl(props: {
             ...(input.reason ? { reason: input.reason } : {}),
           },
         })
-  })
-}
+  },
+})

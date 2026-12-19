@@ -1,6 +1,7 @@
 import path from 'node:path'
 
-import { BrowserWindow, ipcMain, powerMonitor, shell } from 'electron'
+import { BrowserWindow, powerMonitor, shell } from 'electron'
+import { z } from 'zod'
 
 import type {
   PhoneAccessSettings,
@@ -15,6 +16,7 @@ import {
   type PhonePushKeys,
 } from '../../../src/modules/phoneAccess/server'
 import type { AppHeadlessServers } from '../../headlessServers/createAppHeadlessServers/createAppHeadlessServers'
+import { ipcRouteFor } from '../../ipcRoutes/ipcRoute'
 import { createPhoneGateway } from '../createPhoneGateway/createPhoneGateway'
 import { createPhonePushWatcher } from '../createPhonePushWatcher/createPhonePushWatcher'
 import { createPhonePushSources } from '../phonePushSources/phonePushSources'
@@ -57,7 +59,6 @@ export function createPhoneAccess(props: {
   windowServerUrl: (directory: string) => string | undefined
   /** Shared windowless project servers for projects without an open window. */
   headless: Pick<AppHeadlessServers, 'urlFor' | 'holdStream'>
-  isAppWindow: (sender: Electron.WebContents) => boolean
   reportError: (error: unknown) => void
 }) {
   const files = () => phoneAccessFiles({ root: props.settingsRoot() })
@@ -151,46 +152,53 @@ export function createPhoneAccess(props: {
     }
   }
 
-  const fromAppWindow = (sender: Electron.WebContents): void => {
-    if (!props.isAppWindow(sender)) throw new Error('Invalid sender')
-  }
-
-  return {
-    /** While phone access is on, ⌘Q leaves Agent Center running in the menu bar. */
-    keepsRunning(): boolean {
-      return settings.enabled && listening
-    },
-    start(): void {
-      ipcMain.handle('phoneAccess:status', async (event) => {
-        fromAppWindow(event.sender)
-        return status()
-      })
-      ipcMain.handle('phoneAccess:save-settings', async (event, input: unknown) => {
-        fromAppWindow(event.sender)
+  const route = ipcRouteFor<unknown>()
+  const NOT_ON = 'Turn on phone access and connect Tailscale first.'
+  /** The pairing and settings card in the desktop app. */
+  const routes = [
+    route({
+      channel: 'phoneAccess:status',
+      mode: 'invoke',
+      sender: 'window',
+      handle: () => status(),
+    }),
+    route({
+      channel: 'phoneAccess:save-settings',
+      mode: 'invoke',
+      sender: 'window',
+      args: [z.unknown()],
+      handle: async ({ args: [input] }) => {
         settings = writePhoneAccessSettings({
           root: props.settingsRoot(),
           settings: input,
         }).settings
         await (settings.enabled ? turnOn() : turnOff())
         return status()
-      })
-      ipcMain.handle('phoneAccess:pair', async (event): Promise<PhonePairing> => {
-        fromAppWindow(event.sender)
+      },
+    }),
+    route({
+      channel: 'phoneAccess:pair',
+      mode: 'invoke',
+      sender: 'window',
+      handle: async (): Promise<PhonePairing> => {
         const tailscale = await readTailscale()
-        if (!settings.enabled || !listening || !tailscale.url)
-          throw new Error('Turn on phone access and connect Tailscale first.')
+        if (!settings.enabled || !listening || !tailscale.url) throw new Error(NOT_ON)
         const issued = pairing.issue()
         return {
           url: `${tailscale.url}/#/pair/${issued.code}`,
           expiresAt: issued.expiresAt,
         }
-      })
-      ipcMain.handle('phoneAccess:open-url', async (event, input: unknown) => {
-        fromAppWindow(event.sender)
-        if (typeof input !== 'string') throw new Error('Invalid URL.')
+      },
+    }),
+    route({
+      channel: 'phoneAccess:open-url',
+      mode: 'invoke',
+      sender: 'window',
+      invalid: 'Invalid URL.',
+      args: [z.string()],
+      handle: async ({ args: [input] }) => {
         const tailscale = await readTailscale()
-        if (!settings.enabled || !listening || !tailscale.url)
-          throw new Error('Turn on phone access and connect Tailscale first.')
+        if (!settings.enabled || !listening || !tailscale.url) throw new Error(NOT_ON)
         let target: URL
         try {
           target = new URL(input)
@@ -201,13 +209,28 @@ export function createPhoneAccess(props: {
         if (target.origin !== expected.origin)
           throw new Error('Only the phone access address can be opened here.')
         await shell.openExternal(target.toString())
-      })
-      ipcMain.handle('phoneAccess:revoke', async (event, id: unknown) => {
-        fromAppWindow(event.sender)
-        if (typeof id !== 'string') throw new Error('Choose a device.')
+      },
+    }),
+    route({
+      channel: 'phoneAccess:revoke',
+      mode: 'invoke',
+      sender: 'window',
+      invalid: 'Choose a device.',
+      args: [z.string()],
+      handle: ({ args: [id] }) => {
         devices.revoke({ id })
         return status()
-      })
+      },
+    }),
+  ]
+
+  return {
+    routes,
+    /** While phone access is on, ⌘Q leaves Agent Center running in the menu bar. */
+    keepsRunning(): boolean {
+      return settings.enabled && listening
+    },
+    start(): void {
       if (settings.enabled) void turnOn().catch(props.reportError)
     },
     /** New desktop inbox entries (feature agent turns, merge reviews) for subscribed phones. */

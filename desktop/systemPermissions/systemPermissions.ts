@@ -1,4 +1,6 @@
-import { desktopCapturer, ipcMain, shell, systemPreferences } from 'electron'
+import { desktopCapturer, shell, systemPreferences } from 'electron'
+import { z } from 'zod'
+import { ipcRouteFor } from '../ipcRoutes/ipcRoute'
 
 export type SystemPermission = 'screen' | 'accessibility'
 
@@ -51,11 +53,22 @@ export async function requestSystemPermission(props: {
   return readSystemPermissions()
 }
 
-export function registerSystemPermissionHandlers(): void {
-  ipcMain.handle('permissions:status', () => readSystemPermissions())
-  ipcMain.handle('permissions:request', (_event, permission: unknown) => {
-    if (permission !== 'screen' && permission !== 'accessibility')
-      throw new Error('Unknown permission')
-    return requestSystemPermission({ permission })
-  })
-}
+const route = ipcRouteFor<unknown>()
+
+/** The macOS permissions the Permissions tab shows and asks for. */
+export const systemPermissionRoutes = [
+  route({
+    channel: 'permissions:status',
+    mode: 'invoke',
+    sender: 'window',
+    handle: () => readSystemPermissions(),
+  }),
+  route({
+    channel: 'permissions:request',
+    mode: 'invoke',
+    sender: 'window',
+    invalid: 'Unknown permission',
+    args: [z.enum(['screen', 'accessibility'])],
+    handle: ({ args: [permission] }) => requestSystemPermission({ permission }),
+  }),
+]

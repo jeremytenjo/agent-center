@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-/** The event of either kind of IPC call; routes read only what both share. */
+/** The event of any kind of IPC call; routes read only what they share. */
 export type IpcEvent = Electron.IpcMainInvokeEvent | Electron.IpcMainEvent
 
 /**
@@ -10,13 +10,22 @@ export type IpcEvent = Electron.IpcMainInvokeEvent | Electron.IpcMainEvent
  * - `pageFrame`: a window's own project page, also while the window closes, so
  *   what the page saves on its way out still lands.
  * - `projectsScreen`: the Projects window.
+ * - `projectWheel`: the Project Wheel overlay, which is not an app window.
  */
-export type IpcSender = 'window' | 'appFrame' | 'pageFrame' | 'projectsScreen'
+export type IpcSender =
+  | 'window'
+  | 'appFrame'
+  | 'pageFrame'
+  | 'projectsScreen'
+  | 'projectWheel'
 
-/** Finds the window an event comes from, for each kind of sender. */
-export type IpcSenders<Target> = Record<
-  IpcSender,
-  (event: IpcEvent) => Target | undefined
+/**
+ * Finds the window an event comes from, for the kinds of sender one
+ * `registerIpcRoutes` call serves. A route whose kind is missing is refused
+ * at registration.
+ */
+export type IpcSenders<Target> = Partial<
+  Record<IpcSender, (event: IpcEvent) => Target | undefined>
 >
 
 type ArgSchemas = [] | [z.ZodType, ...z.ZodType[]]
@@ -33,9 +42,10 @@ export type IpcRoute<Target, Args extends ArgSchemas = ArgSchemas> = {
   channel: string
   /**
    * `invoke` answers `ipcRenderer.invoke` and throws on a refused call; `send`
-   * serves `ipcRenderer.send` and ignores a refused call.
+   * serves `ipcRenderer.send` and ignores a refused call; `sync` answers
+   * `ipcRenderer.sendSync` and returns the `refused` value for a refused call.
    */
-  mode: 'invoke' | 'send'
+  mode: 'invoke' | 'send' | 'sync'
   sender: IpcSender
   /** What an `invoke` caller is told when its window may not call the route. */
   denied?: string
@@ -43,14 +53,16 @@ export type IpcRoute<Target, Args extends ArgSchemas = ArgSchemas> = {
   args?: Args
   /** What an `invoke` caller is told when an argument fails. Defaults to `denied`. */
   invalid?: string
-  /** A refused `invoke` call resolves to `value` instead of throwing. */
+  /** A refused `invoke` call resolves to `value` instead of throwing; a `sync` call returns it. */
   refused?: { value: unknown }
   handle: (props: { target: Target; args: ParsedArgs<Args>; event: IpcEvent }) => unknown
 }
 
 /**
  * Returns a route builder for one kind of window, so each route's handler
- * gets its parsed argument types from its own `args`.
+ * gets its parsed argument types from its own `args`. `Target` is the least a
+ * handler needs: a route for `{ window: BrowserWindow }` serves any window
+ * that has one, and `unknown` serves a handler that reads no window at all.
  */
 export function ipcRouteFor<Target>() {
   return <const Args extends ArgSchemas = []>(
@@ -69,7 +81,7 @@ export function acceptIpcCall<Target>(props: {
 }): { target: Target; args: unknown[] } | { refused: string } {
   const { route } = props
   const denied = route.denied ?? DEFAULT_DENIED
-  const target = props.senders[route.sender](props.event)
+  const target = props.senders[route.sender]?.(props.event)
   if (!target) return { refused: denied }
   const items = route.args ?? []
   const schema = items.length
