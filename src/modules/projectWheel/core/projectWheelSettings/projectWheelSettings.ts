@@ -5,7 +5,7 @@ import { parseAccelerator } from '../shortcutAccelerator/shortcutAccelerator'
 export const DEFAULT_PROJECT_WHEEL_SETTINGS = {
   enabled: true,
   shortcut: 'Shift+Space',
-  openAtLogin: false,
+  openAtLogin: true,
 }
 
 export const projectWheelSettingsSchema = z
@@ -19,7 +19,7 @@ export const projectWheelSettingsSchema = z
         message: 'Invalid shortcut.',
       }),
     /** Start Agent Center hidden in the menu bar at login, so the wheel is ready. */
-    openAtLogin: z.boolean().default(false),
+    openAtLogin: z.boolean().default(true),
   })
   .strict()
 

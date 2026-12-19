@@ -140,8 +140,8 @@ export function ProjectWheelSettings() {
               <span>Open at login</span>
               <span className='max-w-xl text-pretty text-muted-foreground'>
                 Start Agent Center in the menu bar when you log in, so the wheel works
-                before you open a window. While the wheel is on, ⌘Q closes the windows and
-                keeps Agent Center in the menu bar; quit it from the menu bar menu.
+                before you open a window. ⌘Q closes the windows and keeps Agent Center in
+                the menu bar; quit it from the menu bar menu.
               </span>
             </div>
             <Switch

@@ -340,7 +340,7 @@ test('Project Wheel settings default, save normalized, and refuse invalid shortc
   assert.deepEqual(readProjectWheelSettings({ root }).settings, {
     enabled: true,
     shortcut: 'Shift+Space',
-    openAtLogin: false,
+    openAtLogin: true,
   })
   writeProjectWheelSettings({
     root,
@@ -349,13 +349,13 @@ test('Project Wheel settings default, save normalized, and refuse invalid shortc
   assert.deepEqual(readProjectWheelSettings({ root }).settings, {
     enabled: false,
     shortcut: 'Command+Shift+K',
-    openAtLogin: false,
+    openAtLogin: true,
   })
   writeProjectWheelSettings({
     root,
-    settings: { enabled: true, shortcut: 'Shift+Space', openAtLogin: true },
+    settings: { enabled: true, shortcut: 'Shift+Space', openAtLogin: false },
   })
-  assert.equal(readProjectWheelSettings({ root }).settings.openAtLogin, true)
+  assert.equal(readProjectWheelSettings({ root }).settings.openAtLogin, false)
   assert.throws(() =>
     writeProjectWheelSettings({
       root,

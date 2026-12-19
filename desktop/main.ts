@@ -233,6 +233,10 @@ const projectWheel = createProjectWheel<AppWindow>({
       enabled,
       ...parseLauncher({ value: process.env.AGENT_CENTER_LAUNCHER }),
       log: path.join(userData, 'logs', 'open-at-login.log'),
+      // Test runs never write the Mac's own login items.
+      ...(process.env.AGENT_CENTER_TEST === '1'
+        ? { launchAgents: path.join(userData, 'LaunchAgents') }
+        : {}),
     }),
   reportError,
 })

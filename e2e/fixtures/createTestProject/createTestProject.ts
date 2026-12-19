@@ -92,7 +92,11 @@ export async function createTestProject(
         (entry): entry is [string, string] =>
           typeof entry[1] === 'string' &&
           // The test runner's own loader flags would reach every shell and agent.
-          !['ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS'].includes(entry[0]),
+          // A launcher inherited from Agent Center would let the app under
+          // test write a login item for this checkout.
+          !['ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS', 'AGENT_CENTER_LAUNCHER'].includes(
+            entry[0],
+          ),
       ),
     ),
     // The app, its project servers and their agents are tests: the database
