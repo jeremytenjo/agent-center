@@ -21,6 +21,16 @@ import {
 
 const runExec = promisify(execFile)
 const GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me'
+/**
+ * Gmail enforces its per-user quota (15,000 units a minute) as a rolling
+ * ~250 units a second, and every thread read costs 10 units, so an inbox page
+ * must never fan out all of its thread reads at once.
+ */
+const THREAD_READ_CONCURRENCY = 4
+const RATE_LIMIT_RETRIES = 3
+const RATE_LIMIT_BASE_DELAY_MS = 1_000
+const RATE_LIMIT_MAX_DELAY_MS = 8_000
+const THREAD_SUMMARY_CACHE_LIMIT = 2_000
 
 type GmailApiMessage = {
   id: string
@@ -34,7 +44,101 @@ type GmailApiMessage = {
 type GmailApiThread = {
   id: string
   snippet?: string
+  historyId?: string
   messages?: GmailApiMessage[]
+}
+
+/** A thread as `threads.list` returns it: `historyId` changes whenever the thread does. */
+export type ListedGmailThread = { id: string; historyId?: string }
+
+/** Thread summaries keyed by account and thread, valid while the thread's `historyId` is unchanged. */
+export type ThreadSummaryCache = Map<
+  string,
+  { historyId: string; summary: EmailThreadSummary }
+>
+
+const threadSummaryCache: ThreadSummaryCache = new Map()
+
+/** Runs `run` over `items` with at most `limit` calls in flight, keeping input order. */
+export async function mapWithConcurrency<T, R>(props: {
+  items: readonly T[]
+  limit: number
+  run: (item: T) => Promise<R>
+}): Promise<R[]> {
+  const results = new Array<R>(props.items.length)
+  let next = 0
+  const worker = async (): Promise<void> => {
+    while (next < props.items.length) {
+      const index = next
+      next += 1
+      results[index] = await props.run(props.items[index] as T)
+    }
+  }
+  const workers = Math.max(1, Math.min(props.limit, props.items.length))
+  await Promise.all(Array.from({ length: workers }, () => worker()))
+  return results
+}
+
+/** Whether a Gmail API failure is a rate or quota limit that is worth retrying after a pause. */
+export function isGmailRateLimited(props: { status: number; body: string }): boolean {
+  if (props.status === 429) return true
+  if (props.status !== 403) return false
+  return /rateLimitExceeded|userRateLimitExceeded|quotaExceeded|RATE_LIMIT_EXCEEDED|Quota exceeded/i.test(
+    props.body,
+  )
+}
+
+/** How long to wait before retry `attempt` (0-based), honoring a `Retry-After` header in seconds. */
+export function gmailRetryDelayMs(props: {
+  attempt: number
+  retryAfter: string | null
+}): number {
+  const seconds = Number(props.retryAfter)
+  if (props.retryAfter && Number.isFinite(seconds) && seconds >= 0)
+    return Math.min(seconds * 1_000, RATE_LIMIT_MAX_DELAY_MS)
+  const base = RATE_LIMIT_BASE_DELAY_MS * 2 ** props.attempt
+  return Math.min(base + Math.floor(Math.random() * 250), RATE_LIMIT_MAX_DELAY_MS)
+}
+
+/**
+ * Summarizes listed threads, reading only the threads whose `historyId` is not
+ * already cached, with bounded concurrency so a page stays under Gmail's
+ * per-second quota.
+ */
+export async function summarizeListedThreads(props: {
+  accountKey: string
+  listed: readonly ListedGmailThread[]
+  cache: ThreadSummaryCache
+  fetchThread: (id: string) => Promise<GmailApiThread>
+  concurrency?: number
+}): Promise<EmailThreadSummary[]> {
+  return mapWithConcurrency({
+    items: props.listed,
+    limit: props.concurrency ?? THREAD_READ_CONCURRENCY,
+    run: async (item) => {
+      const key = `${props.accountKey}:${item.id}`
+      const cached = props.cache.get(key)
+      if (cached && item.historyId && cached.historyId === item.historyId) {
+        // Refresh recency so the eviction below drops the least recently used.
+        props.cache.delete(key)
+        props.cache.set(key, cached)
+        return cached.summary
+      }
+      const thread = await props.fetchThread(item.id)
+      const { summary } = toThreadSummary({ thread })
+      const historyId = thread.historyId ?? item.historyId
+      if (historyId) {
+        props.cache.delete(key)
+        props.cache.set(key, { historyId, summary })
+        while (props.cache.size > THREAD_SUMMARY_CACHE_LIMIT) {
+          const oldest = props.cache.keys().next().value
+          if (oldest === undefined) break
+          props.cache.delete(oldest)
+        }
+      }
+      return summary
+    },
+  })
 }
 
 const header = (headers: GmailHeader[] | undefined, name: string): string =>
@@ -152,23 +256,38 @@ async function oauthRequest<T>(props: {
   const keychainKey =
     props.account.id === 'default' ? GMAIL_KEYCHAIN_ACCOUNT : props.account.id
   const { accessToken } = await getValidGmailAccessToken({ account: keychainKey })
-  const response = await fetch(`${GMAIL_API}${props.path}`, {
-    method: props.method,
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      ...(props.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-    },
-    ...(props.body !== undefined ? { body: JSON.stringify(props.body) } : {}),
-    signal: AbortSignal.timeout(20_000),
-  })
-  if (!response.ok) {
+  for (let attempt = 0; ; attempt += 1) {
+    const response = await fetch(`${GMAIL_API}${props.path}`, {
+      method: props.method,
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        ...(props.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      },
+      ...(props.body !== undefined ? { body: JSON.stringify(props.body) } : {}),
+      signal: AbortSignal.timeout(20_000),
+    })
+    if (response.ok) return (await response.json()) as T
     const text = await response.text().catch(() => '')
+    const rateLimited = isGmailRateLimited({ status: response.status, body: text })
+    if (rateLimited && attempt < RATE_LIMIT_RETRIES) {
+      await new Promise((resolve) =>
+        setTimeout(
+          resolve,
+          gmailRetryDelayMs({
+            attempt,
+            retryAfter: response.headers.get('retry-after'),
+          }),
+        ),
+      )
+      continue
+    }
     throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
-      message: `Gmail API answered ${response.status}: ${text.slice(0, 240)}`,
+      message: rateLimited
+        ? 'Gmail is limiting requests right now. Try again in a minute.'
+        : `Gmail API answered ${response.status}: ${text.slice(0, 240)}`,
     })
   }
-  return (await response.json()) as T
 }
 
 async function runGws<T>(props: {
@@ -256,7 +375,7 @@ export async function listEmailThreads(props: {
     ...(props.pageToken ? { pageToken: props.pageToken } : {}),
   })
   const listed = await gmailCall<{
-    threads?: { id: string }[]
+    threads?: ListedGmailThread[]
     nextPageToken?: string
   }>({
     account,
@@ -265,13 +384,16 @@ export async function listEmailThreads(props: {
     gog: ['gmail', 'search', query || 'in:inbox', '--max', String(limit), '--json'],
   })
   const ids = (listed.threads ?? []).slice(0, limit)
-  const summaries = await Promise.all(
-    ids.map(async (item): Promise<EmailThreadSummary> => {
-      const thread = await gmailCall<GmailApiThread>({
+  const summaries = await summarizeListedThreads({
+    accountKey: account.id,
+    listed: ids,
+    cache: threadSummaryCache,
+    fetchThread: (id) =>
+      gmailCall<GmailApiThread>({
         account,
         oauth: {
           method: 'GET',
-          path: `/threads/${encodeURIComponent(item.id)}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Date`,
+          path: `/threads/${encodeURIComponent(id)}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Date`,
         },
         gws: [
           'gmail',
@@ -281,16 +403,14 @@ export async function listEmailThreads(props: {
           '--params',
           JSON.stringify({
             userId: 'me',
-            id: item.id,
+            id,
             format: 'metadata',
             metadataHeaders: ['From', 'To', 'Subject', 'Date'],
           }),
         ],
-        gog: ['gmail', 'thread', item.id, '--json'],
-      })
-      return toThreadSummary({ thread }).summary
-    }),
-  )
+        gog: ['gmail', 'thread', id, '--json'],
+      }),
+  })
   return {
     threads: summaries,
     ...(listed.nextPageToken ? { nextPageToken: listed.nextPageToken } : {}),

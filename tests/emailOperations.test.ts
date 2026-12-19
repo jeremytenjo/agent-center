@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+import {
+  gmailRetryDelayMs,
+  isGmailRateLimited,
+  mapWithConcurrency,
+  summarizeListedThreads,
+  type ThreadSummaryCache,
+} from '../src/modules/email/core/emailOperations/emailOperations'
+
+const quotaBody = JSON.stringify({
+  error: {
+    code: 403,
+    message:
+      "Quota exceeded for quota metric 'Total Query Cost' and limit 'Units per minute per user' of service 'gmail.googleapis.com'.",
+    errors: [{ reason: 'rateLimitExceeded' }],
+  },
+})
+
+test('isGmailRateLimited recognizes quota and rate responses only', () => {
+  assert.equal(isGmailRateLimited({ status: 403, body: quotaBody }), true)
+  assert.equal(isGmailRateLimited({ status: 429, body: '' }), true)
+  assert.equal(
+    isGmailRateLimited({
+      status: 403,
+      body: '{"error":{"message":"Insufficient Permission"}}',
+    }),
+    false,
+  )
+  assert.equal(isGmailRateLimited({ status: 500, body: quotaBody }), false)
+})
+
+test('gmailRetryDelayMs honors Retry-After and caps backoff', () => {
+  assert.equal(gmailRetryDelayMs({ attempt: 0, retryAfter: '2' }), 2_000)
+  assert.equal(gmailRetryDelayMs({ attempt: 0, retryAfter: '600' }), 8_000)
+  const first = gmailRetryDelayMs({ attempt: 0, retryAfter: null })
+  assert.ok(first >= 1_000 && first < 1_250)
+  assert.equal(gmailRetryDelayMs({ attempt: 10, retryAfter: null }), 8_000)
+})
+
+test('mapWithConcurrency keeps order and never exceeds the limit', async () => {
+  let inFlight = 0
+  let peak = 0
+  const results = await mapWithConcurrency({
+    items: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    limit: 3,
+    run: async (value) => {
+      inFlight += 1
+      peak = Math.max(peak, inFlight)
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      inFlight -= 1
+      return value * 2
+    },
+  })
+  assert.deepEqual(results, [2, 4, 6, 8, 10, 12, 14, 16, 18, 20])
+  assert.equal(peak, 3)
+})
+
+const thread = (id: string, historyId: string, subject: string) => ({
+  id,
+  historyId,
+  messages: [
+    {
+      id: `${id}-m1`,
+      threadId: id,
+      labelIds: ['INBOX', 'UNREAD'],
+      snippet: 'hello',
+      payload: { headers: [{ name: 'Subject', value: subject }] },
+    },
+  ],
+})
+
+test('summarizeListedThreads reads only threads whose historyId changed', async () => {
+  const cache: ThreadSummaryCache = new Map()
+  const fetched: string[] = []
+  const subjects: Record<string, string> = { a: 'First', b: 'Second' }
+  const history: Record<string, string> = { a: '1', b: '1' }
+  const fetchThread = async (id: string) => {
+    fetched.push(id)
+    return thread(id, history[id] ?? '0', subjects[id] ?? '')
+  }
+
+  const first = await summarizeListedThreads({
+    accountKey: 'work',
+    listed: [
+      { id: 'a', historyId: '1' },
+      { id: 'b', historyId: '1' },
+    ],
+    cache,
+    fetchThread,
+  })
+  assert.deepEqual(
+    first.map((item) => item.subject),
+    ['First', 'Second'],
+  )
+  assert.deepEqual(fetched, ['a', 'b'])
+
+  fetched.length = 0
+  subjects.b = 'Second, updated'
+  history.b = '2'
+  const second = await summarizeListedThreads({
+    accountKey: 'work',
+    listed: [
+      { id: 'a', historyId: '1' },
+      { id: 'b', historyId: '2' },
+    ],
+    cache,
+    fetchThread,
+  })
+  assert.deepEqual(fetched, ['b'])
+  assert.deepEqual(
+    second.map((item) => item.subject),
+    ['First', 'Second, updated'],
+  )
+
+  fetched.length = 0
+  await summarizeListedThreads({
+    accountKey: 'personal',
+    listed: [{ id: 'a', historyId: '1' }],
+    cache,
+    fetchThread,
+  })
+  assert.deepEqual(fetched, ['a'], 'the cache is scoped per account')
+})
