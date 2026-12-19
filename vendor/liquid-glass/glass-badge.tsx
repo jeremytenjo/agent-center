@@ -17,7 +17,13 @@ import { useEffect, useRef } from 'react'
 
 import { drawAround, drawDom } from './dom-snapshot'
 import { GlassStyles } from './glass-layer'
-import { getGlassEngine, rgbCss, surfaceColorOf, type GlassView, type Rgb } from './engine'
+import {
+  getGlassEngine,
+  rgbCss,
+  surfaceColorOf,
+  type GlassView,
+  type Rgb,
+} from './engine'
 
 export type GlassBadgeProps = {
   children: string
@@ -35,7 +41,13 @@ const OPTICS = (OPTION_UNITS * 1.35) / 120
 const HOVER_SPEED = 3.5
 const HOVER_ACCEL = 1.6
 
-export function GlassBadge({ children, dotColor, speed = 0.4, tint = 0.82, className = '' }: GlassBadgeProps) {
+export function GlassBadge({
+  children,
+  dotColor,
+  speed = 0.4,
+  tint = 0.82,
+  className = '',
+}: GlassBadgeProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -56,7 +68,12 @@ export function GlassBadge({ children, dotColor, speed = 0.4, tint = 0.82, class
     let still = false
     let rate = 1
     let hovered = false
-    const snap = { canvas: document.createElement('canvas'), small: document.createElement('canvas'), stale: true, at: 0 }
+    const snap = {
+      canvas: document.createElement('canvas'),
+      small: document.createElement('canvas'),
+      stale: true,
+      at: 0,
+    }
 
     const measure = () => {
       w = host.offsetWidth
@@ -131,13 +148,25 @@ export function GlassBadge({ children, dotColor, speed = 0.4, tint = 0.82, class
                 snap.small.height = sh
                 const sc = snap.small.getContext('2d')
                 if (sc) {
-                  sc.setTransform(dpr / 4, 0, 0, dpr / 4, (padX * dpr) / 4, (padTop * dpr) / 4)
+                  sc.setTransform(
+                    dpr / 4,
+                    0,
+                    0,
+                    dpr / 4,
+                    (padX * dpr) / 4,
+                    (padTop * dpr) / 4,
+                  )
                   sc.fillStyle = rgbCss(surface)
                   sc.fillRect(-padX, -padTop, W, H)
                   const root = host.offsetParent ?? document.body
                   drawDom(sc, root, {
                     origin: { left: box.left, top: box.top },
-                    region: { left: box.left - padX, top: box.top - padTop, right: box.right + padX, bottom: box.bottom + padBottom },
+                    region: {
+                      left: box.left - padX,
+                      top: box.top - padTop,
+                      right: box.right + padX,
+                      bottom: box.bottom + padBottom,
+                    },
                     skip: (el) => el === host,
                     onStale: () => {
                       snap.stale = true
@@ -191,10 +220,21 @@ export function GlassBadge({ children, dotColor, speed = 0.4, tint = 0.82, class
               : {
                   height: h,
                   paint: (around, reach) => {
-                    drawAround(around, document.body, { left: box.left - padX, top: box.top - padTop, width: w + 2 * padX, height: h + padTop + padBottom }, reach, {
-                      skip: (el) => el === host || el.hasAttribute('data-glass-skip'),
-                      onStale: dirty,
-                    })
+                    drawAround(
+                      around,
+                      document.body,
+                      {
+                        left: box.left - padX,
+                        top: box.top - padTop,
+                        width: w + 2 * padX,
+                        height: h + padTop + padBottom,
+                      },
+                      reach,
+                      {
+                        skip: (el) => el === host || el.hasAttribute('data-glass-skip'),
+                        onStale: dirty,
+                      },
+                    )
                   },
                 },
           screenX: box.left + w / 2,
@@ -244,32 +284,45 @@ export function GlassBadge({ children, dotColor, speed = 0.4, tint = 0.82, class
 
   return (
     <span
-      data-glass-host=""
+      data-glass-host=''
       className={`pointer-events-none inline-flex h-[22px] w-16 items-center overflow-visible rounded-full bg-[#3291FF] text-xs leading-none font-semibold tracking-[-0.01em] [:where(&)]:text-white ${className}`}
     >
       <GlassStyles />
       <canvas
         ref={canvasRef}
         aria-hidden
-        style={{ position: 'absolute', maxWidth: 'none', pointerEvents: 'none', width: 0, height: 0 }}
+        style={{
+          position: 'absolute',
+          maxWidth: 'none',
+          pointerEvents: 'none',
+          width: 0,
+          height: 0,
+        }}
       />
-      <span className="sr-only">{children}</span>
+      <span className='sr-only'>{children}</span>
       {/* CSS fallback until the glass draws (and without WebGL2). */}
       <span
         aria-hidden
-        data-glass-fallback=""
-        className="flex w-full overflow-hidden rounded-full [mask-image:linear-gradient(to_right,transparent,#000_18%,#000_82%,transparent)] motion-reduce:hidden"
+        data-glass-fallback=''
+        className='flex w-full overflow-hidden rounded-full [mask-image:linear-gradient(to_right,transparent,#000_18%,#000_82%,transparent)] motion-reduce:hidden'
       >
-        <span data-glass-marquee="" className="flex w-max shrink-0 items-center">
+        <span data-glass-marquee='' className='flex w-max shrink-0 items-center'>
           {Array.from({ length: 4 }, (_, i) => (
-            <span key={i} className="flex items-center">
-              <span className="px-1">{children}</span>
-              <span className="size-1" style={{ background: dotColor ?? 'currentColor' }} />
+            <span key={i} className='flex items-center'>
+              <span className='px-1'>{children}</span>
+              <span
+                className='size-1'
+                style={{ background: dotColor ?? 'currentColor' }}
+              />
             </span>
           ))}
         </span>
       </span>
-      <span aria-hidden data-glass-fallback="" className="hidden w-full text-center motion-reduce:block">
+      <span
+        aria-hidden
+        data-glass-fallback=''
+        className='hidden w-full text-center motion-reduce:block'
+      >
         {children}
       </span>
     </span>

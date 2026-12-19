@@ -25,5 +25,4 @@ Tap the menu to pick between connected Gmail accounts from a checked radio list,
 
 Every menu row is sized for thumb taps, and clearing those controls out of the page body gives the conversation list more room on a phone screen.
 
-
 ![Phone inbox account switching and refresh](cleaner-phone-email-inbox.mp4)

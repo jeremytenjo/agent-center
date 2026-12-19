@@ -13,11 +13,7 @@ const rowWidths = [
 /** Placeholder inbox rows with the same card, line layout and height as the real rows. */
 export function PhoneEmailInboxSkeleton(props: { rows?: number }) {
   return (
-    <div
-      role='status'
-      aria-label='Loading conversations'
-      className='flex flex-col gap-2'
-    >
+    <div role='status' aria-label='Loading conversations' className='flex flex-col gap-2'>
       {rowWidths.slice(0, props.rows ?? rowWidths.length).map((width, index) => (
         <div
           key={index}

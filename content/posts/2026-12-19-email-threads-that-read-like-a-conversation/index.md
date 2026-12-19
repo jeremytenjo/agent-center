@@ -24,5 +24,4 @@ Plain-text replies collapse trailing quoted history (`On ... wrote:`, forwarded 
 
 At the bottom, a pinned reply bar is always ready. Press `r` to focus it, `Enter` to send, or `Shift+Enter` for a new line.
 
-
 ![Email thread conversation demo](email-threads-conversation-demo.mp4)

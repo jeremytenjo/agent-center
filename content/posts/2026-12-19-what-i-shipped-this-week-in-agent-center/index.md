@@ -26,5 +26,4 @@ The paired phone PWA got a major upgrade. You can pair with a QR code, read your
 
 Around the rest of the desktop app, I unified global navigation so the Agents sidebar stays put across pages, added autosave and writing style settings to Content Studio, and wired up a Portfolio tab for publishing posts.
 
-
 ![Agent Center weekly recap demo](weekly-agent-center.mp4)

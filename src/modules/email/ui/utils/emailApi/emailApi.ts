@@ -74,7 +74,8 @@ export async function loadEmailAttachment(props: {
     const text = await response.text().catch(() => '')
     let message = `Could not load ${props.filename}.`
     try {
-      message = (JSON.parse(text) as { error?: { message?: string } }).error?.message ?? message
+      message =
+        (JSON.parse(text) as { error?: { message?: string } }).error?.message ?? message
     } catch {
       // Keep the generic message.
     }

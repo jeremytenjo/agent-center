@@ -67,9 +67,7 @@ export async function writeGmailTokens(props: {
 }
 
 /** Deletes stored Gmail OAuth tokens from macOS Keychain. */
-export async function deleteGmailTokens(
-  props: { account?: string } = {},
-): Promise<void> {
+export async function deleteGmailTokens(props: { account?: string } = {}): Promise<void> {
   assertMac()
   const account = props.account || GMAIL_KEYCHAIN_ACCOUNT
   await run('security', [

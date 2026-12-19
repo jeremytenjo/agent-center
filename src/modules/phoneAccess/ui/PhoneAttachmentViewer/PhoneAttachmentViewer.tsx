@@ -63,7 +63,12 @@ function AttachmentBody(props: { file: File; url: string }) {
   if (kind === 'video')
     return (
       <div className='flex min-h-full items-center justify-center p-3'>
-        <video src={props.url} controls playsInline className='max-h-full w-full rounded-md' />
+        <video
+          src={props.url}
+          controls
+          playsInline
+          className='max-h-full w-full rounded-md'
+        />
       </div>
     )
   if (kind === 'audio')
@@ -134,7 +139,10 @@ export function PhoneAttachmentViewer(props: {
   const share = async (): Promise<void> => {
     if (!file || !url) return
     setShareError(null)
-    if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+    if (
+      typeof navigator.canShare === 'function' &&
+      navigator.canShare({ files: [file] })
+    ) {
       setSharing(true)
       try {
         await navigator.share({ files: [file], title: file.name })
@@ -189,7 +197,11 @@ export function PhoneAttachmentViewer(props: {
             <GlassButton
               size='md'
               icon={
-                sharing ? <Loader2Icon className='motion-safe:animate-spin' /> : <ShareIcon />
+                sharing ? (
+                  <Loader2Icon className='motion-safe:animate-spin' />
+                ) : (
+                  <ShareIcon />
+                )
               }
               aria-label='Share or save file'
               disabled={!file || sharing}
@@ -210,7 +222,10 @@ export function PhoneAttachmentViewer(props: {
           <div className='min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom,0px)]'>
             {error ? (
               <div className='p-4'>
-                <ErrorState message={error} onRetry={() => setAttempt((value) => value + 1)} />
+                <ErrorState
+                  message={error}
+                  onRetry={() => setAttempt((value) => value + 1)}
+                />
               </div>
             ) : file && url ? (
               <AttachmentBody file={file} url={url} />

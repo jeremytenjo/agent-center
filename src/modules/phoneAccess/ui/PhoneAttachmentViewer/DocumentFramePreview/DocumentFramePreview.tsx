@@ -4,7 +4,7 @@ import { Skeleton } from '../../../../../components/ui/skeleton'
 
 // No scripts, no network: only inline styles and embedded images render.
 const framePolicy =
-  "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:\">"
+  '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob:; style-src \'unsafe-inline\'; font-src data:">'
 
 const docxStyles = `<style>
   body { margin: 0; padding: 20px; font: 16px/1.55 -apple-system, system-ui, sans-serif; color: #111; background: #fff; word-wrap: break-word; }
@@ -30,7 +30,9 @@ export function DocumentFramePreview(props: { file: File; kind: 'html' | 'docx' 
         if (props.kind === 'html') {
           const html = await props.file.text()
           if (!cancelled)
-            setSrcDoc(`<!doctype html><meta charset="utf-8">${framePolicy}<meta name="viewport" content="width=device-width, initial-scale=1">${html}`)
+            setSrcDoc(
+              `<!doctype html><meta charset="utf-8">${framePolicy}<meta name="viewport" content="width=device-width, initial-scale=1">${html}`,
+            )
           return
         }
         const mammoth = await import('mammoth')
@@ -43,7 +45,9 @@ export function DocumentFramePreview(props: { file: File; kind: 'html' | 'docx' 
           )
       } catch (reason) {
         if (!cancelled)
-          setError(reason instanceof Error ? reason.message : 'Could not open this document.')
+          setError(
+            reason instanceof Error ? reason.message : 'Could not open this document.',
+          )
       }
     })()
     return () => {

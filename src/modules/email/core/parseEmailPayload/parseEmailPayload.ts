@@ -203,7 +203,9 @@ export async function findEmailAttachment(props: {
         data:
           typeof content === 'string'
             ? Buffer.from(content, 'utf8')
-            : Buffer.from(content instanceof Uint8Array ? content : new Uint8Array(content)),
+            : Buffer.from(
+                content instanceof Uint8Array ? content : new Uint8Array(content),
+              ),
       },
     }
   }

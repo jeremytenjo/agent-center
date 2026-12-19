@@ -160,8 +160,7 @@ export async function getValidGmailAccessToken(
   props: { account?: string } = {},
 ): Promise<{ accessToken: string }> {
   const { tokens } = await readGmailTokens({ account: props.account })
-  if (!tokens)
-    throw new Error('Gmail is not connected. Connect it in Email.')
+  if (!tokens) throw new Error('Gmail is not connected. Connect it in Email.')
   if (tokens.expiresAt - Date.now() > REFRESH_BUFFER_MS)
     return { accessToken: tokens.accessToken }
 

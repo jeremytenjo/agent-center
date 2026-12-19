@@ -36,7 +36,9 @@ const accountPath = /^\/api\/email\/accounts\/([a-z0-9][a-z0-9-]{0,119})$/
 const threadPath = (suffix = '') =>
   new RegExp(`^/api/email/threads/([A-Za-z0-9_-]{1,200})${suffix}$`)
 
-const attachmentPath = threadPath('/messages/([A-Za-z0-9_-]{1,200})/attachments/(\\d{1,4})')
+const attachmentPath = threadPath(
+  '/messages/([A-Za-z0-9_-]{1,200})/attachments/(\\d{1,4})',
+)
 
 const parse = async <T>(props: {
   schema: z.ZodType<T>

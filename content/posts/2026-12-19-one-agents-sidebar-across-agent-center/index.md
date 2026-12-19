@@ -25,5 +25,4 @@ Now one shared shell keeps the pill-tab header and the resizable Agents rail mou
 
 The title-bar toggle works on every global page now, too, so you can collapse the rail when you want more room and bring it back when you need it. Individual project windows still keep their own project-scoped sidebar.
 
-
 ![The Agents sidebar stays open across Agent Center pages](one-agents-sidebar.mp4)

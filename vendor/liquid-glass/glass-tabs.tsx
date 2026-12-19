@@ -20,7 +20,12 @@ import type { ReactNode } from 'react'
 
 import { GlassLens } from './glass-lens'
 
-export type GlassTabOption<T extends string> = { value: T; label: ReactNode; icon?: ReactNode; 'aria-label'?: string }
+export type GlassTabOption<T extends string> = {
+  value: T
+  label: ReactNode
+  icon?: ReactNode
+  'aria-label'?: string
+}
 
 export type GlassTabsProps<T extends string> = {
   options: readonly GlassTabOption<T>[]
@@ -62,7 +67,11 @@ export function GlassTabs<T extends string>({
   ...aria
 }: GlassTabsProps<T>) {
   const vertical = orientation === 'vertical'
-  const corners = /(^|\s)!?rounded-/.test(className) ? '' : vertical ? stacked[size] : 'rounded-full'
+  const corners = /(^|\s)!?rounded-/.test(className)
+    ? ''
+    : vertical
+      ? stacked[size]
+      : 'rounded-full'
   return (
     <SegmentedControl<T>
       aria-label={aria['aria-label']}
@@ -72,7 +81,7 @@ export function GlassTabs<T extends string>({
       }}
       orientation={orientation}
       name={name}
-      data-glass-host=""
+      data-glass-host=''
       className={`relative isolate inline-flex ${vertical ? 'flex-col items-stretch' : 'items-center'} gap-1 ${corners} bg-black/[0.05] p-1 dark:bg-white/[0.08] ${className}`}
     >
       <GlassLens value={value} orientation={orientation} />
@@ -92,12 +101,14 @@ export function GlassTabs<T extends string>({
             {selected && (
               <span
                 aria-hidden
-                data-glass-highlight=""
+                data-glass-highlight=''
                 className={`absolute inset-0 rounded-full [[data-glass-moving]_&]:opacity-0 ${highlightClassName}`}
               />
             )}
-            {o.icon && <span className="relative z-20 flex">{o.icon}</span>}
-            {o.label !== undefined && o.label !== null && o.label !== '' && <span className="relative z-20">{o.label}</span>}
+            {o.icon && <span className='relative z-20 flex'>{o.icon}</span>}
+            {o.label !== undefined && o.label !== null && o.label !== '' && (
+              <span className='relative z-20'>{o.label}</span>
+            )}
           </SegmentedControlItem>
         )
       })}

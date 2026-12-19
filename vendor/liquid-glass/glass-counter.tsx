@@ -87,7 +87,8 @@ type Column = {
 }
 
 function bezier([x1, y1, x2, y2]: readonly [number, number, number, number]) {
-  const at = (a: number, b: number, t: number) => 3 * a * t * (1 - t) * (1 - t) + 3 * b * t * t * (1 - t) + t * t * t
+  const at = (a: number, b: number, t: number) =>
+    3 * a * t * (1 - t) * (1 - t) + 3 * b * t * t * (1 - t) + t * t * t
   return (x: number) => {
     if (x <= 0) return 0
     if (x >= 1) return 1
@@ -145,7 +146,17 @@ function buildColumns(el: HTMLElement, str: string) {
       cells.push(cell)
     }
     el.appendChild(col)
-    cols.push({ cells, digit: +ch, pos: +ch, from: +ch, total: 0, dir: 1, start: 0, carried: false, done: true })
+    cols.push({
+      cells,
+      digit: +ch,
+      pos: +ch,
+      from: +ch,
+      total: 0,
+      dir: 1,
+      start: 0,
+      carried: false,
+      done: true,
+    })
   }
   return cols
 }
@@ -165,10 +176,20 @@ function look(dist: number, middle: number): Look {
   return {
     angle,
     scale: REEL.sideScale + (middle - REEL.sideScale) * face,
-    back: dist <= 1 ? 1 + (REEL.sideOpacity - 1) * dist : REEL.sideOpacity * (1 - (dist - 1) / (FADE_END - 1)),
+    back:
+      dist <= 1
+        ? 1 + (REEL.sideOpacity - 1) * dist
+        : REEL.sideOpacity * (1 - (dist - 1) / (FADE_END - 1)),
   }
 }
-function place(col: Column, pos: number, spread: number, middle: number, o: Tokens, land: Land | null) {
+function place(
+  col: Column,
+  pos: number,
+  spread: number,
+  middle: number,
+  o: Tokens,
+  land: Land | null,
+) {
   const radius = o.offset / Math.sin(STEP)
   col.cells.forEach((cell, d) => {
     let p = (((d - pos) % 10) + 10) % 10
@@ -239,7 +260,10 @@ function step(c: Column, t: number, o: Tokens) {
       const sn = sp / REEL.landDur
       const w = wave(sn)
       land = {
-        scale: sn < 1 / 6 ? 1 + (REEL.anticScale - 1) * w : 1 - ((REEL.landPeak - 1) * w) / WAVE_TROUGH,
+        scale:
+          sn < 1 / 6
+            ? 1 + (REEL.anticScale - 1) * w
+            : 1 - ((REEL.landPeak - 1) * w) / WAVE_TROUGH,
         lift: -o.anticLift * w,
         opacity: 1,
         arrive,
@@ -261,12 +285,23 @@ export type GlassCounterProps = {
   className?: string
 }
 
-export function GlassCounter({ value, follow = false, locales, format, className }: GlassCounterProps) {
+export function GlassCounter({
+  value,
+  follow = false,
+  locales,
+  format,
+  className,
+}: GlassCounterProps) {
   const text = new Intl.NumberFormat(locales, format).format(value)
   const reel = useRef<HTMLSpanElement>(null)
   // What React itself puts in the reel, once: the number as plain text, there before any script. The drums take its place and React never writes there again.
   const first = useRef(text).current
-  const state = useRef<{ text: string; value: number; cols: Column[] | null; raf: number }>({ text, value, cols: null, raf: 0 })
+  const state = useRef<{
+    text: string
+    value: number
+    cols: Column[] | null
+    raf: number
+  }>({ text, value, cols: null, raf: 0 })
 
   useEffect(() => {
     const el = reel.current
@@ -290,7 +325,12 @@ export function GlassCounter({ value, follow = false, locales, format, className
       return
     }
     const em = parseFloat(getComputedStyle(el).fontSize) || 16
-    const o: Tokens = { offset: REEL.sideOffset * em, sideBlur: sideBlur(em), centerBlur: REEL.centerBlur * em, anticLift: REEL.anticLift * em }
+    const o: Tokens = {
+      offset: REEL.sideOffset * em,
+      sideBlur: sideBlur(em),
+      centerBlur: REEL.centerBlur * em,
+      anticLift: REEL.anticLift * em,
+    }
     const now = performance.now()
     cols.forEach((c, i) => {
       // Each column starts where its drum was, aligned from the right: mid-turn if it was turning, else on its digit of the old number.
@@ -299,13 +339,24 @@ export function GlassCounter({ value, follow = false, locales, format, className
       c.carried = !!was && !was.done
       // Still on its way to the same digit (another column changed): it goes on exactly as it was.
       if (was && c.carried && was.digit === c.digit && was.start <= now) {
-        Object.assign(c, { from: was.from, total: was.total, dir: was.dir, start: was.start, carried: was.carried, landAt: was.landAt, landFrom: was.landFrom, done: false })
+        Object.assign(c, {
+          from: was.from,
+          total: was.total,
+          dir: was.dir,
+          start: was.start,
+          carried: was.carried,
+          landAt: was.landAt,
+          landFrom: was.landFrom,
+          done: false,
+        })
         step(c, now, o)
         return
       }
-      c.from = c.carried ? (((was.pos % 10) + 10) % 10) : +(oldDigits[oldDigits.length - 1 - fromEnd] ?? 0)
+      c.from = c.carried
+        ? ((was.pos % 10) + 10) % 10
+        : +(oldDigits[oldDigits.length - 1 - fromEnd] ?? 0)
       c.dir = dir
-      c.total = (((c.digit - c.from) * dir) % 10 + 10) % 10
+      c.total = ((((c.digit - c.from) * dir) % 10) + 10) % 10
       // A drum caught a hair past its digit goes back to it, not all the way round.
       if (c.carried && c.total > 9.5) {
         c.dir = -dir
@@ -330,13 +381,13 @@ export function GlassCounter({ value, follow = false, locales, format, className
 
   return (
     <span className={className}>
-      <style href="glass-counter" precedence="default">
+      <style href='glass-counter' precedence='default'>
         {CSS}
       </style>
-      <span ref={reel} aria-hidden className="t-reel" suppressHydrationWarning>
+      <span ref={reel} aria-hidden className='t-reel' suppressHydrationWarning>
         {first}
       </span>
-      <span className="sr-only">{text}</span>
+      <span className='sr-only'>{text}</span>
     </span>
   )
 }

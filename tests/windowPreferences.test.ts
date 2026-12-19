@@ -204,13 +204,16 @@ test('homepage window uses a dedicated preferences key for bounds and macOS Spac
         macSpace: { uuid: '11111111-2222-3333-4444-555555555555', id: 2 },
       },
     })
-    assert.deepEqual(readProjectWindowPreferences({ directory, project: homeKey }).bounds, {
-      x: 240,
-      y: 120,
-      width: 1360,
-      height: 880,
-      maximized: false,
-    })
+    assert.deepEqual(
+      readProjectWindowPreferences({ directory, project: homeKey }).bounds,
+      {
+        x: 240,
+        y: 120,
+        width: 1360,
+        height: 880,
+        maximized: false,
+      },
+    )
     assert.equal(
       readProjectWindowPreferences({ directory, project: projectKey }).bounds,
       undefined,
