@@ -126,24 +126,39 @@ export function pushNotificationText(props: {
   }
 }
 
-/** The phone app route a push opens: the conversation, or the feature agent's chat. */
+/** The phone app route a push or inbox notification opens. */
 export function pushRoute(props: {
-  projectId: string
+  projectId?: string
   conversationId?: string
+  personal?: boolean
+  email?: { accountId: string; threadId: string }
   feature?: { featureId: string; agentId?: string }
 }): { url: string; tag: string } {
+  if (props.email)
+    return {
+      url: `/#/email/${encodeURIComponent(props.email.accountId)}/${encodeURIComponent(props.email.threadId)}`,
+      tag: `email:${props.email.accountId}:${props.email.threadId}`,
+    }
+  if (props.personal)
+    return {
+      url: props.conversationId
+        ? `/#/personal/c/${props.conversationId}`
+        : '/#/personal',
+      tag: `personal:${props.conversationId ?? ''}`,
+    }
+  const projectId = props.projectId ?? ''
   if (props.feature)
     return props.feature.agentId
       ? {
-          url: `/#/p/${props.projectId}/f/${props.feature.featureId}/a/${props.feature.agentId}`,
-          tag: `${props.projectId}:${props.feature.featureId}:${props.feature.agentId}`,
+          url: `/#/p/${projectId}/f/${props.feature.featureId}/a/${props.feature.agentId}`,
+          tag: `${projectId}:${props.feature.featureId}:${props.feature.agentId}`,
         }
       : {
-          url: `/#/p/${props.projectId}/f/${props.feature.featureId}`,
-          tag: `${props.projectId}:${props.feature.featureId}`,
+          url: `/#/p/${projectId}/f/${props.feature.featureId}`,
+          tag: `${projectId}:${props.feature.featureId}`,
         }
   return {
-    url: `/#/p/${props.projectId}/c/${props.conversationId ?? ''}`,
-    tag: `${props.projectId}:${props.conversationId ?? ''}`,
+    url: `/#/p/${projectId}/c/${props.conversationId ?? ''}`,
+    tag: `${projectId}:${props.conversationId ?? ''}`,
   }
 }

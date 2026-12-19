@@ -251,6 +251,10 @@ const backgroundServices = createBackgroundServices({
     directory === globalSettingsRoot()
       ? windows.projectsWindow()
       : windows.projectWindow(directory),
+  notifications: {
+    ...notifications.hub,
+    announceLive: notifications.announceLive,
+  },
   reportError,
 })
 

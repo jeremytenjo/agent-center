@@ -1,3 +1,5 @@
+import { PERSONAL_NOTIFICATION_SOURCE } from '../../../src/core/agents/notifications/notifications'
+import { EMAIL_NOTIFICATION_SOURCE } from '../../../src/modules/email/core'
 import {
   detectPushEvents,
   pushNotificationText,
@@ -6,6 +8,7 @@ import {
   type PhonePushSubscription,
   type PushAttention,
   type PushConversation,
+  type PushEvent,
   type PushProjectState,
 } from '../../../src/modules/phoneAccess/core'
 import { phoneProjectId } from '../../../src/modules/phoneAccess/server'
@@ -44,6 +47,13 @@ export function createPhonePushWatcher(props: {
   shouldNotify: () => boolean
   /** Optional per-device suppression (e.g. skip pushes while that phone has the PWA open). */
   shouldNotifyTarget?: (deviceId: string) => boolean
+  /** Optional hook so live approval/question events can also announce on Mac. */
+  onAttentionEvent?: (props: {
+    projectPath: string
+    projectName: string
+    personal: boolean
+    event: PushEvent
+  }) => void
   reportError: (error: unknown) => void
 }) {
   const states = new Map<string, PushProjectState>()
@@ -67,6 +77,16 @@ export function createPhonePushWatcher(props: {
     const notifyTargets = props.shouldNotifyTarget
       ? targets.filter((target) => props.shouldNotifyTarget?.(target.id) !== false)
       : targets
+    events
+      .filter((event) => event.kind === 'approval' || event.kind === 'question')
+      .forEach((event) =>
+        props.onAttentionEvent?.({
+          projectPath: project.path,
+          projectName: project.name,
+          personal: Boolean(project.personal),
+          event,
+        }),
+      )
     if (events.length === 0 || !props.shouldNotify() || notifyTargets.length === 0) return
     const projectId = phoneProjectId({ directory: project.path }).id
     await Promise.all(
@@ -83,10 +103,7 @@ export function createPhonePushWatcher(props: {
           ...(lastAgentText ? { lastAgentText } : {}),
         })
         const route = project.personal
-          ? {
-              url: `/#/personal/c/${event.conversationId}`,
-              tag: `personal:${event.conversationId}`,
-            }
+          ? pushRoute({ personal: true, conversationId: event.conversationId })
           : pushRoute({
               projectId,
               conversationId: event.conversationId,
@@ -143,34 +160,63 @@ export function createPhonePushWatcher(props: {
     return running
   }
 
-  /** Pushes desktop inbox entries: feature agent turns and merge reviews. */
+  /** Pushes desktop inbox entries: feature agent turns, merge reviews, and emails. */
   const announce = async (
     items: {
+      kind?: string
       projectPath: string
       projectName: string
       title: string
       body?: string
       featureId: string
       agentId?: string
+      conversationId?: string
+      isPersonal?: boolean
+      emailAccountId?: string
+      emailThreadId?: string
     }[],
   ): Promise<void> => {
     const targets = props.targets()
     const notifyTargets = props.shouldNotifyTarget
       ? targets.filter((target) => props.shouldNotifyTarget?.(target.id) !== false)
       : targets
-    if (notifyTargets.length === 0 || items.length === 0 || !props.shouldNotify()) return
+    // Regular conversation completions are already pushed at 4s latency by `tick()`.
+    const pushable = items.filter((item) => item.kind !== 'conversation-activity')
+    if (notifyTargets.length === 0 || pushable.length === 0 || !props.shouldNotify())
+      return
     await Promise.all(
-      items.map(async (item) => {
+      pushable.map(async (item) => {
+        const route =
+          item.kind === 'email' || item.projectPath === EMAIL_NOTIFICATION_SOURCE
+            ? item.emailAccountId && item.emailThreadId
+              ? pushRoute({
+                  email: {
+                    accountId: item.emailAccountId,
+                    threadId: item.emailThreadId,
+                  },
+                })
+              : { url: '/#/email', tag: `email:${item.title}` }
+            : item.isPersonal || item.projectPath === PERSONAL_NOTIFICATION_SOURCE
+              ? pushRoute({
+                  personal: true,
+                  ...(item.conversationId ? { conversationId: item.conversationId } : {}),
+                })
+              : item.conversationId && !item.featureId
+                ? pushRoute({
+                    projectId: phoneProjectId({ directory: item.projectPath }).id,
+                    conversationId: item.conversationId,
+                  })
+                : pushRoute({
+                    projectId: phoneProjectId({ directory: item.projectPath }).id,
+                    feature: {
+                      featureId: item.featureId,
+                      ...(item.agentId ? { agentId: item.agentId } : {}),
+                    },
+                  })
         const payload: PhonePushPayload = {
           title: clip(`${item.title} · ${item.projectName}`, 120),
           body: clip(item.body ?? '', 300),
-          ...pushRoute({
-            projectId: phoneProjectId({ directory: item.projectPath }).id,
-            feature: {
-              featureId: item.featureId,
-              ...(item.agentId ? { agentId: item.agentId } : {}),
-            },
-          }),
+          ...route,
         }
         await Promise.all(
           notifyTargets.map(async (target) => {

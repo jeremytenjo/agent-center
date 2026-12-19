@@ -9,7 +9,13 @@ import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { discoverFeatures } from '../../features/discoverFeatures/discoverFeatures'
 import { loadFeatureBundle } from '../../features/loadFeatureBundle/loadFeatureBundle'
 import { readFeatureAgents } from '../featureAgents/featureAgents'
+import {
+  createAgentConversationSummaryReader,
+  getAgentConversation,
+} from '../agentConversations/agentConversations'
 import { readBoundFeature } from '../../runtime/boundFeature/boundFeature'
+
+export const PERSONAL_NOTIFICATION_SOURCE = '__personal__'
 
 /**
  * Notifications are repository-local execution state. They live next to the
@@ -23,14 +29,21 @@ const lockTimeoutMs = 30_000
 const lockRetryMs = 25
 const lockAttempts = 400
 
-export const notificationKindSchema = z.enum(['agent-activity', 'merge-review'])
+export const notificationKindSchema = z.enum([
+  'agent-activity',
+  'merge-review',
+  'conversation-activity',
+  'attention',
+])
 
 export const agentNotificationSchema = z
   .object({
     id: z.string().min(1).max(80),
     kind: notificationKindSchema,
-    featureId: featureIdSchema,
+    featureId: z.string().max(80),
     agentId: z.string().min(1).max(64).optional(),
+    conversationId: z.string().min(1).max(120).optional(),
+    isPersonal: z.boolean().optional(),
     title: z.string().min(1).max(200),
     body: z.string().max(2000).optional(),
     dedupeKey: z.string().min(1).max(500),
@@ -71,6 +84,8 @@ export type NewNotification = {
   kind: NotificationKind
   featureId: string
   agentId?: string
+  conversationId?: string
+  isPersonal?: boolean
   title: string
   body?: string
   dedupeKey: string
@@ -242,6 +257,10 @@ export async function upsertNotifications(props: {
             title: candidate.title,
             ...(candidate.body ? { body: candidate.body } : {}),
             ...(candidate.agentId ? { agentId: candidate.agentId } : {}),
+            ...(candidate.conversationId
+              ? { conversationId: candidate.conversationId }
+              : {}),
+            ...(candidate.isPersonal ? { isPersonal: true } : {}),
             ...(candidate.reviewId ? { reviewId: candidate.reviewId } : {}),
           }
           byKey.set(candidate.dedupeKey, refreshed)
@@ -252,6 +271,10 @@ export async function upsertNotifications(props: {
           kind: candidate.kind,
           featureId: candidate.featureId,
           ...(candidate.agentId ? { agentId: candidate.agentId } : {}),
+          ...(candidate.conversationId
+            ? { conversationId: candidate.conversationId }
+            : {}),
+          ...(candidate.isPersonal ? { isPersonal: true } : {}),
           title: candidate.title,
           ...(candidate.body ? { body: candidate.body } : {}),
           dedupeKey: candidate.dedupeKey,
@@ -432,6 +455,73 @@ export async function syncAgentActivityNotifications(props: {
     }),
   )
   if (pending.length === 0) return { created: [] }
+  const result = await upsertNotifications({ root: props.root, notifications: pending })
+  return { created: result.created }
+}
+
+const clipSnippet = (props: { text: string; length: number }): string => {
+  const flat = props.text.replace(/\s+/g, ' ').trim()
+  return flat.length > props.length ? `${flat.slice(0, props.length - 1)}…` : flat
+}
+
+/**
+ * Turn completed or failed regular agent conversations (including Personal
+ * Assistant) into persistent inbox entries. Only reads a conversation's last
+ * message when its activity timestamp is not already in the notification store.
+ */
+export async function syncConversationActivityNotifications(props: {
+  root: string
+  isPersonal?: boolean
+}): Promise<{ created: AgentNotification[] }> {
+  const reader = createAgentConversationSummaryReader({ root: props.root })
+  const { summaries } = await reader.list().catch(() => ({ summaries: [] }))
+  const candidates = summaries.filter(
+    (summary) =>
+      !summary.archivedAt &&
+      !summary.workingSince &&
+      Boolean(summary.lastActivityAt) &&
+      summary.messageCount > 0,
+  )
+  if (candidates.length === 0) return { created: [] }
+  const existingStore = await readNotificationStore({ root: props.root }).catch(() =>
+    emptyStore(),
+  )
+  const existingKeys = new Set(
+    existingStore.notifications.map((notification) => notification.dedupeKey),
+  )
+  const pending: NewNotification[] = await Promise.all(
+    candidates.map(async (summary): Promise<NewNotification> => {
+      const dedupeKey = `conversation-activity:${summary.id}:${summary.lastActivityAt}`
+      const label = (summary.title?.trim() || summary.typeName).slice(0, 160)
+      const failed = Boolean(summary.lastError)
+      let body: string | undefined = failed
+        ? summary.lastError
+        : existingKeys.has(dedupeKey)
+          ? undefined
+          : await getAgentConversation({ root: props.root, id: summary.id })
+              .then(
+                (conversation) =>
+                  [...conversation.messages]
+                    .reverse()
+                    .find((message) => message.role === 'agent')?.text,
+              )
+              .catch(() => undefined)
+      if (body) body = clipSnippet({ text: body, length: 300 })
+      return {
+        kind: 'conversation-activity',
+        featureId: '',
+        conversationId: summary.id,
+        ...(props.isPersonal ? { isPersonal: true } : {}),
+        title: failed ? `${label} hit an error` : `${label} finished its turn`,
+        ...(body
+          ? { body }
+          : !existingKeys.has(dedupeKey)
+            ? { body: 'Finished its turn.' }
+            : {}),
+        dedupeKey,
+      }
+    }),
+  )
   const result = await upsertNotifications({ root: props.root, notifications: pending })
   return { created: result.created }
 }

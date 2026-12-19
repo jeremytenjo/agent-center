@@ -624,3 +624,161 @@ test('watcher skips pushing to an active phone without replaying once it closes'
     ['phone-locked', 'phone-locked'],
   )
 })
+
+test('email notifications route to email thread and conversation-activity is not double-pushed', async () => {
+  const sent: PhonePushPayload[] = []
+  const watcher = createPhonePushWatcher({
+    projects: () => [],
+    readConversations: async () => [],
+    readAttention: async () => [],
+    readLastAgentText: async () => undefined,
+    targets: () => [{ id: 'phone', subscription }],
+    send: async (_target, payload) => {
+      sent.push(payload)
+      return { gone: false }
+    },
+    forget: () => undefined,
+    shouldNotify: () => true,
+    reportError: (error) => {
+      throw error
+    },
+  })
+  await watcher.announce([
+    {
+      kind: 'email',
+      projectPath: '__email__',
+      projectName: 'me@example.com',
+      title: 'Design review',
+      body: 'Alice — Looks good',
+      featureId: '',
+      emailAccountId: 'acct-1',
+      emailThreadId: 'thr-99',
+    },
+    {
+      kind: 'conversation-activity',
+      projectPath: '/repo',
+      projectName: 'Repo',
+      title: 'Fix build finished its turn',
+      body: 'Done.',
+      featureId: '',
+      conversationId: 'c-1',
+    },
+  ])
+  assert.deepEqual(sent, [
+    {
+      title: 'Design review · me@example.com',
+      body: 'Alice — Looks good',
+      url: '/#/email/acct-1/thr-99',
+      tag: 'email:acct-1:thr-99',
+    },
+  ])
+})
+
+test('gateway serves the unified host notification inbox and syncs read and archive', async () => {
+  const root = temporary()
+  mkdirSync(join(root, 'phone'))
+  writeFileSync(join(root, 'phone', 'phone.html'), '<!doctype html>')
+  const devices = createPhoneDevices({ file: join(root, 'devices.json') })
+  const pairing = createPhonePairing()
+  const readCalls: ({ projectPath: string; id: string }[] | undefined)[] = []
+  const archiveCalls: { archived: boolean; items?: { projectPath: string; id: string }[] }[] = []
+  const gateway = createPhoneGateway({
+    port: 0,
+    staticDirectory: join(root, 'phone'),
+    devices,
+    pairing,
+    projects: () => [{ name: 'Repo', path: '/repo', available: true }],
+    serverFor: async () => ({ url: 'http://127.0.0.1:1' }),
+    pushPublicKey: () => 'public-key',
+    notifications: {
+      list: async () => ({
+        unreadCount: 2,
+        errors: [],
+        notifications: [
+          {
+            id: 'n-conv',
+            kind: 'conversation-activity',
+            featureId: '',
+            conversationId: 'c-7',
+            title: 'Refactor finished its turn',
+            body: 'All green.',
+            dedupeKey: 'k1',
+            createdAt: '2026-12-19T10:00:00.000Z',
+            projectName: 'Repo',
+            projectPath: '/repo',
+          },
+          {
+            id: 'email:acct-1:thr-2',
+            kind: 'email',
+            featureId: '',
+            title: 'Hello',
+            dedupeKey: 'k2',
+            createdAt: '2026-12-19T09:00:00.000Z',
+            emailAccountId: 'acct-1',
+            emailThreadId: 'thr-2',
+            emailAccountLabel: 'me@example.com',
+            projectName: 'me@example.com',
+            projectPath: '__email__',
+          },
+        ],
+      }),
+      markRead: async (options) => {
+        readCalls.push(options.items)
+      },
+      archive: async (options) => {
+        archiveCalls.push(options)
+      },
+    },
+    reportError: () => undefined,
+  })
+  await gateway.listen()
+  const base = `http://127.0.0.1:${gateway.port()}`
+  const json = { 'Sec-Fetch-Site': 'same-origin', 'Content-Type': 'application/json' }
+  try {
+    const paired = await fetch(`${base}/gateway/pair`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ code: pairing.issue().code, name: 'iPhone' }),
+    })
+    const cookie = (paired.headers.get('set-cookie') ?? '').split(';')[0] ?? ''
+    const listRes = await fetch(`${base}/gateway/notifications`, {
+      headers: { cookie },
+    })
+    assert.equal(listRes.status, 200)
+    const payload = (await listRes.json()) as {
+      unreadCount: number
+      notifications: { id: string; sourceId: string; url: string }[]
+    }
+    const projectId = phoneProjectId({ directory: '/repo' }).id
+    assert.equal(payload.unreadCount, 2)
+    assert.deepEqual(
+      payload.notifications.map((n) => [n.id, n.sourceId, n.url]),
+      [
+        ['n-conv', projectId, `/#/p/${projectId}/c/c-7`],
+        ['email:acct-1:thr-2', 'email', '/#/email/acct-1/thr-2'],
+      ],
+    )
+    const readRes = await fetch(`${base}/gateway/notifications/read`, {
+      method: 'POST',
+      headers: { ...json, cookie },
+      body: JSON.stringify({ items: [{ sourceId: projectId, id: 'n-conv' }] }),
+    })
+    assert.equal(readRes.status, 200)
+    assert.deepEqual(readCalls, [[{ projectPath: '/repo', id: 'n-conv' }]])
+
+    const archiveRes = await fetch(`${base}/gateway/notifications/archive`, {
+      method: 'POST',
+      headers: { ...json, cookie },
+      body: JSON.stringify({
+        archived: true,
+        items: [{ sourceId: 'email', id: 'email:acct-1:thr-2' }],
+      }),
+    })
+    assert.equal(archiveRes.status, 200)
+    assert.deepEqual(archiveCalls, [
+      { archived: true, items: [{ projectPath: '__email__', id: 'email:acct-1:thr-2' }] },
+    ])
+  } finally {
+    await gateway.close()
+  }
+})

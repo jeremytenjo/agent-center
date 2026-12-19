@@ -8,6 +8,7 @@ import {
   CircleAlertIcon,
   InboxIcon,
   MailIcon,
+  MessageSquareIcon,
   Undo2Icon,
 } from 'lucide-react'
 import { Popover as PopoverPrimitive } from 'radix-ui'
@@ -36,9 +37,11 @@ export type NotificationScopeView =
 
 export type NotificationItem = {
   id: string
-  kind: 'agent-activity' | 'merge-review' | 'email'
+  kind: 'agent-activity' | 'merge-review' | 'conversation-activity' | 'attention' | 'email'
   featureId: string
   agentId?: string
+  conversationId?: string
+  isPersonal?: boolean
   title: string
   body?: string
   dedupeKey: string
@@ -462,6 +465,11 @@ export function NotificationPopover(props: {
                           aria-hidden='true'
                           className='size-3 shrink-0 text-info'
                         />
+                      ) : notification.kind === 'conversation-activity' ? (
+                        <MessageSquareIcon
+                          aria-hidden='true'
+                          className='size-3 shrink-0 text-primary'
+                        />
                       ) : (
                         <span
                           className={cn(
@@ -505,7 +513,11 @@ export function NotificationPopover(props: {
                           ? 'Merge review'
                           : notification.kind === 'email'
                             ? 'Email'
-                            : 'Agent activity'}
+                            : notification.kind === 'conversation-activity'
+                              ? 'Conversation'
+                              : notification.kind === 'attention'
+                                ? 'Needs input'
+                                : 'Agent activity'}
                       </span>
                       <span aria-hidden='true'>·</span>
                       <span className='shrink-0'>

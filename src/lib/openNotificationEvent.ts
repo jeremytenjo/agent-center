@@ -21,6 +21,13 @@ export function requestOpenNotification(notification: NotificationItem): void {
     window.location.hash = `#/email${accountSegment}${query}`
     return
   }
+  if (notification.isPersonal || notification.projectPath === '__personal__') {
+    const query = notification.conversationId
+      ? `?conversation=${encodeURIComponent(notification.conversationId)}`
+      : ''
+    window.location.hash = `#/personal-assistant${query}`
+    return
+  }
   pending = notification
   openAgentRail()
   window.dispatchEvent(new Event(OPEN_NOTIFICATION_EVENT))

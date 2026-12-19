@@ -77,6 +77,70 @@ export async function removePushSubscription(): Promise<void> {
   if (!response.ok) throw new Error(`${response.status} ${response.statusText}`)
 }
 
+export const phoneNotificationSchema = z.object({
+  id: z.string(),
+  sourceId: z.string(),
+  kind: z.enum([
+    'agent-activity',
+    'merge-review',
+    'conversation-activity',
+    'attention',
+    'email',
+  ]),
+  title: z.string(),
+  body: z.string().optional(),
+  projectName: z.string(),
+  url: z.string(),
+  createdAt: z.string(),
+  readAt: z.string().optional(),
+  archivedAt: z.string().optional(),
+})
+
+export type PhoneNotification = z.infer<typeof phoneNotificationSchema>
+
+const phoneNotificationsResponseSchema = z.object({
+  notifications: z.array(phoneNotificationSchema),
+  unreadCount: z.number(),
+})
+
+export type PhoneNotificationsResponse = z.infer<typeof phoneNotificationsResponseSchema>
+
+export const readPhoneNotifications = (props?: {
+  includeArchived?: boolean
+  refresh?: boolean
+}) => {
+  const query = new URLSearchParams()
+  if (props?.includeArchived) query.set('includeArchived', '1')
+  if (props?.refresh) query.set('refresh', '1')
+  const suffix = query.toString() ? `?${query.toString()}` : ''
+  return gatewayRequest({
+    path: `/gateway/notifications${suffix}`,
+    schema: phoneNotificationsResponseSchema,
+  })
+}
+
+export const markPhoneNotificationsRead = (props?: {
+  items?: { sourceId: string; id: string }[]
+}) =>
+  gatewayRequest({
+    path: '/gateway/notifications/read',
+    schema: z.object({ ok: z.boolean() }),
+    body: props?.items ? { items: props.items } : {},
+  })
+
+export const archivePhoneNotifications = (props: {
+  archived: boolean
+  items?: { sourceId: string; id: string }[]
+}) =>
+  gatewayRequest({
+    path: '/gateway/notifications/archive',
+    schema: z.object({ ok: z.boolean() }),
+    body: {
+      archived: props.archived,
+      ...(props.items ? { items: props.items } : {}),
+    },
+  })
+
 /** Reports whether the phone PWA is open in the foreground so pushes stay quiet while open. */
 export function reportPhonePresence(props: { active: boolean }): void {
   void fetch('/gateway/presence', {

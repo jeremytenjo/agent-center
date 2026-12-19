@@ -30,6 +30,7 @@ import { PhoneFeature } from '../PhoneFeature/PhoneFeature'
 import { PhoneFeatureAgent } from '../PhoneFeatureAgent/PhoneFeatureAgent'
 import { PhoneFeatures } from '../PhoneFeatures/PhoneFeatures'
 import { PhoneHeader } from '../PhoneHeader/PhoneHeader'
+import { PhoneNotificationToast } from '../PhoneNotificationInbox/PhoneNotificationInbox'
 import { PhoneHq } from '../PhoneHq/PhoneHq'
 import { PhoneHqPage } from '../PhoneHqPage/PhoneHqPage'
 import { PhonePairing } from '../PhonePairing/PhonePairing'
@@ -193,6 +194,7 @@ export function PhoneApp() {
 
   return (
     <>
+      <PhoneNotificationToast enabled={paired} />
       {route.name === 'personal' ? (
         <PhonePersonalAssistant tab={route.tab} />
       ) : route.name === 'email' ? (

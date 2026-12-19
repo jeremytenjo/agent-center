@@ -1,5 +1,6 @@
 import type { BrowserWindow } from 'electron'
 
+import { PERSONAL_NOTIFICATION_SOURCE } from '../../../src/core/agents/notifications/notifications'
 import type { HostNotification } from '../notificationProtocol'
 
 type NotificationWindow = {
@@ -20,7 +21,11 @@ export async function openHostNotificationTarget<
   openProjectsWindow: () => Promise<void>
 }): Promise<{ opened: true }> {
   const { item } = props
-  if (item.kind === 'email') {
+  const opensInGlobalWindow =
+    item.kind === 'email' ||
+    item.projectPath === PERSONAL_NOTIFICATION_SOURCE ||
+    ('isPersonal' in item && item.isPersonal === true)
+  if (opensInGlobalWindow) {
     const open = props.recentWindow()
     if (open && !open.window.isDestroyed()) {
       props.focusWindow(open)

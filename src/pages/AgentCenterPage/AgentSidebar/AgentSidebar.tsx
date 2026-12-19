@@ -1033,25 +1033,24 @@ export function AgentSidebar(props: {
   }
   const openNotification = useCallback(
     (notification: NotificationItem): void => {
+      if (notification.conversationId && !notification.featureId) {
+        openConversation(notification.conversationId)
+        return
+      }
       void (async () => {
         const fresh = await mutateAgents().catch(() => undefined)
         const pool = fresh?.features ?? features ?? []
-        const target = resolveNotificationTarget({
-          notification,
-          features: pool,
-        })
-        if (!target) return
-        const feature = pool.find((candidate) => candidate.id === target.featureId)
-        if (!feature) return
+        const target = resolveNotificationTarget({ notification, features: pool })
+        const feature = target
+          ? pool.find((candidate) => candidate.id === target.featureId)
+          : undefined
+        if (!target || !feature) return
         setSelectedFeature(feature)
         setSelectedAgentId(target.agentId)
         setSelectedConversationId(null)
         setSearch('')
         requestComposerFocus()
-        writeAgentCenterParams({
-          featureId: feature.id,
-          agentId: target.agentId,
-        })
+        writeAgentCenterParams({ featureId: feature.id, agentId: target.agentId })
       })()
     },
     [features, mutateAgents],

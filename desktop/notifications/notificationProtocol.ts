@@ -12,6 +12,7 @@ export type NotificationWorkerRequest =
       type: 'list'
       includeArchived: boolean
       projects: { name: string; path: string; sync: ProjectSyncMode }[]
+      personal?: { root: string; sync: 'none' | 'background' | 'full' }
       email?: { root: string; sync: 'none' | 'background' | 'full' }
     }
   | {
@@ -20,6 +21,7 @@ export type NotificationWorkerRequest =
       archived: boolean
       /** Without `ids`, every notification in that project is changed. */
       targets: { path: string; ids?: string[] }[]
+      personal?: { root: string; ids?: string[] }
       email?: { root: string; ids?: string[] }
     }
   | {
@@ -27,6 +29,7 @@ export type NotificationWorkerRequest =
       type: 'read'
       /** Without `ids`, every notification in that project is marked read. */
       targets: { path: string; ids?: string[] }[]
+      personal?: { root: string; ids?: string[] }
       email?: { root: string; ids?: string[] }
     }
 

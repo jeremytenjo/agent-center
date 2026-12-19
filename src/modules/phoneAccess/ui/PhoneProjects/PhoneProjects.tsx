@@ -7,6 +7,7 @@ import { Skeleton } from '../../../../components/ui/skeleton'
 import { ErrorState } from '../../../../components/ui/Ui'
 import { phoneProjectLogoUrl, readPhoneProjects } from '../gatewayApi/gatewayApi'
 import { PhoneHeader } from '../PhoneHeader/PhoneHeader'
+import { PhoneNotificationBell } from '../PhoneNotificationInbox/PhoneNotificationInbox'
 import { PhoneNotifications } from '../PhoneNotifications/PhoneNotifications'
 import { phoneHref } from '../phoneRoute/phoneRoute'
 import { preloadPhoneEndpoint } from '../utils/phoneSwr/phoneSwr'
@@ -49,6 +50,7 @@ export function PhoneProjects() {
       <PhoneHeader
         title='Projects'
         {...(data ? { subtitle: `${projects.length} registered` } : {})}
+        action={<PhoneNotificationBell />}
       />
       <main className='flex flex-col gap-2.5 p-3 pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]'>
         <PhoneNotifications variant='banner' />

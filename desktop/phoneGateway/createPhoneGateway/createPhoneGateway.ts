@@ -6,16 +6,20 @@ import {
   type ServerResponse,
 } from 'node:http'
 
+import { PERSONAL_NOTIFICATION_SOURCE } from '../../../src/core/agents/notifications/notifications'
+import { EMAIL_NOTIFICATION_SOURCE } from '../../../src/modules/email/core'
 import {
   isPersonalPhoneApiRequestAllowed,
   isPhoneApiRequestAllowed,
   phonePushSubscriptionSchema,
+  pushRoute,
 } from '../../../src/modules/phoneAccess/core'
 import {
   phoneProjectId,
   type PhoneDevices,
   type PhonePairingCodes,
 } from '../../../src/modules/phoneAccess/server'
+import type { HostNotification, HostNotificationList } from '../../notifications/notificationProtocol'
 import { servePhoneStatic } from '../servePhoneStatic/servePhoneStatic'
 
 export const PHONE_COOKIE = 'ac_phone'
@@ -119,6 +123,15 @@ export function createPhoneGateway(props: {
   pushPublicKey: () => string
   /** The project's logo as a `data:` URL, when it has one. */
   projectLogo?: (directory: string) => Promise<string | undefined>
+  /** Shared host notification inbox, exposed to paired phones with opaque source ids. */
+  notifications?: {
+    list: (options: { includeArchived: boolean; refresh: boolean }) => Promise<HostNotificationList>
+    markRead: (options: { items?: { projectPath: string; id: string }[] }) => Promise<void>
+    archive: (options: {
+      archived: boolean
+      items?: { projectPath: string; id: string }[]
+    }) => Promise<void>
+  }
   /** Optional clock override for tests. */
   now?: () => number
   reportError: (error: unknown) => void
@@ -131,6 +144,76 @@ export function createPhoneGateway(props: {
     props
       .projects()
       .find((project) => phoneProjectId({ directory: project.path }).id === id)
+
+  const toPhoneNotification = (item: HostNotification) => {
+    const isEmail =
+      item.kind === 'email' || item.projectPath === EMAIL_NOTIFICATION_SOURCE
+    const isPersonal =
+      item.projectPath === PERSONAL_NOTIFICATION_SOURCE ||
+      ('isPersonal' in item && item.isPersonal === true)
+    const sourceId = isEmail
+      ? 'email'
+      : isPersonal
+        ? 'personal'
+        : phoneProjectId({ directory: item.projectPath }).id
+    const route = isEmail
+      ? item.kind === 'email'
+        ? pushRoute({
+            email: { accountId: item.emailAccountId, threadId: item.emailThreadId },
+          })
+        : { url: '/#/email', tag: `email:${item.id}` }
+      : isPersonal
+        ? pushRoute({
+            personal: true,
+            ...('conversationId' in item && item.conversationId
+              ? { conversationId: item.conversationId }
+              : {}),
+          })
+        : 'conversationId' in item && item.conversationId && !item.featureId
+          ? pushRoute({ projectId: sourceId, conversationId: item.conversationId })
+          : pushRoute({
+              projectId: sourceId,
+              feature: {
+                featureId: item.featureId,
+                ...('agentId' in item && item.agentId ? { agentId: item.agentId } : {}),
+              },
+            })
+    return {
+      id: item.id,
+      sourceId,
+      kind: item.kind,
+      title: item.title,
+      ...(item.body ? { body: item.body } : {}),
+      projectName: item.projectName,
+      url: route.url,
+      createdAt: item.createdAt,
+      ...(item.readAt ? { readAt: item.readAt } : {}),
+      ...(item.archivedAt ? { archivedAt: item.archivedAt } : {}),
+    }
+  }
+
+  const resolveNotificationItems = (
+    raw: unknown,
+  ): { projectPath: string; id: string }[] | undefined => {
+    if (!Array.isArray(raw)) return undefined
+    const resolved: { projectPath: string; id: string }[] = []
+    raw.forEach((entry) => {
+      if (!entry || typeof entry !== 'object') return
+      const { sourceId, id } = entry as { sourceId?: unknown; id?: unknown }
+      if (typeof sourceId !== 'string' || typeof id !== 'string' || !id) return
+      if (sourceId === 'email') {
+        resolved.push({ projectPath: EMAIL_NOTIFICATION_SOURCE, id })
+        return
+      }
+      if (sourceId === 'personal') {
+        resolved.push({ projectPath: PERSONAL_NOTIFICATION_SOURCE, id })
+        return
+      }
+      const project = projectById(sourceId)
+      if (project) resolved.push({ projectPath: project.path, id })
+    })
+    return resolved
+  }
 
   const proxy = async (input: {
     request: IncomingMessage
@@ -250,6 +333,48 @@ export function createPhoneGateway(props: {
       if (body.active === true) activeDevices.set(device.id, currentTime())
       else activeDevices.delete(device.id)
       return sendJson(response, 200, { active: body.active === true })
+    }
+
+    if (url.pathname === '/gateway/notifications' && method === 'GET' && device) {
+      if (!props.notifications)
+        return sendJson(response, 200, { notifications: [], unreadCount: 0 })
+      const includeArchived = url.searchParams.get('includeArchived') === '1'
+      const refresh = url.searchParams.get('refresh') === '1'
+      const view = await props.notifications.list({ includeArchived, refresh })
+      return sendJson(response, 200, {
+        notifications: view.notifications.map(toPhoneNotification),
+        unreadCount: view.unreadCount,
+      })
+    }
+
+    if (url.pathname === '/gateway/notifications/read' && method === 'POST' && device) {
+      if (props.notifications) {
+        const body = (await readJsonBody(request).catch(() => ({}))) as {
+          items?: unknown
+        }
+        const items = resolveNotificationItems(body.items)
+        await props.notifications.markRead(items ? { items } : {})
+      }
+      return sendJson(response, 200, { ok: true })
+    }
+
+    if (
+      url.pathname === '/gateway/notifications/archive' &&
+      method === 'POST' &&
+      device
+    ) {
+      if (props.notifications) {
+        const body = (await readJsonBody(request).catch(() => ({}))) as {
+          archived?: unknown
+          items?: unknown
+        }
+        const items = resolveNotificationItems(body.items)
+        await props.notifications.archive({
+          archived: body.archived !== false,
+          ...(items ? { items } : {}),
+        })
+      }
+      return sendJson(response, 200, { ok: true })
     }
 
     if (url.pathname === '/gateway/projects' && method === 'GET')

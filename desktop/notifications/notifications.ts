@@ -1,3 +1,4 @@
+import { PERSONAL_NOTIFICATION_SOURCE } from '../../src/core/agents/notifications/notifications'
 import { EMAIL_NOTIFICATION_SOURCE } from '../../src/modules/email/core'
 import type {
   HostNotification,
@@ -78,6 +79,8 @@ export function createNotificationHub(props: {
   projects: () => HubProject[]
   /** The open project, which also syncs merge reviews. */
   currentProject: () => string | undefined
+  /** Global settings root that stores Personal Assistant conversations. */
+  personalRoot?: () => string | undefined
   /** Global settings root that stores connected email accounts. */
   emailRoot?: () => string | undefined
   shouldAnnounce: () => boolean
@@ -133,6 +136,7 @@ export function createNotificationHub(props: {
     sync: 'none' | 'background' | 'full'
   }): Promise<HostNotificationList> => {
     const current = props.currentProject()
+    const personalRoot = props.personalRoot?.()
     const emailRoot = props.emailRoot?.()
     const projects = await request({
       type: 'list',
@@ -146,6 +150,7 @@ export function createNotificationHub(props: {
               : 'activity'
         return { ...project, sync }
       }),
+      ...(personalRoot ? { personal: { root: personalRoot, sync: options.sync } } : {}),
       ...(emailRoot ? { email: { root: emailRoot, sync: options.sync } } : {}),
     })
     return mergeProjectNotifications({ projects })
@@ -173,10 +178,14 @@ export function createNotificationHub(props: {
     return polling
   }
 
-  /** Which projects and email entries an archive or read request touches. */
+  /** Which projects, Personal Assistant, and email entries an archive or read request touches. */
   const targetsFor = (options: { items?: { projectPath: string; id: string }[] }) => {
     const known = new Set(props.projects().map((project) => project.path))
+    const personalRoot = props.personalRoot?.()
     const emailRoot = props.emailRoot?.()
+    const personalIds = options.items
+      ?.filter((item) => item.projectPath === PERSONAL_NOTIFICATION_SOURCE)
+      .map((item) => item.id)
     const emailIds = options.items
       ?.filter((item) => item.projectPath === EMAIL_NOTIFICATION_SOURCE)
       .map((item) => item.id)
@@ -190,11 +199,19 @@ export function createNotificationHub(props: {
               .map((item) => item.id),
           }))
       : [...known].map((path) => ({ path }))
+    const personal =
+      personalRoot && (!options.items || (personalIds && personalIds.length > 0))
+        ? { root: personalRoot, ...(personalIds ? { ids: personalIds } : {}) }
+        : undefined
     const email =
       emailRoot && (!options.items || (emailIds && emailIds.length > 0))
         ? { root: emailRoot, ...(emailIds ? { ids: emailIds } : {}) }
         : undefined
-    return { targets, ...(email ? { email } : {}) }
+    return {
+      targets,
+      ...(personal ? { personal } : {}),
+      ...(email ? { email } : {}),
+    }
   }
 
   const changed = async (): Promise<void> => {

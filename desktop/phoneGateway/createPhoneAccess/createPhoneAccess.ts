@@ -1,8 +1,9 @@
 import path from 'node:path'
 
-import { BrowserWindow, powerMonitor, shell } from 'electron'
+import { shell } from 'electron'
 import { z } from 'zod'
 
+import { PERSONAL_NOTIFICATION_SOURCE } from '../../../src/core/agents/notifications/notifications'
 import type {
   PhoneAccessSettings,
   PhoneAccessStatus,
@@ -17,6 +18,11 @@ import {
 } from '../../../src/modules/phoneAccess/server'
 import type { AppHeadlessServers } from '../../headlessServers/createAppHeadlessServers/createAppHeadlessServers'
 import { ipcRouteFor } from '../../ipcRoutes/ipcRoute'
+import { isPersonAtMac } from '../../notifications/isPersonAtMac/isPersonAtMac'
+import type {
+  HostNotification,
+  HostNotificationList,
+} from '../../notifications/notificationProtocol'
 import { readProjectLogo } from '../../projects/projects'
 import { createPhoneGateway } from '../createPhoneGateway/createPhoneGateway'
 import { createPhonePushWatcher } from '../createPhonePushWatcher/createPhonePushWatcher'
@@ -39,13 +45,8 @@ function gatewayPort(): number {
     : PHONE_GATEWAY_PORT
 }
 
-/** Seconds without input after which a focused window no longer means the person is at the Mac. */
-const AWAY_AFTER_IDLE_SECONDS = 120
-
 /** Phones stay quiet while an Agent Center window has focus and the Mac is in use. */
-const personAway = (): boolean =>
-  BrowserWindow.getFocusedWindow() === null ||
-  powerMonitor.getSystemIdleTime() >= AWAY_AFTER_IDLE_SECONDS
+const personAway = (): boolean => !isPersonAtMac().atMac
 
 const messageOf = (error: unknown): string =>
   (error as NodeJS.ErrnoException)?.code === 'EADDRINUSE'
@@ -68,6 +69,16 @@ export function createPhoneAccess(props: {
   windowServerUrl: (directory: string) => string | undefined
   /** Shared windowless project servers for projects without an open window. */
   headless: Pick<AppHeadlessServers, 'urlFor' | 'holdStream'>
+  /** Shared desktop notification hub, exposed to the PWA inbox and live Mac banners. */
+  notifications?: {
+    list: (options: { includeArchived: boolean; refresh: boolean }) => Promise<HostNotificationList>
+    markRead: (options: { items?: { projectPath: string; id: string }[] }) => Promise<void>
+    archive: (options: {
+      archived: boolean
+      items?: { projectPath: string; id: string }[]
+    }) => Promise<void>
+    announceLive?: (item: HostNotification) => void
+  }
   reportError: (error: unknown) => void
 }) {
   const files = () => phoneAccessFiles({ root: props.settingsRoot() })
@@ -100,6 +111,7 @@ export function createPhoneAccess(props: {
     },
     pushPublicKey: () => keys().publicKey,
     projectLogo: async (directory) => (await readProjectLogo({ directory })).favicon,
+    ...(props.notifications ? { notifications: props.notifications } : {}),
     reportError: props.reportError,
   })
 
@@ -122,6 +134,26 @@ export function createPhoneAccess(props: {
     forget: (id) => void devices.setPush({ id, subscription: null }),
     shouldNotify: personAway,
     shouldNotifyTarget: (id) => !gateway.isDeviceActive({ id }).active,
+    onAttentionEvent: ({ projectPath, projectName, personal, event }) => {
+      if (event.kind !== 'approval' && event.kind !== 'question') return
+      props.notifications?.announceLive?.({
+        id: `attention:${event.kind}:${event.conversationId}`,
+        kind: 'attention',
+        featureId: event.feature?.featureId ?? '',
+        ...(event.feature?.agentId ? { agentId: event.feature.agentId } : {}),
+        conversationId: event.conversationId,
+        ...(personal ? { isPersonal: true } : {}),
+        title:
+          event.kind === 'approval'
+            ? `${event.title} needs approval`
+            : `${event.title} has a question`,
+        body: event.detail,
+        dedupeKey: `attention:${event.kind}:${event.conversationId}`,
+        createdAt: new Date().toISOString(),
+        projectName,
+        projectPath: personal ? PERSONAL_NOTIFICATION_SOURCE : projectPath,
+      })
+    },
     reportError: props.reportError,
   })
 

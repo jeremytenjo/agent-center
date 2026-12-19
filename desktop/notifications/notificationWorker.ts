@@ -1,9 +1,11 @@
 import { syncMergeReviews } from '../../src/core/agents/mergeReview/mergeReview'
 import {
   listNotifications,
+  PERSONAL_NOTIFICATION_SOURCE,
   setNotificationsArchived,
   setNotificationsRead,
   syncAgentActivityNotifications,
+  syncConversationActivityNotifications,
 } from '../../src/core/agents/notifications/notifications'
 import {
   EMAIL_NOTIFICATION_SOURCE,
@@ -74,16 +76,56 @@ async function listEmailSource(props: {
   return entries
 }
 
+async function listPersonalSource(props: {
+  root: string
+  sync: 'none' | 'background' | 'full'
+  includeArchived: boolean
+}): Promise<ProjectNotifications[]> {
+  try {
+    if (props.sync !== 'none') {
+      await syncConversationActivityNotifications({
+        root: props.root,
+        isPersonal: true,
+      })
+    }
+    const view = await listNotifications({
+      root: props.root,
+      scope: { kind: 'global' },
+      includeArchived: props.includeArchived,
+    })
+    if (view.notifications.length === 0) return []
+    return [
+      {
+        name: 'Personal Assistant',
+        path: PERSONAL_NOTIFICATION_SOURCE,
+        notifications: view.notifications,
+      },
+    ]
+  } catch (error) {
+    return [
+      {
+        name: 'Personal Assistant',
+        path: PERSONAL_NOTIFICATION_SOURCE,
+        notifications: [],
+        error: message(error),
+      },
+    ]
+  }
+}
+
 async function handle(
   request: NotificationWorkerRequest,
 ): Promise<NotificationWorkerResponse['result']> {
   if (request.type === 'list') {
-    const [projects, emailEntries] = await Promise.all([
+    const [projects, personalEntries, emailEntries] = await Promise.all([
       Promise.all(
         request.projects.map(async (project): Promise<ProjectNotifications> => {
           try {
             if (project.sync !== 'none') {
-              await syncAgentActivityNotifications({ root: project.path })
+              await Promise.all([
+                syncAgentActivityNotifications({ root: project.path }),
+                syncConversationActivityNotifications({ root: project.path }),
+              ])
               // Merge reviews read git state, so the host asks for them only for the
               // open project or an explicit refresh.
               if (project.sync === 'full')
@@ -109,6 +151,13 @@ async function handle(
           }
         }),
       ),
+      request.personal
+        ? listPersonalSource({
+            root: request.personal.root,
+            sync: request.personal.sync,
+            includeArchived: request.includeArchived,
+          })
+        : Promise.resolve([]),
       request.email
         ? listEmailSource({
             root: request.email.root,
@@ -117,7 +166,7 @@ async function handle(
           })
         : Promise.resolve([]),
     ])
-    return { projects: [...projects, ...emailEntries] }
+    return { projects: [...projects, ...personalEntries, ...emailEntries] }
   }
   if (request.type === 'read') {
     await Promise.all([
@@ -128,6 +177,15 @@ async function handle(
           ...(target.ids ? { ids: target.ids } : {}),
         }),
       ),
+      ...(request.personal
+        ? [
+            setNotificationsRead({
+              root: request.personal.root,
+              scope: { kind: 'global' },
+              ...(request.personal.ids ? { ids: request.personal.ids } : {}),
+            }),
+          ]
+        : []),
       ...(request.email
         ? [
             setEmailNotificationsRead({
@@ -148,6 +206,16 @@ async function handle(
         archived: request.archived,
       }),
     ),
+    ...(request.personal
+      ? [
+          setNotificationsArchived({
+            root: request.personal.root,
+            scope: { kind: 'global' },
+            ...(request.personal.ids ? { ids: request.personal.ids } : {}),
+            archived: request.archived,
+          }),
+        ]
+      : []),
     ...(request.email
       ? [
           setEmailNotificationsArchived({

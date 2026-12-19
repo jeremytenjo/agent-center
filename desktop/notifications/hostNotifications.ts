@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { appRoute } from '../appWindows/appWindow'
 import type { WindowRegistry } from '../appWindows/windowRegistry'
 import { trayCountTitle } from '../tray/tray'
+import { isPersonAtMac } from './isPersonAtMac/isPersonAtMac'
 import type { HostNotification } from './notificationProtocol'
 import { createNotificationHub } from './notifications'
 import { openHostNotificationTarget } from './openHostNotification/openHostNotification'
@@ -47,6 +48,17 @@ export function createHostNotifications(props: {
       openProjectsWindow: props.openProjectsWindow,
     })
 
+  const showNativeNotification = (item: HostNotification): void => {
+    if (!Notification.isSupported()) return
+    const notification = new Notification({
+      title: item.title,
+      subtitle: item.projectName,
+      ...(item.body ? { body: item.body } : {}),
+    })
+    notification.on('click', () => void open(item).catch(() => undefined))
+    notification.show()
+  }
+
   const hub = createNotificationHub({
     worker: () => {
       const child = utilityProcess.fork(
@@ -65,18 +77,10 @@ export function createHostNotifications(props: {
     },
     projects: props.projects,
     currentProject: () => windows.recentProject()?.project,
+    personalRoot: props.emailRoot,
     emailRoot: props.emailRoot,
-    shouldAnnounce: () => !windows.live().some((item) => item.window.isFocused()),
-    announce: (item) => {
-      if (!Notification.isSupported()) return
-      const notification = new Notification({
-        title: item.title,
-        subtitle: item.projectName,
-        ...(item.body ? { body: item.body } : {}),
-      })
-      notification.on('click', () => void open(item).catch(() => undefined))
-      notification.show()
-    },
+    shouldAnnounce: () => !isPersonAtMac().atMac,
+    announce: showNativeNotification,
     onChange: () => {
       windows.sendToAll('notifications:changed')
       props.onChange()
@@ -164,6 +168,10 @@ export function createHostNotifications(props: {
     hub,
     open,
     routes,
+    /** Shows a native macOS banner for a live event (e.g. approval/question) when the person is away. */
+    announceLive(item: HostNotification): void {
+      if (!isPersonAtMac().atMac) showNativeNotification(item)
+    },
     /** Polls the projects now and then every 30 seconds. */
     startPolling(): void {
       void hub.poll().catch(() => undefined)
