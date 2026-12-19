@@ -85,7 +85,7 @@ export async function loadFeatureDetail(props: {
     state: bundle.state,
     planVersion: bundle.planVersion,
     validation,
-    merge: inspectMergeGate({
+    merge: await inspectMergeGate({
       root: props.root,
       feature: bundle.feature,
       state: bundle.state,

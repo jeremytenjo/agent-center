@@ -1,4 +1,4 @@
-import { runGitSync, type GitResult } from '../../git/runGit/runGit'
+import { runGit, runGitSync, type GitResult } from '../../git/runGit/runGit'
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
 import type { FeatureState } from '../../../schemas/state.schema'
 
@@ -7,6 +7,18 @@ type MergeGate = { status: 'merged' | 'unmerged' | 'unknown'; reason: string }
 /** Read-only checks: never take git's optional index lock. */
 function git(props: { root: string; args: string[] }): GitResult {
   return runGitSync({
+    ...props,
+    maxBuffer: 1024 * 1024,
+    env: { GIT_OPTIONAL_LOCKS: '0' },
+  })
+}
+
+/**
+ * Async form for the merge gate. Feature lists poll it, so it must not block
+ * the server's event loop, and features can be inspected in parallel.
+ */
+function gitAsync(props: { root: string; args: string[] }): Promise<GitResult> {
+  return runGit({
     ...props,
     maxBuffer: 1024 * 1024,
     env: { GIT_OPTIONAL_LOCKS: '0' },
@@ -83,16 +95,20 @@ export function captureVerifiedRevision(props: {
   return { revision: head.stdout }
 }
 
-/** Unknown evidence never counts as a merge; no fetch or repository mutation occurs. */
-export function inspectMergeGate(props: {
+/**
+ * Unknown evidence never counts as a merge; no fetch or repository mutation occurs.
+ * Tasks are checked in order and the first failure is returned without running
+ * git for the remaining tasks.
+ */
+export async function inspectMergeGate(props: {
   root: string
   feature: FeatureDefinition
   state: FeatureState
   planVersion: string
-}): MergeGate {
+}): Promise<MergeGate> {
   if (props.feature.tasks.length === 0)
     return { status: 'unknown', reason: 'No verified tasks have merge evidence.' }
-  const main = git({
+  const main = await gitAsync({
     root: props.root,
     args: ['rev-parse', '--verify', 'refs/heads/main^{commit}'],
   })
@@ -102,85 +118,81 @@ export function inspectMergeGate(props: {
       reason:
         'Local main is unavailable. Update or create the local main branch and retry.',
     }
-  const failure = props.feature.tasks
-    .map((task): MergeGate | undefined => {
-      const current = props.state.tasks[task.id]
-      if (
-        !current ||
-        current.status !== 'verified' ||
-        current.planVersion !== props.planVersion
-      )
-        return {
-          status: 'unknown',
-          reason: `${task.id} is not verified for the current plan.`,
-        }
-      if (
-        !current.verifiedRevision ||
-        !/^[0-9a-f]{40,64}$/.test(current.verifiedRevision)
-      )
-        return {
-          status: 'unknown',
-          reason: `${task.id} has no committed verification revision. Commit its work and verify it again.`,
-        }
-      const paths = writablePaths({ task })
-      if (!safePaths({ paths }))
-        return {
-          status: 'unknown',
-          reason: `${task.id} has no safe implementation paths to check.`,
-        }
-      const status = git({
+  for (const task of props.feature.tasks) {
+    const current = props.state.tasks[task.id]
+    if (
+      !current ||
+      current.status !== 'verified' ||
+      current.planVersion !== props.planVersion
+    )
+      return {
+        status: 'unknown',
+        reason: `${task.id} is not verified for the current plan.`,
+      }
+    if (!current.verifiedRevision || !/^[0-9a-f]{40,64}$/.test(current.verifiedRevision))
+      return {
+        status: 'unknown',
+        reason: `${task.id} has no committed verification revision. Commit its work and verify it again.`,
+      }
+    const paths = writablePaths({ task })
+    if (!safePaths({ paths }))
+      return {
+        status: 'unknown',
+        reason: `${task.id} has no safe implementation paths to check.`,
+      }
+    // The four checks are independent, so start them together; results are
+    // still judged in order so the reported reason does not change.
+    const [status, revision, ancestor, diff] = await Promise.all([
+      gitAsync({
         root: props.root,
         args: ['status', '--porcelain', '--untracked-files=all', '--', ...paths],
-      })
-      if (!status.ok)
-        return {
-          status: 'unknown',
-          reason: `Could not inspect ${task.id} working files.`,
-        }
-      if (status.stdout)
-        return {
-          status: 'unknown',
-          reason: `${task.id} has uncommitted changes. Commit and verify them before completing the feature.`,
-        }
-      const revision = git({
+      }),
+      gitAsync({
         root: props.root,
         args: ['rev-parse', '--verify', `${current.verifiedRevision}^{commit}`],
-      })
-      if (!revision.ok)
-        return {
-          status: 'unknown',
-          reason: `${task.id} verification revision is unavailable.`,
-        }
-      const ancestor = git({
+      }),
+      gitAsync({
         root: props.root,
         args: ['merge-base', '--is-ancestor', current.verifiedRevision, main.stdout],
-      })
-      if (!ancestor.ok)
-        return ancestor.status === 1
-          ? {
-              status: 'unmerged',
-              reason: `${task.id} verified revision has not been merged into local main.`,
-            }
-          : {
-              status: 'unknown',
-              reason: `Could not determine whether ${task.id} is merged into main.`,
-            }
-      const diff = git({
+      }),
+      gitAsync({
         root: props.root,
         args: ['diff', '--quiet', current.verifiedRevision, main.stdout, '--', ...paths],
-      })
-      if (!diff.ok)
-        return {
-          status: 'unknown',
-          reason: `${task.id} files on main differ from the verified revision. Review and verify the merged implementation.`,
-        }
-      return undefined
-    })
-    .find((result) => result !== undefined)
-  return (
-    failure ?? {
-      status: 'merged',
-      reason: 'All verified implementation revisions are on local main.',
-    }
-  )
+      }),
+    ])
+    if (!status.ok)
+      return {
+        status: 'unknown',
+        reason: `Could not inspect ${task.id} working files.`,
+      }
+    if (status.stdout)
+      return {
+        status: 'unknown',
+        reason: `${task.id} has uncommitted changes. Commit and verify them before completing the feature.`,
+      }
+    if (!revision.ok)
+      return {
+        status: 'unknown',
+        reason: `${task.id} verification revision is unavailable.`,
+      }
+    if (!ancestor.ok)
+      return ancestor.status === 1
+        ? {
+            status: 'unmerged',
+            reason: `${task.id} verified revision has not been merged into local main.`,
+          }
+        : {
+            status: 'unknown',
+            reason: `Could not determine whether ${task.id} is merged into main.`,
+          }
+    if (!diff.ok)
+      return {
+        status: 'unknown',
+        reason: `${task.id} files on main differ from the verified revision. Review and verify the merged implementation.`,
+      }
+  }
+  return {
+    status: 'merged',
+    reason: 'All verified implementation revisions are on local main.',
+  }
 }

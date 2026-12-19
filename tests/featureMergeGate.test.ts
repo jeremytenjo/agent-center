@@ -58,7 +58,7 @@ test('requires committed current-plan evidence on main and refuses ambiguous or 
       captureVerifiedRevision({ root, task, baseRevision }).revision,
       undefined,
     )
-    assert.equal(inspect().status, 'unknown')
+    assert.equal((await inspect()).status, 'unknown')
     await mkdir(join(root, 'src'))
     await writeFile(join(root, 'src/workflow.ts'), 'feature')
     assert.equal(
@@ -76,28 +76,30 @@ test('requires committed current-plan evidence on main and refuses ambiguous or 
         [task.id]: { ...withTask.tasks[task.id]!, verifiedRevision: revision },
       },
     }
-    assert.equal(inspect(verified).status, 'unmerged')
+    assert.equal((await inspect(verified)).status, 'unmerged')
     assert.equal(
-      inspect({
-        ...verified,
-        tasks: {
-          ...verified.tasks,
-          [task.id]: { ...verified.tasks[task.id]!, planVersion: 'old' },
-        },
-      }).status,
+      (
+        await inspect({
+          ...verified,
+          tasks: {
+            ...verified.tasks,
+            [task.id]: { ...verified.tasks[task.id]!, planVersion: 'old' },
+          },
+        })
+      ).status,
       'unknown',
     )
     git({ root, args: ['checkout', 'main'] })
     git({ root, args: ['merge', '--ff-only', 'feature'] })
-    assert.equal(inspect(verified).status, 'merged')
+    assert.equal((await inspect(verified)).status, 'merged')
     await writeFile(join(root, 'src/workflow.ts'), 'changed after review')
-    assert.equal(inspect(verified).status, 'unknown')
+    assert.equal((await inspect(verified)).status, 'unknown')
     git({ root, args: ['add', 'src/workflow.ts'] })
     git({ root, args: ['commit', '-m', 'change reviewed file'] })
-    assert.equal(inspect(verified).status, 'unknown')
+    assert.equal((await inspect(verified)).status, 'unknown')
     git({ root, args: ['checkout', '-b', 'other'] })
     git({ root, args: ['branch', '-D', 'main'] })
-    assert.match(inspect(verified).reason, /main is unavailable/)
+    assert.match((await inspect(verified)).reason, /main is unavailable/)
   } finally {
     await fixture.cleanup()
     await rm(root, { recursive: true, force: true })
@@ -350,22 +352,26 @@ test('checks a verified feature revision from a separate worktree', async () => 
       },
     }
     assert.equal(
-      inspectMergeGate({
-        root,
-        feature: fixture.feature,
-        state: verified,
-        planVersion: fixture.planVersion,
-      }).status,
+      (
+        await inspectMergeGate({
+          root,
+          feature: fixture.feature,
+          state: verified,
+          planVersion: fixture.planVersion,
+        })
+      ).status,
       'unmerged',
     )
     git({ root, args: ['merge', '--ff-only', 'feature'] })
     assert.equal(
-      inspectMergeGate({
-        root,
-        feature: fixture.feature,
-        state: verified,
-        planVersion: fixture.planVersion,
-      }).status,
+      (
+        await inspectMergeGate({
+          root,
+          feature: fixture.feature,
+          state: verified,
+          planVersion: fixture.planVersion,
+        })
+      ).status,
       'merged',
     )
   } finally {

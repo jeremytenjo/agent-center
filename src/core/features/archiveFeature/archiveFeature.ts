@@ -41,7 +41,7 @@ export async function archiveFeature(props: {
       message: `Feature ${props.featureId} is already archived.`,
     })
   }
-  const gate = inspectMergeGate({
+  const gate = await inspectMergeGate({
     root: props.root,
     feature: bundle.feature,
     state: bundle.state,

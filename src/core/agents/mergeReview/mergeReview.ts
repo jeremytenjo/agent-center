@@ -391,7 +391,7 @@ type FeatureReviewContext = {
   bundle: Awaited<ReturnType<typeof loadFeatureBundle>>
   revisions: { taskId: string; revision: string }[]
   revisionKey: string
-  gate: ReturnType<typeof inspectMergeGate>
+  gate: Awaited<ReturnType<typeof inspectMergeGate>>
 }
 
 const reviewContext = async (props: {
@@ -401,13 +401,13 @@ const reviewContext = async (props: {
   | FeatureReviewContext
   | {
       bundle: FeatureReviewContext['bundle']
-      gate: ReturnType<typeof inspectMergeGate>
+      gate: Awaited<ReturnType<typeof inspectMergeGate>>
       revisions?: undefined
       revisionKey?: undefined
     }
 > => {
   const bundle = await loadFeatureBundle({ root: props.root, featureId: props.featureId })
-  const gate = inspectMergeGate({
+  const gate = await inspectMergeGate({
     root: props.root,
     feature: bundle.feature,
     state: bundle.state,
@@ -1076,7 +1076,7 @@ export async function mergeApprovedReview(props: {
           reason: `The local merge did not complete: ${detail}. Nothing was force-resolved; inspect local ${targetBranch} before retrying.`,
         })
       }
-      const after = inspectMergeGate({
+      const after = await inspectMergeGate({
         root: props.root,
         feature: context.bundle.feature,
         state: context.bundle.state,

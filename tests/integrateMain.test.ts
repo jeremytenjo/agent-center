@@ -197,7 +197,7 @@ test('verification records a revision that already contains local main', async (
       root: fixture.root,
       featureId: fixture.featureId,
     })
-    const gate = inspectMergeGate({
+    const gate = await inspectMergeGate({
       root: fixture.root,
       feature: bundle.feature,
       state: bundle.state,
