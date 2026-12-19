@@ -449,7 +449,7 @@ export function PersonalAssistantSidebar(props: {
           tabIndex={0}
           onPointerDown={startSidebarResize}
           onKeyDown={resizeSidebarWithKeyboard}
-          title='Drag to resize the agent sidebar'
+          title='Drag to resize, or drag all the way in to hide the agent sidebar'
           className='absolute inset-y-0 right-0 z-20 w-1.5 cursor-col-resize touch-none bg-transparent transition-colors hover:bg-primary/30 focus-visible:bg-primary/40 focus-visible:outline-none'
         />
       )}

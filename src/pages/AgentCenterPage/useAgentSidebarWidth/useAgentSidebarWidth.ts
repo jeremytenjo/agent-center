@@ -5,12 +5,17 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 
+import { setAgentRailOpen } from '../../../hooks/useAgentRailOpen/useAgentRailOpen'
 import { agentSidebarWidthKey, clampAgentSidebarWidth } from '../utils/agentCenterFormat'
+
+/** Dragging the rail narrower than this hides it instead of resizing it. */
+export const agentSidebarCollapseWidth = 200
 
 /**
  * The agents rail's width: restored from local storage, kept within the
  * window, published as `--agent-sidebar-width`, and resized by dragging the
- * edge or with the arrow, Home and End keys.
+ * edge or with the arrow, Home and End keys. Dragging it well past its minimum
+ * width hides the rail and keeps the width it had before the drag.
  */
 export function useAgentSidebarWidth(props: { side?: 'left' | 'right' }): {
   sidebarWidth: number
@@ -55,16 +60,22 @@ export function useAgentSidebarWidth(props: { side?: 'left' | 'right' }): {
     const startX = event.clientX
     const startWidth = sidebarWidth
     const direction = props.side === 'right' ? -1 : 1
-    const onMove = (move: PointerEvent): void =>
-      setSidebarWidth(
-        clampAgentSidebarWidth(startWidth + (move.clientX - startX) * direction),
-      )
+    const onMove = (move: PointerEvent): void => {
+      const requested = startWidth + (move.clientX - startX) * direction
+      if (requested < agentSidebarCollapseWidth) {
+        onUp()
+        setSidebarWidth(startWidth)
+        setAgentRailOpen(false)
+        return
+      }
+      setSidebarWidth(clampAgentSidebarWidth(requested))
+    }
     const onUp = (): void => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
     }
     window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp, { once: true })
+    window.addEventListener('pointerup', onUp)
   }
   const resizeSidebarWithKeyboard = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
     const direction = props.side === 'right' ? -1 : 1
