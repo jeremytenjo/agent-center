@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { ContextMenu as ContextMenuPrimitive } from 'radix-ui'
 import {
   BookOpenIcon,
   ChevronRightIcon,
@@ -14,6 +13,13 @@ import {
 } from 'lucide-react'
 
 import { Button } from '../../../../components/ui/button'
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from '../../../../components/ui/context-menu'
 import { cn } from '../../../../lib/utils'
 import type { HqPageSummary } from '../../../../schemas/hq.schema'
 
@@ -65,8 +71,11 @@ export function HqSidebar(props: {
       const selected = !isFolder && selectedPage === page.id
       return (
         <li key={page.id} className='flex flex-col'>
-          <ContextMenuPrimitive.Root>
-            <ContextMenuPrimitive.Trigger asChild>
+          <ContextMenu>
+            <ContextMenuTrigger
+              asChild
+              onContextMenu={(event) => event.stopPropagation()}
+            >
               <div
                 draggable
                 onDragStart={(event) => {
@@ -153,65 +162,55 @@ export function HqSidebar(props: {
                   <PlusIcon className='size-3.5' />
                 </button>
               </div>
-            </ContextMenuPrimitive.Trigger>
-            <ContextMenuPrimitive.Portal>
-              <ContextMenuPrimitive.Content
-                collisionPadding={8}
-                className='z-50 min-w-44 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg'
-              >
-                {!isFolder && (
-                  <ContextMenuPrimitive.Item
-                    onSelect={() =>
-                      props.onAsk({ pageId: page.id, pageTitle: page.title })
-                    }
-                    className='flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none select-none focus:bg-accent focus:text-accent-foreground'
-                  >
-                    <MessageSquareIcon
-                      aria-hidden='true'
-                      className='size-3.5 shrink-0 text-muted-foreground'
-                    />
-                    <span>Ask about this</span>
-                  </ContextMenuPrimitive.Item>
-                )}
-                <ContextMenuPrimitive.Item
-                  onSelect={() => {
-                    setExpanded((previous) => new Set(previous).add(page.id))
-                    props.onCreate(page.id)
-                  }}
-                  className='flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none select-none focus:bg-accent focus:text-accent-foreground'
+            </ContextMenuTrigger>
+            <ContextMenuContent>
+              {!isFolder && (
+                <ContextMenuItem
+                  onSelect={() => props.onAsk({ pageId: page.id, pageTitle: page.title })}
                 >
-                  <FilePlusIcon
+                  <MessageSquareIcon
                     aria-hidden='true'
                     className='size-3.5 shrink-0 text-muted-foreground'
                   />
-                  <span>{isFolder ? 'New page' : 'Add sub-page'}</span>
-                </ContextMenuPrimitive.Item>
-                {isFolder && (
-                  <ContextMenuPrimitive.Item
-                    onSelect={() => {
-                      setExpanded((previous) => new Set(previous).add(page.id))
-                      props.onCreateFolder(page.id)
-                    }}
-                    className='flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none select-none focus:bg-accent focus:text-accent-foreground'
-                  >
-                    <FolderPlusIcon
-                      aria-hidden='true'
-                      className='size-3.5 shrink-0 text-muted-foreground'
-                    />
-                    <span>New folder</span>
-                  </ContextMenuPrimitive.Item>
-                )}
-                <ContextMenuPrimitive.Separator className='my-1 h-px bg-border' />
-                <ContextMenuPrimitive.Item
-                  onSelect={() => props.onDelete(page.id)}
-                  className='flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm text-destructive outline-none select-none focus:bg-destructive/10 focus:text-destructive'
+                  <span>Ask about this</span>
+                </ContextMenuItem>
+              )}
+              <ContextMenuItem
+                onSelect={() => {
+                  setExpanded((previous) => new Set(previous).add(page.id))
+                  props.onCreate(page.id)
+                }}
+              >
+                <FilePlusIcon
+                  aria-hidden='true'
+                  className='size-3.5 shrink-0 text-muted-foreground'
+                />
+                <span>{isFolder ? 'New page' : 'Add sub-page'}</span>
+              </ContextMenuItem>
+              {isFolder && (
+                <ContextMenuItem
+                  onSelect={() => {
+                    setExpanded((previous) => new Set(previous).add(page.id))
+                    props.onCreateFolder(page.id)
+                  }}
                 >
-                  <Trash2Icon aria-hidden='true' className='size-3.5 shrink-0' />
-                  <span>Delete</span>
-                </ContextMenuPrimitive.Item>
-              </ContextMenuPrimitive.Content>
-            </ContextMenuPrimitive.Portal>
-          </ContextMenuPrimitive.Root>
+                  <FolderPlusIcon
+                    aria-hidden='true'
+                    className='size-3.5 shrink-0 text-muted-foreground'
+                  />
+                  <span>New folder</span>
+                </ContextMenuItem>
+              )}
+              <ContextMenuSeparator />
+              <ContextMenuItem
+                variant='destructive'
+                onSelect={() => props.onDelete(page.id)}
+              >
+                <Trash2Icon aria-hidden='true' className='size-3.5 shrink-0' />
+                <span>Delete</span>
+              </ContextMenuItem>
+            </ContextMenuContent>
+          </ContextMenu>
           {open &&
             (page.children.length > 0 ? (
               <ul className='flex flex-col'>{renderPages(page.children, depth + 1)}</ul>
@@ -243,43 +242,63 @@ export function HqSidebar(props: {
   )
 
   return (
-    <nav
-      aria-label='HQ'
-      className='flex h-full min-h-0 flex-col gap-3 overflow-y-auto p-2'
-    >
-      <div className='flex flex-col gap-0.5'>
-        {section({ kind: 'journal' }, 'Journal', BookOpenIcon)}
-      </div>
-      <div className='flex flex-col gap-1'>
-        <div className='flex items-center justify-between px-2'>
-          <span className='text-xs font-medium text-muted-foreground'>Pages</span>
-          <div className='flex items-center gap-0.5'>
-            <Button
-              size='icon-sm'
-              variant='ghost'
-              aria-label='New folder'
-              title='New folder'
-              onClick={() => props.onCreateFolder()}
-            >
-              <FolderPlusIcon />
-            </Button>
-            <Button
-              size='icon-sm'
-              variant='ghost'
-              aria-label='New page'
-              title='New page'
-              onClick={() => props.onCreate()}
-            >
-              <PlusIcon />
-            </Button>
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <nav
+          aria-label='HQ'
+          className='flex h-full min-h-0 flex-col gap-3 overflow-y-auto p-2'
+        >
+          <div className='flex flex-col gap-0.5'>
+            {section({ kind: 'journal' }, 'Journal', BookOpenIcon)}
           </div>
-        </div>
-        {props.pages.length === 0 ? (
-          <p className='px-2 text-xs text-muted-foreground'>No pages yet</p>
-        ) : (
-          <ul className='flex flex-col'>{renderPages(props.pages, 0)}</ul>
-        )}
-      </div>
-    </nav>
+          <div className='flex flex-col gap-1'>
+            <div className='flex items-center justify-between px-2'>
+              <span className='text-xs font-medium text-muted-foreground'>Pages</span>
+              <div className='flex items-center gap-0.5'>
+                <Button
+                  size='icon-sm'
+                  variant='ghost'
+                  aria-label='New folder'
+                  title='New folder'
+                  onClick={() => props.onCreateFolder()}
+                >
+                  <FolderPlusIcon />
+                </Button>
+                <Button
+                  size='icon-sm'
+                  variant='ghost'
+                  aria-label='New page'
+                  title='New page'
+                  onClick={() => props.onCreate()}
+                >
+                  <PlusIcon />
+                </Button>
+              </div>
+            </div>
+            {props.pages.length === 0 ? (
+              <p className='px-2 text-xs text-muted-foreground'>No pages yet</p>
+            ) : (
+              <ul className='flex flex-col'>{renderPages(props.pages, 0)}</ul>
+            )}
+          </div>
+        </nav>
+      </ContextMenuTrigger>
+      <ContextMenuContent>
+        <ContextMenuItem onSelect={() => props.onCreateFolder()}>
+          <FolderPlusIcon
+            aria-hidden='true'
+            className='size-3.5 shrink-0 text-muted-foreground'
+          />
+          <span>New folder</span>
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={() => props.onCreate()}>
+          <FilePlusIcon
+            aria-hidden='true'
+            className='size-3.5 shrink-0 text-muted-foreground'
+          />
+          <span>New page</span>
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
   )
 }
