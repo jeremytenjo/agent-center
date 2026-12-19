@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import {
+  PROJECTS_WINDOW_PREFERENCES_KEY,
   readProjectWindowPreferences,
+  windowPreferencesKey,
   writeProjectWindowPreferences,
 } from '../desktop/windowPreferences/windowPreferences'
 import {
@@ -178,6 +180,41 @@ test('window bounds and macOS Space are saved per project and ignore malformed v
     )
     assert.equal(read('/bad').bounds, undefined)
     assert.equal(read('/bad').macSpace, undefined)
+  })
+})
+
+test('homepage window uses a dedicated preferences key for bounds and macOS Space', () => {
+  withDirectory((directory) => {
+    const { key: homeKey } = windowPreferencesKey({
+      directory: '/users/me/.agent-center',
+      projectsScreen: true,
+    })
+    const { key: projectKey } = windowPreferencesKey({
+      directory: '/users/me/project-a',
+      projectsScreen: false,
+    })
+    assert.equal(homeKey, PROJECTS_WINDOW_PREFERENCES_KEY)
+    assert.equal(projectKey, '/users/me/project-a')
+
+    writeProjectWindowPreferences({
+      directory,
+      project: homeKey,
+      preferences: {
+        bounds: { x: 240, y: 120, width: 1360, height: 880, maximized: false },
+        macSpace: { uuid: '11111111-2222-3333-4444-555555555555', id: 2 },
+      },
+    })
+    assert.deepEqual(readProjectWindowPreferences({ directory, project: homeKey }).bounds, {
+      x: 240,
+      y: 120,
+      width: 1360,
+      height: 880,
+      maximized: false,
+    })
+    assert.equal(
+      readProjectWindowPreferences({ directory, project: projectKey }).bounds,
+      undefined,
+    )
   })
 })
 

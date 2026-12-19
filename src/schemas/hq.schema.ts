@@ -53,6 +53,7 @@ export type HqPageSummary = {
   id: string
   title: string
   icon?: string
+  isFolder?: boolean
   children: HqPageSummary[]
 }
 
@@ -96,6 +97,13 @@ export const hqPageCreateSchema = z
       .string()
       .max(1024 * 1024)
       .optional(),
+  })
+  .strict()
+
+export const hqFolderCreateSchema = z
+  .object({
+    parentId: hqPageIdSchema.optional(),
+    title: z.string().trim().min(1).max(200),
   })
   .strict()
 

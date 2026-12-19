@@ -11,6 +11,7 @@ import type {
 
 export type HqPagesResponse = { directory: string; pages: HqPageSummary[] }
 export type HqPageResponse = { page: HqPage }
+export type HqFolderResponse = { folder: HqPageSummary }
 export type HqEntriesResponse = { entries: HqEntrySummary[] }
 export type HqAnalyticsResponse = {
   analytics: {
@@ -34,6 +35,16 @@ export async function createHqPage(props: {
 }): Promise<HqPageResponse> {
   return apiPost<HqPageResponse>({
     path: '/api/hq/pages',
+    body: { title: props.title, ...(props.parentId ? { parentId: props.parentId } : {}) },
+  })
+}
+
+export async function createHqFolder(props: {
+  parentId?: string
+  title: string
+}): Promise<HqFolderResponse> {
+  return apiPost<HqFolderResponse>({
+    path: '/api/hq/folders',
     body: { title: props.title, ...(props.parentId ? { parentId: props.parentId } : {}) },
   })
 }

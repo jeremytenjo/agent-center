@@ -23,12 +23,12 @@ import { Input } from '../../../../components/ui/input'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { useApiResource } from '../../../../hooks/useApiResource'
 import type { HqPageSummary } from '../../../../schemas/hq.schema'
-import { HqAnalytics } from '../HqAnalytics/HqAnalytics'
 import { HqJournal } from '../HqJournal/HqJournal'
 import { HqPageView } from '../HqPageView/HqPageView'
 import { HqSidebar, type HqView } from '../HqSidebar/HqSidebar'
 import { askPersonalAssistant } from '../utils/askPersonalAssistant/askPersonalAssistant'
 import {
+  createHqFolder,
   createHqPage,
   deleteHqPage,
   HQ_EVENTS,
@@ -52,6 +52,12 @@ const findPage = (pages: HqPageSummary[], id: string): HqPageSummary | undefined
     undefined,
   )
 
+const firstPage = (pages: HqPageSummary[]): HqPageSummary | undefined =>
+  pages.reduce<HqPageSummary | undefined>(
+    (found, page) => found ?? (!page.isFolder ? page : firstPage(page.children)),
+    undefined,
+  )
+
 /**
  * A project's HQ: Notion-like pages, the Personal Assistant's journal and the
  * PostHog dashboard, all stored in the project's `hq/` folder.
@@ -66,7 +72,10 @@ export function HqPanel() {
     events: HQ_EVENTS,
   })
   const [view, setView] = useState<HqView | null>(null)
-  const [creating, setCreating] = useState<{ parentId?: string } | null>(null)
+  const [creating, setCreating] = useState<{
+    kind: 'page' | 'folder'
+    parentId?: string
+  } | null>(null)
   const [newTitle, setNewTitle] = useState('')
   const [deleting, setDeleting] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -77,7 +86,8 @@ export function HqPanel() {
   // Open the first page, or the journal when there are no pages yet.
   useEffect(() => {
     if (view || !data) return
-    setView(data.pages[0] ? { kind: 'page', id: data.pages[0].id } : { kind: 'journal' })
+    const initial = firstPage(data.pages)
+    setView(initial ? { kind: 'page', id: initial.id } : { kind: 'journal' })
   }, [data, view])
 
   const act = async (action: () => Promise<void>) => {
@@ -116,15 +126,20 @@ export function HqPanel() {
           onSelect={setView}
           onCreate={(parentId) => {
             setNewTitle('')
-            setCreating(parentId ? { parentId } : {})
+            setCreating({ kind: 'page', ...(parentId ? { parentId } : {}) })
           }}
+          onCreateFolder={(parentId) => {
+            setNewTitle('')
+            setCreating({ kind: 'folder', ...(parentId ? { parentId } : {}) })
+          }}
+          onDelete={setDeleting}
+          onAsk={ask}
           onReorder={(order) =>
             void act(async () => {
               await orderHqPages({ order })
               refresh()
             })
           }
-          onAsk={() => ask()}
         />
       </aside>
       <main className='flex min-w-0 flex-1 flex-col'>
@@ -142,20 +157,9 @@ export function HqPanel() {
               pages={pickerPages}
               charts={analytics.data?.analytics.charts ?? []}
               onOpenPage={(id) => setView({ kind: 'page', id })}
-              onAddSubpage={(parentId) => {
-                setNewTitle('')
-                setCreating({ parentId })
-              }}
-              onDelete={setDeleting}
-              onAsk={ask}
             />
-          ) : view?.kind === 'analytics' ? (
-            <HqAnalytics onAsk={() => ask()} />
           ) : (
-            <HqJournal
-              onOpen={(id) => setView({ kind: 'page', id })}
-              onAsk={() => ask()}
-            />
+            <HqJournal onOpen={(id) => setView({ kind: 'page', id })} />
           )}
         </div>
       </main>
@@ -167,9 +171,17 @@ export function HqPanel() {
       >
         <DialogContent className='sm:max-w-md'>
           <DialogHeader>
-            <DialogTitle>{creating?.parentId ? 'New sub-page' : 'New page'}</DialogTitle>
+            <DialogTitle>
+              {creating?.kind === 'folder'
+                ? 'New folder'
+                : creating?.parentId
+                  ? 'New sub-page'
+                  : 'New page'}
+            </DialogTitle>
             <DialogDescription>
-              The title also names its file in {data.directory}/.
+              {creating?.kind === 'folder'
+                ? `Creates a folder in ${data.directory}/.`
+                : `The title also names its file in ${data.directory}/.`}
             </DialogDescription>
           </DialogHeader>
           <form
@@ -178,9 +190,17 @@ export function HqPanel() {
               event.preventDefault()
               const title = newTitle.trim()
               if (!title || !creating) return
-              const parentId = creating.parentId
+              const { kind, parentId } = creating
               setCreating(null)
               void act(async () => {
+                if (kind === 'folder') {
+                  await createHqFolder({
+                    title,
+                    ...(parentId ? { parentId } : {}),
+                  })
+                  refresh()
+                  return
+                }
                 const { page } = await createHqPage({
                   title,
                   ...(parentId ? { parentId } : {}),
@@ -192,14 +212,14 @@ export function HqPanel() {
           >
             <Input
               autoFocus
-              aria-label='Page title'
-              placeholder='Roadmap'
+              aria-label={creating?.kind === 'folder' ? 'Folder name' : 'Page title'}
+              placeholder={creating?.kind === 'folder' ? 'Product' : 'Roadmap'}
               value={newTitle}
               onChange={(event) => setNewTitle(event.target.value)}
             />
             <DialogFooter>
               <Button type='submit' disabled={!newTitle.trim()}>
-                Create page
+                {creating?.kind === 'folder' ? 'Create folder' : 'Create page'}
               </Button>
             </DialogFooter>
           </form>
@@ -214,10 +234,17 @@ export function HqPanel() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Delete {deletingPage?.title ?? 'this page'}?
+              Delete{' '}
+              {deletingPage?.title ??
+                (deletingPage?.isFolder ? 'this folder' : 'this page')}
+              ?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {deletingPage?.children.length ? 'Its sub-pages are deleted too. ' : ''}
+              {deletingPage?.children.length
+                ? deletingPage.isFolder
+                  ? 'All pages inside it are deleted too. '
+                  : 'Its sub-pages are deleted too. '
+                : ''}
               Git keeps the history, so a commit can bring it back.
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -230,7 +257,11 @@ export function HqPanel() {
                 if (!id) return
                 void act(async () => {
                   await deleteHqPage({ id })
-                  setView(id.startsWith('journal/') ? { kind: 'journal' } : null)
+                  if (
+                    view?.kind === 'page' &&
+                    (view.id === id || view.id.startsWith(`${id}/`))
+                  )
+                    setView(id.startsWith('journal/') ? { kind: 'journal' } : null)
                   refresh()
                 })
               }}

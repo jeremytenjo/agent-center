@@ -27,7 +27,7 @@ const dayLabel = (date: string): string =>
   })
 
 /** The Personal Assistant's entries for this project, by day and kind. */
-export function HqJournal(props: { onOpen: (id: string) => void; onAsk: () => void }) {
+export function HqJournal(props: { onOpen: (id: string) => void }) {
   const [kind, setKind] = useState<HqEntryKind | 'all'>('all')
   const { data, error } = useApiResource<HqEntriesResponse>({
     path: kind === 'all' ? '/api/hq/entries' : `/api/hq/entries?kind=${kind}`,
@@ -71,11 +71,6 @@ export function HqJournal(props: { onOpen: (id: string) => void; onAsk: () => vo
           icon={<BookOpenIcon />}
           title='No entries yet'
           body='Scheduled jobs such as the daily standup save their results here.'
-          action={
-            <Button size='sm' variant='outline' onClick={props.onAsk}>
-              Ask Personal Assistant
-            </Button>
-          }
         />
       ) : (
         <ol className='flex flex-col gap-4'>

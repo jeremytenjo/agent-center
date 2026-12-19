@@ -350,13 +350,10 @@ export function DesktopTitleBar() {
     if (route.typeId) items.push({ label: route.typeId })
   }
   if (route.name === 'personal-assistant') {
-    items.push({
-      label: 'Personal Assistant',
-      ...(route.tab === 'jobs'
-        ? {}
-        : { href: withAgentCenterParams('#/personal-assistant') }),
-    })
-    if (route.tab === 'connections') items.push({ label: 'Connections' })
+    items.push({ label: 'Personal Assistant' })
+  }
+  if (route.name === 'email') {
+    items.push({ label: 'Email' })
   }
   if (route.name === 'app-settings') items.push({ label: 'Settings' })
 

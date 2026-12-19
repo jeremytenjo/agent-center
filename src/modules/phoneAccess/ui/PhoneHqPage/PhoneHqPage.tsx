@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 
-import { Button } from '../../../../components/ui/button'
+import { GlassButton } from '../../../../../vendor/liquid-glass'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { ErrorState } from '../../../../components/ui/Ui'
 import { MarkdownEditor } from '../../../../components/MarkdownEditor/MarkdownEditor'
@@ -84,13 +84,19 @@ export function PhoneHqPage(props: { projectId: string; pageId: string }) {
         backHref={back}
         action={
           editing ? (
-            <Button size='sm' disabled={saving} onClick={() => void save()}>
+            <GlassButton
+              size='sm'
+              material='tinted'
+              className='bg-primary text-primary-foreground'
+              disabled={saving}
+              onClick={() => void save()}
+            >
               Save
-            </Button>
+            </GlassButton>
           ) : (
-            <Button size='sm' variant='outline' onClick={() => setEditing(true)}>
+            <GlassButton size='sm' onClick={() => setEditing(true)}>
               Edit
-            </Button>
+            </GlassButton>
           )
         }
       />
@@ -109,15 +115,15 @@ export function PhoneHqPage(props: { projectId: string; pageId: string }) {
               onChange={setBody}
               fencedBlocks={fencedBlocks}
             />
-            <Button
-              variant='ghost'
+            <GlassButton
+              size='sm'
               onClick={() => {
                 setBody(current.body)
                 setEditing(false)
               }}
             >
               Cancel
-            </Button>
+            </GlassButton>
           </>
         ) : (
           <MarkdownView markdown={current.body} fencedBlocks={fencedBlocks} />

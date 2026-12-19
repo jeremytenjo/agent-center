@@ -1,6 +1,7 @@
 import useSWR from 'swr'
 import { BriefcaseIcon, ChevronRight, SparklesIcon } from 'lucide-react'
 
+import { GlassButton, GlassCard } from '../../../../../vendor/liquid-glass'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { ErrorState } from '../../../../components/ui/Ui'
 import { readPhoneProjects } from '../gatewayApi/gatewayApi'
@@ -14,35 +15,38 @@ export function PhoneProjects() {
   return (
     <div className='flex min-h-dvh flex-col'>
       <PhoneHeader title='Projects' />
-      <main className='flex flex-col gap-2 p-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]'>
+      <main className='flex flex-col gap-2 p-3 pb-[calc(env(safe-area-inset-bottom,0px)+5.5rem)]'>
         <PhoneNotifications />
-        <div className='flex items-center gap-2 rounded-xl border bg-card p-3'>
-          <a
-            href={phoneHref({ name: 'personal', tab: 'conversations' })}
-            className='flex min-w-0 flex-1 items-center gap-3 active:opacity-75'
-          >
-            <span
-              aria-hidden='true'
-              className='flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary'
+        <GlassCard className='rounded-2xl p-3'>
+          <div className='flex items-center gap-2'>
+            <a
+              href={phoneHref({ name: 'personal', tab: 'conversations' })}
+              className='flex min-w-0 flex-1 items-center gap-3 active:opacity-75'
             >
-              <SparklesIcon className='size-4' />
-            </span>
-            <span className='flex min-w-0 flex-1 flex-col'>
-              <span className='truncate font-medium'>Personal Assistant</span>
-              <span className='truncate text-xs text-muted-foreground'>
-                All projects, Jobs &amp; Gmail
+              <span
+                aria-hidden='true'
+                className='flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary'
+              >
+                <SparklesIcon className='size-4' />
               </span>
-            </span>
-          </a>
-          <a
-            href={phoneHref({ name: 'personal', tab: 'jobs' })}
-            aria-label='Personal Assistant Jobs'
-            className='inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium active:bg-muted'
-          >
-            <BriefcaseIcon className='size-3.5' />
-            Jobs
-          </a>
-        </div>
+              <span className='flex min-w-0 flex-1 flex-col'>
+                <span className='truncate font-medium'>Personal Assistant</span>
+                <span className='truncate text-xs text-muted-foreground'>
+                  All projects, Jobs &amp; Gmail
+                </span>
+              </span>
+            </a>
+            <GlassButton
+              asChild
+              size='sm'
+              icon={<BriefcaseIcon />}
+              iconPosition='start'
+              aria-label='Personal Assistant Jobs'
+            >
+              <a href={phoneHref({ name: 'personal', tab: 'jobs' })}>Jobs</a>
+            </GlassButton>
+          </div>
+        </GlassCard>
         {error ? (
           <ErrorState
             message={error instanceof Error ? error.message : String(error)}

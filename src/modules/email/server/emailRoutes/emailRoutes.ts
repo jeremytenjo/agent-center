@@ -1,0 +1,229 @@
+import { z } from 'zod'
+
+import { AgentCenterError, ERROR_CODES } from '../../../../core/errors/AgentCenterError'
+import {
+  connectEmailCliSchema,
+  emailFolderSchema,
+  emailThreadActionSchema,
+  modifyEmailLabelsSchema,
+  replyEmailSchema,
+  sendEmailSchema,
+} from '../../../../schemas/email.schema'
+import { readBody, sendJson } from '../../../../server/api/http/http'
+import type { Route, RouteProps } from '../../../../server/api/routeContext/routeContext'
+import {
+  archiveEmailThread,
+  connectEmailCliAccount,
+  disconnectEmailAccount,
+  getEmailThread,
+  listEmailAccounts,
+  listEmailThreads,
+  modifyEmailThreadLabels,
+  replyEmailThread,
+  sendEmailMessage,
+  trashEmailThread,
+} from '../../core'
+
+const emailRoot = (props: RouteProps): string =>
+  process.env.AGENT_CENTER_GLOBAL_SETTINGS_ROOT?.trim() || props.options.root
+
+const accountPath = /^\/api\/email\/accounts\/([a-z0-9][a-z0-9-]{0,119})$/
+const threadPath = (suffix = '') =>
+  new RegExp(`^/api/email/threads/([A-Za-z0-9_-]{1,200})${suffix}$`)
+
+const parse = async <T>(props: {
+  schema: z.ZodType<T>
+  request: RouteProps['request']
+}): Promise<T> => {
+  const parsed = props.schema.safeParse(await readBody({ request: props.request }))
+  if (!parsed.success)
+    throw new AgentCenterError({
+      code: ERROR_CODES.invalidArguments,
+      message: parsed.error.issues
+        .slice(0, 3)
+        .map((issue) => `${issue.path.join('.') || 'body'}: ${issue.message}`)
+        .join('; '),
+    })
+  return parsed.data
+}
+
+const send = (props: RouteProps, body: unknown) =>
+  sendJson({ response: props.response, status: 200, body })
+
+const changed = (props: RouteProps) =>
+  props.broadcast({ type: 'email-changed', at: new Date().toISOString() })
+
+export const emailRoutes: Route[] = [
+  {
+    method: 'GET',
+    path: '/api/email/accounts',
+    handle: async (props) =>
+      send(props, await listEmailAccounts({ root: emailRoot(props) })),
+  },
+  {
+    method: 'POST',
+    path: '/api/email/accounts',
+    handle: async (props) => {
+      const input = await parse({
+        schema: connectEmailCliSchema,
+        request: props.request,
+      })
+      const result = await connectEmailCliAccount({
+        root: emailRoot(props),
+        cli: input.cli,
+        ...(input.account ? { account: input.account } : {}),
+        ...(input.label ? { label: input.label } : {}),
+      })
+      changed(props)
+      send(props, result)
+    },
+  },
+  {
+    method: 'DELETE',
+    path: accountPath,
+    handle: async (props) => {
+      const id = accountPath.exec(props.url.pathname)![1]!
+      const result = await disconnectEmailAccount({ root: emailRoot(props), id })
+      changed(props)
+      send(props, result)
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/email/threads',
+    handle: async (props) => {
+      const accountId = props.url.searchParams.get('accountId')?.trim() ?? ''
+      if (!accountId)
+        throw new AgentCenterError({
+          code: ERROR_CODES.invalidArguments,
+          message: 'Pass ?accountId= to list email threads.',
+        })
+      const folderParsed = emailFolderSchema.safeParse(
+        props.url.searchParams.get('folder') ?? 'inbox',
+      )
+      const folder = folderParsed.success ? folderParsed.data : 'inbox'
+      const query = props.url.searchParams.get('q') ?? undefined
+      const pageToken = props.url.searchParams.get('pageToken') ?? undefined
+      const maxResultsRaw = Number(props.url.searchParams.get('maxResults') ?? '25')
+      const maxResults = Number.isFinite(maxResultsRaw) ? maxResultsRaw : 25
+      send(
+        props,
+        await listEmailThreads({
+          root: emailRoot(props),
+          accountId,
+          folder,
+          ...(query ? { query } : {}),
+          ...(pageToken ? { pageToken } : {}),
+          maxResults,
+        }),
+      )
+    },
+  },
+  {
+    method: 'GET',
+    path: threadPath(),
+    handle: async (props) => {
+      const threadId = threadPath().exec(props.url.pathname)![1]!
+      const accountId = props.url.searchParams.get('accountId')?.trim() ?? ''
+      if (!accountId)
+        throw new AgentCenterError({
+          code: ERROR_CODES.invalidArguments,
+          message: 'Pass ?accountId= to read an email thread.',
+        })
+      send(
+        props,
+        await getEmailThread({ root: emailRoot(props), accountId, threadId }),
+      )
+    },
+  },
+  {
+    method: 'POST',
+    path: threadPath('/archive'),
+    handle: async (props) => {
+      const threadId = threadPath('/archive').exec(props.url.pathname)![1]!
+      const input = await parse({
+        schema: emailThreadActionSchema,
+        request: props.request,
+      })
+      const result = await archiveEmailThread({
+        root: emailRoot(props),
+        accountId: input.accountId,
+        threadId,
+      })
+      changed(props)
+      send(props, result)
+    },
+  },
+  {
+    method: 'POST',
+    path: threadPath('/trash'),
+    handle: async (props) => {
+      const threadId = threadPath('/trash').exec(props.url.pathname)![1]!
+      const input = await parse({
+        schema: emailThreadActionSchema,
+        request: props.request,
+      })
+      const result = await trashEmailThread({
+        root: emailRoot(props),
+        accountId: input.accountId,
+        threadId,
+      })
+      changed(props)
+      send(props, result)
+    },
+  },
+  {
+    method: 'POST',
+    path: threadPath('/labels'),
+    handle: async (props) => {
+      const threadId = threadPath('/labels').exec(props.url.pathname)![1]!
+      const input = await parse({
+        schema: modifyEmailLabelsSchema,
+        request: props.request,
+      })
+      const result = await modifyEmailThreadLabels({
+        root: emailRoot(props),
+        accountId: input.accountId,
+        threadId,
+        ...(input.unread !== undefined ? { unread: input.unread } : {}),
+        ...(input.starred !== undefined ? { starred: input.starred } : {}),
+      })
+      changed(props)
+      send(props, result)
+    },
+  },
+  {
+    method: 'POST',
+    path: threadPath('/reply'),
+    handle: async (props) => {
+      const threadId = threadPath('/reply').exec(props.url.pathname)![1]!
+      const input = await parse({ schema: replyEmailSchema, request: props.request })
+      const result = await replyEmailThread({
+        root: emailRoot(props),
+        accountId: input.accountId,
+        threadId,
+        body: input.body,
+        ...(input.to ? { to: input.to } : {}),
+        ...(input.subject ? { subject: input.subject } : {}),
+      })
+      changed(props)
+      send(props, result)
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/email/send',
+    handle: async (props) => {
+      const input = await parse({ schema: sendEmailSchema, request: props.request })
+      const result = await sendEmailMessage({
+        root: emailRoot(props),
+        accountId: input.accountId,
+        to: input.to,
+        subject: input.subject,
+        body: input.body,
+      })
+      changed(props)
+      send(props, result)
+    },
+  },
+]

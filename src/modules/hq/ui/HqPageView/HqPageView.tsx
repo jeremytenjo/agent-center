@@ -1,12 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Editor, Range } from '@tiptap/core'
-import {
-  BarChart3Icon,
-  FilePlusIcon,
-  FileTextIcon,
-  MessageSquareIcon,
-  Trash2Icon,
-} from 'lucide-react'
+import { BarChart3Icon, FileTextIcon } from 'lucide-react'
 
 import { Alert, AlertDescription } from '../../../../components/ui/alert'
 import { Badge } from '../../../../components/ui/badge'
@@ -48,9 +42,6 @@ export function HqPageView(props: {
   pages: HqPickerItem[]
   charts: HqChartSpec[]
   onOpenPage: (id: string) => void
-  onAddSubpage: (parentId: string) => void
-  onDelete: (id: string) => void
-  onAsk: (props: { pageId: string; pageTitle: string }) => void
 }) {
   const { data, error, refresh } = useApiResource<HqPageResponse>({
     path: hqPagePath(props.pageId),
@@ -245,34 +236,6 @@ export function HqPageView(props: {
             </span>
           </div>
         </div>
-        <Button
-          size='sm'
-          variant='outline'
-          onClick={() => props.onAsk({ pageId: page.id, pageTitle: draft.title })}
-        >
-          <MessageSquareIcon data-icon='inline-start' />
-          Ask about this
-        </Button>
-        {!page.id.startsWith('journal/') && (
-          <Button
-            size='icon-sm'
-            variant='ghost'
-            aria-label='Add sub-page'
-            title='Add sub-page'
-            onClick={() => props.onAddSubpage(page.id)}
-          >
-            <FilePlusIcon />
-          </Button>
-        )}
-        <Button
-          size='icon-sm'
-          variant='ghost'
-          aria-label='Delete page'
-          title='Delete page'
-          onClick={() => props.onDelete(page.id)}
-        >
-          <Trash2Icon />
-        </Button>
       </div>
       {status === 'conflict' && (
         <Alert>

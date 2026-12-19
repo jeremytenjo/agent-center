@@ -65,7 +65,7 @@ Options: Summarize Alex's thread | Draft a reply to copy
 
 ## Setting it up
 
-1. Check whether Gmail is connected (try \`gmail_list_labels\` or ask). If not, tell the person to connect Gmail under Personal Assistant → Connections first.
+1. Check whether Gmail is connected (try \`gmail_list_labels\` or ask). If not, tell the person to connect Gmail under Settings → Email first.
 2. Ask which senders, labels, or topics should always be highlighted, and which kinds of mail to skip.
 3. Ask which days and time (default weekdays at 8:30).
 4. Write TASK.md in the work folder from "Each run", with their answers.

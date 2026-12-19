@@ -17,6 +17,7 @@ const CLIENT_PREFIXES = [
   'src/modules/content/ui',
   'src/modules/jobs/ui',
   'src/modules/hq/ui',
+  'src/modules/email/ui',
 ]
 
 function clientFiles(): string[] {

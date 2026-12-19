@@ -51,9 +51,16 @@ test('the projects screen opens the Agent Center settings', () => {
 })
 
 test('the debug settings tab keeps its terminal processes section', () => {
+  assert.deepEqual(parseHash('#/email'), { name: 'email' })
+  assert.deepEqual(parseHash('#/email/work-gmail'), {
+    name: 'email',
+    accountId: 'work-gmail',
+  })
+  assert.deepEqual(parseHash('#/settings/email'), { name: 'email' })
+  assert.deepEqual(parseHash('#/personal-assistant/connections'), { name: 'email' })
   assert.deepEqual(parseHash('#/settings/computer-use'), {
     name: 'app-settings',
-    tab: 'computer-use',
+    tab: 'permissions',
   })
   assert.deepEqual(parseHash('#/settings/permissions'), {
     name: 'app-settings',

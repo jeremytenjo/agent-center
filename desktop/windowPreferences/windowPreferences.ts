@@ -35,6 +35,19 @@ type StoredPreferences = {
 
 const fileName = 'window-preferences.json'
 
+/** Preference key for the Projects (homepage) window's saved position and Space. */
+export const PROJECTS_WINDOW_PREFERENCES_KEY = '__projects_home__'
+
+/** Resolves the preferences key for a project window or the Projects homepage window. */
+export function windowPreferencesKey(props: {
+  directory: string
+  projectsScreen: boolean
+}): { key: string } {
+  return {
+    key: props.projectsScreen ? PROJECTS_WINDOW_PREFERENCES_KEY : props.directory,
+  }
+}
+
 function parseSavedBounds(props: { value: unknown }): { bounds?: SavedWindowBounds } {
   if (!props.value || typeof props.value !== 'object') return {}
   const candidate = props.value as {

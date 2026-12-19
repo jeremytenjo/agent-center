@@ -35,6 +35,11 @@ const PersonalAssistantPage = lazy(() =>
     default: module.PersonalAssistantPage,
   })),
 )
+const EmailPage = lazy(() =>
+  import('./pages/EmailPage/EmailPage').then((module) => ({
+    default: module.EmailPage,
+  })),
+)
 const AppSettingsPage = lazy(() =>
   import('./pages/AppSettingsPage/AppSettingsPage').then((module) => ({
     default: module.AppSettingsPage,
@@ -129,7 +134,11 @@ export function App() {
       navigate({ to: '#/workspace?studio=active' })
       return
     }
-    if (route.name === 'projects' || route.name === 'app-settings') {
+    if (
+      route.name === 'projects' ||
+      route.name === 'email' ||
+      route.name === 'app-settings'
+    ) {
       navigate({ to: '#/workspace' })
       requestAnimationFrame(() => {
         window.dispatchEvent(new CustomEvent('workspace-show-panel', { detail: panelId }))
@@ -190,6 +199,13 @@ export function App() {
 
   if (route.name === 'projects')
     return <ProjectsPage onCurrentProject={() => navigate({ to: '#/' })} />
+  if (route.name === 'email')
+    return (
+      <EmailPage
+        accountId={route.accountId}
+        onNavigate={(to) => navigate({ to })}
+      />
+    )
   if (route.name === 'personal-assistant')
     return (
       <PersonalAssistantPage

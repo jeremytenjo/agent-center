@@ -111,6 +111,8 @@ test('a pairing code works once, expires, and is replaced by the next one', () =
 
 test('phone routes parse from the hash', () => {
   assert.deepEqual(parsePhoneRoute('#/').route, { name: 'projects' })
+  assert.deepEqual(parsePhoneRoute('#/email').route, { name: 'email' })
+  assert.deepEqual(parsePhoneRoute('#/settings').route, { name: 'settings' })
   assert.deepEqual(parsePhoneRoute('#/pair/abc_DEF-1').route, {
     name: 'pair',
     code: 'abc_DEF-1',

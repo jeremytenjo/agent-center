@@ -1,7 +1,7 @@
 import { useId, useRef } from 'react'
 import { ArrowUp, Square } from 'lucide-react'
 
-import { Button } from '../../../../../components/ui/button'
+import { GlassButton } from '../../../../../../vendor/liquid-glass'
 import { cn } from '../../../../../lib/utils'
 
 /**
@@ -63,27 +63,25 @@ export function PhoneComposer(props: {
           }}
         />
         {props.busy ? (
-          <Button
+          <GlassButton
             type='button'
-            size='icon-lg'
-            variant='secondary'
+            size='md'
+            icon={<Square />}
             aria-label='Stop'
             disabled={props.stopping}
             onClick={props.onStop}
-            className='size-10 shrink-0 touch-manipulation rounded-full'
-          >
-            <Square className='size-4' />
-          </Button>
+            className='w-10 !px-0 shrink-0 touch-manipulation'
+          />
         ) : (
-          <Button
+          <GlassButton
             type='submit'
-            size='icon-lg'
+            size='md'
+            material='tinted'
+            icon={<ArrowUp />}
             aria-label='Send'
             disabled={!canSend}
-            className='size-10 shrink-0 touch-manipulation rounded-full'
-          >
-            <ArrowUp className='size-5' />
-          </Button>
+            className='w-10 !px-0 shrink-0 touch-manipulation bg-primary text-primary-foreground'
+          />
         )}
       </div>
     </form>

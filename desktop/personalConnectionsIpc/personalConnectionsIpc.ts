@@ -6,11 +6,13 @@ import {
   detectLocalGmailClis,
   getGmailProfile,
   getValidGmailAccessToken,
+  GMAIL_MODIFY_SCOPE,
   gmailCliKindSchema,
   readPersonalConnections,
   runGmailOAuth,
   writeGmailTokens,
   writePersonalConnections,
+  type EmailStoredAccount,
 } from '../../src/modules/personalConnections/core'
 
 const connectInputSchema = z.strictObject({
@@ -79,9 +81,9 @@ export function registerPersonalConnectionsIpc(props: {
     const parsed = connectInputSchema.parse(input)
     const answer = await dialog.showMessageBox(window, {
       type: 'question',
-      message: 'Connect Gmail (read-only) to Personal Assistant?',
+      message: 'Connect Gmail to Agent Center?',
       detail:
-        'Your browser will open to sign in with Google. Personal Assistant will only receive read-only Gmail access, and tokens are stored in macOS Keychain.',
+        'Your browser will open to sign in with Google. Tokens are stored in macOS Keychain so you can read, archive, delete, and reply to emails in Agent Center.',
       buttons: ['Cancel', 'Open browser'],
       defaultId: 0,
       cancelId: 0,
@@ -96,6 +98,7 @@ export function registerPersonalConnectionsIpc(props: {
       const result = await runGmailOAuth({
         clientId: parsed.clientId,
         ...(parsed.clientSecret ? { clientSecret: parsed.clientSecret } : {}),
+        scope: GMAIL_MODIFY_SCOPE,
         openBrowser: (url) => shell.openExternal(url),
         signal: controller.signal,
       })
@@ -107,16 +110,39 @@ export function registerPersonalConnectionsIpc(props: {
     } finally {
       if (activeOAuth === controller) activeOAuth = null
     }
+    const accountId =
+      email
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 64) || 'default'
+    await writeGmailTokens({ tokens, account: accountId })
     await writeGmailTokens({ tokens })
     const root = props.settingsRoot()
     const { connections } = await readPersonalConnections({ root })
+    const connectedAt = new Date().toISOString()
     const gmail = {
       email,
       clientId: parsed.clientId,
-      connectedAt: new Date().toISOString(),
+      connectedAt,
     }
-    await writePersonalConnections({ root, connections: { ...connections, gmail } })
-    return { connected: true, ...gmail }
+    const stored: EmailStoredAccount = {
+      id: accountId,
+      label: email,
+      email,
+      mode: 'oauth',
+      clientId: parsed.clientId,
+      connectedAt,
+    }
+    const nextAccounts = [
+      ...(connections.emailAccounts ?? []).filter((item) => item.id !== accountId),
+      stored,
+    ]
+    await writePersonalConnections({
+      root,
+      connections: { ...connections, gmail, emailAccounts: nextAccounts },
+    })
+    return { connected: true, ...gmail, account: stored }
   })
 
   ipcMain.handle('personalConnections:gmail-cancel', async (event) => {

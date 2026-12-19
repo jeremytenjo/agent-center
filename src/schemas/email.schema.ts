@@ -1,0 +1,110 @@
+import { z } from 'zod'
+
+export const emailFolderSchema = z.enum([
+  'inbox',
+  'unread',
+  'starred',
+  'sent',
+  'trash',
+  'all',
+])
+export type EmailFolder = z.infer<typeof emailFolderSchema>
+
+export const emailCliKindSchema = z.enum(['antigravity', 'gog', 'gws', 'gmail'])
+export type EmailCliKind = z.infer<typeof emailCliKindSchema>
+
+export const emailAccountSchema = z
+  .object({
+    id: z.string().min(1).max(120),
+    label: z.string().min(1).max(200),
+    email: z.string().max(200).optional(),
+    mode: z.enum(['oauth', 'cli']),
+    cli: emailCliKindSchema.optional(),
+    binaryPath: z.string().max(500).optional(),
+    connectedAt: z.string(),
+  })
+  .strict()
+export type EmailAccount = z.infer<typeof emailAccountSchema>
+
+export const emailThreadSummarySchema = z
+  .object({
+    id: z.string(),
+    subject: z.string(),
+    snippet: z.string(),
+    from: z.string(),
+    to: z.string(),
+    date: z.string(),
+    messageCount: z.number().int().min(1),
+    unread: z.boolean(),
+    starred: z.boolean(),
+    labelIds: z.array(z.string()),
+  })
+  .strict()
+export type EmailThreadSummary = z.infer<typeof emailThreadSummarySchema>
+
+export const emailAttachmentSchema = z
+  .object({
+    filename: z.string(),
+    mimeType: z.string(),
+    size: z.number(),
+  })
+  .strict()
+
+export const emailMessageSchema = z
+  .object({
+    id: z.string(),
+    threadId: z.string(),
+    from: z.string(),
+    to: z.string(),
+    cc: z.string().optional(),
+    subject: z.string(),
+    date: z.string(),
+    snippet: z.string(),
+    body: z.string(),
+    messageIdHeader: z.string().optional(),
+    references: z.string().optional(),
+    labelIds: z.array(z.string()),
+    attachments: z.array(emailAttachmentSchema),
+  })
+  .strict()
+export type EmailMessage = z.infer<typeof emailMessageSchema>
+
+export const connectEmailCliSchema = z
+  .object({
+    cli: emailCliKindSchema,
+    account: z.string().trim().max(200).optional(),
+    label: z.string().trim().max(200).optional(),
+  })
+  .strict()
+
+export const modifyEmailLabelsSchema = z
+  .object({
+    accountId: z.string().min(1).max(120),
+    unread: z.boolean().optional(),
+    starred: z.boolean().optional(),
+  })
+  .strict()
+
+export const replyEmailSchema = z
+  .object({
+    accountId: z.string().min(1).max(120),
+    body: z.string().trim().min(1).max(100_000),
+    to: z.string().trim().max(500).optional(),
+    subject: z.string().trim().max(500).optional(),
+  })
+  .strict()
+
+export const sendEmailSchema = z
+  .object({
+    accountId: z.string().min(1).max(120),
+    to: z.string().trim().min(1).max(500),
+    subject: z.string().trim().min(1).max(500),
+    body: z.string().trim().min(1).max(100_000),
+  })
+  .strict()
+
+export const emailThreadActionSchema = z
+  .object({
+    accountId: z.string().min(1).max(120),
+  })
+  .strict()

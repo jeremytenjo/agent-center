@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { readdir, readFile, rm, stat } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { AgentCenterError, ERROR_CODES } from '../../../../core/errors/AgentCenterError'
@@ -69,6 +69,8 @@ async function listFolder(props: {
     : props.hqDirectory
   const items = await readdir(absolute, { withFileTypes: true }).catch(() => [])
   const names = new Set<string>()
+  const hasFile = new Set<string>()
+  const hasDir = new Set<string>()
   items.forEach((item) => {
     if (item.isSymbolicLink()) return
     const name =
@@ -78,18 +80,22 @@ async function listFolder(props: {
     if (item.isFile() && !item.name.endsWith('.md')) return
     if (!props.folder && (HQ_RESERVED_FOLDERS as readonly string[]).includes(name)) return
     names.add(name)
+    if (item.isFile()) hasFile.add(name)
+    if (item.isDirectory()) hasDir.add(name)
   })
   const pages = await Promise.all(
     [...names].map(async (name): Promise<HqPageSummary> => {
       const id = props.folder ? `${props.folder}/${name}` : name
-      const source = await readFile(join(props.hqDirectory, `${id}.md`), 'utf8').catch(
-        () => '',
-      )
+      const isFolder = hasDir.has(name) && !hasFile.has(name)
+      const source = hasFile.has(name)
+        ? await readFile(join(props.hqDirectory, `${id}.md`), 'utf8').catch(() => '')
+        : ''
       const { frontMatter, body } = parseHqPage({ source })
       return {
         id,
         title: hqPageTitle({ frontMatter, body, id }).title,
         ...(frontMatter.icon ? { icon: frontMatter.icon } : {}),
+        ...(isFolder ? { isFolder: true } : {}),
         children: await listFolder({ ...props, folder: id, depth: props.depth + 1 }),
       }
     }),
@@ -180,14 +186,12 @@ export async function saveHqPage(props: {
   return readHqPage({ root: props.root, id: props.id })
 }
 
-/** Creates a page under a parent (or at the top), named from its title. */
-export async function createHqPage(props: {
-  root: string
+async function pickAvailableName(props: {
+  hqDirectory: string
   parentId?: string
   title: string
-  body?: string
-}): Promise<{ page: HqPage }> {
-  const hq = await openHq(props)
+  reservedSuffix: string
+}): Promise<{ id: string; name: string }> {
   if (props.parentId) {
     assertPageId({ id: props.parentId })
     if (props.parentId.split('/').length >= MAX_DEPTH)
@@ -199,11 +203,11 @@ export async function createHqPage(props: {
   const { slug } = hqSlug({ title: props.title })
   const base =
     !props.parentId && (HQ_RESERVED_FOLDERS as readonly string[]).includes(slug)
-      ? `${slug}-page`
+      ? `${slug}-${props.reservedSuffix}`
       : slug
   const taken = async (name: string): Promise<boolean> => {
     const id = props.parentId ? `${props.parentId}/${name}` : name
-    const { absolute } = await pageFile({ hqDirectory: hq.absolute, id })
+    const { absolute } = await pageFile({ hqDirectory: props.hqDirectory, id })
     const [file, folder] = await Promise.all([
       stat(absolute).catch(() => null),
       stat(absolute.slice(0, -3)).catch(() => null),
@@ -220,7 +224,23 @@ export async function createHqPage(props: {
       code: ERROR_CODES.conflict,
       message: 'Too many pages share that title.',
     })
-  const id = props.parentId ? `${props.parentId}/${name}` : name
+  return { id: props.parentId ? `${props.parentId}/${name}` : name, name }
+}
+
+/** Creates a page under a parent (or at the top), named from its title. */
+export async function createHqPage(props: {
+  root: string
+  parentId?: string
+  title: string
+  body?: string
+}): Promise<{ page: HqPage }> {
+  const hq = await openHq(props)
+  const { id, name } = await pickAvailableName({
+    hqDirectory: hq.absolute,
+    parentId: props.parentId,
+    title: props.title,
+    reservedSuffix: 'page',
+  })
   const { absolute } = await pageFile({ hqDirectory: hq.absolute, id })
   const { source } = serializeHqPage({
     frontMatter: { title: props.title },
@@ -238,6 +258,44 @@ export async function createHqPage(props: {
     }),
   })
   return readHqPage({ root: props.root, id })
+}
+
+/** Creates an empty folder under a parent (or at the top), named from its title. */
+export async function createHqFolder(props: {
+  root: string
+  parentId?: string
+  title: string
+}): Promise<{ folder: HqPageSummary }> {
+  const hq = await openHq(props)
+  const { id, name } = await pickAvailableName({
+    hqDirectory: hq.absolute,
+    parentId: props.parentId,
+    title: props.title,
+    reservedSuffix: 'folder',
+  })
+  const { absolute } = await containedHqPath({
+    hqDirectory: hq.absolute,
+    relativePath: id,
+  })
+  await mkdir(absolute, { recursive: true })
+  const parentKey = props.parentId ?? ''
+  await updateHqIndex({
+    hqDirectory: hq.absolute,
+    update: (index) => ({
+      ...index,
+      order: index.order[parentKey]
+        ? { ...index.order, [parentKey]: [...index.order[parentKey]!, name] }
+        : index.order,
+    }),
+  })
+  return {
+    folder: {
+      id,
+      title: hqPageTitle({ frontMatter: {}, body: '', id }).title,
+      isFolder: true,
+      children: [],
+    },
+  }
 }
 
 /** Deletes a page with all its sub-pages. */

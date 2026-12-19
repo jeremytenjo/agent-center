@@ -1,4 +1,4 @@
-import { startTransition, useCallback, useEffect, useState } from 'react'
+import { startTransition, useCallback, useEffect, useRef, useState } from 'react'
 
 import { withAgentCenterParams } from '../lib/agentFeatureUrl'
 
@@ -27,7 +27,6 @@ export type AppSettingsTab =
   | 'ai-providers'
   | 'agent-types'
   | 'content-studio'
-  | 'computer-use'
   | 'permissions'
   | 'project-wheel'
   | 'phone-access'
@@ -35,10 +34,11 @@ export type AppSettingsTab =
 export type DebugSection = 'terminal-processes'
 export type ContentStudioSection = 'social-accounts' | 'portfolio' | 'writing-style'
 
-export type PersonalAssistantTab = 'jobs' | 'connections'
+export type PersonalAssistantTab = 'jobs'
 
 export type Route =
   | { name: 'projects' }
+  | { name: 'email'; accountId?: string }
   | {
       name: 'personal-assistant'
       tab: PersonalAssistantTab
@@ -47,7 +47,6 @@ export type Route =
   | { name: 'app-settings'; tab: 'ai-providers' }
   | { name: 'app-settings'; tab: 'agent-types'; typeId?: string }
   | { name: 'app-settings'; tab: 'content-studio'; section: ContentStudioSection }
-  | { name: 'app-settings'; tab: 'computer-use' }
   | { name: 'app-settings'; tab: 'permissions' }
   | { name: 'app-settings'; tab: 'project-wheel' }
   | { name: 'app-settings'; tab: 'phone-access' }
@@ -87,19 +86,23 @@ export function parseHash(hash: string): Route {
     }
   }
   if (segments[0] === 'projects') return { name: 'projects' }
+  if (segments[0] === 'email') {
+    const accountId = segments[1] ? decodeURIComponent(segments[1]) : undefined
+    return { name: 'email', ...(accountId ? { accountId } : {}) }
+  }
   if (segments[0] === 'personal-assistant') {
-    const tab: PersonalAssistantTab =
-      segments[1] === 'connections' ? 'connections' : 'jobs'
+    if (segments[1] === 'connections') return { name: 'email' }
     const conversationId = new URLSearchParams(query).get('conversation') ?? undefined
     return {
       name: 'personal-assistant',
-      tab,
+      tab: 'jobs',
       ...(conversationId ? { conversationId } : {}),
     }
   }
   if (segments[0] === 'content-studio')
     return { name: 'workspace', studioScope: 'active' }
-  if (segments[0] === 'settings')
+  if (segments[0] === 'settings') {
+    if (segments[1] === 'email') return { name: 'email' }
     return segments[1] === 'debug'
       ? { name: 'app-settings', tab: 'debug', section: 'terminal-processes' }
       : segments[1] === 'content-studio'
@@ -113,15 +116,14 @@ export function parseHash(hash: string): Route {
           }
         : segments[1] === 'agent-types'
           ? { name: 'app-settings', tab: 'agent-types', ...agentTypeSegment(segments[2]) }
-          : segments[1] === 'computer-use'
-            ? { name: 'app-settings', tab: 'computer-use' }
-            : segments[1] === 'permissions'
-              ? { name: 'app-settings', tab: 'permissions' }
-              : segments[1] === 'project-wheel'
-                ? { name: 'app-settings', tab: 'project-wheel' }
-                : segments[1] === 'phone-access'
-                  ? { name: 'app-settings', tab: 'phone-access' }
-                  : { name: 'app-settings', tab: 'ai-providers' }
+          : segments[1] === 'permissions' || segments[1] === 'computer-use'
+            ? { name: 'app-settings', tab: 'permissions' }
+            : segments[1] === 'project-wheel'
+              ? { name: 'app-settings', tab: 'project-wheel' }
+              : segments[1] === 'phone-access'
+                ? { name: 'app-settings', tab: 'phone-access' }
+                : { name: 'app-settings', tab: 'ai-providers' }
+  }
   if (segments[0] === 'agent-center') {
     if (segments[1] === 'agent-types')
       return { name: 'agent-types', ...agentTypeSegment(segments[2]) }
@@ -193,10 +195,17 @@ export function useHashRoute(): {
   navigate: (props: { to: string }) => void
 } {
   const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash))
+  const parseRef = useRef(parseHash)
+
+  useEffect(() => {
+    if (parseRef.current === parseHash) return
+    parseRef.current = parseHash
+    startTransition(() => setRoute(parseHash(window.location.hash)))
+  }, [parseHash])
 
   useEffect(() => {
     const onChange = (): void =>
-      startTransition(() => setRoute(parseHash(window.location.hash)))
+      startTransition(() => setRoute(parseRef.current(window.location.hash)))
     window.addEventListener('hashchange', onChange)
     return () => window.removeEventListener('hashchange', onChange)
   }, [])

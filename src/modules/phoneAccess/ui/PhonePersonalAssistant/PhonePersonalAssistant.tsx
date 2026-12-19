@@ -8,6 +8,7 @@ import {
 import { useState } from 'react'
 import useSWR from 'swr'
 
+import { GlassButton, GlassTabs } from '../../../../../vendor/liquid-glass'
 import { Badge } from '../../../../components/ui/badge'
 import { Button } from '../../../../components/ui/button'
 import { Skeleton } from '../../../../components/ui/skeleton'
@@ -111,35 +112,45 @@ export function PhonePersonalAssistant(props: { tab: PersonalTab }) {
     <div className='flex min-h-dvh flex-col'>
       <PhoneHeader
         title='Personal Assistant'
-        backHref='#/'
         action={
           props.tab === 'conversations' ? (
-            <Button size='sm' onClick={() => void startChat()} disabled={busy}>
-              <PlusIcon data-icon='inline-start' />
+            <GlassButton
+              size='sm'
+              material='tinted'
+              icon={<PlusIcon />}
+              iconPosition='start'
+              className='bg-primary text-primary-foreground'
+              onClick={() => void startChat()}
+              disabled={busy}
+            >
               New
-            </Button>
+            </GlassButton>
           ) : undefined
         }
       />
-      <div className='flex gap-1 border-b border-border px-3 py-2'>
-        <Button
+      <div className='border-b border-border px-3 py-2'>
+        <GlassTabs
+          aria-label='Personal Assistant sections'
           size='sm'
-          variant={props.tab === 'conversations' ? 'secondary' : 'ghost'}
-          asChild
-        >
-          <a href={phoneHref({ name: 'personal', tab: 'conversations' })}>
-            <MessageSquareIcon data-icon='inline-start' />
-            Chat
-          </a>
-        </Button>
-        <Button size='sm' variant={props.tab === 'jobs' ? 'secondary' : 'ghost'} asChild>
-          <a href={phoneHref({ name: 'personal', tab: 'jobs' })}>
-            <BriefcaseIcon data-icon='inline-start' />
-            Jobs
-          </a>
-        </Button>
+          value={props.tab}
+          options={[
+            {
+              value: 'conversations',
+              label: 'Chat',
+              icon: <MessageSquareIcon />,
+            },
+            {
+              value: 'jobs',
+              label: 'Jobs',
+              icon: <BriefcaseIcon />,
+            },
+          ]}
+          onValueChange={(value) => {
+            window.location.hash = phoneHref({ name: 'personal', tab: value })
+          }}
+        />
       </div>
-      <main className='flex flex-col gap-2 p-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]'>
+      <main className='flex flex-col gap-2 p-3 pb-[calc(env(safe-area-inset-bottom,0px)+5.5rem)]'>
         {actionError ? <p className='text-sm text-destructive'>{actionError}</p> : null}
         {props.tab === 'jobs' ? (
           jobs.error ? (

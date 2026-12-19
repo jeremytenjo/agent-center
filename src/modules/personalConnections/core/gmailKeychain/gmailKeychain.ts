@@ -25,15 +25,18 @@ function assertMac(): void {
 }
 
 /** Reads stored Gmail OAuth tokens from macOS Keychain, or null when absent. */
-export async function readGmailTokens(): Promise<{ tokens: GmailTokens | null }> {
+export async function readGmailTokens(
+  props: { account?: string } = {},
+): Promise<{ tokens: GmailTokens | null }> {
   assertMac()
+  const account = props.account || GMAIL_KEYCHAIN_ACCOUNT
   try {
     const { stdout } = await run('security', [
       'find-generic-password',
       '-s',
       GMAIL_KEYCHAIN_SERVICE,
       '-a',
-      GMAIL_KEYCHAIN_ACCOUNT,
+      account,
       '-w',
     ])
     const parsed = gmailTokensSchema.safeParse(JSON.parse(stdout.trim()))
@@ -44,8 +47,12 @@ export async function readGmailTokens(): Promise<{ tokens: GmailTokens | null }>
 }
 
 /** Saves Gmail OAuth tokens into macOS Keychain (never on disk in plain text). */
-export async function writeGmailTokens(props: { tokens: GmailTokens }): Promise<void> {
+export async function writeGmailTokens(props: {
+  tokens: GmailTokens
+  account?: string
+}): Promise<void> {
   assertMac()
+  const account = props.account || GMAIL_KEYCHAIN_ACCOUNT
   const valid = gmailTokensSchema.parse(props.tokens)
   await run('security', [
     'add-generic-password',
@@ -53,20 +60,23 @@ export async function writeGmailTokens(props: { tokens: GmailTokens }): Promise<
     '-s',
     GMAIL_KEYCHAIN_SERVICE,
     '-a',
-    GMAIL_KEYCHAIN_ACCOUNT,
+    account,
     '-w',
     JSON.stringify(valid),
   ])
 }
 
 /** Deletes stored Gmail OAuth tokens from macOS Keychain. */
-export async function deleteGmailTokens(): Promise<void> {
+export async function deleteGmailTokens(
+  props: { account?: string } = {},
+): Promise<void> {
   assertMac()
+  const account = props.account || GMAIL_KEYCHAIN_ACCOUNT
   await run('security', [
     'delete-generic-password',
     '-s',
     GMAIL_KEYCHAIN_SERVICE,
     '-a',
-    GMAIL_KEYCHAIN_ACCOUNT,
+    account,
   ]).catch(() => undefined)
 }

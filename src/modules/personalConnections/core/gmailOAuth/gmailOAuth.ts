@@ -12,6 +12,8 @@ import {
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
 export const GMAIL_READONLY_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly'
+export const GMAIL_MODIFY_SCOPE =
+  'https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.send'
 
 const OAUTH_TIMEOUT_MS = 180_000
 const REFRESH_BUFFER_MS = 60_000
@@ -29,6 +31,7 @@ const callbackHtml = (props: { title: string; body: string }): string =>
 export async function runGmailOAuth(props: {
   clientId: string
   clientSecret?: string
+  scope?: string
   openBrowser: (url: string) => Promise<void> | void
   signal?: AbortSignal
 }): Promise<{ tokens: GmailTokens; email: string }> {
@@ -100,7 +103,7 @@ export async function runGmailOAuth(props: {
         client_id: props.clientId,
         redirect_uri: redirectUri,
         response_type: 'code',
-        scope: GMAIL_READONLY_SCOPE,
+        scope: props.scope ?? GMAIL_READONLY_SCOPE,
         access_type: 'offline',
         prompt: 'consent',
         state,
@@ -153,12 +156,12 @@ export async function runGmailOAuth(props: {
 }
 
 /** Returns a fresh Gmail access token from Keychain, refreshing if expired. */
-export async function getValidGmailAccessToken(): Promise<{ accessToken: string }> {
-  const { tokens } = await readGmailTokens()
+export async function getValidGmailAccessToken(
+  props: { account?: string } = {},
+): Promise<{ accessToken: string }> {
+  const { tokens } = await readGmailTokens({ account: props.account })
   if (!tokens)
-    throw new Error(
-      'Gmail is not connected. Connect it in Personal Assistant → Connections.',
-    )
+    throw new Error('Gmail is not connected. Connect it in Email.')
   if (tokens.expiresAt - Date.now() > REFRESH_BUFFER_MS)
     return { accessToken: tokens.accessToken }
 
@@ -184,13 +187,13 @@ export async function getValidGmailAccessToken(): Promise<{ accessToken: string 
     throw new Error(
       json.error_description ??
         json.error ??
-        `Could not refresh Gmail token (${response.status}). Reconnect Gmail in Personal Assistant → Connections.`,
+        `Could not refresh Gmail token (${response.status}). Reconnect Gmail in Email.`,
     )
   const updated: GmailTokens = {
     ...tokens,
     accessToken: json.access_token,
     expiresAt: Date.now() + (json.expires_in ?? 3600) * 1000,
   }
-  await writeGmailTokens({ tokens: updated })
+  await writeGmailTokens({ tokens: updated, account: props.account })
   return { accessToken: updated.accessToken }
 }

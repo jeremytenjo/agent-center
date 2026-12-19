@@ -1,6 +1,7 @@
 export { resolveHqDirectory, HQ_FOLDER_NAME } from './hqDirectory/hqDirectory'
 export { hqPageTitle, parseHqPage, serializeHqPage } from './hqFrontMatter/hqFrontMatter'
 export {
+  createHqFolder,
   createHqPage,
   deleteHqPage,
   hqSlug,

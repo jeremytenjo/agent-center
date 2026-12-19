@@ -16,8 +16,10 @@ import {
   readPhoneProjects,
   readPhoneSession,
 } from '../gatewayApi/gatewayApi'
+import { PhoneBottomTabs } from '../PhoneBottomTabs/PhoneBottomTabs'
 import { PhoneConversation } from '../PhoneConversation/PhoneConversation'
 import { PhoneConversations } from '../PhoneConversations/PhoneConversations'
+import { PhoneEmail } from '../PhoneEmail/PhoneEmail'
 import { PhoneFeature } from '../PhoneFeature/PhoneFeature'
 import { PhoneFeatureAgent } from '../PhoneFeatureAgent/PhoneFeatureAgent'
 import { PhoneFeatures } from '../PhoneFeatures/PhoneFeatures'
@@ -26,6 +28,7 @@ import { PhoneHqPage } from '../PhoneHqPage/PhoneHqPage'
 import { PhonePairing } from '../PhonePairing/PhonePairing'
 import { PhonePersonalAssistant } from '../PhonePersonalAssistant/PhonePersonalAssistant'
 import { PhoneProjects } from '../PhoneProjects/PhoneProjects'
+import { PhoneSettings } from '../PhoneSettings/PhoneSettings'
 import { usePhoneRoute } from '../phoneRoute/phoneRoute'
 
 /** The phone app: pairing, then projects → conversations → one conversation. */
@@ -87,9 +90,34 @@ export function PhoneApp() {
         backHref='#/personal'
       />
     )
-  if (route.name === 'personal') return <PhonePersonalAssistant tab={route.tab} />
+  if (route.name === 'personal')
+    return (
+      <>
+        <PhonePersonalAssistant tab={route.tab} />
+        <PhoneBottomTabs active='personal' />
+      </>
+    )
+  if (route.name === 'email')
+    return (
+      <>
+        <PhoneEmail />
+        <PhoneBottomTabs active='email' />
+      </>
+    )
+  if (route.name === 'settings')
+    return (
+      <>
+        <PhoneSettings />
+        <PhoneBottomTabs active='settings' />
+      </>
+    )
   if (projectId) return <ProjectScreen projectId={projectId} route={route} />
-  return <PhoneProjects />
+  return (
+    <>
+      <PhoneProjects />
+      <PhoneBottomTabs active='projects' />
+    </>
+  )
 }
 
 function ProjectScreen(props: {

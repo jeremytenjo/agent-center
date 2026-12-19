@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
 import {
+  BarChart3Icon,
   GlobeIcon,
   FolderIcon,
   ListChecksIcon,
@@ -9,6 +10,7 @@ import {
   SettingsIcon,
   PenLineIcon,
   LayoutDashboardIcon,
+  MailIcon,
 } from 'lucide-react'
 
 import { WorkspaceDock } from './WorkspaceDock'
@@ -89,6 +91,16 @@ const HandoffsPanel = lazy(() =>
 const HqPanel = lazy(() =>
   import('../../modules/hq/ui').then((module) => ({
     default: module.HqPanel,
+  })),
+)
+const HqAnalytics = lazy(() =>
+  import('../../modules/hq/ui').then((module) => ({
+    default: module.HqAnalytics,
+  })),
+)
+const EmailClient = lazy(() =>
+  import('../../modules/email/ui').then((module) => ({
+    default: module.EmailClient,
   })),
 )
 const SourceControlPanel = lazy(() =>
@@ -631,6 +643,36 @@ export function WorkspacePage(props: {
             mountOnFirstShow: true,
             scrollable: false,
             content: <HqPanel />,
+            defaultPosition: { referencePanel: 'main', direction: 'within' },
+            inactive: true,
+          },
+          {
+            id: 'analytics',
+            title: (
+              <span className='inline-flex items-center gap-2'>
+                <BarChart3Icon aria-hidden='true' className='size-3.5' />
+                Analytics
+              </span>
+            ),
+            label: 'Analytics',
+            mountOnFirstShow: true,
+            scrollable: false,
+            content: <HqAnalytics />,
+            defaultPosition: { referencePanel: 'main', direction: 'within' },
+            inactive: true,
+          },
+          {
+            id: 'email',
+            title: (
+              <span className='inline-flex items-center gap-2'>
+                <MailIcon aria-hidden='true' className='size-3.5' />
+                Email
+              </span>
+            ),
+            label: 'Email',
+            mountOnFirstShow: true,
+            scrollable: false,
+            content: <EmailClient compact />,
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,
           },

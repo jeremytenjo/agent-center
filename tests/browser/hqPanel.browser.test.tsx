@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
 
-import { HqPanel } from '../../src/modules/hq/ui'
+import { HqAnalytics, HqPanel } from '../../src/modules/hq/ui'
 import type { HqChartSpec, HqPage } from '../../src/schemas/hq.schema'
 
 const notes: HqPage = {
@@ -35,17 +35,34 @@ afterEach(() => {
 })
 
 function stubApi() {
+  const pageList: {
+    id: string
+    title: string
+    isFolder?: boolean
+    children: unknown[]
+  }[] = [
+    { id: 'notes', title: 'Notes', children: [] },
+    { id: 'roadmap', title: 'Roadmap', children: [] },
+  ]
   const fetch = vi.fn(async (input: string, init?: RequestInit) => {
     const url = new URL(String(input), 'http://localhost')
     const path = url.pathname
     if (path === '/api/hq/pages')
       return Response.json({
         directory: 'hq',
-        pages: [
-          { id: 'notes', title: 'Notes', children: [] },
-          { id: 'roadmap', title: 'Roadmap', children: [] },
-        ],
+        pages: pageList,
       })
+    if (path === '/api/hq/folders' && init?.method === 'POST') {
+      const body = JSON.parse(String(init.body)) as { title: string }
+      const folder = {
+        id: body.title.toLowerCase().replace(/\s+/g, '-'),
+        title: body.title,
+        isFolder: true,
+        children: [],
+      }
+      pageList.push(folder)
+      return Response.json({ folder })
+    }
     if (path === '/api/hq/page' && init?.method === 'POST') {
       const body = JSON.parse(String(init.body)) as { title: string; body: string }
       return Response.json({ page: { ...notes, ...body, revision: 'r3' } })
@@ -141,7 +158,7 @@ test('editing the title saves the page with its revision', async () => {
   await expect.element(screen.getByText('Saved')).toBeVisible()
 })
 
-test('the journal lists entries and analytics shows the dashboard', async () => {
+test('the journal lists entries and analytics renders as its own panel', async () => {
   stubApi()
   const screen = await render(withCache(<HqPanel />))
   await screen.getByRole('button', { name: 'Journal' }).click()
@@ -149,10 +166,50 @@ test('the journal lists entries and analytics shows the dashboard', async () => 
   await expect
     .element(screen.getByRole('button', { name: 'standup Standup' }))
     .toBeVisible()
-  await screen.getByRole('button', { name: 'Analytics' }).click()
+  expect(screen.getByRole('button', { name: 'Analytics' }).elements()).toHaveLength(0)
+
+  const analyticsScreen = await render(withCache(<HqAnalytics />))
   await expect
-    .element(screen.getByText('PostHog project 42 at us.posthog.com.'))
+    .element(analyticsScreen.getByText('PostHog project 42 at us.posthog.com.'))
     .toBeVisible()
-  await expect.element(screen.getByText('Errors by day')).toBeVisible()
-  await expect.element(screen.getByText('1,234')).toBeVisible()
+  await expect.element(analyticsScreen.getByText('Errors by day')).toBeVisible()
+  await expect.element(analyticsScreen.getByText('1,234')).toBeVisible()
+})
+
+test('creating a folder adds it to the sidebar and toggles open', async () => {
+  const { fetch } = stubApi()
+  const screen = await render(withCache(<HqPanel />))
+  await screen.getByRole('button', { name: 'New folder' }).click()
+  await screen.getByRole('textbox', { name: 'Folder name' }).fill('Product')
+  await screen.getByRole('button', { name: 'Create folder' }).click()
+  await vi.waitFor(() => {
+    const call = fetch.mock.calls.find(
+      ([input, init]) => String(input) === '/api/hq/folders' && init?.method === 'POST',
+    )
+    expect(call).toBeTruthy()
+  })
+  const folderButton = screen.getByRole('button', { name: 'Product' })
+  await expect.element(folderButton).toBeVisible()
+  await folderButton.click()
+  await expect.element(screen.getByText('Empty')).toBeVisible()
+})
+
+test('page actions live in the sidebar right-click context menu', async () => {
+  stubApi()
+  const screen = await render(withCache(<HqPanel />))
+  await expect.element(screen.getByRole('heading', { name: 'Launch' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Ask about this' }).elements()).toHaveLength(
+    0,
+  )
+  expect(screen.getByRole('button', { name: 'Add sub-page' }).elements()).toHaveLength(0)
+  expect(screen.getByRole('button', { name: 'Delete page' }).elements()).toHaveLength(0)
+
+  await screen.getByRole('button', { name: 'Notes' }).click({ button: 'right' })
+  await expect
+    .element(screen.getByRole('menuitem', { name: 'Ask about this' }))
+    .toBeVisible()
+  await expect
+    .element(screen.getByRole('menuitem', { name: 'Add sub-page' }))
+    .toBeVisible()
+  await expect.element(screen.getByRole('menuitem', { name: 'Delete' })).toBeVisible()
 })

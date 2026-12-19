@@ -34,7 +34,6 @@ const APP_SETTINGS_TABS: { id: AppSettingsTab; label: string }[] = [
   { id: 'ai-providers', label: 'AI Providers' },
   { id: 'agent-types', label: 'Agent Types' },
   { id: 'content-studio', label: 'Content Studio' },
-  { id: 'computer-use', label: 'Computer Use' },
   { id: 'permissions', label: 'Permissions' },
   { id: 'project-wheel', label: 'Project Wheel' },
   { id: 'phone-access', label: 'Phone Access' },
@@ -94,7 +93,6 @@ function AppSettingsContent(props: {
   const [headerActions, setHeaderActions] = useState<HTMLDivElement | null>(null)
   const debug = props.tab === 'debug'
   const permissions = props.tab === 'permissions'
-  const computerUse = props.tab === 'computer-use'
   const providers = props.tab === 'ai-providers'
   const contentStudio = props.tab === 'content-studio'
   const projectWheel = props.tab === 'project-wheel'
@@ -132,19 +130,17 @@ function AppSettingsContent(props: {
             <p className='max-w-xl text-pretty text-sm text-muted-foreground'>
               {debug
                 ? 'Inspect running project servers and processes on this machine.'
-                : computerUse
-                  ? 'Let agents operate desktop apps on this computer.'
-                  : permissions
-                    ? 'macOS access that Agent Center and the agents it runs share.'
-                    : providers
-                      ? 'Shared provider accounts and model defaults across projects.'
-                      : contentStudio
-                        ? 'Publishing accounts shared by every project’s Content Studio.'
-                        : projectWheel
-                          ? 'A shortcut that switches between project windows from any app.'
-                          : phoneAccess
-                            ? 'Your agent conversations on your phone, over your Tailscale network.'
-                            : 'Agent types every project can start. A project can override them in its own settings.'}
+                : permissions
+                  ? 'macOS access that Agent Center and the agents it runs share.'
+                  : providers
+                    ? 'Shared provider accounts and model defaults across projects.'
+                    : contentStudio
+                      ? 'Publishing accounts shared by every project’s Content Studio.'
+                      : projectWheel
+                        ? 'A shortcut that switches between project windows from any app.'
+                        : phoneAccess
+                          ? 'Your agent conversations on your phone, over your Tailscale network.'
+                          : 'Agent types every project can start. A project can override them in its own settings.'}
             </p>
             <TabsContent value='ai-providers' className='flex flex-col gap-8'>
               {error ? (
@@ -204,10 +200,8 @@ function AppSettingsContent(props: {
             <TabsContent value='content-studio' className='flex flex-col gap-6'>
               <ContentStudioSettings section={props.contentStudioSection} />
             </TabsContent>
-            <TabsContent value='computer-use' className='flex flex-col gap-6'>
-              <ComputerUseSetting />
-            </TabsContent>
             <TabsContent value='permissions' className='flex flex-col gap-6'>
+              <ComputerUseSetting />
               <PermissionsSettings />
             </TabsContent>
             <TabsContent value='project-wheel' className='flex flex-col gap-6'>

@@ -15,6 +15,7 @@ import test from 'node:test'
 
 import {
   addHqChartToDashboard,
+  createHqFolder,
   createHqPage,
   deleteHqPage,
   hqAssetSource,
@@ -109,6 +110,30 @@ test('pages nest, reorder and delete with their sub-pages', async () => {
     await deleteHqPage({ root, id: 'roadmap' })
     await assert.rejects(stat(join(root, 'hq', 'roadmap')))
     await assert.rejects(readHqPage({ root, id: 'roadmap/q1-goals' }), /was not found/)
+  })
+})
+
+test('folders create directories, hold pages, avoid reserved names and delete cleanly', async () => {
+  await withRoot(async (root) => {
+    const { folder } = await createHqFolder({ root, title: 'Product' })
+    assert.equal(folder.id, 'product')
+    assert.equal(folder.isFolder, true)
+    assert.equal((await stat(join(root, 'hq', 'product'))).isDirectory(), true)
+
+    const { folder: reserved } = await createHqFolder({ root, title: 'Journal' })
+    assert.equal(reserved.id, 'journal-folder')
+
+    await createHqPage({ root, parentId: 'product', title: 'Specs' })
+    const { pages } = await listHqPages({ root })
+    const listed = pages.find((item) => item.id === 'product')
+    assert.equal(listed?.isFolder, true)
+    assert.deepEqual(
+      listed?.children.map((child) => child.id),
+      ['product/specs'],
+    )
+
+    await deleteHqPage({ root, id: 'product' })
+    await assert.rejects(stat(join(root, 'hq', 'product')))
   })
 })
 

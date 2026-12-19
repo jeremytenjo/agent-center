@@ -6,12 +6,14 @@ import type { Route, RouteProps } from '../../../../server/api/routeContext/rout
 import {
   hqChartSpecSchema,
   hqEntryKindSchema,
+  hqFolderCreateSchema,
   hqPageCreateSchema,
   hqPageIdSchema,
   hqPageMoveSchema,
   hqPageWriteSchema,
 } from '../../../../schemas/hq.schema'
 import {
+  createHqFolder,
   createHqPage,
   deleteHqChart,
   deleteHqPage,
@@ -113,6 +115,19 @@ export const hqRoutes: Route[] = [
         maxBytes: LARGE_BODY,
       })
       const result = await createHqPage({ root: props.options.root, ...input })
+      changed(props)
+      send(props, result)
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/hq/folders',
+    handle: async (props) => {
+      const input = await parse({
+        schema: hqFolderCreateSchema,
+        request: props.request,
+      })
+      const result = await createHqFolder({ root: props.options.root, ...input })
       changed(props)
       send(props, result)
     },

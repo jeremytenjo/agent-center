@@ -54,9 +54,14 @@ export function PermissionsSettings() {
 
   useEffect(() => {
     refresh()
-    // A grant made in System Settings shows up when the user comes back.
+    // A grant made in System Settings shows up when the user comes back or
+    // toggles it side-by-side without refocusing this window.
     window.addEventListener('focus', refresh)
-    return () => window.removeEventListener('focus', refresh)
+    const timer = window.setInterval(refresh, 2000)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      window.clearInterval(timer)
+    }
   }, [refresh])
 
   if (!desktop?.systemPermissions || !desktop.requestSystemPermission)
@@ -132,6 +137,9 @@ export function PermissionsSettings() {
                   Center. macOS applies{' '}
                   {permission.id === 'screen' ? 'Screen Recording' : 'Accessibility'}{' '}
                   access to apps started after it is granted.
+                  {permission.id === 'accessibility'
+                    ? ' If it is already turned on from an older build, remove it with “−” in System Settings and grant access again.'
+                    : ''}
                 </p>
               ) : null}
             </div>

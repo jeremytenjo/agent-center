@@ -33,6 +33,7 @@ import { cn } from '../../../../lib/utils'
 import type { HqChartSpec, HqDashboard } from '../../../../schemas/hq.schema'
 import { HqChart } from '../HqChart/HqChart'
 import { HqChartEditor } from '../HqChartEditor/HqChartEditor'
+import { askPersonalAssistant } from '../utils/askPersonalAssistant/askPersonalAssistant'
 import {
   deleteHqChart,
   HQ_EVENTS,
@@ -53,7 +54,7 @@ const SPAN: Record<Size, string> = {
 }
 
 /** The project's PostHog dashboard: charts the person or the assistant made. */
-export function HqAnalytics(props: { onAsk: () => void }) {
+export function HqAnalytics(props: { onAsk?: () => void } = {}) {
   const { data, error, refresh } = useApiResource<HqAnalyticsResponse>({
     path: '/api/hq/analytics',
     events: HQ_EVENTS,
@@ -111,7 +112,17 @@ export function HqAnalytics(props: { onAsk: () => void }) {
         </div>
         {connected && (
           <div className='flex flex-wrap gap-2'>
-            <Button size='sm' variant='outline' onClick={props.onAsk}>
+            <Button
+              size='sm'
+              variant='outline'
+              onClick={() => {
+                if (props.onAsk) props.onAsk()
+                else
+                  void act(async () => {
+                    await askPersonalAssistant({})
+                  })
+              }}
+            >
               <MessageSquareIcon data-icon='inline-start' />
               Ask for a chart
             </Button>

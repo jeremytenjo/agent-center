@@ -129,6 +129,7 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center, the featur
 - Use `gap-*` instead of `space-x-*`/`space-y-*`, `size-*` for equal dimensions, `truncate`, and `cn()` for conditional classes.
 - Keep generated shadcn components readable. Extend variants for semantic states instead of overriding colors in page code.
 - Follow the [ui-skills](https://github.com/ibelick/ui-skills) baseline for polish: sentence-case labels, no gradients/glow, restrained accent use, structural skeletons, one action per empty state, accessible Radix primitives, `text-balance`/`text-pretty`, and reduced-motion-safe transitions. Preserve the established dark identity.
+- Agent chat sidebars always use the standard Agents rail layout (`Agents` header with `+ New Agent`, `Search conversations…`, `ConversationRow` cards, collapsible `Settled` drawer, `useAgentSidebarWidth` resize handle, and `AgentConversationPane`). Project pages get it through `ProjectShell` (`AgentSidebar`); global pages that include an agent sidebar (such as Personal Assistant and Email) must reuse `PersonalAssistantSidebar` (`src/components/PersonalAssistantSidebar/PersonalAssistantSidebar.tsx`) rather than building a custom chat sidebar or dropdown switcher.
 
 ## UI and canvas
 

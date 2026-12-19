@@ -1,7 +1,7 @@
 import useSWR from 'swr'
 import { ChevronRight, FileText } from 'lucide-react'
 
-import { Badge } from '../../../../components/ui/badge'
+import { GlassBadge } from '../../../../../vendor/liquid-glass'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { ErrorState } from '../../../../components/ui/Ui'
 import type { HqEntrySummary, HqPageSummary } from '../../../../schemas/hq.schema'
@@ -59,7 +59,7 @@ export function PhoneHq(props: { projectId: string; projectName: string }) {
                     <span className='flex min-w-0 flex-1 flex-col gap-1'>
                       <span className='truncate font-medium'>{entry.title}</span>
                       <span className='flex items-center gap-2 text-xs text-muted-foreground'>
-                        <Badge variant='secondary'>{entry.kind}</Badge>
+                        <GlassBadge>{entry.kind}</GlassBadge>
                         {entry.date}
                       </span>
                     </span>

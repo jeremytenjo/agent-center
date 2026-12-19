@@ -140,14 +140,7 @@ export function GmailConnectionCard() {
       : (data?.email ?? 'Gmail')
 
   return (
-    <div className='mx-auto flex w-full max-w-3xl flex-col gap-6 p-6'>
-      <div className='flex flex-col gap-1'>
-        <h2 className='text-2xl font-semibold text-balance'>Connections</h2>
-        <p className='text-sm text-pretty text-muted-foreground'>
-          Services available exclusively to your Personal Assistant. Never shared with
-          project coding agents.
-        </p>
-      </div>
+    <div className='flex max-w-3xl flex-col gap-6'>
       <Card>
         <CardHeader className='flex flex-row items-start justify-between gap-4'>
           <div className='flex items-start gap-3'>

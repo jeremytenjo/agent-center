@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
 import {
-  BriefcaseIcon,
   FolderGit2Icon,
   FolderOpenIcon,
   PlusIcon,
   SearchIcon,
-  SparklesIcon,
 } from 'lucide-react'
 import { cn } from 'cn'
 
@@ -194,39 +192,6 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
           </p>
         </div>
         <ProviderOnboarding />
-        <Card className='max-w-3xl'>
-          <CardHeader className='flex flex-row flex-wrap items-center justify-between gap-4'>
-            <div className='flex items-start gap-3'>
-              <span
-                aria-hidden='true'
-                className='flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary'
-              >
-                <SparklesIcon className='size-5' />
-              </span>
-              <div className='flex flex-col gap-1'>
-                <CardTitle>Personal Assistant</CardTitle>
-                <CardDescription>
-                  Your global assistant across all projects — run scheduled Jobs, read
-                  Gmail, and chat from your phone.
-                </CardDescription>
-              </div>
-            </div>
-            <div className='flex flex-wrap items-center gap-2'>
-              <Button variant='outline' size='sm' asChild>
-                <a href='#/personal-assistant/jobs'>
-                  <BriefcaseIcon data-icon='inline-start' />
-                  Jobs
-                </a>
-              </Button>
-              <Button size='sm' asChild>
-                <a href='#/personal-assistant'>
-                  <SparklesIcon data-icon='inline-start' />
-                  Open chat
-                </a>
-              </Button>
-            </div>
-          </CardHeader>
-        </Card>
         <Input
           ref={searchRef}
           type='search'

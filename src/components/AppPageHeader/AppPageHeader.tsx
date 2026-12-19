@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { FolderGit2Icon, SettingsIcon, SparklesIcon } from 'lucide-react'
+import { FolderGit2Icon, MailIcon, SettingsIcon, SparklesIcon } from 'lucide-react'
 
 import { cn } from '../../lib/utils'
 import { PageHeader } from '../PageHeader/PageHeader'
@@ -12,6 +12,7 @@ const destinations = [
     href: '#/personal-assistant',
     Icon: SparklesIcon,
   },
+  { id: 'email', label: 'Email', href: '#/email', Icon: MailIcon },
   {
     id: 'settings',
     label: 'Settings',
@@ -23,6 +24,7 @@ const destinations = [
 const pageHeadings = {
   projects: 'Agent Center',
   'personal-assistant': 'Personal Assistant',
+  email: 'Email',
   settings: 'Agent Center settings',
 } as const
 

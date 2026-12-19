@@ -17,6 +17,7 @@ export {
 } from './gmailKeychain/gmailKeychain'
 export {
   getValidGmailAccessToken,
+  GMAIL_MODIFY_SCOPE,
   GMAIL_READONLY_SCOPE,
   runGmailOAuth,
 } from './gmailOAuth/gmailOAuth'
@@ -28,6 +29,7 @@ export {
   readPersonalConnections,
   writePersonalConnections,
   type DetectedGmailCli,
+  type EmailStoredAccount,
   type GmailCliKind,
   type GmailConnectionMeta,
   type PersonalConnectionsFile,

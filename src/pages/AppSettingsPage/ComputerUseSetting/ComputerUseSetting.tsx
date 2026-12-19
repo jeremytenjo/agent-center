@@ -1,11 +1,5 @@
 import { useEffect, useState } from 'react'
 
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from '../../../components/ui/empty'
 import { Skeleton } from '../../../components/ui/skeleton'
 import { Switch } from '../../../components/ui/switch'
 import { Section } from '../../../components/ui/Ui'
@@ -13,7 +7,6 @@ import {
   computerUseStatusSchema,
   type ComputerUseStatus,
 } from '../../../schemas/computerUse.schema'
-import { withAgentCenterParams } from '../../../lib/agentFeatureUrl'
 import { apiGet, apiPost } from '../../../utils/api'
 
 /**
@@ -59,17 +52,7 @@ export function ComputerUseSetting() {
   }
 
   if (!status && !error) return <Skeleton className='h-28 w-full' />
-  if (status && !status.available)
-    return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>Computer use needs the desktop app</EmptyTitle>
-          <EmptyDescription className='text-pretty'>
-            Agents can operate desktop apps when Agent Center runs as the desktop app.
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    )
+  if (status && !status.available) return null
 
   return (
     <Section
@@ -89,14 +72,7 @@ export function ComputerUseSetting() {
         <p className='text-pretty'>
           Lets agents operate desktop apps on this computer, such as clicking menus and
           typing into dialogs, with every AI provider. Agents get it on their next turn.
-          On macOS it uses the Screen Recording and Accessibility access in{' '}
-          <a
-            href={withAgentCenterParams('#/settings/permissions')}
-            className='text-foreground underline underline-offset-4'
-          >
-            Permissions
-          </a>
-          .
+          On macOS it uses the Screen Recording and Accessibility access below.
         </p>
         {status && !status.installed ? (
           <p className='text-pretty'>Computer use is not available on this system.</p>

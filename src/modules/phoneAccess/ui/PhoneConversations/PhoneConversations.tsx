@@ -2,6 +2,7 @@ import { useState } from 'react'
 import useSWR from 'swr'
 import { Plus } from 'lucide-react'
 
+import { GlassButton } from '../../../../../vendor/liquid-glass'
 import { Button } from '../../../../components/ui/button'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { ErrorState } from '../../../../components/ui/Ui'
@@ -43,13 +44,14 @@ export function PhoneConversations(props: { projectId: string; projectName: stri
         subtitle='Conversations'
         backHref='#/'
         action={
-          <Button
-            size='icon-lg'
+          <GlassButton
+            size='md'
+            material='tinted'
+            icon={<Plus />}
             aria-label='New conversation'
+            className='w-10 !px-0 bg-primary text-primary-foreground'
             onClick={() => setChoosing(true)}
-          >
-            <Plus className='size-5' />
-          </Button>
+          />
         }
       />
       <PhoneProjectTabs projectId={props.projectId} tab='conversations' />

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Bell, BellOff } from 'lucide-react'
 
-import { Button } from '../../../../components/ui/button'
+import { GlassButton, GlassCard } from '../../../../../vendor/liquid-glass'
 import {
   readPushState,
   removePushSubscription,
@@ -113,9 +113,9 @@ export function PhoneNotifications() {
 
   if (state.name === 'loading' || state.name === 'unsupported') return null
   return (
-    <section
+    <GlassCard
       aria-label='Notifications'
-      className='flex flex-col gap-2 rounded-xl border bg-card px-4 py-3'
+      className='flex flex-col gap-2 rounded-2xl px-4 py-3'
     >
       <div className='flex items-center gap-3'>
         {state.name === 'on' ? (
@@ -133,18 +133,19 @@ export function PhoneNotifications() {
                 : 'Get notified when an agent finishes or needs you'}
         </span>
         {state.name === 'on' ? (
-          <Button
-            variant='ghost'
-            size='sm'
-            disabled={busy}
-            onClick={() => void turnOff()}
-          >
+          <GlassButton size='sm' disabled={busy} onClick={() => void turnOff()}>
             Turn off
-          </Button>
+          </GlassButton>
         ) : state.name === 'off' ? (
-          <Button size='sm' disabled={busy} onClick={() => void turnOn()}>
+          <GlassButton
+            size='sm'
+            material='tinted'
+            className='bg-primary text-primary-foreground'
+            disabled={busy}
+            onClick={() => void turnOn()}
+          >
             Turn on
-          </Button>
+          </GlassButton>
         ) : null}
       </div>
       {error ? (
@@ -152,6 +153,6 @@ export function PhoneNotifications() {
           {error}
         </p>
       ) : null}
-    </section>
+    </GlassCard>
   )
 }

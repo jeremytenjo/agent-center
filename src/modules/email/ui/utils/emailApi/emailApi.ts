@@ -1,0 +1,187 @@
+import type {
+  EmailAccount,
+  EmailCliKind,
+  EmailFolder,
+  EmailMessage,
+  EmailThreadSummary,
+} from '../../../../../schemas/email.schema'
+import { apiDelete, apiPost } from '../../../../../utils/api'
+
+export type DetectedEmailCli = {
+  cli: EmailCliKind
+  label: string
+  binaryPath?: string
+  note: string
+}
+
+export type EmailAccountsResponse = {
+  accounts: EmailAccount[]
+  detectedClis: DetectedEmailCli[]
+}
+
+export type EmailThreadsResponse = {
+  threads: EmailThreadSummary[]
+  nextPageToken?: string
+}
+
+export type EmailThreadResponse = {
+  messages: EmailMessage[]
+}
+
+export const EMAIL_EVENTS = { types: ['email-changed'] }
+
+export function emailThreadsPath(props: {
+  accountId: string
+  folder: EmailFolder
+  query?: string
+  pageToken?: string
+}): string {
+  const params = new URLSearchParams({
+    accountId: props.accountId,
+    folder: props.folder,
+    ...(props.query?.trim() ? { q: props.query.trim() } : {}),
+    ...(props.pageToken ? { pageToken: props.pageToken } : {}),
+  })
+  return `/api/email/threads?${params}`
+}
+
+export function emailThreadPath(props: {
+  accountId: string
+  threadId: string
+}): string {
+  const params = new URLSearchParams({ accountId: props.accountId })
+  return `/api/email/threads/${encodeURIComponent(props.threadId)}?${params}`
+}
+
+export async function connectEmailCli(props: {
+  cli: EmailCliKind
+  account?: string
+  label?: string
+}): Promise<{ account: EmailAccount }> {
+  return apiPost<{ account: EmailAccount }>({
+    path: '/api/email/accounts',
+    body: {
+      cli: props.cli,
+      ...(props.account?.trim() ? { account: props.account.trim() } : {}),
+      ...(props.label?.trim() ? { label: props.label.trim() } : {}),
+    },
+  })
+}
+
+export async function disconnectEmail(props: { id: string }): Promise<void> {
+  await apiDelete({
+    path: `/api/email/accounts/${encodeURIComponent(props.id)}`,
+    body: {},
+  })
+}
+
+export async function archiveThread(props: {
+  accountId: string
+  threadId: string
+}): Promise<void> {
+  await apiPost({
+    path: `/api/email/threads/${encodeURIComponent(props.threadId)}/archive`,
+    body: { accountId: props.accountId },
+  })
+}
+
+export async function trashThread(props: {
+  accountId: string
+  threadId: string
+}): Promise<void> {
+  await apiPost({
+    path: `/api/email/threads/${encodeURIComponent(props.threadId)}/trash`,
+    body: { accountId: props.accountId },
+  })
+}
+
+export async function modifyThreadLabels(props: {
+  accountId: string
+  threadId: string
+  unread?: boolean
+  starred?: boolean
+}): Promise<void> {
+  await apiPost({
+    path: `/api/email/threads/${encodeURIComponent(props.threadId)}/labels`,
+    body: {
+      accountId: props.accountId,
+      ...(props.unread !== undefined ? { unread: props.unread } : {}),
+      ...(props.starred !== undefined ? { starred: props.starred } : {}),
+    },
+  })
+}
+
+export async function replyToThread(props: {
+  accountId: string
+  threadId: string
+  body: string
+  to?: string
+  subject?: string
+}): Promise<void> {
+  await apiPost({
+    path: `/api/email/threads/${encodeURIComponent(props.threadId)}/reply`,
+    body: {
+      accountId: props.accountId,
+      body: props.body,
+      ...(props.to ? { to: props.to } : {}),
+      ...(props.subject ? { subject: props.subject } : {}),
+    },
+  })
+}
+
+export async function sendEmail(props: {
+  accountId: string
+  to: string
+  subject: string
+  body: string
+}): Promise<void> {
+  await apiPost({
+    path: '/api/email/send',
+    body: {
+      accountId: props.accountId,
+      to: props.to,
+      subject: props.subject,
+      body: props.body,
+    },
+  })
+}
+
+/** Extracts a readable display name from a raw RFC 2822 From header. */
+export function formatSenderName(props: { from: string }): { name: string } {
+  const trimmed = props.from.trim()
+  if (!trimmed) return { name: 'Unknown' }
+  const angle = trimmed.indexOf('<')
+  if (angle > 0) {
+    const label = trimmed.slice(0, angle).trim().replace(/^["']|["']$/g, '')
+    if (label) return { name: label }
+  }
+  return { name: trimmed.replace(/^<|>$/g, '') }
+}
+
+/** Formats an email Date header cleanly (time if today, short date otherwise). */
+export function formatEmailDate(props: { date: string }): { label: string } {
+  if (!props.date) return { label: '' }
+  const parsed = new Date(props.date)
+  if (Number.isNaN(parsed.getTime())) return { label: props.date.slice(0, 16) }
+  const now = new Date()
+  const sameDay =
+    parsed.getFullYear() === now.getFullYear() &&
+    parsed.getMonth() === now.getMonth() &&
+    parsed.getDate() === now.getDate()
+  if (sameDay) {
+    return {
+      label: parsed.toLocaleTimeString(undefined, {
+        hour: 'numeric',
+        minute: '2-digit',
+      }),
+    }
+  }
+  const sameYear = parsed.getFullYear() === now.getFullYear()
+  return {
+    label: parsed.toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      ...(sameYear ? {} : { year: 'numeric' }),
+    }),
+  }
+}

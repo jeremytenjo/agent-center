@@ -32,10 +32,26 @@ export const gmailConnectionMetaSchema = z.union([
   gmailOAuthMetaSchema,
 ])
 
+export const emailStoredAccountSchema = z
+  .object({
+    id: z.string().min(1).max(120),
+    label: z.string().min(1).max(200),
+    email: z.string().max(200).optional(),
+    mode: z.enum(['oauth', 'cli']),
+    cli: gmailCliKindSchema.optional(),
+    binaryPath: z.string().min(1).max(500).optional(),
+    clientId: z.string().min(1).max(200).optional(),
+    connectedAt: z.string(),
+  })
+  .strict()
+
+export type EmailStoredAccount = z.infer<typeof emailStoredAccountSchema>
+
 export const personalConnectionsFileSchema = z
   .object({
     schemaVersion: z.literal(1),
     gmail: gmailConnectionMetaSchema.optional(),
+    emailAccounts: z.array(emailStoredAccountSchema).optional(),
   })
   .strict()
 

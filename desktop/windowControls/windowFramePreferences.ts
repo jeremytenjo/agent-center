@@ -3,6 +3,7 @@ import { BrowserWindow, screen } from 'electron'
 
 import {
   readProjectWindowPreferences,
+  windowPreferencesKey,
   writeProjectWindowPreferences,
   type SavedMacSpace,
   type SavedWindowBounds,
@@ -15,8 +16,6 @@ import {
 } from './macWindowSpaces'
 import type { ControlledWindow } from './registerWindowControls'
 import {
-  DEFAULT_WINDOW_HEIGHT,
-  DEFAULT_WINDOW_WIDTH,
   nextSavedWindowBounds,
   resolveInitialWindowBounds,
   type ResolvedInitialWindowBounds,
@@ -24,7 +23,7 @@ import {
 
 const SAVE_DEBOUNCE_MS = 250
 
-/** Initial BrowserWindow geometry for a project window (or default for Projects screen). */
+/** Initial BrowserWindow geometry for a project window or the Projects homepage window. */
 export function initialProjectWindowBounds(props: {
   directory: string
   projectsScreen: boolean
@@ -34,19 +33,13 @@ export function initialProjectWindowBounds(props: {
   composerView: boolean
   macSpace?: SavedMacSpace
 } {
-  if (props.projectsScreen) {
-    return {
-      bounds: {
-        width: DEFAULT_WINDOW_WIDTH,
-        height: DEFAULT_WINDOW_HEIGHT,
-        maximized: false,
-      },
-      composerView: false,
-    }
-  }
+  const { key } = windowPreferencesKey({
+    directory: props.directory,
+    projectsScreen: props.projectsScreen,
+  })
   const prefs = readProjectWindowPreferences({
     directory: props.userDataDirectory,
-    project: props.directory,
+    project: key,
   })
   const displays = screen.getAllDisplays().map((display) => display.workArea)
   const { bounds } = resolveInitialWindowBounds({
@@ -55,7 +48,7 @@ export function initialProjectWindowBounds(props: {
   })
   return {
     bounds,
-    composerView: prefs.composerView,
+    composerView: props.projectsScreen ? false : prefs.composerView,
     ...(prefs.macSpace ? { macSpace: prefs.macSpace } : {}),
   }
 }
@@ -83,9 +76,9 @@ function spaceCacheDirectory(props: { userDataDirectory: string }): {
 }
 
 /**
- * Restores a project window's maximized state and macOS desktop (Space), then
- * persists its position, size, and macOS Space whenever the window moves,
- * resizes, focuses, or closes.
+ * Restores a window's maximized state and macOS desktop (Space), then persists
+ * its position, size, and macOS Space whenever the window moves, resizes,
+ * focuses, or closes (for both project windows and the Projects homepage).
  */
 export function attachWindowFramePersistence(props: {
   target: ControlledWindow
@@ -95,7 +88,6 @@ export function attachWindowFramePersistence(props: {
   initialMacSpace?: SavedMacSpace
 }): void {
   const { target } = props
-  if (target.projectsScreen) return
   const { window } = target
   const { directory: cacheDirectory } = spaceCacheDirectory({
     userDataDirectory: props.userDataDirectory,
@@ -110,13 +102,19 @@ export function attachWindowFramePersistence(props: {
   let spaceCheckInFlight = false
 
   const saveBoundsNow = (): void => {
-    if (target.projectsScreen || window.isDestroyed() || window.isMinimized()) return
+    if (window.isDestroyed() || window.isMinimized()) return
+    const { key } = windowPreferencesKey({
+      directory: target.project,
+      projectsScreen: target.projectsScreen,
+    })
     const previous = readProjectWindowPreferences({
       directory: props.userDataDirectory,
-      project: target.project,
+      project: key,
     }).bounds
     const { bounds: current } = captureCurrentBounds({ window })
-    const { active: composerViewActive } = isComposerViewWindow({ window })
+    const { active: composerViewActive } = target.projectsScreen
+      ? { active: false }
+      : isComposerViewWindow({ window })
     const { bounds } = nextSavedWindowBounds({
       current,
       previous,
@@ -125,7 +123,7 @@ export function attachWindowFramePersistence(props: {
     try {
       writeProjectWindowPreferences({
         directory: props.userDataDirectory,
-        project: target.project,
+        project: key,
         preferences: { bounds },
       })
     } catch {
@@ -138,7 +136,6 @@ export function attachWindowFramePersistence(props: {
       process.platform !== 'darwin' ||
       restoringSpace ||
       spaceCheckInFlight ||
-      target.projectsScreen ||
       window.isDestroyed() ||
       window.isMinimized() ||
       window.isFullScreen()
@@ -149,14 +146,17 @@ export function attachWindowFramePersistence(props: {
       mediaSourceId: window.getMediaSourceId(),
     })
     if (!windowId) return
-    const project = target.project
+    const { key } = windowPreferencesKey({
+      directory: target.project,
+      projectsScreen: target.projectsScreen,
+    })
     spaceCheckInFlight = true
     void readWindowMacSpace({ windowId, cacheDirectory })
       .then(({ macSpace }) => {
         if (!macSpace) return
         writeProjectWindowPreferences({
           directory: props.userDataDirectory,
-          project,
+          project: key,
           preferences: { macSpace },
         })
       })

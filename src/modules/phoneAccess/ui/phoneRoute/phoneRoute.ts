@@ -2,9 +2,12 @@ import { useEffect, useState } from 'react'
 
 export type ProjectTab = 'conversations' | 'features' | 'hq'
 export type PersonalTab = 'conversations' | 'jobs'
+export type PhoneMainTab = 'projects' | 'personal' | 'email' | 'settings'
 
 export type PhoneRoute =
   | { name: 'projects' }
+  | { name: 'email' }
+  | { name: 'settings' }
   | { name: 'pair'; code: string }
   | { name: 'personal'; tab: PersonalTab }
   | { name: 'personalConversation'; conversationId: string }
@@ -24,6 +27,8 @@ export function parsePhoneRoute(hash: string): { route: PhoneRoute } {
   const segments = hash.replace(/^#\/?/, '').split('/').filter(Boolean)
   if (segments[0] === 'pair' && segments[1])
     return { route: { name: 'pair', code: segments[1] } }
+  if (segments[0] === 'email') return { route: { name: 'email' } }
+  if (segments[0] === 'settings') return { route: { name: 'settings' } }
   if (segments[0] === 'personal') {
     if (segments[1] === 'c' && segments[2] && conversationIdPattern.test(segments[2]))
       return {
@@ -66,6 +71,8 @@ export function parsePhoneRoute(hash: string): { route: PhoneRoute } {
 
 export function phoneHref(route: PhoneRoute): string {
   if (route.name === 'pair') return `#/pair/${route.code}`
+  if (route.name === 'email') return '#/email'
+  if (route.name === 'settings') return '#/settings'
   if (route.name === 'personal')
     return route.tab === 'jobs' ? '#/personal/jobs' : '#/personal'
   if (route.name === 'personalConversation') return `#/personal/c/${route.conversationId}`
