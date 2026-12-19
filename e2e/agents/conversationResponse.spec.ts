@@ -7,7 +7,11 @@ import { connectClaude } from '../fixtures/connectClaude/connectClaude'
 import { launchApp, type LaunchedApp } from '../fixtures/launchApp/launchApp'
 
 const signInError = /Claude is not signed in for this project/
-const loadError = 'Could not load Agent Center data'
+const loadErrors = [
+  'Can’t reach Agent Center',
+  'Agent Center ran into a problem',
+  'Couldn’t load this page',
+]
 
 /** Starts a new Task agent from the rail and returns its composer. */
 async function startTaskAgent(
@@ -157,7 +161,7 @@ test.describe('an agent response in the conversation rail', () => {
     const window = launched.window
     await neverShows({
       window,
-      texts: [signInError, loadError],
+      texts: [signInError, ...loadErrors],
       action: async () => {
         await window.reload()
         const { rail, composer } = await startTaskAgent(window)

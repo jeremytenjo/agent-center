@@ -1,24 +1,29 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from 'cn'
 import {
   BanIcon,
   CheckIcon,
+  ChevronRightIcon,
   CircleAlertIcon,
   CircleCheckIcon,
   CircleDashedIcon,
   ClockIcon,
   EyeIcon,
   InboxIcon,
+  Loader2Icon,
   PlayIcon,
   RotateCcwIcon,
+  WifiOffIcon,
 } from 'lucide-react'
 
 import type { Finding } from '../../schemas/finding.schema'
+import { describeLoadError } from '../../utils/describeLoadError/describeLoadError'
 
 import { Alert, AlertDescription, AlertTitle } from './alert'
 import { Badge as ShadcnBadge } from './badge'
 import { Button } from './button'
 import { Card, CardAction, CardContent, CardHeader } from './card'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './collapsible'
 import {
   Empty,
   EmptyContent,
@@ -131,7 +136,7 @@ export function TaskStatusBadge(props: { status: string }) {
   const Icon = icons[props.status] ?? CircleDashedIcon
   return (
     <Badge tone={tone}>
-      <Icon aria-hidden='true' data-icon='inline-start' />
+      <Icon aria-hidden='true' />
       {props.status === 'implemented'
         ? 'Implemented, ready for review'
         : formatStatusLabel(props.status)}
@@ -252,18 +257,100 @@ export function EmptyState(props: {
   )
 }
 
-export function ErrorState(props: { message: string; onRetry?: () => void }) {
+function useOnline(): boolean {
+  const [online, setOnline] = useState(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine,
+  )
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine)
+    window.addEventListener('online', update)
+    window.addEventListener('offline', update)
+    return () => {
+      window.removeEventListener('online', update)
+      window.removeEventListener('offline', update)
+    }
+  }, [])
+  return online
+}
+
+// Long enough that a retry which fails at once still reads as an attempt.
+const minimumRetryMs = 600
+
+export function ErrorState(props: {
+  message: string
+  onRetry?: () => void | Promise<unknown>
+  /** Replaces the computed title, for a screen that knows what failed. */
+  title?: string
+}) {
+  const online = useOnline()
+  const description = describeLoadError({ message: props.message, online })
+  const [retrying, setRetrying] = useState(false)
+  const mounted = useRef(true)
+  useEffect(
+    () => () => {
+      mounted.current = false
+    },
+    [],
+  )
+
+  const retry = async () => {
+    if (!props.onRetry || retrying) return
+    setRetrying(true)
+    try {
+      await Promise.all([
+        Promise.resolve(props.onRetry()).catch(() => undefined),
+        new Promise((resolve) => setTimeout(resolve, minimumRetryMs)),
+      ])
+    } finally {
+      if (mounted.current) setRetrying(false)
+    }
+  }
+
+  // Coming back online is the moment a network failure can succeed.
+  const wasOnline = useRef(online)
+  useEffect(() => {
+    if (online && !wasOnline.current) void retry()
+    wasOnline.current = online
+    // retry reads the latest props each render; only a change in online matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online])
+
+  const network = description.kind === 'offline' || description.kind === 'unreachable'
   return (
-    <Alert variant='destructive' className='my-6'>
-      <CircleAlertIcon />
-      <AlertTitle>Could not load Agent Center data</AlertTitle>
+    <Alert variant='destructive' className='my-6' aria-live='assertive'>
+      {network ? <WifiOffIcon /> : <CircleAlertIcon />}
+      <AlertTitle>{props.title ?? description.title}</AlertTitle>
       <AlertDescription>
         <div className='flex flex-col gap-3'>
-          <span>{props.message}</span>
+          <p className='text-pretty'>{description.body}</p>
           {props.onRetry ? (
-            <Button variant='outline' size='sm' className='w-fit' onClick={props.onRetry}>
-              Retry
+            <Button
+              variant='outline'
+              size='sm'
+              className='w-fit'
+              disabled={retrying}
+              onClick={() => void retry()}
+            >
+              {retrying ? (
+                <Loader2Icon className='animate-spin motion-reduce:animate-none' />
+              ) : (
+                <RotateCcwIcon />
+              )}
+              {retrying ? 'Trying again…' : 'Try again'}
             </Button>
+          ) : null}
+          {description.details ? (
+            <Collapsible>
+              <CollapsibleTrigger className='group/details flex w-fit items-center gap-1 text-xs opacity-80 hover:opacity-100'>
+                <ChevronRightIcon className='size-3 transition-transform group-data-[state=open]/details:rotate-90 motion-reduce:transition-none' />
+                Details
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <code className='mt-1 block font-mono text-xs break-words opacity-80'>
+                  {description.details}
+                </code>
+              </CollapsibleContent>
+            </Collapsible>
           ) : null}
         </div>
       </AlertDescription>
