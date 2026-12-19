@@ -17,6 +17,7 @@ import { Button } from '../../../../components/ui/button'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { cn } from '../../../../lib/utils'
 import type { EmailMessage, EmailThreadSummary } from '../../../../schemas/email.schema'
+import { EmailMessageBody } from '../EmailMessageBody/EmailMessageBody'
 import { formatEmailDate, formatSenderName } from '../utils/emailApi/emailApi'
 import {
   extractEmailAddress,
@@ -274,6 +275,7 @@ export function EmailThreadView(props: {
               const { label: shortDate } = formatEmailDate({ date: message.date })
 
               const rawBody = message.body || message.snippet || '(empty message)'
+              const hasHtml = Boolean(message.html || message.rawMime)
               const { mainText, quotedText } = splitQuotedBody({ body: rawBody })
               const quoteOpen = expandedQuotes.has(message.id)
               const detailsOpen = expandedDetails.has(message.id)
@@ -323,7 +325,8 @@ export function EmailThreadView(props: {
                     <article
                       data-direction={outgoing ? 'outgoing' : 'incoming'}
                       className={cn(
-                        'flex max-w-[78%] flex-col gap-2 px-3.5 py-2 text-sm leading-relaxed text-pretty',
+                        'flex flex-col gap-2 px-3.5 py-2 text-sm leading-relaxed text-pretty',
+                        hasHtml && !outgoing ? 'w-full max-w-[92%]' : 'max-w-[78%]',
                         outgoing
                           ? cn(
                               'bg-info text-info-foreground rounded-[18px]',
@@ -335,9 +338,15 @@ export function EmailThreadView(props: {
                             ),
                       )}
                     >
-                      <div className='whitespace-pre-wrap break-words'>{mainText}</div>
+                      <EmailMessageBody
+                        html={message.html}
+                        rawMime={message.rawMime}
+                        text={mainText}
+                        fallback='(empty message)'
+                        title={`Email from ${senderName}`}
+                      />
 
-                      {quotedText && (
+                      {!hasHtml && quotedText && (
                         <div className='flex flex-col gap-1.5'>
                           <button
                             type='button'

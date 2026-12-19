@@ -13,23 +13,22 @@ import {
   type EmailStoredAccount,
 } from '../../../personalConnections/core'
 import { findEmailAccount } from '../emailAccounts/emailAccounts'
+import {
+  parseEmailPayload,
+  type GmailHeader,
+  type GmailPart,
+} from '../parseEmailPayload/parseEmailPayload'
 
 const runExec = promisify(execFile)
 const GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me'
 
-type GmailHeader = { name?: string; value?: string }
-type GmailPart = {
-  mimeType?: string
-  filename?: string
-  body?: { data?: string; size?: number }
-  parts?: GmailPart[]
-}
 type GmailApiMessage = {
   id: string
   threadId: string
   labelIds?: string[]
   snippet?: string
   internalDate?: string
+  raw?: string
   payload?: GmailPart & { headers?: GmailHeader[] }
 }
 type GmailApiThread = {
@@ -41,9 +40,6 @@ type GmailApiThread = {
 const header = (headers: GmailHeader[] | undefined, name: string): string =>
   headers?.find((item) => item.name?.toLowerCase() === name.toLowerCase())?.value ?? ''
 
-const decodeBase64Url = (data: string): string =>
-  Buffer.from(data.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')
-
 const encodeBase64Url = (value: string): string =>
   Buffer.from(value, 'utf8')
     .toString('base64')
@@ -51,59 +47,15 @@ const encodeBase64Url = (value: string): string =>
     .replace(/\//g, '_')
     .replace(/=+$/, '')
 
-const stripHtml = (html: string): string =>
-  html
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/p>/gi, '\n\n')
-    .replace(/<\/div>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
-
-function extractBodyAndAttachments(props: { payload?: GmailPart }): {
-  body: string
-  attachments: { filename: string; mimeType: string; size: number }[]
-} {
-  const plainParts: string[] = []
-  const htmlParts: string[] = []
-  const attachments: { filename: string; mimeType: string; size: number }[] = []
-
-  const visit = (part: GmailPart | undefined): void => {
-    if (!part) return
-    if (part.filename) {
-      attachments.push({
-        filename: part.filename,
-        mimeType: part.mimeType ?? 'application/octet-stream',
-        size: part.body?.size ?? 0,
-      })
-    }
-    if (part.body?.data) {
-      const decoded = decodeBase64Url(part.body.data)
-      if (part.mimeType === 'text/plain') plainParts.push(decoded)
-      else if (part.mimeType === 'text/html') htmlParts.push(stripHtml(decoded))
-    }
-    part.parts?.forEach(visit)
-  }
-
-  visit(props.payload)
-  const raw = plainParts.length ? plainParts.join('\n\n') : htmlParts.join('\n\n')
-  return { body: raw.trim().slice(0, 64_000), attachments }
-}
-
-function toEmailMessage(props: { message: GmailApiMessage }): {
+async function toEmailMessage(props: { message: GmailApiMessage }): Promise<{
   message: EmailMessage
-} {
+}> {
   const raw = props.message
   const headers = raw.payload?.headers
-  const extracted = extractBodyAndAttachments({ payload: raw.payload })
+  const extracted = await parseEmailPayload({
+    payload: raw.payload,
+    raw: raw.raw,
+  })
   const cc = header(headers, 'Cc')
   const messageIdHeader = header(headers, 'Message-ID')
   const references = header(headers, 'References')
@@ -118,6 +70,7 @@ function toEmailMessage(props: { message: GmailApiMessage }): {
       date: header(headers, 'Date'),
       snippet: raw.snippet ?? '',
       body: extracted.body,
+      ...(extracted.html ? { html: extracted.html } : {}),
       ...(messageIdHeader ? { messageIdHeader } : {}),
       ...(references ? { references } : {}),
       labelIds: raw.labelIds ?? [],
@@ -370,9 +323,12 @@ export async function getEmailThread(props: {
     ],
     gog: ['gmail', 'thread', props.threadId, '--json'],
   })
-  return {
-    messages: (raw.messages ?? []).map((message) => toEmailMessage({ message }).message),
-  }
+  const messages = await Promise.all(
+    (raw.messages ?? []).map(
+      async (message) => (await toEmailMessage({ message })).message,
+    ),
+  )
+  return { messages }
 }
 
 /** Archives a thread by removing the INBOX label. */

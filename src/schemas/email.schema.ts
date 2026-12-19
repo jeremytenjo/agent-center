@@ -61,6 +61,8 @@ export const emailMessageSchema = z
     date: z.string(),
     snippet: z.string(),
     body: z.string(),
+    html: z.string().optional(),
+    rawMime: z.string().optional(),
     messageIdHeader: z.string().optional(),
     references: z.string().optional(),
     labelIds: z.array(z.string()),

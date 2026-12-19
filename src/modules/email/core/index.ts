@@ -23,3 +23,9 @@ export {
   syncEmailNotifications,
   type EmailNotification,
 } from './emailNotifications/emailNotifications'
+export {
+  parseEmailPayload,
+  type GmailHeader,
+  type GmailPart,
+  type ParsedEmailAttachment,
+} from './parseEmailPayload/parseEmailPayload'

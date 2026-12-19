@@ -90,6 +90,7 @@
     "codemirror": "6.0.2",
     "diff": "8.0.4",
     "dockview-react": "8.9.1",
+    "dompurify": "3.5.1",
     "fflate": "0.8.3",
     "lucide-react": "1.61.0",
     "mdast-util-from-markdown": "2.1.0",
@@ -98,6 +99,7 @@
     "motion": "14.6.0",
     "node-pty": "1.1.0",
     "open-computer-use": "1.1.6",
+    "postal-mime": "4.2.1",
     "radix-ui": "1.8.1",
     "react": "19.2.3",
     "react-dom": "19.2.3",
@@ -118,6 +120,7 @@
   "devDependencies": {
     "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "4.3.3",
+    "@types/dompurify": "3.0.5",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",

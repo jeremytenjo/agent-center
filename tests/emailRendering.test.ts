@@ -1,0 +1,136 @@
+import { strict as assert } from 'node:assert'
+import { test } from 'node:test'
+
+import { parseEmailPayload } from '../src/modules/email/core'
+import {
+  buildEmailSrcDoc,
+  isRichEmailHtml,
+} from '../src/modules/email/ui/EmailMessageBody/utils/buildEmailSrcDoc/buildEmailSrcDoc'
+import { emailMessageSchema } from '../src/schemas/email.schema'
+
+const encodeBase64Url = (value: string): string =>
+  Buffer.from(value, 'utf8')
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '')
+
+test('parseEmailPayload preserves both text/plain and text/html from Gmail multipart payloads', async () => {
+  const plain = 'See the *migration guide* ( https://help.openai.com/en/articles/20001600 )'
+  const html =
+    '<p>See the <a href="https://help.openai.com/en/articles/20001600">migration guide</a>.</p>'
+
+  const result = await parseEmailPayload({
+    payload: {
+      mimeType: 'multipart/alternative',
+      parts: [
+        { mimeType: 'text/plain', body: { data: encodeBase64Url(plain) } },
+        { mimeType: 'text/html', body: { data: encodeBase64Url(html) } },
+      ],
+    },
+  })
+
+  assert.equal(result.body, plain)
+  assert.equal(result.html, html)
+  assert.deepEqual(result.attachments, [])
+})
+
+test('parseEmailPayload resolves inline cid: images in Gmail HTML payloads', async () => {
+  const html = '<img src="cid:logo@example.com" alt="Logo" />'
+  const pngBytes = Buffer.from([137, 80, 78, 71])
+  const pngBase64Url = pngBytes
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '')
+
+  const result = await parseEmailPayload({
+    payload: {
+      mimeType: 'multipart/related',
+      parts: [
+        { mimeType: 'text/html', body: { data: encodeBase64Url(html) } },
+        {
+          mimeType: 'image/png',
+          filename: 'logo.png',
+          headers: [{ name: 'Content-ID', value: '<logo@example.com>' }],
+          body: { data: pngBase64Url, size: pngBytes.length },
+        },
+      ],
+    },
+  })
+
+  assert.equal(
+    result.html,
+    `<img src="data:image/png;base64,${pngBytes.toString('base64')}" alt="Logo" />`,
+  )
+  assert.equal(result.attachments.length, 1)
+  assert.equal(result.attachments[0]?.filename, 'logo.png')
+})
+
+test('parseEmailPayload parses raw RFC 822 MIME via postal-mime', async () => {
+  const rawMime = [
+    'From: OpenAI <noreply@openai.com>',
+    'To: user@example.com',
+    'Subject: Migration Notice',
+    'MIME-Version: 1.0',
+    'Content-Type: multipart/alternative; boundary="b1"',
+    '',
+    '--b1',
+    'Content-Type: text/plain; charset="UTF-8"',
+    '',
+    'Plain fallback text',
+    '--b1',
+    'Content-Type: text/html; charset="UTF-8"',
+    '',
+    '<div><strong>Formatted HTML</strong></div>',
+    '--b1--',
+  ].join('\r\n')
+
+  const result = await parseEmailPayload({ raw: encodeBase64Url(rawMime) })
+
+  assert.equal(result.body, 'Plain fallback text')
+  assert.equal(result.html, '<div><strong>Formatted HTML</strong></div>')
+})
+
+test('buildEmailSrcDoc enforces CSP and adapts surface for rich vs simple HTML', () => {
+  const richHtml = '<table bgcolor="#ffffff"><tr><td>Newsletter</td></tr></table>'
+  const simpleHtml = '<div dir="ltr"><p>Sounds good, see you at 3!</p></div>'
+
+  assert.equal(isRichEmailHtml({ html: richHtml }).rich, true)
+  assert.equal(isRichEmailHtml({ html: simpleHtml }).rich, false)
+
+  const { srcDoc: richDoc } = buildEmailSrcDoc({
+    sanitizedHtml: richHtml,
+    rich: true,
+  })
+  assert.match(richDoc, /Content-Security-Policy/)
+  assert.match(richDoc, /default-src 'none'/)
+  assert.match(richDoc, /background: #ffffff/)
+  assert.match(richDoc, /<base target="_blank" \/>/)
+
+  const { srcDoc: simpleDoc } = buildEmailSrcDoc({
+    sanitizedHtml: simpleHtml,
+    rich: false,
+    textColor: 'rgb(240, 240, 240)',
+  })
+  assert.match(simpleDoc, /background: transparent/)
+  assert.match(simpleDoc, /color: rgb\(240, 240, 240\)/)
+})
+
+test('emailMessageSchema accepts optional html and rawMime fields', () => {
+  const parsed = emailMessageSchema.parse({
+    id: 'msg-1',
+    threadId: 'thr-1',
+    from: 'OpenAI <noreply@openai.com>',
+    to: 'user@example.com',
+    subject: 'Update',
+    date: '2026-12-18T10:00:00Z',
+    snippet: 'Please migrate',
+    body: 'Please migrate',
+    html: '<p>Please migrate</p>',
+    labelIds: ['INBOX'],
+    attachments: [],
+  })
+
+  assert.equal(parsed.html, '<p>Please migrate</p>')
+})
