@@ -237,10 +237,6 @@ export function createPhoneAccess(props: {
 
   return {
     routes,
-    /** While phone access is on, ⌘Q leaves Agent Center running in the menu bar. */
-    keepsRunning(): boolean {
-      return settings.enabled && listening
-    },
     start(): void {
       if (settings.enabled) void turnOn().catch(props.reportError)
     },

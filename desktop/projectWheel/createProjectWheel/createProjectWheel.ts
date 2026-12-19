@@ -220,10 +220,6 @@ export function createProjectWheel<T extends { window: BrowserWindow }>(props: {
         }),
       ],
     },
-    /** While the wheel is on, ⌘Q leaves Agent Center running in the menu bar. */
-    keepsRunning(): boolean {
-      return Boolean(status?.settings.enabled && status.registered)
-    },
     start(): void {
       apply(readProjectWheelSettings({ root: props.settingsRoot() }).settings)
       // Read logos once early so the first opening already has them.

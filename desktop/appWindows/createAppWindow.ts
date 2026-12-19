@@ -6,6 +6,7 @@ import {
 } from '../appHistoryShortcut/appHistoryShortcut'
 import { createProjectSwitchQueue } from '../projects/projectIsolation/projectIsolation'
 import { closeViews } from '../previewViews/previewViews'
+import { syncDockVisibility } from '../dockVisibility/dockVisibility'
 import {
   attachWindowFramePersistence,
   createProjectBrowserWindow,
@@ -97,6 +98,7 @@ export function createAppWindow(props: {
   target.launchProgressStartedAt = Date.now()
   target.launchScreen = window.loadURL(launchScreenAddress({ home: props.home }))
   props.windows.add(target)
+  syncDockVisibility({ windowCount: props.windows.live().length })
   window.on('focus', () => props.windows.focused(target))
   window.on('resize', () => resizeWindowCovers(target))
   window.webContents.on('context-menu', (_event, params) => showEditMenu(window, params))
@@ -146,6 +148,7 @@ export function createAppWindow(props: {
     // Closing a window defers its close to stop its server, which cancels a
     // quit in progress; finish the quit once the last window is gone.
     if (props.isQuitting() && props.windows.live().length === 0) app.quit()
+    else syncDockVisibility({ windowCount: props.windows.live().length })
   })
   return target
 }

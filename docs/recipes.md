@@ -64,7 +64,7 @@ When a habit recipe is on, its text is added to the instructions of every conver
 
 ## The scheduler
 
-The scheduler is part of Agent Center itself (`desktop/recipeScheduler`). It is not a separate service. It runs in the desktop host, so it keeps firing while every window is closed and Agent Center sits in the menu bar. While any recipe has a running schedule, ⌘Q closes the windows instead of quitting. The menu bar menu then shows **Agent Center, running in the background** and the next run.
+The scheduler is part of Agent Center itself (`desktop/recipeScheduler`). It is not a separate service. It runs in the desktop host, so it keeps firing while every window is closed and Agent Center sits in the menu bar. On macOS, ⌘Q closes the windows instead of quitting. While any recipe has a running schedule, the menu bar menu shows **Agent Center, running in the background** and the next run.
 
 - Every 30 seconds it reads each registered project's `recipes.json` and `schedules.json`. When something is due, it calls the project's server: the open window's server, or a windowless one (`desktop/headlessServers`) that stops once it is idle and no agent is running there.
 - `POST /api/recipes/scheduled-runs` needs the desktop host token. It claims due runs under the project's local store lock before starting them, so two callers can't fire the same run twice.

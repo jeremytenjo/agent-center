@@ -9,7 +9,7 @@ You run two builds of Agent Center while developing it. A distributable producti
 
 The two builds are separate apps, with their own names, icons (Preview's is amber), Dock entries and a **Preview** badge in Preview's title bar. You can run both at once. They share your data: the database, the projects list, settings and conversations. Each keeps its own window layouts, browser sessions and Raycast launcher socket. Preview keeps these in `<userData>/builds/dev/`.
 
-With the [Project Wheel](project-wheel.md) on, ⌘Q leaves the build that holds its shortcut running in the menu bar; **Quit** in the menu bar menu quits it. **Open at login** in the wheel's settings starts Agent Center (never Preview) hidden at login. [Phone access](phone-access.md) keeps the build that serves it running the same way. So do [recipes](recipes.md) with a running schedule: Agent Center keeps firing them in the background.
+On macOS, closing every window or pressing ⌘Q leaves a build running in the menu bar with no Dock icon; **Quit** in the menu bar menu quits it. The [Project Wheel](project-wheel.md), [phone access](phone-access.md) and [recipe](recipes.md) schedules keep working in the background. **Open at login** in the wheel's settings starts Agent Center (never Preview) hidden at login.
 
 The Raycast extension (`raycast/`) has a command for each build: **Agent Center** and **Agent Center Preview** (amber icon). **Agent Center Projects** opens a project in Agent Center with Enter, or in Agent Center Preview with ⌘ Enter.
 

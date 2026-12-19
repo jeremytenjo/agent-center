@@ -38,7 +38,6 @@ export function createAppJobScheduler(props: {
     async dispose(): Promise<void> {
       scheduler.stop()
     },
-    keepsRunning: (): boolean => enabled && scheduler.keepsRunning(),
     /** The menu bar's line about jobs, when any job runs on a schedule. */
     trayLine(): string | undefined {
       if (!enabled || !scheduler.keepsRunning()) return undefined

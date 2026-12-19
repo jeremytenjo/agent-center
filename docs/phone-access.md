@@ -10,7 +10,7 @@ Phone access lets you read and reply to agent conversations from a phone. The de
 4. Choose **Pair a phone** and scan the QR code with the phone's camera to connect automatically.
 5. Add the page to the Home Screen (Share → Add to Home Screen on iOS) to use it as an app.
 
-While phone access is on, ⌘Q closes the windows but leaves Agent Center in the menu bar, as the Project Wheel does. Turn on **Open at login** in the Project Wheel settings to keep it available after a restart.
+On macOS, ⌘Q closes the windows but leaves Agent Center running in the menu bar, so phone access keeps working. Turn on **Open at login** in the Project Wheel settings to keep it available after a restart.
 
 ## What the phone can do
 

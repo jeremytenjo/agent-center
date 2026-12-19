@@ -53,8 +53,6 @@ export function createBackgroundServices(props: {
       phoneAccess.start()
       jobScheduler.start()
     },
-    keepsRunning: (): boolean =>
-      phoneAccess.keepsRunning() || jobScheduler.keepsRunning(),
     trayLine: (): string | undefined => jobScheduler.trayLine(),
     async dispose(): Promise<void> {
       await Promise.all([

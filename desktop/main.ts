@@ -45,6 +45,7 @@ import { takeReloadWindows } from './reloadWindows/reloadWindows'
 import { flushWebSession } from './sessionPersistence/sessionPersistence'
 import { systemPermissionRoutes } from './systemPermissions/systemPermissions'
 import { createAppTray } from './tray/createAppTray/createAppTray'
+import { syncDockVisibility } from './dockVisibility/dockVisibility'
 import { showTrayMenu } from './tray/showTrayMenu'
 import { windowControlRoutes } from './windowControls/windowControlRoutes'
 import type { AppWindow } from './appWindows/appWindow'
@@ -296,9 +297,10 @@ if (hasSingleInstanceLock) {
           .live()
           .find((item) => item.window === BrowserWindow.getFocusedWindow())
           ?.window.webContents.send('app:close-active-tab'),
-      // With the wheel on, ⌘Q closes the windows and keeps the shortcut alive.
+      // On macOS ⌘Q closes the windows and Agent Center keeps running in the
+      // menu bar; Quit in the menu bar menu quits for real.
       quit: () =>
-        projectWheel.keepsRunning() || backgroundServices.keepsRunning()
+        process.platform === 'darwin'
           ? windows.live().forEach((item) => item.window.close())
           : app.quit(),
     })
@@ -369,6 +371,7 @@ if (hasSingleInstanceLock) {
     notifications.startPolling()
     await projectWindows.listAgentCenterProject()
     await openStartupWindows()
+    syncDockVisibility({ windowCount: windows.live().length })
     await lifecycle.updater.start()
   })
 }
@@ -397,5 +400,6 @@ app.on('activate', () => {
   else void openProjectsWindow().catch(reportError)
 })
 // Each window stops its own server when it closes. With every window closed
-// Agent Center keeps running in the menu bar; the tray or Dock opens it again.
+// Agent Center keeps running in the menu bar without a Dock icon; the tray,
+// the wheel or opening the app again brings a window back.
 app.on('window-all-closed', () => undefined)
