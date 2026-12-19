@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { mkdtemp, rm, stat } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import test from 'node:test'
@@ -9,6 +10,7 @@ import {
   listCodexAccounts,
   resolveCodexAccount,
 } from '../src/core/agents/codexAccounts/codexAccounts'
+import { accountStoreDirectory } from '../src/core/agents/accountStore/accountStoreDirectory'
 
 test('gives each project its own Codex account and shares only on selection', async () => {
   const accountsRoot = await mkdtemp(join(tmpdir(), 'agent-center-codex-accounts-'))
@@ -89,5 +91,56 @@ test('project account selection stays on each model connection without changing 
     if (previousSettings === undefined) delete process.env.AGENT_CENTER_SETTINGS_ROOT
     else process.env.AGENT_CENTER_SETTINGS_ROOT = previousSettings
     await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('hides accounts whose project folder no longer exists', async () => {
+  const accountsRoot = await mkdtemp(join(tmpdir(), 'agent-center-codex-accounts-'))
+  const liveRoot = await mkdtemp(join(tmpdir(), 'agent-center-codex-live-'))
+  const goneRoot = await mkdtemp(join(tmpdir(), 'agent-center-codex-gone-'))
+  const previousAccounts = process.env.AGENT_CENTER_CODEX_ACCOUNTS
+  process.env.AGENT_CENTER_CODEX_ACCOUNTS = accountsRoot
+  try {
+    const gone = (await listCodexAccounts({ root: goneRoot })).accounts[0]!
+    const shared = (await createCodexAccount({ root: liveRoot, name: 'Shared' })).account
+    await rm(goneRoot, { recursive: true, force: true })
+
+    const ids = (await listCodexAccounts({ root: liveRoot })).accounts.map(
+      (account) => account.id,
+    )
+    assert.ok(ids.includes(shared.id))
+    assert.ok(!ids.includes(gone.id))
+    // Hidden, not deleted: an existing selection still resolves.
+    const chosen = await resolveCodexAccount({ root: liveRoot, accountId: gone.id })
+    assert.equal(chosen.id, gone.id)
+  } finally {
+    if (previousAccounts === undefined) delete process.env.AGENT_CENTER_CODEX_ACCOUNTS
+    else process.env.AGENT_CENTER_CODEX_ACCOUNTS = previousAccounts
+    await rm(accountsRoot, { recursive: true, force: true })
+    await rm(liveRoot, { recursive: true, force: true })
+  }
+})
+
+test('a test process never falls back to the real account stores', () => {
+  for (const [variable, name] of [
+    ['AGENT_CENTER_CODEX_ACCOUNTS', 'codex-accounts'],
+    ['AGENT_CENTER_CLAUDE_ACCOUNTS', 'claude-accounts'],
+  ] as const) {
+    assert.throws(
+      () => accountStoreDirectory({ variable, name, env: { AGENT_CENTER_TEST: '1' } }),
+      new RegExp(`${variable} must be set in tests`),
+    )
+    assert.equal(
+      accountStoreDirectory({
+        variable,
+        name,
+        env: { AGENT_CENTER_TEST: '1', [variable]: '/tmp/isolated' },
+      }),
+      '/tmp/isolated',
+    )
+    assert.equal(
+      accountStoreDirectory({ variable, name, env: {} }),
+      join(homedir(), '.agent-center', name),
+    )
   }
 })

@@ -6,6 +6,8 @@ import { homedir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 
+import { accountStoreDirectory } from '../accountStore/accountStoreDirectory'
+
 const execFileAsync = promisify(execFile)
 
 export type ClaudeAccount = 'machine' | 'project'
@@ -98,8 +100,10 @@ function installedClaudeCommands(props: { home: string }): InstalledClaude[] {
 }
 
 const accountsDirectory = (): string =>
-  process.env.AGENT_CENTER_CLAUDE_ACCOUNTS ??
-  join(homedir(), '.agent-center', 'claude-accounts')
+  accountStoreDirectory({
+    variable: 'AGENT_CENTER_CLAUDE_ACCOUNTS',
+    name: 'claude-accounts',
+  })
 
 /**
  * The Claude Code config directory for an account. The machine account uses

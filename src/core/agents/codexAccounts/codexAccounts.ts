@@ -1,8 +1,8 @@
 import { execFile, spawn } from 'node:child_process'
 import { resolveCodexCommand } from './codexCommand'
+import { accountStoreDirectory } from '../accountStore/accountStoreDirectory'
 import { randomUUID } from 'node:crypto'
-import { chmod, mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
+import { chmod, mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 
@@ -32,8 +32,10 @@ type StoredAccounts = {
 }
 
 const directory = (): string =>
-  process.env.AGENT_CENTER_CODEX_ACCOUNTS ??
-  join(homedir(), '.agent-center', 'codex-accounts')
+  accountStoreDirectory({
+    variable: 'AGENT_CENTER_CODEX_ACCOUNTS',
+    name: 'codex-accounts',
+  })
 const accountsFile = (): string => join(directory(), 'accounts.json')
 
 const projectAccountPromises = new Map<string, Promise<CodexAccount>>()
@@ -133,12 +135,27 @@ export async function listCodexAccounts(props: { root: string }): Promise<{
   const identity = await projectIdentity({ root: props.root })
   const project = await ensureProjectCodexAccount({ root: props.root })
   const stored = await readStored()
-  const accounts = stored.map((account) =>
-    publicAccount({
-      account,
-      owned: account.projectPath === identity.projectPath,
-    }),
+  // An account whose project folder is gone (most often a deleted temporary
+  // project) is hidden, not deleted: it returns when the folder does.
+  const present = await Promise.all(
+    stored.map(
+      async (account) =>
+        !account.projectPath ||
+        account.projectPath === identity.projectPath ||
+        (await stat(account.projectPath).then(
+          () => true,
+          () => false,
+        )),
+    ),
   )
+  const accounts = stored
+    .filter((_, index) => present[index])
+    .map((account) =>
+      publicAccount({
+        account,
+        owned: account.projectPath === identity.projectPath,
+      }),
+    )
   const projectAccount = accounts.find((account) => account.id === project.id)
   const owned = accounts.filter((account) => account.id !== project.id && account.owned)
   const shared = accounts.filter((account) => !account.owned)

@@ -29,6 +29,26 @@ import {
 import { readBody, sendJson } from '../../http/http'
 import type { Route } from '../../routeContext/routeContext'
 
+/** Maps items with at most `limit` calls in flight, keeping their order. */
+async function mapLimited<T, R>(props: {
+  items: T[]
+  limit: number
+  map: (item: T) => Promise<R>
+}): Promise<R[]> {
+  const results: R[] = Array.from({ length: props.items.length })
+  let next = 0
+  const worker = async (): Promise<void> => {
+    while (next < props.items.length) {
+      const index = next++
+      results[index] = await props.map(props.items[index]!)
+    }
+  }
+  await Promise.all(
+    Array.from({ length: Math.min(props.limit, props.items.length) }, worker),
+  )
+  return results
+}
+
 export const providerAccountRoutes: Route[] = [
   {
     method: 'GET',
@@ -166,12 +186,15 @@ export const providerAccountRoutes: Route[] = [
       const { settings } = await readAgentModelSettings({ root: modelRoot })
       const { accounts } = await listCodexAccounts({ root: accountRoot() })
       const projectAccount = accounts.find((account) => account.owned)
-      const statuses = await Promise.all(
-        accounts.map(async (account) => ({
+      // Each status starts the Codex CLI; starting many at once stalls the server.
+      const statuses = await mapLimited({
+        items: accounts,
+        limit: 6,
+        map: async (account) => ({
           id: account.id,
           ...(await readCodexAccountStatus({ home: account.home })),
-        })),
-      )
+        }),
+      })
       sendJson({
         response,
         status: 200,
