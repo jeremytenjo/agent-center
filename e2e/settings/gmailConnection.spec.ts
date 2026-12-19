@@ -19,8 +19,8 @@ type Bridge = {
 }
 
 /**
- * The Personal Assistant's Gmail connection through the desktop host. No page
- * shows the Gmail card today, so the test calls the same bridge it uses. A
+ * The Personal Assistant's Gmail connection routes through the desktop host.
+ * No page has its own Gmail card, so the test calls the bridge directly. A
  * fake `security` comes first on PATH, so the Keychain is never touched.
  */
 test.describe('Gmail connection', () => {
