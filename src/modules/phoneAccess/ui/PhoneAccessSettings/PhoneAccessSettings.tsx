@@ -126,8 +126,7 @@ export function PhoneAccessSettings() {
 
   const openOnMac = () =>
     run(async () => {
-      const active =
-        pairing ?? phonePairingSchema.parse(await bridge?.pairPhone?.())
+      const active = pairing ?? phonePairingSchema.parse(await bridge?.pairPhone?.())
       if (!pairing) setPairing(active)
       if (bridge?.openPhoneUrl) await bridge.openPhoneUrl(active.url)
       else window.open(active.url, '_blank', 'noopener,noreferrer')
