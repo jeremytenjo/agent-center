@@ -205,7 +205,7 @@ export function PhoneEmailThread(props: { accountId: string; threadId: string })
   return (
     <div
       className='flex h-dvh flex-col overflow-hidden'
-      style={viewport.height ? { height: `${viewport.height}px` } : undefined}
+      style={viewport.style}
     >
       <PhoneHeader
         title={latest ? subject : 'Email'}

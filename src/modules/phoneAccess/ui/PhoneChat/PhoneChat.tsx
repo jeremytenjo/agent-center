@@ -186,10 +186,7 @@ export function PhoneChat(props: {
     )
 
   return (
-    <div
-      className='flex h-dvh flex-col overflow-hidden'
-      style={viewport.height ? { height: `${viewport.height}px` } : undefined}
-    >
+    <div className='flex h-dvh flex-col overflow-hidden' style={viewport.style}>
       <PhoneHeader
         title={props.title}
         {...(props.busy
