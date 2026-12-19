@@ -37,7 +37,6 @@ import { buildTrayMenu, trayCountTitle } from './tray/tray'
 import { createAppTray } from './tray/createAppTray/createAppTray'
 import { revealProjectPath } from './revealProjectPath/revealProjectPath'
 import { startPromoteTray } from './promoteTray/promoteTray'
-import { readInspectorRequest } from './inspectorRequest/inspectorRequest'
 import { launchScreenHtml } from './launchScreenHtml/launchScreenHtml'
 import { projectTransitionHtml } from './projectTransition/projectTransition'
 import { readPreviewPopupAction } from './previewPopup/previewPopup'
@@ -52,11 +51,7 @@ import {
   isAppHistoryUrl,
   readAppHistoryShortcut,
 } from './appHistoryShortcut/appHistoryShortcut'
-import {
-  flushWebSession,
-  persistExistingSessionCookies,
-  watchSessionCookies,
-} from './sessionPersistence/sessionPersistence'
+import { flushWebSession } from './sessionPersistence/sessionPersistence'
 import {
   listProjects,
   readProjects,
@@ -79,6 +74,7 @@ import { projectArgument } from './projectArgument/projectArgument'
 import { createLauncherSocket } from './launcherSocket/launcherSocket'
 import { saveReloadWindows, takeReloadWindows } from './reloadWindows/reloadWindows'
 import { createNotificationHub } from './notifications/notifications'
+import { openHostNotificationTarget } from './notifications/openHostNotification/openHostNotification'
 import type { HostNotification } from './notifications/notificationProtocol'
 import { registerSystemPermissionHandlers } from './systemPermissions/systemPermissions'
 import { registerHandoffControl } from './handoffControl/handoffControl'
@@ -104,6 +100,8 @@ import {
   createProjectSwitchQueue,
   projectIsolation,
 } from './projects/projectIsolation/projectIsolation'
+import { createPreviewSessionResolver } from './browserProfiles/createPreviewSessionResolver/createPreviewSessionResolver'
+import { registerBrowserProfileIpc } from './browserProfiles/registerBrowserProfileIpc/registerBrowserProfileIpc'
 import { registerWindowControls } from './windowControls/registerWindowControls'
 import { restoreWindowPin } from './windowControls/restoreWindowPin'
 import {
@@ -644,6 +642,7 @@ const notificationHub = createNotificationHub({
       .projects.filter((item) => item.available)
       .map((item) => ({ name: item.name, path: item.path })),
   currentProject: () => recentProjectWindow()?.project,
+  emailRoot: () => globalSettingsRoot(),
   shouldAnnounce: () => !liveWindows().some((item) => item.window.isFocused()),
   announce: (item) => {
     if (!Notification.isSupported()) return
@@ -671,22 +670,20 @@ const notificationHub = createNotificationHub({
   },
 })
 
-/** Show a notification's agent in its project's window, opening it when needed. */
+/** Show a notification's agent or email in a window, opening one when needed. */
 async function openHostNotification(item: HostNotification): Promise<void> {
-  const open = projectWindow(item.projectPath)
-  if (open?.serverUrl) {
-    focusWindow(open)
-    open.window.webContents.send('notifications:open', item)
-    return
-  }
-  if (
-    !readProjects(projectFiles()).projects.some(
-      (entry) => entry.path === item.projectPath,
-    )
-  )
-    throw new Error('Project is not registered.')
-  pendingNotifications.set(item.projectPath, item)
-  await openProjectWindow({ directory: item.projectPath })
+  await openHostNotificationTarget({
+    item,
+    projectWindow,
+    recentWindow,
+    focusWindow,
+    isRegisteredProject: (directory) =>
+      readProjects(projectFiles()).projects.some((entry) => entry.path === directory),
+    setPending: (key, next) => pendingNotifications.set(key, next),
+    openProjectWindow: (directory) =>
+      openProjectWindow({ directory }).then(() => undefined),
+    openProjectsWindow: () => openProjectsWindow().then(() => undefined),
+  })
 }
 
 /** Sends the steps of adding or creating a project to the Projects page. */
@@ -1071,49 +1068,14 @@ function refreshDockMenu(): void {
   app.dock.setMenu(Menu.buildFromTemplate(items))
 }
 
-const previewSessions = new Set<Electron.Session>()
-
-function projectPreviewSession(project: string): Electron.Session {
-  const webSession = session.fromPartition(
-    projectIsolation({ userData, project }).previewPartition,
-  )
-  if (previewSessions.has(webSession)) return webSession
-  previewSessions.add(webSession)
-  // Keep Electron's own user agent and request headers, like VS Code's
-  // integrated browser. Claiming to be Chrome while the client hints say
-  // otherwise is the mismatch Google's sign-in rejects.
-  watchSessionCookies({ session: webSession })
-  void persistExistingSessionCookies({ session: webSession }).catch(() => undefined)
-  webSession.webRequest.onBeforeRequest(
-    {
-      urls: ['http://127.0.0.1:*/*', 'http://localhost:*/*'],
-      types: ['xhr', 'image'],
-    },
-    (details, callback) => {
-      if (details.resourceType !== 'xhr' && details.resourceType !== 'image') {
-        callback({ cancel: false })
-        return
-      }
-      const owner = liveWindows().find((item) =>
-        [...item.views.values()].some(
-          (view) => view.webContents.id === details.webContentsId,
-        ),
-      )
-      if (!owner) {
-        callback({ cancel: false })
-        return
-      }
-      const request = readInspectorRequest({ url: details.url }).request
-      if (!request) {
-        callback({ cancel: false })
-        return
-      }
-      callback({ cancel: true })
+const { resolve: projectPreviewSession, sessions: previewSessions } =
+  createPreviewSessionResolver({
+    userData,
+    liveOwners: liveWindows,
+    onInspectFile: (owner, request) => {
       void openInspectedFile(owner, request)
     },
-  )
-  return webSession
-}
+  })
 
 /**
  * A window for one project, or for the Projects screen. Its project server,
@@ -1509,10 +1471,10 @@ if (hasSingleInstanceLock)
     ipcMain.handle('notifications:take-pending', (event) => {
       const target = windowFor(event.sender)
       if (!target) throw new Error('Invalid sender')
-      if (target.projectsScreen) return null
-      const item = pendingNotifications.get(target.project)
+      const key = target.projectsScreen ? '' : target.project
+      const item = pendingNotifications.get(key)
       if (!item) return null
-      pendingNotifications.delete(target.project)
+      pendingNotifications.delete(key)
       return item
     })
     void notificationHub.poll().catch(() => undefined)
@@ -1700,6 +1662,12 @@ if (hasSingleInstanceLock)
       mkdirSync(path.dirname(file), { recursive: true })
       writeFileSync(file, JSON.stringify(entries), 'utf8')
       return { entries }
+    })
+    registerBrowserProfileIpc({
+      userData,
+      targetOf: appFrame,
+      liveTargets: liveWindows,
+      closeViews,
     })
     ipcMain.handle('preview:create', async (event, props) => {
       const target = appFrame(event)

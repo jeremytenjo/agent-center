@@ -15,3 +15,11 @@ export {
   sendEmailMessage,
   trashEmailThread,
 } from './emailOperations/emailOperations'
+export {
+  EMAIL_NOTIFICATION_SOURCE,
+  listEmailNotifications,
+  mergeEmailThreadNotifications,
+  setEmailNotificationsArchived,
+  syncEmailNotifications,
+  type EmailNotification,
+} from './emailNotifications/emailNotifications'

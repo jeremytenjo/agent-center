@@ -38,7 +38,7 @@ export type PersonalAssistantTab = 'jobs'
 
 export type Route =
   | { name: 'projects' }
-  | { name: 'email'; accountId?: string }
+  | { name: 'email'; accountId?: string; threadId?: string }
   | {
       name: 'personal-assistant'
       tab: PersonalAssistantTab
@@ -54,7 +54,10 @@ export type Route =
   | { name: 'home' }
   | { name: 'workspace'; studioScope?: 'active' }
   | { name: 'features' }
-  | { name: 'agent-settings'; tab: 'general' | 'config' | 'shortcuts' | 'danger' }
+  | {
+      name: 'agent-settings'
+      tab: 'general' | 'browser' | 'config' | 'shortcuts' | 'danger'
+    }
   | { name: 'agent-types'; typeId?: string }
   | {
       name: 'feature'
@@ -88,7 +91,12 @@ export function parseHash(hash: string): Route {
   if (segments[0] === 'projects') return { name: 'projects' }
   if (segments[0] === 'email') {
     const accountId = segments[1] ? decodeURIComponent(segments[1]) : undefined
-    return { name: 'email', ...(accountId ? { accountId } : {}) }
+    const threadId = new URLSearchParams(query).get('thread') ?? undefined
+    return {
+      name: 'email',
+      ...(accountId ? { accountId } : {}),
+      ...(threadId ? { threadId } : {}),
+    }
   }
   if (segments[0] === 'personal-assistant') {
     if (segments[1] === 'connections') return { name: 'email' }
@@ -131,13 +139,15 @@ export function parseHash(hash: string): Route {
       return {
         name: 'agent-settings',
         tab:
-          segments[2] === 'shortcuts'
-            ? 'shortcuts'
-            : segments[2] === 'danger'
-              ? 'danger'
-              : segments[2] === 'config'
-                ? 'config'
-                : 'general',
+          segments[2] === 'browser'
+            ? 'browser'
+            : segments[2] === 'shortcuts'
+              ? 'shortcuts'
+              : segments[2] === 'danger'
+                ? 'danger'
+                : segments[2] === 'config'
+                  ? 'config'
+                  : 'general',
       }
     }
     return { name: 'features' }
@@ -147,13 +157,15 @@ export function parseHash(hash: string): Route {
       return {
         name: 'agent-settings',
         tab:
-          segments[2] === 'shortcuts'
-            ? 'shortcuts'
-            : segments[2] === 'danger'
-              ? 'danger'
-              : segments[2] === 'config'
-                ? 'config'
-                : 'general',
+          segments[2] === 'browser'
+            ? 'browser'
+            : segments[2] === 'shortcuts'
+              ? 'shortcuts'
+              : segments[2] === 'danger'
+                ? 'danger'
+                : segments[2] === 'config'
+                  ? 'config'
+                  : 'general',
       }
     }
     return { name: 'agent-settings', tab: 'general' }

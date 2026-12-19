@@ -6,6 +6,7 @@ import {
   CheckCheckIcon,
   CircleAlertIcon,
   InboxIcon,
+  MailIcon,
   Undo2Icon,
 } from 'lucide-react'
 import { Popover as PopoverPrimitive } from 'radix-ui'
@@ -24,7 +25,7 @@ export type NotificationScopeView =
 
 export type NotificationItem = {
   id: string
-  kind: 'agent-activity' | 'merge-review'
+  kind: 'agent-activity' | 'merge-review' | 'email'
   featureId: string
   agentId?: string
   title: string
@@ -33,7 +34,9 @@ export type NotificationItem = {
   createdAt: string
   archivedAt?: string
   reviewId?: string
-  /** Set by the desktop host, whose inbox spans every registered project. */
+  emailAccountId?: string
+  emailThreadId?: string
+  /** Set by the desktop host, whose inbox spans every registered project and email account. */
   projectName?: string
   projectPath?: string
 }
@@ -382,13 +385,22 @@ export function NotificationPopover(props: {
                     }}
                   >
                     <span className='flex min-w-0 items-center gap-1.5'>
-                      <span
-                        className={cn(
-                          'size-1.5 shrink-0 rounded-full',
-                          notification.kind === 'merge-review' ? 'bg-review' : 'bg-info',
-                        )}
-                        aria-hidden='true'
-                      />
+                      {notification.kind === 'email' ? (
+                        <MailIcon
+                          aria-hidden='true'
+                          className='size-3 shrink-0 text-info'
+                        />
+                      ) : (
+                        <span
+                          className={cn(
+                            'size-1.5 shrink-0 rounded-full',
+                            notification.kind === 'merge-review'
+                              ? 'bg-review'
+                              : 'bg-info',
+                          )}
+                          aria-hidden='true'
+                        />
+                      )}
                       <span className='truncate text-xs font-medium'>
                         {notification.title}
                       </span>
@@ -414,7 +426,9 @@ export function NotificationPopover(props: {
                       <span className='shrink-0'>
                         {notification.kind === 'merge-review'
                           ? 'Merge review'
-                          : 'Agent activity'}
+                          : notification.kind === 'email'
+                            ? 'Email'
+                            : 'Agent activity'}
                       </span>
                       <span aria-hidden='true'>·</span>
                       <span className='shrink-0'>

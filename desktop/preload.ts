@@ -130,6 +130,19 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   loadBrowserFavorites: () => ipcRenderer.invoke('browser-favorites:load'),
   setBrowserFavorite: (entry: unknown, favorite: boolean) =>
     ipcRenderer.invoke('browser-favorites:set', { entry, favorite }),
+  loadBrowserProfiles: () => ipcRenderer.invoke('browser-profiles:load'),
+  selectBrowserProfile: (profileId: string) =>
+    ipcRenderer.invoke('browser-profiles:select', { profileId }),
+  createBrowserProfile: (name: string, select = true) =>
+    ipcRenderer.invoke('browser-profiles:create', { name, select }),
+  deleteBrowserProfile: (profileId: string) =>
+    ipcRenderer.invoke('browser-profiles:delete', { profileId }),
+  onBrowserProfilesChanged: (callback: (snapshot: unknown) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, snapshot: unknown) =>
+      callback(snapshot)
+    ipcRenderer.on('browser-profiles:changed', listener)
+    return () => ipcRenderer.removeListener('browser-profiles:changed', listener)
+  },
   capturePreview: (id: string) => ipcRenderer.invoke('preview:capture', id),
   showPreviewPageMenu: (id: string) => ipcRenderer.send('preview:page-menu', { id }),
   onPreviewMenuAction: (callback: (action: { id: string; action: string }) => void) => {

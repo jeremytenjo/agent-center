@@ -9,6 +9,7 @@ import type { ProjectConfigView } from '../../schemas/projectConfig.schema'
 import { apiGet } from '../../utils/api'
 import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { AgentModelsPage } from '../AgentModelsPage/AgentModelsPage'
+import { BrowserSettings } from './BrowserSettings/BrowserSettings'
 import { DangerZoneSettings } from './DangerZoneSettings/DangerZoneSettings'
 import { KeyboardShortcutsSettings } from './KeyboardShortcutsSettings'
 import {
@@ -22,11 +23,12 @@ import {
 } from './ProviderSourceSettings/ProviderSourceSettings'
 import { ProjectSetupBanner } from '../../components/ProjectSetup/ProjectSetupBanner'
 
-export type AgentSettingsTab = 'general' | 'config' | 'shortcuts' | 'danger'
+export type AgentSettingsTab = 'general' | 'browser' | 'config' | 'shortcuts' | 'danger'
 
 const SETTINGS_TABS: { id: AgentSettingsTab; label: string }[] = [
   { id: 'general', label: 'General' },
   { id: 'config', label: 'Project Configuration' },
+  { id: 'browser', label: 'Browser' },
   { id: 'shortcuts', label: 'Keyboard Shortcuts' },
   { id: 'danger', label: 'Danger Zone' },
 ]
@@ -80,6 +82,11 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
                 <code className='font-mono text-xs'>{configFile}</code>. Project settings
                 are saved to this file.
               </>
+            ) : props.tab === 'browser' ? (
+              <>
+                Choose which browser profile this project uses for cookies, logins, and
+                site data.
+              </>
             ) : (
               <>
                 Configure the project file, providers, models, defaults, and keyboard
@@ -96,6 +103,9 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
               key={`defaults:${providerSource?.providerRoot}`}
               view='defaults'
             />
+          </TabsContent>
+          <TabsContent value='browser' className='flex flex-col gap-6'>
+            <BrowserSettings />
           </TabsContent>
           <TabsContent value='config' className='flex flex-col gap-6'>
             <ProjectConfigSettings />

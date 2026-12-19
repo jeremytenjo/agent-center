@@ -11,6 +11,16 @@ export const OPEN_NOTIFICATION_EVENT = 'agent-center:open-notification'
 let pending: NotificationItem | null = null
 
 export function requestOpenNotification(notification: NotificationItem): void {
+  if (notification.kind === 'email') {
+    const accountSegment = notification.emailAccountId
+      ? `/${encodeURIComponent(notification.emailAccountId)}`
+      : ''
+    const query = notification.emailThreadId
+      ? `?thread=${encodeURIComponent(notification.emailThreadId)}`
+      : ''
+    window.location.hash = `#/email${accountSegment}${query}`
+    return
+  }
   pending = notification
   openAgentRail()
   window.dispatchEvent(new Event(OPEN_NOTIFICATION_EVENT))

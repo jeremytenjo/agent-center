@@ -2,7 +2,12 @@ import type {
   PromotionCandidate,
   PromotionSelection,
 } from '../../core/git/previewPromotion/previewPromotion'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  getBrowserProfilesSnapshot,
+  loadBrowserProfiles,
+  subscribeBrowserProfiles,
+} from '../../lib/browserProfiles/browserProfiles'
 import type { NotificationItem } from '../NotificationPopover/NotificationPopover'
 import type { BrowserHistoryEntry } from '../../lib/browserHistory'
 import type {
@@ -274,6 +279,26 @@ declare global {
         entry: BrowserHistoryEntry,
         favorite: boolean,
       ) => Promise<{ entries: BrowserHistoryEntry[] }>
+      loadBrowserProfiles?: () => Promise<{
+        activeProfileId: string
+        profiles: { id: string; name: string }[]
+      }>
+      selectBrowserProfile?: (profileId: string) => Promise<{
+        activeProfileId: string
+        profiles: { id: string; name: string }[]
+      }>
+      createBrowserProfile?: (
+        name: string,
+        select?: boolean,
+      ) => Promise<{
+        profile: { id: string; name: string }
+        snapshot: { activeProfileId: string; profiles: { id: string; name: string }[] }
+      }>
+      deleteBrowserProfile?: (profileId: string) => Promise<{
+        activeProfileId: string
+        profiles: { id: string; name: string }[]
+      }>
+      onBrowserProfilesChanged?: (callback: (snapshot: unknown) => void) => () => void
       capturePreview: (id: string) => Promise<string>
       showPreviewPageMenu: (id: string, position?: { x: number; y: number }) => void
       onPreviewMenuAction: (
@@ -355,6 +380,20 @@ export function NativePreview(props: {
   const onMetadata = useRef(props.onMetadata)
   onMetadata.current = props.onMetadata
   const panelVisible = useRef(props.visible !== false)
+  const currentUrl = useRef(props.url)
+  const previousPropUrl = useRef(props.url)
+  if (previousPropUrl.current !== props.url) {
+    previousPropUrl.current = props.url
+    currentUrl.current = props.url
+  }
+  const profileGeneration = useSyncExternalStore(
+    subscribeBrowserProfiles,
+    getBrowserProfilesSnapshot,
+    getBrowserProfilesSnapshot,
+  ).generation
+  useEffect(() => {
+    void loadBrowserProfiles()
+  }, [])
   // Apply a tab switch before the browser paints, so the native view is
   // measured in the same frame as dockview reveals the panel.
   useLayoutEffect(() => {
@@ -382,6 +421,11 @@ export function NativePreview(props: {
     }
     const unsubscribe = bridge.onPreviewMetadata?.((metadata) => {
       if (!disposed && metadata.id === props.id) onMetadata.current?.(metadata)
+    })
+    const unsubscribeState = bridge.onPreviewState?.((next) => {
+      if (!disposed && next.id === props.id && next.url && next.url !== 'about:blank') {
+        currentUrl.current = next.url
+      }
     })
     const update = (): void => {
       frame = 0
@@ -514,7 +558,7 @@ export function NativePreview(props: {
     // discarded mount cancel before it opens a native view.
     const created = window.setTimeout(() => {
       void bridge
-        .createPreview({ id: props.id, url: props.url })
+        .createPreview({ id: props.id, url: currentUrl.current })
         .then(() => {
           // Bounds sent before the view existed were dropped.
           lastSent = ''
@@ -537,6 +581,7 @@ export function NativePreview(props: {
     return () => {
       disposed = true
       unsubscribe?.()
+      unsubscribeState?.()
       window.clearTimeout(created)
       if (frame) cancelAnimationFrame(frame)
       observer.disconnect()
@@ -554,7 +599,7 @@ export function NativePreview(props: {
         bridge.removePreview(props.id)
       }
     }
-  }, [props.id, props.url, props.retainOnUnmount])
+  }, [props.id, props.url, props.retainOnUnmount, profileGeneration])
   return (
     <div ref={element} className='relative min-h-0 w-full flex-1'>
       {poster ? (

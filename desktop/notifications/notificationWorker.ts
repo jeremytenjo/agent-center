@@ -4,6 +4,12 @@ import {
   setNotificationsArchived,
   syncAgentActivityNotifications,
 } from '../../src/core/agents/notifications/notifications'
+import {
+  EMAIL_NOTIFICATION_SOURCE,
+  listEmailNotifications,
+  setEmailNotificationsArchived,
+  syncEmailNotifications,
+} from '../../src/modules/email/core'
 import type {
   NotificationWorkerRequest,
   NotificationWorkerResponse,
@@ -12,51 +18,107 @@ import type {
 
 /**
  * Runs in an Electron utility process so loading every project's feature plans
- * never blocks the window. It only calls the shared notification core, once
- * per registered project root the host hands it.
+ * and syncing connected email accounts never blocks the window.
  */
+
+const EMAIL_BACKGROUND_SYNC_INTERVAL_MS = 60_000
+let lastEmailSyncAt = 0
 
 const message = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
+
+async function listEmailSource(props: {
+  root: string
+  sync: 'none' | 'background' | 'full'
+  includeArchived: boolean
+}): Promise<ProjectNotifications[]> {
+  const entries: ProjectNotifications[] = []
+  try {
+    const shouldSync =
+      props.sync === 'full' ||
+      (props.sync === 'background' &&
+        Date.now() - lastEmailSyncAt >= EMAIL_BACKGROUND_SYNC_INTERVAL_MS)
+    if (shouldSync) {
+      lastEmailSyncAt = Date.now()
+      const synced = await syncEmailNotifications({ root: props.root })
+      synced.errors.forEach((failure) => {
+        entries.push({
+          name: failure.accountLabel,
+          path: EMAIL_NOTIFICATION_SOURCE,
+          notifications: [],
+          error: failure.message,
+        })
+      })
+    }
+    const view = await listEmailNotifications({
+      root: props.root,
+      includeArchived: props.includeArchived,
+    })
+    if (view.notifications.length > 0) {
+      entries.push({
+        name: 'Email',
+        path: EMAIL_NOTIFICATION_SOURCE,
+        notifications: view.notifications,
+      })
+    }
+  } catch (error) {
+    entries.push({
+      name: 'Email',
+      path: EMAIL_NOTIFICATION_SOURCE,
+      notifications: [],
+      error: message(error),
+    })
+  }
+  return entries
+}
 
 async function handle(
   request: NotificationWorkerRequest,
 ): Promise<NotificationWorkerResponse['result']> {
   if (request.type === 'list') {
-    const projects = await Promise.all(
-      request.projects.map(async (project): Promise<ProjectNotifications> => {
-        try {
-          if (project.sync !== 'none') {
-            await syncAgentActivityNotifications({ root: project.path })
-            // Merge reviews read git state, so the host asks for them only for the
-            // open project or an explicit refresh.
-            if (project.sync === 'full')
-              await syncMergeReviews({ root: project.path }).catch(() => undefined)
+    const [projects, emailEntries] = await Promise.all([
+      Promise.all(
+        request.projects.map(async (project): Promise<ProjectNotifications> => {
+          try {
+            if (project.sync !== 'none') {
+              await syncAgentActivityNotifications({ root: project.path })
+              // Merge reviews read git state, so the host asks for them only for the
+              // open project or an explicit refresh.
+              if (project.sync === 'full')
+                await syncMergeReviews({ root: project.path }).catch(() => undefined)
+            }
+            const view = await listNotifications({
+              root: project.path,
+              scope: { kind: 'global' },
+              includeArchived: request.includeArchived,
+            })
+            return {
+              name: project.name,
+              path: project.path,
+              notifications: view.notifications,
+            }
+          } catch (error) {
+            return {
+              name: project.name,
+              path: project.path,
+              notifications: [],
+              error: message(error),
+            }
           }
-          const view = await listNotifications({
-            root: project.path,
-            scope: { kind: 'global' },
+        }),
+      ),
+      request.email
+        ? listEmailSource({
+            root: request.email.root,
+            sync: request.email.sync,
             includeArchived: request.includeArchived,
           })
-          return {
-            name: project.name,
-            path: project.path,
-            notifications: view.notifications,
-          }
-        } catch (error) {
-          return {
-            name: project.name,
-            path: project.path,
-            notifications: [],
-            error: message(error),
-          }
-        }
-      }),
-    )
-    return { projects }
+        : Promise.resolve([]),
+    ])
+    return { projects: [...projects, ...emailEntries] }
   }
-  await Promise.all(
-    request.targets.map((target) =>
+  await Promise.all([
+    ...request.targets.map((target) =>
       setNotificationsArchived({
         root: target.path,
         scope: { kind: 'global' },
@@ -64,7 +126,16 @@ async function handle(
         archived: request.archived,
       }),
     ),
-  )
+    ...(request.email
+      ? [
+          setEmailNotificationsArchived({
+            root: request.email.root,
+            ...(request.email.ids ? { ids: request.email.ids } : {}),
+            archived: request.archived,
+          }),
+        ]
+      : []),
+  ])
   return { projects: [] }
 }
 

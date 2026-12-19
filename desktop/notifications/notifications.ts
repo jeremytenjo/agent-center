@@ -1,3 +1,4 @@
+import { EMAIL_NOTIFICATION_SOURCE } from '../../src/modules/email/core'
 import type {
   HostNotification,
   HostNotificationList,
@@ -20,7 +21,8 @@ export function mergeProjectNotifications(props: {
     .flatMap((project) =>
       project.notifications.map((notification) => ({
         ...notification,
-        projectName: project.name,
+        projectName:
+          notification.kind === 'email' ? notification.emailAccountLabel : project.name,
         projectPath: project.path,
       })),
     )
@@ -74,6 +76,8 @@ export function createNotificationHub(props: {
   projects: () => HubProject[]
   /** The open project, which also syncs merge reviews. */
   currentProject: () => string | undefined
+  /** Global settings root that stores connected email accounts. */
+  emailRoot?: () => string | undefined
   shouldAnnounce: () => boolean
   announce: (notification: HostNotification) => void
   onChange: () => void
@@ -127,6 +131,7 @@ export function createNotificationHub(props: {
     sync: 'none' | 'background' | 'full'
   }): Promise<HostNotificationList> => {
     const current = props.currentProject()
+    const emailRoot = props.emailRoot?.()
     const projects = await request({
       type: 'list',
       includeArchived: options.includeArchived,
@@ -139,6 +144,7 @@ export function createNotificationHub(props: {
               : 'activity'
         return { ...project, sync }
       }),
+      ...(emailRoot ? { email: { root: emailRoot, sync: options.sync } } : {}),
     })
     return mergeProjectNotifications({ projects })
   }
@@ -176,6 +182,10 @@ export function createNotificationHub(props: {
       items?: { projectPath: string; id: string }[]
     }) {
       const known = new Set(props.projects().map((project) => project.path))
+      const emailRoot = props.emailRoot?.()
+      const emailIds = options.items
+        ?.filter((item) => item.projectPath === EMAIL_NOTIFICATION_SOURCE)
+        .map((item) => item.id)
       const targets = options.items
         ? [...new Set(options.items.map((item) => item.projectPath))]
             .filter((path) => known.has(path))
@@ -186,7 +196,16 @@ export function createNotificationHub(props: {
                 .map((item) => item.id),
             }))
         : [...known].map((path) => ({ path }))
-      await request({ type: 'archive', archived: options.archived, targets })
+      const email =
+        emailRoot && (!options.items || (emailIds && emailIds.length > 0))
+          ? { root: emailRoot, ...(emailIds ? { ids: emailIds } : {}) }
+          : undefined
+      await request({
+        type: 'archive',
+        archived: options.archived,
+        targets,
+        ...(email ? { email } : {}),
+      })
       props.onChange()
       if (props.onUnreadCount) {
         const view = await list({ includeArchived: false, sync: 'none' })

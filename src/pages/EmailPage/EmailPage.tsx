@@ -9,6 +9,7 @@ import { EmailClient } from '../../modules/email/ui'
  */
 export function EmailPage(props: {
   accountId?: string
+  threadId?: string
   onNavigate: (to: string) => void
 }) {
   return (
@@ -22,6 +23,7 @@ export function EmailPage(props: {
         <main className='min-w-0 flex-1 overflow-hidden'>
           <EmailClient
             initialAccountId={props.accountId}
+            initialThreadId={props.threadId}
             onAccountChange={(accountId) =>
               props.onNavigate(
                 accountId ? `#/email/${encodeURIComponent(accountId)}` : '#/email',

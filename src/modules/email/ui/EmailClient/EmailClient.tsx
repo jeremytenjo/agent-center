@@ -67,6 +67,7 @@ const isEditableTarget = (target: EventTarget | null): boolean => {
  */
 export function EmailClient(props: {
   initialAccountId?: string
+  initialThreadId?: string
   onAccountChange?: (accountId: string | null) => void
   compact?: boolean
 }) {
@@ -85,7 +86,9 @@ export function EmailClient(props: {
   const [submittedQuery, setSubmittedQuery] = useState('')
   const [pageToken, setPageToken] = useState<string | undefined>(undefined)
   const [extraThreads, setExtraThreads] = useState<EmailThreadSummary[]>([])
-  const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null)
+  const [selectedThreadId, setSelectedThreadId] = useState<string | null>(
+    props.initialThreadId ?? null,
+  )
   const [hiddenThreadIds, setHiddenThreadIds] = useState<Set<string>>(new Set())
   const [labelOverrides, setLabelOverrides] = useState<
     Map<string, { unread?: boolean; starred?: boolean }>
@@ -102,6 +105,12 @@ export function EmailClient(props: {
       setSelectedAccountId(props.initialAccountId || null)
     }
   }, [props.initialAccountId])
+
+  useEffect(() => {
+    if (props.initialThreadId) {
+      setSelectedThreadId(props.initialThreadId)
+    }
+  }, [props.initialThreadId])
 
   const activeAccount =
     accounts.find((account) => account.id === selectedAccountId) ?? null

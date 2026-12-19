@@ -1,4 +1,7 @@
 import type { AgentNotification } from '../../src/core/agents/notifications/notifications'
+import type { EmailNotification } from '../../src/modules/email/core'
+
+export type NotificationEntry = AgentNotification | EmailNotification
 
 /** How much syncing the worker does for one project before listing it. */
 export type ProjectSyncMode = 'none' | 'activity' | 'full'
@@ -9,6 +12,7 @@ export type NotificationWorkerRequest =
       type: 'list'
       includeArchived: boolean
       projects: { name: string; path: string; sync: ProjectSyncMode }[]
+      email?: { root: string; sync: 'none' | 'background' | 'full' }
     }
   | {
       id: number
@@ -16,12 +20,13 @@ export type NotificationWorkerRequest =
       archived: boolean
       /** Without `ids`, every notification in that project is changed. */
       targets: { path: string; ids?: string[] }[]
+      email?: { root: string; ids?: string[] }
     }
 
 export type ProjectNotifications = {
   name: string
   path: string
-  notifications: AgentNotification[]
+  notifications: NotificationEntry[]
   error?: string
 }
 
@@ -31,8 +36,8 @@ export type NotificationWorkerResponse = {
   error?: string
 }
 
-/** One notification as the title bar shows it, tagged with its project. */
-export type HostNotification = AgentNotification & {
+/** One notification as the title bar shows it, tagged with its project or email account. */
+export type HostNotification = NotificationEntry & {
   projectName: string
   projectPath: string
 }

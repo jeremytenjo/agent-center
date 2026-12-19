@@ -12,7 +12,6 @@ import {
   ChevronDownIcon,
   ChevronUpIcon,
   EllipsisIcon,
-  GlobeIcon,
   RefreshCwIcon,
   SearchIcon,
   StarIcon,
@@ -50,25 +49,8 @@ import {
 } from '../../lib/browserFavorites'
 import { isSearchSuggestionQuery } from '../../lib/addressSuggestions'
 import { apiGet } from '../../utils/api'
+import { SiteFavicon } from './SiteFavicon/SiteFavicon'
 import { browserAddress } from './utils/websiteAddress'
-
-function SiteFavicon(props: { favicon?: string }) {
-  const [failed, setFailed] = useState(false)
-  useEffect(() => setFailed(false), [props.favicon])
-  const source = safeFavicon(props.favicon)
-  if (!source || failed)
-    return (
-      <GlobeIcon aria-hidden='true' className='size-4 shrink-0 text-muted-foreground' />
-    )
-  return (
-    <img
-      src={source}
-      alt=''
-      className='size-4 shrink-0 rounded-sm'
-      onError={() => setFailed(true)}
-    />
-  )
-}
 
 export function WebsiteToolbar(props: {
   previewId: string

@@ -203,6 +203,7 @@ export function App() {
     return (
       <EmailPage
         accountId={route.accountId}
+        threadId={route.threadId}
         onNavigate={(to) => navigate({ to })}
       />
     )
