@@ -14,6 +14,7 @@ export {
   replyEmailThread,
   sendEmailMessage,
   trashEmailThread,
+  unarchiveEmailThread,
 } from './emailOperations/emailOperations'
 export {
   EMAIL_NOTIFICATION_SOURCE,

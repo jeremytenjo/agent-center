@@ -56,7 +56,7 @@ const personalAllowed: { method: string; path: RegExp }[] = [
   { method: 'GET', path: new RegExp(`^${emailThread}$`) },
   {
     method: 'POST',
-    path: new RegExp(`^${emailThread}/(reply|archive|labels|conversation)$`),
+    path: new RegExp(`^${emailThread}/(reply|archive|unarchive|labels|conversation)$`),
   },
 ]
 

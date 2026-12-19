@@ -16,6 +16,7 @@ export {
   formatSenderName,
   modifyThreadLabels,
   replyToThread,
+  unarchiveThread,
   type EmailAccountsResponse,
   type EmailThreadResponse,
   type EmailThreadsResponse,

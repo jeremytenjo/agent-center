@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
 import {
   ChevronRight,
@@ -6,6 +6,7 @@ import {
   MailIcon,
   RefreshCwIcon,
   StarIcon,
+  X,
 } from 'lucide-react'
 
 import { GlassButton } from '../../../../../vendor/liquid-glass'
@@ -25,14 +26,20 @@ import { ErrorState } from '../../../../components/ui/Ui'
 import { cn } from '../../../../lib/utils'
 import { apiGet } from '../../../../utils/api'
 import {
+  archiveThread,
   emailThreadPath,
   emailThreadsPath,
   formatEmailDate,
   formatSenderName,
+  unarchiveThread,
   type EmailAccountsResponse,
   type EmailThreadsResponse,
 } from '../../../email/ui'
 import { PhoneHeader } from '../PhoneHeader/PhoneHeader'
+import {
+  PhoneSettleToast,
+  PhoneSwipeToSettleRow,
+} from '../PhoneSwipeToSettle/PhoneSwipeToSettle'
 import { phoneHref } from '../phoneRoute/phoneRoute'
 import { preloadPhoneEndpoint } from '../utils/phoneSwr/phoneSwr'
 
@@ -92,6 +99,79 @@ export function PhoneEmail() {
   }
 
   const refreshing = accounts.isValidating || threads.isValidating
+
+  const [recentArchived, setRecentArchived] = useState<{
+    id: string
+    title: string
+    accountId: string
+  } | null>(null)
+  const [undoing, setUndoing] = useState(false)
+  const [archiveError, setArchiveError] = useState<string | null>(null)
+  const toastTimer = useRef<number | null>(null)
+
+  useEffect(
+    () => () => {
+      if (toastTimer.current !== null) window.clearTimeout(toastTimer.current)
+    },
+    [],
+  )
+
+  const withoutThread = (
+    current: EmailThreadsResponse | undefined,
+    id: string,
+  ): EmailThreadsResponse | undefined =>
+    current
+      ? {
+          ...current,
+          threads: current.threads.filter((item) => item.id !== id),
+        }
+      : current
+
+  const archive = async (id: string, title: string): Promise<void> => {
+    if (!activeAccount) return
+    const accountId = activeAccount.id
+    setArchiveError(null)
+    if (toastTimer.current !== null) window.clearTimeout(toastTimer.current)
+    setRecentArchived({ id, title, accountId })
+    toastTimer.current = window.setTimeout(() => setRecentArchived(null), 5000)
+    try {
+      await threads.mutate(
+        async (current) => {
+          await archiveThread({ accountId, threadId: id })
+          return withoutThread(current, id)
+        },
+        {
+          optimisticData: (current) => withoutThread(current, id) ?? { threads: [] },
+          rollbackOnError: true,
+          populateCache: true,
+          revalidate: true,
+        },
+      )
+    } catch (reason) {
+      setRecentArchived(null)
+      setArchiveError(reason instanceof Error ? reason.message : String(reason))
+    }
+  }
+
+  const undoArchive = async (): Promise<void> => {
+    if (!recentArchived || undoing) return
+    const target = recentArchived
+    setUndoing(true)
+    setArchiveError(null)
+    if (toastTimer.current !== null) window.clearTimeout(toastTimer.current)
+    try {
+      await unarchiveThread({
+        accountId: target.accountId,
+        threadId: target.id,
+      })
+      setRecentArchived(null)
+      await threads.mutate()
+    } catch (reason) {
+      setArchiveError(reason instanceof Error ? reason.message : String(reason))
+    } finally {
+      setUndoing(false)
+    }
+  }
 
   return (
     <div className='flex min-h-dvh flex-col'>
@@ -197,6 +277,22 @@ export function PhoneEmail() {
             <h2 className='px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground'>
               Conversations
             </h2>
+            {archiveError ? (
+              <div
+                role='alert'
+                className='flex items-start gap-2 rounded-xl border border-destructive/25 bg-destructive/10 px-3 py-2.5 text-xs text-pretty text-destructive'
+              >
+                <span className='min-w-0 flex-1'>{archiveError}</span>
+                <button
+                  type='button'
+                  aria-label='Dismiss error'
+                  onClick={() => setArchiveError(null)}
+                  className='-my-1 -mr-1 flex size-7 shrink-0 touch-manipulation items-center justify-center rounded-lg hover:bg-destructive/15'
+                >
+                  <X className='size-3.5' />
+                </button>
+              </div>
+            ) : null}
             {threads.error ? (
               <ErrorState
                 message={
@@ -215,12 +311,23 @@ export function PhoneEmail() {
                 Inbox is empty for {activeAccount.label}.
               </p>
             ) : (
-              <ul role='list' className='flex flex-col gap-2'>
+              <ul
+                role='list'
+                aria-label='Inbox conversations'
+                className='phone-swipe-list flex flex-col gap-2'
+              >
                 {threads.data.threads.map((thread) => {
                   const sender = formatSenderName({ from: thread.from }).name
                   const date = formatEmailDate({ date: thread.date }).label
+                  const title = thread.subject || sender
                   return (
-                    <li key={thread.id}>
+                    <PhoneSwipeToSettleRow
+                      key={thread.id}
+                      id={thread.id}
+                      label={title}
+                      action='archive'
+                      onSettle={(id) => void archive(id, title)}
+                    >
                       <a
                         href={phoneHref({
                           name: 'emailThread',
@@ -290,7 +397,7 @@ export function PhoneEmail() {
                           className='size-4 shrink-0 text-muted-foreground'
                         />
                       </a>
-                    </li>
+                    </PhoneSwipeToSettleRow>
                   )
                 })}
               </ul>
@@ -298,6 +405,13 @@ export function PhoneEmail() {
           </section>
         ) : null}
       </main>
+      <PhoneSettleToast
+        settled={recentArchived}
+        verb='Archived'
+        hasBottomTabs
+        undoing={undoing}
+        onUndo={() => void undoArchive()}
+      />
     </div>
   )
 }

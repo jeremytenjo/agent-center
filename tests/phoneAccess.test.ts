@@ -86,6 +86,7 @@ test('personal phone routes allow email reading, replying, and thread agents onl
   assert.ok(allowed('GET', '/api/email/threads/thread_123'))
   assert.ok(allowed('POST', '/api/email/threads/thread_123/reply'))
   assert.ok(allowed('POST', '/api/email/threads/thread_123/archive'))
+  assert.ok(allowed('POST', '/api/email/threads/thread_123/unarchive'))
   assert.ok(allowed('POST', '/api/email/threads/thread_123/labels'))
   assert.ok(allowed('POST', '/api/email/threads/thread_123/conversation'))
   assert.ok(!allowed('POST', '/api/email/accounts'))

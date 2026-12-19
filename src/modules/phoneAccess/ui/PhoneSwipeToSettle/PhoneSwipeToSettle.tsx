@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef } from 'react'
 import { Undo2 } from 'lucide-react'
 
 import { GlassButton } from '../../../../../vendor/liquid-glass'
+import { cn } from '../../../../lib/utils'
 
 const ACTIVATE_THRESHOLD = 0.8
 const COMMIT_THRESHOLD = 0.2
@@ -18,6 +19,8 @@ export function PhoneSwipeToSettleRow(props: {
   id: string
   label: string
   disabled?: boolean
+  /** Swipe action shown behind the row; `archive` swaps the check for an archive box. */
+  action?: 'settle' | 'archive'
   onSettle: (id: string) => void
   children: ReactNode
 }) {
@@ -136,7 +139,13 @@ export function PhoneSwipeToSettleRow(props: {
   }, [props.id, props.disabled])
 
   return (
-    <li ref={itemRef} className='phone-swipe-item'>
+    <li
+      ref={itemRef}
+      className={cn(
+        'phone-swipe-item',
+        props.action === 'archive' && 'phone-swipe-item--archive',
+      )}
+    >
       <div ref={trackRef} className='phone-swipe-track'>
         <div ref={contentRef} className='phone-swipe-content'>
           {props.children}
@@ -149,6 +158,8 @@ export function PhoneSwipeToSettleRow(props: {
 /** Non-blocking bottom toast with Undo after settling a conversation. */
 export function PhoneSettleToast(props: {
   settled: { id: string; title: string } | null
+  /** Past-tense verb for the toast, for example `Archived`. Defaults to `Settled`. */
+  verb?: string
   hasBottomTabs?: boolean
   undoing?: boolean
   onUndo: () => void
@@ -156,7 +167,7 @@ export function PhoneSettleToast(props: {
   return (
     <>
       <p role='status' className='sr-only'>
-        {props.settled ? `${props.settled.title} settled` : ''}
+        {props.settled ? `${props.verb ?? 'Settled'} ${props.settled.title}` : ''}
       </p>
       {props.settled ? (
         <div
@@ -168,7 +179,8 @@ export function PhoneSettleToast(props: {
         >
           <div className='pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-2xl border bg-popover/95 py-2 pr-2 pl-4 shadow-xl backdrop-blur-md'>
             <span className='min-w-0 flex-1 truncate text-sm text-popover-foreground'>
-              Settled <span className='font-medium'>{props.settled.title}</span>
+              {props.verb ?? 'Settled'}{' '}
+              <span className='font-medium'>{props.settled.title}</span>
             </span>
             <GlassButton
               size='sm'

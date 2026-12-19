@@ -82,6 +82,16 @@ export async function archiveThread(props: {
   })
 }
 
+export async function unarchiveThread(props: {
+  accountId: string
+  threadId: string
+}): Promise<void> {
+  await apiPost({
+    path: `/api/email/threads/${encodeURIComponent(props.threadId)}/unarchive`,
+    body: { accountId: props.accountId },
+  })
+}
+
 export async function trashThread(props: {
   accountId: string
   threadId: string

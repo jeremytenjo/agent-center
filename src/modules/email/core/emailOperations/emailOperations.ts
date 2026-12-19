@@ -331,17 +331,18 @@ export async function getEmailThread(props: {
   return { messages }
 }
 
-/** Archives a thread by removing the INBOX label. */
-export async function archiveEmailThread(props: {
+/** Applies an inbox label change to a thread. */
+async function setThreadInbox(props: {
   root: string
   accountId: string
   threadId: string
-}): Promise<{ archived: true }> {
+  inInbox: boolean
+}): Promise<void> {
   const { account } = await findEmailAccount({
     root: props.root,
     accountId: props.accountId,
   })
-  const body = { removeLabelIds: ['INBOX'] }
+  const body = props.inInbox ? { addLabelIds: ['INBOX'] } : { removeLabelIds: ['INBOX'] }
   await gmailCall<unknown>({
     account,
     oauth: {
@@ -360,7 +361,26 @@ export async function archiveEmailThread(props: {
       JSON.stringify(body),
     ],
   })
+}
+
+/** Archives a thread by removing the INBOX label. */
+export async function archiveEmailThread(props: {
+  root: string
+  accountId: string
+  threadId: string
+}): Promise<{ archived: true }> {
+  await setThreadInbox({ ...props, inInbox: false })
   return { archived: true }
+}
+
+/** Moves an archived thread back to the inbox by adding the INBOX label. */
+export async function unarchiveEmailThread(props: {
+  root: string
+  accountId: string
+  threadId: string
+}): Promise<{ archived: false }> {
+  await setThreadInbox({ ...props, inInbox: true })
+  return { archived: false }
 }
 
 /** Moves a thread to Trash. */
