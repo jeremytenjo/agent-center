@@ -2,12 +2,14 @@ import { syncMergeReviews } from '../../src/core/agents/mergeReview/mergeReview'
 import {
   listNotifications,
   setNotificationsArchived,
+  setNotificationsRead,
   syncAgentActivityNotifications,
 } from '../../src/core/agents/notifications/notifications'
 import {
   EMAIL_NOTIFICATION_SOURCE,
   listEmailNotifications,
   setEmailNotificationsArchived,
+  setEmailNotificationsRead,
   syncEmailNotifications,
 } from '../../src/modules/email/core'
 import type {
@@ -116,6 +118,26 @@ async function handle(
         : Promise.resolve([]),
     ])
     return { projects: [...projects, ...emailEntries] }
+  }
+  if (request.type === 'read') {
+    await Promise.all([
+      ...request.targets.map((target) =>
+        setNotificationsRead({
+          root: target.path,
+          scope: { kind: 'global' },
+          ...(target.ids ? { ids: target.ids } : {}),
+        }),
+      ),
+      ...(request.email
+        ? [
+            setEmailNotificationsRead({
+              root: request.email.root,
+              ...(request.email.ids ? { ids: request.email.ids } : {}),
+            }),
+          ]
+        : []),
+    ])
+    return { projects: [] }
   }
   await Promise.all([
     ...request.targets.map((target) =>

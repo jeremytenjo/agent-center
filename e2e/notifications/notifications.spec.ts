@@ -157,8 +157,23 @@ test.describe('notifications inbox', () => {
       .click()
     await expect(merge).toBeVisible()
 
-    // Archive all empties the inbox and the store.
+    // Read all clears the badge but keeps the entries in the inbox.
+    await panel(window).getByRole('button', { name: 'Read all' }).click()
+    await expect(bell(window)).toHaveAccessibleName('Open notifications')
+    await expect(merge).toBeVisible()
+
+    // Archive all asks first; cancelling keeps the inbox.
     await panel(window).getByRole('button', { name: 'Archive all' }).click()
+    const confirm = window.getByRole('alertdialog', {
+      name: 'Archive all notifications?',
+    })
+    await confirm.getByRole('button', { name: 'Cancel' }).click()
+    await expect(confirm).toBeHidden()
+    await expect(merge).toBeVisible()
+
+    // Confirming empties the inbox and the store.
+    await panel(window).getByRole('button', { name: 'Archive all' }).click()
+    await confirm.getByRole('button', { name: 'Archive all' }).click()
     await expect(panel(window).getByText('No notifications in this view.')).toBeVisible()
     await expect(bell(window)).toHaveAccessibleName('Open notifications')
     const stored = await listNotifications({ root, scope: { kind: 'global' } })

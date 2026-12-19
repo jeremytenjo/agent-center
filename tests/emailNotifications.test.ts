@@ -166,4 +166,46 @@ test('notification hub merges email notifications and routes email archive reque
       ids: ['email:work:t-1'],
     })
   }
+
+  await hub.markRead({})
+  const readReq = received[2]
+  assert.equal(readReq?.type, 'read')
+  if (readReq?.type === 'read') {
+    assert.deepEqual(readReq.targets, [{ path: '/repo/app' }])
+    assert.deepEqual(readReq.email, { root: '/global-settings' })
+  }
+
+  const readView = mergeProjectNotifications({
+    projects: [
+      {
+        name: 'Email',
+        path: EMAIL_NOTIFICATION_SOURCE,
+        notifications: [{ ...emailItem, readAt: '2026-12-18T21:00:00.000Z' }],
+      },
+    ],
+  })
+  assert.equal(readView.notifications.length, 1)
+  assert.equal(readView.unreadCount, 0)
+})
+
+test('a resynced unread thread keeps its read state', () => {
+  const existing: EmailNotification = {
+    id: 'email:work:t-1',
+    kind: 'email',
+    featureId: '',
+    title: 'Launch checklist',
+    dedupeKey: 'email:work:t-1',
+    createdAt: '2026-12-18T20:00:00.000Z',
+    readAt: '2026-12-18T21:00:00.000Z',
+    emailAccountId: 'work',
+    emailAccountLabel: 'alex@example.com',
+    emailThreadId: 't-1',
+  }
+  const merged = mergeEmailThreadNotifications({
+    existing: [existing],
+    accounts: [sampleAccount],
+    syncedByAccount: new Map([['work', [makeThread({ id: 't-1', unread: true })]]]),
+  })
+  assert.equal(merged.notifications[0]?.readAt, '2026-12-18T21:00:00.000Z')
+  assert.equal(merged.notifications[0]?.archivedAt, undefined)
 })

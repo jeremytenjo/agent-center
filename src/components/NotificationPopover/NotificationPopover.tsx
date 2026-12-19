@@ -4,6 +4,7 @@ import {
   ArrowUpRightIcon,
   BellIcon,
   CheckCheckIcon,
+  CheckIcon,
   CircleAlertIcon,
   InboxIcon,
   MailIcon,
@@ -12,6 +13,16 @@ import {
 import { Popover as PopoverPrimitive } from 'radix-ui'
 import useSWR from 'swr'
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '../ui/alert-dialog'
 import { Button } from '../ui/button'
 import { Skeleton } from '../ui/skeleton'
 import { cn } from '../../lib/utils'
@@ -33,6 +44,7 @@ export type NotificationItem = {
   dedupeKey: string
   createdAt: string
   archivedAt?: string
+  readAt?: string
   reviewId?: string
   emailAccountId?: string
   emailThreadId?: string
@@ -55,6 +67,8 @@ type NotificationSource = {
     refresh: boolean
   }) => Promise<NotificationListResponse>
   archive: (props: { archived: boolean; items?: NotificationItem[] }) => Promise<void>
+  /** Without `items`, every inbox entry in this view. */
+  markRead: (props: { items?: NotificationItem[] }) => Promise<void>
   /** The host polls every project itself; a project view asks its server to sync. */
   syncInBackground: boolean
   subscribe?: (onChange: () => void) => () => void
@@ -82,28 +96,48 @@ const projectSource = (props: { scope: NotificationScopeView }): NotificationSou
       },
     })
   },
+  markRead: async ({ items }) => {
+    await apiPost<NotificationListResponse>({
+      path: '/api/notifications/read',
+      body: {
+        ...(items ? { ids: items.map((item) => item.id) } : {}),
+        scope: props.scope,
+      },
+    })
+  },
 })
+
+const hostItems = (props: {
+  items?: NotificationItem[]
+}): { items?: { projectPath: string; id: string }[] } =>
+  props.items
+    ? {
+        items: props.items.flatMap((item) =>
+          item.projectPath ? [{ projectPath: item.projectPath, id: item.id }] : [],
+        ),
+      }
+    : {}
 
 const desktopSource = (): NotificationSource | null => {
   const bridge = typeof window === 'undefined' ? undefined : window.agentCenterDesktop
-  if (!bridge?.listNotifications || !bridge.archiveNotifications) return null
+  if (
+    !bridge?.listNotifications ||
+    !bridge.archiveNotifications ||
+    !bridge.markNotificationsRead
+  )
+    return null
   const list = bridge.listNotifications
   const archive = bridge.archiveNotifications
+  const markRead = bridge.markNotificationsRead
   return {
     key: 'desktop:notifications',
     syncInBackground: false,
     list: (props) => list(props),
     archive: async ({ archived, items }) => {
-      await archive({
-        archived,
-        ...(items
-          ? {
-              items: items.flatMap((item) =>
-                item.projectPath ? [{ projectPath: item.projectPath, id: item.id }] : [],
-              ),
-            }
-          : {}),
-      })
+      await archive({ archived, ...hostItems({ items }) })
+    },
+    markRead: async ({ items }) => {
+      await markRead(hostItems({ items }))
     },
     ...(bridge.onNotificationsChanged
       ? { subscribe: bridge.onNotificationsChanged }
@@ -153,6 +187,7 @@ export function NotificationPopover(props: {
   const [showArchived, setShowArchived] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [confirmArchiveAll, setConfirmArchiveAll] = useState(false)
   // Callers pass a fresh scope object per render; derive the scope from
   // primitive fields so the sync effect does not loop on identity changes.
   const kind = props.scope.kind
@@ -227,6 +262,19 @@ export function NotificationPopover(props: {
     }
   }
 
+  const markRead = async (items?: NotificationItem[]): Promise<void> => {
+    if (!items) setBusy('read-all')
+    try {
+      await source.markRead(items ? { items } : {})
+      setActionError(null)
+      await mutate()
+    } catch (failure) {
+      setActionError(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      if (!items) setBusy(null)
+    }
+  }
+
   const notifications = data?.notifications ?? []
   const unread = data?.unreadCount ?? 0
 
@@ -266,6 +314,13 @@ export function NotificationPopover(props: {
         )}
         <PopoverPrimitive.Portal>
           <PopoverPrimitive.Content
+            // The archive-all confirmation takes focus; keep the inbox open behind it.
+            onFocusOutside={(event) => {
+              if (confirmArchiveAll) event.preventDefault()
+            }}
+            onInteractOutside={(event) => {
+              if (confirmArchiveAll) event.preventDefault()
+            }}
             align={anchorToTrigger ? 'end' : 'center'}
             sideOffset={6}
             collisionPadding={8}
@@ -307,18 +362,33 @@ export function NotificationPopover(props: {
                   Archived
                 </Button>
               </div>
-              {!showArchived && unread > 0 ? (
-                <Button
-                  type='button'
-                  size='sm'
-                  variant='ghost'
-                  className='h-7 gap-1 px-2 text-[11px]'
-                  disabled={busy !== null}
-                  onClick={() => void archive({ archived: true })}
-                >
-                  <CheckCheckIcon aria-hidden='true' className='size-3' />
-                  Archive all
-                </Button>
+              {!showArchived && notifications.length > 0 ? (
+                <div className='flex items-center gap-0.5'>
+                  {unread > 0 ? (
+                    <Button
+                      type='button'
+                      size='sm'
+                      variant='ghost'
+                      className='h-7 gap-1 px-2 text-[11px]'
+                      disabled={busy !== null}
+                      onClick={() => void markRead()}
+                    >
+                      <CheckIcon aria-hidden='true' className='size-3' />
+                      Read all
+                    </Button>
+                  ) : null}
+                  <Button
+                    type='button'
+                    size='sm'
+                    variant='ghost'
+                    className='h-7 gap-1 px-2 text-[11px]'
+                    disabled={busy !== null}
+                    onClick={() => setConfirmArchiveAll(true)}
+                  >
+                    <CheckCheckIcon aria-hidden='true' className='size-3' />
+                    Archive all
+                  </Button>
+                </div>
               ) : null}
             </div>
             <ul
@@ -380,6 +450,8 @@ export function NotificationPopover(props: {
                     type='button'
                     className='flex min-w-0 flex-1 flex-col gap-0.5 rounded-md px-2 py-2 text-left transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none'
                     onClick={() => {
+                      if (!notification.readAt && !notification.archivedAt)
+                        void markRead([notification])
                       props.onOpen(notification)
                       setOpen(false)
                     }}
@@ -401,7 +473,12 @@ export function NotificationPopover(props: {
                           aria-hidden='true'
                         />
                       )}
-                      <span className='truncate text-xs font-medium'>
+                      <span
+                        className={cn(
+                          'truncate text-xs',
+                          notification.readAt ? 'text-muted-foreground' : 'font-medium',
+                        )}
+                      >
                         {notification.title}
                       </span>
                       <ArrowUpRightIcon
@@ -469,6 +546,25 @@ export function NotificationPopover(props: {
           </PopoverPrimitive.Content>
         </PopoverPrimitive.Portal>
       </PopoverPrimitive.Root>
+      <AlertDialog open={confirmArchiveAll} onOpenChange={setConfirmArchiveAll}>
+        <AlertDialogContent size='sm'>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Archive all notifications?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {notifications.length === 1
+                ? 'The notification in this view moves to Archived.'
+                : `All ${notifications.length} notifications in this view move to Archived.`}{' '}
+              You can restore them from there.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void archive({ archived: true })}>
+              Archive all
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </span>
   )
 }

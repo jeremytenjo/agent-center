@@ -15,6 +15,7 @@ import {
   listNotifications,
   notificationScopeSchema,
   setNotificationsArchived,
+  setNotificationsRead,
   syncAgentActivityNotifications,
   type NotificationScope,
 } from '../../../../core/agents/notifications/notifications'
@@ -31,6 +32,14 @@ import type { Route } from '../../routeContext/routeContext'
 const notificationArchiveBodySchema = z
   .object({
     action: z.enum(['archive', 'restore']),
+    ids: z.array(z.string().min(1).max(80)).max(200).optional(),
+    scope: notificationScopeSchema,
+    includeArchived: z.boolean().optional(),
+  })
+  .strict()
+
+const notificationReadBodySchema = z
+  .object({
     ids: z.array(z.string().min(1).max(80)).max(200).optional(),
     scope: notificationScopeSchema,
     includeArchived: z.boolean().optional(),
@@ -426,6 +435,28 @@ export const agentRoutes: Route[] = [
           scope: parsed.data.scope,
           ...(parsed.data.ids ? { ids: parsed.data.ids } : {}),
           archived: parsed.data.action === 'archive',
+          includeArchived: parsed.data.includeArchived,
+        }),
+      })
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/notifications/read',
+    handle: async ({ request, response, options }) => {
+      const parsed = notificationReadBodySchema.safeParse(await readBody({ request }))
+      if (!parsed.success)
+        throw new AgentCenterError({
+          code: ERROR_CODES.invalidArguments,
+          message: 'Choose which notifications to mark read within this scope.',
+        })
+      sendJson({
+        response,
+        status: 200,
+        body: await setNotificationsRead({
+          root: options.root,
+          scope: parsed.data.scope,
+          ...(parsed.data.ids ? { ids: parsed.data.ids } : {}),
           includeArchived: parsed.data.includeArchived,
         }),
       })

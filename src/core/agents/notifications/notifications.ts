@@ -36,6 +36,7 @@ export const agentNotificationSchema = z
     dedupeKey: z.string().min(1).max(500),
     createdAt: z.string(),
     archivedAt: z.string().optional(),
+    readAt: z.string().optional(),
     reviewId: z.string().min(1).max(80).optional(),
   })
   .strict()
@@ -298,7 +299,7 @@ export async function listNotifications(props: {
   return {
     scope: props.scope,
     notifications: props.includeArchived ? [...active, ...archived] : active,
-    unreadCount: active.length,
+    unreadCount: active.filter((notification) => !notification.readAt).length,
     archivedCount: archived.length,
   }
 }
@@ -330,6 +331,43 @@ export async function setNotificationsArchived(props: {
         const { archivedAt: _archivedAt, ...rest } = notification
         return rest
       })
+      await writeStore({
+        root: props.root,
+        store: { schemaVersion: storeSchemaVersion, notifications },
+      })
+    },
+  })
+  return listNotifications({
+    root: props.root,
+    scope: props.scope,
+    includeArchived: props.includeArchived,
+  })
+}
+
+/** Mark inbox records in the visible scope read; they stay in the inbox. */
+export async function setNotificationsRead(props: {
+  root: string
+  scope: NotificationScope
+  ids?: string[]
+  includeArchived?: boolean
+  now?: string
+}): Promise<NotificationListView> {
+  const now = props.now ?? new Date().toISOString()
+  const ids = props.ids ? new Set(props.ids) : null
+  await withLocalStoreLock({
+    root: props.root,
+    name: 'notifications',
+    run: async () => {
+      const store = await readNotificationStore({ root: props.root })
+      let changed = false
+      const notifications = store.notifications.map((notification) => {
+        if (!matchesScope({ notification, scope: props.scope })) return notification
+        if (ids && !ids.has(notification.id)) return notification
+        if (notification.readAt) return notification
+        changed = true
+        return { ...notification, readAt: now }
+      })
+      if (!changed) return
       await writeStore({
         root: props.root,
         store: { schemaVersion: storeSchemaVersion, notifications },

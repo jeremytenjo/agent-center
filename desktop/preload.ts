@@ -47,6 +47,8 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   listNotifications: (props: unknown) => ipcRenderer.invoke('notifications:list', props),
   archiveNotifications: (props: unknown) =>
     ipcRenderer.invoke('notifications:archive', props),
+  markNotificationsRead: (props: unknown) =>
+    ipcRenderer.invoke('notifications:read', props),
   openNotification: (notification: unknown) =>
     ipcRenderer.invoke('notifications:open', notification),
   takePendingNotification: () => ipcRenderer.invoke('notifications:take-pending'),

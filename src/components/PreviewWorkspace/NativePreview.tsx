@@ -203,6 +203,10 @@ declare global {
         archived: boolean
         items?: { projectPath: string; id: string }[]
       }) => Promise<void>
+      /** Marks entries read; without `items`, every inbox entry. */
+      markNotificationsRead?: (props: {
+        items?: { projectPath: string; id: string }[]
+      }) => Promise<void>
       /** Shows the notification's agent, switching projects when needed. */
       openNotification?: (notification: NotificationItem) => Promise<void>
       /** A notification opened while its project was loading, once it has loaded. */

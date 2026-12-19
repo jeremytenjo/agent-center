@@ -14,6 +14,7 @@ import {
 import {
   listNotifications,
   setNotificationsArchived,
+  setNotificationsRead,
   syncAgentActivityNotifications,
 } from '../src/core/agents/notifications/notifications'
 import {
@@ -267,6 +268,21 @@ test('scoped notifications deduplicate activity and archive only inside their sc
     })
     assert.equal(restored.unreadCount, 1)
     assert.equal(restored.archivedCount, 0)
+
+    // Reading keeps the entry in the inbox but drops it from the unread count.
+    const read = await setNotificationsRead({
+      root: fixture.root,
+      scope: { kind: 'feature', featureId: fixture.featureId },
+    })
+    assert.equal(read.unreadCount, 0)
+    assert.equal(read.notifications.length, 1)
+    assert.ok(read.notifications[0]?.readAt)
+    const globalAfterRead = await listNotifications({
+      root: fixture.root,
+      scope: { kind: 'global' },
+    })
+    assert.equal(globalAfterRead.notifications.length, 2)
+    assert.equal(globalAfterRead.unreadCount, 1)
 
     await setAgentActivity({
       fixture,

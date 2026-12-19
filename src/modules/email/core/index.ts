@@ -22,6 +22,7 @@ export {
   listEmailNotifications,
   mergeEmailThreadNotifications,
   setEmailNotificationsArchived,
+  setEmailNotificationsRead,
   syncEmailNotifications,
   type EmailNotification,
 } from './emailNotifications/emailNotifications'

@@ -22,6 +22,13 @@ export type NotificationWorkerRequest =
       targets: { path: string; ids?: string[] }[]
       email?: { root: string; ids?: string[] }
     }
+  | {
+      id: number
+      type: 'read'
+      /** Without `ids`, every notification in that project is marked read. */
+      targets: { path: string; ids?: string[] }[]
+      email?: { root: string; ids?: string[] }
+    }
 
 export type ProjectNotifications = {
   name: string

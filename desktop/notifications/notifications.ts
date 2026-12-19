@@ -29,7 +29,9 @@ export function mergeProjectNotifications(props: {
     .sort(byNewest)
   return {
     notifications,
-    unreadCount: notifications.filter((notification) => !notification.archivedAt).length,
+    unreadCount: notifications.filter(
+      (notification) => !notification.archivedAt && !notification.readAt,
+    ).length,
     errors: props.projects.flatMap((project) =>
       project.error ? [{ projectName: project.name, message: project.error }] : [],
     ),
@@ -171,6 +173,38 @@ export function createNotificationHub(props: {
     return polling
   }
 
+  /** Which projects and email entries an archive or read request touches. */
+  const targetsFor = (options: { items?: { projectPath: string; id: string }[] }) => {
+    const known = new Set(props.projects().map((project) => project.path))
+    const emailRoot = props.emailRoot?.()
+    const emailIds = options.items
+      ?.filter((item) => item.projectPath === EMAIL_NOTIFICATION_SOURCE)
+      .map((item) => item.id)
+    const targets = options.items
+      ? [...new Set(options.items.map((item) => item.projectPath))]
+          .filter((path) => known.has(path))
+          .map((path) => ({
+            path,
+            ids: options
+              .items!.filter((item) => item.projectPath === path)
+              .map((item) => item.id),
+          }))
+      : [...known].map((path) => ({ path }))
+    const email =
+      emailRoot && (!options.items || (emailIds && emailIds.length > 0))
+        ? { root: emailRoot, ...(emailIds ? { ids: emailIds } : {}) }
+        : undefined
+    return { targets, ...(email ? { email } : {}) }
+  }
+
+  const changed = async (): Promise<void> => {
+    props.onChange()
+    if (props.onUnreadCount) {
+      const view = await list({ includeArchived: false, sync: 'none' })
+      props.onUnreadCount(view.unreadCount)
+    }
+  }
+
   return {
     poll,
     async list(options: { includeArchived: boolean; refresh: boolean }) {
@@ -181,36 +215,17 @@ export function createNotificationHub(props: {
       archived: boolean
       items?: { projectPath: string; id: string }[]
     }) {
-      const known = new Set(props.projects().map((project) => project.path))
-      const emailRoot = props.emailRoot?.()
-      const emailIds = options.items
-        ?.filter((item) => item.projectPath === EMAIL_NOTIFICATION_SOURCE)
-        .map((item) => item.id)
-      const targets = options.items
-        ? [...new Set(options.items.map((item) => item.projectPath))]
-            .filter((path) => known.has(path))
-            .map((path) => ({
-              path,
-              ids: options
-                .items!.filter((item) => item.projectPath === path)
-                .map((item) => item.id),
-            }))
-        : [...known].map((path) => ({ path }))
-      const email =
-        emailRoot && (!options.items || (emailIds && emailIds.length > 0))
-          ? { root: emailRoot, ...(emailIds ? { ids: emailIds } : {}) }
-          : undefined
       await request({
         type: 'archive',
         archived: options.archived,
-        targets,
-        ...(email ? { email } : {}),
+        ...targetsFor({ items: options.items }),
       })
-      props.onChange()
-      if (props.onUnreadCount) {
-        const view = await list({ includeArchived: false, sync: 'none' })
-        props.onUnreadCount(view.unreadCount)
-      }
+      await changed()
+    },
+    /** Marks entries read; they stay in the inbox but leave the unread count. */
+    async markRead(options: { items?: { projectPath: string; id: string }[] }) {
+      await request({ type: 'read', ...targetsFor({ items: options.items }) })
+      await changed()
     },
   }
 }

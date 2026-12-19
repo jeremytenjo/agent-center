@@ -23,6 +23,7 @@ export const emailNotificationSchema = z
     dedupeKey: z.string().min(1).max(500),
     createdAt: z.string(),
     archivedAt: z.string().optional(),
+    readAt: z.string().optional(),
     emailAccountId: z.string().min(1).max(120),
     emailAccountLabel: z.string().min(1).max(200),
     emailThreadId: z.string().min(1).max(200),
@@ -85,6 +86,7 @@ function buildEmailNotification(props: {
     dedupeKey: id,
     createdAt,
     ...(props.existing?.archivedAt ? { archivedAt: props.existing.archivedAt } : {}),
+    ...(props.existing?.readAt ? { readAt: props.existing.readAt } : {}),
     emailAccountId: props.account.id,
     emailAccountLabel: (props.account.email || props.account.label).slice(0, 200),
     emailThreadId: props.thread.id,
@@ -260,6 +262,30 @@ export async function setEmailNotificationsArchived(props: {
       return rest
     }
     return item
+  })
+  if (updated > 0) {
+    await writeStore({
+      root: props.root,
+      store: { schemaVersion: STORE_SCHEMA_VERSION, notifications: next },
+    })
+  }
+  return { updated }
+}
+
+/** Marks inbox entries read without touching the Gmail thread or archiving them. */
+export async function setEmailNotificationsRead(props: {
+  root: string
+  ids?: string[]
+}): Promise<{ updated: number }> {
+  const store = await readStore({ root: props.root })
+  const idSet = props.ids ? new Set(props.ids) : null
+  const now = new Date().toISOString()
+  let updated = 0
+  const next = store.notifications.map((item) => {
+    if (idSet && !idSet.has(item.id)) return item
+    if (item.readAt) return item
+    updated += 1
+    return { ...item, readAt: now }
   })
   if (updated > 0) {
     await writeStore({

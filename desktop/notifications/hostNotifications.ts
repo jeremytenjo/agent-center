@@ -127,6 +127,15 @@ export function createHostNotifications(props: {
         }),
     }),
     appRoute({
+      channel: 'notifications:read',
+      mode: 'invoke',
+      sender: 'window',
+      denied: 'Invalid notification read request.',
+      args: [z.object({ items: z.array(notificationItem).optional() })],
+      handle: ({ args: [request] }) =>
+        hub.markRead(request.items ? { items: request.items } : {}),
+    }),
+    appRoute({
       channel: 'notifications:open',
       mode: 'invoke',
       sender: 'window',
