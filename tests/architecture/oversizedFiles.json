@@ -1,6 +1,5 @@
 {
   "desktop/browserControl/executeBrowserAction/executeBrowserAction.ts": 804,
-  "desktop/main.ts": 2092,
   "src/components/FileEdit/FileEdit.tsx": 1073,
   "src/core/agents/agentModelSettings/agentModelSettings.ts": 1606,
   "src/core/agents/mergeReview/mergeReview.ts": 1108,
