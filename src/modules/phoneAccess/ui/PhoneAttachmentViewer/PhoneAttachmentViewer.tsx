@@ -5,6 +5,7 @@ import { FileIcon, Loader2Icon, ShareIcon, XIcon } from 'lucide-react'
 import { GlassButton } from '../../../../../vendor/liquid-glass'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { ErrorState } from '../../../../components/ui/Ui'
+import { ZoomableImage } from '../../../../components/ZoomableImage/ZoomableImage'
 import { formatFileSize } from '../utils/phoneFormat/phoneFormat'
 import { DocumentFramePreview } from './DocumentFramePreview/DocumentFramePreview'
 import { PdfPreview } from './PdfPreview/PdfPreview'
@@ -72,14 +73,13 @@ function ImagePreview(props: { filename: string; url: string }) {
       />
     )
   return (
-    <div className='flex h-full items-center justify-center p-3'>
-      <img
-        src={props.url}
-        alt={props.filename}
-        onError={() => setFailed(true)}
-        className='max-h-full max-w-full rounded-md object-contain'
-      />
-    </div>
+    <ZoomableImage
+      src={props.url}
+      alt={props.filename}
+      contentClassName='p-3'
+      imageClassName='rounded-md'
+      onError={() => setFailed(true)}
+    />
   )
 }
 

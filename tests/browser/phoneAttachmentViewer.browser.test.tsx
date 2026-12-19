@@ -55,6 +55,17 @@ test('PhoneAttachmentViewer renders an image preview even when tagged applicatio
   await expect.poll(() => element.complete && element.naturalWidth).toBe(1)
   const blob = await fetch(element.src).then((response) => response.blob())
   expect(blob.type).toBe('image/png')
+
+  const zoomGroup = screen.getByRole('group', { name: 'Image zoom' })
+  await expect.element(zoomGroup).toBeVisible()
+  await expect.element(screen.getByText('100%')).toBeVisible()
+  const zoomIn = screen.getByRole('button', { name: 'Zoom in' })
+  const resetZoom = screen.getByRole('button', { name: 'Reset zoom' })
+  await expect.element(resetZoom).toBeDisabled()
+  await zoomIn.click()
+  await expect.element(resetZoom).toBeEnabled()
+  await resetZoom.click()
+  await expect.element(screen.getByText('100%')).toBeVisible()
 })
 
 test('PhoneAttachmentViewer renders a video element with resolved video/mp4 MIME type', async () => {
