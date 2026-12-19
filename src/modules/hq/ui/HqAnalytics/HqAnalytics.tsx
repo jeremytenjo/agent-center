@@ -6,6 +6,7 @@ import {
   MessageSquareIcon,
   MoreHorizontalIcon,
   PlusIcon,
+  SparklesIcon,
 } from 'lucide-react'
 
 import { Button } from '../../../../components/ui/button'
@@ -34,6 +35,7 @@ import type { HqChartSpec, HqDashboard } from '../../../../schemas/hq.schema'
 import { HqChart } from '../HqChart/HqChart'
 import { HqChartEditor } from '../HqChartEditor/HqChartEditor'
 import { askPersonalAssistant } from '../utils/askPersonalAssistant/askPersonalAssistant'
+import { startPosthogSetupConversation } from '../utils/startPosthogSetupConversation/startPosthogSetupConversation'
 import {
   deleteHqChart,
   HQ_EVENTS,
@@ -169,6 +171,11 @@ export function HqAnalytics(props: { onAsk?: () => void } = {}) {
               })
               if (input.key) await saveHqPosthogKey({ key: input.key })
               setConnecting(false)
+            })
+          }
+          onSetupWithAgent={() =>
+            act(async () => {
+              await startPosthogSetupConversation()
             })
           }
         />
@@ -321,12 +328,14 @@ function PosthogConnect(props: {
   projectId?: string
   hasKey: boolean
   onSave: (input: { host: string; projectId: string; key: string }) => Promise<void>
+  onSetupWithAgent: () => Promise<void>
   onCancel?: () => void
 }) {
   const [host, setHost] = useState(props.host ?? 'https://us.posthog.com')
   const [projectId, setProjectId] = useState(props.projectId ?? '')
   const [key, setKey] = useState('')
   const [busy, setBusy] = useState(false)
+  const [startingAgent, setStartingAgent] = useState(false)
   return (
     <Card>
       <CardHeader>
@@ -390,12 +399,29 @@ function PosthogConnect(props: {
               access.
             </FieldDescription>
           </Field>
-          <div className='flex gap-2'>
+          <div className='flex flex-wrap gap-2'>
             <Button
               type='submit'
-              disabled={busy || !projectId.trim() || (!props.hasKey && !key.trim())}
+              disabled={
+                busy ||
+                startingAgent ||
+                !projectId.trim() ||
+                (!props.hasKey && !key.trim())
+              }
             >
               Save connection
+            </Button>
+            <Button
+              type='button'
+              variant='outline'
+              disabled={busy || startingAgent}
+              onClick={() => {
+                setStartingAgent(true)
+                void props.onSetupWithAgent().finally(() => setStartingAgent(false))
+              }}
+            >
+              <SparklesIcon data-icon='inline-start' />
+              Setup with Agent
             </Button>
             {props.onCancel && (
               <Button type='button' variant='ghost' onClick={props.onCancel}>
