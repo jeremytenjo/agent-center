@@ -1,9 +1,7 @@
 import { PromotionDialog, type PromotionReview } from '../PromotionDialog/PromotionDialog'
 import type { PromotionSelection } from '../../core/git/previewPromotion/previewPromotion'
 import { useEffect, useState } from 'react'
-import { ArrowUpCircleIcon, CheckIcon } from 'lucide-react'
-
-import { cn } from '../../lib/utils'
+import { ArrowUpCircleIcon } from 'lucide-react'
 
 import { Button } from '../ui/button'
 import { useHostView } from '../../hooks/useHostView/useHostView'
@@ -56,8 +54,7 @@ export function HostUpdateButton() {
       if (next) {
         setError('')
         setReview(next)
-      } else if (latestUpdate.visible && latestUpdate.canUpdate && !latestUpdate.upToDate)
-        void run()
+      } else if (latestUpdate.visible && latestUpdate.canUpdate) void run()
     })
   }, [promotionRequested, data])
   if (!update.visible) return null
@@ -86,10 +83,7 @@ export function HostUpdateButton() {
         type='button'
         variant='titlebar'
         size='xs'
-        className={cn(
-          '[app-region:no-drag] max-md:size-6 max-md:px-0!',
-          !update.upToDate && 'text-info',
-        )}
+        className='[app-region:no-drag] max-md:size-6 max-md:px-0! text-info'
         title={update.title}
         disabled={!update.canUpdate || starting}
         onClick={() => {
@@ -99,11 +93,7 @@ export function HostUpdateButton() {
           } else void run()
         }}
       >
-        {update.upToDate ? (
-          <CheckIcon data-icon='inline-start' />
-        ) : (
-          <ArrowUpCircleIcon data-icon='inline-start' />
-        )}
+        <ArrowUpCircleIcon data-icon='inline-start' />
         <span className='max-md:sr-only'>
           {starting ? update.busyLabel : update.label}
         </span>

@@ -9,8 +9,6 @@ export type TitleBarUpdate =
       canUpdate: boolean
       /** Shown while the click is being handed to the updater. */
       busyLabel: string
-      /** Agent Center is up to date: the button is muted, with a check. */
-      upToDate?: boolean
     }
 
 const short = (commit: string | null | undefined): string => (commit ?? '').slice(0, 7)
@@ -65,12 +63,5 @@ export function titleBarUpdate(view: HostView | undefined): TitleBarUpdate {
       canUpdate: Boolean(view.latestCommit),
       busyLabel,
     }
-  return {
-    visible: true,
-    label: 'Promoted',
-    upToDate: true,
-    title: `Agent Center runs ${short(view.current.commit)}, the latest local main. No pending agent changes.`,
-    canUpdate: false,
-    busyLabel,
-  }
+  return { visible: false }
 }

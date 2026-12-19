@@ -16,8 +16,7 @@ export function promoteTrayState(props: { view: HostView | undefined }): {
     props.view?.available !== true ||
     props.view.build !== 'dev' ||
     !update.visible ||
-    !update.canUpdate ||
-    update.upToDate
+    !update.canUpdate
   )
     return { visible: false, title: '', tooltip: '' }
   const pending = props.view.promotion?.candidates.length ?? 0
