@@ -1,6 +1,6 @@
 import path from 'node:path'
 
-import { BrowserWindow, ipcMain, powerMonitor } from 'electron'
+import { BrowserWindow, ipcMain, powerMonitor, shell } from 'electron'
 
 import type {
   PhoneAccessSettings,
@@ -109,6 +109,7 @@ export function createPhoneAccess(props: {
         : { gone: false },
     forget: (id) => void devices.setPush({ id, subscription: null }),
     shouldNotify: personAway,
+    shouldNotifyTarget: (id) => !gateway.isDeviceActive({ id }).active,
     reportError: props.reportError,
   })
 
@@ -183,6 +184,23 @@ export function createPhoneAccess(props: {
           url: `${tailscale.url}/#/pair/${issued.code}`,
           expiresAt: issued.expiresAt,
         }
+      })
+      ipcMain.handle('phoneAccess:open-url', async (event, input: unknown) => {
+        fromAppWindow(event.sender)
+        if (typeof input !== 'string') throw new Error('Invalid URL.')
+        const tailscale = await readTailscale()
+        if (!settings.enabled || !listening || !tailscale.url)
+          throw new Error('Turn on phone access and connect Tailscale first.')
+        let target: URL
+        try {
+          target = new URL(input)
+        } catch {
+          throw new Error('Invalid URL.')
+        }
+        const expected = new URL(tailscale.url)
+        if (target.origin !== expected.origin)
+          throw new Error('Only the phone access address can be opened here.')
+        await shell.openExternal(target.toString())
       })
       ipcMain.handle('phoneAccess:revoke', async (event, id: unknown) => {
         fromAppWindow(event.sender)

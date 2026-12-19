@@ -44,12 +44,20 @@ const allowed: { method: string; path: RegExp }[] = [
 ]
 
 const job = '/api/jobs/[a-z0-9][a-z0-9-]{0,63}'
+const emailThread = '/api/email/threads/[A-Za-z0-9_-]{1,200}'
 
-/** Extra routes allowed only on `/personal/api/*` (Personal Assistant Jobs). */
+/** Extra routes allowed only on `/personal/api/*` (Personal Assistant Jobs & Email). */
 const personalAllowed: { method: string; path: RegExp }[] = [
   { method: 'GET', path: /^\/api\/jobs$/ },
   { method: 'GET', path: new RegExp(`^${job}$`) },
   { method: 'POST', path: new RegExp(`^${job}/(on|run)$`) },
+  { method: 'GET', path: /^\/api\/email\/accounts$/ },
+  { method: 'GET', path: /^\/api\/email\/threads$/ },
+  { method: 'GET', path: new RegExp(`^${emailThread}$`) },
+  {
+    method: 'POST',
+    path: new RegExp(`^${emailThread}/(reply|archive|labels|conversation)$`),
+  },
 ]
 
 export function isPhoneApiRequestAllowed(props: { method: string; pathname: string }): {

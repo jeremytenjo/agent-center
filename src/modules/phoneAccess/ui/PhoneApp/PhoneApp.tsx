@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react'
 import useSWR from 'swr'
-import { Smartphone } from 'lucide-react'
+import { Plus, Smartphone, X } from 'lucide-react'
 
+import { GlassButton } from '../../../../../vendor/liquid-glass'
 import {
   Empty,
   EmptyDescription,
@@ -10,26 +12,31 @@ import {
 } from '../../../../components/ui/empty'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { ErrorState } from '../../../../components/ui/Ui'
+import { cn } from '../../../../lib/utils'
 import { setApiBase } from '../../../../utils/api'
 import {
   projectApiBase,
   readPhoneProjects,
   readPhoneSession,
+  reportPhonePresence,
 } from '../gatewayApi/gatewayApi'
 import { PhoneBottomTabs } from '../PhoneBottomTabs/PhoneBottomTabs'
 import { PhoneConversation } from '../PhoneConversation/PhoneConversation'
 import { PhoneConversations } from '../PhoneConversations/PhoneConversations'
 import { PhoneEmail } from '../PhoneEmail/PhoneEmail'
+import { PhoneEmailThread } from '../PhoneEmailThread/PhoneEmailThread'
 import { PhoneFeature } from '../PhoneFeature/PhoneFeature'
 import { PhoneFeatureAgent } from '../PhoneFeatureAgent/PhoneFeatureAgent'
 import { PhoneFeatures } from '../PhoneFeatures/PhoneFeatures'
+import { PhoneHeader } from '../PhoneHeader/PhoneHeader'
 import { PhoneHq } from '../PhoneHq/PhoneHq'
 import { PhoneHqPage } from '../PhoneHqPage/PhoneHqPage'
 import { PhonePairing } from '../PhonePairing/PhonePairing'
 import { PhonePersonalAssistant } from '../PhonePersonalAssistant/PhonePersonalAssistant'
+import { PhoneProjectTabs } from '../PhoneProjectTabs/PhoneProjectTabs'
 import { PhoneProjects } from '../PhoneProjects/PhoneProjects'
 import { PhoneSettings } from '../PhoneSettings/PhoneSettings'
-import { usePhoneRoute } from '../phoneRoute/phoneRoute'
+import { phoneHref, usePhoneRoute, type PhoneMainTab } from '../phoneRoute/phoneRoute'
 
 /** The phone app: pairing, then projects → conversations → one conversation. */
 export function PhoneApp() {
@@ -37,8 +44,39 @@ export function PhoneApp() {
   const session = useSWR('/gateway/session', readPhoneSession, {
     revalidateOnFocus: true,
   })
+  const paired = Boolean(session.data?.paired)
+  useEffect(() => {
+    if (!paired) return
+    const sync = (): void => {
+      reportPhonePresence({ active: document.visibilityState === 'visible' })
+    }
+    const leave = (): void => {
+      reportPhonePresence({ active: false })
+    }
+    sync()
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') reportPhonePresence({ active: true })
+    }, 15_000)
+    document.addEventListener('visibilitychange', sync)
+    window.addEventListener('focus', sync)
+    window.addEventListener('pageshow', sync)
+    window.addEventListener('pagehide', leave)
+    return () => {
+      window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', sync)
+      window.removeEventListener('focus', sync)
+      window.removeEventListener('pageshow', sync)
+      window.removeEventListener('pagehide', leave)
+      leave()
+    }
+  }, [paired])
   const projectId = 'projectId' in route ? route.projectId : null
-  const isPersonal = route.name === 'personal' || route.name === 'personalConversation'
+  const isPersonal =
+    route.name === 'personal' ||
+    route.name === 'personalConversation' ||
+    route.name === 'email' ||
+    route.name === 'emailThread' ||
+    route.name === 'emailAgent'
   // The shared API helpers reach the open project (or Personal Assistant)
   // through the gateway. Set during render, because children fetch in effects
   // that run before ours.
@@ -90,32 +128,68 @@ export function PhoneApp() {
         backHref='#/personal'
       />
     )
-  if (route.name === 'personal')
+  if (route.name === 'emailAgent')
     return (
-      <>
-        <PhonePersonalAssistant tab={route.tab} />
-        <PhoneBottomTabs active='personal' />
-      </>
+      <PhoneConversation
+        key={route.conversationId}
+        projectId='personal'
+        conversationId={route.conversationId}
+        backHref={phoneHref({
+          name: 'emailThread',
+          accountId: route.accountId,
+          threadId: route.threadId,
+        })}
+      />
     )
-  if (route.name === 'email')
+  if (route.name === 'emailThread')
     return (
-      <>
-        <PhoneEmail />
-        <PhoneBottomTabs active='email' />
-      </>
+      <PhoneEmailThread
+        key={`${route.accountId}:${route.threadId}`}
+        accountId={route.accountId}
+        threadId={route.threadId}
+      />
     )
-  if (route.name === 'settings')
+  if (route.name === 'conversation')
     return (
-      <>
-        <PhoneSettings deviceName={session.data.device?.name} />
-        <PhoneBottomTabs active='settings' />
-      </>
+      <PhoneConversation
+        key={route.conversationId}
+        projectId={route.projectId}
+        conversationId={route.conversationId}
+      />
     )
-  if (projectId) return <ProjectScreen projectId={projectId} route={route} />
+  if (route.name === 'featureAgent')
+    return (
+      <PhoneFeatureAgent
+        key={`${route.featureId}/${route.agentId}`}
+        projectId={route.projectId}
+        featureId={route.featureId}
+        agentId={route.agentId}
+      />
+    )
+
+  const activeMainTab: PhoneMainTab =
+    route.name === 'personal'
+      ? 'personal'
+      : route.name === 'email'
+        ? 'email'
+        : route.name === 'settings'
+          ? 'settings'
+          : 'projects'
+
   return (
     <>
-      <PhoneProjects />
-      <PhoneBottomTabs active='projects' />
+      {route.name === 'personal' ? (
+        <PhonePersonalAssistant tab={route.tab} />
+      ) : route.name === 'email' ? (
+        <PhoneEmail />
+      ) : route.name === 'settings' ? (
+        <PhoneSettings deviceName={session.data.device?.name} />
+      ) : projectId ? (
+        <ProjectScreen projectId={projectId} route={route} />
+      ) : (
+        <PhoneProjects />
+      )}
+      <PhoneBottomTabs active={activeMainTab} />
     </>
   )
 }
@@ -127,33 +201,71 @@ function ProjectScreen(props: {
   const projects = useSWR('/gateway/projects', readPhoneProjects)
   const projectName =
     projects.data?.projects.find((item) => item.id === props.projectId)?.name ?? 'Project'
+  const [creating, setCreating] = useState(false)
   const { route } = props
-  if (route.name === 'conversation')
-    return (
-      <PhoneConversation
-        key={route.conversationId}
-        projectId={props.projectId}
-        conversationId={route.conversationId}
-      />
-    )
-  if (route.name === 'featureAgent')
-    return (
-      <PhoneFeatureAgent
-        key={`${route.featureId}/${route.agentId}`}
-        projectId={props.projectId}
-        featureId={route.featureId}
-        agentId={route.agentId}
-      />
-    )
+  const tab = route.name === 'project' ? route.tab : 'conversations'
+
+  useEffect(() => {
+    setCreating(false)
+  }, [props.projectId, tab])
+
   if (route.name === 'feature')
     return <PhoneFeature projectId={props.projectId} featureId={route.featureId} />
   if (route.name === 'hqPage')
     return (
       <PhoneHqPage key={route.pageId} projectId={props.projectId} pageId={route.pageId} />
     )
-  if (route.name === 'project' && route.tab === 'hq')
-    return <PhoneHq projectId={props.projectId} projectName={projectName} />
-  if (route.name === 'project' && route.tab === 'features')
-    return <PhoneFeatures projectId={props.projectId} projectName={projectName} />
-  return <PhoneConversations projectId={props.projectId} projectName={projectName} />
+
+  const canCreate = tab === 'conversations' || tab === 'hq'
+  const subtitle = tab === 'features' ? 'Features' : tab === 'hq' ? 'HQ' : 'Conversations'
+  const createLabel =
+    tab === 'hq'
+      ? creating
+        ? 'Close new page form'
+        : 'New HQ page'
+      : creating
+        ? 'Close new conversation picker'
+        : 'New conversation'
+
+  return (
+    <div className='flex min-h-dvh flex-col'>
+      <PhoneHeader
+        title={projectName}
+        subtitle={subtitle}
+        backHref='#/'
+        action={
+          canCreate ? (
+            <GlassButton
+              size='md'
+              material={creating ? 'clear' : 'tinted'}
+              icon={creating ? <X /> : <Plus />}
+              aria-label={createLabel}
+              aria-expanded={creating}
+              className={cn(
+                'size-11 touch-manipulation !px-0',
+                creating ? '' : 'bg-primary text-primary-foreground',
+              )}
+              onClick={() => setCreating((open) => !open)}
+            />
+          ) : undefined
+        }
+      />
+      <PhoneProjectTabs projectId={props.projectId} tab={tab} />
+      {tab === 'hq' ? (
+        <PhoneHq
+          projectId={props.projectId}
+          creating={creating}
+          onCloseCreate={() => setCreating(false)}
+        />
+      ) : tab === 'features' ? (
+        <PhoneFeatures projectId={props.projectId} />
+      ) : (
+        <PhoneConversations
+          projectId={props.projectId}
+          creating={creating}
+          onCloseCreate={() => setCreating(false)}
+        />
+      )}
+    </div>
+  )
 }

@@ -1,30 +1,43 @@
-import { GlassTabs } from '../../../../../vendor/liquid-glass'
-import { phoneHref, type ProjectTab } from '../phoneRoute/phoneRoute'
+import { BookOpenIcon, LayersIcon, MessageSquareIcon } from 'lucide-react'
 
-const TABS: readonly { value: ProjectTab; label: string }[] = [
-  { value: 'conversations', label: 'Conversations' },
-  { value: 'features', label: 'Features' },
-  { value: 'hq', label: 'HQ' },
-]
+import { phoneHref, type ProjectTab } from '../phoneRoute/phoneRoute'
+import { PhoneSectionTabs } from '../PhoneSectionTabs/PhoneSectionTabs'
+
+const TABS = [
+  {
+    value: 'conversations' as const,
+    label: 'Chat',
+    'aria-label': 'Conversations',
+    icon: <MessageSquareIcon />,
+  },
+  {
+    value: 'features' as const,
+    label: 'Features',
+    'aria-label': 'Features',
+    icon: <LayersIcon />,
+  },
+  {
+    value: 'hq' as const,
+    label: 'HQ',
+    'aria-label': 'HQ',
+    icon: <BookOpenIcon />,
+  },
+] as const
 
 /** Switches a project between its conversations, its features and its HQ. */
 export function PhoneProjectTabs(props: { projectId: string; tab: ProjectTab }) {
   return (
-    <div className='border-b border-border/60 bg-background/95 px-3 py-2 backdrop-blur-md'>
-      <GlassTabs
-        aria-label='Project sections'
-        options={TABS}
-        value={props.tab}
-        size='lg'
-        className='w-full [&_[role=radio]]:h-10 [&_[role=radio]]:flex-1 [&_[role=radio]]:px-2 [&_[role=radio]]:text-[13px] [&_[role=radio]]:touch-manipulation'
-        onValueChange={(value) => {
-          window.location.hash = phoneHref({
-            name: 'project',
-            projectId: props.projectId,
-            tab: value,
-          })
-        }}
-      />
-    </div>
+    <PhoneSectionTabs
+      ariaLabel='Project sections'
+      options={TABS}
+      value={props.tab}
+      onValueChange={(value) => {
+        window.location.hash = phoneHref({
+          name: 'project',
+          projectId: props.projectId,
+          tab: value,
+        })
+      }}
+    />
   )
 }

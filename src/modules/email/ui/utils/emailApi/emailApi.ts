@@ -45,10 +45,7 @@ export function emailThreadsPath(props: {
   return `/api/email/threads?${params}`
 }
 
-export function emailThreadPath(props: {
-  accountId: string
-  threadId: string
-}): string {
+export function emailThreadPath(props: { accountId: string; threadId: string }): string {
   const params = new URLSearchParams({ accountId: props.accountId })
   return `/api/email/threads/${encodeURIComponent(props.threadId)}?${params}`
 }
@@ -152,7 +149,10 @@ export function formatSenderName(props: { from: string }): { name: string } {
   if (!trimmed) return { name: 'Unknown' }
   const angle = trimmed.indexOf('<')
   if (angle > 0) {
-    const label = trimmed.slice(0, angle).trim().replace(/^["']|["']$/g, '')
+    const label = trimmed
+      .slice(0, angle)
+      .trim()
+      .replace(/^["']|["']$/g, '')
     if (label) return { name: label }
   }
   return { name: trimmed.replace(/^<|>$/g, '') }

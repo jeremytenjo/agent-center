@@ -17,6 +17,7 @@ const deviceName = (): string => {
   if (/iPad/.test(agent)) return 'iPad'
   if (/iPhone/.test(agent)) return 'iPhone'
   if (/Android/.test(agent)) return 'Android phone'
+  if (/Macintosh/.test(agent)) return 'Mac'
   return 'Phone'
 }
 

@@ -17,3 +17,10 @@ if ('serviceWorker' in navigator)
   window.addEventListener('load', () => {
     void navigator.serviceWorker.register('/sw.js').catch(() => undefined)
   })
+
+// Prevent iOS Safari pinch-to-zoom gestures in the standalone PWA.
+const preventZoom = (event: Event): void => {
+  event.preventDefault()
+}
+document.addEventListener('gesturestart', preventZoom, { passive: false })
+document.addEventListener('gesturechange', preventZoom, { passive: false })

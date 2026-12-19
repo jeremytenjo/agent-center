@@ -1,61 +1,116 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
-import { ChevronRight, Loader2Icon, Plus, X } from 'lucide-react'
+import { ChevronRight, Loader2Icon, X } from 'lucide-react'
 
-import { GlassButton } from '../../../../../vendor/liquid-glass'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { ErrorState } from '../../../../components/ui/Ui'
 import { cn } from '../../../../lib/utils'
 import type { AgentConversation, AgentType } from '../../../../schemas/agentType.schema'
 import { apiGet, apiPost } from '../../../../utils/api'
-import { PhoneHeader } from '../PhoneHeader/PhoneHeader'
-import { PhoneProjectTabs } from '../PhoneProjectTabs/PhoneProjectTabs'
 import { phoneHref } from '../phoneRoute/phoneRoute'
+import {
+  PhoneSettleToast,
+  PhoneSwipeToSettleRow,
+} from '../PhoneSwipeToSettle/PhoneSwipeToSettle'
 import { formatRelativeTime, plainTextPreview } from '../utils/phoneFormat/phoneFormat'
 
 const activityTime = (conversation: AgentConversation): number =>
   Date.parse(conversation.lastActivityAt ?? conversation.updatedAt) || 0
 
-/** A project's conversations, newest first, and the action that starts one. */
-export function PhoneConversations(props: { projectId: string; projectName: string }) {
+/** A project's conversations, newest first, with swipe-to-settle and new-conversation creation. */
+export function PhoneConversations(props: {
+  projectId: string
+  creating: boolean
+  onCloseCreate: () => void
+}) {
   const conversations = useSWR(
     [props.projectId, '/api/agent-conversations'],
     ([, path]) => apiGet<{ conversations: AgentConversation[] }>({ path }),
     { refreshInterval: 4000 },
   )
-  const [choosing, setChoosing] = useState(false)
+  const [settledIds, setSettledIds] = useState<string[]>([])
+  const [recentSettled, setRecentSettled] = useState<{
+    id: string
+    title: string
+  } | null>(null)
+  const [undoing, setUndoing] = useState(false)
+  const [settleError, setSettleError] = useState<string | null>(null)
+  const toastTimer = useRef<number | null>(null)
+
+  useEffect(
+    () => () => {
+      if (toastTimer.current !== null) window.clearTimeout(toastTimer.current)
+    },
+    [],
+  )
+
   const visible = (conversations.data?.conversations ?? [])
-    .filter((conversation) => !conversation.archivedAt)
+    .filter(
+      (conversation) => !conversation.archivedAt && !settledIds.includes(conversation.id),
+    )
     .sort((a, b) => activityTime(b) - activityTime(a))
 
+  const settleConversation = async (id: string, title: string): Promise<void> => {
+    setSettleError(null)
+    setSettledIds((current) => (current.includes(id) ? current : [...current, id]))
+    if (toastTimer.current !== null) window.clearTimeout(toastTimer.current)
+    setRecentSettled({ id, title })
+    toastTimer.current = window.setTimeout(() => setRecentSettled(null), 5000)
+    try {
+      await apiPost({
+        path: `/api/agent-conversations/${encodeURIComponent(id)}/inbox`,
+        body: { action: 'archive' },
+      })
+      await conversations.mutate()
+    } catch (reason) {
+      setSettledIds((current) => current.filter((item) => item !== id))
+      setRecentSettled(null)
+      setSettleError(reason instanceof Error ? reason.message : String(reason))
+    }
+  }
+
+  const undoSettle = async (): Promise<void> => {
+    if (!recentSettled || undoing) return
+    const target = recentSettled
+    setUndoing(true)
+    setSettleError(null)
+    if (toastTimer.current !== null) window.clearTimeout(toastTimer.current)
+    try {
+      await apiPost({
+        path: `/api/agent-conversations/${encodeURIComponent(target.id)}/inbox`,
+        body: { action: 'unarchive' },
+      })
+      setSettledIds((current) => current.filter((item) => item !== target.id))
+      setRecentSettled(null)
+      await conversations.mutate()
+    } catch (reason) {
+      setSettleError(reason instanceof Error ? reason.message : String(reason))
+    } finally {
+      setUndoing(false)
+    }
+  }
+
   return (
-    <div className='flex min-h-dvh flex-col'>
-      <PhoneHeader
-        title={props.projectName}
-        subtitle='Conversations'
-        backHref='#/'
-        action={
-          <GlassButton
-            size='md'
-            material={choosing ? 'clear' : 'tinted'}
-            icon={choosing ? <X /> : <Plus />}
-            aria-label={choosing ? 'Close new conversation picker' : 'New conversation'}
-            aria-expanded={choosing}
-            className={cn(
-              'size-11 touch-manipulation !px-0',
-              choosing ? '' : 'bg-primary text-primary-foreground',
-            )}
-            onClick={() => setChoosing((open) => !open)}
-          />
-        }
-      />
-      <PhoneProjectTabs projectId={props.projectId} tab='conversations' />
-      <main className='flex flex-col gap-2.5 p-3 pb-[max(env(safe-area-inset-bottom,0px),1rem)]'>
-        {choosing ? (
-          <NewConversation
-            projectId={props.projectId}
-            onCancel={() => setChoosing(false)}
-          />
+    <>
+      <main className='flex flex-col gap-2.5 p-3 pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]'>
+        {props.creating ? (
+          <NewConversation projectId={props.projectId} onCancel={props.onCloseCreate} />
+        ) : null}
+        {settleError ? (
+          <div
+            role='alert'
+            className='flex items-start gap-2 rounded-xl border border-destructive/25 bg-destructive/10 px-3 py-2.5 text-xs text-pretty text-destructive'
+          >
+            <span className='min-w-0 flex-1'>{settleError}</span>
+            <button
+              type='button'
+              aria-label='Dismiss error'
+              onClick={() => setSettleError(null)}
+              className='-my-1 -mr-1 flex size-7 shrink-0 touch-manipulation items-center justify-center rounded-lg hover:bg-destructive/15'
+            >
+              <X className='size-3.5' />
+            </button>
+          </div>
         ) : null}
         {conversations.error ? (
           <ErrorState
@@ -70,61 +125,82 @@ export function PhoneConversations(props: { projectId: string; projectName: stri
           [0, 1, 2, 3].map((index) => (
             <Skeleton key={index} className='h-[4.5rem] rounded-xl' />
           ))
-        ) : visible.length === 0 && !choosing ? (
+        ) : visible.length === 0 && !props.creating ? (
           <p className='p-8 text-center text-sm text-pretty text-muted-foreground'>
             No conversations yet. Tap + to start one.
           </p>
         ) : (
-          visible.map((conversation) => {
-            const last = conversation.messages[conversation.messages.length - 1]
-            const preview = last
-              ? plainTextPreview({ text: last.text }).text || conversation.typeName
-              : conversation.typeName
-            return (
-              <a
-                key={conversation.id}
-                href={phoneHref({
-                  name: 'conversation',
-                  projectId: props.projectId,
-                  conversationId: conversation.id,
-                })}
-                className='flex min-h-[4.5rem] touch-manipulation flex-col justify-center gap-1 rounded-xl border bg-card px-4 py-3 transition-colors active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-              >
-                <span className='flex items-center gap-2'>
-                  {conversation.workingSince ? (
-                    <span
-                      aria-label='Working'
-                      className='size-2 shrink-0 rounded-full bg-primary motion-safe:animate-pulse'
-                    />
-                  ) : conversation.unread ? (
-                    <span
-                      aria-label='Unread'
-                      className='size-2 shrink-0 rounded-full bg-info'
-                    />
-                  ) : null}
-                  <span
-                    className={cn(
-                      'min-w-0 flex-1 truncate text-[15px]',
-                      conversation.unread ? 'font-semibold' : 'font-medium',
-                    )}
+          <ul
+            role='list'
+            aria-label='Conversations'
+            className='phone-swipe-list flex flex-col gap-2.5'
+          >
+            {visible.map((conversation) => {
+              const title = conversation.title ?? conversation.typeName
+              const last = conversation.messages[conversation.messages.length - 1]
+              const preview = last
+                ? plainTextPreview({ text: last.text }).text || conversation.typeName
+                : conversation.typeName
+              return (
+                <PhoneSwipeToSettleRow
+                  key={conversation.id}
+                  id={conversation.id}
+                  label={title}
+                  onSettle={(id) => void settleConversation(id, title)}
+                >
+                  <a
+                    href={phoneHref({
+                      name: 'conversation',
+                      projectId: props.projectId,
+                      conversationId: conversation.id,
+                    })}
+                    className='flex min-h-[4.5rem] touch-manipulation flex-col justify-center gap-1 rounded-xl border bg-card px-4 py-3 transition-colors active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
                   >
-                    {conversation.title ?? conversation.typeName}
-                  </span>
-                  <span className='shrink-0 text-xs text-muted-foreground'>
-                    {
-                      formatRelativeTime({
-                        iso: conversation.lastActivityAt ?? conversation.updatedAt,
-                      }).label
-                    }
-                  </span>
-                </span>
-                <span className='truncate text-sm text-muted-foreground'>{preview}</span>
-              </a>
-            )
-          })
+                    <span className='flex items-center gap-2'>
+                      {conversation.workingSince ? (
+                        <span
+                          aria-label='Working'
+                          className='size-2 shrink-0 rounded-full bg-primary motion-safe:animate-pulse'
+                        />
+                      ) : conversation.unread ? (
+                        <span
+                          aria-label='Unread'
+                          className='size-2 shrink-0 rounded-full bg-info'
+                        />
+                      ) : null}
+                      <span
+                        className={cn(
+                          'min-w-0 flex-1 truncate text-[15px]',
+                          conversation.unread ? 'font-semibold' : 'font-medium',
+                        )}
+                      >
+                        {title}
+                      </span>
+                      <span className='shrink-0 text-xs text-muted-foreground'>
+                        {
+                          formatRelativeTime({
+                            iso: conversation.lastActivityAt ?? conversation.updatedAt,
+                          }).label
+                        }
+                      </span>
+                    </span>
+                    <span className='truncate text-sm text-muted-foreground'>
+                      {preview}
+                    </span>
+                  </a>
+                </PhoneSwipeToSettleRow>
+              )
+            })}
+          </ul>
         )}
       </main>
-    </div>
+      <PhoneSettleToast
+        settled={recentSettled}
+        hasBottomTabs
+        undoing={undoing}
+        onUndo={() => void undoSettle()}
+      />
+    </>
   )
 }
 

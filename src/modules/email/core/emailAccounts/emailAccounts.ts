@@ -141,14 +141,13 @@ export async function connectEmailCliAccount(props: {
   const { connections } = await readPersonalConnections({ root: props.root })
   const existing = (connections.emailAccounts ?? []).filter((item) => item.id !== id)
   const nextAccounts = [...existing, stored]
-  const nextGmail: GmailConnectionMeta | undefined =
-    connections.gmail ?? {
-      mode: 'cli',
-      cli: props.cli,
-      ...(detected?.binaryPath ? { binaryPath: detected.binaryPath } : {}),
-      ...(email ? { account: email } : {}),
-      connectedAt: stored.connectedAt,
-    }
+  const nextGmail: GmailConnectionMeta | undefined = connections.gmail ?? {
+    mode: 'cli',
+    cli: props.cli,
+    ...(detected?.binaryPath ? { binaryPath: detected.binaryPath } : {}),
+    ...(email ? { account: email } : {}),
+    connectedAt: stored.connectedAt,
+  }
   await writePersonalConnections({
     root: props.root,
     connections: {

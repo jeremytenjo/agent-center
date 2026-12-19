@@ -72,3 +72,14 @@ export async function removePushSubscription(): Promise<void> {
   })
   if (!response.ok) throw new Error(`${response.status} ${response.statusText}`)
 }
+
+/** Reports whether the phone PWA is open in the foreground so pushes stay quiet while open. */
+export function reportPhonePresence(props: { active: boolean }): void {
+  void fetch('/gateway/presence', {
+    method: 'POST',
+    credentials: 'same-origin',
+    keepalive: true,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ active: props.active }),
+  }).catch(() => undefined)
+}

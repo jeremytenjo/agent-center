@@ -7,6 +7,8 @@ export type PhoneMainTab = 'projects' | 'personal' | 'email' | 'settings'
 export type PhoneRoute =
   | { name: 'projects' }
   | { name: 'email' }
+  | { name: 'emailThread'; accountId: string; threadId: string }
+  | { name: 'emailAgent'; accountId: string; threadId: string; conversationId: string }
   | { name: 'settings' }
   | { name: 'pair'; code: string }
   | { name: 'personal'; tab: PersonalTab }
@@ -21,13 +23,40 @@ const conversationIdPattern = /^[A-Za-z0-9-]+$/
 const featureIdPattern = /^[a-z0-9-]+$/
 const agentIdPattern = /^agent-[a-z0-9-]+$/
 const hqPageIdPattern = /^[a-z0-9][a-z0-9-]*(\/[a-z0-9][a-z0-9-]*){0,7}$/
+const emailAccountIdPattern = /^[a-z0-9][a-z0-9-]{0,119}$/
+const emailThreadIdPattern = /^[A-Za-z0-9_-]{1,200}$/
 
 /** Phone routes live in the hash, so the gateway serves one page for every path. */
 export function parsePhoneRoute(hash: string): { route: PhoneRoute } {
   const segments = hash.replace(/^#\/?/, '').split('/').filter(Boolean)
   if (segments[0] === 'pair' && segments[1])
     return { route: { name: 'pair', code: segments[1] } }
-  if (segments[0] === 'email') return { route: { name: 'email' } }
+  if (segments[0] === 'email') {
+    const accountId = segments[1]
+    const threadId = segments[2]
+    if (
+      accountId &&
+      threadId &&
+      emailAccountIdPattern.test(accountId) &&
+      emailThreadIdPattern.test(threadId)
+    ) {
+      if (
+        segments[3] === 'agent' &&
+        segments[4] &&
+        conversationIdPattern.test(segments[4])
+      )
+        return {
+          route: {
+            name: 'emailAgent',
+            accountId,
+            threadId,
+            conversationId: segments[4],
+          },
+        }
+      return { route: { name: 'emailThread', accountId, threadId } }
+    }
+    return { route: { name: 'email' } }
+  }
   if (segments[0] === 'settings') return { route: { name: 'settings' } }
   if (segments[0] === 'personal') {
     if (segments[1] === 'c' && segments[2] && conversationIdPattern.test(segments[2]))
@@ -72,6 +101,9 @@ export function parsePhoneRoute(hash: string): { route: PhoneRoute } {
 export function phoneHref(route: PhoneRoute): string {
   if (route.name === 'pair') return `#/pair/${route.code}`
   if (route.name === 'email') return '#/email'
+  if (route.name === 'emailThread') return `#/email/${route.accountId}/${route.threadId}`
+  if (route.name === 'emailAgent')
+    return `#/email/${route.accountId}/${route.threadId}/agent/${route.conversationId}`
   if (route.name === 'settings') return '#/settings'
   if (route.name === 'personal')
     return route.tab === 'jobs' ? '#/personal/jobs' : '#/personal'

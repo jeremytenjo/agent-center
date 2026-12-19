@@ -256,6 +256,7 @@ declare global {
       phoneAccessStatus?: () => Promise<unknown>
       savePhoneAccessSettings?: (settings: unknown) => Promise<unknown>
       pairPhone?: () => Promise<unknown>
+      openPhoneUrl?: (url: string) => Promise<void>
       revokePhone?: (id: string) => Promise<unknown>
       /** Whether the Project Wheel asked the Projects page to start a new project, taken once. */
       takeNewProjectRequest?: () => Promise<'create' | 'add-existing' | null>

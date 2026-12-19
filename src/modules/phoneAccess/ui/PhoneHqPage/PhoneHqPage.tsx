@@ -131,7 +131,7 @@ export function PhoneHqPage(props: { projectId: string; pageId: string }) {
           )
         }
       />
-      <main className='flex flex-1 flex-col gap-3 p-3 pb-[max(env(safe-area-inset-bottom,0px),1rem)]'>
+      <main className='flex flex-1 flex-col gap-3 p-3 pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]'>
         {error ? (
           <p
             role='alert'

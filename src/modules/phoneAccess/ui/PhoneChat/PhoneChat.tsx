@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { AlertCircle, ArrowDown, MessageSquare, X } from 'lucide-react'
 
 import { GlassButton } from '../../../../../vendor/liquid-glass'
@@ -68,6 +68,7 @@ export function PhoneChat(props: {
   approval: ConversationApproval | null
   runtimeError?: string | null
   attachments?: ConversationThreadActions['attachments']
+  headerAction?: ReactNode
 }) {
   const optimistic = useOptimisticMessages({
     recorded: props.recordedUserTexts.map((text) => ({ text, attachments: [] })),
@@ -200,6 +201,7 @@ export function PhoneChat(props: {
             ? { subtitle: props.subtitle }
             : {})}
         backHref={props.backHref}
+        action={props.headerAction}
       />
       {!props.loaded ? (
         <div className='flex flex-1 flex-col gap-3 p-3'>

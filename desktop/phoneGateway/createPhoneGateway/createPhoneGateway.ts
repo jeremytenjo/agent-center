@@ -20,6 +20,9 @@ import { servePhoneStatic } from '../servePhoneStatic/servePhoneStatic'
 
 export const PHONE_COOKIE = 'ac_phone'
 
+/** How long a foreground presence heartbeat keeps pushes quiet for that phone. */
+export const PHONE_PRESENCE_TTL_MS = 25_000
+
 /** Headers a phone request may not carry to a project server. */
 const droppedRequestHeaders = new Set([
   'cookie',
@@ -107,9 +110,13 @@ export function createPhoneGateway(props: {
   ) => Promise<{ url: string; holdStream?: () => () => void }>
   /** The VAPID public key phones subscribe with. */
   pushPublicKey: () => string
+  /** Optional clock override for tests. */
+  now?: () => number
   reportError: (error: unknown) => void
 }) {
   let failedPairings = 0
+  const activeDevices = new Map<string, number>()
+  const currentTime = (): number => (props.now ? props.now() : Date.now())
 
   const projectById = (id: string): Project | undefined =>
     props
@@ -227,6 +234,15 @@ export function createPhoneGateway(props: {
       }
     }
 
+    if (url.pathname === '/gateway/presence' && method === 'POST' && device) {
+      const body = (await readJsonBody(request).catch(() => ({}))) as {
+        active?: unknown
+      }
+      if (body.active === true) activeDevices.set(device.id, currentTime())
+      else activeDevices.delete(device.id)
+      return sendJson(response, 200, { active: body.active === true })
+    }
+
     if (url.pathname === '/gateway/projects' && method === 'GET')
       return sendJson(response, 200, {
         projects: props.projects().map((project) => ({
@@ -299,6 +315,16 @@ export function createPhoneGateway(props: {
   })
 
   return {
+    /** Whether this phone currently has the PWA open in the foreground. */
+    isDeviceActive(input: { id: string }): { active: boolean } {
+      const seenAt = activeDevices.get(input.id)
+      if (seenAt === undefined) return { active: false }
+      if (currentTime() - seenAt > PHONE_PRESENCE_TTL_MS) {
+        activeDevices.delete(input.id)
+        return { active: false }
+      }
+      return { active: true }
+    },
     /** The bound port; differs from `props.port` only when that is 0. */
     port(): number {
       const address = server.address()

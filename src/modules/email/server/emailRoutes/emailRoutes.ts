@@ -1,6 +1,9 @@
+import { createHash } from 'node:crypto'
 import { z } from 'zod'
 
+import { createAgentConversation } from '../../../../core/agents/agentConversations/agentConversations'
 import { AgentCenterError, ERROR_CODES } from '../../../../core/errors/AgentCenterError'
+import { PERSONAL_ASSISTANT_TYPE_ID } from '../../../../schemas/agentType.schema'
 import {
   connectEmailCliSchema,
   emailFolderSchema,
@@ -46,6 +49,19 @@ const parse = async <T>(props: {
     })
   return parsed.data
 }
+
+const emailThreadConversationSchema = z
+  .object({
+    accountId: z.string().min(1).max(120),
+    subject: z.string().trim().max(200).optional(),
+  })
+  .strict()
+
+const emailConversationId = (props: { accountId: string; threadId: string }): string =>
+  `email-${createHash('sha256')
+    .update(`${props.accountId}:${props.threadId}`)
+    .digest('hex')
+    .slice(0, 16)}`
 
 const send = (props: RouteProps, body: unknown) =>
   sendJson({ response: props.response, status: 200, body })
@@ -130,10 +146,7 @@ export const emailRoutes: Route[] = [
           code: ERROR_CODES.invalidArguments,
           message: 'Pass ?accountId= to read an email thread.',
         })
-      send(
-        props,
-        await getEmailThread({ root: emailRoot(props), accountId, threadId }),
-      )
+      send(props, await getEmailThread({ root: emailRoot(props), accountId, threadId }))
     },
   },
   {
@@ -208,6 +221,30 @@ export const emailRoutes: Route[] = [
       })
       changed(props)
       send(props, result)
+    },
+  },
+  {
+    method: 'POST',
+    path: threadPath('/conversation'),
+    handle: async (props) => {
+      const threadId = threadPath('/conversation').exec(props.url.pathname)![1]!
+      const input = await parse({
+        schema: emailThreadConversationSchema,
+        request: props.request,
+      })
+      const id = emailConversationId({ accountId: input.accountId, threadId })
+      const title = input.subject?.trim()
+        ? `Email: ${input.subject.trim()}`.slice(0, 120)
+        : 'Email conversation'
+      const conversation = await createAgentConversation({
+        root: emailRoot(props),
+        id,
+        input: {
+          typeId: PERSONAL_ASSISTANT_TYPE_ID,
+          title,
+        },
+      })
+      send(props, { conversation })
     },
   },
   {

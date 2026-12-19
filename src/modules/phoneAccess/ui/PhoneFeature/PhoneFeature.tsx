@@ -62,7 +62,7 @@ export function PhoneFeature(props: { projectId: string; featureId: string }) {
           tab: 'features',
         })}
       />
-      <main className='flex flex-col gap-4 p-3 pb-[max(env(safe-area-inset-bottom,0px),1rem)]'>
+      <main className='flex flex-col gap-4 p-3 pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]'>
         {error ? (
           <ErrorState
             message={messageOf(error)}

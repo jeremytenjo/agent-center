@@ -4,3 +4,15 @@ export { EmailThreadList } from './EmailThreadList/EmailThreadList'
 export { EmailThreadView } from './EmailThreadView/EmailThreadView'
 export { EmailComposeDialog } from './EmailComposeDialog/EmailComposeDialog'
 export { ConnectEmailDialog } from './ConnectEmailDialog/ConnectEmailDialog'
+export {
+  archiveThread,
+  emailThreadPath,
+  emailThreadsPath,
+  formatEmailDate,
+  formatSenderName,
+  modifyThreadLabels,
+  replyToThread,
+  type EmailAccountsResponse,
+  type EmailThreadResponse,
+  type EmailThreadsResponse,
+} from './utils/emailApi/emailApi'

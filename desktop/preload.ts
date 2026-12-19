@@ -110,6 +110,7 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   savePhoneAccessSettings: (settings: unknown) =>
     ipcRenderer.invoke('phoneAccess:save-settings', settings),
   pairPhone: () => ipcRenderer.invoke('phoneAccess:pair'),
+  openPhoneUrl: (url: string) => ipcRenderer.invoke('phoneAccess:open-url', url),
   revokePhone: (id: string) => ipcRenderer.invoke('phoneAccess:revoke', id),
   takeNewProjectRequest: () => ipcRenderer.invoke('project:take-new-request'),
   onNewProjectRequest: (callback: () => void) => {

@@ -49,7 +49,16 @@ export function PhoneBottomTabs(props: { active: PhoneMainTab }) {
       aria-label='Main navigation'
       className='pointer-events-none fixed inset-x-0 bottom-0 z-20 flex justify-center pt-2 pr-[max(env(safe-area-inset-right,0px),0.75rem)] pb-[max(env(safe-area-inset-bottom,0px),0.75rem)] pl-[max(env(safe-area-inset-left,0px),0.75rem)]'
     >
-      <div className='pointer-events-auto w-full max-w-sm'>
+      <div
+        className='pointer-events-auto w-full max-w-sm'
+        onClick={(event) => {
+          const target = event.target instanceof Element ? event.target : null
+          const activeOption = target?.closest('[role=radio][aria-checked="true"]')
+          if (!activeOption) return
+          const rootHref = routeForTab(props.active)
+          if (window.location.hash !== rootHref) window.location.hash = rootHref
+        }}
+      >
         <GlassTabs
           aria-label='Main pages'
           options={MAIN_TABS}

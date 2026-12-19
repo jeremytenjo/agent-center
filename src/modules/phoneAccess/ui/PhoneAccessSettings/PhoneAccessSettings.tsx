@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { RefreshCwIcon } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { CheckIcon, CopyIcon, ExternalLinkIcon, RefreshCwIcon } from 'lucide-react'
 import { renderSVG } from 'uqr'
 
 import { Button } from '../../../../components/ui/button'
@@ -29,8 +29,21 @@ export function PhoneAccessSettings() {
   const bridge = window.agentCenterDesktop
   const [status, setStatus] = useState<PhoneAccessStatus | null>(null)
   const [pairing, setPairing] = useState<PhonePairing | null>(null)
+  const [copied, setCopied] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const copyTimer = useRef<number | null>(null)
+
+  useEffect(
+    () => () => {
+      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current)
+    },
+    [],
+  )
+
+  useEffect(() => {
+    setCopied(false)
+  }, [pairing])
 
   const refresh = async (): Promise<PhoneAccessStatus | null> => {
     try {
@@ -98,6 +111,27 @@ export function PhoneAccessSettings() {
 
   const pair = () =>
     run(async () => setPairing(phonePairingSchema.parse(await bridge?.pairPhone?.())))
+
+  const copyPairingLink = () => {
+    if (!pairing) return
+    void navigator.clipboard?.writeText(pairing.url).then(() => {
+      setCopied(true)
+      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current)
+      copyTimer.current = window.setTimeout(() => {
+        setCopied(false)
+        copyTimer.current = null
+      }, 2000)
+    })
+  }
+
+  const openOnMac = () =>
+    run(async () => {
+      const active =
+        pairing ?? phonePairingSchema.parse(await bridge?.pairPhone?.())
+      if (!pairing) setPairing(active)
+      if (bridge?.openPhoneUrl) await bridge.openPhoneUrl(active.url)
+      else window.open(active.url, '_blank', 'noopener,noreferrer')
+    })
 
   const revoke = (id: string) =>
     run(async () =>
@@ -176,32 +210,68 @@ export function PhoneAccessSettings() {
                   alt='QR code that pairs a phone'
                   className='size-44 rounded-lg bg-white'
                 />
-                <div className='flex max-w-xs flex-col gap-2'>
+                <div className='flex max-w-sm flex-col gap-2'>
                   <span className='font-medium'>Scan with your phone’s camera</span>
                   <span className='text-pretty text-muted-foreground'>
                     The phone needs Tailscale, signed in to the same tailnet. Then add the
                     page to your Home Screen to use it as an app. The code works once and
                     expires at {new Date(pairing.expiresAt).toLocaleTimeString()}.
                   </span>
-                  <Button
-                    variant='ghost'
-                    size='sm'
-                    className='self-start'
-                    onClick={() => setPairing(null)}
-                  >
-                    Cancel
-                  </Button>
+                  <div className='flex flex-wrap items-center gap-2'>
+                    <Button
+                      type='button'
+                      variant='outline'
+                      size='sm'
+                      onClick={copyPairingLink}
+                    >
+                      {copied ? (
+                        <CheckIcon data-icon='inline-start' />
+                      ) : (
+                        <CopyIcon data-icon='inline-start' />
+                      )}
+                      {copied ? 'Copied' : 'Copy pairing link'}
+                    </Button>
+                    <Button
+                      type='button'
+                      variant='outline'
+                      size='sm'
+                      disabled={saving}
+                      onClick={() => void openOnMac()}
+                    >
+                      <ExternalLinkIcon data-icon='inline-start' />
+                      Open on this Mac
+                    </Button>
+                    <Button
+                      type='button'
+                      variant='ghost'
+                      size='sm'
+                      onClick={() => setPairing(null)}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
                 </div>
               </div>
             ) : (
-              <div className='border-t pt-4'>
+              <div className='flex flex-wrap items-center gap-2 border-t pt-4'>
                 <Button
+                  type='button'
                   variant='outline'
                   size='sm'
                   disabled={saving}
                   onClick={() => void pair()}
                 >
                   Pair a phone
+                </Button>
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  disabled={saving}
+                  onClick={() => void openOnMac()}
+                >
+                  <ExternalLinkIcon data-icon='inline-start' />
+                  Open on this Mac
                 </Button>
               </div>
             )

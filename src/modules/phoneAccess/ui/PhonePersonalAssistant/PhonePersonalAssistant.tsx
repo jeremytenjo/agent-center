@@ -7,10 +7,10 @@ import {
   PlusIcon,
   XIcon,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
 
-import { GlassButton, GlassTabs } from '../../../../../vendor/liquid-glass'
+import { GlassButton } from '../../../../../vendor/liquid-glass'
 import { Badge } from '../../../../components/ui/badge'
 import { Button } from '../../../../components/ui/button'
 import { Skeleton } from '../../../../components/ui/skeleton'
@@ -23,6 +23,11 @@ import { apiGet, apiPost } from '../../../../utils/api'
 import { jobRunLine } from '../../../jobs/ui/utils/jobRunLine/jobRunLine'
 import { PhoneHeader } from '../PhoneHeader/PhoneHeader'
 import { phoneHref, type PersonalTab } from '../phoneRoute/phoneRoute'
+import { PhoneSectionTabs } from '../PhoneSectionTabs/PhoneSectionTabs'
+import {
+  PhoneSettleToast,
+  PhoneSwipeToSettleRow,
+} from '../PhoneSwipeToSettle/PhoneSwipeToSettle'
 import { formatRelativeTime } from '../utils/phoneFormat/phoneFormat'
 
 type ConversationSummary = {
@@ -32,11 +37,12 @@ type ConversationSummary = {
   updatedAt: string
   unread?: boolean
   workingSince?: string
+  archivedAt?: string
 }
 
 const updatedTime = (item: ConversationSummary): number => Date.parse(item.updatedAt) || 0
 
-/** Personal Assistant on the phone: chat threads + Jobs toggle and Run now. */
+/** Personal Assistant on the phone: chat threads with swipe-to-settle + Jobs toggle and Run now. */
 export function PhonePersonalAssistant(props: { tab: PersonalTab }) {
   const conversations = useSWR<{ conversations: ConversationSummary[] }>(
     ['personal', '/api/agent-conversations'],
@@ -52,6 +58,20 @@ export function PhonePersonalAssistant(props: { tab: PersonalTab }) {
   const [startingChat, setStartingChat] = useState(false)
   const [busyJobId, setBusyJobId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [settledIds, setSettledIds] = useState<string[]>([])
+  const [recentSettled, setRecentSettled] = useState<{
+    id: string
+    title: string
+  } | null>(null)
+  const [undoing, setUndoing] = useState(false)
+  const toastTimer = useRef<number | null>(null)
+
+  useEffect(
+    () => () => {
+      if (toastTimer.current !== null) window.clearTimeout(toastTimer.current)
+    },
+    [],
+  )
 
   const startChat = async (): Promise<void> => {
     setStartingChat(true)
@@ -69,6 +89,46 @@ export function PhonePersonalAssistant(props: { tab: PersonalTab }) {
       setActionError(reason instanceof Error ? reason.message : String(reason))
     } finally {
       setStartingChat(false)
+    }
+  }
+
+  const settleConversation = async (id: string, title: string): Promise<void> => {
+    setActionError(null)
+    setSettledIds((current) => (current.includes(id) ? current : [...current, id]))
+    if (toastTimer.current !== null) window.clearTimeout(toastTimer.current)
+    setRecentSettled({ id, title })
+    toastTimer.current = window.setTimeout(() => setRecentSettled(null), 5000)
+    try {
+      await apiPost({
+        path: `/api/agent-conversations/${encodeURIComponent(id)}/inbox`,
+        body: { action: 'archive' },
+      })
+      await conversations.mutate()
+    } catch (reason) {
+      setSettledIds((current) => current.filter((item) => item !== id))
+      setRecentSettled(null)
+      setActionError(reason instanceof Error ? reason.message : String(reason))
+    }
+  }
+
+  const undoSettle = async (): Promise<void> => {
+    if (!recentSettled || undoing) return
+    const target = recentSettled
+    setUndoing(true)
+    setActionError(null)
+    if (toastTimer.current !== null) window.clearTimeout(toastTimer.current)
+    try {
+      await apiPost({
+        path: `/api/agent-conversations/${encodeURIComponent(target.id)}/inbox`,
+        body: { action: 'unarchive' },
+      })
+      setSettledIds((current) => current.filter((item) => item !== target.id))
+      setRecentSettled(null)
+      await conversations.mutate()
+    } catch (reason) {
+      setActionError(reason instanceof Error ? reason.message : String(reason))
+    } finally {
+      setUndoing(false)
     }
   }
 
@@ -112,7 +172,12 @@ export function PhonePersonalAssistant(props: { tab: PersonalTab }) {
   }
 
   const items = (conversations.data?.conversations ?? [])
-    .filter((item) => item.typeId === PERSONAL_ASSISTANT_TYPE_ID)
+    .filter(
+      (item) =>
+        item.typeId === PERSONAL_ASSISTANT_TYPE_ID &&
+        !item.archivedAt &&
+        !settledIds.includes(item.id),
+    )
     .sort((a, b) => updatedTime(b) - updatedTime(a))
 
   return (
@@ -140,29 +205,25 @@ export function PhonePersonalAssistant(props: { tab: PersonalTab }) {
           ) : undefined
         }
       />
-      <div className='border-b border-border/60 bg-background/95 px-3 py-2 backdrop-blur-md'>
-        <GlassTabs
-          aria-label='Personal Assistant sections'
-          size='lg'
-          value={props.tab}
-          className='w-full [&_[role=radio]]:h-10 [&_[role=radio]]:flex-1 [&_[role=radio]]:px-3 [&_[role=radio]]:text-[13px] [&_[role=radio]]:touch-manipulation'
-          options={[
-            {
-              value: 'conversations',
-              label: 'Chat',
-              icon: <MessageSquareIcon />,
-            },
-            {
-              value: 'jobs',
-              label: 'Jobs',
-              icon: <BriefcaseIcon />,
-            },
-          ]}
-          onValueChange={(value) => {
-            window.location.hash = phoneHref({ name: 'personal', tab: value })
-          }}
-        />
-      </div>
+      <PhoneSectionTabs
+        ariaLabel='Personal Assistant sections'
+        value={props.tab}
+        options={[
+          {
+            value: 'conversations',
+            label: 'Chat',
+            icon: <MessageSquareIcon />,
+          },
+          {
+            value: 'jobs',
+            label: 'Jobs',
+            icon: <BriefcaseIcon />,
+          },
+        ]}
+        onValueChange={(value) => {
+          window.location.hash = phoneHref({ name: 'personal', tab: value })
+        }}
+      />
       <main className='flex flex-col gap-2.5 p-3 pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]'>
         {actionError ? (
           <div
@@ -270,49 +331,70 @@ export function PhonePersonalAssistant(props: { tab: PersonalTab }) {
             No Personal Assistant conversations yet. Tap + to start chatting.
           </p>
         ) : (
-          items.map((item) => (
-            <a
-              key={item.id}
-              href={phoneHref({
-                name: 'personalConversation',
-                conversationId: item.id,
-              })}
-              className='flex min-h-16 touch-manipulation items-center gap-3 rounded-xl border bg-card px-4 py-3 transition-colors active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-            >
-              {item.workingSince ? (
-                <span
-                  aria-label='Working'
-                  className='size-2 shrink-0 rounded-full bg-primary motion-safe:animate-pulse'
-                />
-              ) : item.unread ? (
-                <span
-                  aria-label='Unread'
-                  className='size-2 shrink-0 rounded-full bg-info'
-                />
-              ) : null}
-              <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
-                <span
-                  className={cn(
-                    'truncate text-[15px]',
-                    item.unread ? 'font-semibold' : 'font-medium',
-                  )}
+          <ul
+            role='list'
+            aria-label='Personal Assistant conversations'
+            className='phone-swipe-list flex flex-col gap-2.5'
+          >
+            {items.map((item) => {
+              const title = item.title || 'Personal Assistant'
+              return (
+                <PhoneSwipeToSettleRow
+                  key={item.id}
+                  id={item.id}
+                  label={title}
+                  onSettle={(id) => void settleConversation(id, title)}
                 >
-                  {item.title}
-                </span>
-                <span className='text-xs text-muted-foreground'>
-                  {item.workingSince
-                    ? 'Working…'
-                    : formatRelativeTime({ iso: item.updatedAt }).label}
-                </span>
-              </span>
-              <ChevronRight
-                aria-hidden='true'
-                className='size-4 shrink-0 text-muted-foreground'
-              />
-            </a>
-          ))
+                  <a
+                    href={phoneHref({
+                      name: 'personalConversation',
+                      conversationId: item.id,
+                    })}
+                    className='flex min-h-16 touch-manipulation items-center gap-3 rounded-xl border bg-card px-4 py-3 transition-colors active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                  >
+                    {item.workingSince ? (
+                      <span
+                        aria-label='Working'
+                        className='size-2 shrink-0 rounded-full bg-primary motion-safe:animate-pulse'
+                      />
+                    ) : item.unread ? (
+                      <span
+                        aria-label='Unread'
+                        className='size-2 shrink-0 rounded-full bg-info'
+                      />
+                    ) : null}
+                    <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
+                      <span
+                        className={cn(
+                          'truncate text-[15px]',
+                          item.unread ? 'font-semibold' : 'font-medium',
+                        )}
+                      >
+                        {title}
+                      </span>
+                      <span className='text-xs text-muted-foreground'>
+                        {item.workingSince
+                          ? 'Working…'
+                          : formatRelativeTime({ iso: item.updatedAt }).label}
+                      </span>
+                    </span>
+                    <ChevronRight
+                      aria-hidden='true'
+                      className='size-4 shrink-0 text-muted-foreground'
+                    />
+                  </a>
+                </PhoneSwipeToSettleRow>
+              )
+            })}
+          </ul>
         )}
       </main>
+      <PhoneSettleToast
+        settled={recentSettled}
+        hasBottomTabs
+        undoing={undoing}
+        onUndo={() => void undoSettle()}
+      />
     </div>
   )
 }

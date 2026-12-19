@@ -103,14 +103,20 @@ export function ConnectEmailDialog(props: {
                   >
                     <div className='min-w-0'>
                       <p className='text-sm font-medium'>{item.label}</p>
-                      <p className='truncate text-xs text-muted-foreground'>{item.note}</p>
+                      <p className='truncate text-xs text-muted-foreground'>
+                        {item.note}
+                      </p>
                     </div>
                     <Button
                       size='sm'
                       disabled={busy}
                       onClick={() => void connectCli(item.cli)}
                     >
-                      {busy ? <Loader2Icon className='size-3.5 animate-spin' /> : 'Connect'}
+                      {busy ? (
+                        <Loader2Icon className='size-3.5 animate-spin' />
+                      ) : (
+                        'Connect'
+                      )}
                     </Button>
                   </div>
                 ))}

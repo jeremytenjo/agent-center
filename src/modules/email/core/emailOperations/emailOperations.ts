@@ -154,10 +154,9 @@ function toThreadSummary(props: { thread: GmailApiThread }): {
 }
 
 /** Builds a Gmail search query from a folder selection and optional search string. */
-export function buildEmailQuery(props: {
-  folder: EmailFolder
-  query?: string
-}): { query: string } {
+export function buildEmailQuery(props: { folder: EmailFolder; query?: string }): {
+  query: string
+} {
   const folderFilter: Record<EmailFolder, string> = {
     inbox: 'in:inbox',
     unread: 'in:inbox is:unread',
@@ -372,9 +371,7 @@ export async function getEmailThread(props: {
     gog: ['gmail', 'thread', props.threadId, '--json'],
   })
   return {
-    messages: (raw.messages ?? []).map(
-      (message) => toEmailMessage({ message }).message,
-    ),
+    messages: (raw.messages ?? []).map((message) => toEmailMessage({ message }).message),
   }
 }
 

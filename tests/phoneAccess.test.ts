@@ -8,7 +8,10 @@ import test from 'node:test'
 
 import { createHeadlessServers } from '../desktop/headlessServers/headlessServers'
 import { createPhoneGateway } from '../desktop/phoneGateway/createPhoneGateway/createPhoneGateway'
-import { isPhoneApiRequestAllowed } from '../src/modules/phoneAccess/core'
+import {
+  isPersonalPhoneApiRequestAllowed,
+  isPhoneApiRequestAllowed,
+} from '../src/modules/phoneAccess/core'
 import {
   createPhoneDevices,
   createPhonePairing,
@@ -75,6 +78,24 @@ test('the phone may read and save HQ pages, but not analytics, keys or deletes',
   assert.ok(!allowed('GET', '/api/project/media'))
 })
 
+test('personal phone routes allow email reading, replying, and thread agents only', () => {
+  const allowed = (method: string, pathname: string) =>
+    isPersonalPhoneApiRequestAllowed({ method, pathname }).allowed
+  assert.ok(allowed('GET', '/api/email/accounts'))
+  assert.ok(allowed('GET', '/api/email/threads'))
+  assert.ok(allowed('GET', '/api/email/threads/thread_123'))
+  assert.ok(allowed('POST', '/api/email/threads/thread_123/reply'))
+  assert.ok(allowed('POST', '/api/email/threads/thread_123/archive'))
+  assert.ok(allowed('POST', '/api/email/threads/thread_123/labels'))
+  assert.ok(allowed('POST', '/api/email/threads/thread_123/conversation'))
+  assert.ok(!allowed('POST', '/api/email/accounts'))
+  assert.ok(!allowed('DELETE', '/api/email/accounts/gmail-work'))
+  assert.ok(!allowed('POST', '/api/email/threads/thread_123/trash'))
+  assert.ok(
+    !isPhoneApiRequestAllowed({ method: 'GET', pathname: '/api/email/accounts' }).allowed,
+  )
+})
+
 test('a paired device is stored by token hash and can be revoked', () => {
   const file = join(temporary(), '.agent-center', 'phone-devices.json')
   const devices = createPhoneDevices({ file })
@@ -112,6 +133,20 @@ test('a pairing code works once, expires, and is replaced by the next one', () =
 test('phone routes parse from the hash', () => {
   assert.deepEqual(parsePhoneRoute('#/').route, { name: 'projects' })
   assert.deepEqual(parsePhoneRoute('#/email').route, { name: 'email' })
+  assert.deepEqual(parsePhoneRoute('#/email/gmail-work/thread_123').route, {
+    name: 'emailThread',
+    accountId: 'gmail-work',
+    threadId: 'thread_123',
+  })
+  assert.deepEqual(
+    parsePhoneRoute('#/email/gmail-work/thread_123/agent/email-0123456789abcdef').route,
+    {
+      name: 'emailAgent',
+      accountId: 'gmail-work',
+      threadId: 'thread_123',
+      conversationId: 'email-0123456789abcdef',
+    },
+  )
   assert.deepEqual(parsePhoneRoute('#/settings').route, { name: 'settings' })
   assert.deepEqual(parsePhoneRoute('#/pair/abc_DEF-1').route, {
     name: 'pair',

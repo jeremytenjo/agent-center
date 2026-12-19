@@ -2,7 +2,12 @@ import { ChevronRightIcon, MailIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 
 import { Badge } from '../../../../components/ui/badge'
 import { Button } from '../../../../components/ui/button'
-import { Card, CardDescription, CardHeader, CardTitle } from '../../../../components/ui/card'
+import {
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '../../../../components/ui/card'
 import { EmptyState } from '../../../../components/ui/Ui'
 import type { EmailAccount } from '../../../../schemas/email.schema'
 
@@ -75,7 +80,7 @@ export function EmailAccountList(props: {
                         <span className='truncate'>{account.email}</span>
                       ) : null}
                       <Badge variant='secondary' className='text-[10px]'>
-                        {account.mode === 'cli' ? account.cli ?? 'CLI' : 'Google OAuth'}
+                        {account.mode === 'cli' ? (account.cli ?? 'CLI') : 'Google OAuth'}
                       </Badge>
                     </CardDescription>
                   </div>

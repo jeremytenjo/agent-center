@@ -1,5 +1,8 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import useSWR from 'swr'
+import { Check, Loader2Icon, Undo2 } from 'lucide-react'
+
+import { GlassButton } from '../../../../../vendor/liquid-glass'
 
 import {
   agentPlanFromItems,
@@ -48,6 +51,30 @@ export function PhoneConversation(props: {
     },
   )
   const conversation = inspection.data?.conversation
+  const [settling, setSettling] = useState(false)
+  const backHref =
+    props.backHref ??
+    phoneHref({
+      name: 'project',
+      projectId: props.projectId,
+      tab: 'conversations',
+    })
+
+  const toggleSettled = async (): Promise<void> => {
+    if (!conversation || settling) return
+    const nextAction = conversation.archivedAt ? 'unarchive' : 'archive'
+    setSettling(true)
+    try {
+      await apiPost({ path: `${path}/inbox`, body: { action: nextAction } })
+      if (nextAction === 'archive') {
+        window.location.hash = backHref
+        return
+      }
+      await inspection.mutate()
+    } finally {
+      setSettling(false)
+    }
+  }
   const groups = useMemo(
     () =>
       groupConversationItems([
@@ -78,13 +105,28 @@ export function PhoneConversation(props: {
         conversation ? (conversation.title ?? conversation.typeName) : 'Conversation'
       }
       {...(conversation ? { subtitle: conversation.typeName } : {})}
-      backHref={
-        props.backHref ??
-        phoneHref({
-          name: 'project',
-          projectId: props.projectId,
-          tab: 'conversations',
-        })
+      backHref={backHref}
+      headerAction={
+        conversation ? (
+          <GlassButton
+            size='md'
+            icon={
+              settling ? (
+                <Loader2Icon className='motion-safe:animate-spin' />
+              ) : conversation.archivedAt ? (
+                <Undo2 />
+              ) : (
+                <Check />
+              )
+            }
+            aria-label={
+              conversation.archivedAt ? 'Un-settle conversation' : 'Settle conversation'
+            }
+            disabled={settling}
+            className='size-11 touch-manipulation !px-0'
+            onClick={() => void toggleSettled()}
+          />
+        ) : undefined
       }
       basePath={path}
       loaded={Boolean(conversation)}

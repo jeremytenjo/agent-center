@@ -4,7 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { createPhoneGateway } from '../desktop/phoneGateway/createPhoneGateway/createPhoneGateway'
+import {
+  createPhoneGateway,
+  PHONE_PRESENCE_TTL_MS,
+} from '../desktop/phoneGateway/createPhoneGateway/createPhoneGateway'
 import { createPhonePushWatcher } from '../desktop/phoneGateway/createPhonePushWatcher/createPhonePushWatcher'
 import {
   detectPushEvents,
@@ -502,4 +505,122 @@ test('a paired phone saves and clears its subscription through the gateway', asy
   } finally {
     await gateway.close()
   }
+})
+
+test('a phone with the PWA open suppresses its own pushes until hidden or expired', async () => {
+  const root = temporary()
+  mkdirSync(join(root, 'phone'))
+  writeFileSync(join(root, 'phone', 'phone.html'), '<!doctype html>')
+  const devices = createPhoneDevices({ file: join(root, 'devices.json') })
+  const pairing = createPhonePairing()
+  let now = 10_000
+  const gateway = createPhoneGateway({
+    port: 0,
+    staticDirectory: join(root, 'phone'),
+    devices,
+    pairing,
+    projects: () => [],
+    serverFor: async () => ({ url: 'http://127.0.0.1:1' }),
+    pushPublicKey: () => 'public-key',
+    now: () => now,
+    reportError: () => undefined,
+  })
+  await gateway.listen()
+  const base = `http://127.0.0.1:${gateway.port()}`
+  const json = { 'Sec-Fetch-Site': 'same-origin', 'Content-Type': 'application/json' }
+  try {
+    const paired = await fetch(`${base}/gateway/pair`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ code: pairing.issue().code, name: 'iPhone' }),
+    })
+    const cookie = (paired.headers.get('set-cookie') ?? '').split(';')[0] ?? ''
+    const deviceId = devices.list().devices[0]?.id ?? ''
+    assert.equal(gateway.isDeviceActive({ id: deviceId }).active, false)
+
+    const opened = await fetch(`${base}/gateway/presence`, {
+      method: 'POST',
+      headers: { ...json, cookie },
+      body: JSON.stringify({ active: true }),
+    })
+    assert.equal(opened.status, 200)
+    assert.equal(gateway.isDeviceActive({ id: deviceId }).active, true)
+
+    // Stays active within TTL, expires afterwards if no heartbeat arrives.
+    now += PHONE_PRESENCE_TTL_MS + 1
+    assert.equal(gateway.isDeviceActive({ id: deviceId }).active, false)
+
+    // Explicit inactive clears presence immediately.
+    await fetch(`${base}/gateway/presence`, {
+      method: 'POST',
+      headers: { ...json, cookie },
+      body: JSON.stringify({ active: true }),
+    })
+    assert.equal(gateway.isDeviceActive({ id: deviceId }).active, true)
+    await fetch(`${base}/gateway/presence`, {
+      method: 'POST',
+      headers: { ...json, cookie },
+      body: JSON.stringify({ active: false }),
+    })
+    assert.equal(gateway.isDeviceActive({ id: deviceId }).active, false)
+  } finally {
+    await gateway.close()
+  }
+})
+
+test('watcher skips pushing to an active phone without replaying once it closes', async () => {
+  const sent: { targetId: string; payload: PhonePushPayload }[] = []
+  let active = true
+  let activity = '2026-04-16T00:00:00.000Z'
+  const watcher = createPhonePushWatcher({
+    projects: () => [{ name: 'App', path: '/app', available: true }],
+    readConversations: async () => [conversation({ lastActivityAt: activity })],
+    readAttention: async () => [],
+    readLastAgentText: async () => 'All fixed',
+    targets: () => [
+      { id: 'phone-open', subscription },
+      { id: 'phone-locked', subscription },
+    ],
+    send: async (target, payload) => {
+      sent.push({ targetId: target.id, payload })
+      return { gone: false }
+    },
+    forget: () => undefined,
+    shouldNotify: () => true,
+    shouldNotifyTarget: (id) => !(id === 'phone-open' && active),
+    reportError: (error) => {
+      throw error
+    },
+  })
+  // Baseline tick
+  await watcher.tick()
+  assert.equal(sent.length, 0)
+
+  // Turn finishes while phone-open is open: only phone-locked gets notified.
+  activity = '2026-04-16T00:01:00.000Z'
+  await watcher.tick()
+  assert.deepEqual(
+    sent.map((entry) => entry.targetId),
+    ['phone-locked'],
+  )
+
+  // Phone closes: the previous turn is NOT replayed.
+  active = false
+  await watcher.tick()
+  assert.equal(sent.length, 1)
+
+  // Announce also respects per-device active suppression.
+  active = true
+  await watcher.announce([
+    {
+      projectPath: '/app',
+      projectName: 'App',
+      title: 'Feature ready',
+      featureId: 'f-1',
+    },
+  ])
+  assert.deepEqual(
+    sent.map((entry) => entry.targetId),
+    ['phone-locked', 'phone-locked'],
+  )
 })

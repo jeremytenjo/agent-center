@@ -42,6 +42,8 @@ export function createPhonePushWatcher(props: {
   send: (target: Target, payload: PhonePushPayload) => Promise<{ gone: boolean }>
   forget: (deviceId: string) => void
   shouldNotify: () => boolean
+  /** Optional per-device suppression (e.g. skip pushes while that phone has the PWA open). */
+  shouldNotifyTarget?: (deviceId: string) => boolean
   reportError: (error: unknown) => void
 }) {
   const states = new Map<string, PushProjectState>()
@@ -62,7 +64,10 @@ export function createPhonePushWatcher(props: {
       attention,
     })
     states.set(project.path, next)
-    if (events.length === 0 || !props.shouldNotify()) return
+    const notifyTargets = props.shouldNotifyTarget
+      ? targets.filter((target) => props.shouldNotifyTarget?.(target.id) !== false)
+      : targets
+    if (events.length === 0 || !props.shouldNotify() || notifyTargets.length === 0) return
     const projectId = phoneProjectId({ directory: project.path }).id
     await Promise.all(
       events.map(async (event) => {
@@ -92,7 +97,7 @@ export function createPhonePushWatcher(props: {
           ...route,
         }
         await Promise.all(
-          targets.map(async (target) => {
+          notifyTargets.map(async (target) => {
             const result = await props.send(target, payload)
             if (result.gone) props.forget(target.id)
           }),
@@ -150,7 +155,10 @@ export function createPhonePushWatcher(props: {
     }[],
   ): Promise<void> => {
     const targets = props.targets()
-    if (targets.length === 0 || items.length === 0 || !props.shouldNotify()) return
+    const notifyTargets = props.shouldNotifyTarget
+      ? targets.filter((target) => props.shouldNotifyTarget?.(target.id) !== false)
+      : targets
+    if (notifyTargets.length === 0 || items.length === 0 || !props.shouldNotify()) return
     await Promise.all(
       items.map(async (item) => {
         const payload: PhonePushPayload = {
@@ -165,7 +173,7 @@ export function createPhonePushWatcher(props: {
           }),
         }
         await Promise.all(
-          targets.map(async (target) => {
+          notifyTargets.map(async (target) => {
             const result = await props.send(target, payload)
             if (result.gone) props.forget(target.id)
           }),
