@@ -30,6 +30,14 @@ import { readTailscale, serveGateway, stopServingGateway } from '../tailscale/ta
 /** The gateway's loopback port; `tailscale serve` forwards HTTPS to it. */
 export const PHONE_GATEWAY_PORT = 47821
 
+/** Tests pick a free port, so they never collide with the installed app's gateway. */
+function gatewayPort(): number {
+  const port = Number(process.env.AGENT_CENTER_TEST_PHONE_GATEWAY_PORT)
+  return process.env.AGENT_CENTER_TEST === '1' && Number.isInteger(port) && port > 0
+    ? port
+    : PHONE_GATEWAY_PORT
+}
+
 /** Seconds without input after which a focused window no longer means the person is at the Mac. */
 const AWAY_AFTER_IDLE_SECONDS = 120
 
@@ -75,8 +83,9 @@ export function createPhoneAccess(props: {
   const keys = (): PhonePushKeys =>
     (pushKeys ??= readPhonePushKeys({ file: files().pushKeys }).keys)
 
+  const port = gatewayPort()
   const gateway = createPhoneGateway({
-    port: PHONE_GATEWAY_PORT,
+    port,
     staticDirectory: path.join(props.buildDirectory, 'phone'),
     devices,
     pairing,
@@ -125,7 +134,7 @@ export function createPhoneAccess(props: {
         return
       }
     }
-    const served = await serveGateway({ port: PHONE_GATEWAY_PORT })
+    const served = await serveGateway({ port })
     if (served.error) error = served.error
     address = (await readTailscale()).url ?? address
     pushes.start()

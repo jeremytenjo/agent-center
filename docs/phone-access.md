@@ -38,3 +38,7 @@ On the phone app's Projects screen, choose **Turn on** under notifications. On i
 - **Phone app** (`src/modules/phoneAccess/ui`). Built with `vite build --mode phone` into `desktop/.build/phone`. The host snapshot builds it, and Agent Center Preview rebuilds it on change. The service worker caches only the app shell, never API responses.
 
 Only one build can serve phone access at a time, because Agent Center and Agent Center Preview share the gateway port. The second build shows an error in the settings card.
+
+## Testing
+
+Test runs (`AGENT_CENTER_TEST=1`) never use the Mac's own Tailscale. They use the CLI that `AGENT_CENTER_TEST_TAILSCALE` names, or none. `AGENT_CENTER_TEST_PHONE_GATEWAY_PORT` replaces port 47821, so a test never collides with the installed app's gateway. `e2e/settings/phoneAccess.spec.ts` uses both, with a fake CLI.

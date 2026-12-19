@@ -4,7 +4,7 @@ import { launchApp, type LaunchedApp } from '../fixtures/launchApp/launchApp'
 
 /**
  * The App Settings cards that talk to the desktop host: macOS permissions,
- * Keep Mac awake, Project Wheel and Phone access. Each one goes through its
+ * Keep Mac awake and Project Wheel (phone access has its own spec). Each one goes through its
  * IPC route; native prompts are stubbed in the main process.
  */
 test.describe('desktop settings cards', () => {
@@ -144,14 +144,5 @@ test.describe('desktop settings cards', () => {
     await launched.window.reload()
     await openTab('project-wheel')
     await expect(wheel.getByRole('switch', { name: 'Project Wheel' })).toBeChecked()
-  })
-
-  test('Phone access shows it is off with nothing to pair', async () => {
-    // Turning it on runs the real `tailscale serve` and listens on a fixed
-    // port, so the test only checks the status the host reports.
-    await openTab('phone-access')
-    const phone = card('Phone access')
-    await expect(phone.getByRole('switch', { name: 'Phone access' })).not.toBeChecked()
-    await expect(phone.getByRole('button', { name: 'Pair a phone' })).toHaveCount(0)
   })
 })

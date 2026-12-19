@@ -16,7 +16,13 @@ export type TailscaleState = {
   message?: string
 }
 
+/**
+ * Tests never reach the Mac's own Tailscale: they use the fake CLI that
+ * `AGENT_CENTER_TEST_TAILSCALE` names, or none.
+ */
 function findBinary(): { binary: string | null } {
+  if (process.env.AGENT_CENTER_TEST === '1')
+    return { binary: process.env.AGENT_CENTER_TEST_TAILSCALE || null }
   return { binary: candidates.find((candidate) => existsSync(candidate)) ?? null }
 }
 
