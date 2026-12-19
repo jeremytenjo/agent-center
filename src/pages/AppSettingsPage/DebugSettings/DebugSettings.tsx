@@ -9,12 +9,19 @@ const DEBUG_SECTIONS: { id: DebugSection; label: string }[] = [
 ]
 
 /** Debugging tools that belong to the machine and project, not to one feature. */
-export function DebugSettings(props: { section: DebugSection }) {
+export function DebugSettings(props: {
+  section: DebugSection
+  onSectionChange?: (section: DebugSection) => void
+}) {
   return (
     <Tabs
       value={props.section}
       onValueChange={(value) => {
         if (!DEBUG_SECTIONS.some((section) => section.id === value)) return
+        if (props.onSectionChange) {
+          props.onSectionChange(value as DebugSection)
+          return
+        }
         window.location.hash = withAgentCenterParams(
           `#/settings/debug/${value as DebugSection}`,
         )

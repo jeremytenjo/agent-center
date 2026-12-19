@@ -7,19 +7,26 @@ import { EmailClient } from '../../modules/email/ui'
 export function EmailPage(props: {
   accountId?: string
   threadId?: string
-  onNavigate: (to: string) => void
+  compact?: boolean
+  embedded?: boolean
+  onNavigate?: (to: string) => void
 }) {
+  const Container = props.embedded ? 'div' : 'main'
   return (
-    <main className='flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'>
+    <Container className='flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'>
       <EmailClient
+        compact={props.compact}
         initialAccountId={props.accountId}
         initialThreadId={props.threadId}
-        onAccountChange={(accountId) =>
-          props.onNavigate(
-            accountId ? `#/email/${encodeURIComponent(accountId)}` : '#/email',
-          )
+        onAccountChange={
+          props.onNavigate
+            ? (accountId) =>
+                props.onNavigate?.(
+                  accountId ? `#/email/${encodeURIComponent(accountId)}` : '#/email',
+                )
+            : undefined
         }
       />
-    </main>
+    </Container>
   )
 }

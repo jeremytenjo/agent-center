@@ -10,7 +10,7 @@ import {
 import { PageHeader } from '../PageHeader/PageHeader'
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs'
 
-const destinations = [
+export const appPageDestinations = [
   { id: 'projects', label: 'Projects', href: '#/projects', Icon: FolderGit2Icon },
   {
     id: 'personal-assistant',
@@ -27,6 +27,8 @@ const destinations = [
     Icon: SettingsIcon,
   },
 ] as const
+
+const destinations = appPageDestinations
 
 const pageHeadings = {
   projects: 'Agent Center',

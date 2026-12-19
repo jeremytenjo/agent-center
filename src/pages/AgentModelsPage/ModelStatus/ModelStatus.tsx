@@ -39,7 +39,7 @@ export function ProviderUsageDisplay(props: { model: AgentModelSummary }) {
   const visibleWindows = effective ? visibleUsageWindows(effective).windows : []
   return (
     <div
-      className='rounded-xl bg-secondary/50 px-4 py-3.5'
+      className='@container rounded-xl bg-secondary/50 px-4 py-3.5'
       aria-label={`${props.model.providerName} usage`}
     >
       <div className='flex items-center justify-between gap-3'>
@@ -74,7 +74,7 @@ export function ProviderUsageDisplay(props: { model: AgentModelSummary }) {
           ))}
         </div>
       ) : usage?.kind === 'limits' ? (
-        <div className='mt-3 grid gap-4 sm:grid-cols-2'>
+        <div className='mt-3 grid grid-cols-1 gap-4 @[560px]:grid-cols-2'>
           {visibleWindows.map((window) => {
             const { label } = usageWindowLabel({ minutes: window.minutes })
             const low = window.remaining <= LOW_USAGE_THRESHOLD || window.blockedByWeekly

@@ -101,7 +101,7 @@ export function JobsPanel(props: {
 
   const jobs = data?.jobs ?? []
   return (
-    <div className='mx-auto flex w-full max-w-5xl flex-col gap-6 p-6'>
+    <div className='@container mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 @[580px]:p-6'>
       <div className='flex flex-wrap items-start justify-between gap-4'>
         <div className='flex max-w-xl flex-col gap-1'>
           <h2 className='text-2xl font-semibold text-balance'>Jobs</h2>
@@ -138,7 +138,7 @@ export function JobsPanel(props: {
           </AlertDescription>
         </Alert>
       ) : null}
-      <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3'>
+      <div className='grid grid-cols-1 gap-4 @[580px]:grid-cols-2 @[920px]:grid-cols-3'>
         {loading && !data
           ? Array.from({ length: 4 }, (_, index) => (
               <Skeleton key={index} className='h-64 rounded-xl' />

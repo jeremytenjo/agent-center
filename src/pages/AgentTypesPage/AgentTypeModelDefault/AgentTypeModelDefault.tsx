@@ -53,8 +53,8 @@ export function AgentTypeModelDefault(props: {
   }
 
   return (
-    <div className='flex flex-wrap items-end gap-4'>
-      <Field className='w-full gap-1.5 sm:w-56'>
+    <div className='@container flex flex-wrap items-end gap-4'>
+      <Field className='w-full gap-1.5 @[480px]:w-56'>
         <FieldLabel
           htmlFor={`${id}-model`}
           className='text-xs font-normal text-foreground/70'

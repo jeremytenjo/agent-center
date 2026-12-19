@@ -39,7 +39,11 @@ const formatDate = (value: string): string =>
  * One agent type: what it is for, how it starts, its prompt, and the full
  * instructions a new conversation of it receives.
  */
-export function AgentTypeDetailPage(props: { typeId: string; scope?: AgentTypeScope }) {
+export function AgentTypeDetailPage(props: {
+  typeId: string
+  scope?: AgentTypeScope
+  onBack?: () => void
+}) {
   const scope = props.scope ?? 'project'
   const detail = useApiResource<AgentTypeDetail>({
     path: `/api/agent-types/${encodeURIComponent(props.typeId)}`,
@@ -90,17 +94,30 @@ export function AgentTypeDetailPage(props: { typeId: string; scope?: AgentTypeSc
           : 'mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8'
       }
     >
-      <Button
-        asChild
-        variant='ghost'
-        size='sm'
-        className='w-fit px-1.5 text-muted-foreground'
-      >
-        <a href={agentTypesHref({ scope })}>
+      {props.onBack ? (
+        <Button
+          type='button'
+          variant='ghost'
+          size='sm'
+          className='w-fit px-1.5 text-muted-foreground'
+          onClick={props.onBack}
+        >
           <ArrowLeftIcon aria-hidden='true' data-icon='inline-start' />
           Agent Types
-        </a>
-      </Button>
+        </Button>
+      ) : (
+        <Button
+          asChild
+          variant='ghost'
+          size='sm'
+          className='w-fit px-1.5 text-muted-foreground'
+        >
+          <a href={agentTypesHref({ scope })}>
+            <ArrowLeftIcon aria-hidden='true' data-icon='inline-start' />
+            Agent Types
+          </a>
+        </Button>
+      )}
 
       {detail.error ? (
         <ErrorState message={detail.error} onRetry={detail.refresh} />

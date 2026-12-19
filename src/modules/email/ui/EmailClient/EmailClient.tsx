@@ -411,7 +411,7 @@ export function EmailClient(props: {
   }
 
   return (
-    <div className='flex h-full min-h-0 flex-col bg-background text-foreground'>
+    <div className='@container flex h-full min-h-0 flex-col bg-background text-foreground'>
       {!activeAccount ? (
         <div className='min-h-0 flex-1 overflow-y-auto'>
           <EmailAccountList
@@ -483,9 +483,15 @@ export function EmailClient(props: {
             </div>
           </div>
 
-          {/* 2-pane Inbox: Thread List + Reading Pane */}
+          {/* Responsive Inbox: 1-pane master-detail when narrow, 2-pane split when wide */}
           <div className='flex min-h-0 flex-1 overflow-hidden'>
-            <div className='w-80 shrink-0 lg:w-96'>
+            <div
+              className={
+                selectedThread
+                  ? 'hidden min-h-0 w-full shrink-0 @[720px]:block @[720px]:w-80 @[1024px]:w-96'
+                  : 'block min-h-0 w-full shrink-0 @[720px]:w-80 @[1024px]:w-96'
+              }
+            >
               <EmailThreadList
                 accountId={activeAccount.id}
                 contactPhotoEmails={contactPhotoEmails}
@@ -524,7 +530,13 @@ export function EmailClient(props: {
               />
             </div>
 
-            <div className='min-w-0 flex-1'>
+            <div
+              className={
+                selectedThread
+                  ? 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'
+                  : 'hidden min-h-0 min-w-0 flex-1 flex-col overflow-hidden @[720px]:flex'
+              }
+            >
               {selectedThread ? (
                 <EmailThreadView
                   accountId={activeAccount.id}
@@ -535,6 +547,7 @@ export function EmailClient(props: {
                   loading={!threadResource.data}
                   error={threadResource.error}
                   replyFocusTrigger={replyFocusTrigger}
+                  onBack={() => setSelectedThreadId(null)}
                   onArchive={() => void handleArchive(selectedThread)}
                   onTrash={() => void handleTrash(selectedThread)}
                   onToggleUnread={() => void handleToggleUnread(selectedThread)}

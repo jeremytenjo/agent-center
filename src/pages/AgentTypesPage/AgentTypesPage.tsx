@@ -40,7 +40,22 @@ const effortLabel = (value: string): string =>
   `${value.charAt(0).toUpperCase()}${value.slice(1)}`
 
 /** A type's name, linking to its page. */
-function TypeLink(props: { scope: AgentTypeScope; type: AgentType }) {
+function TypeLink(props: {
+  scope: AgentTypeScope
+  type: AgentType
+  onSelectType?: (typeId: string) => void
+}) {
+  if (props.onSelectType) {
+    return (
+      <button
+        type='button'
+        onClick={() => props.onSelectType?.(props.type.id)}
+        className='rounded-sm text-left underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none'
+      >
+        {capitalizeName(props.type.name)}
+      </button>
+    )
+  }
   return (
     <a
       href={agentTypeHref({ scope: props.scope, id: props.type.id })}
@@ -60,7 +75,10 @@ const messageOf = (error: unknown): string =>
  * inherited types next to the project's own, and an edit there saves a
  * project override.
  */
-export function AgentTypesPage(props: { scope?: 'global' | 'project' }) {
+export function AgentTypesPage(props: {
+  scope?: 'global' | 'project'
+  onSelectType?: (typeId: string) => void
+}) {
   const global = props.scope === 'global'
   const scope = props.scope ?? 'project'
   const { navigate } = useHashRoute()
@@ -234,7 +252,11 @@ export function AgentTypesPage(props: { scope?: 'global' | 'project' }) {
               <CardHeader>
                 <div className='flex flex-wrap items-center gap-2'>
                   <CardTitle className='text-base'>
-                    <TypeLink scope={scope} type={type} />
+                    <TypeLink
+                      scope={scope}
+                      type={type}
+                      onSelectType={props.onSelectType}
+                    />
                   </CardTitle>
                   <Badge tone='info'>Built-in</Badge>
                   {overriddenDefault(type) ? <Badge>Overridden</Badge> : null}
@@ -254,9 +276,20 @@ export function AgentTypesPage(props: { scope?: 'global' | 'project' }) {
               </CardContent>
               <CardFooter>
                 <CardFooterActions>
-                  <Button asChild variant='outline' size='sm'>
-                    <a href={agentTypeHref({ scope, id: type.id })}>View details</a>
-                  </Button>
+                  {props.onSelectType ? (
+                    <Button
+                      type='button'
+                      variant='outline'
+                      size='sm'
+                      onClick={() => props.onSelectType?.(type.id)}
+                    >
+                      View details
+                    </Button>
+                  ) : (
+                    <Button asChild variant='outline' size='sm'>
+                      <a href={agentTypeHref({ scope, id: type.id })}>View details</a>
+                    </Button>
+                  )}
                 </CardFooterActions>
               </CardFooter>
             </Card>
@@ -270,7 +303,11 @@ export function AgentTypesPage(props: { scope?: 'global' | 'project' }) {
                 <CardHeader>
                   <div className='flex flex-wrap items-center gap-2'>
                     <CardTitle className='text-base'>
-                      <TypeLink scope={scope} type={type} />
+                      <TypeLink
+                        scope={scope}
+                        type={type}
+                        onSelectType={props.onSelectType}
+                      />
                     </CardTitle>
                     {type.archivedAt ? (
                       <Badge tone='neutral'>Archived</Badge>
@@ -313,9 +350,20 @@ export function AgentTypesPage(props: { scope?: 'global' | 'project' }) {
                     </CardFooterHint>
                   ) : null}
                   <CardFooterActions>
-                    <Button asChild variant='ghost' size='sm'>
-                      <a href={agentTypeHref({ scope, id: type.id })}>View details</a>
-                    </Button>
+                    {props.onSelectType ? (
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='sm'
+                        onClick={() => props.onSelectType?.(type.id)}
+                      >
+                        View details
+                      </Button>
+                    ) : (
+                      <Button asChild variant='ghost' size='sm'>
+                        <a href={agentTypeHref({ scope, id: type.id })}>View details</a>
+                      </Button>
+                    )}
                     <Button
                       type='button'
                       variant='outline'

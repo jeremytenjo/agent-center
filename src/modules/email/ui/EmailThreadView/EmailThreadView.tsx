@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import {
   ArchiveIcon,
+  ArrowLeftIcon,
   ArrowUpIcon,
   ChevronDownIcon,
   ChevronUpIcon,
@@ -49,6 +50,7 @@ export function EmailThreadView(props: {
   loading: boolean
   error: string | null
   replyFocusTrigger: number
+  onBack?: () => void
   onArchive: () => void
   onTrash: () => void
   onToggleUnread: () => void
@@ -62,7 +64,7 @@ export function EmailThreadView(props: {
   const [expandedDetails, setExpandedDetails] = useState<Set<string>>(new Set())
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const formRef = useRef<HTMLFormElement | null>(null)
-  const bottomRef = useRef<HTMLDivElement | null>(null)
+  const streamRef = useRef<HTMLDivElement | null>(null)
   const replyId = useId()
 
   useEffect(() => {
@@ -79,7 +81,8 @@ export function EmailThreadView(props: {
   }, [props.replyFocusTrigger])
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'instant' })
+    const stream = streamRef.current
+    if (stream) stream.scrollTop = stream.scrollHeight
   }, [props.thread.id, props.messages.length])
 
   const sendReply = async (): Promise<void> => {
@@ -136,6 +139,18 @@ export function EmailThreadView(props: {
       {/* Conversation header */}
       <div className='flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-2.5'>
         <div className='flex min-w-0 items-center gap-2.5'>
+          {props.onBack ? (
+            <Button
+              size='icon-sm'
+              variant='ghost'
+              onClick={props.onBack}
+              aria-label='Back to inbox'
+              title='Back to inbox (Esc)'
+              className='shrink-0 @[720px]:hidden'
+            >
+              <ArrowLeftIcon className='size-4' />
+            </Button>
+          ) : null}
           <EmailContactAvatar
             accountId={props.accountId}
             name={headerName}
@@ -211,8 +226,11 @@ export function EmailThreadView(props: {
       </div>
 
       {/* Chat message stream */}
-      <div className='min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6'>
-        <div className='mx-auto flex max-w-2xl flex-col gap-1'>
+      <div
+        ref={streamRef}
+        className='min-h-0 flex-1 overflow-y-auto px-2.5 py-3 @[540px]:px-5'
+      >
+        <div className='flex w-full flex-col gap-1'>
           {props.error ? (
             <p role='alert' className='py-6 text-center text-sm text-destructive'>
               {props.error}
@@ -284,6 +302,7 @@ export function EmailThreadView(props: {
 
               const rawBody = message.body || message.snippet || '(empty message)'
               const hasHtml = Boolean(message.html || message.rawMime)
+              const fullWidthHtml = hasHtml && !outgoing
               const { mainText, quotedText } = splitQuotedBody({ body: rawBody })
               const quoteOpen = expandedQuotes.has(message.id)
               const detailsOpen = expandedDetails.has(message.id)
@@ -304,10 +323,41 @@ export function EmailThreadView(props: {
                     </div>
                   )}
 
-                  {!outgoing && !sameGroupAsPrevious && (
-                    <span className='mb-1 ml-10 text-[11px] font-medium text-muted-foreground'>
-                      {senderName}
-                    </span>
+                  {fullWidthHtml ? (
+                    <div className='mb-1 flex items-center justify-between gap-2 px-0.5'>
+                      <div className='flex min-w-0 items-center gap-1.5'>
+                        {!sameGroupAsPrevious ? (
+                          <>
+                            <EmailContactAvatar
+                              accountId={props.accountId}
+                              name={senderName}
+                              email={senderEmail}
+                              hasPhoto={senderHasPhoto}
+                              size='sm'
+                            />
+                            <span className='truncate text-[11px] font-medium text-muted-foreground'>
+                              {senderName}
+                            </span>
+                          </>
+                        ) : null}
+                      </div>
+                      <button
+                        type='button'
+                        onClick={() => toggleDetails(message.id)}
+                        aria-expanded={detailsOpen}
+                        title='Show message details'
+                        className='shrink-0 text-[10px] tabular-nums text-muted-foreground transition-colors hover:text-foreground focus-visible:text-foreground'
+                      >
+                        {shortDate}
+                      </button>
+                    </div>
+                  ) : (
+                    !outgoing &&
+                    !sameGroupAsPrevious && (
+                      <span className='mb-1 ml-10 text-[11px] font-medium text-muted-foreground'>
+                        {senderName}
+                      </span>
+                    )
                   )}
 
                   <div
@@ -317,7 +367,7 @@ export function EmailThreadView(props: {
                     )}
                   >
                     {/* Incoming sender avatar aligned to the bottom bubble of a group */}
-                    {!outgoing && (
+                    {!outgoing && !fullWidthHtml && (
                       <div className='flex size-7 shrink-0 items-center justify-center'>
                         {!sameGroupAsNext ? (
                           <EmailContactAvatar
@@ -334,16 +384,20 @@ export function EmailThreadView(props: {
                     <article
                       data-direction={outgoing ? 'outgoing' : 'incoming'}
                       className={cn(
-                        'flex flex-col gap-2 px-3.5 py-2 text-sm leading-relaxed text-pretty',
-                        hasHtml && !outgoing ? 'w-full max-w-[92%]' : 'max-w-[78%]',
-                        outgoing
-                          ? cn(
-                              'bg-info text-info-foreground rounded-[18px]',
-                              !sameGroupAsNext && 'rounded-br-[4px]',
-                            )
+                        'flex min-w-0 flex-col gap-2 text-sm leading-relaxed text-pretty',
+                        fullWidthHtml
+                          ? 'w-full rounded-xl bg-secondary p-1.5 text-secondary-foreground'
                           : cn(
-                              'bg-secondary text-secondary-foreground rounded-[18px]',
-                              !sameGroupAsNext && 'rounded-bl-[4px]',
+                              'max-w-[78%] rounded-[18px] px-3.5 py-2',
+                              outgoing
+                                ? cn(
+                                    'bg-info text-info-foreground',
+                                    !sameGroupAsNext && 'rounded-br-[4px]',
+                                  )
+                                : cn(
+                                    'bg-secondary text-secondary-foreground',
+                                    !sameGroupAsNext && 'rounded-bl-[4px]',
+                                  ),
                             ),
                       )}
                     >
@@ -418,25 +472,31 @@ export function EmailThreadView(props: {
                     </article>
 
                     {/* Subtle hover timestamp / details toggle */}
-                    <button
-                      type='button'
-                      onClick={() => toggleDetails(message.id)}
-                      aria-expanded={detailsOpen}
-                      title='Show message details'
-                      className={cn(
-                        'shrink-0 self-center text-[10px] tabular-nums text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100',
-                        outgoing && 'order-first',
-                      )}
-                    >
-                      {shortDate}
-                    </button>
+                    {!fullWidthHtml && (
+                      <button
+                        type='button'
+                        onClick={() => toggleDetails(message.id)}
+                        aria-expanded={detailsOpen}
+                        title='Show message details'
+                        className={cn(
+                          'shrink-0 self-center text-[10px] tabular-nums text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100',
+                          outgoing && 'order-first',
+                        )}
+                      >
+                        {shortDate}
+                      </button>
+                    )}
                   </div>
 
                   {detailsOpen && (
                     <p
                       className={cn(
                         'mt-1 text-[11px] text-muted-foreground',
-                        outgoing ? 'pr-1 text-right' : 'pl-10 text-left',
+                        outgoing
+                          ? 'pr-1 text-right'
+                          : fullWidthHtml
+                            ? 'pl-1 text-left'
+                            : 'pl-10 text-left',
                       )}
                     >
                       From: {message.from} · To: {message.to || 'me'}
@@ -447,12 +507,11 @@ export function EmailThreadView(props: {
               )
             })
           )}
-          <div ref={bottomRef} />
         </div>
       </div>
 
       {/* Pinned text-message composer */}
-      <div className='shrink-0 border-t border-border bg-background px-4 py-3 sm:px-6'>
+      <div className='shrink-0 border-t border-border bg-background px-4 py-3 @[540px]:px-6'>
         <form
           ref={formRef}
           className='mx-auto flex max-w-2xl flex-col gap-1.5'

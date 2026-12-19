@@ -1124,7 +1124,7 @@ export function AgentModelsPage(
                     {defaultModel ? <ProviderUsageDisplay model={defaultModel} /> : null}
                     {keyModel ? (
                       <form
-                        className='flex flex-col gap-3 rounded-xl bg-secondary/50 p-4 sm:flex-row sm:items-end'
+                        className='flex flex-col gap-3 rounded-xl bg-secondary/50 p-4 @[560px]:flex-row @[560px]:items-end'
                         onSubmit={(event) => {
                           event.preventDefault()
                           void saveProviderKey(group.label)
@@ -1356,7 +1356,7 @@ export function AgentModelsPage(
                   </span>
                 </Field>
                 {!editing ? (
-                  <div className='grid gap-3 sm:grid-cols-2'>
+                  <div className='grid grid-cols-1 gap-3 @[560px]:grid-cols-2'>
                     <Field>
                       <FieldLabel htmlFor='model-provider'>Provider</FieldLabel>
                       <Select
@@ -1571,7 +1571,7 @@ export function AgentModelsPage(
               </>
             ) : null}
             {editing && editScope === 'provider' ? (
-              <div className='flex flex-col gap-2 rounded-lg border border-destructive/30 p-3 sm:flex-row sm:items-center sm:justify-between'>
+              <div className='flex flex-col gap-2 rounded-lg border border-destructive/30 p-3 @[560px]:flex-row @[560px]:items-center @[560px]:justify-between'>
                 <div className='min-w-0'>
                   <p className='text-sm font-medium'>Remove {editing.providerName}</p>
                   <p className='text-xs text-muted-foreground'>

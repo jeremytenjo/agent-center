@@ -13,13 +13,20 @@ const CONTENT_STUDIO_SECTIONS: { id: ContentStudioSection; label: string }[] = [
 ]
 
 /** Agent Center settings for Content Studio that apply across projects. */
-export function ContentStudioSettings(props: { section?: ContentStudioSection }) {
+export function ContentStudioSettings(props: {
+  section?: ContentStudioSection
+  onSectionChange?: (section: ContentStudioSection) => void
+}) {
   const section = props.section ?? 'social-accounts'
   return (
     <Tabs
       value={section}
       onValueChange={(value) => {
         if (!CONTENT_STUDIO_SECTIONS.some((item) => item.id === value)) return
+        if (props.onSectionChange) {
+          props.onSectionChange(value as ContentStudioSection)
+          return
+        }
         window.location.hash = withAgentCenterParams(`#/settings/content-studio/${value}`)
       }}
       className='gap-4'

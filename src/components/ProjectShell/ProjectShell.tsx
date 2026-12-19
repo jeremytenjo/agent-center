@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, type ReactNode } from 'react'
 
 import { AgentSidebar } from '../../pages/AgentCenterPage/AgentSidebar/AgentSidebar'
+import { ProjectRightSidebar } from '../ProjectRightSidebar/ProjectRightSidebar'
 import { useAgentRailOpen } from '../../hooks/useAgentRailOpen/useAgentRailOpen'
 import {
   composerViewWindowWidth,
@@ -104,6 +105,7 @@ export function ProjectShell(props: {
           </SetupConversation.Provider>
         </main>
       </div>
+      {composerView.enabled ? null : <ProjectRightSidebar />}
     </div>
   )
 }

@@ -56,6 +56,7 @@ export function PersonalAssistantSidebar(props: {
   onClearConversation?: () => void
   emptyTitle?: string
   emptyBody?: string
+  embedded?: boolean
 }) {
   const { sidebarWidth, startSidebarResize, resizeSidebarWithKeyboard } =
     useAgentSidebarWidth({ side: 'left' })
@@ -237,11 +238,18 @@ export function PersonalAssistantSidebar(props: {
     )
   }
 
+  const embedded = props.embedded === true
+  const Container = embedded ? 'div' : 'aside'
+
   return (
-    <aside
-      aria-label='Agents'
-      style={{ width: `${sidebarWidth}px` }}
-      className='relative flex h-full min-h-0 shrink-0 flex-col gap-3 border-r border-border/70 bg-background px-4 py-4'
+    <Container
+      aria-label={embedded ? undefined : 'Agents'}
+      style={embedded ? undefined : { width: `${sidebarWidth}px` }}
+      className={
+        embedded
+          ? 'flex min-h-0 min-w-0 flex-1 flex-col gap-3 bg-background px-4 py-3'
+          : 'relative flex h-full min-h-0 shrink-0 flex-col gap-3 border-r border-border/70 bg-background px-4 py-4'
+      }
     >
       {selectedId ? (
         <>
@@ -427,21 +435,23 @@ export function PersonalAssistantSidebar(props: {
         </>
       )}
 
-      <div
-        role='separator'
-        aria-orientation='vertical'
-        aria-label='Resize the agent sidebar'
-        aria-valuemin={300}
-        aria-valuemax={
-          typeof window === 'undefined' ? 640 : Math.min(640, window.innerWidth - 360)
-        }
-        aria-valuenow={sidebarWidth}
-        tabIndex={0}
-        onPointerDown={startSidebarResize}
-        onKeyDown={resizeSidebarWithKeyboard}
-        title='Drag to resize the agent sidebar'
-        className='absolute inset-y-0 right-0 z-20 w-1.5 cursor-col-resize touch-none bg-transparent transition-colors hover:bg-primary/30 focus-visible:bg-primary/40 focus-visible:outline-none'
-      />
+      {embedded ? null : (
+        <div
+          role='separator'
+          aria-orientation='vertical'
+          aria-label='Resize the agent sidebar'
+          aria-valuemin={300}
+          aria-valuemax={
+            typeof window === 'undefined' ? 640 : Math.min(640, window.innerWidth - 360)
+          }
+          aria-valuenow={sidebarWidth}
+          tabIndex={0}
+          onPointerDown={startSidebarResize}
+          onKeyDown={resizeSidebarWithKeyboard}
+          title='Drag to resize the agent sidebar'
+          className='absolute inset-y-0 right-0 z-20 w-1.5 cursor-col-resize touch-none bg-transparent transition-colors hover:bg-primary/30 focus-visible:bg-primary/40 focus-visible:outline-none'
+        />
+      )}
 
       <AlertDialog
         open={pendingDelete !== null}
@@ -466,6 +476,6 @@ export function PersonalAssistantSidebar(props: {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </aside>
+    </Container>
   )
 }

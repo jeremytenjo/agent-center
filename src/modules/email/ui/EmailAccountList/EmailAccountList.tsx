@@ -28,8 +28,8 @@ export function EmailAccountList(props: {
     <div
       className={
         props.compact
-          ? 'mx-auto flex w-full max-w-3xl flex-col gap-5 p-4'
-          : 'mx-auto flex w-full max-w-4xl flex-col gap-6 px-6 py-8'
+          ? '@container mx-auto flex w-full max-w-3xl flex-col gap-5 p-4'
+          : '@container mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-6 @[580px]:px-6 @[580px]:py-8'
       }
     >
       <div className='flex flex-wrap items-center justify-between gap-3'>
@@ -58,7 +58,7 @@ export function EmailAccountList(props: {
           }
         />
       ) : (
-        <div className='grid gap-3 sm:grid-cols-2'>
+        <div className='grid grid-cols-1 gap-3 @[540px]:grid-cols-2'>
           {props.accounts.map((account) => (
             <Card
               key={account.id}

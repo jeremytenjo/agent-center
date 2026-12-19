@@ -9,10 +9,15 @@ import { JobsPanel } from '../../modules/jobs/ui'
 export function PersonalAssistantPage(props: {
   tab: PersonalAssistantTab
   conversationId?: string
-  onNavigate: (to: string) => void
+  onNavigate?: (to: string) => void
+  onOpenConversation?: (conversationId: string) => void
 }) {
   const openChat = (conversationId: string): void => {
-    props.onNavigate(
+    if (props.onOpenConversation) {
+      props.onOpenConversation(conversationId)
+      return
+    }
+    props.onNavigate?.(
       `#/personal-assistant?conversation=${encodeURIComponent(conversationId)}`,
     )
   }

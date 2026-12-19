@@ -73,23 +73,27 @@ function AddWebsiteAction(props: IDockviewHeaderActionsProps) {
  * Dockview, `WebsitePanel`, `WebsiteTab`, toolbar, favorites, and `NativePreview`
  * components, backed by the built-in Default browser profile.
  */
-export function GlobalBrowserPage() {
+export function GlobalBrowserPage(props?: { embedded?: boolean }) {
+  const embedded = props?.embedded === true
   const dock = useRef<DockviewApi | null>(null)
   const dockElement = useRef<HTMLDivElement>(null)
   const layoutReady = useRef(false)
+  const applyingExternalLayout = useRef(false)
+  const lastLayoutJson = useRef<string | null>(null)
   const closedTabs = useRef<ClosedTab[]>([])
 
   useDockTabCycle({ api: dock, container: dockElement })
   useDockviewTabNavigation({ api: dock, container: dockElement })
 
   const save = (): void => {
-    if (!dock.current || !layoutReady.current) return
-    const snapshot = { version: 1, layout: dock.current.toJSON() }
+    if (!dock.current || !layoutReady.current || applyingExternalLayout.current) return
+    const layout = dock.current.toJSON()
+    const serializedLayout = JSON.stringify(layout)
+    if (serializedLayout === lastLayoutJson.current) return
+    lastLayoutJson.current = serializedLayout
+    const snapshot = { version: 1, layout }
     try {
-      window.localStorage.setItem(
-        projectStorageKey({ key: GLOBAL_LAYOUT_STORAGE_KEY }),
-        JSON.stringify(snapshot),
-      )
+      window.localStorage.setItem(GLOBAL_LAYOUT_STORAGE_KEY, JSON.stringify(snapshot))
     } catch {
       /* Keep the current layout. */
     }
@@ -99,6 +103,34 @@ export function GlobalBrowserPage() {
         workspaceId: GLOBAL_WORKSPACE_ID,
       }),
     ).catch(() => undefined)
+  }
+
+  const applyExternalLayout = (props: { value: unknown }): void => {
+    if (!dock.current || !layoutReady.current) return
+    const stored = readWorkspaceLayout({ value: props.value })
+    if (!stored) return
+    const incomingJson = JSON.stringify(stored.layout)
+    if (
+      incomingJson === lastLayoutJson.current ||
+      incomingJson === JSON.stringify(dock.current.toJSON())
+    ) {
+      return
+    }
+    applyingExternalLayout.current = true
+    lastLayoutJson.current = incomingJson
+    try {
+      dock.current.fromJSON(stored.layout as unknown as DockviewLayout)
+      try {
+        window.localStorage.setItem(GLOBAL_LAYOUT_STORAGE_KEY, JSON.stringify(stored))
+      } catch {
+        /* Keep the live layout. */
+      }
+    } catch {
+      /* Ignore incompatible layouts from another view. */
+    } finally {
+      applyingExternalLayout.current = false
+      window.dispatchEvent(new Event('workspace-preview-update'))
+    }
   }
 
   const focusAddressInput = (props: {
@@ -251,15 +283,17 @@ export function GlobalBrowserPage() {
         groupId: opener?.api.group.id,
       })
     })
-    const unsubscribeAgentTab = bridge?.onPreviewAgentTab?.((request) => {
-      let title = 'Agent tab'
-      try {
-        title = new URL(request.url).hostname || title
-      } catch {
-        /* Keep the default title. */
-      }
-      addWebsiteTab({ id: request.panelId, url: request.url, title })
-    })
+    const unsubscribeAgentTab = embedded
+      ? undefined
+      : bridge?.onPreviewAgentTab?.((request) => {
+          let title = 'Agent tab'
+          try {
+            title = new URL(request.url).hostname || title
+          } catch {
+            /* Keep the default title. */
+          }
+          addWebsiteTab({ id: request.panelId, url: request.url, title })
+        })
     const unsubscribeClosed = bridge?.onPreviewClosed?.((request) => {
       if (!request.id.startsWith(GLOBAL_PREVIEW_PREFIX)) return
       const panel = dock.current?.getPanel(request.id.slice(GLOBAL_PREVIEW_PREFIX.length))
@@ -267,15 +301,21 @@ export function GlobalBrowserPage() {
       panel.api.close()
       save()
     })
-    const unsubscribeNewTab = bridge?.onPreviewNewTabRequest?.(() => {
-      addWebsiteTab({})
-    })
-    const unsubscribeCloseTab = bridge?.onPreviewCloseTabRequest?.(() => {
-      closeActiveTab()
-    })
-    const unsubscribeReopenTab = bridge?.onPreviewReopenTab?.(() => {
-      reopenClosedTab()
-    })
+    const unsubscribeNewTab = embedded
+      ? undefined
+      : bridge?.onPreviewNewTabRequest?.(() => {
+          addWebsiteTab({})
+        })
+    const unsubscribeCloseTab = embedded
+      ? undefined
+      : bridge?.onPreviewCloseTabRequest?.(() => {
+          closeActiveTab()
+        })
+    const unsubscribeReopenTab = embedded
+      ? undefined
+      : bridge?.onPreviewReopenTab?.(() => {
+          reopenClosedTab()
+        })
     return () => {
       unsubscribePopup?.()
       unsubscribeAgentTab?.()
@@ -283,6 +323,26 @@ export function GlobalBrowserPage() {
       unsubscribeNewTab?.()
       unsubscribeCloseTab?.()
       unsubscribeReopenTab?.()
+    }
+  }, [embedded])
+
+  useEffect(() => {
+    const unsubscribeDesktop = window.agentCenterDesktop?.onLayoutChanged?.((event) => {
+      if (event.scope !== 'workspace' || event.workspaceId !== GLOBAL_WORKSPACE_ID) return
+      applyExternalLayout({ value: event.layout })
+    })
+    const onStorage = (event: StorageEvent): void => {
+      if (event.key !== GLOBAL_LAYOUT_STORAGE_KEY || !event.newValue) return
+      try {
+        applyExternalLayout({ value: JSON.parse(event.newValue) })
+      } catch {
+        /* Ignore invalid local data. */
+      }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => {
+      unsubscribeDesktop?.()
+      window.removeEventListener('storage', onStorage)
     }
   }, [])
 
@@ -304,6 +364,7 @@ export function GlobalBrowserPage() {
   }, [])
 
   useEffect(() => {
+    if (embedded) return
     const refresh = (): void => {
       const panel = dock.current?.activePanel
       if (!panel) return
@@ -366,7 +427,7 @@ export function GlobalBrowserPage() {
       window.removeEventListener('workspace-reopen-closed-tab', reopenClosedTab)
       window.removeEventListener('keydown', handleKeyDown, true)
     }
-  }, [])
+  }, [embedded])
 
   const togglePin = (props: { panel: IDockviewPanel }): void => {
     const params = (props.panel.params ?? {}) as { pinned?: boolean }
@@ -428,9 +489,11 @@ export function GlobalBrowserPage() {
       try {
         let layout: DockviewLayout | null = null
         try {
-          const local = window.localStorage.getItem(
-            projectStorageKey({ key: GLOBAL_LAYOUT_STORAGE_KEY }),
-          )
+          const local =
+            window.localStorage.getItem(GLOBAL_LAYOUT_STORAGE_KEY) ??
+            window.localStorage.getItem(
+              projectStorageKey({ key: GLOBAL_LAYOUT_STORAGE_KEY }),
+            )
           const stored = local ? readWorkspaceLayout({ value: JSON.parse(local) }) : null
           layout = stored ? (stored.layout as unknown as DockviewLayout) : null
         } catch {

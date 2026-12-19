@@ -53,6 +53,10 @@ export function AppSettingsPage(props: {
   section?: DebugSection
   contentStudioSection?: ContentStudioSection
   typeId?: string
+  onTabChange?: (tab: AppSettingsTab) => void
+  onDebugSectionChange?: (section: DebugSection) => void
+  onContentStudioSectionChange?: (section: ContentStudioSection) => void
+  onSelectType?: (typeId: string | null) => void
 }) {
   const [ready, setReady] = useState(false)
   useLayoutEffect(() => {
@@ -81,6 +85,10 @@ export function AppSettingsPage(props: {
           ? { contentStudioSection: props.contentStudioSection }
           : {})}
         {...(props.typeId ? { typeId: props.typeId } : {})}
+        onTabChange={props.onTabChange}
+        onDebugSectionChange={props.onDebugSectionChange}
+        onContentStudioSectionChange={props.onContentStudioSectionChange}
+        onSelectType={props.onSelectType}
       />
     </SWRConfig>
   )
@@ -91,6 +99,10 @@ function AppSettingsContent(props: {
   section?: DebugSection
   contentStudioSection?: ContentStudioSection
   typeId?: string
+  onTabChange?: (tab: AppSettingsTab) => void
+  onDebugSectionChange?: (section: DebugSection) => void
+  onContentStudioSectionChange?: (section: ContentStudioSection) => void
+  onSelectType?: (typeId: string | null) => void
 }) {
   const { data, error } = useProviderSource()
   const headerActions = useGlobalHeaderActionsTarget()
@@ -102,12 +114,16 @@ function AppSettingsContent(props: {
   const phoneAccess = props.tab === 'phone-access'
   const email = props.tab === 'email'
   return (
-    <div className='flex min-h-0 flex-1 flex-col overflow-y-auto bg-background text-foreground'>
+    <div className='@container flex min-h-0 flex-1 flex-col overflow-y-auto bg-background text-foreground'>
       <main>
         <Tabs
           value={props.tab}
           onValueChange={(value) => {
             if (!APP_SETTINGS_TABS.some((tab) => tab.id === value)) return
+            if (props.onTabChange) {
+              props.onTabChange(value as AppSettingsTab)
+              return
+            }
             window.location.hash = withAgentCenterParams(`#/settings/${value}`)
           }}
           className='gap-0'
@@ -116,7 +132,7 @@ function AppSettingsContent(props: {
             label='Agent Center settings sections'
             tabs={APP_SETTINGS_TABS}
           />
-          <div className='mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6'>
+          <div className='mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-5 @[580px]:px-6 @[580px]:py-6'>
             <p className='max-w-xl text-pretty text-sm text-muted-foreground'>
               {debug
                 ? 'Inspect running project servers and processes on this machine.'
@@ -184,13 +200,26 @@ function AppSettingsContent(props: {
                   key={props.typeId}
                   typeId={props.typeId}
                   scope='global'
+                  onBack={
+                    props.onSelectType ? () => props.onSelectType?.(null) : undefined
+                  }
                 />
               ) : (
-                <AgentTypesPage scope='global' />
+                <AgentTypesPage
+                  scope='global'
+                  onSelectType={
+                    props.onSelectType
+                      ? (typeId) => props.onSelectType?.(typeId)
+                      : undefined
+                  }
+                />
               )}
             </TabsContent>
             <TabsContent value='content-studio' className='flex flex-col gap-6'>
-              <ContentStudioSettings section={props.contentStudioSection} />
+              <ContentStudioSettings
+                section={props.contentStudioSection}
+                onSectionChange={props.onContentStudioSectionChange}
+              />
             </TabsContent>
             <TabsContent value='permissions' className='flex flex-col gap-6'>
               <ComputerUseSetting />
@@ -230,7 +259,10 @@ function AppSettingsContent(props: {
               <EmailSettings />
             </TabsContent>
             <TabsContent value='debug' className='flex flex-col gap-6'>
-              <DebugSettings section={props.section ?? 'terminal-processes'} />
+              <DebugSettings
+                section={props.section ?? 'terminal-processes'}
+                onSectionChange={props.onDebugSectionChange}
+              />
             </TabsContent>
           </div>
         </Tabs>
