@@ -4,6 +4,7 @@ import {
   ChevronRight,
   EllipsisIcon,
   MailIcon,
+  PenSquareIcon,
   RefreshCwIcon,
   StarIcon,
   X,
@@ -27,6 +28,7 @@ import { cn } from '../../../../lib/utils'
 import { apiGet } from '../../../../utils/api'
 import {
   archiveThread,
+  EmailComposeDialog,
   emailThreadPath,
   emailThreadsPath,
   formatEmailDate,
@@ -69,6 +71,7 @@ export function PhoneEmail() {
     { revalidateOnFocus: true },
   )
   const [selectedId, setSelectedId] = useState<string | null>(() => readStoredAccount())
+  const [composeOpen, setComposeOpen] = useState(false)
   const accountList = accounts.data?.accounts ?? []
   const activeAccount =
     accountList.find((item) => item.id === selectedId) ?? accountList[0] ?? null
@@ -181,65 +184,80 @@ export function PhoneEmail() {
           ? { subtitle: activeAccount.email ?? activeAccount.label }
           : {})}
         action={
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
+          <>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <GlassButton
+                  size='md'
+                  icon={<EllipsisIcon />}
+                  aria-label='Email menu'
+                  className='size-11 touch-manipulation !px-0'
+                />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align='end'
+                className='w-64 max-w-[calc(100vw-1.5rem)]'
+              >
+                {accountList.length > 0 ? (
+                  <>
+                    <DropdownMenuLabel>Accounts</DropdownMenuLabel>
+                    <DropdownMenuRadioGroup
+                      value={activeAccount?.id ?? ''}
+                      onValueChange={selectAccount}
+                    >
+                      {accountList.map((account) => (
+                        <DropdownMenuRadioItem
+                          key={account.id}
+                          value={account.id}
+                          className='min-h-11 touch-manipulation py-2'
+                        >
+                          <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
+                            <span className='truncate text-sm font-medium'>
+                              {account.label}
+                            </span>
+                            {account.email && account.email !== account.label ? (
+                              <span className='truncate text-xs text-muted-foreground'>
+                                {account.email}
+                              </span>
+                            ) : null}
+                          </span>
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                    <DropdownMenuSeparator />
+                  </>
+                ) : null}
+                <DropdownMenuItem
+                  className='min-h-11 touch-manipulation py-2 pl-8'
+                  onSelect={() => {
+                    void accounts.mutate()
+                    void threads.mutate()
+                  }}
+                >
+                  <span className='pointer-events-none absolute left-2 flex size-4 items-center justify-center'>
+                    <RefreshCwIcon
+                      aria-hidden='true'
+                      className={cn(
+                        'size-4 shrink-0',
+                        refreshing && 'motion-safe:animate-spin',
+                      )}
+                    />
+                  </span>
+                  <span>Refresh</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {activeAccount ? (
               <GlassButton
                 size='md'
-                icon={<EllipsisIcon />}
-                aria-label='Email menu'
-                className='size-11 touch-manipulation !px-0'
+                material='tinted'
+                icon={<PenSquareIcon />}
+                aria-label='Compose email'
+                className='size-11 touch-manipulation !px-0 bg-primary text-primary-foreground'
+                onClick={() => setComposeOpen(true)}
               />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align='end' className='w-64 max-w-[calc(100vw-1.5rem)]'>
-              {accountList.length > 0 ? (
-                <>
-                  <DropdownMenuLabel>Accounts</DropdownMenuLabel>
-                  <DropdownMenuRadioGroup
-                    value={activeAccount?.id ?? ''}
-                    onValueChange={selectAccount}
-                  >
-                    {accountList.map((account) => (
-                      <DropdownMenuRadioItem
-                        key={account.id}
-                        value={account.id}
-                        className='min-h-11 touch-manipulation py-2'
-                      >
-                        <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
-                          <span className='truncate text-sm font-medium'>
-                            {account.label}
-                          </span>
-                          {account.email && account.email !== account.label ? (
-                            <span className='truncate text-xs text-muted-foreground'>
-                              {account.email}
-                            </span>
-                          ) : null}
-                        </span>
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                  <DropdownMenuSeparator />
-                </>
-              ) : null}
-              <DropdownMenuItem
-                className='min-h-11 touch-manipulation py-2 pl-8'
-                onSelect={() => {
-                  void accounts.mutate()
-                  void threads.mutate()
-                }}
-              >
-                <span className='pointer-events-none absolute left-2 flex size-4 items-center justify-center'>
-                  <RefreshCwIcon
-                    aria-hidden='true'
-                    className={cn(
-                      'size-4 shrink-0',
-                      refreshing && 'motion-safe:animate-spin',
-                    )}
-                  />
-                </span>
-                <span>Refresh</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+            ) : null}
+          </>
         }
       />
       <main className='flex flex-col gap-4 p-3 pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]'>
@@ -412,6 +430,17 @@ export function PhoneEmail() {
         undoing={undoing}
         onUndo={() => void undoArchive()}
       />
+      {activeAccount ? (
+        <EmailComposeDialog
+          open={composeOpen}
+          onOpenChange={setComposeOpen}
+          accountId={activeAccount.id}
+          accountLabel={activeAccount.email ?? activeAccount.label}
+          onSent={() => {
+            void threads.mutate()
+          }}
+        />
+      ) : null}
     </div>
   )
 }

@@ -15,9 +15,19 @@ afterEach(() => {
 function stubPhoneEmailApi() {
   let accountCalls = 0
   let threadCalls = 0
-  const fetch = vi.fn(async (input: string) => {
+  const sentPayloads: {
+    accountId: string
+    to: string
+    subject: string
+    body: string
+  }[] = []
+  const fetch = vi.fn(async (input: string, init?: RequestInit) => {
     const url = new URL(String(input), 'http://localhost')
     const path = url.pathname
+    if (path === '/api/email/send' && init?.method?.toUpperCase() === 'POST') {
+      sentPayloads.push(JSON.parse(String(init.body ?? '{}')))
+      return Response.json({ id: 'sent-1' })
+    }
     if (path === '/api/email/accounts') {
       accountCalls += 1
       return Response.json({
@@ -84,6 +94,7 @@ function stubPhoneEmailApi() {
   return {
     getAccountCalls: () => accountCalls,
     getThreadCalls: () => threadCalls,
+    getSentPayloads: () => sentPayloads,
   }
 }
 
@@ -125,4 +136,41 @@ test('switches email accounts and refreshes from the top-right header menu', asy
 
   await expect.poll(() => api.getAccountCalls()).toBeGreaterThan(accountsBefore)
   await expect.poll(() => api.getThreadCalls()).toBeGreaterThan(threadsBefore)
+})
+
+test('opens the compose dialog from the top-right button and sends an email', async () => {
+  const api = stubPhoneEmailApi()
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+      <PhoneEmail />
+    </SWRConfig>,
+  )
+
+  await expect.element(screen.getByText('Weekend plans')).toBeVisible()
+
+  const composeButton = screen.getByRole('button', { name: 'Compose email' })
+  await expect.element(composeButton).toBeVisible()
+  await composeButton.click()
+
+  await expect.element(screen.getByRole('heading', { name: 'New email' })).toBeVisible()
+  await expect.element(screen.getByText('From alex@gmail.com')).toBeVisible()
+
+  await screen.getByLabelText('To').fill('sam@example.com')
+  await screen.getByLabelText('Subject').fill('Hello from phone')
+  await screen.getByLabelText('Message body').fill('Quick update from my phone.')
+
+  const threadsBefore = api.getThreadCalls()
+  await screen.getByRole('button', { name: 'Send' }).click()
+
+  await expect.poll(() => api.getSentPayloads().length).toBe(1)
+  expect(api.getSentPayloads()[0]).toEqual({
+    accountId: 'personal-gmail',
+    to: 'sam@example.com',
+    subject: 'Hello from phone',
+    body: 'Quick update from my phone.',
+  })
+  await expect.poll(() => api.getThreadCalls()).toBeGreaterThan(threadsBefore)
+  await expect
+    .element(screen.getByRole('heading', { name: 'New email' }))
+    .not.toBeInTheDocument()
 })

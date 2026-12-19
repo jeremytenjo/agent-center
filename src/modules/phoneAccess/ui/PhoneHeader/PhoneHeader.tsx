@@ -13,10 +13,10 @@ export function PhoneHeader(props: {
 }) {
   return (
     <>
-      {/* Fixed opaque top strip suppresses iOS 26's system progressive blur over the header. */}
+      {/* Fixed, hit-testable opaque top strip so WebKit's fixedContainerEdges suppresses iOS 26's progressive blur. */}
       <div
         aria-hidden='true'
-        className='pointer-events-none fixed inset-x-0 top-0 z-30 h-[max(env(safe-area-inset-top,0px),12px)] bg-background'
+        className='fixed inset-x-0 top-0 z-30 h-[max(env(safe-area-inset-top,0px),12px)] bg-background'
       />
       <header className='sticky top-0 z-20 flex shrink-0 items-center gap-2 border-b bg-background pt-[calc(env(safe-area-inset-top,0px)+0.75rem)] pr-[max(env(safe-area-inset-right,0px),0.75rem)] pb-3 pl-[max(env(safe-area-inset-left,0px),0.75rem)]'>
         {props.backHref ? (

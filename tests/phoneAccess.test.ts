@@ -78,7 +78,7 @@ test('the phone may read and save HQ pages, but not analytics, keys or deletes',
   assert.ok(!allowed('GET', '/api/project/media'))
 })
 
-test('personal phone routes allow email reading, replying, and thread agents only', () => {
+test('personal phone routes allow email reading, replying, sending, and thread agents only', () => {
   const allowed = (method: string, pathname: string) =>
     isPersonalPhoneApiRequestAllowed({ method, pathname }).allowed
   assert.ok(allowed('GET', '/api/email/accounts'))
@@ -89,11 +89,15 @@ test('personal phone routes allow email reading, replying, and thread agents onl
   assert.ok(allowed('POST', '/api/email/threads/thread_123/unarchive'))
   assert.ok(allowed('POST', '/api/email/threads/thread_123/labels'))
   assert.ok(allowed('POST', '/api/email/threads/thread_123/conversation'))
+  assert.ok(allowed('POST', '/api/email/send'))
   assert.ok(!allowed('POST', '/api/email/accounts'))
   assert.ok(!allowed('DELETE', '/api/email/accounts/gmail-work'))
   assert.ok(!allowed('POST', '/api/email/threads/thread_123/trash'))
   assert.ok(
     !isPhoneApiRequestAllowed({ method: 'GET', pathname: '/api/email/accounts' }).allowed,
+  )
+  assert.ok(
+    !isPhoneApiRequestAllowed({ method: 'POST', pathname: '/api/email/send' }).allowed,
   )
 })
 
