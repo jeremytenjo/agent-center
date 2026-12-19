@@ -54,6 +54,24 @@ import {
   type EmailThreadsResponse,
 } from '../utils/emailApi/emailApi'
 
+const DEFAULT_EMAIL_ACCOUNT_STORAGE_KEY = 'agent-center.email-default-account'
+
+const readDefaultEmailAccountId = (): string | null => {
+  try {
+    return window.localStorage.getItem(DEFAULT_EMAIL_ACCOUNT_STORAGE_KEY) || null
+  } catch {
+    return null
+  }
+}
+
+const writeDefaultEmailAccountId = (props: { accountId: string }): void => {
+  try {
+    window.localStorage.setItem(DEFAULT_EMAIL_ACCOUNT_STORAGE_KEY, props.accountId)
+  } catch {
+    /* Ignore storage failures. */
+  }
+}
+
 const isEditableTarget = (target: EventTarget | null): boolean => {
   if (!(target instanceof HTMLElement)) return false
   const tag = target.tagName
@@ -82,6 +100,7 @@ export function EmailClient(props: {
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(
     props.initialAccountId ?? null,
   )
+  const [showingAccountsList, setShowingAccountsList] = useState(false)
   const [folder, setFolder] = useState<EmailFolder>('inbox')
   const [searchInput, setSearchInput] = useState('')
   const [submittedQuery, setSubmittedQuery] = useState('')
@@ -104,6 +123,7 @@ export function EmailClient(props: {
   useEffect(() => {
     if (props.initialAccountId !== undefined) {
       setSelectedAccountId(props.initialAccountId || null)
+      if (props.initialAccountId) setShowingAccountsList(false)
     }
   }, [props.initialAccountId])
 
@@ -113,12 +133,22 @@ export function EmailClient(props: {
     }
   }, [props.initialThreadId])
 
+  const storedDefaultId = readDefaultEmailAccountId()
+  const defaultAccount =
+    (storedDefaultId
+      ? accounts.find((account) => account.id === storedDefaultId)
+      : undefined) ??
+    accounts[0] ??
+    null
   const activeAccount =
-    accounts.find((account) => account.id === selectedAccountId) ?? null
+    accounts.find((account) => account.id === selectedAccountId) ??
+    (showingAccountsList ? null : defaultAccount)
 
   const selectAccount = useCallback(
     (accountId: string | null) => {
+      setShowingAccountsList(accountId === null)
       setSelectedAccountId(accountId)
+      if (accountId) writeDefaultEmailAccountId({ accountId })
       setSelectedThreadId(null)
       setFolder('inbox')
       setSearchInput('')

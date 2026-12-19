@@ -86,7 +86,7 @@ export function browserProfileRoutes<TTarget extends BrowserProfileWindowTarget>
       sender: 'appFrame',
       denied: SWITCHING,
       invalid: 'Enter a profile name.',
-      args: [z.object({ name: z.string(), select: z.unknown() })],
+      args: [z.object({ name: z.string(), select: z.unknown().optional() })],
       handle: ({ target, args: [request] }) => {
         const select = request.select === undefined ? true : Boolean(request.select)
         const { profile, snapshot, changed } = createBrowserProfile({

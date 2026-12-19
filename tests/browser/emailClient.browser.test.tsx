@@ -112,12 +112,9 @@ const withCache = (node: React.ReactNode) => (
   <SWRConfig value={{ provider: () => new Map() }}>{node}</SWRConfig>
 )
 
-test('EmailClient lists connected accounts, opens inbox, replies, and archives threads', async () => {
+test('EmailClient opens the default connected account inbox, replies, and archives threads', async () => {
   const { fetch } = stubEmailApi()
   const screen = await render(withCache(<EmailClient />))
-
-  await expect.element(screen.getByText('Connected emails')).toBeVisible()
-  await screen.getByText('alex@acme.dev').click()
 
   await expect.element(screen.getByText('Q4 launch checklist')).toBeVisible()
   await expect.element(screen.getByText('Design review notes')).toBeVisible()

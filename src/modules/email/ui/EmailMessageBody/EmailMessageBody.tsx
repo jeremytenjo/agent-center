@@ -6,6 +6,7 @@ import {
   buildEmailSrcDoc,
   isRichEmailHtml,
 } from './utils/buildEmailSrcDoc/buildEmailSrcDoc'
+import { openEmailLinkInBrowser } from './utils/openEmailLink/openEmailLink'
 import { parseRawMime } from './utils/parseRawMime/parseRawMime'
 import { sanitizeEmailHtml } from './utils/sanitizeEmailHtml/sanitizeEmailHtml'
 
@@ -31,12 +32,12 @@ function PlainTextWithLinks(props: { text: string; className?: string }) {
           const trailingMatch = segment.match(TRAILING_PUNCTUATION)
           const trailing = trailingMatch?.[0] ?? ''
           const href = trailing ? segment.slice(0, -trailing.length) : segment
+          const isMailto = /^mailto:/i.test(href)
           return (
             <Fragment key={index}>
               <a
                 href={href}
-                target='_blank'
-                rel='noopener noreferrer'
+                {...(isMailto ? {} : { target: '_blank', rel: 'noopener noreferrer' })}
                 className='underline underline-offset-2 hover:opacity-80'
                 onClick={(event) => {
                   if (openGlobalBrowser({ url: href }).handled) event.preventDefault()
@@ -192,7 +193,10 @@ export function EmailMessageBody(props: EmailMessageBodyProps) {
       if (!anchor) return
       const href = anchor.getAttribute('href')?.trim()
       if (!href) return
-      if (openGlobalBrowser({ url: href }).handled) {
+      if (
+        openGlobalBrowser({ url: href }).handled ||
+        openEmailLinkInBrowser({ url: href }).handled
+      ) {
         event.preventDefault()
         event.stopPropagation()
       }

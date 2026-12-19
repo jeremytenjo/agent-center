@@ -136,8 +136,8 @@ export function previewRoutes(props: {
         z.object({
           id: z.string(),
           text: z.string(),
-          forward: z.unknown(),
-          findNext: z.unknown(),
+          forward: z.unknown().optional(),
+          findNext: z.unknown().optional(),
         }),
       ],
       handle: ({ target, args: [props] }) => {
@@ -186,8 +186,8 @@ export function previewRoutes(props: {
             width: z.number(),
             height: z.number(),
           }),
-          visible: z.unknown(),
-          handoff: z.unknown(),
+          visible: z.unknown().optional(),
+          handoff: z.unknown().optional(),
         }),
       ],
       handle: ({ target, args: [{ id, bounds, visible, handoff }] }) => {
@@ -208,9 +208,9 @@ export function previewRoutes(props: {
       args: [
         z.object({
           id: z.string(),
-          enabled: z.unknown(),
-          width: z.unknown(),
-          height: z.unknown(),
+          enabled: z.unknown().optional(),
+          width: z.unknown().optional(),
+          height: z.unknown().optional(),
         }),
       ],
       handle: ({ target, args: [props] }) => {

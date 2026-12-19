@@ -6,6 +6,7 @@ import {
   buildEmailSrcDoc,
   isRichEmailHtml,
 } from '../src/modules/email/ui/EmailMessageBody/utils/buildEmailSrcDoc/buildEmailSrcDoc'
+import { openEmailLinkInBrowser } from '../src/modules/email/ui/EmailMessageBody/utils/openEmailLink/openEmailLink'
 import { extractEmailBodyBackground } from '../src/modules/email/ui/EmailMessageBody/utils/sanitizeEmailHtml/sanitizeEmailHtml'
 import { emailMessageSchema } from '../src/schemas/email.schema'
 
@@ -163,4 +164,62 @@ test('emailMessageSchema accepts optional html and rawMime fields', () => {
   })
 
   assert.equal(parsed.html, '<p>Please migrate</p>')
+})
+
+test('openEmailLinkInBrowser opens external links from the top-level document and ignores unsafe or fragment links', () => {
+  const clicked: { href: string; target: string; rel: string; removed: boolean }[] = []
+  const previousDocument = globalThis.document
+  ;(globalThis as unknown as { document: unknown }).document = {
+    createElement: () => {
+      const entry = {
+        href: '',
+        target: '',
+        rel: '',
+        style: { display: '' },
+        removed: false,
+        click: () => {
+          clicked.push({
+            href: entry.href,
+            target: entry.target,
+            rel: entry.rel,
+            removed: entry.removed,
+          })
+        },
+        remove: () => {
+          entry.removed = true
+        },
+      }
+      return entry
+    },
+    body: {
+      appendChild: () => undefined,
+    },
+  }
+
+  try {
+    assert.equal(
+      openEmailLinkInBrowser({ url: 'https://example.com/offer' }).handled,
+      true,
+    )
+    assert.equal(openEmailLinkInBrowser({ url: 'mailto:hi@example.com' }).handled, true)
+    assert.equal(openEmailLinkInBrowser({ url: '#section-1' }).handled, false)
+    assert.equal(openEmailLinkInBrowser({ url: 'javascript:alert(1)' }).handled, false)
+  } finally {
+    ;(globalThis as unknown as { document: unknown }).document = previousDocument
+  }
+
+  assert.deepEqual(clicked, [
+    {
+      href: 'https://example.com/offer',
+      target: '_blank',
+      rel: 'noopener noreferrer',
+      removed: false,
+    },
+    {
+      href: 'mailto:hi@example.com',
+      target: '',
+      rel: '',
+      removed: false,
+    },
+  ])
 })
