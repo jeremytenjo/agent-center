@@ -1,10 +1,14 @@
 import { statfs } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { build } from 'esbuild'
+import { build as viteBuild } from 'vite'
 
 import { desktopBuildOptions } from '../../desktop/desktopBuildOptions/desktopBuildOptions'
 
-/** Builds the desktop host once, so every test launches the current source. */
+/**
+ * Builds the desktop host once, so every test launches the current source,
+ * and the Project Wheel overlay page the host loads from a file.
+ */
 export default async function globalSetup(): Promise<void> {
   await Promise.all(
     [...new Set([tmpdir(), process.cwd()])].map(async (directory) => {
@@ -16,5 +20,8 @@ export default async function globalSetup(): Promise<void> {
         )
     }),
   )
-  await build({ ...desktopBuildOptions().options, logLevel: 'warning' })
+  await Promise.all([
+    build({ ...desktopBuildOptions().options, logLevel: 'warning' }),
+    viteBuild({ mode: 'project-wheel', logLevel: 'warn' }),
+  ])
 }
