@@ -330,6 +330,8 @@ export async function createAgentConversation(props: {
    * conversation it already made instead of making a second one.
    */
   id?: string
+  /** Server-side worktree choice over the type's rule, as handoff implementations need. */
+  agentWorktree?: boolean
 }): Promise<AgentConversation> {
   const input = parseOrThrow({
     schema: agentConversationInputSchema,
@@ -388,12 +390,11 @@ export async function createAgentConversation(props: {
     systemPrompt: type.systemPrompt,
     modelId: input.modelId ?? resolved.modelId,
     effort: input.effort ?? resolved.effort,
-    // The Content Agent edits posts in the repository, so Content Studio shows
-    // its changes live; the Database Update Agent, Custom Agent Creator,
-    // Personal Assistant, Agent Center Assistant, and Task conversations also
-    // run directly in the main checkout rather than an isolated agent worktree.
+    // Content Agent (so Content Studio shows edits live), Database Update Agent, Custom
+    // Agent Creator, Personal Assistant, Agent Center Assistant and Task run in the checkout.
     agentWorktree:
-      input.subject ||
+      props.agentWorktree ??
+      (input.subject ||
       (type.builtIn &&
         (type.id === DATABASE_UPDATE_AGENT_TYPE_ID ||
           type.id === CONTENT_AGENT_TYPE_ID ||
@@ -402,7 +403,7 @@ export async function createAgentConversation(props: {
           type.id === SETUP_ASSISTANT_AGENT_TYPE_ID ||
           type.id === 'task'))
         ? false
-        : (projectConfig.config.workspaces?.agentWorktrees ?? false),
+        : (projectConfig.config.workspaces?.agentWorktrees ?? false)),
     ...(input.subject ? { subject: input.subject } : {}),
     ...(input.workspaceId ? { workspaceId: input.workspaceId } : {}),
     ...(input.workspaceBranch ? { workspaceBranch: input.workspaceBranch } : {}),

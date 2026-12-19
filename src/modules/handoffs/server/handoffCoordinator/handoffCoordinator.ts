@@ -379,6 +379,9 @@ export function createHandoffCoordinator(props: {
         root,
         id: plan.conversationId,
         input: { typeId: 'task', title: plan.title },
+        // Implementations follow the project's worktree setting, unlike Task
+        // conversations a person starts, which always use the checkout.
+        agentWorktree: candidateUsesWorktree,
       })
     if (plan.conversationId !== handoff.destinationConversationId)
       await assignHandoffDestination({
