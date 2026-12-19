@@ -18,6 +18,7 @@ import {
 } from '../../../../../components/ui/collapsible'
 import { FieldGroup } from '../../../../../components/ui/field'
 import type { PublishingRequest } from '../../../../../schemas/publishing.schema'
+import { PortfolioSettings } from '../../SocialAccounts/PortfolioSettings'
 import { SocialAccountsSettings } from '../../SocialAccounts/SocialAccountsSettings'
 import { StudioError, StudioSelect, StudioText } from '../StudioControls'
 import { confirmPublishing, publishingApi, type PublishingCatalog } from './publishingApi'
@@ -91,6 +92,7 @@ export function PublishingAccounts(props: { active: boolean; projectId?: string 
 
   return (
     <div className='flex flex-col gap-6'>
+      <PortfolioSettings />
       <SocialAccountsSettings />
       <Collapsible>
         <CollapsibleTrigger asChild>
