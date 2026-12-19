@@ -12,6 +12,9 @@ tags:
   - mobile
   - pwa
   - email
+media:
+  - path: agent-center-phone-demo.mp4
+    alt: Demo of Agent Center on a phone, showing project navigation, an email thread handed to the assistant, swipe to settle and Undo, and foreground-aware notifications.
 ---
 
 I upgraded the paired phone app for Agent Center so I can triage agent chats and email away from my Mac.
@@ -23,3 +26,5 @@ Opening an email thread lets you read the full conversation, reply inline, star,
 In both project chats and Personal Assistant, you can swipe a conversation left or right to settle it out of your inbox, with an Undo toast at the bottom if you swipe by mistake.
 
 The phone also sends a foreground presence heartbeat while the app is open, so the desktop gateway skips push notifications on a phone you're already looking at.
+
+![Agent Center phone demo](agent-center-phone-demo.mp4)
