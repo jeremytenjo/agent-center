@@ -61,6 +61,8 @@ function Hub(props: {
   item: WheelItem | undefined
   empty: boolean
   radius: number
+  title: string
+  showActions: boolean
   onAddProject: () => void
   onAddExistingProject: () => void
 }) {
@@ -71,7 +73,7 @@ function Hub(props: {
       ? item.project.runningAgents === 0
         ? 'No agents running'
         : `${item.project.runningAgents} agent${item.project.runningAgents === 1 ? '' : 's'} running`
-      : `${item.hidden} more in Projects`
+      : `${item.hidden} more`
   return (
     <g>
       <circle
@@ -91,7 +93,7 @@ function Hub(props: {
           className='flex size-full flex-col items-center justify-center gap-1 px-5 text-center'
         >
           <span className='text-[10px] font-medium tracking-[0.14em] text-muted-foreground uppercase'>
-            Switch project
+            {props.title}
           </span>
           <span
             className={cn(
@@ -104,28 +106,30 @@ function Hub(props: {
           {detail ? (
             <span className='text-xs text-muted-foreground'>{detail}</span>
           ) : null}
-          <div className='pointer-events-auto mt-1 flex flex-col items-center gap-1'>
-            <Button
-              type='button'
-              variant='outline'
-              size='xs'
-              data-wheel-action=''
-              onClick={props.onAddProject}
-            >
-              <PlusIcon data-icon='inline-start' aria-hidden='true' />
-              Add project
-            </Button>
-            <Button
-              type='button'
-              variant='ghost'
-              size='xs'
-              data-wheel-action=''
-              onClick={props.onAddExistingProject}
-            >
-              <FolderOpenIcon data-icon='inline-start' aria-hidden='true' />
-              Add existing project
-            </Button>
-          </div>
+          {props.showActions ? (
+            <div className='pointer-events-auto mt-1 flex flex-col items-center gap-1'>
+              <Button
+                type='button'
+                variant='outline'
+                size='xs'
+                data-wheel-action=''
+                onClick={props.onAddProject}
+              >
+                <PlusIcon data-icon='inline-start' aria-hidden='true' />
+                Add project
+              </Button>
+              <Button
+                type='button'
+                variant='ghost'
+                size='xs'
+                data-wheel-action=''
+                onClick={props.onAddExistingProject}
+              >
+                <FolderOpenIcon data-icon='inline-start' aria-hidden='true' />
+                Add existing project
+              </Button>
+            </div>
+          ) : null}
         </div>
       </foreignObject>
     </g>
@@ -135,11 +139,17 @@ function Hub(props: {
 /**
  * The wheel itself: equal wedges around a hub that names the selection. Only
  * the selected wedge takes a colour, a gradient of its project's accent that
- * grows from the center toward the wedge's outer edge.
+ * grows from the center toward the wedge's outer edge. A More projects wedge
+ * whose wheel is open (`expandedIndex`) keeps a fainter highlight.
  */
 export function ProjectWheel(props: {
   items: WheelItem[]
   selection: number | null
+  expandedIndex?: number | null
+  /** The hub's heading: Switch project on the first wheel, More projects after. */
+  title?: string
+  /** The hub's Add project buttons, shown on the first wheel only. */
+  showActions?: boolean
   accents: Record<string, string>
   onActivate: (index: number) => void
   onAddProject: () => void
@@ -152,7 +162,7 @@ export function ProjectWheel(props: {
   return (
     <svg
       role='menu'
-      aria-label='Switch project'
+      aria-label={props.title ?? 'Switch project'}
       width={WHEEL_SIZE}
       height={WHEEL_SIZE}
       viewBox={`${-half} ${-half} ${WHEEL_SIZE} ${WHEEL_SIZE}`}
@@ -187,6 +197,7 @@ export function ProjectWheel(props: {
       {wedges.map((wedge) => {
         const item = props.items[wedge.index]!
         const selected = props.selection === wedge.index
+        const expanded = !selected && props.expandedIndex === wedge.index
         const accent = props.accents[item.id] ?? FALLBACK_ACCENT
         return (
           <g
@@ -210,7 +221,7 @@ export function ProjectWheel(props: {
               style={{ stroke: accent, strokeOpacity: 0.75 }}
               className={cn(
                 'pointer-events-none transition-opacity duration-150 ease-out motion-reduce:transition-none',
-                selected ? 'opacity-100' : 'opacity-0',
+                selected ? 'opacity-100' : expanded ? 'opacity-50' : 'opacity-0',
               )}
             />
             <foreignObject
@@ -240,6 +251,8 @@ export function ProjectWheel(props: {
         item={props.selection === null ? undefined : props.items[props.selection]}
         empty={props.items.length === 0}
         radius={hubRadius}
+        title={props.title ?? 'Switch project'}
+        showActions={props.showActions ?? true}
         onAddProject={props.onAddProject}
         onAddExistingProject={props.onAddExistingProject}
       />

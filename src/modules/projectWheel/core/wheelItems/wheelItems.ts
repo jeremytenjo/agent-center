@@ -32,3 +32,24 @@ export function wheelItems(props: {
     ],
   }
 }
+
+/**
+ * Every wheel's positions: the first wheel as `wheelItems` lays it out, then
+ * one more wheel per More projects, each holding the projects the previous
+ * one had no room for, with its own More projects while projects remain.
+ */
+export function wheelPages(props: {
+  projects: ProjectWheelProject[]
+  capacity?: number
+}): {
+  pages: WheelItem[][]
+} {
+  const pages: WheelItem[][] = []
+  let remaining = props.projects
+  do {
+    const { items } = wheelItems({ projects: remaining, capacity: props.capacity })
+    pages.push(items)
+    remaining = remaining.slice(items.filter((item) => item.kind === 'project').length)
+  } while (remaining.length > 0)
+  return { pages }
+}

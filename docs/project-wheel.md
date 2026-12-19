@@ -6,11 +6,12 @@ The Project Wheel is a radial project switcher you can open from any app. Hold t
 
 - **Hover, then click.** The wheel opens centered on the pointer, on the display under it. The wedge you point at is highlighted in its project's colour, and pointing past the ring still counts. Nothing opens until you click.
 - **Let go to close.** Releasing the shortcut's modifier closes the wheel without opening anything. A shortcut with no modifier has nothing to hold, so its wheel stays open until you click or press Escape.
-- **Keyboard.** The arrow keys or Tab move the highlight; Enter opens it, and 1–8 open a position directly.
+- **More projects opens another wheel.** Hovering **More projects** opens a second wheel beside the first, in the direction that wedge points, with the projects that did not fit. If there are still more, its own **More projects** opens a third, and so on. Every wheel you open stays open until the wheel closes, so you can go back to an earlier wheel and pick from it. The wheel under the pointer is the one you are choosing from; outside every wheel, the newest one takes the pointer's direction. Near a screen edge a new wheel turns to the nearest direction that keeps it clear of the open wheels. Clicking **More projects** still opens the Projects screen.
+- **Keyboard.** The arrow keys or Tab move the highlight through every open wheel in turn, and reaching **More projects** opens the next wheel; Enter opens the highlighted project, and 1–8 open a position in the newest wheel directly.
 - **Press the shortcut again** while it is open to move to the next wedge, like ⌘ Tab.
 - **Escape**, a click outside the wheel or switching to another app closes it without opening anything.
 
-Projects keep their positions between activations. The wheel uses the project list's order, with pinned projects first. Running agents and recent use never reorder it. It shows up to eight positions. When there is room, the last one is **New project**, which opens the Projects screen with the new project dialog. With more than eight projects, the last position becomes **More projects**, which opens the Projects screen.
+Projects keep their positions between activations. The wheel uses the project list's order, with pinned projects first. Running agents and recent use never reorder it. It shows up to eight positions. With more than eight projects, the last position becomes **More projects**, which opens the next wheel on hover (see above). Each extra wheel holds up to seven projects plus its own **More projects**, or eight when they are the last ones. The **Add project** buttons stay on the first wheel's hub.
 
 Each project shows its logo, or the standard folder icon when it has none, and a status dot:
 
@@ -49,6 +50,7 @@ Going to another Space depends on the macOS setting **System Settings → Deskto
 | Concern                                                        | Where                                                                                    |
 | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | Geometry, selection, ordering, colours, shortcuts, interaction | `src/modules/projectWheel/core` (pure functions, tested in `tests/projectWheel.test.ts`) |
+| Extra wheels: pages, placement, selection across wheels        | `src/modules/projectWheel/core/wheelStack` (tested in `tests/projectWheelStack.test.ts`) |
 | Wheel, overlay page and settings section                       | `src/modules/projectWheel/ui`                                                            |
 | Shortcut, overlay window, activation, state                    | `desktop/projectWheel/` (tested in `tests/projectWheelHost.test.ts`)                     |
 | Wiring into the host's windows and inbox                       | `desktop/main.ts` (`createProjectWheel`)                                                 |

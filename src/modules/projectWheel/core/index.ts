@@ -22,7 +22,18 @@ export {
   SELECTION_HYSTERESIS,
   wedgeAtPoint,
 } from './wedgeAtPoint/wedgeAtPoint'
-export { WHEEL_CAPACITY, wheelItems } from './wheelItems/wheelItems'
+export { WHEEL_CAPACITY, wheelItems, wheelPages } from './wheelItems/wheelItems'
+export {
+  CHILD_WHEEL_DISTANCE,
+  initialWheelStack,
+  reduceWheelStack,
+  stackCenters,
+  wheelAtPoint,
+  type WheelPageShape,
+  type WheelStack,
+  type WheelStackAction,
+  type WheelStackEvent,
+} from './wheelStack/wheelStack'
 export {
   dominantColor,
   FALLBACK_ACCENT,
