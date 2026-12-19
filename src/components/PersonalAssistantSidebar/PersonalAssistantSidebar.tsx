@@ -35,7 +35,9 @@ import type { ListedAgentConversation } from '../../pages/AgentCenterPage/agentC
 import { useAgentSidebarWidth } from '../../pages/AgentCenterPage/useAgentSidebarWidth/useAgentSidebarWidth'
 import { formatAgentRelative } from '../../pages/AgentCenterPage/utils/agentCenterFormat'
 import { PERSONAL_ASSISTANT_TYPE_ID } from '../../schemas/agentType.schema'
+import { useOptimisticSettle } from '../../hooks/useOptimisticSettle/useOptimisticSettle'
 import { apiDelete, apiGet, apiPost } from '../../utils/api'
+import { applyOptimisticArchivedAt } from '../../utils/optimisticSettle/optimisticSettle'
 
 type SidebarResponse = {
   agentConversations?: {
@@ -77,19 +79,25 @@ export function PersonalAssistantSidebar(props: {
     return () => subscription.unsubscribe()
   }, [mutate])
 
+  const { pending: settling, run: runOptimisticSettle } = useOptimisticSettle()
+
   const allConversations = useMemo(() => {
     const groups = data?.agentConversations?.groups ?? []
-    return groups
+    const base = groups
       .flatMap((group) => group.conversations)
       .filter((conversation) => conversation.typeId === PERSONAL_ASSISTANT_TYPE_ID)
-      .sort((a, b) => {
-        if (Boolean(a.pinnedAt) !== Boolean(b.pinnedAt)) return a.pinnedAt ? -1 : 1
-        return (
-          new Date(agentConversationTimestamp(b)).getTime() -
-          new Date(agentConversationTimestamp(a)).getTime()
-        )
-      })
-  }, [data])
+    return applyOptimisticArchivedAt({
+      items: base,
+      pending: settling,
+      keyOf: (conversation) => conversation.id,
+    }).items.sort((a, b) => {
+      if (Boolean(a.pinnedAt) !== Boolean(b.pinnedAt)) return a.pinnedAt ? -1 : 1
+      return (
+        new Date(agentConversationTimestamp(b)).getTime() -
+        new Date(agentConversationTimestamp(a)).getTime()
+      )
+    })
+  }, [data, settling])
 
   const [selectedId, setSelectedId] = useState<string | null>(
     props.conversationId ?? null,
@@ -97,7 +105,6 @@ export function PersonalAssistantSidebar(props: {
   const [search, setSearch] = useState('')
   const [showSettled, setShowSettled] = useState(false)
   const [creating, setCreating] = useState(false)
-  const [settling, setSettling] = useState<Set<string>>(new Set())
   const [pendingDelete, setPendingDelete] = useState<ListedAgentConversation | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
@@ -128,26 +135,28 @@ export function PersonalAssistantSidebar(props: {
     action: 'read' | 'unread' | 'pin' | 'unpin' | 'archive' | 'unarchive',
   ): Promise<void> => {
     setActionError(null)
-    if (action === 'archive' || action === 'unarchive') {
-      setSettling((previous) => new Set(previous).add(conversationId))
-    }
-    try {
-      await apiPost({
-        path: `/api/agent-conversations/${encodeURIComponent(conversationId)}/inbox`,
-        body: { action },
-      })
-      await mutate()
-    } catch (failure) {
-      setActionError(failure instanceof Error ? failure.message : String(failure))
-    } finally {
-      if (action === 'archive' || action === 'unarchive') {
-        setSettling((previous) => {
-          const next = new Set(previous)
-          next.delete(conversationId)
-          return next
+    const send = async (): Promise<{ ok: boolean }> => {
+      try {
+        await apiPost({
+          path: `/api/agent-conversations/${encodeURIComponent(conversationId)}/inbox`,
+          body: { action },
         })
+        await mutate()
+        return { ok: true }
+      } catch (failure) {
+        setActionError(failure instanceof Error ? failure.message : String(failure))
+        return { ok: false }
       }
     }
+    if (action === 'archive' || action === 'unarchive') {
+      await runOptimisticSettle({
+        key: conversationId,
+        settled: action === 'unarchive',
+        request: send,
+      })
+      return
+    }
+    await send()
   }
 
   const openChat = (conversation: ListedAgentConversation): void => {

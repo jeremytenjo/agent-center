@@ -107,6 +107,11 @@ import {
 } from '../utils/agentCenterFormat'
 import { FeatureListSkeleton } from '../AgentCenterSkeletons/AgentCenterSkeletons'
 import { type SettleTarget, SettleToast, settleKey } from '../SettleToast/SettleToast'
+import { useOptimisticSettle } from '../../../hooks/useOptimisticSettle/useOptimisticSettle'
+import {
+  applyOptimisticConversationGroups,
+  applyOptimisticFeatureAgents,
+} from '../../../utils/optimisticSettle/optimisticSettle'
 
 export function AgentConversationErrors(props: {
   data: ListedAgentConversations | null
@@ -176,29 +181,35 @@ export function AgentSidebar(props: {
     })
     return () => subscription.unsubscribe()
   }, [mutateAgents])
-  const features = agentsData?.features ?? null
+  const { pending: settling, run: runOptimisticSettle } = useOptimisticSettle()
+  const features = useMemo(
+    () =>
+      applyOptimisticFeatureAgents({ features: agentsData?.features, pending: settling })
+        .features,
+    [agentsData?.features, settling],
+  )
   const agentConversations = useMemo(() => {
-    const data = agentsData?.agentConversations
-    if (!data || !props.workspace) return data ?? null
+    const raw = applyOptimisticConversationGroups({
+      data: agentsData?.agentConversations,
+      pending: settling,
+    }).data
+    if (!raw || !props.workspace) return raw
+    const ws = props.workspace
     return {
-      ...data,
-      groups: data.groups.map((group) => ({
+      ...raw,
+      groups: raw.groups.map((group) => ({
         ...group,
-        conversations: group.conversations.filter((conversation) => {
-          if (!conversation.workspaceId)
-            return (
-              props.workspace?.id === 'main' ||
+        conversations: group.conversations.filter((conversation) =>
+          !conversation.workspaceId
+            ? ws.id === 'main' ||
               conversation.typeId === SETUP_ASSISTANT_AGENT_TYPE_ID ||
               (conversation.typeId === 'task' && conversation.title === 'Project setup')
-            )
-          return (
-            conversation.workspaceId === props.workspace?.id &&
-            (conversation.workspaceBranch ?? null) === props.workspace?.branch
-          )
-        }),
+            : conversation.workspaceId === ws.id &&
+              (conversation.workspaceBranch ?? null) === ws.branch,
+        ),
       })),
     }
-  }, [agentsData?.agentConversations, props.workspace?.id, props.workspace?.branch])
+  }, [agentsData?.agentConversations, props.workspace, settling])
   const error = agentsRequestError
     ? agentsRequestError instanceof Error
       ? agentsRequestError.message
@@ -305,10 +316,6 @@ export function AgentSidebar(props: {
     /** The header button also closed the item; undo opens it again. */
     reopen: boolean
   } | null>(null)
-  // Items whose settle or un-settle request is in flight. The ref guards
-  // against a second click before the state update renders.
-  const settlingKeys = useRef(new Set<string>())
-  const [settling, setSettling] = useState<ReadonlySet<string>>(() => new Set())
   useEffect(() => {
     if (!settleToast) return
     const timer = window.setTimeout(() => setSettleToast(null), 8000)
@@ -316,9 +323,7 @@ export function AgentSidebar(props: {
   }, [settleToast])
   const lastAgentActivity = useRef<Map<string, string | undefined>>(new Map())
   const notificationsReady = useRef(false)
-  const load = useCallback(() => {
-    void mutateAgents()
-  }, [mutateAgents])
+  const load = useCallback(() => mutateAgents(), [mutateAgents])
   const { data: featureModelSettings } = useSWR<AgentModelSettingsView>(
     selectedFeature ? '/api/agent-models' : null,
     (path: string) => apiGet<AgentModelSettingsView>({ path }),
@@ -787,41 +792,36 @@ export function AgentSidebar(props: {
     })
     await load()
   }
-  /**
-   * Settle or un-settle a conversation or agent. Every settle button goes
-   * through here: the button shows a spinner while the request runs, and
-   * settling offers an undo toast.
-   */
   const toggleSettled = async (props: {
     target: SettleTarget
     settled: boolean
-    /** Runs after a successful settle, such as closing the open item. */
     onSettled?: () => void
   }): Promise<{ ok: boolean }> => {
     const key = settleKey({ target: props.target })
-    if (settlingKeys.current.has(key)) return { ok: false }
-    settlingKeys.current.add(key)
-    setSettling(new Set(settlingKeys.current))
-    try {
-      const action = props.settled ? 'unarchive' : 'archive'
-      const { ok } =
-        props.target.kind === 'conversation'
-          ? await conversationInbox(props.target.conversationId, action)
-          : await inboxAction(props.target.feature, { id: props.target.agentId }, action)
-      if (!ok) return { ok }
-      if (props.settled) {
-        setSettleToast((toast) =>
-          toast && settleKey({ target: toast.target }) === key ? null : toast,
-        )
-        return { ok }
-      }
-      setSettleToast({ target: props.target, reopen: Boolean(props.onSettled) })
-      props.onSettled?.()
-      return { ok }
-    } finally {
-      settlingKeys.current.delete(key)
-      setSettling(new Set(settlingKeys.current))
-    }
+    const clearToast = () =>
+      setSettleToast((toast) =>
+        toast && settleKey({ target: toast.target }) === key ? null : toast,
+      )
+    return runOptimisticSettle({
+      key,
+      settled: props.settled,
+      onStart: () => {
+        if (props.settled) clearToast()
+        else {
+          setSettleToast({ target: props.target, reopen: Boolean(props.onSettled) })
+          props.onSettled?.()
+        }
+      },
+      onFailure: () => {
+        if (!props.settled) clearToast()
+      },
+      request: () => {
+        const action = props.settled ? 'unarchive' : 'archive'
+        return props.target.kind === 'conversation'
+          ? conversationInbox(props.target.conversationId, action)
+          : inboxAction(props.target.feature, { id: props.target.agentId }, action)
+      },
+    })
   }
   const selectedAgentSettling = Boolean(
     currentFeature &&
