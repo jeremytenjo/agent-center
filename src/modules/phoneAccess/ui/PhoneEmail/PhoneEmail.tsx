@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import useSWR from 'swr'
+import useSWRInfinite from 'swr/infinite'
 import {
   ChevronRight,
   EllipsisIcon,
+  Loader2Icon,
   MailIcon,
   PenSquareIcon,
   RefreshCwIcon,
@@ -98,18 +100,56 @@ export function PhoneEmail() {
     }
   }, [activeAccount, selectedId])
 
-  const threadsKey = activeAccount
-    ? ([
+  const threads = useSWRInfinite<EmailThreadsResponse>(
+    (index, previous: EmailThreadsResponse | null) => {
+      if (!activeAccount) return null
+      if (index > 0 && !previous?.nextPageToken) return null
+      return [
         'personal',
-        emailThreadsPath({ accountId: activeAccount.id, folder: 'inbox' }),
-      ] as [string, string])
-    : null
-
-  const threads = useSWR<EmailThreadsResponse>(
-    threadsKey,
+        emailThreadsPath({
+          accountId: activeAccount.id,
+          folder: 'inbox',
+          ...(index > 0 && previous?.nextPageToken
+            ? { pageToken: previous.nextPageToken }
+            : {}),
+        }),
+      ] as [string, string]
+    },
     ([, path]: [string, string]) => apiGet<EmailThreadsResponse>({ path }),
-    { revalidateOnFocus: true, keepPreviousData: true },
+    { revalidateOnFocus: true, revalidateFirstPage: true },
   )
+
+  const pages = threads.data ?? []
+  const allThreads = useMemo(() => {
+    const seen = new Set<string>()
+    const list: EmailThreadsResponse['threads'] = []
+    pages.forEach((page) => {
+      page.threads.forEach((thread) => {
+        if (seen.has(thread.id)) return
+        seen.add(thread.id)
+        list.push(thread)
+      })
+    })
+    return list
+  }, [pages])
+  const hasMore = Boolean(pages.at(-1)?.nextPageToken)
+  const loadingMore = threads.isValidating && threads.size > pages.length
+  const loadMoreRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const sentinel = loadMoreRef.current
+    if (!sentinel || !hasMore || loadingMore) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          void threads.setSize((current) => current + 1)
+        }
+      },
+      { rootMargin: '400px 0px' },
+    )
+    observer.observe(sentinel)
+    return () => observer.disconnect()
+  }, [hasMore, loadingMore, threads.setSize, allThreads.length])
 
   const contactPhotosKey = activeAccount
     ? (['personal', emailContactPhotosPath({ accountId: activeAccount.id })] as [
@@ -154,15 +194,13 @@ export function PhoneEmail() {
   )
 
   const withoutThread = (
-    current: EmailThreadsResponse | undefined,
+    current: EmailThreadsResponse[] | undefined,
     id: string,
-  ): EmailThreadsResponse | undefined =>
-    current
-      ? {
-          ...current,
-          threads: current.threads.filter((item) => item.id !== id),
-        }
-      : current
+  ): EmailThreadsResponse[] | undefined =>
+    current?.map((page) => ({
+      ...page,
+      threads: page.threads.filter((item) => item.id !== id),
+    }))
 
   const archive = async (id: string, title: string): Promise<void> => {
     if (!activeAccount) return
@@ -178,7 +216,7 @@ export function PhoneEmail() {
           return withoutThread(current, id)
         },
         {
-          optimisticData: (current) => withoutThread(current, id) ?? { threads: [] },
+          optimisticData: (current) => withoutThread(current, id) ?? [],
           rollbackOnError: true,
           populateCache: true,
           revalidate: true,
@@ -356,7 +394,7 @@ export function PhoneEmail() {
                   </button>
                 </div>
               ) : null}
-              {threads.error ? (
+              {threads.error && pages.length === 0 ? (
                 <ErrorState
                   message={
                     threads.error instanceof Error
@@ -367,116 +405,144 @@ export function PhoneEmail() {
                 />
               ) : !threads.data ? (
                 <PhoneEmailInboxSkeleton />
-              ) : threads.data.threads.length === 0 ? (
+              ) : allThreads.length === 0 ? (
                 <p className='p-8 text-center text-sm text-pretty text-muted-foreground'>
                   Inbox is empty for {activeAccount.label}.
                 </p>
               ) : (
-                <ul
-                  role='list'
-                  aria-label='Inbox conversations'
-                  className='phone-swipe-list flex flex-col gap-2'
-                >
-                  {threads.data.threads.map((thread) => {
-                    const sender = formatSenderName({ from: thread.from }).name
-                    const senderEmail = extractEmailAddress({ raw: thread.from }).email
-                    const hasPhoto = Boolean(
-                      senderEmail && contactPhotoEmails.has(senderEmail),
-                    )
-                    const date = formatEmailDate({ date: thread.date }).label
-                    const title = thread.subject || sender
-                    return (
-                      <PhoneSwipeToSettleRow
-                        key={thread.id}
-                        id={thread.id}
-                        label={title}
-                        action='archive'
-                        onSettle={(id) => void archive(id, title)}
-                      >
-                        <a
-                          href={phoneHref({
-                            name: 'emailThread',
-                            accountId: activeAccount.id,
-                            threadId: thread.id,
-                          })}
-                          onPointerDown={() =>
-                            preloadPhoneEndpoint({
-                              scope: 'personal',
-                              path: emailThreadPath({
-                                accountId: activeAccount.id,
-                                threadId: thread.id,
-                              }),
-                            })
-                          }
-                          className='flex min-h-20 touch-manipulation items-center gap-3 rounded-xl border bg-card px-3.5 py-3 transition-colors active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                <>
+                  <ul
+                    role='list'
+                    aria-label='Inbox conversations'
+                    className='phone-swipe-list flex flex-col gap-2'
+                  >
+                    {allThreads.map((thread) => {
+                      const sender = formatSenderName({ from: thread.from }).name
+                      const senderEmail = extractEmailAddress({ raw: thread.from }).email
+                      const hasPhoto = Boolean(
+                        senderEmail && contactPhotoEmails.has(senderEmail),
+                      )
+                      const date = formatEmailDate({ date: thread.date }).label
+                      const title = thread.subject || sender
+                      return (
+                        <PhoneSwipeToSettleRow
+                          key={thread.id}
+                          id={thread.id}
+                          label={title}
+                          action='archive'
+                          onSettle={(id) => void archive(id, title)}
                         >
-                          <span className='flex shrink-0 items-center gap-1.5'>
-                            <span
-                              aria-label={thread.unread ? 'Unread' : undefined}
-                              aria-hidden={thread.unread ? undefined : 'true'}
-                              className={cn(
-                                'size-2 shrink-0 rounded-full',
-                                thread.unread ? 'bg-info' : 'bg-transparent',
-                              )}
-                            />
-                            <EmailContactAvatar
-                              accountId={activeAccount.id}
-                              name={sender}
-                              email={senderEmail}
-                              hasPhoto={hasPhoto}
-                              size='lg'
-                            />
-                          </span>
-                          <span className='flex min-w-0 flex-1 flex-col gap-1'>
-                            <span className='flex items-center gap-2'>
+                          <a
+                            href={phoneHref({
+                              name: 'emailThread',
+                              accountId: activeAccount.id,
+                              threadId: thread.id,
+                            })}
+                            onPointerDown={() =>
+                              preloadPhoneEndpoint({
+                                scope: 'personal',
+                                path: emailThreadPath({
+                                  accountId: activeAccount.id,
+                                  threadId: thread.id,
+                                }),
+                              })
+                            }
+                            className='flex min-h-20 touch-manipulation items-center gap-3 rounded-xl border bg-card px-3.5 py-3 transition-colors active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                          >
+                            <span className='flex shrink-0 items-center gap-1.5'>
+                              <span
+                                aria-label={thread.unread ? 'Unread' : undefined}
+                                aria-hidden={thread.unread ? undefined : 'true'}
+                                className={cn(
+                                  'size-2 shrink-0 rounded-full',
+                                  thread.unread ? 'bg-info' : 'bg-transparent',
+                                )}
+                              />
+                              <EmailContactAvatar
+                                accountId={activeAccount.id}
+                                name={sender}
+                                email={senderEmail}
+                                hasPhoto={hasPhoto}
+                                size='lg'
+                              />
+                            </span>
+                            <span className='flex min-w-0 flex-1 flex-col gap-1'>
+                              <span className='flex items-center gap-2'>
+                                <span
+                                  className={cn(
+                                    'min-w-0 flex-1 truncate text-sm',
+                                    thread.unread ? 'font-semibold' : 'font-medium',
+                                  )}
+                                >
+                                  {sender}
+                                </span>
+                                {thread.starred ? (
+                                  <StarIcon
+                                    aria-label='Starred'
+                                    className='size-3.5 shrink-0 fill-warning text-warning'
+                                  />
+                                ) : null}
+                                {thread.messageCount > 1 ? (
+                                  <Badge
+                                    variant='secondary'
+                                    className='px-1.5 text-[11px]'
+                                  >
+                                    {thread.messageCount}
+                                  </Badge>
+                                ) : null}
+                                <span className='shrink-0 text-xs text-muted-foreground'>
+                                  {date}
+                                </span>
+                              </span>
                               <span
                                 className={cn(
-                                  'min-w-0 flex-1 truncate text-sm',
-                                  thread.unread ? 'font-semibold' : 'font-medium',
+                                  'truncate text-sm',
+                                  thread.unread
+                                    ? 'font-medium text-foreground'
+                                    : 'text-foreground/90',
                                 )}
                               >
-                                {sender}
+                                {thread.subject || '(No subject)'}
                               </span>
-                              {thread.starred ? (
-                                <StarIcon
-                                  aria-label='Starred'
-                                  className='size-3.5 shrink-0 fill-warning text-warning'
-                                />
+                              {thread.snippet ? (
+                                <span className='truncate text-xs text-muted-foreground'>
+                                  {thread.snippet}
+                                </span>
                               ) : null}
-                              {thread.messageCount > 1 ? (
-                                <Badge variant='secondary' className='px-1.5 text-[11px]'>
-                                  {thread.messageCount}
-                                </Badge>
-                              ) : null}
-                              <span className='shrink-0 text-xs text-muted-foreground'>
-                                {date}
-                              </span>
                             </span>
-                            <span
-                              className={cn(
-                                'truncate text-sm',
-                                thread.unread
-                                  ? 'font-medium text-foreground'
-                                  : 'text-foreground/90',
-                              )}
-                            >
-                              {thread.subject || '(No subject)'}
-                            </span>
-                            {thread.snippet ? (
-                              <span className='truncate text-xs text-muted-foreground'>
-                                {thread.snippet}
-                              </span>
-                            ) : null}
-                          </span>
-                          <ChevronRight
-                            aria-hidden='true'
-                            className='size-4 shrink-0 text-muted-foreground'
-                          />
-                        </a>
-                      </PhoneSwipeToSettleRow>
-                    )
-                  })}
-                </ul>
+                            <ChevronRight
+                              aria-hidden='true'
+                              className='size-4 shrink-0 text-muted-foreground'
+                            />
+                          </a>
+                        </PhoneSwipeToSettleRow>
+                      )
+                    })}
+                  </ul>
+                  {hasMore || loadingMore ? (
+                    <div
+                      ref={loadMoreRef}
+                      className='flex min-h-10 items-center justify-center py-2 text-xs text-muted-foreground'
+                    >
+                      {loadingMore ? (
+                        <Loader2Icon
+                          aria-label='Loading more emails'
+                          className='size-4 motion-safe:animate-spin'
+                        />
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {threads.error && pages.length > 0 ? (
+                    <ErrorState
+                      message={
+                        threads.error instanceof Error
+                          ? threads.error.message
+                          : String(threads.error)
+                      }
+                      onRetry={() => void threads.mutate()}
+                    />
+                  ) : null}
+                </>
               )}
             </section>
           ) : null}
@@ -494,7 +560,7 @@ export function PhoneEmail() {
           key={activeAccount.id}
           accountId={activeAccount.id}
           accountLabel={activeAccount.email ?? activeAccount.label}
-          loadedThreads={threads.data?.threads ?? []}
+          loadedThreads={allThreads}
           contactPhotoEmails={contactPhotoEmails}
           onClose={() => setSearchOpen(false)}
         />

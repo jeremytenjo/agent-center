@@ -1,6 +1,8 @@
+import { useEffect, useRef } from 'react'
 import {
   ArchiveIcon,
   InboxIcon,
+  Loader2Icon,
   MailIcon,
   MailOpenIcon,
   MessageSquareIcon,
@@ -53,6 +55,24 @@ export function EmailThreadList(props: {
   onToggleUnread: (thread: EmailThreadSummary) => void
   onToggleStar: (thread: EmailThreadSummary) => void
 }) {
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const loadMoreRef = useRef<HTMLDivElement>(null)
+  const { hasMore, loading, onLoadMore } = props
+  const threadCount = props.threads.length
+
+  useEffect(() => {
+    const sentinel = loadMoreRef.current
+    if (!sentinel || !hasMore || loading) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) onLoadMore()
+      },
+      { root: scrollRef.current, rootMargin: '240px 0px' },
+    )
+    observer.observe(sentinel)
+    return () => observer.disconnect()
+  }, [hasMore, loading, onLoadMore, threadCount])
+
   return (
     <div className='flex h-full min-h-0 flex-col border-r border-border bg-background'>
       <div className='flex flex-col gap-2 border-b border-border p-3'>
@@ -116,7 +136,7 @@ export function EmailThreadList(props: {
         </div>
       </div>
 
-      <div className='min-h-0 flex-1 overflow-y-auto py-1.5'>
+      <div ref={scrollRef} className='min-h-0 flex-1 overflow-y-auto py-1.5'>
         {props.error ? (
           <div role='alert' className='p-4 text-xs text-destructive'>
             {props.error}
@@ -299,11 +319,21 @@ export function EmailThreadList(props: {
             })}
           </ul>
         )}
-        {props.hasMore && (
-          <div className='p-3 text-center'>
-            <Button size='sm' variant='outline' onClick={props.onLoadMore}>
-              Load more
-            </Button>
+        {(props.hasMore || (props.loading && props.threads.length > 0)) && (
+          <div
+            ref={loadMoreRef}
+            className='flex min-h-10 items-center justify-center p-3 text-center text-xs text-muted-foreground'
+          >
+            {props.loading ? (
+              <Loader2Icon
+                aria-label='Loading more emails'
+                className='size-4 motion-safe:animate-spin'
+              />
+            ) : (
+              <Button size='sm' variant='outline' onClick={props.onLoadMore}>
+                Load more
+              </Button>
+            )}
           </div>
         )}
       </div>
