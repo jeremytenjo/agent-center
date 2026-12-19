@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDown } from 'lucide-react'
+import { AlertCircle, ArrowDown, MessageSquare, X } from 'lucide-react'
 
-import { Button } from '../../../../components/ui/button'
+import { GlassButton } from '../../../../../vendor/liquid-glass'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { ErrorState } from '../../../../components/ui/Ui'
 import { AgentQuestionCard } from '../../../../components/AgentInteractionCards/AgentInteractionCards'
@@ -108,7 +108,7 @@ export function PhoneChat(props: {
     onScroll()
     element.addEventListener('scroll', onScroll, { passive: true })
     return () => element.removeEventListener('scroll', onScroll)
-  }, [props.loaded])
+  }, [props.loaded, messageCount])
 
   const send = async (text: string): Promise<void> => {
     const message = text.trim()
@@ -191,7 +191,14 @@ export function PhoneChat(props: {
     >
       <PhoneHeader
         title={props.title}
-        {...(props.subtitle ? { subtitle: props.subtitle } : {})}
+        {...(props.busy
+          ? {
+              subtitle: props.progress || props.subtitle || 'Working…',
+              status: 'working' as const,
+            }
+          : props.subtitle
+            ? { subtitle: props.subtitle }
+            : {})}
         backHref={props.backHref}
       />
       {!props.loaded ? (
@@ -237,16 +244,24 @@ export function PhoneChat(props: {
             }
             scrollRef={scrollRef}
             empty={
-              <p className='p-6 text-center text-sm text-muted-foreground'>
-                Write the first message below.
-              </p>
+              <div className='flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center'>
+                <span
+                  aria-hidden='true'
+                  className='flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground'
+                >
+                  <MessageSquare className='size-5' />
+                </span>
+                <p className='text-sm text-pretty text-muted-foreground'>
+                  Write a message below to start the conversation.
+                </p>
+              </div>
             }
           />
           {showJumpToBottom ? (
-            <Button
+            <GlassButton
               type='button'
-              size='icon'
-              variant='secondary'
+              size='md'
+              icon={<ArrowDown />}
               aria-label='Jump to latest message'
               onClick={() =>
                 scrollRef.current?.scrollTo({
@@ -254,22 +269,36 @@ export function PhoneChat(props: {
                   behavior: 'smooth',
                 })
               }
-              className='absolute right-3 bottom-3 size-9 touch-manipulation rounded-full border shadow-md'
-            >
-              <ArrowDown className='size-4' />
-            </Button>
+              className='absolute right-3 bottom-3 size-11 touch-manipulation !px-0 shadow-lg'
+            />
           ) : null}
         </div>
       )}
       {props.runtimeError ? (
-        <p role='alert' className='shrink-0 px-3 text-xs text-pretty text-destructive'>
-          {props.runtimeError}
-        </p>
+        <div
+          role='alert'
+          className='mx-3 mb-2 flex shrink-0 items-start gap-2 rounded-xl border border-destructive/25 bg-destructive/10 px-3 py-2 text-xs text-pretty text-destructive'
+        >
+          <AlertCircle aria-hidden='true' className='mt-0.5 size-3.5 shrink-0' />
+          <span className='min-w-0 flex-1'>{props.runtimeError}</span>
+        </div>
       ) : null}
       {actionError ? (
-        <p role='alert' className='shrink-0 px-3 text-xs text-pretty text-destructive'>
-          {actionError}
-        </p>
+        <div
+          role='alert'
+          className='mx-3 mb-2 flex shrink-0 items-start gap-2 rounded-xl border border-destructive/25 bg-destructive/10 px-3 py-2 text-xs text-pretty text-destructive'
+        >
+          <AlertCircle aria-hidden='true' className='mt-0.5 size-3.5 shrink-0' />
+          <span className='min-w-0 flex-1'>{actionError}</span>
+          <button
+            type='button'
+            aria-label='Dismiss error'
+            onClick={() => setActionError(null)}
+            className='-my-1 -mr-1 flex size-7 shrink-0 touch-manipulation items-center justify-center rounded-lg hover:bg-destructive/15'
+          >
+            <X className='size-3.5' />
+          </button>
+        </div>
       ) : null}
       {props.question ? (
         <div className='max-h-[50%] shrink-0 overflow-y-auto px-3 pt-2'>

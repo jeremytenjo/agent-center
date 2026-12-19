@@ -1,5 +1,5 @@
 import { useId, useRef } from 'react'
-import { ArrowUp, Square } from 'lucide-react'
+import { ArrowUp, Loader2Icon, Square } from 'lucide-react'
 
 import { GlassButton } from '../../../../../../vendor/liquid-glass'
 import { cn } from '../../../../../lib/utils'
@@ -30,7 +30,7 @@ export function PhoneComposer(props: {
     <form
       ref={formRef}
       className={cn(
-        'shrink-0 border-t bg-background/95 px-3 pt-2 backdrop-blur',
+        'shrink-0 border-t bg-background/95 pt-2 pr-[max(env(safe-area-inset-right,0px),0.75rem)] pl-[max(env(safe-area-inset-left,0px),0.75rem)] backdrop-blur-md',
         props.keyboardOpen ? 'pb-2' : 'pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)]',
       )}
       onSubmit={(event) => {
@@ -66,11 +66,18 @@ export function PhoneComposer(props: {
           <GlassButton
             type='button'
             size='md'
-            icon={<Square />}
-            aria-label='Stop'
+            material='tinted'
+            icon={
+              props.stopping ? (
+                <Loader2Icon className='motion-safe:animate-spin' />
+              ) : (
+                <Square className='fill-current' />
+              )
+            }
+            aria-label={props.stopping ? 'Stopping' : 'Stop'}
             disabled={props.stopping}
             onClick={props.onStop}
-            className='w-10 !px-0 shrink-0 touch-manipulation'
+            className='size-10 shrink-0 touch-manipulation !px-0 bg-destructive/20 text-destructive'
           />
         ) : (
           <GlassButton
@@ -80,7 +87,7 @@ export function PhoneComposer(props: {
             icon={<ArrowUp />}
             aria-label='Send'
             disabled={!canSend}
-            className='w-10 !px-0 shrink-0 touch-manipulation bg-primary text-primary-foreground'
+            className='size-10 shrink-0 touch-manipulation !px-0 bg-primary text-primary-foreground'
           />
         )}
       </div>

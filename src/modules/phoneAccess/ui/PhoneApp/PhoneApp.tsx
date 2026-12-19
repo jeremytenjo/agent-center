@@ -107,7 +107,7 @@ export function PhoneApp() {
   if (route.name === 'settings')
     return (
       <>
-        <PhoneSettings />
+        <PhoneSettings deviceName={session.data.device?.name} />
         <PhoneBottomTabs active='settings' />
       </>
     )

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Bell, BellOff } from 'lucide-react'
+import { Bell, BellOff, X } from 'lucide-react'
 
 import { GlassButton, GlassCard } from '../../../../../vendor/liquid-glass'
+import { Skeleton } from '../../../../components/ui/skeleton'
 import {
   readPushState,
   removePushSubscription,
@@ -15,6 +16,16 @@ type State =
   | { name: 'blocked' }
   | { name: 'off' }
   | { name: 'on' }
+
+const DISMISS_KEY = 'phone-notifications-banner-dismissed'
+
+const isDismissed = (): boolean => {
+  try {
+    return sessionStorage.getItem(DISMISS_KEY) === '1'
+  } catch {
+    return false
+  }
+}
 
 const standalone = (): boolean =>
   window.matchMedia('(display-mode: standalone)').matches ||
@@ -53,9 +64,17 @@ async function currentState(): Promise<State> {
  * Turns this phone's notifications on or off: an agent that finishes, stops
  * with an error, or waits for an approval or an answer. On iPhone this works
  * only in the app added to the Home Screen.
+ *
+ * `banner` mode (Projects screen) only prompts when notifications are off or
+ * need Home Screen install, and can be dismissed. `card` mode (Settings)
+ * always renders a stable card with status and controls.
  */
-export function PhoneNotifications() {
+export function PhoneNotifications(props: { variant?: 'banner' | 'card' }) {
+  const variant = props.variant ?? 'card'
   const [state, setState] = useState<State>({ name: 'loading' })
+  const [dismissed, setDismissed] = useState(() =>
+    variant === 'banner' ? isDismissed() : false,
+  )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -67,6 +86,15 @@ export function PhoneNotifications() {
         setError(reason instanceof Error ? reason.message : String(reason))
       })
   }, [])
+
+  const dismiss = (): void => {
+    setDismissed(true)
+    try {
+      sessionStorage.setItem(DISMISS_KEY, '1')
+    } catch {
+      /* Ignore private-mode storage errors. */
+    }
+  }
 
   const turnOn = async (): Promise<void> => {
     setBusy(true)
@@ -111,45 +139,100 @@ export function PhoneNotifications() {
     }
   }
 
-  if (state.name === 'loading' || state.name === 'unsupported') return null
+  if (variant === 'banner') {
+    if (dismissed || (state.name !== 'off' && state.name !== 'install')) return null
+  }
+
+  if (state.name === 'loading') {
+    return <Skeleton className='h-[4.5rem] rounded-2xl' />
+  }
+
+  const title =
+    state.name === 'on'
+      ? 'Notifications are on'
+      : state.name === 'install'
+        ? 'Add to Home Screen for alerts'
+        : state.name === 'blocked'
+          ? 'Notifications are blocked'
+          : state.name === 'unsupported'
+            ? 'Notifications unavailable'
+            : 'Push notifications'
+
+  const description =
+    state.name === 'on'
+      ? 'Alerts arrive when an agent finishes, errors, or needs input.'
+      : state.name === 'install'
+        ? 'Use Share → Add to Home Screen on iOS to receive push notifications.'
+        : state.name === 'blocked'
+          ? 'Allow notifications for Agent Center in your device Settings.'
+          : state.name === 'unsupported'
+            ? 'This browser does not support Web Push notifications.'
+            : 'Get notified when an agent finishes or needs your input.'
+
   return (
     <GlassCard
       aria-label='Notifications'
-      className='flex flex-col gap-2 rounded-2xl px-4 py-3'
+      className='flex flex-col gap-2.5 rounded-2xl p-4'
     >
-      <div className='flex items-center gap-3'>
-        {state.name === 'on' ? (
-          <Bell className='size-4 shrink-0 text-muted-foreground' />
-        ) : (
-          <BellOff className='size-4 shrink-0 text-muted-foreground' />
-        )}
-        <span className='min-w-0 flex-1 text-sm text-pretty'>
-          {state.name === 'on'
-            ? 'Notifications are on'
-            : state.name === 'install'
-              ? 'Add Agent Center to your Home Screen to get notifications'
-              : state.name === 'blocked'
-                ? 'Notifications are blocked. Allow them in Settings → Notifications.'
-                : 'Get notified when an agent finishes or needs you'}
+      <div className='flex items-start gap-3'>
+        <span
+          aria-hidden='true'
+          className={
+            state.name === 'on'
+              ? 'flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary'
+              : 'flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground'
+          }
+        >
+          {state.name === 'on' ? (
+            <Bell className='size-4' />
+          ) : (
+            <BellOff className='size-4' />
+          )}
         </span>
-        {state.name === 'on' ? (
-          <GlassButton size='sm' disabled={busy} onClick={() => void turnOff()}>
-            Turn off
-          </GlassButton>
-        ) : state.name === 'off' ? (
-          <GlassButton
-            size='sm'
-            material='tinted'
-            className='bg-primary text-primary-foreground'
-            disabled={busy}
-            onClick={() => void turnOn()}
+        <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+          <h2 className='text-sm font-semibold'>{title}</h2>
+          <p className='text-xs text-pretty text-muted-foreground'>{description}</p>
+        </div>
+        {variant === 'banner' ? (
+          <button
+            type='button'
+            aria-label='Dismiss notification prompt'
+            onClick={dismiss}
+            className='-mt-1 -mr-1 flex size-9 shrink-0 touch-manipulation items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring'
           >
-            Turn on
-          </GlassButton>
+            <X className='size-4' />
+          </button>
         ) : null}
       </div>
+      {state.name === 'on' || state.name === 'off' ? (
+        <div className='flex items-center justify-end'>
+          {state.name === 'on' ? (
+            <GlassButton
+              size='md'
+              disabled={busy}
+              className='touch-manipulation'
+              onClick={() => void turnOff()}
+            >
+              {busy ? 'Turning off…' : 'Turn off'}
+            </GlassButton>
+          ) : (
+            <GlassButton
+              size='md'
+              material='tinted'
+              className='touch-manipulation bg-primary text-primary-foreground'
+              disabled={busy}
+              onClick={() => void turnOn()}
+            >
+              {busy ? 'Turning on…' : 'Turn on'}
+            </GlassButton>
+          )}
+        </div>
+      ) : null}
       {error ? (
-        <p role='alert' className='text-xs text-pretty text-destructive'>
+        <p
+          role='alert'
+          className='rounded-lg border border-destructive/25 bg-destructive/10 px-3 py-2 text-xs text-pretty text-destructive'
+        >
           {error}
         </p>
       ) : null}

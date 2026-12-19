@@ -58,9 +58,12 @@ export function PhonePairing(props: { code: string; onPaired: () => void }) {
       <Empty className='min-h-dvh'>
         <EmptyHeader>
           <EmptyMedia variant='icon'>
-            <Loader2Icon className='animate-spin' />
+            <Loader2Icon className='motion-safe:animate-spin' />
           </EmptyMedia>
           <EmptyTitle>Connecting…</EmptyTitle>
+          <EmptyDescription className='text-pretty'>
+            Pairing this device with Agent Center on your Mac.
+          </EmptyDescription>
         </EmptyHeader>
       </Empty>
     )

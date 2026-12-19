@@ -1,6 +1,8 @@
 import useSWR from 'swr'
-import { ChevronRight } from 'lucide-react'
+import { AlertTriangle, ChevronRight } from 'lucide-react'
 
+import { Badge } from '../../../../components/ui/badge'
+import { Progress } from '../../../../components/ui/progress'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { ErrorState, StatusBadge, TaskStatusBadge } from '../../../../components/ui/Ui'
 import { apiGet } from '../../../../utils/api'
@@ -44,6 +46,10 @@ export function PhoneFeature(props: { projectId: string; featureId: string }) {
   const summary = summaries.data?.features.find((item) => item.id === props.featureId)
   const visibleAgents = (agents.data?.agents ?? []).filter((agent) => !agent.archivedAt)
   const error = summaries.error ?? agents.error ?? tasks.error
+  const progressPercent =
+    summary && summary.taskProgress.total > 0
+      ? Math.round((summary.taskProgress.verified / summary.taskProgress.total) * 100)
+      : 0
 
   return (
     <div className='flex min-h-dvh flex-col'>
@@ -56,7 +62,7 @@ export function PhoneFeature(props: { projectId: string; featureId: string }) {
           tab: 'features',
         })}
       />
-      <main className='flex flex-col gap-4 p-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]'>
+      <main className='flex flex-col gap-4 p-3 pb-[max(env(safe-area-inset-bottom,0px),1rem)]'>
         {error ? (
           <ErrorState
             message={messageOf(error)}
@@ -68,38 +74,47 @@ export function PhoneFeature(props: { projectId: string; featureId: string }) {
           />
         ) : null}
         {!summaries.data && !summaries.error ? (
-          <Skeleton className='h-24 rounded-xl' />
+          <Skeleton className='h-28 rounded-xl' />
         ) : summary ? (
-          <section className='flex flex-col gap-2 rounded-xl border bg-card px-4 py-3'>
+          <section className='flex flex-col gap-2.5 rounded-xl border bg-card px-4 py-3.5'>
             <div className='flex flex-wrap items-center gap-2 text-xs text-muted-foreground'>
               <StatusBadge status={summary.status} />
-              {summary.taskProgress.total > 0 ? (
-                <span>
-                  {summary.taskProgress.verified}/{summary.taskProgress.total} tasks
-                  verified
-                </span>
-              ) : null}
               {summary.blockerCount > 0 ? (
-                <span>
+                <Badge variant='destructive'>
                   {summary.blockerCount} blocker{summary.blockerCount === 1 ? '' : 's'}
-                </span>
+                </Badge>
               ) : null}
             </div>
+            {summary.taskProgress.total > 0 ? (
+              <div className='flex items-center gap-2.5'>
+                <Progress value={progressPercent} className='h-1.5 flex-1' />
+                <span className='shrink-0 text-xs tabular-nums text-muted-foreground'>
+                  {summary.taskProgress.verified}/{summary.taskProgress.total} verified
+                </span>
+              </div>
+            ) : null}
             {summary.description ? (
               <p className='text-sm text-pretty text-muted-foreground'>
                 {summary.description}
               </p>
             ) : null}
             {!summary.approval.approved || summary.approval.stale ? (
-              <p className='text-xs text-pretty text-warning'>
+              <p className='flex items-center gap-1.5 rounded-lg border border-warning/25 bg-warning/10 px-3 py-2 text-xs text-pretty text-warning'>
+                <AlertTriangle aria-hidden='true' className='size-3.5 shrink-0' />
                 The plan needs approval on your Mac.
               </p>
             ) : null}
           </section>
+        ) : summaries.data ? (
+          <p className='rounded-xl border bg-card p-4 text-sm text-muted-foreground'>
+            This feature is no longer available in this project.
+          </p>
         ) : null}
 
         <section aria-label='Agents' className='flex flex-col gap-2'>
-          <h2 className='px-1 text-sm font-medium'>Agents</h2>
+          <h2 className='px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground'>
+            Agents
+          </h2>
           {!agents.data && !agents.error ? (
             <Skeleton className='h-14 rounded-xl' />
           ) : visibleAgents.length === 0 ? (
@@ -121,7 +136,7 @@ export function PhoneFeature(props: { projectId: string; featureId: string }) {
                     featureId: props.featureId,
                     agentId: agent.id,
                   })}
-                  className='flex min-h-14 items-center gap-3 rounded-xl border bg-card px-4 py-3 active:bg-muted'
+                  className='flex min-h-14 touch-manipulation items-center gap-3 rounded-xl border bg-card px-4 py-3 transition-colors active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
                 >
                   {agent.workingSince ? (
                     <span
@@ -139,10 +154,13 @@ export function PhoneFeature(props: { projectId: string; featureId: string }) {
                       className='size-2 shrink-0 rounded-full bg-info'
                     />
                   ) : null}
-                  <span className='min-w-0 flex-1 truncate font-medium'>
+                  <span className='min-w-0 flex-1 truncate text-[15px] font-medium'>
                     {agent.name}
                   </span>
-                  <ChevronRight className='size-4 shrink-0 text-muted-foreground' />
+                  <ChevronRight
+                    aria-hidden='true'
+                    className='size-4 shrink-0 text-muted-foreground'
+                  />
                 </a>
               )
             })
@@ -150,7 +168,9 @@ export function PhoneFeature(props: { projectId: string; featureId: string }) {
         </section>
 
         <section aria-label='Tasks' className='flex flex-col gap-2'>
-          <h2 className='px-1 text-sm font-medium'>Tasks</h2>
+          <h2 className='px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground'>
+            Tasks
+          </h2>
           {!tasks.data && !tasks.error ? (
             <Skeleton className='h-20 rounded-xl' />
           ) : (tasks.data?.tasks.length ?? 0) === 0 ? (
@@ -158,12 +178,14 @@ export function PhoneFeature(props: { projectId: string; featureId: string }) {
           ) : (
             <ul className='flex flex-col divide-y rounded-xl border bg-card'>
               {(tasks.data?.tasks ?? []).map((task) => (
-                <li key={task.id} className='flex items-start gap-3 px-4 py-3'>
-                  <span className='shrink-0 font-mono text-xs text-muted-foreground'>
-                    {task.id}
-                  </span>
-                  <span className='min-w-0 flex-1 text-sm text-pretty'>{task.title}</span>
-                  <TaskStatusBadge status={task.status} />
+                <li key={task.id} className='flex flex-col gap-1.5 px-4 py-3'>
+                  <div className='flex items-center justify-between gap-2'>
+                    <span className='font-mono text-xs text-muted-foreground'>
+                      {task.id}
+                    </span>
+                    <TaskStatusBadge status={task.status} />
+                  </div>
+                  <span className='text-sm text-pretty'>{task.title}</span>
                 </li>
               ))}
             </ul>

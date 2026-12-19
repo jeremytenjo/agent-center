@@ -1,0 +1,11 @@
+/* Phone PWA layout and touch foundations. */
+html {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+  scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 4.5rem);
+  scroll-padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6rem);
+}
+
+body {
+  overflow-wrap: break-word;
+}

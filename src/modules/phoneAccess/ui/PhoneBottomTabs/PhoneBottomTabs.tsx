@@ -47,15 +47,15 @@ export function PhoneBottomTabs(props: { active: PhoneMainTab }) {
   return (
     <nav
       aria-label='Main navigation'
-      className='pointer-events-none fixed inset-x-0 bottom-0 z-20 flex justify-center px-3 pt-2 pb-[max(env(safe-area-inset-bottom,0px),0.75rem)]'
+      className='pointer-events-none fixed inset-x-0 bottom-0 z-20 flex justify-center pt-2 pr-[max(env(safe-area-inset-right,0px),0.75rem)] pb-[max(env(safe-area-inset-bottom,0px),0.75rem)] pl-[max(env(safe-area-inset-left,0px),0.75rem)]'
     >
-      <div className='pointer-events-auto max-w-full'>
+      <div className='pointer-events-auto w-full max-w-sm'>
         <GlassTabs
           aria-label='Main pages'
           options={MAIN_TABS}
           value={props.active}
-          size='md'
-          className='max-w-full shadow-lg [&_[role=radio]]:px-2.5 [&_[role=radio]]:text-xs'
+          size='lg'
+          className='w-full shadow-lg backdrop-blur-xl [&_[role=radio]]:h-12 [&_[role=radio]]:flex-1 [&_[role=radio]]:flex-col [&_[role=radio]]:gap-1 [&_[role=radio]]:px-2 [&_[role=radio]]:text-[11px] [&_[role=radio]]:leading-none [&_[role=radio]]:touch-manipulation'
           onValueChange={(value) => {
             window.location.hash = routeForTab(value)
           }}

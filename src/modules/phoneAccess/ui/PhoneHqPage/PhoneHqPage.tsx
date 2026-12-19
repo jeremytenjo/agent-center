@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import useSWR from 'swr'
+import { Loader2Icon } from 'lucide-react'
 
 import { GlassButton } from '../../../../../vendor/liquid-glass'
 import { Skeleton } from '../../../../components/ui/skeleton'
@@ -52,13 +53,17 @@ export function PhoneHqPage(props: { projectId: string; pageId: string }) {
     )
   if (!page.data)
     return (
-      <div className='flex flex-col gap-2 p-3 pt-[calc(env(safe-area-inset-top,0px)+0.75rem)]'>
-        <Skeleton className='h-10 rounded-xl' />
-        <Skeleton className='h-40 rounded-xl' />
+      <div className='flex min-h-dvh flex-col'>
+        <PhoneHeader title='HQ' backHref={back} />
+        <div className='flex flex-col gap-3 p-3'>
+          <Skeleton className='h-8 w-2/3 rounded-xl' />
+          <Skeleton className='h-48 rounded-xl' />
+        </div>
       </div>
     )
 
   const current = page.data.page
+  const dirty = body !== current.body
   const save = async () => {
     setSaving(true)
     setError(null)
@@ -80,51 +85,69 @@ export function PhoneHqPage(props: { projectId: string; pageId: string }) {
     <div className='flex min-h-dvh flex-col'>
       <PhoneHeader
         title={current.title}
-        subtitle={current.date ?? 'HQ'}
-        backHref={back}
+        subtitle={
+          editing ? (dirty ? 'Unsaved changes' : 'Editing') : (current.date ?? 'HQ')
+        }
+        {...(editing ? {} : { backHref: back })}
         action={
           editing ? (
+            <>
+              <GlassButton
+                size='sm'
+                disabled={saving}
+                className='min-h-10 touch-manipulation'
+                onClick={() => {
+                  setBody(current.body)
+                  setError(null)
+                  setEditing(false)
+                }}
+              >
+                Cancel
+              </GlassButton>
+              <GlassButton
+                size='sm'
+                material='tinted'
+                icon={
+                  saving ? (
+                    <Loader2Icon className='motion-safe:animate-spin' />
+                  ) : undefined
+                }
+                iconPosition='start'
+                className='min-h-10 touch-manipulation bg-primary text-primary-foreground'
+                disabled={saving || !dirty}
+                onClick={() => void save()}
+              >
+                {saving ? 'Saving…' : 'Save'}
+              </GlassButton>
+            </>
+          ) : (
             <GlassButton
               size='sm'
-              material='tinted'
-              className='bg-primary text-primary-foreground'
-              disabled={saving}
-              onClick={() => void save()}
+              className='min-h-10 touch-manipulation'
+              onClick={() => setEditing(true)}
             >
-              Save
-            </GlassButton>
-          ) : (
-            <GlassButton size='sm' onClick={() => setEditing(true)}>
               Edit
             </GlassButton>
           )
         }
       />
-      <main className='flex flex-1 flex-col gap-2 p-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]'>
-        {error && (
-          <p role='alert' className='text-sm text-destructive'>
+      <main className='flex flex-1 flex-col gap-3 p-3 pb-[max(env(safe-area-inset-bottom,0px),1rem)]'>
+        {error ? (
+          <p
+            role='alert'
+            className='rounded-xl border border-destructive/25 bg-destructive/10 px-3 py-2 text-xs text-pretty text-destructive'
+          >
             {error}
           </p>
-        )}
+        ) : null}
         {editing ? (
-          <>
-            <MarkdownEditor
-              ariaLabel={`${current.title} content`}
-              className='min-h-[60dvh] flex-1'
-              value={body}
-              onChange={setBody}
-              fencedBlocks={fencedBlocks}
-            />
-            <GlassButton
-              size='sm'
-              onClick={() => {
-                setBody(current.body)
-                setEditing(false)
-              }}
-            >
-              Cancel
-            </GlassButton>
-          </>
+          <MarkdownEditor
+            ariaLabel={`${current.title} content`}
+            className='min-h-[60dvh] flex-1'
+            value={body}
+            onChange={setBody}
+            fencedBlocks={fencedBlocks}
+          />
         ) : (
           <MarkdownView markdown={current.body} fencedBlocks={fencedBlocks} />
         )}
