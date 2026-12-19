@@ -65,7 +65,40 @@ export function ProjectWheelSettings() {
   }
 
   if (!bridge?.projectWheelSettings) return null
-  if (!status && !error) return <Skeleton className='h-36 w-full' />
+  if (!status && !error)
+    return (
+      <Section
+        title='Project Wheel'
+        action={<Skeleton className='h-5 w-9 rounded-full' />}
+      >
+        <div
+          role='status'
+          aria-label='Loading Project Wheel settings'
+          className='flex flex-col gap-4 text-sm'
+        >
+          <div className='flex max-w-xl flex-col gap-1.5'>
+            <Skeleton className='h-4 w-full' />
+            <Skeleton className='h-4 w-5/6' />
+          </div>
+          <div className='flex flex-wrap items-center gap-3'>
+            <Skeleton className='h-4 w-16' />
+            <div className='flex items-center gap-1'>
+              <Skeleton className='h-6 w-7 rounded-md' />
+              <Skeleton className='h-6 w-7 rounded-md' />
+            </div>
+            <Skeleton className='h-8 w-32 rounded-md' />
+          </div>
+          <div className='flex items-start justify-between gap-4 border-t pt-4'>
+            <div className='flex flex-1 flex-col gap-1.5'>
+              <Skeleton className='h-4 w-24' />
+              <Skeleton className='h-4 w-full max-w-xl' />
+              <Skeleton className='h-4 w-3/4 max-w-md' />
+            </div>
+            <Skeleton className='h-5 w-9 shrink-0 rounded-full' />
+          </div>
+        </div>
+      </Section>
+    )
 
   const { labels } = acceleratorLabels({
     accelerator: status?.settings.shortcut ?? DEFAULT_PROJECT_WHEEL_SETTINGS.shortcut,

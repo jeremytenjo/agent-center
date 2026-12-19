@@ -229,7 +229,19 @@ export function DevelopmentContext(props: {
       )}
       <div className='grid gap-3 @2xl:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]'>
         <div className='flex flex-col gap-1'>
-          {list.isLoading && <Skeleton className='h-24' />}
+          {list.isLoading && (
+            <div
+              className='flex flex-col gap-1'
+              aria-label='Loading development contexts'
+            >
+              {[0, 1, 2, 3].map((item) => (
+                <div key={item} className='flex flex-col gap-1.5 px-2 py-2'>
+                  <Skeleton className='h-4 w-3/4' />
+                  <Skeleton className='h-3 w-1/2' />
+                </div>
+              ))}
+            </div>
+          )}
           {list.data?.contexts.map((item) => (
             <Button
               key={item.projectId + item.id}
@@ -332,7 +344,20 @@ export function DevelopmentContext(props: {
                 </Button>
               ))}
             </div>
-            {detail.isLoading && <Skeleton className='h-24' />}
+            {detail.isLoading && (
+              <div className='flex flex-col gap-3' aria-label='Loading context details'>
+                <div className='flex flex-col gap-2'>
+                  <Skeleton className='h-4 w-40' />
+                  <Skeleton className='h-3.5 w-full' />
+                  <Skeleton className='h-3.5 w-5/6' />
+                </div>
+                {[0, 1, 2, 3].map((item) => (
+                  <div key={item} className='border-t pt-2.5'>
+                    <Skeleton className='h-4 w-36' />
+                  </div>
+                ))}
+              </div>
+            )}
             {context && (
               <>
                 <StudioSection

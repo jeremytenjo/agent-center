@@ -103,7 +103,33 @@ export function WritingStyleSettings(props: {
     void persist({ prompt: storedPrompt, override: false })
   }
 
-  if (isLoading && !style) return <Skeleton className='h-56 w-full rounded-xl' />
+  if (isLoading && !style)
+    return (
+      <div className='flex flex-col gap-4' aria-label='Loading writing style'>
+        <Card size='sm'>
+          <CardHeader>
+            <div className='flex flex-wrap items-center justify-between gap-3'>
+              <div className='flex flex-col gap-1.5'>
+                <Skeleton className='h-4 w-28' />
+                <Skeleton className='h-3.5 w-80 max-w-full' />
+              </div>
+              {isProject ? (
+                <div className='flex items-center gap-2'>
+                  <Skeleton className='h-5 w-9 rounded-full' />
+                  <Skeleton className='h-3.5 w-28' />
+                </div>
+              ) : null}
+            </div>
+          </CardHeader>
+          <CardContent>
+            <Skeleton className='h-48 w-full rounded-md' />
+          </CardContent>
+          <CardFooter>
+            <Skeleton className='h-8 w-24 rounded-md' />
+          </CardFooter>
+        </Card>
+      </div>
+    )
 
   return (
     <div className='flex flex-col gap-4'>

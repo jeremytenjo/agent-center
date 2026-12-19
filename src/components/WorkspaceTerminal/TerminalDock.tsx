@@ -57,6 +57,15 @@ type TerminalParams = {
   previewStart?: boolean
 }
 
+const TERMINAL_SKELETON_LINE_WIDTHS = [
+  'w-48',
+  'w-72 max-w-full',
+  'w-56 max-w-full',
+  'w-80 max-w-full',
+  'w-40',
+  'w-64 max-w-full',
+]
+
 function TerminalPanel(props: IDockviewPanelProps<TerminalParams>) {
   const defaultTitle = useRef(props.params.defaultTitle ?? props.api.title ?? 'Terminal')
   const visible = useDockPanelVisibility()
@@ -66,7 +75,19 @@ function TerminalPanel(props: IDockviewPanelProps<TerminalParams>) {
   }, [visible])
   if (!opened && !visible && !props.params.command && !props.params.script) return null
   return (
-    <Suspense fallback={<Skeleton className='m-3 h-8' aria-label='Loading terminal' />}>
+    <Suspense
+      fallback={
+        <div
+          role='status'
+          aria-label='Loading terminal'
+          className='absolute inset-0 flex flex-col gap-2 bg-background p-3'
+        >
+          {TERMINAL_SKELETON_LINE_WIDTHS.map((widthClass, index) => (
+            <Skeleton key={index} className={`h-3.5 ${widthClass}`} />
+          ))}
+        </div>
+      }
+    >
       <WorkspaceTerminal
         sessionKey={props.api.id}
         command={props.params.command}

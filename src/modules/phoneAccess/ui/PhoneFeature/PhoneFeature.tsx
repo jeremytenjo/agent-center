@@ -74,7 +74,17 @@ export function PhoneFeature(props: { projectId: string; featureId: string }) {
           />
         ) : null}
         {!summaries.data && !summaries.error ? (
-          <Skeleton className='h-28 rounded-xl' />
+          <section className='flex flex-col gap-2.5 rounded-xl border bg-card px-4 py-3.5'>
+            <Skeleton className='h-5 w-20 rounded-full' />
+            <div className='flex items-center gap-2.5'>
+              <Skeleton className='h-1.5 flex-1 rounded-full' />
+              <Skeleton className='h-3 w-16 shrink-0' />
+            </div>
+            <div className='flex flex-col gap-1.5'>
+              <Skeleton className='h-3.5 w-full' />
+              <Skeleton className='h-3.5 w-4/5' />
+            </div>
+          </section>
         ) : summary ? (
           <section className='flex flex-col gap-2.5 rounded-xl border bg-card px-4 py-3.5'>
             <div className='flex flex-wrap items-center gap-2 text-xs text-muted-foreground'>
@@ -116,7 +126,10 @@ export function PhoneFeature(props: { projectId: string; featureId: string }) {
             Agents
           </h2>
           {!agents.data && !agents.error ? (
-            <Skeleton className='h-14 rounded-xl' />
+            <div className='flex min-h-14 items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3'>
+              <Skeleton className='h-4 w-36' />
+              <Skeleton className='size-4 shrink-0 rounded-sm opacity-50' />
+            </div>
           ) : visibleAgents.length === 0 ? (
             <p className='px-1 text-sm text-pretty text-muted-foreground'>
               No agents yet. Start one from Agent Center on your Mac.
@@ -172,7 +185,17 @@ export function PhoneFeature(props: { projectId: string; featureId: string }) {
             Tasks
           </h2>
           {!tasks.data && !tasks.error ? (
-            <Skeleton className='h-20 rounded-xl' />
+            <div className='flex flex-col divide-y rounded-xl border bg-card'>
+              {[0, 1, 2].map((index) => (
+                <div key={index} className='flex flex-col gap-1.5 px-4 py-3'>
+                  <div className='flex items-center justify-between gap-2'>
+                    <Skeleton className='h-3 w-10' />
+                    <Skeleton className='h-5 w-16 rounded-full' />
+                  </div>
+                  <Skeleton className='h-3.5 w-4/5' />
+                </div>
+              ))}
+            </div>
           ) : (tasks.data?.tasks.length ?? 0) === 0 ? (
             <p className='px-1 text-sm text-muted-foreground'>No tasks planned yet.</p>
           ) : (

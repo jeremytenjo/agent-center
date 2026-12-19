@@ -141,9 +141,10 @@ export function PhoneProjectQrDialog(props: {
           </DialogDescription>
         </DialogHeader>
         {loading ? (
-          <div className='flex flex-col items-center gap-3 py-4'>
+          <div className='flex flex-col items-center gap-3 py-1'>
             <Skeleton className='size-48 rounded-lg' />
-            <Skeleton className='h-4 w-48' />
+            <Skeleton className='h-9 w-full rounded-lg' />
+            <Skeleton className='h-3 w-56' />
           </div>
         ) : error ? (
           <p role='alert' className='text-sm text-pretty text-destructive'>

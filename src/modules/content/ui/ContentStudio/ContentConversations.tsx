@@ -131,7 +131,52 @@ export function ContentConversations(props: {
       </header>
       <StudioError error={list.error ?? exploreError} />
       {list.isLoading && (
-        <Skeleton className='h-64 rounded-xl' aria-label='Loading conversations' />
+        <div
+          className='overflow-hidden rounded-xl border bg-card'
+          aria-label='Loading conversations'
+        >
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Title</TableHead>
+                <TableHead>Source</TableHead>
+                <TableHead className='text-right'>Messages</TableHead>
+                <TableHead>Last activity</TableHead>
+                <TableHead>Discovery</TableHead>
+                <TableHead>
+                  <span className='sr-only'>Actions</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {[0, 1, 2, 3, 4].map((item) => (
+                <TableRow key={item}>
+                  <TableCell className='max-w-md'>
+                    <div className='flex flex-col gap-1.5'>
+                      <Skeleton className='h-4 w-56 max-w-full' />
+                      <Skeleton className='h-3 w-28' />
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <Skeleton className='h-4 w-24' />
+                  </TableCell>
+                  <TableCell className='text-right'>
+                    <Skeleton className='ml-auto h-4 w-8' />
+                  </TableCell>
+                  <TableCell>
+                    <Skeleton className='h-4 w-20' />
+                  </TableCell>
+                  <TableCell>
+                    <Skeleton className='h-5 w-20 rounded-full' />
+                  </TableCell>
+                  <TableCell className='text-right'>
+                    <Skeleton className='ml-auto h-8 w-20 rounded-md' />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       )}
       {list.data && rows.length === 0 && (
         <EmptyState

@@ -37,7 +37,22 @@ export function PhoneFeatures(props: { projectId: string }) {
           onRetry={() => void features.mutate()}
         />
       ) : !features.data ? (
-        [0, 1, 2].map((index) => <Skeleton key={index} className='h-24 rounded-xl' />)
+        [0, 1, 2].map((index) => (
+          <div
+            key={index}
+            className='flex min-h-20 items-center gap-3 rounded-xl border bg-card px-4 py-3.5'
+          >
+            <div className='flex min-w-0 flex-1 flex-col gap-2'>
+              <Skeleton className='h-4 w-2/3' />
+              <Skeleton className='h-5 w-20 rounded-full' />
+              <div className='flex items-center gap-2.5'>
+                <Skeleton className='h-1.5 flex-1 rounded-full' />
+                <Skeleton className='h-3 w-8 shrink-0' />
+              </div>
+            </div>
+            <Skeleton className='size-4 shrink-0 rounded-sm opacity-50' />
+          </div>
+        ))
       ) : features.data.features.length === 0 ? (
         <p className='p-8 text-center text-sm text-pretty text-muted-foreground'>
           This project has no features yet.

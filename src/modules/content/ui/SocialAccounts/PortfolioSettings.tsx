@@ -71,7 +71,32 @@ export function PortfolioSettings() {
       if (!result.cancelled) await catalog.mutate()
     })
 
-  if (!catalog.data && !catalog.error) return <Skeleton className='h-40 w-full' />
+  if (!catalog.data && !catalog.error)
+    return (
+      <div className='flex flex-col gap-4' aria-label='Loading portfolio settings'>
+        <Card size='sm'>
+          <CardHeader>
+            <div className='flex items-center gap-2'>
+              <Skeleton className='h-4 w-32' />
+              <Skeleton className='h-5 w-28 rounded-full' />
+            </div>
+            <Skeleton className='h-3.5 w-full max-w-lg' />
+          </CardHeader>
+          <CardContent className='grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2.5'>
+            <Skeleton className='h-4 w-16' />
+            <Skeleton className='h-4 w-44' />
+            <Skeleton className='h-4 w-14' />
+            <Skeleton className='h-4 w-64 max-w-full' />
+            <Skeleton className='h-4 w-20' />
+            <Skeleton className='h-4 w-36' />
+          </CardContent>
+          <CardFooter className='flex gap-2'>
+            <Skeleton className='h-8 w-28 rounded-md' />
+            <Skeleton className='h-8 w-20 rounded-md' />
+          </CardFooter>
+        </Card>
+      </div>
+    )
 
   return (
     <div className='flex flex-col gap-4'>

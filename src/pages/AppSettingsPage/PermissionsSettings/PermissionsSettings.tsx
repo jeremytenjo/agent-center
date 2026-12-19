@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { SystemPermissionStatus } from '../../../components/PreviewWorkspace/NativePreview'
 import { Badge } from '../../../components/ui/badge'
 import { Button } from '../../../components/ui/button'
+import { Card, CardAction, CardContent, CardHeader } from '../../../components/ui/card'
 import {
   Empty,
   EmptyDescription,
@@ -82,7 +83,25 @@ export function PermissionsSettings() {
         {error}
       </p>
     )
-  if (!status) return <Skeleton className='h-40 w-full' />
+  if (!status)
+    return (
+      <div className='flex flex-col gap-4' role='status' aria-label='Loading permissions'>
+        {[0, 1].map((item) => (
+          <Card key={item} aria-hidden='true' className='gap-0'>
+            <CardHeader className='pb-3'>
+              <Skeleton className='h-4 w-32' />
+              <CardAction>
+                <Skeleton className='h-7 w-24 rounded-md' />
+              </CardAction>
+            </CardHeader>
+            <CardContent className='flex flex-col gap-2'>
+              <Skeleton className='h-4 w-5/6' />
+              <Skeleton className='h-4 w-2/3' />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    )
   if (!status.supported)
     return (
       <Empty>

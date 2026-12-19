@@ -316,7 +316,28 @@ export function PhonePersonalAssistant(props: { tab: PersonalTab }) {
               onRetry={() => void jobs.mutate()}
             />
           ) : !jobs.data ? (
-            [0, 1, 2].map((index) => <Skeleton key={index} className='h-24 rounded-xl' />)
+            [0, 1, 2].map((index) => (
+              <div
+                key={index}
+                className='flex flex-col gap-2.5 rounded-xl border bg-card p-3.5'
+              >
+                <div className='flex items-center justify-between gap-3'>
+                  <div className='flex min-w-0 items-center gap-2.5'>
+                    <Skeleton className='size-5 shrink-0 rounded-md' />
+                    <Skeleton className='h-4 w-36' />
+                  </div>
+                  <Skeleton className='h-5 w-9 shrink-0 rounded-full' />
+                </div>
+                <div className='flex flex-col gap-1.5'>
+                  <Skeleton className='h-3 w-full' />
+                  <Skeleton className='h-3 w-4/5' />
+                </div>
+                <div className='flex items-center justify-between gap-2 pt-0.5'>
+                  <Skeleton className='h-3 w-28' />
+                  <Skeleton className='h-9 w-24 shrink-0 rounded-md' />
+                </div>
+              </div>
+            ))
           ) : jobs.data.jobs.length === 0 ? (
             <p className='p-8 text-center text-sm text-pretty text-muted-foreground'>
               No jobs configured yet. Set them up in Agent Center on your Mac.
@@ -391,7 +412,18 @@ export function PhonePersonalAssistant(props: { tab: PersonalTab }) {
             onRetry={() => void conversations.mutate()}
           />
         ) : !conversations.data ? (
-          [0, 1, 2].map((index) => <Skeleton key={index} className='h-16 rounded-xl' />)
+          [0, 1, 2].map((index) => (
+            <div
+              key={index}
+              className='flex min-h-16 items-center gap-3 rounded-xl border bg-card px-4 py-3'
+            >
+              <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
+                <Skeleton className='h-4 w-3/5' />
+                <Skeleton className='h-3 w-20' />
+              </div>
+              <Skeleton className='size-4 shrink-0 rounded-sm opacity-50' />
+            </div>
+          ))
         ) : items.length === 0 ? (
           <p className='p-8 text-center text-sm text-pretty text-muted-foreground'>
             No Personal Assistant conversations yet. Tap + to start chatting.

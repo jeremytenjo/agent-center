@@ -57,7 +57,36 @@ export function EmailSettings() {
         onRetry={() => void settings.mutate()}
       />
     )
-  if (!settings.data) return <Skeleton className='h-24 w-full' />
+  if (!settings.data) {
+    return (
+      <div role='status' aria-label='Loading email settings' className='@container'>
+        <div className='flex flex-col gap-4 rounded-xl border border-border/60 bg-card px-4 py-3 @[640px]:flex-row @[640px]:items-center @[640px]:gap-5'>
+          <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
+            <div className='flex items-center gap-2'>
+              <Skeleton className='h-4 w-36' />
+              <Skeleton className='h-5 w-14 rounded-full' />
+            </div>
+            <Skeleton className='h-3.5 w-full max-w-md' />
+            <Skeleton className='h-3.5 w-3/4 max-w-sm' />
+          </div>
+          <span
+            className='hidden h-10 w-px shrink-0 bg-border @[640px]:block'
+            aria-hidden='true'
+          />
+          <div className='flex shrink-0 flex-wrap items-end gap-4'>
+            <div className='flex w-full flex-col gap-1.5 @[480px]:w-56'>
+              <Skeleton className='h-3.5 w-10' />
+              <Skeleton className='h-8 w-full rounded-md' />
+            </div>
+            <div className='flex w-32 flex-col gap-1.5'>
+              <Skeleton className='h-3.5 w-10' />
+              <Skeleton className='h-8 w-full rounded-md' />
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   const { agentSearch, models } = settings.data
   return (

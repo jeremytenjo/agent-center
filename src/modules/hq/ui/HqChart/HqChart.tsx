@@ -186,7 +186,48 @@ export function HqChart(props: { chartId: string; chart?: HqChartSpec }) {
         {error}
       </p>
     )
-  if (!chart || !data.data) return <Skeleton className='h-40 w-full' />
+  if (!chart || !data.data) {
+    if (chart?.chart.type === 'number') {
+      return (
+        <div role='status' aria-label='Loading metric'>
+          <Skeleton className='my-2 h-9 w-28' />
+        </div>
+      )
+    }
+    if (chart?.chart.type === 'table') {
+      return (
+        <div
+          role='status'
+          aria-label='Loading table'
+          className='max-h-80 overflow-hidden'
+        >
+          <Table>
+            <TableHeader>
+              <TableRow>
+                {['w-28', 'w-20', 'w-24'].map((width, index) => (
+                  <TableHead key={index}>
+                    <Skeleton className={`h-3.5 ${width}`} />
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {Array.from({ length: 4 }, (_, rowIndex) => (
+                <TableRow key={rowIndex}>
+                  {['w-36', 'w-16', 'w-20'].map((width, cellIndex) => (
+                    <TableCell key={cellIndex}>
+                      <Skeleton className={`h-3.5 ${width}`} />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )
+    }
+    return <Skeleton className='h-64 w-full' aria-label='Loading chart' />
+  }
   return (
     <div className='flex flex-col gap-1'>
       {data.data.result.truncated && (

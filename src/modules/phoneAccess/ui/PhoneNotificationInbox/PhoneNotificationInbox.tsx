@@ -210,10 +210,22 @@ export function PhoneNotificationBell() {
 
           <ul className='flex flex-1 list-none flex-col overflow-y-auto p-0 pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)]'>
             {!data && !error ? (
-              <div className='flex flex-col gap-2 p-3'>
-                <Skeleton className='h-16 rounded-xl' />
-                <Skeleton className='h-16 rounded-xl' />
-              </div>
+              [0, 1, 2, 3].map((index) => (
+                <li
+                  key={index}
+                  className='flex items-center gap-1 border-b border-border/60 px-2 last:border-b-0'
+                >
+                  <div className='flex min-w-0 flex-1 flex-col gap-1.5 px-2 py-3'>
+                    <div className='flex items-center gap-1.5'>
+                      <Skeleton className='size-3.5 shrink-0 rounded-full' />
+                      <Skeleton className='h-3.5 w-3/5' />
+                    </div>
+                    <Skeleton className='h-3 w-11/12' />
+                    <Skeleton className='h-2.5 w-2/5' />
+                  </div>
+                  <Skeleton className='my-2 size-9 shrink-0 rounded-lg' />
+                </li>
+              ))
             ) : error ? (
               <p role='alert' className='p-4 text-center text-xs text-destructive'>
                 {error instanceof Error ? error.message : String(error)}
@@ -239,7 +251,10 @@ export function PhoneNotificationBell() {
                   >
                     <span className='flex min-w-0 items-center gap-1.5'>
                       {item.kind === 'email' ? (
-                        <Mail aria-hidden='true' className='size-3.5 shrink-0 text-info' />
+                        <Mail
+                          aria-hidden='true'
+                          className='size-3.5 shrink-0 text-info'
+                        />
                       ) : item.kind === 'conversation-activity' ? (
                         <MessageSquare
                           aria-hidden='true'
@@ -282,9 +297,7 @@ export function PhoneNotificationBell() {
                     type='button'
                     disabled={busy}
                     aria-label={
-                      item.archivedAt
-                        ? `Restore ${item.title}`
-                        : `Archive ${item.title}`
+                      item.archivedAt ? `Restore ${item.title}` : `Archive ${item.title}`
                     }
                     onClick={() =>
                       void setArchived({
@@ -335,7 +348,8 @@ export function PhoneNotificationToast(props: { enabled: boolean }) {
     }
     const previous = seen.current
     const fresh = data.notifications.find(
-      (item) => !item.readAt && !item.archivedAt && !previous.has(`${item.sourceId}:${item.id}`),
+      (item) =>
+        !item.readAt && !item.archivedAt && !previous.has(`${item.sourceId}:${item.id}`),
     )
     previous.forEach((key) => nextIds.add(key))
     seen.current = nextIds

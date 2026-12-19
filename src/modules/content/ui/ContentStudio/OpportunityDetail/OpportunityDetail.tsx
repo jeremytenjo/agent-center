@@ -91,7 +91,18 @@ function ConversationSource(props: {
         <div className='min-h-0 overflow-auto text-sm'>
           <StudioError error={brief.error} />
           {brief.isLoading && (
-            <Skeleton className='h-24' aria-label='Loading source conversation' />
+            <div
+              className='flex flex-col gap-2.5 py-1'
+              aria-label='Loading source conversation'
+            >
+              <Skeleton className='h-5 w-48' />
+              <Skeleton className='h-3.5 w-full' />
+              <Skeleton className='h-3.5 w-11/12' />
+              <Skeleton className='h-3.5 w-4/5' />
+              <Skeleton className='mt-2 h-5 w-40' />
+              <Skeleton className='h-3.5 w-full' />
+              <Skeleton className='h-3.5 w-3/4' />
+            </div>
           )}
           {brief.data && <StudioMarkdown body={brief.data.markdown} />}
         </div>
@@ -292,7 +303,17 @@ export function OpportunityDetail(props: {
           <h3 className='text-sm font-medium'>Supporting evidence</h3>
           <StudioError error={report.error} />
           {report.isLoading && (
-            <Skeleton className='h-14' aria-label='Loading opportunity evidence' />
+            <div
+              className='flex flex-col gap-2'
+              aria-label='Loading opportunity evidence'
+            >
+              <div className='flex flex-col gap-1.5 border-s-2 border-border ps-3'>
+                <Skeleton className='h-4 w-full' />
+                <Skeleton className='h-4 w-4/5' />
+                <Skeleton className='h-3 w-36' />
+              </div>
+              <Skeleton className='h-7 w-44 rounded-md' />
+            </div>
           )}
           {lead && !expanded && (
             <div className='border-s-2 border-border ps-3'>{renderFact(lead, true)}</div>

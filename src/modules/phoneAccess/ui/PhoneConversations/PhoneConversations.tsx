@@ -166,7 +166,16 @@ export function PhoneConversations(props: {
           />
         ) : !conversations.data ? (
           [0, 1, 2, 3].map((index) => (
-            <Skeleton key={index} className='h-[4.5rem] rounded-xl' />
+            <div
+              key={index}
+              className='flex min-h-[4.5rem] flex-col justify-center gap-2 rounded-xl border bg-card px-4 py-3'
+            >
+              <div className='flex items-center justify-between gap-2'>
+                <Skeleton className='h-4 w-2/3' />
+                <Skeleton className='h-3 w-12 shrink-0' />
+              </div>
+              <Skeleton className='h-3.5 w-4/5' />
+            </div>
           ))
         ) : visible.length === 0 && !props.creating ? (
           <p className='p-8 text-center text-sm text-pretty text-muted-foreground'>
@@ -301,9 +310,16 @@ function NewConversation(props: { projectId: string; onCancel: () => void }) {
         </button>
       </div>
       {!types.data && !types.error ? (
-        <div className='flex flex-col gap-2'>
-          <Skeleton className='h-12 rounded-xl' />
-          <Skeleton className='h-12 rounded-xl' />
+        <div className='flex flex-col gap-1.5'>
+          {[0, 1].map((index) => (
+            <div
+              key={index}
+              className='flex min-h-12 items-center justify-between gap-3 rounded-xl bg-secondary/70 px-3.5 py-2.5'
+            >
+              <Skeleton className='h-4 w-36' />
+              <Skeleton className='size-4 shrink-0 rounded-sm opacity-50' />
+            </div>
+          ))}
         </div>
       ) : (
         <div className='flex flex-col gap-1.5'>

@@ -107,12 +107,39 @@ export function HandoffArtifacts(props: {
   if (resource.loading && !resource.data) {
     return (
       <div
-        className='flex min-w-0 flex-col gap-2'
+        className='flex min-w-0 flex-col gap-3'
         data-testid='handoff-artifacts'
+        role='status'
         aria-label='Loading artifacts'
       >
-        <Skeleton className='h-12' />
-        <Skeleton className='h-24' />
+        <div
+          aria-hidden='true'
+          className='flex flex-col gap-1.5 rounded-md border border-border/70 bg-muted/20 p-2'
+        >
+          <div className='flex items-center justify-between gap-2'>
+            <Skeleton className='h-3.5 w-28' />
+            <Skeleton className='h-3.5 w-24' />
+          </div>
+          <Skeleton className='h-3 w-4/5' />
+        </div>
+        <div aria-hidden='true' className='flex min-w-0 flex-col gap-1.5'>
+          <Skeleton className='h-4 w-28' />
+          {[0, 1, 2].map((item) => (
+            <div
+              key={item}
+              className='flex min-w-0 flex-col gap-1.5 rounded-md border border-border/60 bg-card/30 p-2'
+            >
+              <div className='flex items-center justify-between gap-2'>
+                <Skeleton className='h-3.5 w-3/5' />
+                <Skeleton className='h-3 w-12' />
+              </div>
+              <div className='flex items-center justify-between gap-2'>
+                <Skeleton className='h-4 w-24 rounded-full' />
+                <Skeleton className='h-5 w-16 rounded-md' />
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     )
   }
@@ -268,7 +295,15 @@ export function HandoffArtifacts(props: {
                 </span>
               </div>
               {diffResource.loading && !diffResource.data ? (
-                <Skeleton className='h-24' />
+                <div
+                  className='flex flex-col gap-1.5 py-1'
+                  role='status'
+                  aria-label='Loading diff'
+                >
+                  {['w-5/6', 'w-2/3', 'w-11/12', 'w-3/4', 'w-1/2'].map((width, index) => (
+                    <Skeleton key={index} aria-hidden='true' className={`h-3 ${width}`} />
+                  ))}
+                </div>
               ) : diffResource.error ? (
                 <p role='alert' className='text-[11px] text-destructive'>
                   {diffResource.error}

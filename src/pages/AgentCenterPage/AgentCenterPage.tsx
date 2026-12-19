@@ -1158,7 +1158,7 @@ export function AgentCenterPage(props: {
   )
   if (!props.compact && !runs && error)
     return <ErrorState message={error} onRetry={() => void refresh()} />
-  if (!props.compact && !runs) return <AgentCenterSkeleton />
+  if (!props.compact && !runs) return <AgentCenterSkeleton compact={props.compact} />
   if (props.compact && selected)
     return (
       <>
@@ -1195,7 +1195,7 @@ export function AgentCenterPage(props: {
               Unable to open the agent: {conversationError}
             </p>
           ) : !conversation ? (
-            <ConversationSkeleton />
+            <ConversationSkeleton compact={props.compact} />
           ) : (
             <>
               {conversationThread({
@@ -1364,7 +1364,7 @@ export function AgentCenterPage(props: {
         </AlertDialog>
       </>
     )
-  if (!runs) return <AgentCenterSkeleton />
+  if (!runs) return <AgentCenterSkeleton compact={props.compact} />
   return (
     <div className='flex flex-col gap-6'>
       {!props.compact ? (
@@ -1434,7 +1434,7 @@ export function AgentCenterPage(props: {
                 Unable to open the agent: {conversationError}
               </p>
             ) : !conversation ? (
-              <ConversationSkeleton />
+              <ConversationSkeleton compact={props.compact} />
             ) : (
               <div className='flex flex-col gap-4'>
                 {props.compact ? (

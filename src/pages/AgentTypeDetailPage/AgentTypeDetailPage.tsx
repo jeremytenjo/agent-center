@@ -4,6 +4,7 @@ import { ArrowLeftIcon } from 'lucide-react'
 import { AgentTypeEditor } from '../../components/AgentTypeEditor/AgentTypeEditor'
 import { Badge, ErrorState, Section } from '../../components/ui/Ui'
 import { Button } from '../../components/ui/button'
+import { Card, CardContent, CardHeader } from '../../components/ui/card'
 import { Skeleton } from '../../components/ui/skeleton'
 import type { AgentTypeOrigins } from '../../core/agents/agentTypes/agentTypes'
 import { useApiResource } from '../../hooks/useApiResource'
@@ -122,9 +123,43 @@ export function AgentTypeDetailPage(props: {
       {detail.error ? (
         <ErrorState message={detail.error} onRetry={detail.refresh} />
       ) : !data || !type ? (
-        <div className='flex flex-col gap-3'>
-          <Skeleton className='h-20 w-full' />
-          <Skeleton className='h-40 w-full' />
+        <div
+          className='flex flex-col gap-6'
+          role='status'
+          aria-label='Loading agent type'
+        >
+          <div aria-hidden='true' className='flex flex-col gap-2'>
+            <div className='flex items-center gap-2'>
+              <Skeleton className='h-8 w-48' />
+              <Skeleton className='h-5 w-16 rounded-full' />
+            </div>
+            <Skeleton className='h-4 w-96 max-w-full' />
+          </div>
+          <Card aria-hidden='true' className='gap-0'>
+            <CardHeader className='pb-3'>
+              <Skeleton className='h-4 w-20' />
+            </CardHeader>
+            <CardContent className='flex flex-col gap-4'>
+              <Skeleton className='h-4 w-5/6' />
+              <dl className='grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2'>
+                {[0, 1, 2, 3, 4, 5].map((item) => (
+                  <div key={item} className='flex flex-col gap-1.5'>
+                    <Skeleton className='h-3 w-24' />
+                    <Skeleton className='h-4 w-36' />
+                  </div>
+                ))}
+              </dl>
+            </CardContent>
+          </Card>
+          <Card aria-hidden='true' className='gap-0'>
+            <CardHeader className='pb-3'>
+              <Skeleton className='h-4 w-28' />
+            </CardHeader>
+            <CardContent className='flex flex-col gap-3'>
+              <Skeleton className='h-3.5 w-3/4' />
+              <Skeleton className='h-32 w-full rounded-lg' />
+            </CardContent>
+          </Card>
         </div>
       ) : (
         <>

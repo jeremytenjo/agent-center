@@ -142,17 +142,34 @@ export function EmailThreadList(props: {
             {props.error}
           </div>
         ) : props.loading && props.threads.length === 0 ? (
-          <div className='flex flex-col gap-2 px-3 py-1'>
+          <ul
+            role='status'
+            aria-label='Loading conversations'
+            className='flex flex-col gap-0.5 px-2'
+          >
             {Array.from({ length: 6 }, (_, index) => (
-              <div key={index} className='flex items-center gap-3 px-2 py-2'>
-                <Skeleton className='size-10 shrink-0 rounded-full' />
-                <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
-                  <Skeleton className='h-3.5 w-1/2 rounded' />
-                  <Skeleton className='h-3 w-4/5 rounded' />
+              <li
+                key={index}
+                className='flex items-center gap-2.5 rounded-xl px-2.5 py-2.5'
+              >
+                <div className='flex shrink-0 items-center gap-1.5'>
+                  <span
+                    aria-hidden='true'
+                    className='size-2 shrink-0 rounded-full bg-transparent'
+                  />
+                  <Skeleton className='size-10 shrink-0 rounded-full' />
                 </div>
-              </div>
+                <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
+                  <div className='flex items-center justify-between gap-2'>
+                    <Skeleton className='h-3.5 w-2/5 rounded' />
+                    <Skeleton className='h-3 w-10 shrink-0 rounded' />
+                  </div>
+                  <Skeleton className='h-3 w-3/4 rounded' />
+                  <Skeleton className='h-3 w-11/12 rounded' />
+                </div>
+              </li>
             ))}
-          </div>
+          </ul>
         ) : props.threads.length === 0 ? (
           <div className='flex flex-col items-center justify-center gap-2 px-6 py-12 text-center'>
             <MessageSquareIcon className='size-6 text-muted-foreground/60' />

@@ -176,6 +176,8 @@ export function HandoffsPanel() {
           summary={overview.first.summary}
           onFilter={(filter) => update({ filter, selectedHandoffId: null })}
         />
+      ) : overview.loading ? (
+        <Skeleton className='h-4 w-44' aria-hidden='true' />
       ) : null}
       <Select
         value={state.filter}
@@ -279,10 +281,23 @@ export function HandoffsPanel() {
           </div>
         ) : null}
         {overview.loading && !overview.pages.length ? (
-          <div className='flex flex-col gap-2 px-1' aria-label='Loading handoffs'>
-            <Skeleton className='h-4 w-1/2' />
-            <Skeleton className='h-10' />
-            <Skeleton className='h-10' />
+          <div
+            className='flex flex-col gap-2.5 px-1'
+            role='status'
+            aria-label='Loading handoffs'
+          >
+            <div aria-hidden='true' className='flex flex-col gap-1.5'>
+              <Skeleton className='h-4 w-1/2' />
+              <Skeleton className='h-3 w-2/5' />
+            </div>
+            <div aria-hidden='true' className='flex flex-col gap-2 pl-3'>
+              {[0, 1].map((item) => (
+                <div key={item} className='flex flex-col gap-1.5 py-1'>
+                  <Skeleton className='h-3.5 w-4/5' />
+                  <Skeleton className='h-3 w-3/5' />
+                </div>
+              ))}
+            </div>
           </div>
         ) : null}
         {empty ? (

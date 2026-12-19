@@ -86,7 +86,16 @@ export function PhoneProjects() {
             onRetry={() => void mutate()}
           />
         ) : !data ? (
-          [0, 1, 2].map((index) => <Skeleton key={index} className='h-16 rounded-xl' />)
+          [0, 1, 2].map((index) => (
+            <div
+              key={index}
+              className='flex min-h-16 items-center gap-3 rounded-xl border bg-card px-3.5 py-3'
+            >
+              <Skeleton className='size-9 shrink-0 rounded-lg' />
+              <Skeleton className='h-4 w-36' />
+              <Skeleton className='ml-auto size-4 shrink-0 rounded-sm opacity-50' />
+            </div>
+          ))
         ) : projects.length === 0 ? (
           <p className='p-8 text-center text-sm text-pretty text-muted-foreground'>
             Add a project in Agent Center on your Mac to see it here.

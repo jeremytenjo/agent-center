@@ -200,7 +200,32 @@ export function HqPageView(props: {
         <AlertDescription>{error}</AlertDescription>
       </Alert>
     )
-  if (!draft || !data) return <Skeleton className='m-4 h-40' aria-label='Loading page' />
+  if (!draft || !data)
+    return (
+      <div
+        role='status'
+        aria-label='Loading page'
+        className='flex h-full min-h-0 flex-col gap-3 p-4'
+      >
+        <div className='flex flex-col gap-2'>
+          <Skeleton className='h-8 w-2/5' />
+          <div className='flex flex-wrap items-center gap-2'>
+            <Skeleton className='h-4 w-16 rounded-full' />
+            <Skeleton className='h-4 w-24' />
+            <Skeleton className='h-4 w-40' />
+          </div>
+        </div>
+        <div className='mt-2 flex flex-col gap-3'>
+          <Skeleton className='h-4 w-full max-w-2xl' />
+          <Skeleton className='h-4 w-11/12 max-w-2xl' />
+          <Skeleton className='h-4 w-4/5 max-w-xl' />
+          <Skeleton className='mt-3 h-5 w-48' />
+          <Skeleton className='h-4 w-full max-w-2xl' />
+          <Skeleton className='h-4 w-5/6 max-w-xl' />
+          <Skeleton className='h-4 w-2/3 max-w-lg' />
+        </div>
+      </div>
+    )
 
   const page = data.page
   return (

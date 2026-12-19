@@ -48,7 +48,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../components/ui/select'
-import { Skeleton } from '../../components/ui/skeleton'
 import { ProviderLogo } from '../../components/ProviderLogo/ProviderLogo'
 import { CodexAccountsCard } from '../../components/CodexAccounts/CodexAccountsCard'
 import { ClaudeAccountCard } from '../../components/ClaudeAccount/ClaudeAccountCard/ClaudeAccountCard'
@@ -80,6 +79,7 @@ import {
   providerPresets,
 } from './agentModelsForm'
 import { DefaultModelRow } from './DefaultModelRow/DefaultModelRow'
+import { AgentModelsSkeleton } from './AgentModelsSkeleton/AgentModelsSkeleton'
 import { ModelStatus, ProviderUsageDisplay } from './ModelStatus/ModelStatus'
 import { AddModelDropdown } from './AddModelDropdown/AddModelDropdown'
 import { AddProviderDropdown } from './AddProviderDropdown/AddProviderDropdown'
@@ -682,17 +682,7 @@ export function AgentModelsPage(
     return <ErrorState message={error} onRetry={() => void load()} />
   if (!settings)
     return (
-      <div
-        className='flex flex-col gap-4'
-        role='status'
-        aria-label='Loading AI providers'
-      >
-        <Skeleton className='h-9 w-56' />
-        <Skeleton className='h-4 w-96' />
-        {[0, 1, 2].map((item) => (
-          <Skeleton key={item} className='h-32 w-full' />
-        ))}
-      </div>
+      <AgentModelsSkeleton view={view} hideHeader={Boolean(props.headerActionsTarget)} />
     )
 
   const groups = groupAgentModels({ models: settings.models })

@@ -19,6 +19,14 @@ import {
 import { FieldGroup } from '../../../../../components/ui/field'
 import { Skeleton } from '../../../../../components/ui/skeleton'
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../../../../../components/ui/table'
+import {
   PanelTabList,
   PanelTabTrigger,
 } from '../../../../../components/PanelTab/PanelTab'
@@ -276,9 +284,70 @@ export function PostsHome(props: {
           </CollapsibleContent>
         </Collapsible>
         <StudioError error={list.error ?? moveError} />
-        {list.isLoading && !list.data && (
-          <Skeleton className='h-32' aria-label='Loading posts' />
-        )}
+        {list.isLoading &&
+          !list.data &&
+          (board ? (
+            <div
+              className='flex min-h-0 gap-3 overflow-x-auto pb-2'
+              aria-label='Loading posts'
+            >
+              {postStatuses.map((status) => {
+                const column = postStatus({ status })
+                return (
+                  <section
+                    key={status}
+                    className='flex w-64 shrink-0 flex-col gap-2 rounded-xl border bg-muted/30 p-2'
+                  >
+                    <header className='flex items-center justify-between gap-2 px-1 py-0.5'>
+                      <span className='text-sm font-medium text-muted-foreground'>
+                        {column.label}
+                      </span>
+                      <Skeleton className='h-3.5 w-5' />
+                    </header>
+                    {[0, 1].map((item) => (
+                      <div
+                        key={item}
+                        className='flex flex-col gap-2 rounded-lg border bg-card p-2.5 shadow-xs'
+                      >
+                        <Skeleton className='h-4 w-4/5' />
+                        <Skeleton className='h-3 w-1/2' />
+                      </div>
+                    ))}
+                  </section>
+                )
+              })}
+            </div>
+          ) : (
+            <div
+              className='overflow-hidden rounded-xl border bg-card'
+              aria-label='Loading posts'
+            >
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className='w-full'>Title</TableHead>
+                    <TableHead className='pr-8'>Updated</TableHead>
+                    <TableHead className='pr-4'>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {[0, 1, 2, 3, 4].map((item) => (
+                    <TableRow key={item}>
+                      <TableCell>
+                        <Skeleton className='h-4 w-64 max-w-full' />
+                      </TableCell>
+                      <TableCell className='pr-8'>
+                        <Skeleton className='h-4 w-20' />
+                      </TableCell>
+                      <TableCell className='pr-4'>
+                        <Skeleton className='h-5 w-16 rounded-full' />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          ))}
         {list.data && !rows.length ? (
           <EmptyState
             title='No posts found'

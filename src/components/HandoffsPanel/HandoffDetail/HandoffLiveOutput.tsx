@@ -289,9 +289,29 @@ export function HandoffLiveOutput(props: {
 
       {/* Loading / error / attribution notices */}
       {exec.loading && !execution ? (
-        <div className='flex flex-col gap-2' aria-label='Loading execution output'>
-          <Skeleton className='h-12' />
-          <Skeleton className='h-20' />
+        <div
+          className='flex flex-col gap-2'
+          role='status'
+          aria-label='Loading execution output'
+        >
+          <Skeleton aria-hidden='true' className='h-3.5 w-44' />
+          <div
+            aria-hidden='true'
+            className='flex flex-col gap-1.5 rounded-md border border-border/60 bg-card/40 p-2'
+          >
+            <div className='flex items-center justify-between gap-2'>
+              <Skeleton className='h-3 w-36' />
+              <Skeleton className='h-3 w-12' />
+            </div>
+            <Skeleton className='h-3.5 w-full' />
+            <Skeleton className='h-3.5 w-5/6' />
+            <Skeleton className='h-3.5 w-2/3' />
+          </div>
+          <div aria-hidden='true' className='flex flex-col gap-1.5'>
+            <Skeleton className='h-3.5 w-40' />
+            <Skeleton className='h-7 w-full rounded-md' />
+            <Skeleton className='h-7 w-full rounded-md' />
+          </div>
         </div>
       ) : null}
 

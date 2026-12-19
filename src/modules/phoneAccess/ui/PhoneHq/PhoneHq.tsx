@@ -137,7 +137,39 @@ export function PhoneHq(props: {
           }}
         />
       ) : !pages.data || !entries.data ? (
-        [0, 1, 2].map((index) => <Skeleton key={index} className='h-14 rounded-xl' />)
+        <>
+          <section className='flex flex-col gap-2'>
+            <Skeleton className='mx-1 h-3 w-16' />
+            {[0, 1].map((index) => (
+              <div
+                key={index}
+                className='flex min-h-14 items-center gap-3 rounded-xl border bg-card px-4 py-3'
+              >
+                <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
+                  <Skeleton className='h-4 w-2/3' />
+                  <div className='flex items-center gap-2'>
+                    <Skeleton className='h-4 w-14 rounded-full' />
+                    <Skeleton className='h-3 w-20' />
+                  </div>
+                </div>
+                <Skeleton className='size-4 shrink-0 rounded-sm opacity-50' />
+              </div>
+            ))}
+          </section>
+          <section className='flex flex-col gap-2'>
+            <Skeleton className='mx-1 h-3 w-14' />
+            {[0, 1, 2].map((index) => (
+              <div
+                key={index}
+                className='flex min-h-12 items-center gap-3 rounded-xl border bg-card px-4 py-3'
+              >
+                <Skeleton className='size-4 shrink-0 rounded-sm' />
+                <Skeleton className='h-4 w-3/5' />
+                <Skeleton className='ml-auto size-4 shrink-0 rounded-sm opacity-50' />
+              </div>
+            ))}
+          </section>
+        </>
       ) : (
         <>
           <section className='flex flex-col gap-2'>

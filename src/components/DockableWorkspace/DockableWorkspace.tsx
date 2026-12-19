@@ -92,7 +92,23 @@ function DockableWorkspacePanelContent(props: IDockviewPanelProps) {
       <PanelVisibility.Provider value={visible}>
         {(!panel?.mountOnFirstShow || visible || shown) && (
           <Suspense
-            fallback={<Skeleton className='m-3 h-8' aria-label='Loading panel' />}
+            fallback={
+              <div
+                role='status'
+                aria-label='Loading panel'
+                className='flex h-full flex-col gap-3 p-4'
+              >
+                <div className='flex shrink-0 items-center justify-between gap-2'>
+                  <Skeleton className='h-7 w-40 rounded-md' />
+                  <Skeleton className='h-7 w-24 rounded-md' />
+                </div>
+                <div className='flex min-h-0 flex-1 flex-col gap-2.5'>
+                  <Skeleton className='h-4 w-3/4' />
+                  <Skeleton className='h-4 w-1/2' />
+                  <Skeleton className='min-h-0 w-full flex-1 rounded-xl' />
+                </div>
+              </div>
+            }
           >
             {panel?.content}
           </Suspense>

@@ -113,7 +113,42 @@ export function HqPanel() {
         </button>
       </div>
     )
-  if (!data) return <Skeleton className='m-3 h-24' aria-label='Loading HQ' />
+  if (!data)
+    return (
+      <div role='status' aria-label='Loading HQ' className='flex h-full min-h-0'>
+        <aside className='flex w-56 shrink-0 flex-col gap-3 border-r p-2'>
+          <Skeleton className='h-8 w-full rounded-md' />
+          <div className='flex flex-col gap-1.5'>
+            <div className='flex items-center justify-between px-1'>
+              <Skeleton className='h-3.5 w-14' />
+              <Skeleton className='size-5 rounded' />
+            </div>
+            {['w-4/5', 'w-3/4', 'w-2/3', 'w-5/6', 'w-3/5'].map((width, index) => (
+              <div key={index} className='flex items-center gap-2 px-2 py-1'>
+                <Skeleton className='size-3.5 shrink-0 rounded' />
+                <Skeleton className={`h-3.5 ${width}`} />
+              </div>
+            ))}
+          </div>
+        </aside>
+        <main className='flex min-w-0 flex-1 flex-col gap-3 p-4'>
+          <Skeleton className='h-8 w-2/5' />
+          <div className='flex flex-wrap items-center gap-2'>
+            <Skeleton className='h-4 w-16 rounded-full' />
+            <Skeleton className='h-4 w-28' />
+            <Skeleton className='h-4 w-36' />
+          </div>
+          <div className='mt-2 flex flex-col gap-3'>
+            <Skeleton className='h-4 w-full max-w-2xl' />
+            <Skeleton className='h-4 w-11/12 max-w-2xl' />
+            <Skeleton className='h-4 w-4/5 max-w-xl' />
+            <Skeleton className='mt-3 h-5 w-44' />
+            <Skeleton className='h-4 w-full max-w-2xl' />
+            <Skeleton className='h-4 w-3/4 max-w-xl' />
+          </div>
+        </main>
+      </div>
+    )
 
   const deletingPage = deleting ? findPage(pages, deleting) : undefined
 

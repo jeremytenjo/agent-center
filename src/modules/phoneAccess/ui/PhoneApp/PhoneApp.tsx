@@ -107,10 +107,33 @@ export function PhoneApp() {
     )
   if (!session.data)
     return (
-      <div className='flex flex-col gap-2 p-3 pt-[calc(env(safe-area-inset-top,0px)+0.75rem)]'>
-        <Skeleton className='h-10 rounded-xl' />
-        <Skeleton className='h-14 rounded-xl' />
-        <Skeleton className='h-14 rounded-xl' />
+      <div className='flex min-h-dvh flex-col'>
+        <header className='flex shrink-0 items-center gap-2 border-b bg-background px-3 pt-[calc(env(safe-area-inset-top,0px)+0.75rem)] pb-3'>
+          <div className='flex min-w-0 flex-1 flex-col justify-center gap-1.5'>
+            <Skeleton className='h-4 w-24' />
+            <Skeleton className='h-3 w-20' />
+          </div>
+          <Skeleton className='size-11 shrink-0 rounded-full' />
+        </header>
+        <div className='flex flex-1 flex-col gap-2.5 p-3 pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]'>
+          {[0, 1, 2].map((index) => (
+            <div
+              key={index}
+              className='flex min-h-16 items-center gap-3 rounded-xl border bg-card px-3.5 py-3'
+            >
+              <Skeleton className='size-9 shrink-0 rounded-lg' />
+              <Skeleton className='h-4 w-36' />
+            </div>
+          ))}
+        </div>
+        <div
+          aria-hidden='true'
+          className='pointer-events-none fixed inset-x-0 bottom-0 z-20 flex justify-center pt-2 pr-[max(env(safe-area-inset-right,0px),0.75rem)] pb-[max(env(safe-area-inset-bottom,0px),0.75rem)] pl-[max(env(safe-area-inset-left,0px),0.75rem)]'
+        >
+          <div className='w-full max-w-sm'>
+            <Skeleton className='h-14 w-full rounded-full' />
+          </div>
+        </div>
       </div>
     )
   if (!session.data.paired)

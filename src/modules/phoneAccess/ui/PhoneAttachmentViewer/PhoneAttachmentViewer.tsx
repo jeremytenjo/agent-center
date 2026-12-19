@@ -135,6 +135,51 @@ function AudioPreview(props: { filename: string; url: string }) {
   )
 }
 
+function AttachmentLoadingSkeleton(props: { attachment: PhoneAttachment | null }) {
+  const kind = props.attachment
+    ? attachmentPreviewKind({
+        filename: props.attachment.filename,
+        mimeType: props.attachment.mimeType,
+      }).kind
+    : 'none'
+  if (kind === 'pdf')
+    return (
+      <div className='mx-auto flex w-full max-w-3xl flex-col gap-3 p-3'>
+        <Skeleton className='aspect-[1/1.294] w-full rounded-md' />
+      </div>
+    )
+  if (kind === 'text' || kind === 'html' || kind === 'docx')
+    return (
+      <div className='flex flex-col gap-2.5 p-4'>
+        <Skeleton className='h-4 w-full' />
+        <Skeleton className='h-4 w-11/12' />
+        <Skeleton className='h-4 w-5/6' />
+        <Skeleton className='h-4 w-4/5' />
+        <Skeleton className='h-4 w-2/3' />
+      </div>
+    )
+  if (kind === 'audio')
+    return (
+      <div className='flex h-full flex-col items-center justify-center gap-4 p-6'>
+        <Skeleton className='size-12 rounded-xl' />
+        <Skeleton className='h-12 w-full rounded-full' />
+      </div>
+    )
+  if (kind === 'image' || kind === 'video')
+    return (
+      <div className='flex h-full items-center justify-center p-3'>
+        <Skeleton className='aspect-[4/3] w-full max-w-xl rounded-md' />
+      </div>
+    )
+  return (
+    <div className='flex min-h-full flex-col items-center justify-center gap-3 p-8'>
+      <Skeleton className='size-12 rounded-xl' />
+      <Skeleton className='h-4 w-40' />
+      <Skeleton className='h-3.5 w-56' />
+    </div>
+  )
+}
+
 function AttachmentBody(props: { file: File; url: string }) {
   const { kind } = attachmentPreviewKind({
     filename: props.file.name,
@@ -305,9 +350,7 @@ export function PhoneAttachmentViewer(props: {
             ) : file && url ? (
               <AttachmentBody file={file} url={url} />
             ) : (
-              <div className='flex flex-col gap-3 p-3'>
-                <Skeleton className='aspect-[1/1.294] w-full rounded-md' />
-              </div>
+              <AttachmentLoadingSkeleton attachment={attachment} />
             )}
           </div>
         </DialogPrimitive.Content>

@@ -144,7 +144,23 @@ export function PhoneNotifications(props: { variant?: 'banner' | 'card' }) {
   }
 
   if (state.name === 'loading') {
-    return <Skeleton className='h-[4.5rem] rounded-2xl' />
+    return (
+      <GlassCard
+        aria-label='Notifications'
+        className='flex flex-col gap-2.5 rounded-2xl p-4'
+      >
+        <div className='flex items-start gap-3'>
+          <Skeleton className='size-9 shrink-0 rounded-xl' />
+          <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
+            <Skeleton className='h-4 w-36' />
+            <Skeleton className='h-3 w-5/6' />
+          </div>
+        </div>
+        <div className='flex justify-end'>
+          <Skeleton className='h-10 w-24 rounded-full' />
+        </div>
+      </GlassCard>
+    )
   }
 
   const title =

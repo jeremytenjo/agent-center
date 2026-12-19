@@ -138,7 +138,25 @@ export function PhoneAccessSettings() {
     )
 
   if (!bridge?.phoneAccessStatus) return null
-  if (!status && !error) return <Skeleton className='h-36 w-full' />
+  if (!status && !error)
+    return (
+      <Section
+        title='Phone access'
+        action={<Skeleton className='h-5 w-9 rounded-full' />}
+      >
+        <div className='flex flex-col gap-4'>
+          <div className='flex max-w-xl flex-col gap-2'>
+            <Skeleton className='h-3.5 w-full' />
+            <Skeleton className='h-3.5 w-11/12' />
+            <Skeleton className='h-3.5 w-2/3' />
+          </div>
+          <div className='flex flex-wrap items-center gap-2 border-t pt-4'>
+            <Skeleton className='h-8 w-32 rounded-md' />
+            <Skeleton className='h-8 w-32 rounded-md' />
+          </div>
+        </div>
+      </Section>
+    )
 
   const enabled = Boolean(status?.settings.enabled)
   const tailscale = status?.tailscale

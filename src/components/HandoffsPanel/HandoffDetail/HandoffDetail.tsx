@@ -90,10 +90,35 @@ export function HandoffDetail(props: {
         </div>
       )
     return (
-      <div className='flex flex-col gap-2 p-3'>
-        {back}
-        <Skeleton className='h-5 w-2/3' />
-        <Skeleton className='h-24' aria-label='Loading handoff' />
+      <div
+        className='flex min-w-0 flex-col gap-3 p-3'
+        role='status'
+        aria-label='Loading handoff'
+      >
+        <div className='flex min-w-0 flex-col gap-1.5'>
+          {back}
+          <Skeleton aria-hidden='true' className='h-5 w-2/3' />
+          <Skeleton aria-hidden='true' className='h-3.5 w-36' />
+          <div aria-hidden='true' className='flex flex-col gap-1.5 pt-0.5'>
+            {[0, 1, 2].map((item) => (
+              <div key={item} className='flex items-center gap-2'>
+                <Skeleton className='h-3 w-24 shrink-0' />
+                <Skeleton className='h-3 w-36' />
+              </div>
+            ))}
+          </div>
+          <div
+            aria-hidden='true'
+            className='mt-1 flex items-center gap-1.5 rounded-md border border-border/70 bg-muted/20 p-2'
+          >
+            <Skeleton className='h-7 min-w-0 flex-1 rounded-md' />
+            <Skeleton className='h-7 min-w-0 flex-1 rounded-md' />
+          </div>
+        </div>
+        <div aria-hidden='true' className='flex flex-col gap-2.5'>
+          <Skeleton className='h-8 w-56 rounded-md' />
+          <Skeleton className='h-24 w-full rounded-md' />
+        </div>
       </div>
     )
   }

@@ -241,9 +241,36 @@ export function AgentTypesPage(props: {
       {typesResource.error ? (
         <ErrorState message={typesResource.error} onRetry={typesResource.refresh} />
       ) : typesResource.loading && !typesResource.data ? (
-        <div className='flex flex-col gap-3'>
-          <Skeleton className='h-32 w-full' />
-          <Skeleton className='h-32 w-full' />
+        <div
+          className='flex flex-col gap-3'
+          role='status'
+          aria-label='Loading agent types'
+        >
+          {[0, 1, 2].map((item) => (
+            <Card key={item} aria-hidden='true'>
+              <CardHeader>
+                <div className='flex items-center gap-2'>
+                  <Skeleton className='h-5 w-36' />
+                  <Skeleton className='h-5 w-16 rounded-full' />
+                </div>
+                <Skeleton className='h-4 w-3/4' />
+              </CardHeader>
+              <CardContent className='flex flex-col gap-2'>
+                <div className='flex flex-wrap items-center gap-3'>
+                  <Skeleton className='h-8 w-44 rounded-md' />
+                  <Skeleton className='h-8 w-28 rounded-md' />
+                </div>
+                <Skeleton className='h-3.5 w-5/6' />
+                <Skeleton className='h-3.5 w-2/3' />
+              </CardContent>
+              <CardFooter>
+                <div className='flex items-center gap-2'>
+                  <Skeleton className='h-8 w-24 rounded-md' />
+                  <Skeleton className='h-8 w-16 rounded-md' />
+                </div>
+              </CardFooter>
+            </Card>
+          ))}
         </div>
       ) : (
         <div className='flex flex-col gap-3'>

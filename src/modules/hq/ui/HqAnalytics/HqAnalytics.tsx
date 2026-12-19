@@ -82,7 +82,39 @@ export function HqAnalytics(props: { onAsk?: () => void } = {}) {
         {error}
       </p>
     )
-  if (!data) return <Skeleton className='m-4 h-40' />
+  if (!data)
+    return (
+      <div
+        role='status'
+        aria-label='Loading analytics'
+        className='flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4'
+      >
+        <div className='flex flex-wrap items-start justify-between gap-2'>
+          <div className='flex flex-col gap-1.5'>
+            <Skeleton className='h-7 w-28' />
+            <Skeleton className='h-4 w-72 max-w-full' />
+          </div>
+          <div className='flex flex-wrap gap-2'>
+            <Skeleton className='h-8 w-32 rounded-md' />
+            <Skeleton className='h-8 w-24 rounded-md' />
+            <Skeleton className='size-8 rounded-md' />
+          </div>
+        </div>
+        <div className='grid grid-cols-1 gap-3 md:grid-cols-6'>
+          {Array.from({ length: 4 }, (_, index) => (
+            <Card key={index} className='min-w-0 md:col-span-3'>
+              <CardHeader>
+                <Skeleton className='h-4 w-40' />
+                <Skeleton className='h-3.5 w-56 max-w-full' />
+              </CardHeader>
+              <CardContent>
+                <Skeleton className='h-64 w-full' />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+    )
 
   const { settings, hasKey, dashboard, charts } = data.analytics
   const connected = Boolean(settings && hasKey)

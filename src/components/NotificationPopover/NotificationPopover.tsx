@@ -37,7 +37,12 @@ export type NotificationScopeView =
 
 export type NotificationItem = {
   id: string
-  kind: 'agent-activity' | 'merge-review' | 'conversation-activity' | 'attention' | 'email'
+  kind:
+    | 'agent-activity'
+    | 'merge-review'
+    | 'conversation-activity'
+    | 'attention'
+    | 'email'
   featureId: string
   agentId?: string
   conversationId?: string
@@ -411,16 +416,24 @@ export function NotificationPopover(props: {
                   {actionError}
                 </p>
               ) : null}
-              {!data && !error ? (
-                <div
-                  role='status'
-                  aria-label='Loading notifications'
-                  className='flex flex-col gap-2 p-3'
-                >
-                  <Skeleton className='h-10 w-full' />
-                  <Skeleton className='h-10 w-full' />
-                </div>
-              ) : null}
+              {!data && !error
+                ? [0, 1, 2].map((item) => (
+                    <li
+                      key={item}
+                      role={item === 0 ? 'status' : undefined}
+                      aria-label={item === 0 ? 'Loading notifications' : undefined}
+                      aria-hidden={item === 0 ? undefined : true}
+                      className='flex items-center gap-2 border-b border-border/60 px-3 py-2.5 last:border-b-0'
+                    >
+                      <Skeleton className='size-3 shrink-0 rounded-full' />
+                      <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
+                        <Skeleton className='h-3.5 w-3/4' />
+                        <Skeleton className='h-3 w-1/2' />
+                      </div>
+                      <Skeleton className='size-6 shrink-0 rounded-md' />
+                    </li>
+                  ))
+                : null}
               {error ? (
                 <p role='alert' className='p-3 text-xs text-destructive'>
                   Notifications unavailable:{' '}

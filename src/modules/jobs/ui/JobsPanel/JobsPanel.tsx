@@ -6,6 +6,7 @@ import { jobListResponseSchema, type JobSummary } from '../../../../schemas/job.
 import { ErrorState } from '../../../../components/ui/Ui'
 import { Alert, AlertDescription, AlertTitle } from '../../../../components/ui/alert'
 import { Button } from '../../../../components/ui/button'
+import { Card } from '../../../../components/ui/card'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { JobCard } from '../JobCard/JobCard'
 import { JobDetail } from '../JobDetail/JobDetail'
@@ -140,8 +141,34 @@ export function JobsPanel(props: {
       ) : null}
       <div className='grid grid-cols-1 gap-4 @[580px]:grid-cols-2 @[920px]:grid-cols-3'>
         {loading && !data
-          ? Array.from({ length: 4 }, (_, index) => (
-              <Skeleton key={index} className='h-64 rounded-xl' />
+          ? Array.from({ length: 6 }, (_, index) => (
+              <Card
+                key={index}
+                role='status'
+                aria-label='Loading job'
+                className='gap-0 overflow-hidden py-0'
+              >
+                <div className='relative h-20 w-full shrink-0 bg-muted'>
+                  <Skeleton className='size-full rounded-none' />
+                  <div className='absolute -bottom-5 left-4 size-11 rounded-lg bg-card p-1 shadow-sm ring-1 ring-foreground/10'>
+                    <Skeleton className='size-full rounded-md' />
+                  </div>
+                </div>
+                <div className='flex flex-1 flex-col gap-2 px-4 pt-8 pb-4'>
+                  <div className='flex items-center justify-between gap-3'>
+                    <Skeleton className='h-5 w-36' />
+                    <Skeleton className='h-5 w-9 shrink-0 rounded-full' />
+                  </div>
+                  <div className='flex flex-col gap-1.5'>
+                    <Skeleton className='h-3.5 w-full' />
+                    <Skeleton className='h-3.5 w-11/12' />
+                    <Skeleton className='h-3.5 w-2/3' />
+                  </div>
+                  <div className='mt-auto flex items-center justify-between gap-2 border-t border-border pt-3'>
+                    <Skeleton className='h-3.5 w-32' />
+                  </div>
+                </div>
+              </Card>
             ))
           : jobs.map((job) => (
               <JobCard

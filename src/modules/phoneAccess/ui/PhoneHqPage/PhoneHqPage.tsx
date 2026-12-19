@@ -55,10 +55,21 @@ export function PhoneHqPage(props: { projectId: string; pageId: string }) {
     return (
       <div className='flex min-h-dvh flex-col'>
         <PhoneHeader title='HQ' backHref={back} />
-        <div className='flex flex-col gap-3 p-3'>
-          <Skeleton className='h-8 w-2/3 rounded-xl' />
-          <Skeleton className='h-48 rounded-xl' />
-        </div>
+        <main className='flex flex-1 flex-col gap-3 p-3 pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]'>
+          <Skeleton className='h-6 w-2/3' />
+          <div className='flex flex-col gap-2'>
+            <Skeleton className='h-3.5 w-full' />
+            <Skeleton className='h-3.5 w-11/12' />
+            <Skeleton className='h-3.5 w-5/6' />
+            <Skeleton className='h-3.5 w-3/4' />
+          </div>
+          <Skeleton className='mt-2 h-5 w-1/2' />
+          <div className='flex flex-col gap-2'>
+            <Skeleton className='h-3.5 w-full' />
+            <Skeleton className='h-3.5 w-5/6' />
+            <Skeleton className='h-3.5 w-2/3' />
+          </div>
+        </main>
       </div>
     )
 

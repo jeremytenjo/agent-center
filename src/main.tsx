@@ -58,9 +58,33 @@ async function start(): Promise<void> {
   restoreLastAgentChat()
 
   const fallback = (
-    <div className='flex h-full flex-col gap-4 bg-background p-6'>
-      <Skeleton className='h-12 w-full rounded-lg' />
-      <Skeleton className='h-64 w-full rounded-xl' />
+    <div
+      role='status'
+      aria-label='Loading application'
+      className='flex h-full min-h-0 bg-background'
+    >
+      <div className='flex w-72 shrink-0 flex-col gap-3 border-r border-border p-3'>
+        <Skeleton className='h-8 w-full rounded-md' />
+        <Skeleton className='h-7 w-full rounded-md' />
+        <Skeleton className='h-7 w-5/6 rounded-md' />
+        <Skeleton className='h-7 w-3/4 rounded-md' />
+      </div>
+      <div className='flex min-h-0 min-w-0 flex-1 flex-col'>
+        <div className='flex h-10 shrink-0 items-center gap-2 border-b border-border px-3'>
+          <Skeleton className='h-6 w-24 rounded-md' />
+          <Skeleton className='h-6 w-24 rounded-md' />
+          <Skeleton className='h-6 w-20 rounded-md' />
+        </div>
+        <div className='flex min-h-0 flex-1 flex-col gap-3 p-4'>
+          <Skeleton className='h-8 w-64 max-w-full rounded-md' />
+          <Skeleton className='min-h-0 w-full flex-1 rounded-xl' />
+        </div>
+      </div>
+      <div className='flex w-11 shrink-0 flex-col items-center gap-2 border-l border-border py-2'>
+        {[0, 1, 2, 3].map((item) => (
+          <Skeleton key={item} className='size-7 rounded-md' />
+        ))}
+      </div>
     </div>
   )
   const renderer = createRoot(root)

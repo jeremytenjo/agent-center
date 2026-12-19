@@ -85,7 +85,28 @@ export function FilePanel(props: IDockviewPanelProps<FileParams>) {
     )
   }
   return (
-    <Suspense fallback={<Skeleton className='m-3 h-8' aria-label='Loading editor' />}>
+    <Suspense
+      fallback={
+        <div
+          role='status'
+          aria-label='Loading editor'
+          className='flex h-full min-h-0 flex-col bg-background'
+        >
+          <div className='flex h-8 shrink-0 items-center gap-2 border-b border-border px-3'>
+            <FileBreadcrumbs path={props.params.path} />
+          </div>
+          <div className='flex flex-1 flex-col gap-2.5 p-4'>
+            <Skeleton className='h-4 w-48' />
+            <Skeleton className='h-4 w-80 max-w-full' />
+            <Skeleton className='h-4 w-64 max-w-full' />
+            <Skeleton className='h-4 w-96 max-w-full' />
+            <Skeleton className='h-4 w-56 max-w-full' />
+            <Skeleton className='h-4 w-72 max-w-full' />
+          </div>
+          <div className='h-6 shrink-0 border-t border-border bg-muted/40' />
+        </div>
+      }
+    >
       <FileEdit
         path={props.params.path}
         line={props.params.line}

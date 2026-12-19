@@ -50,6 +50,7 @@ import type { Route } from '../../hooks/useHashRoute'
 import type { FeatureDetailView } from '../../core/presentation/buildFeatureViews/buildFeatureViews'
 import { StatusBadge } from '../../components/ui/Ui'
 import { Skeleton } from '../../components/ui/skeleton'
+import { FeatureDetailSkeleton } from '../FeatureDetailPage/FeatureDetailSkeleton/FeatureDetailSkeleton'
 import { subscribeApiEvents } from '../../lib/apiEvents/subscribeApiEvents/subscribeApiEvents'
 import type { AgentSettingsTab } from '../AgentSettingsPage/AgentSettingsPage'
 import { getProjectStartup } from '../../lib/projectStartup/projectStartup'
@@ -337,7 +338,24 @@ export function WorkspacePage(props: {
             Could not load the browser workspace.
           </p>
         ) : (
-          <Skeleton className='m-3 h-8' aria-label='Loading browser workspace' />
+          <div
+            role='status'
+            aria-label='Loading browser workspace'
+            className='flex min-h-0 flex-1 flex-col'
+          >
+            <div className='flex h-9 shrink-0 items-center gap-2 border-b border-border px-3'>
+              <Skeleton className='h-5 w-28 rounded-md' />
+              <Skeleton className='h-5 w-24 rounded-md' />
+            </div>
+            <div className='flex h-10 shrink-0 items-center gap-2 border-b border-border px-3'>
+              <Skeleton className='size-6 rounded-md' />
+              <Skeleton className='size-6 rounded-md' />
+              <Skeleton className='h-7 flex-1 rounded-md' />
+            </div>
+            <div className='min-h-0 flex-1 p-3'>
+              <Skeleton className='size-full rounded-lg' />
+            </div>
+          </div>
         ))}
       {(workspaces?.workspaces ?? [])
         .filter(
@@ -454,7 +472,17 @@ export function WorkspacePage(props: {
           title: 'Feature',
           defaultPosition: { referencePanel: 'main', direction: 'within' },
           inactive: true,
-          content: <Skeleton className='m-3 h-8' aria-label='Loading feature' />,
+          content: (
+            <div className='p-6'>
+              <FeatureDetailSkeleton
+                tab={
+                  props.featureRoute?.name === 'feature'
+                    ? props.featureRoute.tab
+                    : (props.featureRoute?.from ?? 'summary')
+                }
+              />
+            </div>
+          ),
         }
       : null
 
@@ -543,7 +571,28 @@ export function WorkspacePage(props: {
             content: workspaces ? (
               <TerminalDock key={workspaceId} />
             ) : (
-              <Skeleton className='m-3 h-8' aria-label='Loading terminal workspace' />
+              <div
+                role='status'
+                aria-label='Loading terminal workspace'
+                className='flex size-full flex-col'
+              >
+                <div className='flex h-9 shrink-0 items-center gap-2 border-b border-border px-3'>
+                  <Skeleton className='h-5 w-24 rounded-md' />
+                  <Skeleton className='size-6 rounded-md' />
+                </div>
+                <div className='flex min-h-0 flex-1 flex-col gap-2 p-3'>
+                  {[
+                    'w-48',
+                    'w-72 max-w-full',
+                    'w-56 max-w-full',
+                    'w-80 max-w-full',
+                    'w-40',
+                    'w-64 max-w-full',
+                  ].map((widthClass, index) => (
+                    <Skeleton key={index} className={`h-3.5 ${widthClass}`} />
+                  ))}
+                </div>
+              </div>
             ),
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,

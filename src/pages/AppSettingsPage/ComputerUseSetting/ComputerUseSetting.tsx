@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 
+import { Card, CardAction, CardContent, CardHeader } from '../../../components/ui/card'
 import { Skeleton } from '../../../components/ui/skeleton'
 import { Switch } from '../../../components/ui/switch'
 import { Section } from '../../../components/ui/Ui'
@@ -51,7 +52,21 @@ export function ComputerUseSetting() {
     }
   }
 
-  if (!status && !error) return <Skeleton className='h-28 w-full' />
+  if (!status && !error)
+    return (
+      <Card className='gap-0' role='status' aria-label='Loading computer use setting'>
+        <CardHeader aria-hidden='true' className='pb-3'>
+          <Skeleton className='h-4 w-28' />
+          <CardAction>
+            <Skeleton className='h-5 w-9 rounded-full' />
+          </CardAction>
+        </CardHeader>
+        <CardContent aria-hidden='true' className='flex flex-col gap-2'>
+          <Skeleton className='h-4 w-full' />
+          <Skeleton className='h-4 w-3/4' />
+        </CardContent>
+      </Card>
+    )
   if (status && !status.available) return null
 
   return (

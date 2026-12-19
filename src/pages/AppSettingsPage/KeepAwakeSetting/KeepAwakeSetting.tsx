@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { Button } from '../../../components/ui/button'
+import { Card, CardAction, CardContent, CardHeader } from '../../../components/ui/card'
 import { Skeleton } from '../../../components/ui/skeleton'
 import { Switch } from '../../../components/ui/switch'
 import { Section } from '../../../components/ui/Ui'
@@ -62,7 +63,24 @@ export function KeepAwakeSetting() {
   }
 
   if (!bridge?.keepAwakeStatus) return null
-  if (!status && !error) return <Skeleton className='h-28 w-full' />
+  if (!status && !error)
+    return (
+      <Card className='gap-0' role='status' aria-label='Loading keep awake setting'>
+        <CardHeader aria-hidden='true' className='pb-3'>
+          <Skeleton className='h-4 w-32' />
+          <CardAction>
+            <div className='flex items-center gap-3'>
+              <Skeleton className='h-7 w-18 rounded-md' />
+              <Skeleton className='h-5 w-9 rounded-full' />
+            </div>
+          </CardAction>
+        </CardHeader>
+        <CardContent aria-hidden='true' className='flex flex-col gap-2'>
+          <Skeleton className='h-4 w-full' />
+          <Skeleton className='h-4 w-4/5' />
+        </CardContent>
+      </Card>
+    )
 
   const failurePrefix =
     result?.action === 'enabling' ? 'Not turned on: ' : 'Validation failed: '

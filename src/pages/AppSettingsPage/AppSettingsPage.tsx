@@ -4,6 +4,7 @@ import { SWRConfig, mutate } from 'swr'
 import { ProviderScopeProvider } from '../../components/ProviderScope/ProviderScope'
 import { useGlobalHeaderActionsTarget } from '../../components/GlobalShell/GlobalShell'
 import { PageHeaderTabs } from '../../components/PageHeader/PageHeader'
+import { Card, CardContent, CardFooter, CardHeader } from '../../components/ui/card'
 import {
   Empty,
   EmptyDescription,
@@ -24,6 +25,7 @@ import { EmailSettings } from '../../modules/email/ui'
 import { ProjectWheelSettings } from '../../modules/projectWheel/ui'
 import { PhoneAccessSettings } from '../../modules/phoneAccess/ui'
 import { AgentModelsPage } from '../AgentModelsPage/AgentModelsPage'
+import { AgentModelsSkeleton } from '../AgentModelsPage/AgentModelsSkeleton/AgentModelsSkeleton'
 import { AgentTypesPage } from '../AgentTypesPage/AgentTypesPage'
 import { AgentTypeDetailPage } from '../AgentTypeDetailPage/AgentTypeDetailPage'
 import { useProviderSource } from '../AgentSettingsPage/ProviderSourceSettings/ProviderSourceSettings'
@@ -161,7 +163,10 @@ function AppSettingsContent(props: {
                   </EmptyHeader>
                 </Empty>
               ) : !data ? (
-                <Skeleton className='h-40 w-full' />
+                <div className='flex flex-col gap-8'>
+                  <AgentModelsSkeleton view='ai-providers' hideHeader />
+                  <AgentModelsSkeleton view='defaults' />
+                </div>
               ) : data.scope !== 'global' ? (
                 <Empty>
                   <EmptyHeader>
@@ -184,7 +189,91 @@ function AppSettingsContent(props: {
             </TabsContent>
             <TabsContent value='agent-types' className='flex flex-col gap-6'>
               {error ? null : !data ? (
-                <Skeleton className='h-40 w-full' />
+                props.typeId ? (
+                  <div
+                    className='flex w-full flex-col gap-6'
+                    role='status'
+                    aria-label='Loading agent type'
+                  >
+                    <Skeleton aria-hidden='true' className='h-8 w-28 rounded-md' />
+                    <div aria-hidden='true' className='flex flex-col gap-2'>
+                      <div className='flex items-center gap-2'>
+                        <Skeleton className='h-8 w-48' />
+                        <Skeleton className='h-5 w-16 rounded-full' />
+                      </div>
+                      <Skeleton className='h-4 w-96 max-w-full' />
+                    </div>
+                    <Card aria-hidden='true' className='gap-0'>
+                      <CardHeader className='pb-3'>
+                        <Skeleton className='h-4 w-20' />
+                      </CardHeader>
+                      <CardContent className='flex flex-col gap-4'>
+                        <Skeleton className='h-4 w-5/6' />
+                        <dl className='grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2'>
+                          {[0, 1, 2, 3, 4, 5].map((item) => (
+                            <div key={item} className='flex flex-col gap-1.5'>
+                              <Skeleton className='h-3 w-24' />
+                              <Skeleton className='h-4 w-36' />
+                            </div>
+                          ))}
+                        </dl>
+                      </CardContent>
+                    </Card>
+                    <Card aria-hidden='true' className='gap-0'>
+                      <CardHeader className='pb-3'>
+                        <Skeleton className='h-4 w-28' />
+                      </CardHeader>
+                      <CardContent className='flex flex-col gap-3'>
+                        <Skeleton className='h-3.5 w-3/4' />
+                        <Skeleton className='h-32 w-full rounded-lg' />
+                      </CardContent>
+                    </Card>
+                  </div>
+                ) : (
+                  <div
+                    className='flex flex-col gap-6'
+                    role='status'
+                    aria-label='Loading agent types'
+                  >
+                    <div
+                      aria-hidden='true'
+                      className='flex flex-wrap items-start justify-between gap-3'
+                    >
+                      <div className='flex flex-col gap-1.5'>
+                        <Skeleton className='h-6 w-40' />
+                        <Skeleton className='h-4 w-96 max-w-full' />
+                      </div>
+                      <Skeleton className='h-9 w-24 rounded-md' />
+                    </div>
+                    <div aria-hidden='true' className='flex flex-col gap-3'>
+                      {[0, 1, 2].map((item) => (
+                        <Card key={item}>
+                          <CardHeader>
+                            <div className='flex items-center gap-2'>
+                              <Skeleton className='h-5 w-36' />
+                              <Skeleton className='h-5 w-16 rounded-full' />
+                            </div>
+                            <Skeleton className='h-4 w-3/4' />
+                          </CardHeader>
+                          <CardContent className='flex flex-col gap-2'>
+                            <div className='flex flex-wrap items-center gap-3'>
+                              <Skeleton className='h-8 w-44 rounded-md' />
+                              <Skeleton className='h-8 w-28 rounded-md' />
+                            </div>
+                            <Skeleton className='h-3.5 w-5/6' />
+                            <Skeleton className='h-3.5 w-2/3' />
+                          </CardContent>
+                          <CardFooter>
+                            <div className='flex items-center gap-2'>
+                              <Skeleton className='h-8 w-24 rounded-md' />
+                              <Skeleton className='h-8 w-16 rounded-md' />
+                            </div>
+                          </CardFooter>
+                        </Card>
+                      ))}
+                    </div>
+                  </div>
+                )
               ) : data.scope !== 'global' ? (
                 <Empty>
                   <EmptyHeader>

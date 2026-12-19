@@ -65,7 +65,31 @@ export function HqJournal(props: { onOpen: (id: string) => void }) {
           {error}
         </p>
       ) : !data ? (
-        <Skeleton className='h-32' />
+        <div
+          role='status'
+          aria-label='Loading journal entries'
+          className='flex flex-col gap-4'
+        >
+          {[3, 2].map((count, groupIndex) => (
+            <div key={groupIndex} className='flex flex-col gap-1'>
+              <Skeleton className='h-3.5 w-36' />
+              <div className='flex flex-col gap-1'>
+                {Array.from({ length: count }, (_, rowIndex) => (
+                  <div
+                    key={rowIndex}
+                    className='flex items-center gap-2 rounded-md border bg-card px-3 py-2'
+                  >
+                    <Skeleton className='h-5 w-16 shrink-0 rounded-full' />
+                    <Skeleton className='h-4 flex-1 max-w-sm' />
+                    {rowIndex % 2 === 0 ? (
+                      <Skeleton className='ml-auto h-3.5 w-20 shrink-0' />
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
       ) : days.size === 0 ? (
         <EmptyState
           icon={<BookOpenIcon />}

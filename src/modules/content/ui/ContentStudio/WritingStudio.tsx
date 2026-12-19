@@ -8,7 +8,7 @@ import {
   PenLineIcon,
   SlidersHorizontalIcon,
 } from 'lucide-react'
-import { Skeleton } from '../../../../components/ui/skeleton'
+import { WritingStudioListSkeleton } from './WritingStudioSkeleton/WritingStudioSkeleton'
 import { EmptyState } from '../../../../components/ui/Ui'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../../components/ui/tabs'
 import {
@@ -476,7 +476,7 @@ export function WritingStudio(props: {
             </label>
           </div>
           <StudioError error={profiles.error} />
-          {profiles.isLoading && <Skeleton className='h-24' />}
+          {profiles.isLoading && <WritingStudioListSkeleton kind='rows' />}
           {profiles.data && !profiles.data.profiles.length && (
             <EmptyState
               icon={<PenLineIcon />}
@@ -685,7 +685,7 @@ export function WritingStudio(props: {
             </Button>
           </div>
           <StudioError error={exampleProfiles.error ?? examples.error} />
-          {examples.isLoading && <Skeleton className='h-24' />}
+          {examples.isLoading && <WritingStudioListSkeleton kind='examples' />}
           {(!chosenProfile || (examples.data && !examples.data.examples.length)) && (
             <EmptyState
               icon={<FileTextIcon />}
@@ -977,7 +977,7 @@ export function WritingStudio(props: {
             set the voice.
           </p>
           <StudioError error={strategies.error} />
-          {strategies.isLoading && <Skeleton className='h-24' />}
+          {strategies.isLoading && <WritingStudioListSkeleton kind='rows' />}
           {strategies.data?.strategies.map((item) => (
             <Button
               key={item.id}

@@ -151,12 +151,43 @@ export function TerminalProcessesSettings() {
           onRetry={() => void mutate()}
         />
       ) : isLoading || !data ? (
-        <Card className='gap-0 py-0'>
-          <CardContent className='flex flex-col gap-3 p-4'>
-            <Skeleton className='h-4 w-40' />
-            <Skeleton className='h-10 w-full' />
-            <Skeleton className='h-10 w-full' />
-            <Skeleton className='h-10 w-full' />
+        <Card
+          className='gap-0 overflow-hidden py-0'
+          role='status'
+          aria-label='Loading terminal processes'
+        >
+          <CardContent aria-hidden='true' className='p-0'>
+            <div className='flex items-center gap-4 border-b border-border px-4 py-2.5'>
+              <Skeleton className='h-3.5 w-24 flex-1' />
+              <Skeleton className='h-3.5 w-20' />
+              <Skeleton className='h-3.5 w-24' />
+              <Skeleton className='h-3.5 w-14' />
+              <Skeleton className='h-3.5 w-10' />
+              <Skeleton className='h-3.5 w-10' />
+              <Skeleton className='h-3.5 w-14' />
+              <Skeleton className='h-3.5 w-16' />
+            </div>
+            {[0, 1, 2].map((item) => (
+              <div
+                key={item}
+                className='flex items-center gap-4 border-b border-border px-4 py-2.5 last:border-b-0'
+              >
+                <div className='flex min-w-0 flex-1 items-center gap-2'>
+                  <Skeleton className='size-4 shrink-0 rounded-sm' />
+                  <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
+                    <Skeleton className='h-3.5 w-32' />
+                    <Skeleton className='h-3 w-20' />
+                  </div>
+                </div>
+                <Skeleton className='h-3.5 w-20' />
+                <Skeleton className='h-3.5 w-24' />
+                <Skeleton className='h-5 w-16 rounded-full' />
+                <Skeleton className='h-3.5 w-10' />
+                <Skeleton className='h-3.5 w-8' />
+                <Skeleton className='h-3.5 w-14' />
+                <Skeleton className='h-6 w-20 rounded-md' />
+              </div>
+            ))}
           </CardContent>
         </Card>
       ) : !data.available ? (

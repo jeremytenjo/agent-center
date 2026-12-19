@@ -22,6 +22,7 @@ import {
 } from '../../../../components/ui/dropdown-menu'
 import { Checkbox } from '../../../../components/ui/checkbox'
 import { Button } from '../../../../components/ui/button'
+import { Card, CardContent, CardFooter, CardHeader } from '../../../../components/ui/card'
 import { Badge } from '../../../../components/ui/badge'
 import { FieldGroup } from '../../../../components/ui/field'
 import { Skeleton } from '../../../../components/ui/skeleton'
@@ -270,7 +271,55 @@ export function ContentOpportunities(props: {
       </Collapsible>
       <StudioError error={error ?? list.error} />
       {list.isLoading && (
-        <Skeleton className='h-64 rounded-xl' aria-label='Loading opportunities' />
+        <div
+          className='grid min-w-0 items-start gap-3 @3xl:grid-cols-[minmax(18rem,2fr)_minmax(0,3fr)]'
+          aria-label='Loading opportunities'
+        >
+          <section className='min-w-0 overflow-hidden rounded-xl border bg-card'>
+            <div className='flex min-h-11 items-center justify-between gap-2 border-b px-3 py-1.5'>
+              <Skeleton className='h-4 w-24' />
+              <Skeleton className='h-7 w-28 rounded-md' />
+            </div>
+            <div className='divide-y'>
+              {[0, 1, 2, 3].map((item) => (
+                <div key={item} className='flex flex-col gap-2 px-3 py-3'>
+                  <Skeleton className='h-4 w-4/5' />
+                  <Skeleton className='h-3.5 w-full' />
+                  <Skeleton className='h-3 w-2/3' />
+                </div>
+              ))}
+            </div>
+          </section>
+          <Card className='min-w-0'>
+            <CardHeader className='gap-2'>
+              <div className='flex items-center gap-2'>
+                <Skeleton className='h-5 w-24 rounded-full' />
+                <Skeleton className='h-4 w-20' />
+              </div>
+              <Skeleton className='h-6 w-3/4' />
+              <Skeleton className='h-4 w-full' />
+              <Skeleton className='h-4 w-5/6' />
+            </CardHeader>
+            <CardContent className='flex flex-col gap-4'>
+              <div className='flex flex-col gap-1.5'>
+                <Skeleton className='h-4 w-24' />
+                <Skeleton className='h-4 w-full' />
+                <Skeleton className='h-4 w-4/5' />
+              </div>
+              <div className='flex flex-col gap-2'>
+                <Skeleton className='h-4 w-36' />
+                <div className='flex flex-col gap-1.5 border-s-2 border-border ps-3'>
+                  <Skeleton className='h-4 w-full' />
+                  <Skeleton className='h-3 w-40' />
+                </div>
+              </div>
+            </CardContent>
+            <CardFooter className='flex flex-wrap items-center justify-between gap-2'>
+              <Skeleton className='h-8 w-32 rounded-md' />
+              <Skeleton className='h-8 w-32 rounded-md' />
+            </CardFooter>
+          </Card>
+        </div>
       )}
       {list.data && rows.length === 0 && (
         <EmptyState

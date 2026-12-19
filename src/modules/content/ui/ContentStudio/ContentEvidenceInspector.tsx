@@ -84,7 +84,16 @@ export function ContentEvidenceInspector(props: {
         using claims.
       </p>
       <StudioError error={error} />
-      {isLoading && <Skeleton className='h-16' />}
+      {isLoading && (
+        <div className='flex flex-col gap-2' aria-label='Loading evidence'>
+          {[0, 1, 2].map((item) => (
+            <div key={item} className='flex items-center gap-2'>
+              <Skeleton className='h-4 w-16 rounded-full' />
+              <Skeleton className='h-3.5 w-36' />
+            </div>
+          ))}
+        </div>
+      )}
       {evidence && (
         <>
           {evidence.contexts.map((context) => (

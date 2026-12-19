@@ -139,7 +139,37 @@ export function JobDetail(props: {
         Jobs
       </Button>
       {error ? <ErrorState message={error} onRetry={refresh} /> : null}
-      {!job && !error ? <Skeleton className='h-64 w-full' /> : null}
+      {!job && !error ? (
+        <div role='status' aria-label='Loading job' className='flex flex-col gap-6'>
+          <Skeleton className='h-28 w-full rounded-xl' />
+          <div className='flex flex-col gap-3'>
+            <div className='flex items-center gap-3'>
+              <Skeleton className='size-9 shrink-0 rounded-lg' />
+              <Skeleton className='h-7 w-56' />
+            </div>
+            <div className='flex flex-col gap-1.5'>
+              <Skeleton className='h-4 w-full max-w-2xl' />
+              <Skeleton className='h-4 w-3/4 max-w-xl' />
+            </div>
+            <Skeleton className='h-3.5 w-44' />
+            <div className='flex flex-wrap items-center gap-2'>
+              <Skeleton className='h-8 w-24 rounded-md' />
+              <Skeleton className='h-8 w-20 rounded-md' />
+            </div>
+          </div>
+          {[
+            ['w-20', 'w-full max-w-2xl', 'w-5/6 max-w-xl'],
+            ['w-28', 'w-3/4 max-w-lg', 'w-2/3 max-w-md'],
+            ['w-24', 'w-full max-w-xl', 'w-1/2 max-w-sm'],
+          ].map(([headingWidth, lineOneWidth, lineTwoWidth], index) => (
+            <section key={index} className='flex flex-col gap-2'>
+              <Skeleton className={`h-3.5 ${headingWidth}`} />
+              <Skeleton className={`h-4 ${lineOneWidth}`} />
+              <Skeleton className={`h-4 ${lineTwoWidth}`} />
+            </section>
+          ))}
+        </div>
+      ) : null}
       {job ? (
         <>
           <div
