@@ -64,6 +64,18 @@ function stubEmailApi() {
       return Response.json({
         messages: [
           {
+            id: 'msg-0',
+            threadId: 'thread-1',
+            from: 'Alex Rivera <alex@acme.dev>',
+            to: 'sam@acme.dev',
+            subject: 'Q4 launch checklist',
+            date: 'Fri, 18 Dec 2026 14:15:00 +0000',
+            snippet: 'How are we looking for tomorrow?',
+            body: 'How are we looking for tomorrow?',
+            labelIds: ['SENT'],
+            attachments: [],
+          },
+          {
             id: 'msg-1',
             threadId: 'thread-1',
             from: 'Sam Lee <sam@acme.dev>',
@@ -71,7 +83,7 @@ function stubEmailApi() {
             subject: 'Q4 launch checklist',
             date: 'Fri, 18 Dec 2026 14:30:00 +0000',
             snippet: 'Everything is ready for tomorrow.',
-            body: 'Everything is ready for tomorrow. Can you double-check the release notes?',
+            body: 'Everything is ready for tomorrow. Can you double-check the release notes?\n\nOn Fri, Dec 18, 2026 at 2:15 PM Alex Rivera wrote:\n> How are we looking for tomorrow?',
             labelIds: ['INBOX', 'UNREAD'],
             attachments: [],
           },
@@ -118,10 +130,21 @@ test('EmailClient lists connected accounts, opens inbox, replies, and archives t
       ),
     )
     .toBeVisible()
+  await expect.element(screen.getByText('How are we looking for tomorrow?')).toBeVisible()
+  await expect
+    .element(screen.getByRole('button', { name: 'Show quoted text' }))
+    .toBeVisible()
 
-  // Reply to the thread
-  await screen.getByRole('button', { name: 'Reply' }).first().click()
-  await screen.getByRole('textbox', { name: 'Reply message' }).fill('Looks great, ship it!')
+  // Verify outgoing vs incoming chat bubble directions
+  const outgoingBubble = screen.container.querySelector('[data-direction="outgoing"]')
+  const incomingBubble = screen.container.querySelector('[data-direction="incoming"]')
+  expect(outgoingBubble?.textContent).toContain('How are we looking for tomorrow?')
+  expect(incomingBubble?.textContent).toContain('Everything is ready for tomorrow.')
+
+  // Reply directly from the pinned text-message input bar
+  await screen
+    .getByRole('textbox', { name: 'Reply message' })
+    .fill('Looks great, ship it!')
   await screen.getByRole('button', { name: 'Send reply' }).click()
   await vi.waitFor(() => {
     const replyCall = fetch.mock.calls.find(

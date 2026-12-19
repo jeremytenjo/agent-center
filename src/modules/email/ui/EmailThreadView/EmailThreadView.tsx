@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import {
   ArchiveIcon,
+  ArrowUpIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
   Loader2Icon,
   MailIcon,
   MailOpenIcon,
   PaperclipIcon,
-  ReplyIcon,
-  SendIcon,
   StarIcon,
   Trash2Icon,
 } from 'lucide-react'
@@ -14,10 +15,17 @@ import {
 import { Badge } from '../../../../components/ui/badge'
 import { Button } from '../../../../components/ui/button'
 import { Skeleton } from '../../../../components/ui/skeleton'
-import { Textarea } from '../../../../components/ui/textarea'
 import { cn } from '../../../../lib/utils'
 import type { EmailMessage, EmailThreadSummary } from '../../../../schemas/email.schema'
 import { formatEmailDate, formatSenderName } from '../utils/emailApi/emailApi'
+import {
+  extractEmailAddress,
+  formatMessageTimestamp,
+  getSenderInitials,
+  isOutgoingMessage,
+  shouldShowTimeDivider,
+  splitQuotedBody,
+} from '../utils/messageFormatting/messageFormatting'
 
 const formatSize = (bytes: number): string =>
   bytes >= 1024 * 1024
@@ -27,12 +35,14 @@ const formatSize = (bytes: number): string =>
       : `${bytes} B`
 
 /**
- * Reusable reading pane for a selected email thread with Archive, Delete,
- * Read/Unread, Star, and inline Reply composer.
+ * Text-message style conversation view for a selected email thread, with
+ * left/right chat bubbles, grouped timestamps, collapsible quoted replies,
+ * and an always-ready bottom message composer.
  */
 export function EmailThreadView(props: {
   thread: EmailThreadSummary
   messages: EmailMessage[]
+  accountEmail?: string
   loading: boolean
   error: string | null
   replyFocusTrigger: number
@@ -42,26 +52,32 @@ export function EmailThreadView(props: {
   onToggleStar: () => void
   onReply: (body: string) => Promise<void>
 }) {
-  const [replyOpen, setReplyOpen] = useState(false)
   const [replyBody, setReplyBody] = useState('')
   const [sending, setSending] = useState(false)
   const [replyError, setReplyError] = useState<string | null>(null)
-  const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  const [expandedQuotes, setExpandedQuotes] = useState<Set<string>>(new Set())
+  const [expandedDetails, setExpandedDetails] = useState<Set<string>>(new Set())
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const formRef = useRef<HTMLFormElement | null>(null)
+  const bottomRef = useRef<HTMLDivElement | null>(null)
+  const replyId = useId()
 
   useEffect(() => {
-    setReplyOpen(false)
     setReplyBody('')
     setReplyError(null)
-    setExpanded(new Set())
+    setExpandedQuotes(new Set())
+    setExpandedDetails(new Set())
   }, [props.thread.id])
 
   useEffect(() => {
     if (props.replyFocusTrigger > 0) {
-      setReplyOpen(true)
       requestAnimationFrame(() => textareaRef.current?.focus())
     }
   }, [props.replyFocusTrigger])
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'instant' })
+  }, [props.thread.id, props.messages.length])
 
   const sendReply = async (): Promise<void> => {
     const trimmed = replyBody.trim()
@@ -71,7 +87,6 @@ export function EmailThreadView(props: {
     try {
       await props.onReply(trimmed)
       setReplyBody('')
-      setReplyOpen(false)
     } catch (reason) {
       setReplyError(reason instanceof Error ? reason.message : String(reason))
     } finally {
@@ -79,31 +94,79 @@ export function EmailThreadView(props: {
     }
   }
 
-  const latest = props.messages[props.messages.length - 1]
+  const toggleQuote = (messageId: string): void => {
+    setExpandedQuotes((previous) => {
+      const next = new Set(previous)
+      if (next.has(messageId)) next.delete(messageId)
+      else next.add(messageId)
+      return next
+    })
+  }
+
+  const toggleDetails = (messageId: string): void => {
+    setExpandedDetails((previous) => {
+      const next = new Set(previous)
+      if (next.has(messageId)) next.delete(messageId)
+      else next.add(messageId)
+      return next
+    })
+  }
+
+  // Pick the primary conversation partner for the header (latest incoming sender, fallback to thread.from).
+  const latestIncoming = [...props.messages]
+    .reverse()
+    .find(
+      (message) =>
+        !isOutgoingMessage({ message, accountEmail: props.accountEmail }).outgoing,
+    )
+  const headerSenderRaw = latestIncoming?.from ?? props.thread.from
+  const { name: headerName } = formatSenderName({ from: headerSenderRaw })
+  const { initials: headerInitials } = getSenderInitials({ name: headerName })
+
+  const canSend = Boolean(replyBody.trim()) && !sending
 
   return (
     <div className='flex h-full min-h-0 flex-col bg-background'>
-      {/* Sticky action toolbar */}
-      <div className='flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-2'>
-        <div className='flex items-center gap-1'>
-          <Button
-            size='sm'
-            variant='outline'
-            onClick={props.onArchive}
-            title='Archive (e)'
+      {/* Conversation header */}
+      <div className='flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-2.5'>
+        <div className='flex min-w-0 items-center gap-2.5'>
+          <span
+            aria-hidden='true'
+            className='flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground'
           >
-            <ArchiveIcon data-icon='inline-start' />
-            Archive
-          </Button>
+            {headerInitials}
+          </span>
+          <div className='min-w-0'>
+            <div className='flex items-center gap-2'>
+              <h2 className='truncate text-sm font-semibold text-foreground'>
+                {headerName}
+              </h2>
+              {props.messages.length > 1 && (
+                <Badge variant='secondary' className='h-4 px-1.5 text-[10px] font-normal'>
+                  {props.messages.length}
+                </Badge>
+              )}
+            </div>
+            <p className='truncate text-xs text-muted-foreground'>
+              {props.thread.subject || '(No subject)'}
+            </p>
+          </div>
+        </div>
+
+        <div className='flex shrink-0 items-center gap-1'>
           <Button
-            size='sm'
-            variant='outline'
-            onClick={props.onTrash}
-            title='Delete (#)'
-            className='hover:text-destructive'
+            size='icon-sm'
+            variant='ghost'
+            onClick={props.onToggleStar}
+            aria-label={props.thread.starred ? 'Unstar thread' : 'Star thread'}
+            title={props.thread.starred ? 'Unstar (s)' : 'Star (s)'}
           >
-            <Trash2Icon data-icon='inline-start' />
-            Delete
+            <StarIcon
+              className={cn(
+                'size-4',
+                props.thread.starred && 'fill-warning text-warning',
+              )}
+            />
           </Button>
           <Button
             size='icon-sm'
@@ -121,196 +184,311 @@ export function EmailThreadView(props: {
           <Button
             size='icon-sm'
             variant='ghost'
-            onClick={props.onToggleStar}
-            aria-label={props.thread.starred ? 'Unstar thread' : 'Star thread'}
-            title={props.thread.starred ? 'Unstar (s)' : 'Star (s)'}
+            onClick={props.onArchive}
+            aria-label='Archive'
+            title='Archive (e)'
           >
-            <StarIcon
-              className={cn(
-                'size-4',
-                props.thread.starred && 'fill-amber-400 text-amber-400',
-              )}
-            />
+            <ArchiveIcon className='size-4' />
+          </Button>
+          <Button
+            size='icon-sm'
+            variant='ghost'
+            onClick={props.onTrash}
+            aria-label='Delete'
+            title='Delete (#)'
+            className='hover:text-destructive'
+          >
+            <Trash2Icon className='size-4' />
           </Button>
         </div>
-        <Button
-          size='sm'
-          onClick={() => {
-            setReplyOpen(true)
-            requestAnimationFrame(() => textareaRef.current?.focus())
-          }}
-          title='Reply (r)'
-        >
-          <ReplyIcon data-icon='inline-start' />
-          Reply
-        </Button>
       </div>
 
-      {/* Messages */}
-      <div className='min-h-0 flex-1 overflow-y-auto px-6 py-5'>
-        <div className='mx-auto flex max-w-3xl flex-col gap-4'>
-          <div className='flex flex-wrap items-baseline gap-2'>
-            <h2 className='text-xl font-semibold text-balance'>
-              {props.thread.subject}
-            </h2>
-            {props.messages.length > 1 && (
-              <Badge variant='secondary'>{props.messages.length} messages</Badge>
-            )}
-          </div>
-
+      {/* Chat message stream */}
+      <div className='min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6'>
+        <div className='mx-auto flex max-w-2xl flex-col gap-1'>
           {props.error ? (
-            <p role='alert' className='text-sm text-destructive'>
+            <p role='alert' className='py-6 text-center text-sm text-destructive'>
               {props.error}
             </p>
           ) : props.loading && props.messages.length === 0 ? (
-            <div className='flex flex-col gap-3'>
-              <Skeleton className='h-32 w-full rounded-lg' />
-              <Skeleton className='h-24 w-full rounded-lg' />
+            <div className='flex flex-col gap-3 py-2'>
+              <Skeleton className='h-14 w-3/5 rounded-[18px]' />
+              <Skeleton className='ml-auto h-12 w-2/5 rounded-[18px]' />
+              <Skeleton className='h-16 w-2/3 rounded-[18px]' />
             </div>
           ) : (
-            <div className='flex flex-col gap-3'>
-              {props.messages.map((message, index) => {
-                const isLatest = index === props.messages.length - 1
-                const isOpen =
-                  isLatest || props.messages.length <= 2 || expanded.has(message.id)
-                const { name: sender } = formatSenderName({ from: message.from })
-                const { label: date } = formatEmailDate({ date: message.date })
-                return (
-                  <article
-                    key={message.id}
-                    className='rounded-lg border border-border bg-card'
-                  >
-                    <button
-                      type='button'
-                      onClick={() => {
-                        if (isLatest) return
-                        setExpanded((previous) => {
-                          const next = new Set(previous)
-                          if (next.has(message.id)) next.delete(message.id)
-                          else next.add(message.id)
-                          return next
-                        })
-                      }}
-                      className='flex w-full items-start justify-between gap-3 px-4 py-3 text-left'
-                    >
-                      <div className='min-w-0'>
-                        <p className='truncate text-sm font-medium'>{sender}</p>
-                        <p className='truncate text-xs text-muted-foreground'>
-                          {isOpen
-                            ? `To: ${message.to || 'me'}${message.cc ? ` · Cc: ${message.cc}` : ''}`
-                            : message.snippet}
-                        </p>
-                      </div>
-                      <span className='shrink-0 text-xs tabular-nums text-muted-foreground'>
-                        {date}
+            props.messages.map((message, index) => {
+              const previous = props.messages[index - 1]
+              const next = props.messages[index + 1]
+
+              const { outgoing } = isOutgoingMessage({
+                message,
+                accountEmail: props.accountEmail,
+              })
+              const previousOutgoing = previous
+                ? isOutgoingMessage({
+                    message: previous,
+                    accountEmail: props.accountEmail,
+                  }).outgoing
+                : null
+              const nextOutgoing = next
+                ? isOutgoingMessage({
+                    message: next,
+                    accountEmail: props.accountEmail,
+                  }).outgoing
+                : null
+
+              const { show: showDivider } = shouldShowTimeDivider({
+                previousDate: previous?.date,
+                currentDate: message.date,
+              })
+              const nextShowsDivider = next
+                ? shouldShowTimeDivider({
+                    previousDate: message.date,
+                    currentDate: next.date,
+                  }).show
+                : true
+
+              const senderEmail = extractEmailAddress({ raw: message.from }).email
+              const prevSenderEmail = previous
+                ? extractEmailAddress({ raw: previous.from }).email
+                : ''
+              const nextSenderEmail = next
+                ? extractEmailAddress({ raw: next.from }).email
+                : ''
+
+              const sameGroupAsPrevious =
+                !showDivider &&
+                previousOutgoing === outgoing &&
+                senderEmail === prevSenderEmail
+              const sameGroupAsNext =
+                !nextShowsDivider &&
+                nextOutgoing === outgoing &&
+                senderEmail === nextSenderEmail
+
+              const { name: senderName } = formatSenderName({ from: message.from })
+              const { initials: senderInitials } = getSenderInitials({ name: senderName })
+              const { label: dividerLabel } = formatMessageTimestamp({
+                date: message.date,
+              })
+              const { label: shortDate } = formatEmailDate({ date: message.date })
+
+              const rawBody = message.body || message.snippet || '(empty message)'
+              const { mainText, quotedText } = splitQuotedBody({ body: rawBody })
+              const quoteOpen = expandedQuotes.has(message.id)
+              const detailsOpen = expandedDetails.has(message.id)
+
+              return (
+                <div
+                  key={message.id}
+                  className={cn(
+                    'flex flex-col',
+                    !sameGroupAsPrevious && index > 0 && 'mt-2.5',
+                  )}
+                >
+                  {showDivider && dividerLabel && (
+                    <div className='my-3 flex items-center justify-center'>
+                      <span className='rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground'>
+                        {dividerLabel}
                       </span>
-                    </button>
-                    {isOpen && (
-                      <div className='flex flex-col gap-3 border-t border-border/60 px-4 py-3'>
-                        <div className='whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground/95'>
-                          {message.body || message.snippet || '(empty message)'}
-                        </div>
-                        {message.attachments.length > 0 && (
-                          <div className='flex flex-wrap gap-1.5 pt-1'>
-                            {message.attachments.map((file, fileIndex) => (
-                              <Badge
-                                key={`${file.filename}-${fileIndex}`}
-                                variant='outline'
-                                className='gap-1 text-xs font-normal'
-                              >
-                                <PaperclipIcon className='size-3' />
-                                <span>{file.filename}</span>
-                                {file.size > 0 && (
-                                  <span className='text-muted-foreground'>
-                                    ({formatSize(file.size)})
-                                  </span>
-                                )}
-                              </Badge>
-                            ))}
-                          </div>
-                        )}
+                    </div>
+                  )}
+
+                  {!outgoing && !sameGroupAsPrevious && (
+                    <span className='mb-1 ml-10 text-[11px] font-medium text-muted-foreground'>
+                      {senderName}
+                    </span>
+                  )}
+
+                  <div
+                    className={cn(
+                      'group flex items-end gap-2',
+                      outgoing ? 'justify-end' : 'justify-start',
+                    )}
+                  >
+                    {/* Incoming sender avatar aligned to the bottom bubble of a group */}
+                    {!outgoing && (
+                      <div className='flex size-7 shrink-0 items-center justify-center'>
+                        {!sameGroupAsNext ? (
+                          <span
+                            aria-hidden='true'
+                            className='flex size-7 items-center justify-center rounded-full bg-secondary text-[10px] font-semibold text-secondary-foreground'
+                          >
+                            {senderInitials}
+                          </span>
+                        ) : null}
                       </div>
                     )}
-                  </article>
-                )
-              })}
-            </div>
-          )}
 
-          {/* Inline Reply Composer */}
-          {replyOpen ? (
-            <form
-              className='flex flex-col gap-2 rounded-lg border border-border bg-card p-3'
-              onSubmit={(event) => {
-                event.preventDefault()
-                void sendReply()
-              }}
-            >
-              <div className='flex items-center justify-between text-xs text-muted-foreground'>
-                <span>
-                  Replying to{' '}
-                  <strong className='font-medium text-foreground'>
-                    {latest ? formatSenderName({ from: latest.from }).name : 'sender'}
-                  </strong>
-                </span>
-                <span>⌘↵ to send</span>
-              </div>
-              <Textarea
-                ref={textareaRef}
-                value={replyBody}
-                onChange={(event) => setReplyBody(event.target.value)}
-                placeholder='Write your reply…'
-                aria-label='Reply message'
-                rows={5}
-                disabled={sending}
-                onKeyDown={(event) => {
-                  if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
-                    event.preventDefault()
-                    void sendReply()
-                  }
-                }}
-              />
-              {replyError && (
-                <p role='alert' className='text-xs text-destructive'>
-                  {replyError}
-                </p>
-              )}
-              <div className='flex items-center justify-end gap-2'>
-                <Button
-                  type='button'
-                  size='sm'
-                  variant='ghost'
-                  onClick={() => setReplyOpen(false)}
-                  disabled={sending}
-                >
-                  Cancel
-                </Button>
-                <Button type='submit' size='sm' disabled={sending || !replyBody.trim()}>
-                  {sending ? (
-                    <Loader2Icon className='size-3.5 animate-spin' />
-                  ) : (
-                    <SendIcon data-icon='inline-start' />
+                    <article
+                      data-direction={outgoing ? 'outgoing' : 'incoming'}
+                      className={cn(
+                        'flex max-w-[78%] flex-col gap-2 px-3.5 py-2 text-sm leading-relaxed text-pretty',
+                        outgoing
+                          ? cn(
+                              'bg-info text-info-foreground rounded-[18px]',
+                              !sameGroupAsNext && 'rounded-br-[4px]',
+                            )
+                          : cn(
+                              'bg-secondary text-secondary-foreground rounded-[18px]',
+                              !sameGroupAsNext && 'rounded-bl-[4px]',
+                            ),
+                      )}
+                    >
+                      <div className='whitespace-pre-wrap break-words'>{mainText}</div>
+
+                      {quotedText && (
+                        <div className='flex flex-col gap-1.5'>
+                          <button
+                            type='button'
+                            onClick={() => toggleQuote(message.id)}
+                            className={cn(
+                              'inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium transition-opacity hover:opacity-100',
+                              outgoing
+                                ? 'bg-info-foreground/15 text-info-foreground/90'
+                                : 'bg-background/60 text-muted-foreground',
+                            )}
+                          >
+                            {quoteOpen ? (
+                              <>
+                                <ChevronUpIcon className='size-3' />
+                                Hide quoted text
+                              </>
+                            ) : (
+                              <>
+                                <ChevronDownIcon className='size-3' />
+                                Show quoted text
+                              </>
+                            )}
+                          </button>
+                          {quoteOpen && (
+                            <div
+                              className={cn(
+                                'whitespace-pre-wrap break-words border-l-2 pl-2.5 text-xs leading-relaxed opacity-85',
+                                outgoing ? 'border-info-foreground/40' : 'border-border',
+                              )}
+                            >
+                              {quotedText}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {message.attachments.length > 0 && (
+                        <div className='flex flex-wrap gap-1.5 pt-0.5'>
+                          {message.attachments.map((file, fileIndex) => (
+                            <span
+                              key={`${file.filename}-${fileIndex}`}
+                              className={cn(
+                                'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs',
+                                outgoing
+                                  ? 'bg-info-foreground/15 text-info-foreground'
+                                  : 'bg-background/70 text-foreground',
+                              )}
+                            >
+                              <PaperclipIcon className='size-3 shrink-0' />
+                              <span className='max-w-44 truncate'>{file.filename}</span>
+                              {file.size > 0 && (
+                                <span className='opacity-75'>
+                                  ({formatSize(file.size)})
+                                </span>
+                              )}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </article>
+
+                    {/* Subtle hover timestamp / details toggle */}
+                    <button
+                      type='button'
+                      onClick={() => toggleDetails(message.id)}
+                      aria-expanded={detailsOpen}
+                      title='Show message details'
+                      className={cn(
+                        'shrink-0 self-center text-[10px] tabular-nums text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100',
+                        outgoing && 'order-first',
+                      )}
+                    >
+                      {shortDate}
+                    </button>
+                  </div>
+
+                  {detailsOpen && (
+                    <p
+                      className={cn(
+                        'mt-1 text-[11px] text-muted-foreground',
+                        outgoing ? 'pr-1 text-right' : 'pl-10 text-left',
+                      )}
+                    >
+                      From: {message.from} · To: {message.to || 'me'}
+                      {message.cc ? ` · Cc: ${message.cc}` : ''}
+                    </p>
                   )}
-                  Send reply
-                </Button>
-              </div>
-            </form>
-          ) : (
-            <div className='pt-1'>
-              <Button
-                size='sm'
-                variant='outline'
-                onClick={() => {
-                  setReplyOpen(true)
-                  requestAnimationFrame(() => textareaRef.current?.focus())
-                }}
-              >
-                <ReplyIcon data-icon='inline-start' />
-                Reply
-              </Button>
-            </div>
+                </div>
+              )
+            })
           )}
+          <div ref={bottomRef} />
         </div>
+      </div>
+
+      {/* Pinned text-message composer */}
+      <div className='shrink-0 border-t border-border bg-background px-4 py-3 sm:px-6'>
+        <form
+          ref={formRef}
+          className='mx-auto flex max-w-2xl flex-col gap-1.5'
+          onSubmit={(event) => {
+            event.preventDefault()
+            void sendReply()
+          }}
+        >
+          {replyError && (
+            <p role='alert' className='px-2 text-xs text-destructive'>
+              {replyError}
+            </p>
+          )}
+          <div className='flex items-end gap-2 rounded-[22px] border border-border bg-card py-1.5 pr-1.5 pl-4 transition-shadow focus-within:border-ring/40 focus-within:ring-2 focus-within:ring-ring/20'>
+            <label htmlFor={replyId} className='sr-only'>
+              Reply message
+            </label>
+            <textarea
+              ref={textareaRef}
+              id={replyId}
+              rows={1}
+              value={replyBody}
+              onChange={(event) => setReplyBody(event.target.value)}
+              placeholder={`Message ${headerName}…`}
+              disabled={sending}
+              className='h-auto max-h-36 min-h-8 w-full flex-1 resize-none bg-transparent py-1.5 text-sm leading-5 text-foreground outline-none [field-sizing:content] placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50'
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter') return
+                if (event.shiftKey && !event.metaKey && !event.ctrlKey) return
+                event.preventDefault()
+                if (event.nativeEvent.isComposing || event.keyCode === 229) return
+                formRef.current?.requestSubmit()
+              }}
+            />
+            <button
+              type='submit'
+              aria-label={sending ? 'Sending reply' : 'Send reply'}
+              title='Send (Enter)'
+              disabled={!canSend}
+              className={cn(
+                'flex size-8 shrink-0 items-center justify-center rounded-full transition-colors',
+                canSend
+                  ? 'bg-info text-info-foreground hover:opacity-90'
+                  : 'bg-muted text-muted-foreground opacity-50',
+              )}
+            >
+              {sending ? (
+                <Loader2Icon className='size-4 motion-safe:animate-spin' />
+              ) : (
+                <ArrowUpIcon className='size-4' />
+              )}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   )

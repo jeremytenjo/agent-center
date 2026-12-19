@@ -3,6 +3,7 @@ import {
   ArrowLeftIcon,
   ChevronDownIcon,
   MailIcon,
+  MessageSquareIcon,
   PlusIcon,
 } from 'lucide-react'
 
@@ -54,10 +55,7 @@ const isEditableTarget = (target: EventTarget | null): boolean => {
   if (!(target instanceof HTMLElement)) return false
   const tag = target.tagName
   return (
-    tag === 'INPUT' ||
-    tag === 'TEXTAREA' ||
-    tag === 'SELECT' ||
-    target.isContentEditable
+    tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable
   )
 }
 
@@ -163,8 +161,7 @@ export function EmailClient(props: {
     }
   })
 
-  const selectedThread =
-    threads.find((thread) => thread.id === selectedThreadId) ?? null
+  const selectedThread = threads.find((thread) => thread.id === selectedThreadId) ?? null
 
   const threadResource = useApiResource<EmailThreadResponse>({
     path:
@@ -466,18 +463,12 @@ export function EmailClient(props: {
                 threads={threads}
                 selectedThreadId={selectedThreadId}
                 loading={!threadsResource.data}
-                refreshing={threadsResource.loading}
                 error={threadsResource.error}
                 hasMore={Boolean(threadsResource.data?.nextPageToken)}
                 onLoadMore={() => {
                   if (!threadsResource.data?.nextPageToken) return
                   setExtraThreads(rawThreads)
                   setPageToken(threadsResource.data.nextPageToken)
-                }}
-                onRefresh={() => {
-                  setHiddenThreadIds(new Set())
-                  setLabelOverrides(new Map())
-                  threadsResource.refresh()
                 }}
                 onCompose={() => setComposeOpen(true)}
                 onSelectThread={handleSelectThread}
@@ -493,6 +484,7 @@ export function EmailClient(props: {
                 <EmailThreadView
                   thread={selectedThread}
                   messages={threadResource.data?.messages ?? []}
+                  accountEmail={activeAccount.email || activeAccount.label}
                   loading={!threadResource.data}
                   error={threadResource.error}
                   replyFocusTrigger={replyFocusTrigger}
@@ -513,9 +505,9 @@ export function EmailClient(props: {
                 />
               ) : (
                 <div className='flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-muted-foreground'>
-                  <MailIcon className='size-8 opacity-40' />
+                  <MessageSquareIcon className='size-8 opacity-40' />
                   <p className='text-sm font-medium text-foreground'>
-                    Select a thread to read
+                    Select a conversation
                   </p>
                   <p className='text-xs'>
                     Shortcuts: <kbd className='rounded border px-1'>j</kbd>/

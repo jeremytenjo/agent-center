@@ -3,8 +3,8 @@ import {
   InboxIcon,
   MailIcon,
   MailOpenIcon,
+  MessageSquareIcon,
   PenSquareIcon,
-  RefreshCwIcon,
   SearchIcon,
   SendIcon,
   StarIcon,
@@ -17,6 +17,7 @@ import { Skeleton } from '../../../../components/ui/skeleton'
 import { cn } from '../../../../lib/utils'
 import type { EmailFolder, EmailThreadSummary } from '../../../../schemas/email.schema'
 import { formatEmailDate, formatSenderName } from '../utils/emailApi/emailApi'
+import { getSenderInitials } from '../utils/messageFormatting/messageFormatting'
 
 const FOLDERS: { id: EmailFolder; label: string; Icon: typeof InboxIcon }[] = [
   { id: 'inbox', label: 'Inbox', Icon: InboxIcon },
@@ -27,8 +28,8 @@ const FOLDERS: { id: EmailFolder; label: string; Icon: typeof InboxIcon }[] = [
 ]
 
 /**
- * Reusable inbox thread list with folder filters, search, hover quick actions
- * (archive, delete, read/unread, star), and pagination.
+ * Text-message style conversation list with contact avatars, unread dots,
+ * folder filters, search, hover quick actions, and pagination.
  */
 export function EmailThreadList(props: {
   folder: EmailFolder
@@ -39,11 +40,9 @@ export function EmailThreadList(props: {
   threads: EmailThreadSummary[]
   selectedThreadId: string | null
   loading: boolean
-  refreshing: boolean
   error: string | null
   hasMore: boolean
   onLoadMore: () => void
-  onRefresh: () => void
   onCompose: () => void
   onSelectThread: (thread: EmailThreadSummary) => void
   onArchive: (thread: EmailThreadSummary) => void
@@ -64,44 +63,32 @@ export function EmailThreadList(props: {
           >
             <SearchIcon
               aria-hidden='true'
-              className='pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground'
+              className='pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground'
             />
             <Input
               type='search'
               value={props.searchInput}
               onChange={(event) => props.onSearchInputChange(event.target.value)}
-              placeholder='Search mail…'
+              placeholder='Search messages…'
               aria-label='Search mail'
-              className='h-8 pl-8 text-xs'
+              className='h-8 rounded-full pl-8 text-xs'
             />
           </form>
           <Button
             size='icon-sm'
             variant='ghost'
-            aria-label='Refresh inbox'
-            title='Refresh'
-            onClick={props.onRefresh}
-            disabled={props.refreshing}
-          >
-            <RefreshCwIcon
-              className={cn('size-3.5', props.refreshing && 'animate-spin')}
-            />
-          </Button>
-          <Button
-            size='sm'
             onClick={props.onCompose}
             aria-label='Compose email'
-            title='Compose (c)'
+            title='New message (c)'
           >
-            <PenSquareIcon data-icon='inline-start' />
-            Compose
+            <PenSquareIcon className='size-4' />
           </Button>
         </div>
 
         <div
           role='group'
           aria-label='Email folders'
-          className='flex items-center gap-0.5 overflow-x-auto'
+          className='flex items-center gap-1 overflow-x-auto'
         >
           {FOLDERS.map(({ id, label, Icon }) => {
             const active = props.folder === id
@@ -112,7 +99,7 @@ export function EmailThreadList(props: {
                 aria-pressed={active}
                 onClick={() => props.onFolderChange(id)}
                 className={cn(
-                  'inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs transition-colors',
+                  'inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs transition-colors',
                   active
                     ? 'bg-accent font-medium text-accent-foreground'
                     : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground',
@@ -126,30 +113,37 @@ export function EmailThreadList(props: {
         </div>
       </div>
 
-      <div className='min-h-0 flex-1 overflow-y-auto'>
+      <div className='min-h-0 flex-1 overflow-y-auto py-1.5'>
         {props.error ? (
           <div role='alert' className='p-4 text-xs text-destructive'>
             {props.error}
           </div>
         ) : props.loading && props.threads.length === 0 ? (
-          <div className='flex flex-col gap-2 p-3'>
+          <div className='flex flex-col gap-2 px-3 py-1'>
             {Array.from({ length: 6 }, (_, index) => (
-              <Skeleton key={index} className='h-16 w-full rounded-md' />
+              <div key={index} className='flex items-center gap-3 px-2 py-2'>
+                <Skeleton className='size-10 shrink-0 rounded-full' />
+                <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
+                  <Skeleton className='h-3.5 w-1/2 rounded' />
+                  <Skeleton className='h-3 w-4/5 rounded' />
+                </div>
+              </div>
             ))}
           </div>
         ) : props.threads.length === 0 ? (
           <div className='flex flex-col items-center justify-center gap-2 px-6 py-12 text-center'>
-            <InboxIcon className='size-6 text-muted-foreground/60' />
+            <MessageSquareIcon className='size-6 text-muted-foreground/60' />
             <p className='text-sm font-medium'>All caught up</p>
             <p className='text-xs text-muted-foreground'>
-              No threads match this folder or search.
+              No conversations match this folder or search.
             </p>
           </div>
         ) : (
-          <ul className='divide-y divide-border/60'>
+          <ul className='flex flex-col gap-0.5 px-2'>
             {props.threads.map((thread) => {
               const selected = thread.id === props.selectedThreadId
               const { name: sender } = formatSenderName({ from: thread.from })
+              const { initials } = getSenderInitials({ name: sender })
               const { label: date } = formatEmailDate({ date: thread.date })
               return (
                 <li key={thread.id} className='group relative'>
@@ -165,56 +159,80 @@ export function EmailThreadList(props: {
                       }
                     }}
                     className={cn(
-                      'flex cursor-pointer flex-col gap-0.5 px-3 py-2.5 text-left transition-colors outline-none hover:bg-accent/50 focus-visible:bg-accent/60',
-                      selected && 'bg-accent/80',
+                      'flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left transition-colors outline-none hover:bg-accent/50 focus-visible:bg-accent/60',
+                      selected && 'bg-accent',
                     )}
                   >
-                    <div className='flex items-center justify-between gap-2'>
-                      <div className='flex min-w-0 items-center gap-1.5'>
-                        <span
-                          aria-hidden='true'
-                          className={cn(
-                            'size-1.5 shrink-0 rounded-full',
-                            thread.unread ? 'bg-primary' : 'bg-transparent',
-                          )}
-                        />
-                        <span
-                          className={cn(
-                            'truncate text-xs',
-                            thread.unread
-                              ? 'font-semibold text-foreground'
-                              : 'font-medium text-foreground/80',
-                          )}
-                        >
-                          {sender}
-                        </span>
-                        {thread.messageCount > 1 && (
-                          <span className='shrink-0 rounded bg-muted px-1 text-[10px] tabular-nums text-muted-foreground'>
-                            {thread.messageCount}
-                          </span>
+                    {/* Unread indicator dot + circular contact avatar */}
+                    <div className='flex shrink-0 items-center gap-1.5'>
+                      <span
+                        aria-hidden='true'
+                        className={cn(
+                          'size-2 shrink-0 rounded-full',
+                          thread.unread ? 'bg-info' : 'bg-transparent',
                         )}
-                      </div>
-                      <span className='shrink-0 text-[11px] tabular-nums text-muted-foreground group-hover:opacity-0'>
-                        {date}
+                      />
+                      <span
+                        aria-hidden='true'
+                        className={cn(
+                          'flex size-10 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
+                          selected
+                            ? 'bg-background/80 text-foreground'
+                            : 'bg-secondary text-secondary-foreground',
+                        )}
+                      >
+                        {initials}
                       </span>
                     </div>
-                    <p
-                      className={cn(
-                        'truncate pl-3 text-xs',
-                        thread.unread
-                          ? 'font-semibold text-foreground'
-                          : 'text-foreground/90',
-                      )}
-                    >
-                      {thread.subject}
-                    </p>
-                    <p className='truncate pl-3 text-[11px] text-muted-foreground'>
-                      {thread.snippet}
-                    </p>
+
+                    {/* Contact name, timestamp, subject, and message preview */}
+                    <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+                      <div className='flex items-center justify-between gap-2'>
+                        <div className='flex min-w-0 items-center gap-1.5'>
+                          <span
+                            className={cn(
+                              'truncate text-sm',
+                              thread.unread
+                                ? 'font-semibold text-foreground'
+                                : 'font-medium text-foreground/90',
+                            )}
+                          >
+                            {sender}
+                          </span>
+                          {thread.starred && (
+                            <StarIcon
+                              aria-hidden='true'
+                              className='size-3 shrink-0 fill-warning text-warning'
+                            />
+                          )}
+                          {thread.messageCount > 1 && (
+                            <span className='shrink-0 rounded-full bg-muted px-1.5 text-[10px] tabular-nums text-muted-foreground'>
+                              {thread.messageCount}
+                            </span>
+                          )}
+                        </div>
+                        <span className='shrink-0 text-[11px] tabular-nums text-muted-foreground group-hover:opacity-0'>
+                          {date}
+                        </span>
+                      </div>
+                      <p
+                        className={cn(
+                          'truncate text-xs',
+                          thread.unread
+                            ? 'font-medium text-foreground'
+                            : 'text-foreground/80',
+                        )}
+                      >
+                        {thread.subject}
+                      </p>
+                      <p className='truncate text-xs text-muted-foreground'>
+                        {thread.snippet}
+                      </p>
+                    </div>
                   </div>
 
                   {/* Hover quick actions */}
-                  <div className='pointer-events-none absolute top-2 right-2 flex items-center gap-0.5 rounded-md border border-border bg-background/95 p-0.5 opacity-0 shadow-sm transition-opacity group-hover:pointer-events-auto group-hover:opacity-100'>
+                  <div className='pointer-events-none absolute top-2 right-2 flex items-center gap-0.5 rounded-full border border-border bg-background/95 p-0.5 opacity-0 shadow-sm transition-opacity group-hover:pointer-events-auto group-hover:opacity-100'>
                     <button
                       type='button'
                       aria-label={thread.starred ? 'Unstar thread' : 'Star thread'}
@@ -223,12 +241,12 @@ export function EmailThreadList(props: {
                         event.stopPropagation()
                         props.onToggleStar(thread)
                       }}
-                      className='flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground'
+                      className='flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground'
                     >
                       <StarIcon
                         className={cn(
                           'size-3.5',
-                          thread.starred && 'fill-amber-400 text-amber-400',
+                          thread.starred && 'fill-warning text-warning',
                         )}
                       />
                     </button>
@@ -240,7 +258,7 @@ export function EmailThreadList(props: {
                         event.stopPropagation()
                         props.onArchive(thread)
                       }}
-                      className='flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground'
+                      className='flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground'
                     >
                       <ArchiveIcon className='size-3.5' />
                     </button>
@@ -252,7 +270,7 @@ export function EmailThreadList(props: {
                         event.stopPropagation()
                         props.onToggleUnread(thread)
                       }}
-                      className='flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground'
+                      className='flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground'
                     >
                       {thread.unread ? (
                         <MailOpenIcon className='size-3.5' />
@@ -268,7 +286,7 @@ export function EmailThreadList(props: {
                         event.stopPropagation()
                         props.onTrash(thread)
                       }}
-                      className='flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive'
+                      className='flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive'
                     >
                       <Trash2Icon className='size-3.5' />
                     </button>
