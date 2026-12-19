@@ -33,25 +33,61 @@ export const repliesOf = async (launched: LaunchedApp, id: string) =>
     (message) => message.role === 'agent' && !message.handoff,
   )
 
+/** The tool results in a fake Manager reply, or null for any other reply. */
+const resultsOf = (text: string): AgentReply['results'] | null => {
+  try {
+    return (JSON.parse(text) as AgentReply).results ?? null
+  } catch {
+    return null
+  }
+}
+
 /** Sends the fake Manager one scripted turn and returns its tool results. */
 export async function managerTurn(props: {
   launched: LaunchedApp
   conversationId: string
   calls: { tool: string; args?: unknown }[]
 }) {
-  const before = (await repliesOf(props.launched, props.conversationId)).length
-  await props.launched.api({
-    path: `/api/agent-conversations/${props.conversationId}/messages`,
-    body: { message: toolCalls(props.calls) },
-  })
+  // A handoff notice can start a Manager turn of its own; wait for it to end.
+  let before = 0
   await expect
-    .poll(async () => (await repliesOf(props.launched, props.conversationId)).length, {
-      timeout: 30_000,
-    })
-    .toBeGreaterThan(before)
-  const reply = (await repliesOf(props.launched, props.conversationId)).at(-1)!
-  const parsed = JSON.parse(reply.text) as AgentReply
-  return (parsed.results ?? []).map((result) => {
+    .poll(
+      async () => {
+        before = (await repliesOf(props.launched, props.conversationId)).length
+        try {
+          await props.launched.api({
+            path: `/api/agent-conversations/${props.conversationId}/messages`,
+            body: { message: toolCalls(props.calls) },
+          })
+          return 'sent'
+        } catch (error) {
+          if (String(error).includes('still responding')) return 'busy'
+          throw error
+        }
+      },
+      { timeout: 30_000, message: 'the Manager takes the message' },
+    )
+    .toBe('sent')
+  // The reply to these calls carries their results; a notice's late reply does not.
+  let results: AgentReply['results'] | null = null
+  await expect
+    .poll(
+      async () => {
+        const replies = (await repliesOf(props.launched, props.conversationId)).slice(
+          before,
+        )
+        results =
+          replies
+            .map((reply) => resultsOf(reply.text))
+            .filter((found) => found !== null)
+            .at(-1) ?? null
+        return results !== null
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true)
+  const found = (results as AgentReply['results'] | null) ?? []
+  return found.map((result) => {
     expect(result.isError, result.text).toBe(false)
     return JSON.parse(result.text)
   })
@@ -78,15 +114,22 @@ export async function focusProjectWindow(props: { launched: LaunchedApp }) {
   await expect
     .poll(
       () =>
-        props.launched.app.evaluate(({ app, BrowserWindow }) => {
-          const window = BrowserWindow.getAllWindows().find((item) => item.isVisible())
-          if (!window?.isFocused()) {
+        props.launched.app.evaluate(({ app, BrowserWindow }, serverUrl) => {
+          const window = BrowserWindow.getAllWindows().find(
+            (item) => item.isVisible() && item.webContents.getURL().startsWith(serverUrl),
+          )
+          if (window && !window.isFocused()) {
+            // macOS can refuse a plain steal while another app is active;
+            // showing and raising the window first makes it take the focus.
+            app.show()
             app.focus({ steal: true })
-            window?.focus()
+            window.show()
+            window.moveTop()
+            window.focus()
           }
           return Boolean(window?.isFocused())
-        }),
-      { message: 'the project window has the focus' },
+        }, props.launched.serverUrl),
+      { message: 'the project window has the focus', timeout: 30_000 },
     )
     .toBe(true)
 }
