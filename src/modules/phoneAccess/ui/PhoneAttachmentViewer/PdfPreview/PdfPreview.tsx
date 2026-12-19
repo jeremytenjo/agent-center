@@ -15,10 +15,18 @@ const loadPdfJs = (): Promise<PdfModule> => {
   pdfModule ??= Promise.all([
     import('pdfjs-dist/legacy/build/pdf.mjs'),
     import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'),
-  ]).then(([pdfjs, worker]) => {
-    pdfjs.GlobalWorkerOptions.workerSrc = worker.default
-    return pdfjs
-  })
+  ])
+    .then(([pdfjs, worker]) => {
+      const workerUrl = new URL(worker.default, window.location.href)
+      if (workerUrl.protocol === 'http:' || workerUrl.protocol === 'https:')
+        workerUrl.searchParams.set('v', '2')
+      pdfjs.GlobalWorkerOptions.workerSrc = workerUrl.href
+      return pdfjs
+    })
+    .catch((reason) => {
+      pdfModule = undefined
+      throw reason
+    })
   return pdfModule
 }
 

@@ -8,7 +8,10 @@ import { ErrorState } from '../../../../components/ui/Ui'
 import { formatFileSize } from '../utils/phoneFormat/phoneFormat'
 import { DocumentFramePreview } from './DocumentFramePreview/DocumentFramePreview'
 import { PdfPreview } from './PdfPreview/PdfPreview'
-import { attachmentPreviewKind } from './utils/attachmentPreviewKind/attachmentPreviewKind'
+import {
+  attachmentPreviewKind,
+  resolveAttachmentMimeType,
+} from './utils/attachmentPreviewKind/attachmentPreviewKind'
 
 const MAX_TEXT_PREVIEW = 1024 * 1024
 
@@ -44,52 +47,111 @@ function TextPreview(props: { file: File }) {
   )
 }
 
+function UnsupportedPreview(props: { filename: string; message: string }) {
+  return (
+    <div className='flex min-h-full flex-col items-center justify-center gap-3 p-8 text-center'>
+      <FileIcon aria-hidden='true' className='size-12 text-muted-foreground' />
+      <p className='text-sm font-medium text-balance'>{props.filename}</p>
+      <p className='max-w-xs text-sm text-pretty text-muted-foreground'>
+        {props.message}
+      </p>
+    </div>
+  )
+}
+
+function ImagePreview(props: { filename: string; url: string }) {
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    setFailed(false)
+  }, [props.url])
+  if (failed)
+    return (
+      <UnsupportedPreview
+        filename={props.filename}
+        message='This image can’t be previewed here. Use share to open it in another app or save it to Files.'
+      />
+    )
+  return (
+    <div className='flex h-full items-center justify-center p-3'>
+      <img
+        src={props.url}
+        alt={props.filename}
+        onError={() => setFailed(true)}
+        className='max-h-full max-w-full rounded-md object-contain'
+      />
+    </div>
+  )
+}
+
+function VideoPreview(props: { filename: string; url: string }) {
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    setFailed(false)
+  }, [props.url])
+  if (failed)
+    return (
+      <UnsupportedPreview
+        filename={props.filename}
+        message='This video can’t be played here. Use share to open it in another app or save it to Files.'
+      />
+    )
+  return (
+    <div className='flex h-full items-center justify-center p-3'>
+      <video
+        src={props.url}
+        controls
+        playsInline
+        preload='metadata'
+        onError={() => setFailed(true)}
+        className='max-h-full max-w-full rounded-md bg-black'
+      />
+    </div>
+  )
+}
+
+function AudioPreview(props: { filename: string; url: string }) {
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    setFailed(false)
+  }, [props.url])
+  if (failed)
+    return (
+      <UnsupportedPreview
+        filename={props.filename}
+        message='This audio file can’t be played here. Use share to open it in another app or save it to Files.'
+      />
+    )
+  return (
+    <div className='flex h-full flex-col items-center justify-center gap-4 p-6'>
+      <FileIcon aria-hidden='true' className='size-12 text-muted-foreground' />
+      <audio
+        src={props.url}
+        controls
+        preload='metadata'
+        onError={() => setFailed(true)}
+        className='w-full'
+      />
+    </div>
+  )
+}
+
 function AttachmentBody(props: { file: File; url: string }) {
   const { kind } = attachmentPreviewKind({
     filename: props.file.name,
     mimeType: props.file.type,
   })
-  if (kind === 'image')
-    return (
-      <div className='flex min-h-full items-center justify-center p-3'>
-        <img
-          src={props.url}
-          alt={props.file.name}
-          className='max-h-full max-w-full rounded-md object-contain'
-        />
-      </div>
-    )
+  if (kind === 'image') return <ImagePreview filename={props.file.name} url={props.url} />
   if (kind === 'pdf') return <PdfPreview file={props.file} />
-  if (kind === 'video')
-    return (
-      <div className='flex min-h-full items-center justify-center p-3'>
-        <video
-          src={props.url}
-          controls
-          playsInline
-          className='max-h-full w-full rounded-md'
-        />
-      </div>
-    )
-  if (kind === 'audio')
-    return (
-      <div className='flex min-h-full flex-col items-center justify-center gap-4 p-6'>
-        <FileIcon aria-hidden='true' className='size-12 text-muted-foreground' />
-        <audio src={props.url} controls className='w-full' />
-      </div>
-    )
+  if (kind === 'video') return <VideoPreview filename={props.file.name} url={props.url} />
+  if (kind === 'audio') return <AudioPreview filename={props.file.name} url={props.url} />
   if (kind === 'html' || kind === 'docx')
     return <DocumentFramePreview file={props.file} kind={kind} />
   if (kind === 'text') return <TextPreview file={props.file} />
   return (
-    <div className='flex min-h-full flex-col items-center justify-center gap-3 p-8 text-center'>
-      <FileIcon aria-hidden='true' className='size-12 text-muted-foreground' />
-      <p className='text-sm font-medium text-balance'>{props.file.name}</p>
-      <p className='max-w-xs text-sm text-pretty text-muted-foreground'>
-        This file type can’t be previewed here. Use share to open it in another app or
-        save it to Files.
-      </p>
-    </div>
+    <UnsupportedPreview
+      filename={props.file.name}
+      message='This file type can’t be previewed here. Use share to open it in another app or save it to Files.'
+    />
   )
 }
 
@@ -117,7 +179,20 @@ export function PhoneAttachmentViewer(props: {
     setError(null)
     setShareError(null)
     load(controller.signal).then(
-      (loaded) => setFile(loaded),
+      (loaded) => {
+        const { mimeType } = resolveAttachmentMimeType({
+          filename: loaded.name,
+          mimeType: loaded.type,
+        })
+        const typed =
+          mimeType === loaded.type
+            ? loaded
+            : new File([loaded], loaded.name, {
+                type: mimeType,
+                lastModified: loaded.lastModified,
+              })
+        setFile(typed)
+      },
       (reason: unknown) => {
         if (controller.signal.aborted) return
         setError(reason instanceof Error ? reason.message : String(reason))

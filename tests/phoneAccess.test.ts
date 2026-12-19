@@ -278,10 +278,14 @@ async function startGateway(): Promise<{
 }> {
   const root = temporary()
   const staticDirectory = join(root, 'phone')
-  mkdirSync(staticDirectory)
+  mkdirSync(join(staticDirectory, 'assets'), { recursive: true })
   writeFileSync(
     join(staticDirectory, 'phone.html'),
     '<!doctype html><title>phone</title>',
+  )
+  writeFileSync(
+    join(staticDirectory, 'assets', 'pdf.worker.min-test.mjs'),
+    'export default {}',
   )
   writeFileSync(join(root, 'secret.txt'), 'secret')
   const seen: Seen[] = []
@@ -338,6 +342,9 @@ test('the gateway refuses everything but the app shell until the phone pairs', a
     assert.match(policy, /media-src [^;]*blob:/)
     assert.match(policy, /script-src 'self';/)
     assert.match(policy, /connect-src 'self';/)
+    const worker = await fetch(`${gateway.base}/assets/pdf.worker.min-test.mjs?v=2`)
+    assert.equal(worker.status, 200)
+    assert.equal(worker.headers.get('content-type'), 'text/javascript; charset=utf-8')
     const traversal = await fetch(`${gateway.base}/..%2Fsecret.txt`)
     assert.doesNotMatch(await traversal.text(), /secret/)
     assert.equal((await fetch(`${gateway.base}/gateway/projects`)).status, 401)

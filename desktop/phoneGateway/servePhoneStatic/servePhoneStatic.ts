@@ -5,6 +5,7 @@ import path from 'node:path'
 const types: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json',
   '.webmanifest': 'application/manifest+json',
@@ -12,6 +13,7 @@ const types: Record<string, string> = {
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
+  '.wasm': 'application/wasm',
   '.map': 'application/json',
 }
 
@@ -44,7 +46,7 @@ export function servePhoneStatic(props: {
   const name = path.basename(file)
   const hashed = file.includes(`${path.sep}assets${path.sep}`)
   props.response.writeHead(200, {
-    'Content-Type': types[path.extname(file)] ?? 'application/octet-stream',
+    'Content-Type': types[path.extname(file).toLowerCase()] ?? 'application/octet-stream',
     'Content-Length': info.size,
     'Cache-Control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache',
     ...(name === 'sw.js' ? { 'Service-Worker-Allowed': '/' } : {}),

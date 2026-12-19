@@ -2,7 +2,10 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 
 import { findEmailAttachment, parseEmailPayload } from '../src/modules/email/core'
-import { attachmentPreviewKind } from '../src/modules/phoneAccess/ui/PhoneAttachmentViewer/utils/attachmentPreviewKind/attachmentPreviewKind'
+import {
+  attachmentPreviewKind,
+  resolveAttachmentMimeType,
+} from '../src/modules/phoneAccess/ui/PhoneAttachmentViewer/utils/attachmentPreviewKind/attachmentPreviewKind'
 
 const encodeBase64Url = (value: string): string =>
   Buffer.from(value, 'utf8')
@@ -92,4 +95,18 @@ test('attachmentPreviewKind falls back to the extension for octet-stream attachm
   assert.equal(kind('page.html', 'text/html'), 'html')
   assert.equal(kind('rows.csv'), 'text')
   assert.equal(kind('archive.zip'), 'none')
+})
+
+test('resolveAttachmentMimeType infers concrete media types from extensions when octet-stream', () => {
+  const mime = (filename: string, mimeType = 'application/octet-stream') =>
+    resolveAttachmentMimeType({ filename, mimeType }).mimeType
+  assert.equal(mime('photo.JPG'), 'image/jpeg')
+  assert.equal(mime('photo.heic', ''), 'image/heic')
+  assert.equal(mime('diagram.svg'), 'image/svg+xml')
+  assert.equal(mime('clip.MOV'), 'video/quicktime')
+  assert.equal(mime('clip.mp4', 'binary/octet-stream'), 'video/mp4')
+  assert.equal(mime('memo.m4a'), 'audio/mp4')
+  assert.equal(mime('offer.pdf'), 'application/pdf')
+  assert.equal(mime('photo.jpg', 'IMAGE/PNG; name="photo.jpg"'), 'image/png')
+  assert.equal(mime('archive.bin'), 'application/octet-stream')
 })

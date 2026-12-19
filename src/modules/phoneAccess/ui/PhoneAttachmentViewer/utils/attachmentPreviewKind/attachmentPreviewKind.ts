@@ -20,9 +20,70 @@ const imageExtensions = [
   'heic',
   'heif',
   'ico',
+  'tif',
+  'tiff',
 ]
-const videoExtensions = ['mp4', 'mov', 'm4v', 'webm']
+const videoExtensions = ['mp4', 'mov', 'm4v', 'webm', '3gp', 'ogv']
 const audioExtensions = ['mp3', 'm4a', 'aac', 'wav', 'ogg', 'oga', 'flac', 'opus']
+
+const extensionMimeTypes: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  avif: 'image/avif',
+  bmp: 'image/bmp',
+  svg: 'image/svg+xml',
+  heic: 'image/heic',
+  heif: 'image/heif',
+  ico: 'image/x-icon',
+  tif: 'image/tiff',
+  tiff: 'image/tiff',
+  mp4: 'video/mp4',
+  m4v: 'video/mp4',
+  mov: 'video/quicktime',
+  webm: 'video/webm',
+  '3gp': 'video/3gpp',
+  ogv: 'video/ogg',
+  mp3: 'audio/mpeg',
+  m4a: 'audio/mp4',
+  aac: 'audio/aac',
+  wav: 'audio/wav',
+  ogg: 'audio/ogg',
+  oga: 'audio/ogg',
+  flac: 'audio/flac',
+  opus: 'audio/opus',
+  pdf: 'application/pdf',
+  html: 'text/html',
+  htm: 'text/html',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  json: 'application/json',
+  xml: 'application/xml',
+  csv: 'text/csv',
+  txt: 'text/plain',
+  md: 'text/markdown',
+  markdown: 'text/markdown',
+}
+
+const genericMimeTypes = new Set(['', 'application/octet-stream', 'binary/octet-stream'])
+
+/**
+ * Resolves a concrete MIME type for an attachment so `blob:` URLs and
+ * `navigator.share` work even when an email client tagged the file as
+ * `application/octet-stream`.
+ */
+export function resolveAttachmentMimeType(props: {
+  filename: string
+  mimeType: string
+}): { mimeType: string } {
+  const mime = props.mimeType.toLowerCase().split(';')[0]?.trim() ?? ''
+  if (!genericMimeTypes.has(mime)) return { mimeType: mime }
+  const extension = props.filename.toLowerCase().split('.').pop() ?? ''
+  return {
+    mimeType: extensionMimeTypes[extension] ?? (mime || 'application/octet-stream'),
+  }
+}
 const textExtensions = [
   'txt',
   'md',

@@ -18,6 +18,9 @@ export default defineConfig({
   resolve: {
     alias: { '@agent-center': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  optimizeDeps: {
+    include: ['pdfjs-dist/legacy/build/pdf.mjs', 'mammoth'],
+  },
   test: {
     include: ['tests/browser/**/*.browser.test.tsx'],
     setupFiles: ['./tests/browser/setup.ts'],
