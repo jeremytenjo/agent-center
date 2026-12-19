@@ -184,3 +184,20 @@ test(`source files stay under ${MAX_LINES} lines, and oversized ones only shrink
   })
   assert.deepEqual(problems, [])
 })
+
+const DESKTOP_MAIN_MAX_LINES = 450
+
+test(`desktop/main.ts stays a composition root under ${DESKTOP_MAIN_MAX_LINES} lines`, () => {
+  const source = read('desktop/main.ts')
+  const lines = source.split('\n').length
+  // It creates and connects services; behavior and IPC routes live in their modules.
+  assert.ok(
+    lines <= DESKTOP_MAIN_MAX_LINES,
+    `desktop/main.ts has ${lines} lines (limit ${DESKTOP_MAIN_MAX_LINES}). Move the new behavior into a desktop module.`,
+  )
+  assert.doesNotMatch(
+    source,
+    /\bchannel:\s*'|ipcRouteFor\s*</,
+    'desktop/main.ts defines an IPC route. Put it in its module’s route table and list the table in registerIpcRoutes.',
+  )
+})

@@ -40,7 +40,7 @@ import { projectCreationRoutes } from './projects/projectCreationRoutes/projectC
 import { createProjectWheel } from './projectWheel/createProjectWheel/createProjectWheel'
 import { createProjectWindows } from './projectWindows/projectWindows'
 import { startPromoteTray } from './promoteTray/promoteTray'
-import { publishingRoutes } from './publishingIpc/publishingIpc'
+import { publishingRoutes } from './publishingRoutes/publishingRoutes'
 import { takeReloadWindows } from './reloadWindows/reloadWindows'
 import { flushWebSession } from './sessionPersistence/sessionPersistence'
 import { systemPermissionRoutes } from './systemPermissions/systemPermissions'
