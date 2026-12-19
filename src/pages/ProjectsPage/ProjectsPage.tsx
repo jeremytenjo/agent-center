@@ -1,14 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
-import {
-  FolderGit2Icon,
-  FolderOpenIcon,
-  PlusIcon,
-  SearchIcon,
-} from 'lucide-react'
+import { FolderGit2Icon, FolderOpenIcon, PlusIcon, SearchIcon } from 'lucide-react'
 import { cn } from 'cn'
 
-import { AppPageHeader } from '../../components/AppPageHeader/AppPageHeader'
+import { GlobalHeaderActions } from '../../components/GlobalShell/GlobalShell'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { PinStateIcon } from '../../components/ui/PinStateIcon'
@@ -154,31 +149,20 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
   }
 
   return (
-    <div
-      className={
-        window.agentCenterDesktop
-          ? 'h-full overflow-y-auto bg-background text-foreground'
-          : 'min-h-screen bg-background text-foreground'
-      }
-    >
-      <AppPageHeader
-        page='projects'
-        actions={
-          <>
-            <Button variant='outline' onClick={() => void addExisting()} disabled={busy}>
-              <FolderOpenIcon data-icon='inline-start' />
-              Add existing project
-            </Button>
-            <Button
-              onClick={() => setCreateOpen(true)}
-              disabled={busy || !window.agentCenterDesktop}
-            >
-              <PlusIcon data-icon='inline-start' />
-              Create project
-            </Button>
-          </>
-        }
-      />
+    <div className='flex min-h-0 flex-1 flex-col overflow-y-auto bg-background text-foreground'>
+      <GlobalHeaderActions>
+        <Button variant='outline' onClick={() => void addExisting()} disabled={busy}>
+          <FolderOpenIcon data-icon='inline-start' />
+          Add existing project
+        </Button>
+        <Button
+          onClick={() => setCreateOpen(true)}
+          disabled={busy || !window.agentCenterDesktop}
+        >
+          <PlusIcon data-icon='inline-start' />
+          Create project
+        </Button>
+      </GlobalHeaderActions>
       <CreateProjectDialog
         open={createOpen}
         onOpenChange={setCreateOpen}

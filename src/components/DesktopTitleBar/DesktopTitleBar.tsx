@@ -151,6 +151,7 @@ export function DesktopTitleBar() {
   const outsideProject =
     route.name === 'projects' ||
     route.name === 'personal-assistant' ||
+    route.name === 'email' ||
     route.name === 'app-settings'
   const activeWorkspaceId = useActiveWorkspaceId()
   const agentsRail = useAgentRailOpen()
@@ -361,12 +362,10 @@ export function DesktopTitleBar() {
   const titleBarMenuState: TitleBarMenuState = {
     pinned,
     composerView: composerView.enabled,
-    // The agents sidebar toggle lives in this menu; pages outside a
-    // project have no sidebar.
+    agentsOpen: agentsRail.open,
     ...(outsideProject
       ? {}
       : {
-          agentsOpen: agentsRail.open,
           panelTabs: true,
           phoneQr,
         }),

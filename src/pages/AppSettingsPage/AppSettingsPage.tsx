@@ -2,7 +2,7 @@ import { useLayoutEffect, useState } from 'react'
 import { SWRConfig, mutate } from 'swr'
 
 import { ProviderScopeProvider } from '../../components/ProviderScope/ProviderScope'
-import { AppPageHeader } from '../../components/AppPageHeader/AppPageHeader'
+import { useGlobalHeaderActionsTarget } from '../../components/GlobalShell/GlobalShell'
 import { PageHeaderTabs } from '../../components/PageHeader/PageHeader'
 import {
   Empty,
@@ -90,7 +90,7 @@ function AppSettingsContent(props: {
   typeId?: string
 }) {
   const { data, error } = useProviderSource()
-  const [headerActions, setHeaderActions] = useState<HTMLDivElement | null>(null)
+  const headerActions = useGlobalHeaderActionsTarget()
   const debug = props.tab === 'debug'
   const permissions = props.tab === 'permissions'
   const providers = props.tab === 'ai-providers'
@@ -98,21 +98,7 @@ function AppSettingsContent(props: {
   const projectWheel = props.tab === 'project-wheel'
   const phoneAccess = props.tab === 'phone-access'
   return (
-    <div
-      className={
-        window.agentCenterDesktop
-          ? 'h-full overflow-y-auto bg-background text-foreground'
-          : 'min-h-screen bg-background text-foreground'
-      }
-    >
-      <AppPageHeader
-        page='settings'
-        actions={
-          providers ? (
-            <div ref={setHeaderActions} className='flex flex-wrap items-center gap-2' />
-          ) : undefined
-        }
-      />
+    <div className='flex min-h-0 flex-1 flex-col overflow-y-auto bg-background text-foreground'>
       <main>
         <Tabs
           value={props.tab}

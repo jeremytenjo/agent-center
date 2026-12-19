@@ -9,6 +9,7 @@ import { AgentSidebar } from './pages/AgentCenterPage/AgentSidebar/AgentSidebar'
 import { CommandBar, type WorkspaceTabPanelId } from './components/CommandBar/CommandBar'
 import { NewFeatureDialog } from './components/NewFeatureDialog/NewFeatureDialog'
 import { AppShell } from './components/AppShell/AppShell'
+import { GlobalShell } from './components/GlobalShell/GlobalShell'
 import { ProjectShell } from './components/ProjectShell/ProjectShell'
 import { ProjectSettingsHeader } from './components/ProjectSettingsHeader/ProjectSettingsHeader'
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts/useGlobalShortcuts'
@@ -197,35 +198,62 @@ export function App() {
     })()
   }
 
-  if (route.name === 'projects')
-    return <ProjectsPage onCurrentProject={() => navigate({ to: '#/' })} />
-  if (route.name === 'email')
+  if (
+    route.name === 'projects' ||
+    route.name === 'email' ||
+    route.name === 'personal-assistant' ||
+    route.name === 'app-settings'
+  ) {
+    const globalPage = route.name === 'app-settings' ? ('settings' as const) : route.name
     return (
-      <EmailPage
-        accountId={route.accountId}
-        threadId={route.threadId}
-        onNavigate={(to) => navigate({ to })}
-      />
+      <GlobalShell
+        page={globalPage}
+        conversationId={
+          route.name === 'personal-assistant' ? route.conversationId : undefined
+        }
+        onSelectConversation={
+          route.name === 'personal-assistant'
+            ? (conversationId) =>
+                navigate({
+                  to: `#/personal-assistant?conversation=${encodeURIComponent(conversationId)}`,
+                })
+            : undefined
+        }
+        onClearConversation={
+          route.name === 'personal-assistant' && route.conversationId
+            ? () => navigate({ to: '#/personal-assistant' })
+            : undefined
+        }
+      >
+        {route.name === 'projects' ? (
+          <ProjectsPage onCurrentProject={() => navigate({ to: '#/' })} />
+        ) : route.name === 'email' ? (
+          <EmailPage
+            accountId={route.accountId}
+            threadId={route.threadId}
+            onNavigate={(to) => navigate({ to })}
+          />
+        ) : route.name === 'personal-assistant' ? (
+          <PersonalAssistantPage
+            tab={route.tab}
+            conversationId={route.conversationId}
+            onNavigate={(to) => navigate({ to })}
+          />
+        ) : route.name === 'app-settings' ? (
+          <AppSettingsPage
+            tab={route.tab}
+            {...(route.tab === 'debug' ? { section: route.section } : {})}
+            {...(route.tab === 'content-studio'
+              ? { contentStudioSection: route.section }
+              : {})}
+            {...(route.tab === 'agent-types' && route.typeId
+              ? { typeId: route.typeId }
+              : {})}
+          />
+        ) : null}
+      </GlobalShell>
     )
-  if (route.name === 'personal-assistant')
-    return (
-      <PersonalAssistantPage
-        tab={route.tab}
-        conversationId={route.conversationId}
-        onNavigate={(to) => navigate({ to })}
-      />
-    )
-  if (route.name === 'app-settings')
-    return (
-      <AppSettingsPage
-        tab={route.tab}
-        {...(route.tab === 'debug' ? { section: route.section } : {})}
-        {...(route.tab === 'content-studio'
-          ? { contentStudioSection: route.section }
-          : {})}
-        {...(route.tab === 'agent-types' && route.typeId ? { typeId: route.typeId } : {})}
-      />
-    )
+  }
   // In the desktop app the project home is the workspace, and features and
   // project settings are panels in it.
   const desktopWorkspaceRoute =

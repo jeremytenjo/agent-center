@@ -51,6 +51,7 @@ type SidebarResponse = {
 export function PersonalAssistantSidebar(props: {
   conversationId?: string
   onSelectConversation?: (conversationId: string) => void
+  onClearConversation?: () => void
   emptyTitle?: string
   emptyBody?: string
 }) {
@@ -183,7 +184,10 @@ export function PersonalAssistantSidebar(props: {
         path: `/api/agent-conversations/${encodeURIComponent(target.id)}`,
         body: {},
       })
-      if (selectedId === target.id) setSelectedId(null)
+      if (selectedId === target.id) {
+        setSelectedId(null)
+        props.onClearConversation?.()
+      }
       await mutate()
     } catch (failure) {
       setActionError(failure instanceof Error ? failure.message : String(failure))
@@ -240,7 +244,10 @@ export function PersonalAssistantSidebar(props: {
                 size='icon-sm'
                 aria-label='Back to agents'
                 title='Back to agents'
-                onClick={() => setSelectedId(null)}
+                onClick={() => {
+                  setSelectedId(null)
+                  props.onClearConversation?.()
+                }}
               >
                 <ArrowLeftIcon />
               </Button>
