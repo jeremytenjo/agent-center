@@ -68,6 +68,7 @@ export function EmailMessageBody(props: EmailMessageBodyProps) {
   const [hostTextColor, setHostTextColor] = useState<string | undefined>(undefined)
   const containerRef = useRef<HTMLDivElement | null>(null)
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
+  const attachedDocRef = useRef<Document | null>(null)
   const cleanupRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
@@ -129,13 +130,6 @@ export function EmailMessageBody(props: EmailMessageBodyProps) {
     }).srcDoc
   }, [sanitizedHtml, rich, hostTextColor, bodyBackground])
 
-  useEffect(() => {
-    return () => {
-      cleanupRef.current?.()
-      cleanupRef.current = null
-    }
-  }, [srcDoc])
-
   const measureIframe = (): void => {
     const iframe = iframeRef.current
     const body = iframe?.contentDocument?.body
@@ -150,37 +144,59 @@ export function EmailMessageBody(props: EmailMessageBodyProps) {
     setIframeHeight(nextHeight)
   }
 
-  const handleIframeLoad = (): void => {
-    cleanupRef.current?.()
-    cleanupRef.current = null
-
+  const attachToIframeDocument = (options?: {
+    force?: boolean
+    staleDoc?: Document | null
+  }): boolean => {
     const iframe = iframeRef.current
     const doc = iframe?.contentDocument
-    if (!doc) return
+    const body = doc?.body
+    if (!doc || !body) return false
+    if (options?.staleDoc && doc === options.staleDoc) return false
+    if (doc === attachedDocRef.current) {
+      if (options?.force) measureIframe()
+      return true
+    }
+    if (!options?.force && doc.URL !== 'about:srcdoc' && body.childNodes.length === 0) {
+      return false
+    }
 
-    measureIframe()
+    cleanupRef.current?.()
+    cleanupRef.current = null
+    attachedDocRef.current = doc
+
+    let disposed = false
+    const measureIfActive = (): void => {
+      if (!disposed) measureIframe()
+    }
+
+    measureIfActive()
 
     const cleanups: (() => void)[] = []
 
-    if (typeof ResizeObserver !== 'undefined' && doc.body) {
-      const resizeObserver = new ResizeObserver(() => {
-        measureIframe()
-      })
-      resizeObserver.observe(doc.body)
+    if (typeof ResizeObserver !== 'undefined') {
+      const resizeObserver = new ResizeObserver(measureIfActive)
+      resizeObserver.observe(body)
       cleanups.push(() => resizeObserver.disconnect())
     }
 
-    const images = Array.from(doc.querySelectorAll('img'))
-    images.forEach((img) => {
-      if (img.complete) return
-      const onFinish = (): void => measureIframe()
-      img.addEventListener('load', onFinish)
-      img.addEventListener('error', onFinish)
-      cleanups.push(() => {
-        img.removeEventListener('load', onFinish)
-        img.removeEventListener('error', onFinish)
-      })
+    // Subresource load/error events do not bubble, so capture them on the document
+    // to re-measure as images finish loading (including ones parsed after attach).
+    doc.addEventListener('load', measureIfActive, true)
+    doc.addEventListener('error', measureIfActive, true)
+    cleanups.push(() => {
+      doc.removeEventListener('load', measureIfActive, true)
+      doc.removeEventListener('error', measureIfActive, true)
     })
+
+    if (doc.readyState === 'loading') {
+      doc.addEventListener('DOMContentLoaded', measureIfActive)
+      cleanups.push(() => doc.removeEventListener('DOMContentLoaded', measureIfActive))
+    }
+
+    if (doc.fonts?.ready) {
+      void doc.fonts.ready.then(measureIfActive)
+    }
 
     const onClick = (event: MouseEvent): void => {
       if (event.defaultPrevented || event.button !== 0) return
@@ -204,12 +220,43 @@ export function EmailMessageBody(props: EmailMessageBodyProps) {
     doc.addEventListener('click', onClick)
     cleanups.push(() => doc.removeEventListener('click', onClick))
 
-    const rafId = window.requestAnimationFrame(() => measureIframe())
+    const rafId = window.requestAnimationFrame(measureIfActive)
     cleanups.push(() => window.cancelAnimationFrame(rafId))
 
     cleanupRef.current = () => {
+      disposed = true
       cleanups.forEach((fn) => fn())
     }
+    return true
+  }
+
+  // Attach as soon as the srcDoc document is parsed instead of waiting for
+  // iframe `load`, which blocks on slow or hanging external images and trackers.
+  useEffect(() => {
+    if (!srcDoc) return
+    const staleDoc = attachedDocRef.current
+    let cancelled = false
+    let pollRafId = 0
+    let attempts = 0
+    const poll = (): void => {
+      if (cancelled) return
+      if (attachToIframeDocument({ staleDoc })) return
+      attempts += 1
+      if (attempts < 120) {
+        pollRafId = window.requestAnimationFrame(poll)
+      }
+    }
+    poll()
+    return () => {
+      cancelled = true
+      if (pollRafId) window.cancelAnimationFrame(pollRafId)
+      cleanupRef.current?.()
+      cleanupRef.current = null
+    }
+  }, [srcDoc])
+
+  const handleIframeLoad = (): void => {
+    attachToIframeDocument({ force: true })
   }
 
   if (!sanitizedHtml) {
@@ -232,7 +279,6 @@ export function EmailMessageBody(props: EmailMessageBodyProps) {
         srcDoc={srcDoc}
         sandbox='allow-same-origin allow-popups allow-popups-to-escape-sandbox'
         referrerPolicy='no-referrer'
-        loading='lazy'
         onLoad={handleIframeLoad}
         className='block w-full border-0 bg-transparent'
         style={{ height: `${iframeHeight}px` }}

@@ -178,6 +178,13 @@ declare global {
               workspaceId: string
             },
       ) => Promise<void>
+      onLayoutChanged?: (
+        callback: (event: {
+          scope: string
+          workspaceId?: string
+          layout: unknown
+        }) => void,
+      ) => () => void
       projectLogo?: () => Promise<{ favicon?: string; logoPath?: string }>
       listProjects: (options?: { logos?: boolean }) => Promise<{
         projects: {

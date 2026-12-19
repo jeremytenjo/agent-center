@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { XIcon } from 'lucide-react'
+import { SWRConfig } from 'swr'
 
 import type {
   AppSettingsTab,
@@ -58,11 +59,109 @@ const RIGHT_SIDEBAR_DESTINATIONS = RIGHT_SIDEBAR_ORDER.map((id) => {
   return match
 })
 
-function SidebarFallback() {
+function SidebarFallback(props: { page: RightSidebarPage | null }) {
+  if (props.page === 'personal-assistant') {
+    return (
+      <div
+        role='status'
+        aria-label='Loading personal assistant'
+        className='flex min-h-0 flex-1 flex-col bg-background'
+      >
+        <div className='flex shrink-0 items-center gap-2 border-b border-border/70 px-3 py-1.5'>
+          <Skeleton className='h-6 w-14 rounded-md' />
+          <Skeleton className='h-6 w-14 rounded-md' />
+        </div>
+        <div className='flex min-h-0 flex-1 flex-col gap-3 p-3'>
+          <div className='flex justify-end'>
+            <Skeleton className='h-11 w-3/4 rounded-2xl' />
+          </div>
+          <div className='flex flex-col gap-2'>
+            <Skeleton className='h-3.5 w-5/6' />
+            <Skeleton className='h-3.5 w-3/4' />
+            <Skeleton className='h-3.5 w-1/2' />
+          </div>
+        </div>
+        <div className='shrink-0 p-3 pt-0'>
+          <Skeleton className='h-20 w-full rounded-xl' />
+        </div>
+      </div>
+    )
+  }
+
+  if (props.page === 'email') {
+    return (
+      <div
+        role='status'
+        aria-label='Loading email'
+        className='flex min-h-0 flex-1 flex-col bg-background'
+      >
+        <div className='shrink-0 border-b border-border/70 p-3'>
+          <Skeleton className='h-8 w-full rounded-md' />
+        </div>
+        <div className='flex flex-1 flex-col'>
+          {[0, 1, 2, 3, 4].map((item) => (
+            <div
+              key={item}
+              className='flex flex-col gap-1.5 border-b border-border/60 px-3 py-2.5'
+            >
+              <div className='flex items-center justify-between gap-2'>
+                <Skeleton className='h-3.5 w-28' />
+                <Skeleton className='h-3 w-10' />
+              </div>
+              <Skeleton className='h-3.5 w-5/6' />
+              <Skeleton className='h-3 w-2/3' />
+            </div>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
+  if (props.page === 'browser') {
+    return (
+      <div
+        role='status'
+        aria-label='Loading browser'
+        className='flex min-h-0 flex-1 flex-col bg-background'
+      >
+        <div className='flex h-9 shrink-0 items-center gap-2 border-b border-border/70 px-3'>
+          <Skeleton className='h-5 w-24 rounded-md' />
+          <Skeleton className='h-5 w-20 rounded-md' />
+        </div>
+        <div className='flex h-9 shrink-0 items-center gap-2 border-b border-border/70 px-3'>
+          <Skeleton className='size-5 rounded-md' />
+          <Skeleton className='h-6 flex-1 rounded-md' />
+        </div>
+        <div className='min-h-0 flex-1 p-2'>
+          <Skeleton className='size-full rounded-lg' />
+        </div>
+      </div>
+    )
+  }
+
   return (
-    <div className='flex h-full flex-col gap-3 bg-background p-4'>
-      <Skeleton className='h-9 w-full rounded-lg' />
-      <Skeleton className='h-48 w-full rounded-xl' />
+    <div
+      role='status'
+      aria-label='Loading settings'
+      className='flex min-h-0 flex-1 flex-col gap-3 overflow-hidden bg-background p-3'
+    >
+      <div className='flex shrink-0 flex-wrap gap-1.5 border-b border-border/70 pb-2.5'>
+        {[0, 1, 2].map((item) => (
+          <Skeleton key={item} className='h-7 w-20 rounded-md' />
+        ))}
+      </div>
+      <div className='flex flex-col gap-3'>
+        {[0, 1].map((item) => (
+          <div
+            key={item}
+            className='flex flex-col gap-2.5 rounded-xl border border-border p-3'
+          >
+            <Skeleton className='h-4 w-32' />
+            <Skeleton className='h-3.5 w-5/6' />
+            <Skeleton className='h-16 w-full rounded-lg' />
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
@@ -145,48 +244,50 @@ export function ProjectRightSidebar() {
           </div>
 
           <div className='flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'>
-            <Suspense fallback={<SidebarFallback />}>
+            <Suspense fallback={<SidebarFallback page={activePage} />}>
               {activePage === 'email' ? (
                 <EmailPage compact embedded />
               ) : activePage === 'browser' ? (
                 <GlobalBrowserPage embedded />
               ) : activePage === 'personal-assistant' ? (
-                <div className='flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'>
-                  <div className='shrink-0 border-b border-border/70 px-3 py-1.5'>
-                    <Tabs
-                      value={paTab}
-                      onValueChange={(value) => {
-                        if (value === 'chat' || value === 'jobs') setPaTab(value)
-                      }}
-                    >
-                      <PanelTabList animated aria-label='Personal Assistant views'>
-                        <PanelTabTrigger value='chat' className='px-2.5'>
-                          Chat
-                        </PanelTabTrigger>
-                        <PanelTabTrigger value='jobs' className='px-2.5'>
-                          Jobs
-                        </PanelTabTrigger>
-                      </PanelTabList>
-                    </Tabs>
+                <SWRConfig value={{ provider: () => new Map() }}>
+                  <div className='flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'>
+                    <div className='shrink-0 border-b border-border/70 px-3 py-1.5'>
+                      <Tabs
+                        value={paTab}
+                        onValueChange={(value) => {
+                          if (value === 'chat' || value === 'jobs') setPaTab(value)
+                        }}
+                      >
+                        <PanelTabList animated aria-label='Personal Assistant views'>
+                          <PanelTabTrigger value='chat' className='px-2.5'>
+                            Chat
+                          </PanelTabTrigger>
+                          <PanelTabTrigger value='jobs' className='px-2.5'>
+                            Jobs
+                          </PanelTabTrigger>
+                        </PanelTabList>
+                      </Tabs>
+                    </div>
+                    {paTab === 'chat' ? (
+                      <PersonalAssistantSidebar
+                        embedded
+                        conversationId={paConversationId}
+                        onSelectConversation={(id) => setPaConversationId(id)}
+                        onClearConversation={() => setPaConversationId(undefined)}
+                      />
+                    ) : (
+                      <PersonalAssistantPage
+                        tab='jobs'
+                        conversationId={paConversationId}
+                        onOpenConversation={(id) => {
+                          setPaConversationId(id)
+                          setPaTab('chat')
+                        }}
+                      />
+                    )}
                   </div>
-                  {paTab === 'chat' ? (
-                    <PersonalAssistantSidebar
-                      embedded
-                      conversationId={paConversationId}
-                      onSelectConversation={(id) => setPaConversationId(id)}
-                      onClearConversation={() => setPaConversationId(undefined)}
-                    />
-                  ) : (
-                    <PersonalAssistantPage
-                      tab='jobs'
-                      conversationId={paConversationId}
-                      onOpenConversation={(id) => {
-                        setPaConversationId(id)
-                        setPaTab('chat')
-                      }}
-                    />
-                  )}
-                </div>
+                </SWRConfig>
               ) : activePage === 'settings' ? (
                 <AppSettingsPage
                   tab={settingsTab}

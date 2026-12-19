@@ -34,6 +34,23 @@ export function readLayoutRequest(value: unknown): {
   }
 }
 
+/** Whether a layout request targets the app-wide Global Browser shared across all windows. */
+export function isGlobalBrowserLayout(props: {
+  scope: LayoutScope
+  workspaceId?: string
+}): boolean {
+  return props.scope === 'workspace' && props.workspaceId === 'global'
+}
+
+/** Legacy project-scoped filename used before the Global Browser layout was shared app-wide. */
+export function legacyGlobalBrowserLayoutFile(props: {
+  stateDirectory: string
+  project: string
+}): string {
+  const hash = createHash('sha256').update(props.project).update('\0global').digest('hex')
+  return path.join(props.stateDirectory, `layout-workspace-${hash}.json`)
+}
+
 /** A worktree workspace gets its own layout; the main workspace keeps the project's. */
 export function layoutFile(props: {
   stateDirectory: string
@@ -41,6 +58,9 @@ export function layoutFile(props: {
   scope: LayoutScope
   workspaceId?: string
 }): string {
+  if (isGlobalBrowserLayout(props)) {
+    return path.join(props.stateDirectory, 'layout-global-browser.json')
+  }
   const prefix = props.scope === 'preview' ? '' : `${props.scope}-`
   const hash = createHash('sha256')
     .update(props.project)

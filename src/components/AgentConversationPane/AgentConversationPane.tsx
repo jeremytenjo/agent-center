@@ -44,6 +44,7 @@ import type {
 } from '../../schemas/agentType.schema'
 import { useAgentRequestAnswers } from './utils/useAgentRequestAnswers/useAgentRequestAnswers'
 import { apiGet, apiPost, apiUrl } from '../../utils/api'
+import { nextEffortFor } from './utils/conversationEffort/conversationEffort'
 import { loadConversationAttachments } from './utils/loadConversationAttachments/loadConversationAttachments'
 import { useConversationSourceControl } from './utils/useConversationSourceControl/useConversationSourceControl'
 import {
@@ -69,6 +70,7 @@ import { aiProviderRequiredMessage } from '../../lib/projectSetup/providerSetupS
 
 export type AgentConversationPaneProps = {
   conversationId: string
+  scope?: 'project' | 'global'
   onBack?: () => void
   autoFocus?: boolean
   onSettled?: () => void
@@ -108,34 +110,17 @@ const generalCommands: ComposerCommand[] = [
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : 'The conversation request failed.'
 
-const effortsFor = (props: {
-  settings: AgentModelSettingsView | undefined
-  modelId: string
-}): string[] => {
-  const model = props.settings?.models.find((candidate) => candidate.id === props.modelId)
-  return model?.efforts?.length ? model.efforts : ['low', 'medium', 'high']
-}
-
-const nextEffortFor = (props: {
-  settings: AgentModelSettingsView | undefined
-  modelId: string
-  current: string
-}): string => {
-  const efforts = effortsFor(props)
-  if (efforts.includes(props.current)) return props.current
-  const model = props.settings?.models.find((candidate) => candidate.id === props.modelId)
-  if (model?.defaultEffort && efforts.includes(model.defaultEffort))
-    return model.defaultEffort
-  return efforts[0]
-}
-
 /**
  * One generic agent conversation: the type it was started from, the stored
  * prompt snapshot, and the composer that changes model, effort, stop, and send.
  */
 export function AgentConversationPane(props: AgentConversationPaneProps) {
+  const scoped = (path: string): string =>
+    props.scope === 'global'
+      ? `${path}${path.includes('?') ? '&' : '?'}scope=global`
+      : path
   const inspection = useSWR<ConversationInspection>(
-    `/api/agent-conversations/${encodeURIComponent(props.conversationId)}`,
+    scoped(`/api/agent-conversations/${encodeURIComponent(props.conversationId)}`),
     (path: string) => apiGet<ConversationInspection>({ path }),
     { refreshInterval: 1500, revalidateOnFocus: true, shouldRetryOnError: false },
   )
@@ -146,7 +131,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     refresh: () => inspection.mutate(),
   })
   const modelSettings = useSWR<AgentModelSettingsView>(
-    '/api/agent-models',
+    scoped('/api/agent-models'),
     (path: string) => apiGet<AgentModelSettingsView>({ path }),
   )
   const conversation = inspection.data?.conversation
@@ -234,7 +219,9 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
         id: file.id,
         name: file.name,
         src: apiUrl(
-          `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/attachments/${encodeURIComponent(file.id)}?preview=1`,
+          scoped(
+            `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/attachments/${encodeURIComponent(file.id)}?preview=1`,
+          ),
         ),
       }))
     },
@@ -252,7 +239,9 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
     if (!conversation.unread && !finishedWhileOpen) return
     void apiPost({
-      path: `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/inbox`,
+      path: scoped(
+        `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/inbox`,
+      ),
       body: { action: 'read' },
     })
       .then(() => inspection.mutate())
@@ -318,7 +307,9 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     try {
       const encoded = await encodeAttachments({ files })
       await apiPost({
-        path: `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/messages`,
+        path: scoped(
+          `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/messages`,
+        ),
         body: { message: text, attachments: encoded.attachments },
       })
       await inspection.mutate()
@@ -400,6 +391,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
         conversationId: props.conversationId,
         messages: conversation?.messages ?? [],
         ids,
+        ...(props.scope ? { scope: props.scope } : {}),
       })
     ).files
   const editMessage = async (text: string, ids: string[] = []): Promise<void> => {
@@ -475,7 +467,9 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     setActionError(null)
     try {
       await apiPost({
-        path: `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/stop`,
+        path: scoped(
+          `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/stop`,
+        ),
         body: {},
       })
       await inspection.mutate()
@@ -506,7 +500,9 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     setActionError(null)
     try {
       await apiPost({
-        path: `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/model`,
+        path: scoped(
+          `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/model`,
+        ),
         body: { modelId: requestedModelId, effort: requestedEffort },
       })
       await inspection.mutate()
@@ -552,16 +548,28 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   if (!conversation) {
     return (
       <div
-        className='flex min-h-0 flex-1 flex-col gap-4'
+        className='flex min-h-0 flex-1 flex-col gap-3'
         role='status'
         aria-label='Loading conversation'
       >
-        <div className='flex flex-col gap-2'>
-          <Skeleton className='h-4 w-32' />
-          <Skeleton className='h-3 w-48' />
+        <div className='flex min-h-0 flex-1 flex-col gap-4 px-1 py-2'>
+          <div className='flex justify-end'>
+            <Skeleton className='h-12 w-2/3 rounded-2xl' />
+          </div>
+          <div className='flex flex-col gap-2'>
+            <Skeleton className='h-4 w-5/6' />
+            <Skeleton className='h-4 w-3/4' />
+            <Skeleton className='h-4 w-1/2' />
+          </div>
+          <div className='flex justify-end'>
+            <Skeleton className='h-10 w-1/2 rounded-2xl' />
+          </div>
+          <div className='flex flex-col gap-2'>
+            <Skeleton className='h-4 w-4/5' />
+            <Skeleton className='h-4 w-2/3' />
+          </div>
         </div>
-        <Skeleton className='h-16 w-full' />
-        <Skeleton className='h-16 w-4/5' />
+        <Skeleton className='h-24 w-full shrink-0 rounded-xl' />
       </div>
     )
   }

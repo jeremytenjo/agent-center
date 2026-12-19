@@ -171,6 +171,24 @@ test('layout files keep their names, and the main workspace shares the project l
     layoutFile({ ...props, scope: 'preview', workspaceId: 'worktree-1' }),
     preview,
   )
+  assert.equal(
+    layoutFile({
+      stateDirectory: '/state',
+      project: '/repo-a',
+      scope: 'workspace',
+      workspaceId: 'global',
+    }),
+    '/state/layout-global-browser.json',
+  )
+  assert.equal(
+    layoutFile({
+      stateDirectory: '/state',
+      project: '/repo-b',
+      scope: 'workspace',
+      workspaceId: 'global',
+    }),
+    '/state/layout-global-browser.json',
+  )
   assert.match(
     startupFile({ userData: '/data', project: '/repo' }),
     /^\/data\/project-startup-[a-f0-9]{64}\.json$/,

@@ -1,3 +1,4 @@
+import type { BrowserWindow } from 'electron'
 import { createHash } from 'node:crypto'
 import { realpathSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -5,7 +6,9 @@ import { z } from 'zod'
 import type { ProjectStartup } from '../../src/lib/projectStartup/projectStartup'
 import { appRoute } from '../appWindows/appWindow'
 import {
+  isGlobalBrowserLayout,
   layoutFile,
+  legacyGlobalBrowserLayoutFile,
   readJsonFile,
   readLayoutRequest,
   startupFile,
@@ -21,6 +24,8 @@ export function layoutRoutes(props: {
   stateDirectory: string
   /** The user data both builds share, where the startup workspace lives. */
   userData: string
+  /** Live app windows notified when an app-wide layout (Global Browser) changes. */
+  liveTargets?: () => { window: BrowserWindow }[]
 }) {
   const layoutOf = (project: string, request: unknown) =>
     layoutFile({
@@ -75,8 +80,19 @@ export function layoutRoutes(props: {
       sender: 'pageFrame',
       denied: SWITCHING,
       args: [z.unknown()],
-      handle: ({ target, args: [request] }) =>
-        readJsonFile(layoutOf(target.project, request)),
+      handle: ({ target, args: [request] }) => {
+        const parsed = readLayoutRequest(request)
+        const stored = readJsonFile(layoutOf(target.project, request))
+        if (stored !== null || !isGlobalBrowserLayout(parsed) || !target.projectsScreen) {
+          return stored
+        }
+        return readJsonFile(
+          legacyGlobalBrowserLayoutFile({
+            stateDirectory: props.stateDirectory,
+            project: target.project,
+          }),
+        )
+      },
     }),
     appRoute({
       channel: 'layout:save',
@@ -88,6 +104,16 @@ export function layoutRoutes(props: {
         const data = JSON.stringify(layout)
         if (data.length > 1000000) throw new Error('Layout is too large')
         writeFileSync(layoutOf(target.project, request), data)
+        const parsed = readLayoutRequest(request)
+        if (!isGlobalBrowserLayout(parsed)) return
+        props.liveTargets?.().forEach((item) => {
+          if (item.window === target.window || item.window.isDestroyed()) return
+          item.window.webContents.send('layout:changed', {
+            scope: parsed.scope,
+            workspaceId: parsed.workspaceId,
+            layout,
+          })
+        })
       },
     }),
   ]

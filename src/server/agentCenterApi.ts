@@ -77,6 +77,45 @@ export function agentCenterApiPlugin(props: AgentCenterApiOptions): Plugin & {
   const homeGlobalScope = process.env.AGENT_CENTER_PROVIDER_SCOPE === 'global'
   const conversationRunner = createConversationRuntimeSupervisor({ root: props.root })
   const conversationSummaries = createAgentConversationSummaryReader({ root: props.root })
+  let globalServices: {
+    root: string
+    workspaces: ReturnType<typeof createWorkspaceRoots>
+    conversationRunner: ReturnType<typeof createConversationRuntimeSupervisor>
+    conversationSummaries: ReturnType<typeof createAgentConversationSummaryReader>
+    watcher: FSWatcher | null
+  } | null = null
+  const resolveGlobalServices = (globalRoot: string) => {
+    if (globalServices && globalServices.root === globalRoot) return globalServices
+    globalServices?.watcher?.close()
+    globalServices?.conversationRunner.close()
+    let globalWatcher: FSWatcher | null = null
+    try {
+      const globalStateDir = resolve(globalRoot, '.agent-center')
+      globalWatcher = watch(globalStateDir, { recursive: true }, (_event, filename) => {
+        if (!filename) return
+        const normalized = filename.replaceAll('\\', '/')
+        if (normalized.startsWith('conversations/')) {
+          broadcast({
+            type: 'agent-conversations-changed',
+            at: new Date().toISOString(),
+          })
+        } else if (normalized === 'jobs.json' || normalized.startsWith('jobs/')) {
+          broadcast({ type: 'jobs-changed', at: new Date().toISOString() })
+        }
+      })
+      globalWatcher.on('error', () => undefined)
+    } catch {
+      globalWatcher = null
+    }
+    globalServices = {
+      root: globalRoot,
+      workspaces: createWorkspaceRoots({ root: globalRoot }),
+      conversationRunner: createConversationRuntimeSupervisor({ root: globalRoot }),
+      conversationSummaries: createAgentConversationSummaryReader({ root: globalRoot }),
+      watcher: globalWatcher,
+    }
+    return globalServices
+  }
   let reviewServerInstance: ReturnType<typeof createReviewServer> | undefined
   const reviewServer = (): ReturnType<typeof createReviewServer> =>
     (reviewServerInstance ??= createReviewServer({
@@ -180,6 +219,8 @@ export function agentCenterApiPlugin(props: AgentCenterApiOptions): Plugin & {
     watcher = null
     projectFiles?.close()
     projectFiles = null
+    globalServices?.watcher?.close()
+    if (globalServices) globalServices.watcher = null
     if (debounce) clearTimeout(debounce)
     debounce = null
     pendingPaths.clear()
@@ -231,9 +272,16 @@ export function agentCenterApiPlugin(props: AgentCenterApiOptions): Plugin & {
 
       // Provider requests use the Agent Center global accounts on the projects
       // screen, or when the Agent Center settings page asks for them.
+      const isGlobalJobsRoute =
+        url.pathname === '/api/jobs' || url.pathname.startsWith('/api/jobs/')
+      const requestedGlobalScope =
+        url.searchParams.get('scope') === 'global' || isGlobalJobsRoute
+      const globalRoot = globalProviderRoot().root
       const globalScope =
-        (homeGlobalScope || request.headers['x-ac-provider-scope'] === 'global') &&
-        globalProviderRoot().root
+        (homeGlobalScope ||
+          requestedGlobalScope ||
+          request.headers['x-ac-provider-scope'] === 'global') &&
+        globalRoot
       const modelRoot = globalScope || props.root
       /** Agent types edit Agent Center settings in global scope, else this project. */
       const typeLayer = globalScope ? ('global' as const) : ('project' as const)
@@ -241,22 +289,33 @@ export function agentCenterApiPlugin(props: AgentCenterApiOptions): Plugin & {
       const accountRoot = (): string =>
         resolveProviderRoot({ root: modelRoot }).providerRoot
 
+      // Personal Assistant (sidebar chat + jobs) always operates on the global
+      // root so project sidebars stay synced with the root Personal Assistant page.
+      const useGlobalRuntime =
+        requestedGlobalScope && Boolean(globalRoot) && globalRoot !== props.root
+      const activeGlobal =
+        useGlobalRuntime && globalRoot ? resolveGlobalServices(globalRoot) : null
+
       try {
         const { handled } = await dispatchRoutes({
           routes: apiRoutes,
           context: {
-            options: props,
+            options: activeGlobal ? { ...props, root: activeGlobal.root } : props,
             schemasPackageDirectory,
             previews,
-            workspaces,
+            workspaces: activeGlobal ? activeGlobal.workspaces : workspaces,
             devServers,
             defaultMainPreviewUrl,
             defaultMainPreviewPort,
             mainPreviewUrl,
             runner,
             homeGlobalScope,
-            conversationRunner,
-            conversationSummaries,
+            conversationRunner: activeGlobal
+              ? activeGlobal.conversationRunner
+              : conversationRunner,
+            conversationSummaries: activeGlobal
+              ? activeGlobal.conversationSummaries
+              : conversationSummaries,
             reviewServer,
             clients,
             broadcast,
@@ -342,6 +401,7 @@ export function agentCenterApiPlugin(props: AgentCenterApiOptions): Plugin & {
       devServers.close()
       runner.close()
       conversationRunner.close()
+      globalServices?.conversationRunner.close()
     })
   }
   return {
@@ -401,6 +461,7 @@ export function agentCenterApiPlugin(props: AgentCenterApiOptions): Plugin & {
         devServers.close()
         runner.close()
         conversationRunner.close()
+        globalServices?.conversationRunner.close()
       })
     },
     startPreview,

@@ -407,7 +407,70 @@ export function EmailClient(props: {
   }
 
   if (!accountsResource.data) {
-    return <Skeleton className='m-6 h-40' aria-label='Loading email accounts' />
+    return (
+      <div
+        role='status'
+        aria-label='Loading email accounts'
+        className='@container flex h-full min-h-0 flex-col bg-background text-foreground'
+      >
+        <div className='flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3'>
+          <div className='flex items-center gap-2'>
+            <Skeleton className='h-7 w-20 rounded-md' />
+            <span aria-hidden='true' className='h-4 w-px bg-border' />
+            <Skeleton className='h-7 w-40 rounded-md' />
+          </div>
+          <Skeleton className='h-6 w-20 rounded-md' />
+        </div>
+        <div className='flex min-h-0 flex-1 overflow-hidden'>
+          <div className='flex min-h-0 w-full shrink-0 flex-col border-r border-border @[720px]:w-80 @[1024px]:w-96'>
+            <div className='flex flex-col gap-2 border-b border-border p-3'>
+              <div className='flex items-center gap-1.5'>
+                <Skeleton className='h-8 flex-1 rounded-full' />
+                <Skeleton className='size-7 shrink-0 rounded-md' />
+              </div>
+              <div className='flex items-center gap-1'>
+                {[56, 62, 50, 56, 52].map((width, index) => (
+                  <Skeleton
+                    key={index}
+                    className='h-6 shrink-0 rounded-full'
+                    style={{ width }}
+                  />
+                ))}
+              </div>
+            </div>
+            <ul className='flex flex-col gap-0.5 px-2 py-1.5'>
+              {Array.from({ length: 5 }, (_, index) => (
+                <li
+                  key={index}
+                  className='flex items-center gap-2.5 rounded-xl px-2.5 py-2.5'
+                >
+                  <div className='flex shrink-0 items-center gap-1.5'>
+                    <span
+                      aria-hidden='true'
+                      className='size-2 shrink-0 rounded-full bg-transparent'
+                    />
+                    <Skeleton className='size-10 shrink-0 rounded-full' />
+                  </div>
+                  <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
+                    <div className='flex items-center justify-between gap-2'>
+                      <Skeleton className='h-3.5 w-2/5' />
+                      <Skeleton className='h-3 w-10 shrink-0' />
+                    </div>
+                    <Skeleton className='h-3 w-3/4' />
+                    <Skeleton className='h-3 w-11/12' />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className='hidden min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-3 p-6 @[720px]:flex'>
+            <Skeleton className='size-10 rounded-full' />
+            <Skeleton className='h-4 w-40' />
+            <Skeleton className='h-3.5 w-56' />
+          </div>
+        </div>
+      </div>
+    )
   }
 
   return (

@@ -6,7 +6,9 @@ export async function loadConversationAttachments(props: {
   conversationId: string
   messages: AgentConversationMessage[]
   ids: string[]
+  scope?: 'project' | 'global'
 }): Promise<{ files: File[] }> {
+  const scopeQuery = props.scope === 'global' ? '?scope=global' : ''
   const files = await Promise.all(
     props.ids.map(async (id) => {
       const file = props.messages
@@ -15,7 +17,7 @@ export async function loadConversationAttachments(props: {
       if (!file) throw new Error('An attachment is no longer available.')
       const response = await fetch(
         apiUrl(
-          `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/attachments/${encodeURIComponent(id)}`,
+          `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/attachments/${encodeURIComponent(id)}${scopeQuery}`,
         ),
       )
       if (!response.ok) throw new Error(`Could not load ${file.name}.`)

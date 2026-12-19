@@ -346,7 +346,11 @@ if (hasSingleInstanceLock) {
           userDataDirectory: buildState,
           onReloadHost: (window) => void lifecycle.reloadHost({ window }),
         }),
-        ...layoutRoutes({ stateDirectory: buildState, userData }),
+        ...layoutRoutes({
+          stateDirectory: buildState,
+          userData,
+          liveTargets: windows.live,
+        }),
         ...publishingRoutes,
         handoffControlRoute,
         ...notifications.routes,

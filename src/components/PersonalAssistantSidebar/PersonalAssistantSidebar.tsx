@@ -62,7 +62,7 @@ export function PersonalAssistantSidebar(props: {
     useAgentSidebarWidth({ side: 'left' })
 
   const { data, mutate } = useSWR<SidebarResponse>(
-    '/api/agents/sidebar',
+    '/api/agents/sidebar?scope=global',
     (path: string) => apiGet<SidebarResponse>({ path }),
     { refreshInterval: 60_000, revalidateOnFocus: true },
   )
@@ -139,7 +139,7 @@ export function PersonalAssistantSidebar(props: {
     const send = async (): Promise<{ ok: boolean }> => {
       try {
         await apiPost({
-          path: `/api/agent-conversations/${encodeURIComponent(conversationId)}/inbox`,
+          path: `/api/agent-conversations/${encodeURIComponent(conversationId)}/inbox?scope=global`,
           body: { action },
         })
         await mutate()
@@ -171,7 +171,7 @@ export function PersonalAssistantSidebar(props: {
     setActionError(null)
     try {
       const { conversation } = await apiPost<{ conversation: { id: string } }>({
-        path: '/api/agent-conversations',
+        path: '/api/agent-conversations?scope=global',
         body: { typeId: PERSONAL_ASSISTANT_TYPE_ID },
       })
       await mutate()
@@ -191,7 +191,7 @@ export function PersonalAssistantSidebar(props: {
     setActionError(null)
     try {
       await apiDelete({
-        path: `/api/agent-conversations/${encodeURIComponent(target.id)}`,
+        path: `/api/agent-conversations/${encodeURIComponent(target.id)}?scope=global`,
         body: {},
       })
       if (selectedId === target.id) {
@@ -323,6 +323,7 @@ export function PersonalAssistantSidebar(props: {
             <AgentConversationPane
               key={selectedId}
               conversationId={selectedId}
+              scope='global'
               autoFocus
               onSettled={() => void mutate()}
             />

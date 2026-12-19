@@ -42,6 +42,16 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   loadLayout: (scope?: unknown) => ipcRenderer.invoke('layout:load', scope),
   saveLayout: (layout: unknown, scope?: unknown) =>
     ipcRenderer.invoke('layout:save', layout, scope),
+  onLayoutChanged: (
+    callback: (event: { scope: string; workspaceId?: string; layout: unknown }) => void,
+  ) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      payload: { scope: string; workspaceId?: string; layout: unknown },
+    ) => callback(payload)
+    ipcRenderer.on('layout:changed', listener)
+    return () => ipcRenderer.removeListener('layout:changed', listener)
+  },
   listProjects: (options?: unknown) => ipcRenderer.invoke('project:list', options),
   projectLogo: () => ipcRenderer.invoke('project:logo'),
   listNotifications: (props: unknown) => ipcRenderer.invoke('notifications:list', props),
