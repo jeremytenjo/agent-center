@@ -9,7 +9,6 @@ import {
   GitBranchIcon,
   Loader2Icon,
   MessageSquareIcon,
-  PaperclipIcon,
   PencilIcon,
   PlusIcon,
   SettingsIcon,
@@ -22,6 +21,7 @@ import {
 import { Button } from '../ui/button'
 import { Field, FieldLabel } from '../ui/field'
 import { AttachmentPreview } from '../AttachmentPreview/AttachmentPreview'
+import { QueuedAttachments } from '../QueuedAttachments/QueuedAttachments'
 import { AgentModelSelect } from '../AgentModelSelect/AgentModelSelect'
 import { ComposerInput, type ComposerCommand } from '../ComposerInput/ComposerInput'
 import type { AgentModelSettingsView } from '../../schemas/agentModel.schema'
@@ -168,12 +168,7 @@ function QueuedMessages(props: {
                 key={message.id}
                 className='flex items-center gap-1.5 border-b border-border/40 px-2 py-1.5 last:border-b-0'
               >
-                {message.files.length ? (
-                  <span className='flex w-14 shrink-0 flex-col items-center justify-center gap-0.5 self-stretch rounded-md bg-muted/60 py-1 text-[10px] text-muted-foreground'>
-                    <PaperclipIcon aria-hidden='true' className='size-3.5' />
-                    {message.files.length}
-                  </span>
-                ) : null}
+                <QueuedAttachments files={message.files} />
                 {editingId === message.id ? (
                   <>
                     <input
