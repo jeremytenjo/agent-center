@@ -11,6 +11,7 @@ import {
 
 export type BrowserProfileWindowTarget = {
   project: string
+  projectsScreen?: boolean
   window: BrowserWindow
 }
 
@@ -27,12 +28,15 @@ export function browserProfileRoutes<TTarget extends BrowserProfileWindowTarget>
   closeViews: (target: TTarget) => void
 }) {
   const route = ipcRouteFor<BrowserProfileWindowTarget>()
+  const profileProject = (item: BrowserProfileWindowTarget): string =>
+    item.projectsScreen ? '' : item.project
+
   const notifyAll = (): void => {
     props.liveTargets().forEach((item) => {
       if (item.window.isDestroyed()) return
       const { snapshot } = readBrowserProfilesSnapshot({
         userData: props.userData,
-        project: item.project,
+        project: profileProject(item),
       })
       item.window.webContents.send('browser-profiles:changed', snapshot)
     })
@@ -40,7 +44,7 @@ export function browserProfileRoutes<TTarget extends BrowserProfileWindowTarget>
 
   const resetProjectViews = (project: string): void => {
     props.liveTargets().forEach((item) => {
-      if (item.project === project) props.closeViews(item)
+      if (!item.projectsScreen && item.project === project) props.closeViews(item)
     })
   }
 
@@ -51,8 +55,10 @@ export function browserProfileRoutes<TTarget extends BrowserProfileWindowTarget>
       sender: 'appFrame',
       denied: SWITCHING,
       handle: ({ target }) =>
-        readBrowserProfilesSnapshot({ userData: props.userData, project: target.project })
-          .snapshot,
+        readBrowserProfilesSnapshot({
+          userData: props.userData,
+          project: profileProject(target),
+        }).snapshot,
     }),
     route({
       channel: 'browser-profiles:select',

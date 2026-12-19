@@ -51,6 +51,7 @@ test('the projects screen opens the Agent Center settings', () => {
 })
 
 test('the debug settings tab keeps its terminal processes section', () => {
+  assert.deepEqual(parseHash('#/browser'), { name: 'browser' })
   assert.deepEqual(parseHash('#/email'), { name: 'email' })
   assert.deepEqual(parseHash('#/email/work-gmail'), {
     name: 'email',

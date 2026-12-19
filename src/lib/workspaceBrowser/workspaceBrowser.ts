@@ -28,3 +28,36 @@ export function openWorkspaceBrowser(props: { url: string }): { handled: boolean
   window.location.hash = '#/workspace'
   return { handled: true }
 }
+
+/**
+ * Opens an HTTP(S) URL in the global Agent Center Browser page (`#/browser`).
+ * Returns `{ handled: false }` outside the desktop app or for non-HTTP(S) links
+ * (such as `mailto:`) so callers keep their default behavior.
+ */
+export function openGlobalBrowser(props: { url: string }): { handled: boolean } {
+  if (!window.agentCenterDesktop) return { handled: false }
+  let parsed: URL
+  try {
+    parsed = new URL(props.url)
+  } catch {
+    return { handled: false }
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')
+    return { handled: false }
+  const event = new CustomEvent('workspace-open-browser-url', {
+    detail: { url: parsed.href },
+    cancelable: true,
+  })
+  window.dispatchEvent(event)
+  if (event.defaultPrevented) return { handled: true }
+  try {
+    window.sessionStorage.setItem(
+      projectStorageKey({ key: pendingWorkspaceBrowserUrlKey }),
+      parsed.href,
+    )
+  } catch {
+    return { handled: false }
+  }
+  window.location.hash = '#/browser'
+  return { handled: true }
+}

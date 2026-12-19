@@ -25,10 +25,10 @@ export function previewRoutes(props: {
       denied: 'Invalid preview',
       args: [z.object({ id: z.string(), url: z.string() })],
       handle: ({ target, args: [preview] }) => {
-        const { project } = target
+        const profileProject = target.projectsScreen ? '' : target.project
         return openPreview(target, {
           ...preview,
-          session: () => props.previewSession(project),
+          session: () => props.previewSession(profileProject),
         })
       },
     }),

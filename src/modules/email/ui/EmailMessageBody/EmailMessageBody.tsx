@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 
 import { cn } from '../../../../lib/utils'
+import { openGlobalBrowser } from '../../../../lib/workspaceBrowser/workspaceBrowser'
 import {
   buildEmailSrcDoc,
   isRichEmailHtml,
@@ -37,6 +38,9 @@ function PlainTextWithLinks(props: { text: string; className?: string }) {
                 target='_blank'
                 rel='noopener noreferrer'
                 className='underline underline-offset-2 hover:opacity-80'
+                onClick={(event) => {
+                  if (openGlobalBrowser({ url: href }).handled) event.preventDefault()
+                }}
               >
                 {href}
               </a>
@@ -176,6 +180,25 @@ export function EmailMessageBody(props: EmailMessageBodyProps) {
         img.removeEventListener('error', onFinish)
       })
     })
+
+    const onClick = (event: MouseEvent): void => {
+      if (event.defaultPrevented || event.button !== 0) return
+      const target = event.target as {
+        closest?: (selector: string) => Element | null
+        parentElement?: Element | null
+      } | null
+      const anchor =
+        target?.closest?.('a[href]') ?? target?.parentElement?.closest?.('a[href]')
+      if (!anchor) return
+      const href = anchor.getAttribute('href')?.trim()
+      if (!href) return
+      if (openGlobalBrowser({ url: href }).handled) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+    }
+    doc.addEventListener('click', onClick)
+    cleanups.push(() => doc.removeEventListener('click', onClick))
 
     const rafId = window.requestAnimationFrame(() => measureIframe())
     cleanups.push(() => window.cancelAnimationFrame(rafId))

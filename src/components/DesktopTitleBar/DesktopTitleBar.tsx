@@ -151,6 +151,7 @@ export function DesktopTitleBar() {
     route.name === 'projects' ||
     route.name === 'personal-assistant' ||
     route.name === 'email' ||
+    route.name === 'browser' ||
     route.name === 'app-settings'
   const activeWorkspaceId = useActiveWorkspaceId()
   const agentsRail = useAgentRailOpen()
@@ -350,6 +351,9 @@ export function DesktopTitleBar() {
   }
   if (route.name === 'email') {
     items.push({ label: 'Email' })
+  }
+  if (route.name === 'browser') {
+    items.push({ label: 'Browser' })
   }
   if (route.name === 'app-settings') items.push({ label: 'Settings' })
 

@@ -41,6 +41,11 @@ const EmailPage = lazy(() =>
     default: module.EmailPage,
   })),
 )
+const GlobalBrowserPage = lazy(() =>
+  import('./pages/GlobalBrowserPage/GlobalBrowserPage').then((module) => ({
+    default: module.GlobalBrowserPage,
+  })),
+)
 const AppSettingsPage = lazy(() =>
   import('./pages/AppSettingsPage/AppSettingsPage').then((module) => ({
     default: module.AppSettingsPage,
@@ -138,6 +143,7 @@ export function App() {
     if (
       route.name === 'projects' ||
       route.name === 'email' ||
+      route.name === 'browser' ||
       route.name === 'app-settings'
     ) {
       navigate({ to: '#/workspace' })
@@ -201,6 +207,7 @@ export function App() {
   if (
     route.name === 'projects' ||
     route.name === 'email' ||
+    route.name === 'browser' ||
     route.name === 'personal-assistant' ||
     route.name === 'app-settings'
   ) {
@@ -233,6 +240,8 @@ export function App() {
             threadId={route.threadId}
             onNavigate={(to) => navigate({ to })}
           />
+        ) : route.name === 'browser' ? (
+          <GlobalBrowserPage />
         ) : route.name === 'personal-assistant' ? (
           <PersonalAssistantPage
             tab={route.tab}

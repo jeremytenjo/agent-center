@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  openGlobalBrowser,
   openWorkspaceBrowser,
   pendingWorkspaceBrowserUrlKey,
 } from '../src/lib/workspaceBrowser/workspaceBrowser'
@@ -99,5 +100,38 @@ test('does not navigate when the workspace route is already open', () => {
     assert.equal(stub.window.sessionStorage.getItem(pendingWorkspaceBrowserUrlKey), null)
   } finally {
     stub.restore()
+  }
+})
+
+test('openGlobalBrowser navigates to #/browser and queues the URL in the desktop app', () => {
+  const stub = stubWindow({ desktop: true, hash: '#/email' })
+  try {
+    const result = openGlobalBrowser({ url: 'https://www.socialseed.com/reports/123' })
+    assert.equal(result.handled, true)
+    assert.equal(stub.window.location.hash, '#/browser')
+    assert.equal(
+      stub.window.sessionStorage.getItem(pendingWorkspaceBrowserUrlKey),
+      'https://www.socialseed.com/reports/123',
+    )
+  } finally {
+    stub.restore()
+  }
+})
+
+test('openGlobalBrowser ignores mailto links and non-desktop environments', () => {
+  const desktopStub = stubWindow({ desktop: true, hash: '#/email' })
+  try {
+    assert.equal(openGlobalBrowser({ url: 'mailto:hello@example.com' }).handled, false)
+    assert.equal(desktopStub.window.location.hash, '#/email')
+  } finally {
+    desktopStub.restore()
+  }
+
+  const webStub = stubWindow({ desktop: false, hash: '#/email' })
+  try {
+    assert.equal(openGlobalBrowser({ url: 'https://example.com' }).handled, false)
+    assert.equal(webStub.window.location.hash, '#/email')
+  } finally {
+    webStub.restore()
   }
 })

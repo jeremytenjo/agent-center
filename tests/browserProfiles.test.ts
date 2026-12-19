@@ -128,3 +128,21 @@ test('corrupt browser-profiles.json falls back to default', () => {
     assert.deepEqual(snapshot.profiles, [])
   })
 })
+
+test('global browser (empty project key) always uses the built-in default profile', () => {
+  withTempUserData((userData) => {
+    const created = createBrowserProfile({
+      userData,
+      project: '/repo/one',
+      name: 'Work',
+    })
+    selectProjectBrowserProfile({
+      userData,
+      project: '',
+      profileId: created.profile.id,
+    })
+    const globalSession = projectPreviewPartition({ userData, project: '' })
+    assert.equal(globalSession.profileId, DEFAULT_BROWSER_PROFILE_ID)
+    assert.equal(globalSession.partition, SHARED_PREVIEW_PARTITION)
+  })
+})

@@ -129,7 +129,7 @@ const browserControlServer = createBrowserControlServer({
       openTab: (args) =>
         openAgentBrowserTab(match, {
           url: args.url,
-          session: projectPreviewSession(match.project),
+          session: projectPreviewSession(match.projectsScreen ? '' : match.project),
         }),
     }
   },
