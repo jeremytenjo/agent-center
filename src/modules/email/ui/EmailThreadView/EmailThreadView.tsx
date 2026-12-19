@@ -17,12 +17,12 @@ import { Button } from '../../../../components/ui/button'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { cn } from '../../../../lib/utils'
 import type { EmailMessage, EmailThreadSummary } from '../../../../schemas/email.schema'
+import { EmailContactAvatar } from '../EmailContactAvatar/EmailContactAvatar'
 import { EmailMessageBody } from '../EmailMessageBody/EmailMessageBody'
 import { formatEmailDate, formatSenderName } from '../utils/emailApi/emailApi'
 import {
   extractEmailAddress,
   formatMessageTimestamp,
-  getSenderInitials,
   isOutgoingMessage,
   shouldShowTimeDivider,
   splitQuotedBody,
@@ -41,6 +41,8 @@ const formatSize = (bytes: number): string =>
  * and an always-ready bottom message composer.
  */
 export function EmailThreadView(props: {
+  accountId: string
+  contactPhotoEmails?: ReadonlySet<string>
   thread: EmailThreadSummary
   messages: EmailMessage[]
   accountEmail?: string
@@ -122,7 +124,10 @@ export function EmailThreadView(props: {
     )
   const headerSenderRaw = latestIncoming?.from ?? props.thread.from
   const { name: headerName } = formatSenderName({ from: headerSenderRaw })
-  const { initials: headerInitials } = getSenderInitials({ name: headerName })
+  const { email: headerEmail } = extractEmailAddress({ raw: headerSenderRaw })
+  const headerHasPhoto = Boolean(
+    headerEmail && props.contactPhotoEmails?.has(headerEmail),
+  )
 
   const canSend = Boolean(replyBody.trim()) && !sending
 
@@ -131,12 +136,13 @@ export function EmailThreadView(props: {
       {/* Conversation header */}
       <div className='flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-2.5'>
         <div className='flex min-w-0 items-center gap-2.5'>
-          <span
-            aria-hidden='true'
-            className='flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground'
-          >
-            {headerInitials}
-          </span>
+          <EmailContactAvatar
+            accountId={props.accountId}
+            name={headerName}
+            email={headerEmail}
+            hasPhoto={headerHasPhoto}
+            size='md'
+          />
           <div className='min-w-0'>
             <div className='flex items-center gap-2'>
               <h2 className='truncate text-sm font-semibold text-foreground'>
@@ -268,7 +274,9 @@ export function EmailThreadView(props: {
                 senderEmail === nextSenderEmail
 
               const { name: senderName } = formatSenderName({ from: message.from })
-              const { initials: senderInitials } = getSenderInitials({ name: senderName })
+              const senderHasPhoto = Boolean(
+                senderEmail && props.contactPhotoEmails?.has(senderEmail),
+              )
               const { label: dividerLabel } = formatMessageTimestamp({
                 date: message.date,
               })
@@ -312,12 +320,13 @@ export function EmailThreadView(props: {
                     {!outgoing && (
                       <div className='flex size-7 shrink-0 items-center justify-center'>
                         {!sameGroupAsNext ? (
-                          <span
-                            aria-hidden='true'
-                            className='flex size-7 items-center justify-center rounded-full bg-secondary text-[10px] font-semibold text-secondary-foreground'
-                          >
-                            {senderInitials}
-                          </span>
+                          <EmailContactAvatar
+                            accountId={props.accountId}
+                            name={senderName}
+                            email={senderEmail}
+                            hasPhoto={senderHasPhoto}
+                            size='sm'
+                          />
                         ) : null}
                       </div>
                     )}

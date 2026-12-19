@@ -7,7 +7,6 @@ import {
   Loader2Icon,
   SearchIcon,
   SparklesIcon,
-  UserIcon,
   XIcon,
 } from 'lucide-react'
 
@@ -19,6 +18,7 @@ import type {
   EmailThreadSummary,
 } from '../../../../schemas/email.schema'
 import {
+  EmailContactAvatar,
   emailContactsPath,
   emailThreadsPath,
   formatSenderName,
@@ -61,6 +61,7 @@ export function PhoneEmailSearch(props: {
   accountId: string
   accountLabel: string
   loadedThreads: EmailThreadSummary[]
+  contactPhotoEmails?: ReadonlySet<string>
   onClose: () => void
 }) {
   const [initial] = useState(() => readStoredEmailSearch())
@@ -407,6 +408,7 @@ export function PhoneEmailSearch(props: {
             <AgentAnswerView
               agent={agent}
               accountId={props.accountId}
+              contactPhotoEmails={props.contactPhotoEmails}
               onRetry={() => void askAgent(agent.request)}
               onLeave={leaveAgent}
               onRunQuery={(value) => {
@@ -425,33 +427,39 @@ export function PhoneEmailSearch(props: {
                 role='list'
                 className='flex flex-col overflow-hidden rounded-xl border bg-card'
               >
-                {people.map((person) => (
-                  <li key={person.email} className='border-b last:border-b-0'>
-                    <button
-                      type='button'
-                      onClick={() => runQuery(`from:${person.email}`)}
-                      className='flex min-h-14 w-full touch-manipulation items-center gap-3 px-4 py-2 text-left active:bg-muted'
-                    >
-                      <span
-                        aria-hidden='true'
-                        className='flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground'
+                {people.map((person) => {
+                  const normalized = person.email.trim().toLowerCase()
+                  return (
+                    <li key={person.email} className='border-b last:border-b-0'>
+                      <button
+                        type='button'
+                        onClick={() => runQuery(`from:${person.email}`)}
+                        className='flex min-h-14 w-full touch-manipulation items-center gap-3 px-4 py-2 text-left active:bg-muted'
                       >
-                        <UserIcon className='size-4' />
-                      </span>
-                      <span className='flex min-w-0 flex-1 flex-col'>
-                        <span className='truncate text-sm font-medium'>
-                          <Highlight text={person.name || person.email} terms={terms} />
+                        <EmailContactAvatar
+                          accountId={props.accountId}
+                          name={person.name || person.email}
+                          email={normalized}
+                          hasPhoto={Boolean(
+                            normalized && props.contactPhotoEmails?.has(normalized),
+                          )}
+                          size='md'
+                        />
+                        <span className='flex min-w-0 flex-1 flex-col'>
+                          <span className='truncate text-sm font-medium'>
+                            <Highlight text={person.name || person.email} terms={terms} />
+                          </span>
+                          <span className='truncate text-xs text-muted-foreground'>
+                            <Highlight text={person.email} terms={terms} />
+                          </span>
                         </span>
-                        <span className='truncate text-xs text-muted-foreground'>
-                          <Highlight text={person.email} terms={terms} />
+                        <span className='shrink-0 text-xs text-muted-foreground'>
+                          Emails from
                         </span>
-                      </span>
-                      <span className='shrink-0 text-xs text-muted-foreground'>
-                        Emails from
-                      </span>
-                    </button>
-                  </li>
-                ))}
+                      </button>
+                    </li>
+                  )
+                })}
               </ul>
             </section>
           ) : null}
@@ -593,6 +601,7 @@ export function PhoneEmailSearch(props: {
                       accountId={props.accountId}
                       thread={thread}
                       terms={terms}
+                      contactPhotoEmails={props.contactPhotoEmails}
                       onOpen={() => remember(query)}
                     />
                   ))}

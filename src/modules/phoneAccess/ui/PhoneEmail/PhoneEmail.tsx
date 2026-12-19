@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import useSWR from 'swr'
 import {
   ChevronRight,
@@ -26,12 +26,19 @@ import {
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { ErrorState } from '../../../../components/ui/Ui'
 import { cn } from '../../../../lib/utils'
+import {
+  emailContactPhotosSchema,
+  type EmailContactPhotos,
+} from '../../../../schemas/email.schema'
 import { apiGet } from '../../../../utils/api'
 import {
   archiveThread,
   EmailComposeDialog,
+  EmailContactAvatar,
+  emailContactPhotosPath,
   emailThreadPath,
   emailThreadsPath,
+  extractEmailAddress,
   formatEmailDate,
   formatSenderName,
   unarchiveThread,
@@ -102,6 +109,25 @@ export function PhoneEmail() {
     threadsKey,
     ([, path]: [string, string]) => apiGet<EmailThreadsResponse>({ path }),
     { revalidateOnFocus: true, keepPreviousData: true },
+  )
+
+  const contactPhotosKey = activeAccount
+    ? (['personal', emailContactPhotosPath({ accountId: activeAccount.id })] as [
+        string,
+        string,
+      ])
+    : null
+
+  const contactPhotos = useSWR<EmailContactPhotos>(
+    contactPhotosKey,
+    ([, path]: [string, string]) =>
+      apiGet<EmailContactPhotos>({ path, schema: emailContactPhotosSchema }),
+    { revalidateOnFocus: false, keepPreviousData: true, shouldRetryOnError: false },
+  )
+
+  const contactPhotoEmails = useMemo(
+    () => new Set(contactPhotos.data?.emails ?? []),
+    [contactPhotos.data],
   )
 
   const selectAccount = (id: string): void => {
@@ -353,6 +379,10 @@ export function PhoneEmail() {
                 >
                   {threads.data.threads.map((thread) => {
                     const sender = formatSenderName({ from: thread.from }).name
+                    const senderEmail = extractEmailAddress({ raw: thread.from }).email
+                    const hasPhoto = Boolean(
+                      senderEmail && contactPhotoEmails.has(senderEmail),
+                    )
                     const date = formatEmailDate({ date: thread.date }).label
                     const title = thread.subject || sender
                     return (
@@ -378,16 +408,27 @@ export function PhoneEmail() {
                               }),
                             })
                           }
-                          className='flex min-h-20 touch-manipulation items-center gap-3 rounded-xl border bg-card px-4 py-3 transition-colors active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                          className='flex min-h-20 touch-manipulation items-center gap-3 rounded-xl border bg-card px-3.5 py-3 transition-colors active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
                         >
+                          <span className='flex shrink-0 items-center gap-1.5'>
+                            <span
+                              aria-label={thread.unread ? 'Unread' : undefined}
+                              aria-hidden={thread.unread ? undefined : 'true'}
+                              className={cn(
+                                'size-2 shrink-0 rounded-full',
+                                thread.unread ? 'bg-info' : 'bg-transparent',
+                              )}
+                            />
+                            <EmailContactAvatar
+                              accountId={activeAccount.id}
+                              name={sender}
+                              email={senderEmail}
+                              hasPhoto={hasPhoto}
+                              size='lg'
+                            />
+                          </span>
                           <span className='flex min-w-0 flex-1 flex-col gap-1'>
                             <span className='flex items-center gap-2'>
-                              {thread.unread ? (
-                                <span
-                                  aria-label='Unread'
-                                  className='size-2 shrink-0 rounded-full bg-info'
-                                />
-                              ) : null}
                               <span
                                 className={cn(
                                   'min-w-0 flex-1 truncate text-sm',
@@ -454,6 +495,7 @@ export function PhoneEmail() {
           accountId={activeAccount.id}
           accountLabel={activeAccount.email ?? activeAccount.label}
           loadedThreads={threads.data?.threads ?? []}
+          contactPhotoEmails={contactPhotoEmails}
           onClose={() => setSearchOpen(false)}
         />
       ) : null}

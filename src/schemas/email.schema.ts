@@ -141,6 +141,14 @@ export const emailContactSearchSchema = z
   .strict()
 export type EmailContactSearch = z.infer<typeof emailContactSearchSchema>
 
+export const emailContactPhotosSchema = z
+  .object({
+    emails: z.array(z.string()),
+    status: emailContactSearchStatusSchema,
+  })
+  .strict()
+export type EmailContactPhotos = z.infer<typeof emailContactPhotosSchema>
+
 /** A natural-language request for the email agent to find threads in one account. */
 export const emailAgentSearchInputSchema = z
   .object({

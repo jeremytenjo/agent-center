@@ -9,6 +9,7 @@ import { SearchResultRow } from '../PhoneEmailSearchResult/PhoneEmailSearchResul
 export function AgentAnswerView(props: {
   agent: AgentState
   accountId: string
+  contactPhotoEmails?: ReadonlySet<string>
   onRetry: () => void
   onLeave: () => void
   onRunQuery: (query: string) => void
@@ -90,6 +91,7 @@ export function AgentAnswerView(props: {
                   accountId={props.accountId}
                   thread={thread}
                   terms={[]}
+                  contactPhotoEmails={props.contactPhotoEmails}
                   reason={thread.reason}
                   onOpen={() => undefined}
                 />

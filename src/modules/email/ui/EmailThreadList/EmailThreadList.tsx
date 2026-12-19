@@ -16,8 +16,9 @@ import { Input } from '../../../../components/ui/input'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { cn } from '../../../../lib/utils'
 import type { EmailFolder, EmailThreadSummary } from '../../../../schemas/email.schema'
+import { EmailContactAvatar } from '../EmailContactAvatar/EmailContactAvatar'
 import { formatEmailDate, formatSenderName } from '../utils/emailApi/emailApi'
-import { getSenderInitials } from '../utils/messageFormatting/messageFormatting'
+import { extractEmailAddress } from '../utils/messageFormatting/messageFormatting'
 
 const FOLDERS: { id: EmailFolder; label: string; Icon: typeof InboxIcon }[] = [
   { id: 'inbox', label: 'Inbox', Icon: InboxIcon },
@@ -32,6 +33,8 @@ const FOLDERS: { id: EmailFolder; label: string; Icon: typeof InboxIcon }[] = [
  * folder filters, search, hover quick actions, and pagination.
  */
 export function EmailThreadList(props: {
+  accountId: string
+  contactPhotoEmails?: ReadonlySet<string>
   folder: EmailFolder
   onFolderChange: (folder: EmailFolder) => void
   searchInput: string
@@ -143,7 +146,10 @@ export function EmailThreadList(props: {
             {props.threads.map((thread) => {
               const selected = thread.id === props.selectedThreadId
               const { name: sender } = formatSenderName({ from: thread.from })
-              const { initials } = getSenderInitials({ name: sender })
+              const { email: senderEmail } = extractEmailAddress({ raw: thread.from })
+              const hasPhoto = Boolean(
+                senderEmail && props.contactPhotoEmails?.has(senderEmail),
+              )
               const { label: date } = formatEmailDate({ date: thread.date })
               return (
                 <li key={thread.id} className='group relative'>
@@ -172,17 +178,14 @@ export function EmailThreadList(props: {
                           thread.unread ? 'bg-info' : 'bg-transparent',
                         )}
                       />
-                      <span
-                        aria-hidden='true'
-                        className={cn(
-                          'flex size-10 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
-                          selected
-                            ? 'bg-background/80 text-foreground'
-                            : 'bg-secondary text-secondary-foreground',
-                        )}
-                      >
-                        {initials}
-                      </span>
+                      <EmailContactAvatar
+                        accountId={props.accountId}
+                        name={sender}
+                        email={senderEmail}
+                        hasPhoto={hasPhoto}
+                        size='lg'
+                        selected={selected}
+                      />
                     </div>
 
                     {/* Contact name, timestamp, subject, and message preview */}

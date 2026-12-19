@@ -39,6 +39,22 @@ export function emailContactsPath(props: { accountId: string; query: string }): 
   return `/api/email/contacts?${params}`
 }
 
+export function emailContactPhotosPath(props: { accountId: string }): string {
+  const params = new URLSearchParams({ accountId: props.accountId })
+  return `/api/email/contact-photos?${params}`
+}
+
+export function emailContactPhotoPath(props: {
+  accountId: string
+  email: string
+}): string {
+  const params = new URLSearchParams({
+    accountId: props.accountId,
+    email: props.email.trim().toLowerCase(),
+  })
+  return `/api/email/contact-photo?${params}`
+}
+
 export function emailThreadsPath(props: {
   accountId: string
   folder: EmailFolder

@@ -20,6 +20,13 @@ export {
   type PeopleSearchResponse,
 } from './emailContacts/emailContacts'
 export {
+  extractContactPhotos,
+  getEmailContactPhoto,
+  isAllowedContactPhotoUrl,
+  listEmailContactPhotos,
+  type PeoplePhotoPerson,
+} from './emailContactPhotos/emailContactPhotos'
+export {
   archiveEmailThread,
   buildEmailQuery,
   buildRawEmail,

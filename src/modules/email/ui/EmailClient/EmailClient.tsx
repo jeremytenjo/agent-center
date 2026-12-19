@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeftIcon,
   ChevronDownIcon,
@@ -27,10 +27,12 @@ import {
 } from '../../../../components/ui/dropdown-menu'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { useApiResource } from '../../../../hooks/useApiResource'
-import type {
-  EmailAccount,
-  EmailFolder,
-  EmailThreadSummary,
+import {
+  emailContactPhotosSchema,
+  type EmailAccount,
+  type EmailContactPhotos,
+  type EmailFolder,
+  type EmailThreadSummary,
 } from '../../../../schemas/email.schema'
 import { ConnectEmailDialog } from '../ConnectEmailDialog/ConnectEmailDialog'
 import { EmailAccountList } from '../EmailAccountList/EmailAccountList'
@@ -41,6 +43,7 @@ import {
   archiveThread,
   disconnectEmail,
   EMAIL_EVENTS,
+  emailContactPhotosPath,
   emailThreadPath,
   emailThreadsPath,
   modifyThreadLabels,
@@ -141,6 +144,16 @@ export function EmailClient(props: {
       : null,
     events: EMAIL_EVENTS,
   })
+
+  const contactPhotosResource = useApiResource<EmailContactPhotos>({
+    path: activeAccount ? emailContactPhotosPath({ accountId: activeAccount.id }) : null,
+    schema: emailContactPhotosSchema,
+  })
+
+  const contactPhotoEmails = useMemo(
+    () => new Set(contactPhotosResource.data?.emails ?? []),
+    [contactPhotosResource.data],
+  )
 
   const rawThreads = [
     ...(pageToken ? extraThreads : []),
@@ -444,6 +457,8 @@ export function EmailClient(props: {
           <div className='flex min-h-0 flex-1 overflow-hidden'>
             <div className='w-80 shrink-0 lg:w-96'>
               <EmailThreadList
+                accountId={activeAccount.id}
+                contactPhotoEmails={contactPhotoEmails}
                 folder={folder}
                 onFolderChange={(next) => {
                   setFolder(next)
@@ -482,6 +497,8 @@ export function EmailClient(props: {
             <div className='min-w-0 flex-1'>
               {selectedThread ? (
                 <EmailThreadView
+                  accountId={activeAccount.id}
+                  contactPhotoEmails={contactPhotoEmails}
                   thread={selectedThread}
                   messages={threadResource.data?.messages ?? []}
                   accountEmail={activeAccount.email || activeAccount.label}

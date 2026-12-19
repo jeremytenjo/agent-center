@@ -24,9 +24,11 @@ import {
   disconnectEmailAccount,
   findEmailAccount,
   getEmailAttachment,
+  getEmailContactPhoto,
   getEmailSettings,
   getEmailThread,
   listEmailAccounts,
+  listEmailContactPhotos,
   listEmailThreads,
   modifyEmailThreadLabels,
   replyEmailThread,
@@ -76,6 +78,13 @@ const emailContactQuerySchema = z
   .object({
     accountId: z.string().min(1).max(120),
     q: z.string().max(100),
+  })
+  .strict()
+
+const emailContactPhotoQuerySchema = z
+  .object({
+    accountId: z.string().min(1).max(120),
+    email: z.string().trim().min(3).max(320),
   })
   .strict()
 
@@ -396,6 +405,61 @@ export const emailRoutes: Route[] = [
           query: input.data.q,
         }),
       )
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/email/contact-photos',
+    handle: async (props) => {
+      const accountId = props.url.searchParams.get('accountId')?.trim() ?? ''
+      if (!accountId)
+        throw new AgentCenterError({
+          code: ERROR_CODES.invalidArguments,
+          message: 'Pass ?accountId= to list contact photos.',
+        })
+      send(
+        props,
+        await listEmailContactPhotos({
+          root: emailRoot(props),
+          accountId,
+        }),
+      )
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/email/contact-photo',
+    handle: async (props) => {
+      const input = emailContactPhotoQuerySchema.safeParse({
+        accountId: props.url.searchParams.get('accountId') ?? '',
+        email: props.url.searchParams.get('email') ?? '',
+      })
+      if (!input.success)
+        throw new AgentCenterError({
+          code: ERROR_CODES.invalidArguments,
+          message: 'Pass ?accountId= and ?email= to load a contact photo.',
+        })
+      const { photo } = await getEmailContactPhoto({
+        root: emailRoot(props),
+        accountId: input.data.accountId,
+        email: input.data.email,
+      })
+      if (!photo) {
+        props.response.writeHead(404, {
+          'Cache-Control': 'private, max-age=300',
+          'X-Content-Type-Options': 'nosniff',
+        })
+        props.response.end()
+        return
+      }
+      props.response.writeHead(200, {
+        'Content-Type': photo.contentType,
+        'Content-Length': String(photo.data.byteLength),
+        'Cache-Control': 'private, max-age=3600',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "sandbox; default-src 'none'",
+      })
+      props.response.end(photo.data)
     },
   },
   {

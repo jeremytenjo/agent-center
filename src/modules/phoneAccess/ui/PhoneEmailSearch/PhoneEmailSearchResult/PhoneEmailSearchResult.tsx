@@ -4,7 +4,13 @@ import { ChevronRight, SparklesIcon, StarIcon } from 'lucide-react'
 import { Badge } from '../../../../../components/ui/badge'
 import { cn } from '../../../../../lib/utils'
 import type { EmailThreadSummary } from '../../../../../schemas/email.schema'
-import { emailThreadPath, formatEmailDate, formatSenderName } from '../../../../email/ui'
+import {
+  EmailContactAvatar,
+  emailThreadPath,
+  extractEmailAddress,
+  formatEmailDate,
+  formatSenderName,
+} from '../../../../email/ui'
 import { phoneHref } from '../../phoneRoute/phoneRoute'
 import { preloadPhoneEndpoint } from '../../utils/phoneSwr/phoneSwr'
 
@@ -32,11 +38,14 @@ export function SearchResultRow(props: {
   accountId: string
   thread: EmailThreadSummary
   terms: string[]
+  contactPhotoEmails?: ReadonlySet<string>
   reason?: string
   onOpen: () => void
 }) {
   const { thread, terms } = props
   const sender = formatSenderName({ from: thread.from }).name
+  const senderEmail = extractEmailAddress({ raw: thread.from }).email
+  const hasPhoto = Boolean(senderEmail && props.contactPhotoEmails?.has(senderEmail))
   const date = formatEmailDate({ date: thread.date }).label
   return (
     <li>
@@ -53,16 +62,27 @@ export function SearchResultRow(props: {
             path: emailThreadPath({ accountId: props.accountId, threadId: thread.id }),
           })
         }
-        className='flex min-h-20 touch-manipulation items-center gap-3 rounded-xl border bg-card px-4 py-3 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:bg-muted'
+        className='flex min-h-20 touch-manipulation items-center gap-3 rounded-xl border bg-card px-3.5 py-3 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:bg-muted'
       >
+        <span className='flex shrink-0 items-center gap-1.5'>
+          <span
+            aria-label={thread.unread ? 'Unread' : undefined}
+            aria-hidden={thread.unread ? undefined : 'true'}
+            className={cn(
+              'size-2 shrink-0 rounded-full',
+              thread.unread ? 'bg-info' : 'bg-transparent',
+            )}
+          />
+          <EmailContactAvatar
+            accountId={props.accountId}
+            name={sender}
+            email={senderEmail}
+            hasPhoto={hasPhoto}
+            size='lg'
+          />
+        </span>
         <span className='flex min-w-0 flex-1 flex-col gap-1'>
           <span className='flex items-center gap-2'>
-            {thread.unread ? (
-              <span
-                aria-label='Unread'
-                className='size-2 shrink-0 rounded-full bg-info'
-              />
-            ) : null}
             <span
               className={cn(
                 'min-w-0 flex-1 truncate text-sm',
