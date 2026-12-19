@@ -2,7 +2,9 @@ import { expect, test, type Page } from '@playwright/test'
 
 import { launchApp, type LaunchedApp } from '../fixtures/launchApp/launchApp'
 
-// Each default the settings page shows, by its combobox label prefix.
+// Each default the settings pages show, by its combobox label prefix. Project,
+// Create feature and Commit message are on Project settings; each built-in
+// agent type's default is on its card on the Agent types page.
 const rows = {
   project: 'Project',
   task: 'Task',
@@ -73,6 +75,29 @@ test.describe('model and effort defaults from settings', () => {
     ).toBeVisible()
   }
 
+  const openAgentTypes = async () => {
+    await launched.window.evaluate(() => {
+      window.location.hash = '#/agent-center/agent-types'
+    })
+    await expect(
+      launched.window.getByRole('combobox', { name: 'Task default model', exact: true }),
+    ).toBeVisible()
+  }
+
+  /** Opens the page that shows this row's default. */
+  const openFor = (row: string) =>
+    row === rows.task || row === rows.featureAgent ? openAgentTypes() : openSettings()
+
+  const shownOn = async (row: string) => {
+    await openFor(row)
+    return shown({ window: launched.window, row })
+  }
+
+  const chooseOn = async (props: Omit<Parameters<typeof choose>[0], 'window'>) => {
+    await openFor(props.row)
+    await choose({ window: launched.window, ...props })
+  }
+
   /** The `--model` and `--effort` Claude ran the turn whose message was `message` with. */
   const ranWith = async (message: string) => {
     let turn: { args: string[] } | undefined
@@ -135,10 +160,10 @@ test.describe('model and effort defaults from settings', () => {
   }
 
   const shownEach = async () => ({
-    task: await shown({ window: launched.window, row: rows.task }),
-    featureAgent: await shown({ window: launched.window, row: rows.featureAgent }),
-    createFeature: await shown({ window: launched.window, row: rows.createFeature }),
-    commitMessage: await shown({ window: launched.window, row: rows.commitMessage }),
+    task: await shownOn(rows.task),
+    featureAgent: await shownOn(rows.featureAgent),
+    createFeature: await shownOn(rows.createFeature),
+    commitMessage: await shownOn(rows.commitMessage),
   })
 
   let first: Awaited<ReturnType<typeof startEach>>['conversation']
@@ -157,8 +182,7 @@ test.describe('model and effort defaults from settings', () => {
   })
 
   test('new agents start with the defaults the settings page shows', async () => {
-    await openSettings()
-    const project = await shown({ window: launched.window, row: rows.project })
+    const project = await shownOn(rows.project)
     const before = await shownEach()
     // Built-in agent types follow the project default until one is set for them.
     expect(before.task).toEqual(project)
@@ -170,29 +194,24 @@ test.describe('model and effort defaults from settings', () => {
   })
 
   test('changed defaults apply to new agents, and existing agents keep theirs', async () => {
-    await openSettings()
-    const window = launched.window
-    await choose({ window, row: rows.project, field: 'effort', option: /^Low$/ })
-    await choose({
-      window,
+    await chooseOn({ row: rows.project, field: 'effort', option: /^Low$/ })
+    await chooseOn({
       row: rows.task,
       field: 'model',
       option: /^Claude Sonnet 5\.5/,
     })
-    await choose({ window, row: rows.task, field: 'effort', option: /^Max$/ })
-    await choose({
-      window,
+    await chooseOn({ row: rows.task, field: 'effort', option: /^Max$/ })
+    await chooseOn({
       row: rows.createFeature,
       field: 'model',
       option: /^Claude Haiku 5\.5/,
     })
-    await choose({
-      window,
+    await chooseOn({
       row: rows.commitMessage,
       field: 'model',
       option: /^Claude Sonnet 5\.5/,
     })
-    await choose({ window, row: rows.commitMessage, field: 'effort', option: /^Medium$/ })
+    await chooseOn({ row: rows.commitMessage, field: 'effort', option: /^Medium$/ })
 
     const after = await shownEach()
     expect(after.task).toEqual({ modelId: 'claude-sonnet-5-5', effort: 'max' })
@@ -227,12 +246,11 @@ test.describe('model and effort defaults from settings', () => {
 
   test('the settings survive a reload', async () => {
     await launched.window.reload()
-    await openSettings()
-    expect(await shown({ window: launched.window, row: rows.project })).toEqual({
+    expect(await shownOn(rows.project)).toEqual({
       modelId: 'claude-opus-5-5',
       effort: 'low',
     })
-    expect(await shown({ window: launched.window, row: rows.task })).toEqual({
+    expect(await shownOn(rows.task)).toEqual({
       modelId: 'claude-sonnet-5-5',
       effort: 'max',
     })
