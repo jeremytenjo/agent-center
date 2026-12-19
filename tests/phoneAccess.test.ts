@@ -318,6 +318,13 @@ test('the gateway refuses everything but the app shell until the phone pairs', a
       page.headers.get('content-security-policy') ?? '',
       /frame-ancestors 'none'/,
     )
+    // Email bodies render in srcdoc frames that inherit this policy, so remote
+    // images must be allowed there; scripts and connections stay same-origin.
+    const policy = page.headers.get('content-security-policy') ?? ''
+    assert.match(policy, /img-src [^;]*https:/)
+    assert.match(policy, /media-src [^;]*blob:/)
+    assert.match(policy, /script-src 'self';/)
+    assert.match(policy, /connect-src 'self';/)
     const traversal = await fetch(`${gateway.base}/..%2Fsecret.txt`)
     assert.doesNotMatch(await traversal.text(), /secret/)
     assert.equal((await fetch(`${gateway.base}/gateway/projects`)).status, 401)

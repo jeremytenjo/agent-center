@@ -35,12 +35,19 @@ const droppedRequestHeaders = new Set([
 
 type Project = { name: string; path: string; available: boolean }
 
+/**
+ * Remote images are allowed because email bodies render in sandboxed srcdoc
+ * frames, which inherit this policy: without it, logos and inline pictures in
+ * HTML email never load. Images cannot run code, and scripts, frames and
+ * connections stay same-origin. `media-src blob:` lets attachment previews
+ * play audio and video from a Blob.
+ */
 const securityHeaders = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'no-referrer',
   'Content-Security-Policy':
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'",
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'",
 }
 
 function sendJson(response: ServerResponse, status: number, body: unknown): void {
