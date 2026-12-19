@@ -28,6 +28,7 @@ import { AgentTypeDetailPage } from '../AgentTypeDetailPage/AgentTypeDetailPage'
 import { useProviderSource } from '../AgentSettingsPage/ProviderSourceSettings/ProviderSourceSettings'
 import { DebugSettings } from './DebugSettings/DebugSettings'
 import { ComputerUseSetting } from './ComputerUseSetting/ComputerUseSetting'
+import { KeepAwakeSetting } from './KeepAwakeSetting/KeepAwakeSetting'
 import { PermissionsSettings } from './PermissionsSettings/PermissionsSettings'
 
 const APP_SETTINGS_TABS: { id: AppSettingsTab; label: string }[] = [
@@ -188,6 +189,7 @@ function AppSettingsContent(props: {
             </TabsContent>
             <TabsContent value='permissions' className='flex flex-col gap-6'>
               <ComputerUseSetting />
+              <KeepAwakeSetting />
               <PermissionsSettings />
             </TabsContent>
             <TabsContent value='project-wheel' className='flex flex-col gap-6'>

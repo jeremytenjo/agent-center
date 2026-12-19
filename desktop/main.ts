@@ -109,6 +109,7 @@ import {
   createProjectBrowserWindow,
 } from './windowControls/windowFramePreferences'
 import { createProjectWheel } from './projectWheel/createProjectWheel/createProjectWheel'
+import { registerKeepAwake } from './keepAwake/registerKeepAwake'
 import { parseLauncher, syncOpenAtLogin } from './openAtLogin/openAtLogin'
 import { installApplicationMenu } from './applicationMenu/applicationMenu'
 import { loadPreviewUrl, navigatePreviewUrl } from './loadPreviewUrl/loadPreviewUrl'
@@ -1232,23 +1233,15 @@ if (hasSingleInstanceLock)
     registerHandoffControl({ appFrame })
     projectWheel.start()
     backgroundServices.start()
+    registerKeepAwake({
+      settingsRoot: globalSettingsRoot,
+      isAppWindow: (sender) => Boolean(windowFor(sender)),
+      reportError,
+    })
     registerWindowControls({
       windowOf: (sender) => windowFor(sender),
       userDataDirectory: app.getPath('userData'),
       onReloadHost: (window) => void reloadHost({ window }),
-    })
-    /**
-     * Code Inspector opens the source line while the click still belongs to the
-     * preview or another window. Focus the app window and its web contents so
-     * the editor can take the caret the inspector just revealed.
-     */
-    ipcMain.on('window:focus', (event) => {
-      const target = windowFor(event.sender)
-      if (!target) return
-      if (target.window.isMinimized()) target.window.restore()
-      target.window.show()
-      target.window.focus()
-      target.window.webContents.focus()
     })
     ipcMain.on('app:editable-focus', (event, editable) => {
       const target = windowFor(event.sender)

@@ -33,6 +33,19 @@ export function registerWindowControls(props: {
   // The Projects screen is not a project, so its state is not saved.
   const projectOf = (target: ControlledWindow): string | undefined =>
     target.projectsScreen ? undefined : target.project
+  /**
+   * Code Inspector opens the source line while the click still belongs to the
+   * preview or another window. Focus the app window and its web contents so
+   * the editor can take the caret the inspector just revealed.
+   */
+  ipcMain.on('window:focus', (event) => {
+    const target = props.windowOf(event.sender)
+    if (!target) return
+    if (target.window.isMinimized()) target.window.restore()
+    target.window.show()
+    target.window.focus()
+    target.window.webContents.focus()
+  })
   ipcMain.handle('window:toggle-always-on-top', (event) => {
     const target = windowOf(event.sender)
     const { window } = target

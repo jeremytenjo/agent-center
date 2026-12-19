@@ -253,6 +253,11 @@ declare global {
       /** The Project Wheel settings and whether its shortcut is registered. */
       projectWheelSettings?: () => Promise<unknown>
       saveProjectWheelSettings?: (settings: unknown) => Promise<unknown>
+      /** Whether Agent Center keeps the Mac awake while it runs. */
+      keepAwakeStatus?: () => Promise<unknown>
+      saveKeepAwakeSettings?: (settings: unknown) => Promise<unknown>
+      /** Checks with `pmset -g assertions` that macOS lists the assertion. */
+      validateKeepAwake?: () => Promise<unknown>
       phoneAccessStatus?: () => Promise<unknown>
       savePhoneAccessSettings?: (settings: unknown) => Promise<unknown>
       pairPhone?: () => Promise<unknown>

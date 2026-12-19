@@ -106,6 +106,10 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   projectWheelSettings: () => ipcRenderer.invoke('projectWheel:settings'),
   saveProjectWheelSettings: (settings: unknown) =>
     ipcRenderer.invoke('projectWheel:save-settings', settings),
+  keepAwakeStatus: () => ipcRenderer.invoke('keepAwake:status'),
+  saveKeepAwakeSettings: (settings: unknown) =>
+    ipcRenderer.invoke('keepAwake:save-settings', settings),
+  validateKeepAwake: () => ipcRenderer.invoke('keepAwake:validate'),
   phoneAccessStatus: () => ipcRenderer.invoke('phoneAccess:status'),
   savePhoneAccessSettings: (settings: unknown) =>
     ipcRenderer.invoke('phoneAccess:save-settings', settings),
