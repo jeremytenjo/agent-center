@@ -1,0 +1,128 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { render } from 'vitest-browser-react'
+import { SWRConfig } from 'swr'
+
+import { PhoneEmail } from '../../src/modules/phoneAccess/ui/PhoneEmail/PhoneEmail'
+
+beforeEach(() => {
+  sessionStorage.clear()
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+function stubPhoneEmailApi() {
+  let accountCalls = 0
+  let threadCalls = 0
+  const fetch = vi.fn(async (input: string) => {
+    const url = new URL(String(input), 'http://localhost')
+    const path = url.pathname
+    if (path === '/api/email/accounts') {
+      accountCalls += 1
+      return Response.json({
+        accounts: [
+          {
+            id: 'personal-gmail',
+            label: 'Personal',
+            email: 'alex@gmail.com',
+            mode: 'oauth',
+            connectedAt: '2026-12-18T10:00:00.000Z',
+          },
+          {
+            id: 'work-gmail',
+            label: 'Work',
+            email: 'alex@acme.dev',
+            mode: 'oauth',
+            connectedAt: '2026-12-18T11:00:00.000Z',
+          },
+        ],
+        detectedClis: [],
+      })
+    }
+    if (path === '/api/email/threads') {
+      threadCalls += 1
+      const accountId = url.searchParams.get('accountId')
+      if (accountId === 'work-gmail') {
+        return Response.json({
+          threads: [
+            {
+              id: 'work-1',
+              subject: 'Q4 launch checklist',
+              snippet: 'Ready for launch.',
+              from: 'Sam Lee <sam@acme.dev>',
+              to: 'alex@acme.dev',
+              date: 'Fri, 18 Dec 2026 14:30:00 +0000',
+              messageCount: 1,
+              unread: true,
+              starred: false,
+              labelIds: ['INBOX', 'UNREAD'],
+            },
+          ],
+        })
+      }
+      return Response.json({
+        threads: [
+          {
+            id: 'personal-1',
+            subject: 'Weekend plans',
+            snippet: 'Are we still on for Saturday?',
+            from: 'Taylor <taylor@gmail.com>',
+            to: 'alex@gmail.com',
+            date: 'Fri, 18 Dec 2026 12:00:00 +0000',
+            messageCount: 1,
+            unread: false,
+            starred: false,
+            labelIds: ['INBOX'],
+          },
+        ],
+      })
+    }
+    return Response.json({ error: `unexpected ${path}` }, { status: 404 })
+  })
+  vi.stubGlobal('fetch', fetch)
+  return {
+    getAccountCalls: () => accountCalls,
+    getThreadCalls: () => threadCalls,
+  }
+}
+
+test('switches email accounts and refreshes from the top-right header menu', async () => {
+  const api = stubPhoneEmailApi()
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+      <PhoneEmail />
+    </SWRConfig>,
+  )
+
+  await expect.element(screen.getByText('Weekend plans')).toBeVisible()
+  await expect.element(screen.getByText('alex@gmail.com')).toBeVisible()
+
+  // Inline accounts section and standalone refresh button are gone.
+  expect(screen.getByRole('heading', { name: 'Accounts' }).query()).toBeNull()
+  expect(screen.getByRole('button', { name: 'Refresh inbox' }).query()).toBeNull()
+
+  // Open the top-right menu and verify accounts + refresh options.
+  const menuButton = screen.getByRole('button', { name: 'Email menu' })
+  await menuButton.click()
+
+  const personalOption = screen.getByRole('menuitemradio', { name: /Personal/ })
+  const workOption = screen.getByRole('menuitemradio', { name: /Work/ })
+  await expect.element(personalOption).toHaveAttribute('aria-checked', 'true')
+  await expect.element(workOption).toHaveAttribute('aria-checked', 'false')
+  await expect.element(screen.getByRole('menuitem', { name: 'Refresh' })).toBeVisible()
+
+  // Select the second account and confirm conversations update.
+  await workOption.click()
+  await expect.element(screen.getByText('Q4 launch checklist')).toBeVisible()
+  await expect.element(screen.getByText('alex@acme.dev')).toBeVisible()
+
+  // Trigger Refresh from the menu and confirm both accounts and threads revalidate.
+  const accountsBefore = api.getAccountCalls()
+  const threadsBefore = api.getThreadCalls()
+  await menuButton.click()
+  await screen.getByRole('menuitem', { name: 'Refresh' }).click()
+
+  await expect.poll(() => api.getAccountCalls()).toBeGreaterThan(accountsBefore)
+  await expect.poll(() => api.getThreadCalls()).toBeGreaterThan(threadsBefore)
+})

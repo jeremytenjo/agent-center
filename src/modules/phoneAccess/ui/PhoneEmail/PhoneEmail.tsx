@@ -1,130 +1,291 @@
-import { useState } from 'react'
-import { ChevronRight, Loader2Icon, MailIcon, SparklesIcon } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import useSWR from 'swr'
+import {
+  ChevronRight,
+  EllipsisIcon,
+  MailIcon,
+  RefreshCwIcon,
+  StarIcon,
+} from 'lucide-react'
 
-import { GlassButton, GlassCard } from '../../../../../vendor/liquid-glass'
-import { PERSONAL_ASSISTANT_TYPE_ID } from '../../../../schemas/agentType.schema'
-import { apiPost, setApiBase } from '../../../../utils/api'
+import { GlassButton } from '../../../../../vendor/liquid-glass'
+import { Badge } from '../../../../components/ui/badge'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '../../../../components/ui/dropdown-menu'
+import { Skeleton } from '../../../../components/ui/skeleton'
+import { ErrorState } from '../../../../components/ui/Ui'
+import { cn } from '../../../../lib/utils'
+import { apiGet } from '../../../../utils/api'
+import {
+  emailThreadsPath,
+  formatEmailDate,
+  formatSenderName,
+  type EmailAccountsResponse,
+  type EmailThreadsResponse,
+} from '../../../email/ui'
 import { PhoneHeader } from '../PhoneHeader/PhoneHeader'
 import { phoneHref } from '../phoneRoute/phoneRoute'
 
-const QUICK_PROMPTS = [
-  {
-    id: 'unread',
-    label: 'Summarize unread emails',
-    prompt: 'Summarize my unread emails and highlight anything urgent.',
-  },
-  {
-    id: 'today',
-    label: 'Review today’s inbox',
-    prompt: 'Give me a brief rundown of the emails I received today.',
-  },
-] as const
+const SELECTED_ACCOUNT_KEY = 'phone-email-account'
 
-/** Email tab on the phone PWA: quick Personal Assistant email actions and Mac info. */
-export function PhoneEmail() {
-  const [busyId, setBusyId] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  const askAssistant = async (props: { id: string; prompt: string }): Promise<void> => {
-    setBusyId(props.id)
-    setError(null)
-    try {
-      setApiBase('/personal')
-      const { conversation } = await apiPost<{ conversation: { id: string } }>({
-        path: '/api/agent-conversations',
-        body: { typeId: PERSONAL_ASSISTANT_TYPE_ID },
-      })
-      await apiPost({
-        path: `/api/agent-conversations/${encodeURIComponent(conversation.id)}/messages`,
-        body: { message: props.prompt },
-      })
-      window.location.hash = phoneHref({
-        name: 'personalConversation',
-        conversationId: conversation.id,
-      })
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason))
-      setBusyId(null)
-    }
+const readStoredAccount = (): string | null => {
+  try {
+    return sessionStorage.getItem(SELECTED_ACCOUNT_KEY)
+  } catch {
+    return null
   }
+}
+
+const saveStoredAccount = (id: string): void => {
+  try {
+    sessionStorage.setItem(SELECTED_ACCOUNT_KEY, id)
+  } catch {
+    /* Storage can be unavailable in private browsing. */
+  }
+}
+
+/** Email homepage on the phone PWA: conversations with account switching and refresh in the header menu. */
+export function PhoneEmail() {
+  const accounts = useSWR<EmailAccountsResponse>(
+    ['personal', '/api/email/accounts'],
+    ([, path]: [string, string]) => apiGet<EmailAccountsResponse>({ path }),
+    { revalidateOnFocus: true },
+  )
+  const [selectedId, setSelectedId] = useState<string | null>(() => readStoredAccount())
+  const accountList = accounts.data?.accounts ?? []
+  const activeAccount =
+    accountList.find((item) => item.id === selectedId) ?? accountList[0] ?? null
+
+  useEffect(() => {
+    if (activeAccount && activeAccount.id !== selectedId) {
+      setSelectedId(activeAccount.id)
+      saveStoredAccount(activeAccount.id)
+    }
+  }, [activeAccount, selectedId])
+
+  const threadsKey = activeAccount
+    ? ([
+        'personal',
+        emailThreadsPath({ accountId: activeAccount.id, folder: 'inbox' }),
+      ] as [string, string])
+    : null
+
+  const threads = useSWR<EmailThreadsResponse>(
+    threadsKey,
+    ([, path]: [string, string]) => apiGet<EmailThreadsResponse>({ path }),
+    { revalidateOnFocus: true },
+  )
+
+  const selectAccount = (id: string): void => {
+    setSelectedId(id)
+    saveStoredAccount(id)
+  }
+
+  const refreshing = accounts.isValidating || threads.isValidating
 
   return (
     <div className='flex min-h-dvh flex-col'>
-      <PhoneHeader title='Email' subtitle='Via Personal Assistant' />
-      <main className='flex flex-col gap-3 p-3 pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]'>
-        <section aria-label='Quick email actions' className='flex flex-col gap-2'>
-          <h2 className='px-1 text-xs font-medium text-muted-foreground'>
-            Quick actions
-          </h2>
-          {QUICK_PROMPTS.map((item) => {
-            const busy = busyId === item.id
-            return (
-              <button
-                key={item.id}
-                type='button'
-                disabled={busyId !== null}
-                onClick={() => void askAssistant({ id: item.id, prompt: item.prompt })}
-                className='flex min-h-14 touch-manipulation items-center gap-3 rounded-xl border bg-card px-4 py-3 text-left transition-colors active:bg-muted disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+      <PhoneHeader
+        title='Email'
+        {...(activeAccount
+          ? { subtitle: activeAccount.email ?? activeAccount.label }
+          : {})}
+        action={
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <GlassButton
+                size='md'
+                icon={<EllipsisIcon />}
+                aria-label='Email menu'
+                className='size-11 touch-manipulation !px-0'
+              />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align='end' className='w-64 max-w-[calc(100vw-1.5rem)]'>
+              {accountList.length > 0 ? (
+                <>
+                  <DropdownMenuLabel>Accounts</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup
+                    value={activeAccount?.id ?? ''}
+                    onValueChange={selectAccount}
+                  >
+                    {accountList.map((account) => (
+                      <DropdownMenuRadioItem
+                        key={account.id}
+                        value={account.id}
+                        className='min-h-11 touch-manipulation py-2'
+                      >
+                        <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
+                          <span className='truncate text-sm font-medium'>
+                            {account.label}
+                          </span>
+                          {account.email && account.email !== account.label ? (
+                            <span className='truncate text-xs text-muted-foreground'>
+                              {account.email}
+                            </span>
+                          ) : null}
+                        </span>
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                  <DropdownMenuSeparator />
+                </>
+              ) : null}
+              <DropdownMenuItem
+                className='min-h-11 touch-manipulation py-2 pl-8'
+                onSelect={() => {
+                  void accounts.mutate()
+                  void threads.mutate()
+                }}
               >
-                <span
-                  aria-hidden='true'
-                  className='flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary'
-                >
-                  {busy ? (
-                    <Loader2Icon className='size-4 motion-safe:animate-spin' />
-                  ) : (
-                    <SparklesIcon className='size-4' />
-                  )}
+                <span className='pointer-events-none absolute left-2 flex size-4 items-center justify-center'>
+                  <RefreshCwIcon
+                    aria-hidden='true'
+                    className={cn(
+                      'size-4 shrink-0',
+                      refreshing && 'motion-safe:animate-spin',
+                    )}
+                  />
                 </span>
-                <span className='min-w-0 flex-1 text-sm font-medium'>
-                  {busy ? 'Starting conversation…' : item.label}
-                </span>
-                <ChevronRight
-                  aria-hidden='true'
-                  className='size-4 shrink-0 text-muted-foreground'
-                />
-              </button>
-            )
-          })}
-        </section>
-        {error ? (
-          <p
-            role='alert'
-            className='rounded-xl border border-destructive/25 bg-destructive/10 px-3 py-2.5 text-xs text-pretty text-destructive'
-          >
-            {error}
-          </p>
-        ) : null}
-        <GlassCard className='flex flex-col gap-3 rounded-2xl p-4'>
-          <div className='flex items-start gap-3'>
+                <span>Refresh</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        }
+      />
+      <main className='flex flex-col gap-4 p-3 pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]'>
+        {accounts.error ? (
+          <ErrorState
+            message={
+              accounts.error instanceof Error
+                ? accounts.error.message
+                : String(accounts.error)
+            }
+            onRetry={() => void accounts.mutate()}
+          />
+        ) : !accounts.data ? (
+          <div className='flex flex-col gap-2'>
+            {[0, 1, 2, 3].map((index) => (
+              <Skeleton key={index} className='h-20 rounded-xl' />
+            ))}
+          </div>
+        ) : accountList.length === 0 ? (
+          <div className='flex flex-col items-center gap-2 rounded-2xl border bg-card p-6 text-center'>
             <span
               aria-hidden='true'
-              className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground'
+              className='flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground'
             >
-              <MailIcon className='size-4' />
+              <MailIcon className='size-5' />
             </span>
-            <div className='flex min-w-0 flex-1 flex-col gap-1'>
-              <h2 className='text-sm font-semibold'>Full inbox on Mac</h2>
-              <p className='text-xs text-pretty text-muted-foreground'>
-                Connected Gmail accounts and full email threads are managed in Agent
-                Center on your Mac.
+            <p className='text-sm font-medium'>No email accounts connected</p>
+            <p className='text-xs text-pretty text-muted-foreground'>
+              Connect a Gmail account in Agent Center on your Mac to read and reply from
+              your phone.
+            </p>
+          </div>
+        ) : activeAccount ? (
+          <section aria-label='Email conversations' className='flex flex-col gap-2'>
+            <h2 className='px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground'>
+              Conversations
+            </h2>
+            {threads.error ? (
+              <ErrorState
+                message={
+                  threads.error instanceof Error
+                    ? threads.error.message
+                    : String(threads.error)
+                }
+                onRetry={() => void threads.mutate()}
+              />
+            ) : !threads.data ? (
+              [0, 1, 2, 3].map((index) => (
+                <Skeleton key={index} className='h-20 rounded-xl' />
+              ))
+            ) : threads.data.threads.length === 0 ? (
+              <p className='p-8 text-center text-sm text-pretty text-muted-foreground'>
+                Inbox is empty for {activeAccount.label}.
               </p>
-            </div>
-          </div>
-          <div className='flex justify-end'>
-            <GlassButton
-              asChild
-              size='md'
-              icon={<SparklesIcon />}
-              iconPosition='start'
-              className='touch-manipulation'
-            >
-              <a href={phoneHref({ name: 'personal', tab: 'conversations' })}>
-                Open Assistant
-              </a>
-            </GlassButton>
-          </div>
-        </GlassCard>
+            ) : (
+              <ul role='list' className='flex flex-col gap-2'>
+                {threads.data.threads.map((thread) => {
+                  const sender = formatSenderName({ from: thread.from }).name
+                  const date = formatEmailDate({ date: thread.date }).label
+                  return (
+                    <li key={thread.id}>
+                      <a
+                        href={phoneHref({
+                          name: 'emailThread',
+                          accountId: activeAccount.id,
+                          threadId: thread.id,
+                        })}
+                        className='flex min-h-20 touch-manipulation items-center gap-3 rounded-xl border bg-card px-4 py-3 transition-colors active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                      >
+                        <span className='flex min-w-0 flex-1 flex-col gap-1'>
+                          <span className='flex items-center gap-2'>
+                            {thread.unread ? (
+                              <span
+                                aria-label='Unread'
+                                className='size-2 shrink-0 rounded-full bg-info'
+                              />
+                            ) : null}
+                            <span
+                              className={cn(
+                                'min-w-0 flex-1 truncate text-sm',
+                                thread.unread ? 'font-semibold' : 'font-medium',
+                              )}
+                            >
+                              {sender}
+                            </span>
+                            {thread.starred ? (
+                              <StarIcon
+                                aria-label='Starred'
+                                className='size-3.5 shrink-0 fill-warning text-warning'
+                              />
+                            ) : null}
+                            {thread.messageCount > 1 ? (
+                              <Badge variant='secondary' className='px-1.5 text-[11px]'>
+                                {thread.messageCount}
+                              </Badge>
+                            ) : null}
+                            <span className='shrink-0 text-xs text-muted-foreground'>
+                              {date}
+                            </span>
+                          </span>
+                          <span
+                            className={cn(
+                              'truncate text-sm',
+                              thread.unread
+                                ? 'font-medium text-foreground'
+                                : 'text-foreground/90',
+                            )}
+                          >
+                            {thread.subject || '(No subject)'}
+                          </span>
+                          {thread.snippet ? (
+                            <span className='truncate text-xs text-muted-foreground'>
+                              {thread.snippet}
+                            </span>
+                          ) : null}
+                        </span>
+                        <ChevronRight
+                          aria-hidden='true'
+                          className='size-4 shrink-0 text-muted-foreground'
+                        />
+                      </a>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </section>
+        ) : null}
       </main>
     </div>
   )
