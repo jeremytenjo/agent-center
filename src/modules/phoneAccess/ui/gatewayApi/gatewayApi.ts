@@ -50,6 +50,10 @@ export const pairPhone = (props: { code: string; name: string }) =>
 export const readPhoneProjects = () =>
   gatewayRequest({ path: '/gateway/projects', schema: projectsSchema })
 
+/** The project's logo image; it answers 404 when the project has none. */
+export const phoneProjectLogoUrl = (projectId: string): string =>
+  `/gateway/projects/${projectId}/logo`
+
 /** The project API through the gateway; `setApiBase` points the shared helpers here. */
 export const projectApiBase = (projectId: string): string => `/p/${projectId}`
 

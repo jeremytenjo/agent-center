@@ -99,6 +99,8 @@ test('personal phone routes allow email reading, replying, sending, and thread a
   assert.ok(allowed('POST', '/api/email/threads/thread_123/labels'))
   assert.ok(allowed('POST', '/api/email/threads/thread_123/conversation'))
   assert.ok(allowed('POST', '/api/email/send'))
+  assert.ok(allowed('GET', '/api/email/contacts'))
+  assert.ok(!allowed('POST', '/api/email/contacts'))
   assert.ok(!allowed('POST', '/api/email/accounts'))
   assert.ok(!allowed('DELETE', '/api/email/accounts/gmail-work'))
   assert.ok(!allowed('POST', '/api/email/threads/thread_123/trash'))
@@ -107,6 +109,9 @@ test('personal phone routes allow email reading, replying, sending, and thread a
   )
   assert.ok(
     !isPhoneApiRequestAllowed({ method: 'POST', pathname: '/api/email/send' }).allowed,
+  )
+  assert.ok(
+    !isPhoneApiRequestAllowed({ method: 'GET', pathname: '/api/email/contacts' }).allowed,
   )
 })
 
@@ -291,6 +296,8 @@ async function startGateway(): Promise<{
     projects: () => [{ name: 'Repo', path: directory, available: true }],
     serverFor: async () => ({ url: projectUrl }),
     pushPublicKey: () => 'public-key',
+    projectLogo: async () =>
+      `data:image/png;base64,${Buffer.from('png').toString('base64')}`,
     reportError: () => undefined,
   })
   await gateway.listen()
@@ -375,6 +382,35 @@ test('pairing needs a same-origin request and a valid code, and sets a strict co
       body: JSON.stringify({ code, name: 'Other' }),
     })
     assert.equal(reused.status, 401, 'a code pairs one phone')
+  } finally {
+    await gateway.close()
+  }
+})
+
+test('a paired phone loads a project logo as an image, and only once paired', async () => {
+  const gateway = await startGateway()
+  try {
+    const logoPath = `/gateway/projects/${gateway.projectId}/logo`
+    assert.equal((await fetch(`${gateway.base}${logoPath}`)).status, 401)
+    const paired = await fetch(`${gateway.base}/gateway/pair`, {
+      method: 'POST',
+      headers: sameOrigin,
+      body: JSON.stringify({ code: gateway.issue(), name: 'iPhone' }),
+    })
+    const cookie = (paired.headers.get('set-cookie') ?? '').split(';')[0]
+    const logo = await fetch(`${gateway.base}${logoPath}`, { headers: { cookie } })
+    assert.equal(logo.status, 200)
+    assert.equal(logo.headers.get('content-type'), 'image/png')
+    assert.match(logo.headers.get('content-security-policy') ?? '', /default-src 'none'/)
+    assert.equal(await logo.text(), 'png')
+    const unknown = await fetch(
+      `${gateway.base}/gateway/projects/0000000000000000/logo`,
+      {
+        headers: { cookie },
+      },
+    )
+    assert.equal(unknown.status, 404)
+    assert.equal(gateway.seen.length, 0, 'logos never reach a project server')
   } finally {
     await gateway.close()
   }

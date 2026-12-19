@@ -117,6 +117,8 @@ export function createPhoneGateway(props: {
   ) => Promise<{ url: string; holdStream?: () => () => void }>
   /** The VAPID public key phones subscribe with. */
   pushPublicKey: () => string
+  /** The project's logo as a `data:` URL, when it has one. */
+  projectLogo?: (directory: string) => Promise<string | undefined>
   /** Optional clock override for tests. */
   now?: () => number
   reportError: (error: unknown) => void
@@ -258,6 +260,23 @@ export function createPhoneGateway(props: {
           available: project.available,
         })),
       })
+
+    const logoRequest = /^\/gateway\/projects\/([a-f0-9]{16})\/logo$/.exec(url.pathname)
+    if (logoRequest && method === 'GET') {
+      const project = projectById(logoRequest[1])
+      const logo = project?.available
+        ? await props.projectLogo?.(project.path).catch(() => undefined)
+        : undefined
+      const image = logo ? /^data:([\w./+-]+);base64,(.*)$/.exec(logo) : null
+      if (!image) return sendError(response, 404, 'This project has no logo.')
+      response.writeHead(200, {
+        'Content-Type': image[1],
+        'Cache-Control': 'private, max-age=300',
+        // An SVG logo is shown as an image, never as a document that runs code.
+        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'",
+      })
+      return response.end(Buffer.from(image[2], 'base64'))
+    }
 
     const projectRequest = /^\/p\/([a-f0-9]{16})(\/api\/.*)$/.exec(url.pathname)
     if (projectRequest) {

@@ -17,6 +17,7 @@ import {
 } from '../../../src/modules/phoneAccess/server'
 import type { AppHeadlessServers } from '../../headlessServers/createAppHeadlessServers/createAppHeadlessServers'
 import { ipcRouteFor } from '../../ipcRoutes/ipcRoute'
+import { readProjectLogo } from '../../projects/projects'
 import { createPhoneGateway } from '../createPhoneGateway/createPhoneGateway'
 import { createPhonePushWatcher } from '../createPhonePushWatcher/createPhonePushWatcher'
 import { createPhonePushSources } from '../phonePushSources/phonePushSources'
@@ -98,6 +99,7 @@ export function createPhoneAccess(props: {
       return { url, holdStream: () => props.headless.holdStream(directory) }
     },
     pushPublicKey: () => keys().publicKey,
+    projectLogo: async (directory) => (await readProjectLogo({ directory })).favicon,
     reportError: props.reportError,
   })
 

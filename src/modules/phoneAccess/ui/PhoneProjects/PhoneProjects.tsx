@@ -5,11 +5,33 @@ import { ChevronRight, FolderGit2, Search, X } from 'lucide-react'
 import { Badge } from '../../../../components/ui/badge'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { ErrorState } from '../../../../components/ui/Ui'
-import { readPhoneProjects } from '../gatewayApi/gatewayApi'
+import { phoneProjectLogoUrl, readPhoneProjects } from '../gatewayApi/gatewayApi'
 import { PhoneHeader } from '../PhoneHeader/PhoneHeader'
 import { PhoneNotifications } from '../PhoneNotifications/PhoneNotifications'
 import { phoneHref } from '../phoneRoute/phoneRoute'
 import { preloadPhoneEndpoint } from '../utils/phoneSwr/phoneSwr'
+
+/** The project's logo, or a folder icon when it has none or it fails to load. */
+function ProjectLogo(props: { projectId: string }) {
+  const [failed, setFailed] = useState(false)
+  return (
+    <span
+      aria-hidden='true'
+      className='flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-secondary text-secondary-foreground'
+    >
+      {failed ? (
+        <FolderGit2 className='size-4' />
+      ) : (
+        <img
+          src={phoneProjectLogoUrl(props.projectId)}
+          alt=''
+          className='size-full object-contain'
+          onError={() => setFailed(true)}
+        />
+      )}
+    </span>
+  )
+}
 
 /** Every registered project. Opening one starts its server when no window has it open. */
 export function PhoneProjects() {
@@ -89,12 +111,7 @@ export function PhoneProjects() {
                 }
                 className='flex min-h-16 touch-manipulation items-center gap-3 rounded-xl border bg-card px-3.5 py-3 transition-colors active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
               >
-                <span
-                  aria-hidden='true'
-                  className='flex size-9 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground'
-                >
-                  <FolderGit2 className='size-4' />
-                </span>
+                <ProjectLogo projectId={project.id} />
                 <span className='min-w-0 flex-1 truncate text-[15px] font-medium'>
                   {project.name}
                 </span>
