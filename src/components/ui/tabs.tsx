@@ -120,9 +120,8 @@ function TabsTrigger({
         'group-data-animated/tabs-list:data-active:border-transparent group-data-animated/tabs-list:data-active:bg-transparent group-data-animated/tabs-list:data-active:shadow-none dark:group-data-animated/tabs-list:data-active:border-transparent dark:group-data-animated/tabs-list:data-active:bg-transparent',
         'group-data-[variant=pill]/tabs-list:bg-transparent group-data-[variant=pill]/tabs-list:data-active:border-transparent group-data-[variant=pill]/tabs-list:data-active:bg-transparent dark:group-data-[variant=pill]/tabs-list:data-active:border-transparent dark:group-data-[variant=pill]/tabs-list:data-active:bg-transparent',
         'after:absolute after:bg-foreground after:opacity-0 after:transition-opacity group-data-horizontal/tabs:after:inset-x-0 group-data-horizontal/tabs:after:bottom-0 group-data-horizontal/tabs:after:h-0.5 group-data-vertical/tabs:after:inset-y-0 group-data-vertical/tabs:after:-right-1 group-data-vertical/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-active:after:opacity-100',
-        // Boxed focus ring for pill tabs; line tabs show focus as their underline. Default tabs
-        // select on focus, so their selected background already marks the focused tab.
-        'group-data-[variant=pill]/tabs-list:focus-visible:border-ring group-data-[variant=pill]/tabs-list:focus-visible:ring-[3px] group-data-[variant=pill]/tabs-list:focus-visible:ring-ring/50',
+        // Line tabs show focus as their underline; default and pill tabs select on focus,
+        // so their selected background already marks the focused tab.
         'group-data-[variant=line]/tabs-list:focus-visible:text-foreground group-data-[variant=line]/tabs-list:focus-visible:after:opacity-100',
         className,
       )}

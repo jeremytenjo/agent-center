@@ -83,7 +83,7 @@ export function AppPageHeader(props: { page: AppPage; actions?: ReactNode }) {
                       key={id}
                       value={id}
                       asChild
-                      className='h-auto flex-none rounded-lg px-2.5 py-1.5 font-normal group-data-[variant=pill]/tabs-list:focus-visible:border-transparent group-data-[variant=pill]/tabs-list:focus-visible:ring-0 data-active:font-medium'
+                      className='h-auto flex-none rounded-lg px-2.5 py-1.5 font-normal data-active:font-medium'
                     >
                       <a href={href} aria-current={active ? 'page' : undefined}>
                         <Icon aria-hidden='true' className='size-4 shrink-0' />
