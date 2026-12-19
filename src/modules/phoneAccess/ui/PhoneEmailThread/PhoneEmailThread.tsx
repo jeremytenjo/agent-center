@@ -15,7 +15,6 @@ import {
 
 import { GlassButton } from '../../../../../vendor/liquid-glass'
 import { Badge } from '../../../../components/ui/badge'
-import { Skeleton } from '../../../../components/ui/skeleton'
 import { ErrorState } from '../../../../components/ui/Ui'
 import { cn } from '../../../../lib/utils'
 import { apiGet, apiPost } from '../../../../utils/api'
@@ -35,6 +34,7 @@ import {
   type PhoneAttachment,
 } from '../PhoneAttachmentViewer/PhoneAttachmentViewer'
 import { useVisualViewport } from '../PhoneChat/useVisualViewport/useVisualViewport'
+import { PhoneEmailThreadSkeleton } from '../PhoneEmailSkeleton/PhoneEmailSkeleton'
 import { PhoneHeader } from '../PhoneHeader/PhoneHeader'
 import { phoneHref } from '../phoneRoute/phoneRoute'
 import { formatFileSize } from '../utils/phoneFormat/phoneFormat'
@@ -252,10 +252,7 @@ export function PhoneEmailThread(props: { accountId: string; threadId: string })
               onRetry={() => void thread.mutate()}
             />
           ) : !thread.data ? (
-            <div className='flex flex-col gap-3'>
-              <Skeleton className='h-8 w-3/4 rounded-xl' />
-              <Skeleton className='h-44 rounded-xl' />
-            </div>
+            <PhoneEmailThreadSkeleton />
           ) : messages.length === 0 ? (
             <p className='p-8 text-center text-sm text-muted-foreground'>
               No messages in this conversation.

@@ -37,6 +37,7 @@ import {
   type EmailAccountsResponse,
   type EmailThreadsResponse,
 } from '../../../email/ui'
+import { PhoneEmailInboxSkeleton } from '../PhoneEmailSkeleton/PhoneEmailSkeleton'
 import { PhoneHeader } from '../PhoneHeader/PhoneHeader'
 import {
   PhoneSettleToast,
@@ -271,11 +272,10 @@ export function PhoneEmail() {
             onRetry={() => void accounts.mutate()}
           />
         ) : !accounts.data ? (
-          <div className='flex flex-col gap-2'>
-            {[0, 1, 2, 3].map((index) => (
-              <Skeleton key={index} className='h-20 rounded-xl' />
-            ))}
-          </div>
+          <section className='flex flex-col gap-2'>
+            <Skeleton aria-hidden='true' className='mx-1 h-3 w-24' />
+            <PhoneEmailInboxSkeleton />
+          </section>
         ) : accountList.length === 0 ? (
           <div className='flex flex-col items-center gap-2 rounded-2xl border bg-card p-6 text-center'>
             <span
@@ -321,9 +321,7 @@ export function PhoneEmail() {
                 onRetry={() => void threads.mutate()}
               />
             ) : !threads.data ? (
-              [0, 1, 2, 3].map((index) => (
-                <Skeleton key={index} className='h-20 rounded-xl' />
-              ))
+              <PhoneEmailInboxSkeleton />
             ) : threads.data.threads.length === 0 ? (
               <p className='p-8 text-center text-sm text-pretty text-muted-foreground'>
                 Inbox is empty for {activeAccount.label}.
