@@ -7,6 +7,7 @@ export type PhoneMainTab = 'projects' | 'personal' | 'email' | 'settings'
 export type PhoneRoute =
   | { name: 'projects' }
   | { name: 'email' }
+  | { name: 'emailCompose'; accountId?: string }
   | { name: 'emailThread'; accountId: string; threadId: string }
   | { name: 'emailAgent'; accountId: string; threadId: string; conversationId: string }
   | { name: 'settings' }
@@ -32,6 +33,15 @@ export function parsePhoneRoute(hash: string): { route: PhoneRoute } {
   if (segments[0] === 'pair' && segments[1])
     return { route: { name: 'pair', code: segments[1] } }
   if (segments[0] === 'email') {
+    if (segments[1] === 'compose') {
+      const accountId = segments[2]
+      return {
+        route:
+          accountId && emailAccountIdPattern.test(accountId)
+            ? { name: 'emailCompose', accountId }
+            : { name: 'emailCompose' },
+      }
+    }
     const accountId = segments[1]
     const threadId = segments[2]
     if (
@@ -101,6 +111,8 @@ export function parsePhoneRoute(hash: string): { route: PhoneRoute } {
 export function phoneHref(route: PhoneRoute): string {
   if (route.name === 'pair') return `#/pair/${route.code}`
   if (route.name === 'email') return '#/email'
+  if (route.name === 'emailCompose')
+    return route.accountId ? `#/email/compose/${route.accountId}` : '#/email/compose'
   if (route.name === 'emailThread') return `#/email/${route.accountId}/${route.threadId}`
   if (route.name === 'emailAgent')
     return `#/email/${route.accountId}/${route.threadId}/agent/${route.conversationId}`

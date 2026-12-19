@@ -8,6 +8,10 @@ export {
   type EmailMessageBodyProps,
 } from './EmailMessageBody/EmailMessageBody'
 export { EmailComposeDialog } from './EmailComposeDialog/EmailComposeDialog'
+export {
+  useEmailCompose,
+  type EmailComposeState,
+} from './useEmailCompose/useEmailCompose'
 export { EmailSettings } from './EmailSettings/EmailSettings'
 export { ConnectEmailDialog } from './ConnectEmailDialog/ConnectEmailDialog'
 export {

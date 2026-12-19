@@ -3,9 +3,11 @@ import { render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
 
 import { PhoneEmail } from '../../src/modules/phoneAccess/ui/PhoneEmail/PhoneEmail'
+import { PhoneEmailCompose } from '../../src/modules/phoneAccess/ui/PhoneEmailCompose/PhoneEmailCompose'
 
 beforeEach(() => {
   sessionStorage.clear()
+  window.location.hash = '#/email'
 })
 
 afterEach(() => {
@@ -147,8 +149,8 @@ test('switches email accounts and refreshes from the top-right header menu', asy
   await expect.poll(() => api.getThreadCalls()).toBeGreaterThan(threadsBefore)
 })
 
-test('opens the compose dialog from the top-right button and sends an email', async () => {
-  const api = stubPhoneEmailApi()
+test('links the top-right compose button to the email compose page', async () => {
+  stubPhoneEmailApi()
   const screen = await render(
     <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
       <PhoneEmail />
@@ -157,18 +159,37 @@ test('opens the compose dialog from the top-right button and sends an email', as
 
   await expect.element(screen.getByText('Weekend plans')).toBeVisible()
 
-  const composeButton = screen.getByRole('button', { name: 'Compose email' })
-  await expect.element(composeButton).toBeVisible()
-  await composeButton.click()
+  const composeLink = screen.getByRole('link', { name: 'Compose email' })
+  await expect.element(composeLink).toBeVisible()
+  await expect
+    .element(composeLink)
+    .toHaveAttribute('href', '#/email/compose/personal-gmail')
+
+  await screen.getByRole('button', { name: 'Email menu' }).click()
+  await screen.getByRole('menuitemradio', { name: /Work/ }).click()
+  await expect.element(composeLink).toHaveAttribute('href', '#/email/compose/work-gmail')
+})
+
+test('renders the compose page and sends an email', async () => {
+  const api = stubPhoneEmailApi()
+  window.location.hash = '#/email/compose/personal-gmail'
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+      <PhoneEmailCompose accountId='personal-gmail' />
+    </SWRConfig>,
+  )
 
   await expect.element(screen.getByRole('heading', { name: 'New email' })).toBeVisible()
   await expect.element(screen.getByText('From alex@gmail.com')).toBeVisible()
+  expect(screen.getByRole('dialog').query()).toBeNull()
+  await expect
+    .element(screen.getByRole('link', { name: 'Back' }))
+    .toHaveAttribute('href', '#/email')
 
   await screen.getByLabelText('To').fill('sam@example.com')
   await screen.getByLabelText('Subject').fill('Hello from phone')
   await screen.getByLabelText('Message body').fill('Quick update from my phone.')
 
-  const threadsBefore = api.getThreadCalls()
   await screen.getByRole('button', { name: 'Send' }).click()
 
   await expect.poll(() => api.getSentPayloads().length).toBe(1)
@@ -178,22 +199,18 @@ test('opens the compose dialog from the top-right button and sends an email', as
     subject: 'Hello from phone',
     body: 'Quick update from my phone.',
   })
-  await expect.poll(() => api.getThreadCalls()).toBeGreaterThan(threadsBefore)
-  await expect
-    .element(screen.getByRole('heading', { name: 'New email' }))
-    .not.toBeInTheDocument()
+  await expect.poll(() => window.location.hash).toBe('#/email')
 })
 
 test('suggests recipients from recent threads in the compose To field', async () => {
   const api = stubPhoneEmailApi()
   const screen = await render(
     <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
-      <PhoneEmail />
+      <PhoneEmailCompose accountId='personal-gmail' />
     </SWRConfig>,
   )
 
-  await expect.element(screen.getByText('Weekend plans')).toBeVisible()
-  await screen.getByRole('button', { name: 'Compose email' }).click()
+  await expect.element(screen.getByText('From alex@gmail.com')).toBeVisible()
 
   const toField = screen.getByLabelText('To')
   await toField.fill('tay')
@@ -219,12 +236,11 @@ test('suggests people from Google contacts that are not in recent threads', asyn
   const api = stubPhoneEmailApi()
   const screen = await render(
     <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
-      <PhoneEmail />
+      <PhoneEmailCompose accountId='personal-gmail' />
     </SWRConfig>,
   )
 
-  await expect.element(screen.getByText('Weekend plans')).toBeVisible()
-  await screen.getByRole('button', { name: 'Compose email' }).click()
+  await expect.element(screen.getByText('From alex@gmail.com')).toBeVisible()
 
   const toField = screen.getByLabelText('To')
   await toField.fill('jor')

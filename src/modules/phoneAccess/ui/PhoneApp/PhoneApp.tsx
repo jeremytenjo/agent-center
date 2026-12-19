@@ -24,6 +24,7 @@ import { PhoneBottomTabs } from '../PhoneBottomTabs/PhoneBottomTabs'
 import { PhoneConversation } from '../PhoneConversation/PhoneConversation'
 import { PhoneConversations } from '../PhoneConversations/PhoneConversations'
 import { PhoneEmail } from '../PhoneEmail/PhoneEmail'
+import { PhoneEmailCompose } from '../PhoneEmailCompose/PhoneEmailCompose'
 import { PhoneEmailThread } from '../PhoneEmailThread/PhoneEmailThread'
 import { PhoneFeature } from '../PhoneFeature/PhoneFeature'
 import { PhoneFeatureAgent } from '../PhoneFeatureAgent/PhoneFeatureAgent'
@@ -79,6 +80,7 @@ export function PhoneApp() {
     route.name === 'personal' ||
     route.name === 'personalConversation' ||
     route.name === 'email' ||
+    route.name === 'emailCompose' ||
     route.name === 'emailThread' ||
     route.name === 'emailAgent'
   const activeScope = !paired ? null : isPersonal ? 'personal' : projectId
@@ -145,6 +147,13 @@ export function PhoneApp() {
           accountId: route.accountId,
           threadId: route.threadId,
         })}
+      />
+    )
+  if (route.name === 'emailCompose')
+    return (
+      <PhoneEmailCompose
+        key={route.accountId ?? 'default'}
+        {...(route.accountId ? { accountId: route.accountId } : {})}
       />
     )
   if (route.name === 'emailThread')

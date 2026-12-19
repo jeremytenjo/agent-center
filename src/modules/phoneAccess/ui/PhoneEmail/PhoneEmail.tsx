@@ -35,7 +35,6 @@ import {
 import { apiGet } from '../../../../utils/api'
 import {
   archiveThread,
-  EmailComposeDialog,
   EmailContactAvatar,
   emailContactPhotosPath,
   emailThreadPath,
@@ -87,7 +86,6 @@ export function PhoneEmail() {
     { revalidateOnFocus: true },
   )
   const [selectedId, setSelectedId] = useState<string | null>(() => readStoredAccount())
-  const [composeOpen, setComposeOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(() => readStoredEmailSearch().open)
   const accountList = accounts.data?.accounts ?? []
   const activeAccount =
@@ -330,13 +328,20 @@ export function PhoneEmail() {
             </DropdownMenu>
             {activeAccount ? (
               <GlassButton
+                asChild
                 size='md'
                 material='tinted'
                 icon={<PenSquareIcon />}
                 aria-label='Compose email'
                 className='size-11 touch-manipulation !px-0 bg-primary text-primary-foreground'
-                onClick={() => setComposeOpen(true)}
-              />
+              >
+                <a
+                  href={phoneHref({
+                    name: 'emailCompose',
+                    accountId: activeAccount.id,
+                  })}
+                />
+              </GlassButton>
             ) : null}
           </>
         }
@@ -563,18 +568,6 @@ export function PhoneEmail() {
           loadedThreads={allThreads}
           contactPhotoEmails={contactPhotoEmails}
           onClose={() => setSearchOpen(false)}
-        />
-      ) : null}
-      {activeAccount ? (
-        <EmailComposeDialog
-          open={composeOpen}
-          onOpenChange={setComposeOpen}
-          accountId={activeAccount.id}
-          accountLabel={activeAccount.email ?? activeAccount.label}
-          {...(activeAccount.email ? { accountEmail: activeAccount.email } : {})}
-          onSent={() => {
-            void threads.mutate()
-          }}
         />
       ) : null}
     </div>
