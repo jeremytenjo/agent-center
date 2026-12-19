@@ -142,6 +142,7 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center, the featur
 ## Testing
 
 - Run `npm run test` and `npm run typecheck` in this integration.
+- Format with oxfmt only: `npx oxfmt --write <changed files>` (config in `.oxfmtrc.json`, `npm run format:check` to verify). Never run Prettier (`npx prettier` or otherwise): it is not installed or configured here, rewraps whole files at its defaults, and oxfmt keeps the result. Lint with `npm run lint` (oxlint).
 - Add tests for core behavior, CLI response shapes, MCP tools, repository boundaries, conditional claims, stale versions, approvals, and planned-versus-actual comparisons.
 - Do not claim a check passed unless it ran. Keep generated screenshots, recordings, and test artifacts out of feature definition directories.
 - Review evidence media under `review/` is tracked with Git LFS (`.gitattributes`); install `git lfs` before committing screenshots or recordings.
