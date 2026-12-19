@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, type ReactNode } from 'react'
 
+import { AgentRailRevealHandle } from '../AgentRailRevealHandle/AgentRailRevealHandle'
 import { AgentSidebar } from '../../pages/AgentCenterPage/AgentSidebar/AgentSidebar'
 import { ProjectRightSidebar } from '../ProjectRightSidebar/ProjectRightSidebar'
 import { useAgentRailOpen } from '../../hooks/useAgentRailOpen/useAgentRailOpen'
@@ -84,7 +85,9 @@ export function ProjectShell(props: {
               : undefined
           }
         />
-      ) : null}
+      ) : (
+        <AgentRailRevealHandle />
+      )}
       <div
         // The hidden attribute keeps the workspace mounted, so its panels and
         // previews survive while Composer View is on.

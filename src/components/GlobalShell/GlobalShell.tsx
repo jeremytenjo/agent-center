@@ -8,6 +8,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 
+import { AgentRailRevealHandle } from '../AgentRailRevealHandle/AgentRailRevealHandle'
 import { AppPageHeader, type AppPage } from '../AppPageHeader/AppPageHeader'
 import { PersonalAssistantSidebar } from '../PersonalAssistantSidebar/PersonalAssistantSidebar'
 import { Skeleton } from '../ui/skeleton'
@@ -207,7 +208,9 @@ export function GlobalShell(props: {
           onSelectConversation={props.onSelectConversation}
           onClearConversation={props.onClearConversation}
         />
-      ) : null}
+      ) : (
+        <AgentRailRevealHandle />
+      )}
       <div className='flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'>
         <AppPageHeader
           page={props.page}

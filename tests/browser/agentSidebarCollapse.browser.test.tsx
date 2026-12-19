@@ -1,6 +1,9 @@
 import { beforeEach, expect, test } from 'vitest'
 import { render } from 'vitest-browser-react'
 
+import { userEvent } from 'vitest/browser'
+
+import { AgentRailRevealHandle } from '../../src/components/AgentRailRevealHandle/AgentRailRevealHandle'
 import { useAgentRailOpen } from '../../src/hooks/useAgentRailOpen/useAgentRailOpen'
 import { useAgentSidebarWidth } from '../../src/pages/AgentCenterPage/useAgentSidebarWidth/useAgentSidebarWidth'
 
@@ -8,7 +11,13 @@ import { useAgentSidebarWidth } from '../../src/pages/AgentCenterPage/useAgentSi
 function Rail() {
   const rail = useAgentRailOpen()
   const { sidebarWidth, startSidebarResize } = useAgentSidebarWidth({ side: 'left' })
-  if (!rail.open) return <p>Rail hidden</p>
+  if (!rail.open)
+    return (
+      <>
+        <p>Rail hidden</p>
+        <AgentRailRevealHandle />
+      </>
+    )
   return (
     <aside
       aria-label='Agents'
@@ -54,4 +63,12 @@ test('dragging the rail all the way in hides it and keeps its width', async () =
   await expect.element(screen.getByText('Rail hidden')).toBeVisible()
   expect(window.localStorage.getItem('ac:agents-rail-open')).toBe('0')
   expect(window.localStorage.getItem('ac:agent-sidebar-width')).toBe('400')
+})
+
+test('the edge handle brings a hidden rail back', async () => {
+  const screen = await render(<Rail />)
+  drag(400, 120)
+  await userEvent.click(screen.getByRole('button', { name: 'Show the agent sidebar' }))
+  await expect.element(screen.getByRole('complementary')).toBeVisible()
+  expect(window.localStorage.getItem('ac:agents-rail-open')).toBe('1')
 })
