@@ -66,6 +66,7 @@ const personalAllowed: { method: string; path: RegExp }[] = [
     path: new RegExp(`^${emailThread}/(reply|archive|unarchive|labels|conversation)$`),
   },
   { method: 'POST', path: /^\/api\/email\/send$/ },
+  { method: 'POST', path: /^\/api\/email\/agent-search$/ },
 ]
 
 export function isPhoneApiRequestAllowed(props: { method: string; pathname: string }): {

@@ -1,4 +1,12 @@
 export {
+  emailAgentPickPrompt,
+  emailAgentPlanPrompt,
+  emailBodyText,
+  parseModelJson,
+  runEmailAgentSearch,
+  threadBodyText,
+} from './emailAgentSearch/emailAgentSearch'
+export {
   connectEmailCliAccount,
   disconnectEmailAccount,
   findEmailAccount,

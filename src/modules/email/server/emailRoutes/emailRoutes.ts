@@ -2,10 +2,13 @@ import { createHash } from 'node:crypto'
 import { z } from 'zod'
 
 import { createAgentConversation } from '../../../../core/agents/agentConversations/agentConversations'
+import { readAgentModelSettings } from '../../../../core/agents/agentModelSettings/agentModelSettings'
+import { runModelPrompt } from '../../../../core/agents/runModelPrompt/runModelPrompt'
 import { AgentCenterError, ERROR_CODES } from '../../../../core/errors/AgentCenterError'
 import { PERSONAL_ASSISTANT_TYPE_ID } from '../../../../schemas/agentType.schema'
 import {
   connectEmailCliSchema,
+  emailAgentSearchInputSchema,
   emailFolderSchema,
   emailThreadActionSchema,
   modifyEmailLabelsSchema,
@@ -19,12 +22,14 @@ import {
   unarchiveEmailThread,
   connectEmailCliAccount,
   disconnectEmailAccount,
+  findEmailAccount,
   getEmailAttachment,
   getEmailThread,
   listEmailAccounts,
   listEmailThreads,
   modifyEmailThreadLabels,
   replyEmailThread,
+  runEmailAgentSearch,
   searchEmailContacts,
   sendEmailMessage,
   trashEmailThread,
@@ -309,6 +314,45 @@ export const emailRoutes: Route[] = [
         },
       })
       send(props, { conversation })
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/email/agent-search',
+    handle: async (props) => {
+      const input = await parse({
+        schema: emailAgentSearchInputSchema,
+        request: props.request,
+      })
+      const root = emailRoot(props)
+      const { account } = await findEmailAccount({ root, accountId: input.accountId })
+      const { settings } = await readAgentModelSettings({ root })
+      send(
+        props,
+        await runEmailAgentSearch({
+          request: input.request,
+          ...(account.email ? { accountEmail: account.email } : {}),
+          runPrompt: ({ prompt }) =>
+            runModelPrompt({
+              root,
+              modelId: settings.commitMessageModelId ?? settings.defaultModelId,
+              effort: settings.commitMessageEffort ?? '',
+              prompt,
+              missingModelMessage:
+                'Choose an enabled model in AI Providers settings to search with the agent.',
+            }),
+          listThreads: ({ query, maxResults }) =>
+            listEmailThreads({
+              root,
+              accountId: input.accountId,
+              folder: 'all',
+              query,
+              maxResults,
+            }),
+          readThread: ({ threadId }) =>
+            getEmailThread({ root, accountId: input.accountId, threadId }),
+        }),
+      )
     },
   },
   {

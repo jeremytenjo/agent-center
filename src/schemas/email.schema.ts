@@ -140,3 +140,28 @@ export const emailContactSearchSchema = z
   })
   .strict()
 export type EmailContactSearch = z.infer<typeof emailContactSearchSchema>
+
+/** A natural-language request for the email agent to find threads in one account. */
+export const emailAgentSearchInputSchema = z
+  .object({
+    accountId: z.string().min(1).max(120),
+    request: z.string().trim().min(1).max(500),
+  })
+  .strict()
+export type EmailAgentSearchInput = z.infer<typeof emailAgentSearchInputSchema>
+
+/** A thread the email agent picked, with its one-line reason. */
+export const emailAgentMatchSchema = emailThreadSummarySchema
+  .extend({ reason: z.string() })
+  .strict()
+export type EmailAgentMatch = z.infer<typeof emailAgentMatchSchema>
+
+/** What the email agent found: its answer, the Gmail queries it ran, and the threads it picked. */
+export const emailAgentSearchResultSchema = z
+  .object({
+    summary: z.string(),
+    queries: z.array(z.string()),
+    threads: z.array(emailAgentMatchSchema),
+  })
+  .strict()
+export type EmailAgentSearchResult = z.infer<typeof emailAgentSearchResultSchema>

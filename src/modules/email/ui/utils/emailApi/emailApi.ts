@@ -1,3 +1,7 @@
+import {
+  emailAgentSearchResultSchema,
+  type EmailAgentSearchResult,
+} from '../../../../../schemas/email.schema'
 import type {
   EmailAccount,
   EmailCliKind,
@@ -48,6 +52,18 @@ export function emailThreadsPath(props: {
     ...(props.pageToken ? { pageToken: props.pageToken } : {}),
   })
   return `/api/email/threads?${params}`
+}
+
+/** Asks the email agent to find threads in one account from a natural-language request. */
+export async function searchEmailWithAgent(props: {
+  accountId: string
+  request: string
+}): Promise<EmailAgentSearchResult> {
+  return apiPost({
+    path: '/api/email/agent-search',
+    body: { accountId: props.accountId, request: props.request },
+    schema: emailAgentSearchResultSchema,
+  })
 }
 
 export function emailThreadPath(props: { accountId: string; threadId: string }): string {

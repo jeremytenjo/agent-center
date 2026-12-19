@@ -6,6 +6,7 @@ import {
   MailIcon,
   PenSquareIcon,
   RefreshCwIcon,
+  SearchIcon,
   StarIcon,
   X,
 } from 'lucide-react'
@@ -37,6 +38,10 @@ import {
   type EmailAccountsResponse,
   type EmailThreadsResponse,
 } from '../../../email/ui'
+import {
+  PhoneEmailSearch,
+  readStoredEmailSearch,
+} from '../PhoneEmailSearch/PhoneEmailSearch'
 import { PhoneEmailInboxSkeleton } from '../PhoneEmailSkeleton/PhoneEmailSkeleton'
 import { PhonePullToRefresh } from '../PhonePullToRefresh/PhonePullToRefresh'
 import { PhoneHeader } from '../PhoneHeader/PhoneHeader'
@@ -74,6 +79,7 @@ export function PhoneEmail() {
   )
   const [selectedId, setSelectedId] = useState<string | null>(() => readStoredAccount())
   const [composeOpen, setComposeOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(() => readStoredEmailSearch().open)
   const accountList = accounts.data?.accounts ?? []
   const activeAccount =
     accountList.find((item) => item.id === selectedId) ?? accountList[0] ?? null
@@ -187,6 +193,15 @@ export function PhoneEmail() {
           : {})}
         action={
           <>
+            {activeAccount ? (
+              <GlassButton
+                size='md'
+                icon={<SearchIcon />}
+                aria-label='Search email'
+                className='size-11 touch-manipulation !px-0'
+                onClick={() => setSearchOpen(true)}
+              />
+            ) : null}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <GlassButton
@@ -433,6 +448,15 @@ export function PhoneEmail() {
         undoing={undoing}
         onUndo={() => void undoArchive()}
       />
+      {activeAccount && searchOpen ? (
+        <PhoneEmailSearch
+          key={activeAccount.id}
+          accountId={activeAccount.id}
+          accountLabel={activeAccount.email ?? activeAccount.label}
+          loadedThreads={threads.data?.threads ?? []}
+          onClose={() => setSearchOpen(false)}
+        />
+      ) : null}
       {activeAccount ? (
         <EmailComposeDialog
           open={composeOpen}

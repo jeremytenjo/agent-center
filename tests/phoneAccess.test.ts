@@ -100,6 +100,8 @@ test('personal phone routes allow email reading, replying, sending, and thread a
   assert.ok(allowed('POST', '/api/email/threads/thread_123/conversation'))
   assert.ok(allowed('POST', '/api/email/send'))
   assert.ok(allowed('GET', '/api/email/contacts'))
+  assert.ok(allowed('POST', '/api/email/agent-search'))
+  assert.ok(!allowed('GET', '/api/email/agent-search'))
   assert.ok(!allowed('POST', '/api/email/contacts'))
   assert.ok(!allowed('POST', '/api/email/accounts'))
   assert.ok(!allowed('DELETE', '/api/email/accounts/gmail-work'))
@@ -112,6 +114,10 @@ test('personal phone routes allow email reading, replying, sending, and thread a
   )
   assert.ok(
     !isPhoneApiRequestAllowed({ method: 'GET', pathname: '/api/email/contacts' }).allowed,
+  )
+  assert.ok(
+    !isPhoneApiRequestAllowed({ method: 'POST', pathname: '/api/email/agent-search' })
+      .allowed,
   )
 })
 

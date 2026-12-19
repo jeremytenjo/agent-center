@@ -18,6 +18,7 @@ export {
   loadEmailAttachment,
   modifyThreadLabels,
   replyToThread,
+  searchEmailWithAgent,
   unarchiveThread,
   type EmailAccountsResponse,
   type EmailThreadResponse,
