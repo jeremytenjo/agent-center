@@ -6,7 +6,6 @@ import {
   FolderIcon,
   ListChecksIcon,
   LayersIcon,
-  MonitorIcon,
   SettingsIcon,
   PenLineIcon,
   LayoutDashboardIcon,
@@ -23,7 +22,6 @@ import {
   registerHandoffsPanelHost,
 } from '../../lib/handoffsPanel/handoffsPanel'
 import { openAgentRail } from '../../hooks/useAgentRailOpen/useAgentRailOpen'
-import type { ElectronPreviewState } from '../../components/ElectronPreview/ElectronPreviewPanel'
 import DockableWorkspace, {
   type DockableWorkspacePanel,
 } from '../../components/DockableWorkspace/DockableWorkspace'
@@ -54,10 +52,7 @@ import { StatusBadge } from '../../components/ui/Ui'
 import { Skeleton } from '../../components/ui/skeleton'
 import { subscribeApiEvents } from '../../lib/apiEvents/subscribeApiEvents/subscribeApiEvents'
 import type { AgentSettingsTab } from '../AgentSettingsPage/AgentSettingsPage'
-import {
-  getProjectStartup,
-  projectElectronPanelAvailability,
-} from '../../lib/projectStartup/projectStartup'
+import { getProjectStartup } from '../../lib/projectStartup/projectStartup'
 import {
   loadDockableWorkspaceLayout,
   normalizeDockableWorkspaceLayout,
@@ -124,11 +119,6 @@ const FeatureHistoryPage = lazy(() =>
   })),
 )
 
-const ElectronPreviewPanel = lazy(() =>
-  import('../../components/ElectronPreview/ElectronPreviewPanel').then((module) => ({
-    default: module.ElectronPreviewPanel,
-  })),
-)
 const AgentSettingsPage = lazy(() =>
   import('../AgentSettingsPage/AgentSettingsPage').then((module) => ({
     default: module.AgentSettingsPage,
@@ -177,14 +167,6 @@ export function WorkspacePage(props: {
       layout ?? loadDockableWorkspaceLayout({ storageKey: workspaceLayoutKey }).layout
     )
   })
-  const cachedWorkspace =
-    startup?.workspace?.workspaceId === workspaceId ? startup.workspace : null
-  // Electron projects get an Electron Preview panel; others never see it.
-  const { data: electronPreview, error: electronPreviewError } =
-    useSWR<ElectronPreviewState>(
-      `/api/electron-preview?workspaceId=${encodeURIComponent(workspaceId)}`,
-      (path: string) => apiGet<ElectronPreviewState>({ path }),
-    )
   const activeWorkspace = workspaces?.workspaces.find((workspace) =>
     workspaceId === 'main' ? workspace.main : workspace.id === workspaceId,
   )
@@ -194,15 +176,13 @@ export function WorkspacePage(props: {
   }, [workspaces, activeWorkspace, workspaceId])
   const saveStartup = window.agentCenterDesktop?.saveProjectStartup
   const workspaceName = activeWorkspace?.name
-  const electronSupported = electronPreview?.app.electron
   useEffect(() => {
-    if (!saveStartup || !workspaceName || electronSupported === undefined) return
+    if (!saveStartup || !workspaceName) return
     void saveStartup({
       workspaceId,
       workspaceName,
-      electronPreview: electronSupported,
     }).catch(() => undefined)
-  }, [saveStartup, workspaceId, workspaceName, electronSupported])
+  }, [saveStartup, workspaceId, workspaceName])
   const workspaceFeatureId = activeWorkspace?.branch?.match(
     /^ac\/([a-z0-9-]+)\/feature$/,
   )?.[1]
@@ -399,11 +379,6 @@ export function WorkspacePage(props: {
   )
   const featurePending =
     !workspaces && Boolean(props.featureRoute || startupLayout?.panels.feature)
-  const { available: electronAvailable } = projectElectronPanelAvailability({
-    detected: electronSupported,
-    savedCapability: cachedWorkspace?.electronPreview,
-    savedPanel: Boolean(startupLayout?.panels['electron-preview']),
-  })
   const featurePanel: DockableWorkspacePanel | null = featureRoute
     ? {
         id: 'feature',
@@ -500,7 +475,7 @@ export function WorkspacePage(props: {
         storageKey={workspaceLayoutKey}
         layoutVersion={6}
         startupLayout={window.agentCenterDesktop && !startup ? undefined : startupLayout}
-        layoutPending={!workspaces || !electronPreview}
+        layoutPending={!workspaces}
         migrateLayout={(props) => {
           const files = props.api.getPanel('files')
           const main = props.api.getPanel('main')
@@ -559,40 +534,6 @@ export function WorkspacePage(props: {
             scrollable: false,
             content: main,
           },
-          ...(electronAvailable
-            ? [
-                {
-                  id: 'electron-preview',
-                  title: (
-                    <span className='inline-flex items-center gap-2'>
-                      <MonitorIcon aria-hidden='true' className='size-3.5' />
-                      Electron Preview
-                    </span>
-                  ),
-                  label: 'Electron Preview',
-                  mountOnFirstShow: true,
-                  scrollable: false,
-                  content:
-                    electronSupported === true ? (
-                      <ElectronPreviewPanel key={workspaceId} workspaceId={workspaceId} />
-                    ) : electronPreviewError ? (
-                      <p role='alert' className='p-4 text-sm text-destructive'>
-                        Could not load Electron preview.
-                      </p>
-                    ) : (
-                      <Skeleton
-                        className='m-3 h-8'
-                        aria-label='Loading Electron preview'
-                      />
-                    ),
-                  defaultPosition: {
-                    referencePanel: 'main',
-                    direction: 'within' as const,
-                  },
-                  inactive: true,
-                },
-              ]
-            : []),
           ...(featurePanel ? [featurePanel] : []),
           {
             id: 'terminal',

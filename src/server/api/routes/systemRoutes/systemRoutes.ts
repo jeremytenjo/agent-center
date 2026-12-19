@@ -54,10 +54,9 @@ export const systemRoutes: Route[] = [
     method: 'POST',
     path: '/api/desktop/shutdown',
     when: () => process.env.AGENT_CENTER_DESKTOP === '1',
-    handle: ({ response, previews, devServers, electronPreviews }) => {
+    handle: ({ response, previews, devServers }) => {
       previews.close()
       devServers.close()
-      electronPreviews.close()
       // The process exits next; close the database so SQLite checkpoints its WAL.
       closeAllDatabases()
       sendJson({ response, status: 200, body: { ok: true } })

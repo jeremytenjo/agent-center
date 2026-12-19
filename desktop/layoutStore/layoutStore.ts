@@ -15,7 +15,6 @@ export type LayoutScope = (typeof layoutScopes)[number]
 export const workspaceStartupSchema = z.object({
   workspaceId: z.string().regex(/^(main|worktree-[a-f0-9]{12})$/),
   workspaceName: z.string().min(1).max(256),
-  electronPreview: z.boolean(),
 })
 
 /** Layout requests name their scope directly or as `{ scope, workspaceId }`. */

@@ -38,13 +38,10 @@ test('restores the active dock section before workspace capability requests retu
     const pending = new Promise<void>((resolve) => {
       release = resolve
     })
-    await page.route(
-      /\/api\/(project\/workspaces|electron-preview)(\?|$)/,
-      async (route) => {
-        await pending
-        await route.continue()
-      },
-    )
+    await page.route(/\/api\/project\/workspaces(\?|$)/, async (route) => {
+      await pending
+      await route.continue()
+    })
     try {
       await page.reload({ waitUntil: 'domcontentloaded' })
       await expect(files).toHaveAttribute('aria-selected', 'true')

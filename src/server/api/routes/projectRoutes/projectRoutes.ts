@@ -430,14 +430,7 @@ export const projectRoutes: Route[] = [
   {
     method: 'POST',
     path: '/api/project/workspaces/remove',
-    handle: async ({
-      request,
-      response,
-      options,
-      workspaces,
-      devServers,
-      electronPreviews,
-    }) => {
+    handle: async ({ request, response, options, workspaces, devServers }) => {
       const input = z
         .object({ workspaceId: z.string().min(1) })
         .strict()
@@ -449,7 +442,6 @@ export const projectRoutes: Route[] = [
           message: 'The main project checkout cannot be removed.',
         })
       await devServers.stop(input.workspaceId)
-      await electronPreviews.stop(target.id)
       options.terminalLifecycle?.stopWorkspace?.(
         await workspaces.resolveRoot(input.workspaceId),
       )

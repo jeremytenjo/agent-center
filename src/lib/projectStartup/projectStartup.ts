@@ -1,7 +1,6 @@
 export type WorkspaceStartupSnapshot = {
   workspaceId: string
   workspaceName: string
-  electronPreview: boolean
 }
 
 export type ProjectStartup = {
@@ -20,14 +19,4 @@ export function setProjectStartup(props: { startup: ProjectStartup | null }): vo
 
 export function getProjectStartup(): ProjectStartup | null {
   return startup
-}
-
-export function projectElectronPanelAvailability(props: {
-  detected?: boolean
-  savedCapability?: boolean
-  savedPanel: boolean
-}): { available: boolean } {
-  return {
-    available: props.detected ?? props.savedCapability ?? props.savedPanel,
-  }
 }

@@ -2,7 +2,6 @@ import { schedulePublishingWorker } from '../modules/content/core'
 import { scheduleActivityReconciliation } from '../core/activity/reconcileActivity/reconcileActivity'
 import { createAgentPreviews } from './agents/agentPreviews/agentPreviews'
 import { createDevServers } from './workspaces/devServers'
-import { createElectronPreviews } from './electronPreview/electronPreview'
 import { createWorkspaceRoots } from './workspaces/workspaceRoots'
 import { applyPreviewPort } from '../lib/mainAppUrl/mainAppUrl'
 import {
@@ -62,7 +61,6 @@ export function agentCenterApiPlugin(props: AgentCenterApiOptions): Plugin & {
     root: props.root,
     basePort: Number(new URL(props.mainAppUrl ?? 'http://127.0.0.1:8081').port) || 8081,
   })
-  const electronPreviews = createElectronPreviews({ root: props.root })
   const defaultMainPreviewUrl = (): string => props.mainAppUrl ?? 'http://127.0.0.1:8081'
   const defaultMainPreviewPort = (): number =>
     localPortOf({ url: defaultMainPreviewUrl() }).port ?? 8081
@@ -252,7 +250,6 @@ export function agentCenterApiPlugin(props: AgentCenterApiOptions): Plugin & {
             previews,
             workspaces,
             devServers,
-            electronPreviews,
             defaultMainPreviewUrl,
             defaultMainPreviewPort,
             mainPreviewUrl,
@@ -343,7 +340,6 @@ export function agentCenterApiPlugin(props: AgentCenterApiOptions): Plugin & {
       closeWatcher()
       previews.close()
       devServers.close()
-      electronPreviews.close()
       runner.close()
       conversationRunner.close()
     })
@@ -403,7 +399,6 @@ export function agentCenterApiPlugin(props: AgentCenterApiOptions): Plugin & {
         closeWatcher()
         previews.close()
         devServers.close()
-        electronPreviews.close()
         runner.close()
         conversationRunner.close()
       })

@@ -47,9 +47,9 @@ files must be rebuildable from those files.
 `resolveDatabasePath` (`src/core/database/resolveDatabasePath`) is the only place
 that decides this. It uses the same user data folder as the desktop app
 (`resolveUserDataDirectory`), so the desktop, the project servers it spawns, the
-CLI and the scripts share the database, and the CLI works without Electron.
-Electron Preview runs with its own `AGENT_CENTER_USER_DATA` and so gets its own
-database. `npm run dev` without that variable shares the installed app's
+CLI and the scripts share the database, and the CLI works without Electron. An
+isolated launch with `AGENT_CENTER_USER_DATA` gets its own database. `npm run dev`
+without that variable shares the installed app's
 database, the same way it shares the app's other user data, and migrates it
 like any build (see Isolation). The test runner sets
 `AGENT_CENTER_DATABASE_PATH` to a temporary file.

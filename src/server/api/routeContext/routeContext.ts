@@ -7,7 +7,6 @@ import type {
   createConversationRuntimeSupervisor,
   createRuntimeSupervisor,
 } from '../../agents/runtimeRecovery/supervisor'
-import type { createElectronPreviews } from '../../electronPreview/electronPreview'
 import type { createReviewServer } from '../../reviewPages/reviewServer/reviewServer'
 import type { createDevServers } from '../../workspaces/devServers'
 import type { WorkspaceRoots } from '../../workspaces/workspaceRoots'
@@ -44,7 +43,6 @@ export type RouteServices = {
   previews: ReturnType<typeof createAgentPreviews>
   workspaces: WorkspaceRoots
   devServers: ReturnType<typeof createDevServers>
-  electronPreviews: ReturnType<typeof createElectronPreviews>
   defaultMainPreviewUrl: () => string
   defaultMainPreviewPort: () => number
   /** Main's preview address from preview.port, with a legacy local override as fallback. */

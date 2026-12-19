@@ -56,8 +56,8 @@ import type { AppWindow } from './appWindows/appWindow'
  * imports; IPC handlers live in their modules' route tables.
  */
 
-// An Electron Preview of Agent Center runs with its own user data folder, so it
-// never opens the host's projects, settings, or provider accounts.
+// An isolated launch can pass its own user data folder so it never opens the
+// host's projects, settings, or provider accounts.
 const userData = process.env.AGENT_CENTER_USER_DATA || app.getPath('userData')
 const home = path.resolve(__dirname, '../..')
 // Agent Center Preview and Agent Center share `userData` (database, projects,
