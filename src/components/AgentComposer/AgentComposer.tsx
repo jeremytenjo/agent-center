@@ -441,7 +441,10 @@ export function AgentComposer(props: AgentComposerProps) {
                   className='z-50 min-w-[272px] rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl'
                 >
                   <ContextMenuPrimitive.Item
-                    disabled={props.sourceControl.busy}
+                    // An unknown count (before the first refresh) stays enabled.
+                    disabled={
+                      props.sourceControl.busy || props.sourceControl.changedFiles === 0
+                    }
                     onSelect={props.sourceControl.onGeneratePush}
                     className='flex cursor-default items-center gap-2 rounded-lg px-2 py-2 text-sm outline-none select-none focus:bg-muted data-[disabled]:opacity-50'
                   >
