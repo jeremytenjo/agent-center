@@ -393,7 +393,9 @@ export function DesktopTitleBar() {
   return (
     // macOS places the traffic lights 14px from the window edge and they span
     // about 58px, so 86px gives the breadcrumbs the same 14px gap after green.
-    <header className='flex h-8 shrink-0 items-center gap-1 border-b border-border bg-muted pr-1 pl-[86px] [app-region:drag] sm:gap-2 sm:pr-2'>
+    // The bottom border takes 1px of the 32px bar and the text and icons sit
+    // optically high, so pt-0.5 lines their middle up with the traffic lights.
+    <header className='flex h-8 shrink-0 items-center gap-1 border-b border-border bg-muted pt-0.5 pr-1 pl-[86px] [app-region:drag] sm:gap-2 sm:pr-2'>
       <Breadcrumbs
         items={items}
         className='hidden min-w-0 [app-region:no-drag] sm:block'
