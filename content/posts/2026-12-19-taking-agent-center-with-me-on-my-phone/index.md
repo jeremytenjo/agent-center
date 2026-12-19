@@ -1,0 +1,25 @@
+---
+title: Taking Agent Center with me on my phone
+type: development-update
+status: draft
+id: 9cc455f6-9043-4ab7-8873-12876f3cfb35
+schemaVersion: 1
+createdAt: 2026-12-19T02:16:37.320Z
+updatedAt: 2026-12-19T02:19:00.000Z
+description: Upgraded the paired phone app with cleaner tab navigation, email threads with Personal Assistant handoff, swipe-to-settle chats, and foreground push suppression.
+tags:
+  - agent-center
+  - mobile
+  - pwa
+  - email
+---
+
+I upgraded the paired phone app for Agent Center so I can triage agent chats and email away from my Mac.
+
+The bottom tab bar jumps between Projects, Assistant, Email, and Settings, and inside a project you can switch between Chat, Features, and HQ.
+
+Opening an email thread lets you read the full conversation, reply inline, star, or archive. Tap the floating button in the bottom right and it opens a Personal Assistant chat tied to that thread.
+
+In both project chats and Personal Assistant, you can swipe a conversation left or right to settle it out of your inbox, with an Undo toast at the bottom if you swipe by mistake.
+
+The phone also sends a foreground presence heartbeat while the app is open, so the desktop gateway skips push notifications on a phone you're already looking at.
