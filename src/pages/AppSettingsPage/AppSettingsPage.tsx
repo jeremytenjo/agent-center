@@ -23,7 +23,11 @@ import { setActiveProviderScope } from '../../lib/providerScope/providerScope'
 import { ContentStudioSettings } from '../../modules/content/ui'
 import { EmailSettings } from '../../modules/email/ui'
 import { ProjectWheelSettings } from '../../modules/projectWheel/ui'
-import { PhoneAccessSettings } from '../../modules/phoneAccess/ui'
+import {
+  PhoneAccessSettings,
+  PhoneDeviceSettings,
+  PhoneHostUpdate,
+} from '../../modules/phoneAccess/ui'
 import { AgentModelsPage } from '../AgentModelsPage/AgentModelsPage'
 import { AgentModelsSkeleton } from '../AgentModelsPage/AgentModelsSkeleton/AgentModelsSkeleton'
 import { AgentTypesPage } from '../AgentTypesPage/AgentTypesPage'
@@ -34,6 +38,8 @@ import { ComputerUseSetting } from './ComputerUseSetting/ComputerUseSetting'
 import { KeepAwakeSetting } from './KeepAwakeSetting/KeepAwakeSetting'
 import { PermissionsSettings } from './PermissionsSettings/PermissionsSettings'
 import { desktopBridge } from '../../lib/host/host'
+import { gatewayScope } from '../../lib/host/gatewayScope'
+import { usePhoneLayout } from '../../lib/host/usePhoneLayout'
 
 const APP_SETTINGS_TABS: { id: AppSettingsTab; label: string }[] = [
   { id: 'ai-providers', label: 'AI Providers' },
@@ -109,6 +115,9 @@ function AppSettingsContent(props: {
 }) {
   const { data, error } = useProviderSource()
   const headerActions = useGlobalHeaderActionsTarget()
+  const phone = usePhoneLayout()
+  const isPhoneGateway = Boolean(gatewayScope())
+  const Content = phone ? 'div' : 'main'
   const debug = props.tab === 'debug'
   const permissions = props.tab === 'permissions'
   const providers = props.tab === 'ai-providers'
@@ -118,7 +127,7 @@ function AppSettingsContent(props: {
   const email = props.tab === 'email'
   return (
     <div className='@container flex min-h-0 flex-1 flex-col overflow-y-auto bg-background text-foreground'>
-      <main>
+      <Content>
         <Tabs
           value={props.tab}
           onValueChange={(value) => {
@@ -136,6 +145,7 @@ function AppSettingsContent(props: {
             tabs={APP_SETTINGS_TABS}
           />
           <div className='mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 @[580px]:p-6'>
+            {isPhoneGateway && !phoneAccess ? <PhoneHostUpdate /> : null}
             <p className='max-w-xl text-pretty text-sm text-muted-foreground'>
               {debug
                 ? 'Inspect running project servers and processes on this machine.'
@@ -334,6 +344,8 @@ function AppSettingsContent(props: {
             <TabsContent value='phone-access' className='flex flex-col gap-6'>
               {desktopBridge()?.phoneAccessStatus ? (
                 <PhoneAccessSettings />
+              ) : isPhoneGateway ? (
+                <PhoneDeviceSettings />
               ) : (
                 <Empty>
                   <EmptyHeader>
@@ -356,7 +368,7 @@ function AppSettingsContent(props: {
             </TabsContent>
           </div>
         </Tabs>
-      </main>
+      </Content>
     </div>
   )
 }

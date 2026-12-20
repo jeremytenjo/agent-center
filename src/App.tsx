@@ -27,13 +27,12 @@ import { NEW_FEATURE_EVENT } from './lib/newFeatureEvent'
 import { apiPost } from './utils/api'
 import { emailPageHash } from './pages/EmailPage/emailPageHash/emailPageHash'
 import { desktopBridge } from './lib/host/host'
-import { gatewayRedirect, gatewayScope } from './lib/host/gatewayScope'
+import { gatewayRedirect } from './lib/host/gatewayScope'
 import { useHostCapabilities, useHostCapability } from './lib/host/hostCapabilities'
 import { usePhoneLayout } from './lib/host/usePhoneLayout'
 import { phoneProjectSection } from './components/PhoneLayout/PhoneProjectShell'
 import { PhoneProjectPanel } from './components/PhoneProjectPanel/PhoneProjectPanel'
 import { HqPanel } from './modules/hq/ui'
-import { PhoneDeviceSettings } from './modules/phoneAccess/ui'
 
 const ProjectsPage = lazy(() =>
   import('./pages/ProjectsPage/ProjectsPage').then((module) => ({
@@ -297,8 +296,6 @@ export function App() {
             conversationId={route.conversationId}
             onNavigate={(to) => navigate({ to })}
           />
-        ) : route.name === 'app-settings' && gatewayScope() ? (
-          <PhoneDeviceSettings />
         ) : route.name === 'app-settings' ? (
           <AppSettingsPage
             tab={route.tab}

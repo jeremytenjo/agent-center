@@ -247,6 +247,7 @@ export function createPhoneGateway(props: {
     project: Project
     apiPath: string
     search: string
+    globalProviderScope?: boolean
   }): Promise<void> => {
     const { request, response } = input
     const server = await props.serverFor(input.project.path)
@@ -262,7 +263,14 @@ export function createPhoneGateway(props: {
     const release = input.apiPath === '/api/events' ? server.holdStream?.() : undefined
     const upstream = httpRequest(
       target,
-      { method: request.method, headers: { ...headers, host: target.host } },
+      {
+        method: request.method,
+        headers: {
+          ...headers,
+          host: target.host,
+          ...(input.globalProviderScope ? { 'x-ac-provider-scope': 'global' } : {}),
+        },
+      },
       (answer) => {
         const { 'set-cookie': _cookie, ...answerHeaders } = answer.headers
         response.writeHead(answer.statusCode ?? 502, answerHeaders)
@@ -483,6 +491,7 @@ export function createPhoneGateway(props: {
         project: { name: 'Personal Assistant', path: root, available: true },
         apiPath: personalRequest[1],
         search: url.search,
+        globalProviderScope: true,
       })
     }
 

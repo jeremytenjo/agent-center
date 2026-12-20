@@ -21,8 +21,12 @@ const allowedProjectPrefixes: RegExp[] = [
   /^\/api\/content(\/|$)/,
   /^\/api\/handoffs(\/|$)/,
   /^\/api\/initiatives(\/|$)/,
-  /^\/api\/(claude|codex|antigravity)-account(\/|$)/,
-  /^\/api\/providers(\/|$)/,
+  /^\/api\/(claude|codex|antigravity)-accounts?(\/|$)/,
+  /^\/api\/providers?(\/|$)/,
+  /^\/api\/provider-source(\/|$)/,
+  /^\/api\/computer-use(\/|$)/,
+  /^\/api\/terminal\/processes(\/|$)/,
+  /^\/api\/agent-runtime(\/|$)/,
   /^\/api\/notifications(\/|$)/,
 ]
 
