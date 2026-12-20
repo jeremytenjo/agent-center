@@ -1,12 +1,9 @@
 import { useEffect } from 'react'
-import useSWR from 'swr'
 import { ArrowLeftIcon } from 'lucide-react'
 
 import { PageHeader, PageHeaderTabs } from '../../components/PageHeader/PageHeader'
 import { Button } from '../../components/ui/button'
 import { Tabs, TabsContent } from '../../components/ui/tabs'
-import type { ProjectConfigView } from '../../schemas/projectConfig.schema'
-import { apiGet } from '../../utils/api'
 import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { AgentModelsPage } from '../AgentModelsPage/AgentModelsPage'
 import { BrowserSettings } from './BrowserSettings/BrowserSettings'
@@ -36,11 +33,6 @@ const SETTINGS_TABS: { id: AgentSettingsTab; label: string }[] = [
 
 export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
   const { data: providerSource } = useProviderSource()
-  const { data: projectConfig } = useSWR<ProjectConfigView>(
-    props.tab === 'config' ? '/api/project/config' : null,
-    (path: string) => apiGet<ProjectConfigView>({ path }),
-  )
-  const configFile = projectConfig?.file ?? 'agent-center.config.ts'
   useEffect(() => {
     const scroller = document.querySelector<HTMLElement>('[data-project-scroll]')
     if (scroller) scroller.scrollTop = 0
@@ -76,25 +68,6 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
       >
         <PageHeaderTabs label='Project settings sections' tabs={SETTINGS_TABS} />
         <div className='mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6'>
-          <p className='max-w-2xl text-pretty text-sm text-muted-foreground'>
-            {props.tab === 'config' ? (
-              <>
-                Configure preview, features, workspaces, and logo in{' '}
-                <code className='font-mono text-xs'>{configFile}</code>. Project settings
-                are saved to this file.
-              </>
-            ) : props.tab === 'browser' ? (
-              <>
-                Choose which browser profile this project uses for cookies, logins, and
-                site data.
-              </>
-            ) : (
-              <>
-                Configure the project file, providers, models, defaults, and keyboard
-                shortcuts used by this project, or remove it from Agent Center.
-              </>
-            )}
-          </p>
           {desktopBridge() ? null : <ProjectSetupBanner />}
           <TabsContent value='general' className='flex flex-col gap-6'>
             <ProviderSourceSettings />

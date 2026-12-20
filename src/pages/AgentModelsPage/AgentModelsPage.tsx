@@ -680,10 +680,7 @@ export function AgentModelsPage(
     return null
   if (!settings && error)
     return <ErrorState message={error} onRetry={() => void load()} />
-  if (!settings)
-    return (
-      <AgentModelsSkeleton view={view} hideHeader={Boolean(props.headerActionsTarget)} />
-    )
+  if (!settings) return <AgentModelsSkeleton view={view} />
 
   const groups = groupAgentModels({ models: settings.models })
   const providerGroups = (() => {
@@ -802,19 +799,19 @@ export function AgentModelsPage(
     <div className='flex flex-col gap-6'>
       {view === 'ai-providers' ? (
         <>
-          {props.headerActionsTarget ? (
-            createPortal(addProviderControl, props.headerActionsTarget)
-          ) : (
-            <header className='flex flex-wrap items-center justify-between gap-4'>
-              <div className='flex flex-col gap-1'>
-                <h2 className='text-lg font-semibold tracking-tight'>AI providers</h2>
-                <p className='text-sm text-foreground/75'>
-                  Configure provider accounts and models for {owner}.
-                </p>
-              </div>
-              {addProviderControl}
-            </header>
-          )}
+          <header className='flex flex-wrap items-center justify-between gap-4'>
+            <div className='flex flex-col gap-1'>
+              <h2 className='text-lg font-semibold tracking-tight'>AI providers</h2>
+              <p className='text-sm text-foreground/75'>
+                {scope === 'global'
+                  ? 'Provider accounts and models shared across projects.'
+                  : `Configure provider accounts and models for ${owner}.`}
+              </p>
+            </div>
+            {props.headerActionsTarget
+              ? createPortal(addProviderControl, props.headerActionsTarget)
+              : addProviderControl}
+          </header>
           <SetupProviderDialog
             provider={connectProvider}
             onOpenChange={(open) => {

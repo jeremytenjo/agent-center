@@ -1,0 +1,73 @@
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import { render } from 'vitest-browser-react'
+import { page } from 'vitest/browser'
+import { PhoneGlobalShell } from '../../src/components/PhoneLayout/PhoneGlobalShell'
+import { AppSettingsPage } from '../../src/pages/AppSettingsPage/AppSettingsPage'
+
+afterEach(async () => {
+  vi.unstubAllGlobals()
+  await page.viewport(1280, 800)
+})
+
+describe.each([
+  ['desktop', 1280, 800],
+  ['phone', 390, 844],
+] as const)('%s settings', (_name, width, height) => {
+  test('AI providers shows one descriptive subtitle and the settings actions', async () => {
+    await page.viewport(width, height)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const path = new URL(String(input), window.location.origin).pathname
+        if (path === '/api/provider-source')
+          return Response.json({
+            scope: 'global',
+            source: { type: 'global' },
+            providerRoot: '/global',
+            overriddenDefaults: [],
+          })
+        if (path === '/api/agent-models')
+          return Response.json({
+            codexAccountId: null,
+            claudeAccount: 'machine',
+            configuredProviders: [],
+            defaultModelId: '',
+            defaultEffort: '',
+            commitMessageModelId: '',
+            commitMessageEffort: '',
+            planningModelId: '',
+            planningEffort: '',
+            providerDefaults: {},
+            typeDefaults: {},
+            models: [],
+          })
+        if (path === '/api/agent-models/available')
+          return Response.json({ providers: {}, errors: {} })
+        if (path === '/api/agent-types') return Response.json({ types: [] })
+        return Response.json({})
+      }),
+    )
+    const settings = <AppSettingsPage tab='ai-providers' />
+    const screen = await render(
+      width < 768 ? (
+        <PhoneGlobalShell page='settings'>{settings}</PhoneGlobalShell>
+      ) : (
+        settings
+      ),
+    )
+    await expect
+      .element(screen.getByRole('heading', { name: 'AI providers' }))
+      .toBeVisible()
+    await expect
+      .element(screen.getByText('Provider accounts and models shared across projects.'))
+      .toBeVisible()
+    expect(
+      screen
+        .getByText('Shared provider accounts and model defaults across projects.')
+        .query(),
+    ).toBeNull()
+    await expect
+      .element(screen.getByRole('button', { name: 'Add provider' }))
+      .toBeVisible()
+  })
+})

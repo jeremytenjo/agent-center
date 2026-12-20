@@ -118,13 +118,7 @@ function AppSettingsContent(props: {
   const phone = usePhoneLayout()
   const isPhoneGateway = Boolean(gatewayScope())
   const Content = phone ? 'div' : 'main'
-  const debug = props.tab === 'debug'
-  const permissions = props.tab === 'permissions'
-  const providers = props.tab === 'ai-providers'
-  const contentStudio = props.tab === 'content-studio'
-  const projectWheel = props.tab === 'project-wheel'
   const phoneAccess = props.tab === 'phone-access'
-  const email = props.tab === 'email'
   return (
     <div className='@container flex min-h-0 flex-1 flex-col overflow-y-auto bg-background text-foreground'>
       <Content>
@@ -146,23 +140,6 @@ function AppSettingsContent(props: {
           />
           <div className='mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 @[580px]:p-6'>
             {isPhoneGateway && !phoneAccess ? <PhoneHostUpdate /> : null}
-            <p className='max-w-xl text-pretty text-sm text-muted-foreground'>
-              {debug
-                ? 'Inspect running project servers and processes on this machine.'
-                : permissions
-                  ? 'macOS access that Agent Center and the agents it runs share.'
-                  : providers
-                    ? 'Shared provider accounts and model defaults across projects.'
-                    : contentStudio
-                      ? 'Publishing accounts shared by every project’s Content Studio.'
-                      : projectWheel
-                        ? 'A shortcut that switches between project windows from any app.'
-                        : phoneAccess
-                          ? 'Your agent conversations on your phone, over your Tailscale network.'
-                          : email
-                            ? 'How the email agent finds emails when you ask it in plain language.'
-                            : 'Agent types every project can start. A project can override them in its own settings.'}
-            </p>
             <TabsContent value='ai-providers' className='flex flex-col gap-8'>
               {error ? (
                 <Empty>
@@ -175,7 +152,7 @@ function AppSettingsContent(props: {
                 </Empty>
               ) : !data ? (
                 <div className='flex flex-col gap-8'>
-                  <AgentModelsSkeleton view='ai-providers' hideHeader />
+                  <AgentModelsSkeleton view='ai-providers' />
                   <AgentModelsSkeleton view='defaults' />
                 </div>
               ) : data.scope !== 'global' ? (

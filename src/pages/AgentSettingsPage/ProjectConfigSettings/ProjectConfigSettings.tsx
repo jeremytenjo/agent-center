@@ -490,8 +490,8 @@ export function ProjectConfigSettings() {
           <CardTitle>Preview</CardTitle>
           <CardDescription>
             Maps to <code className='text-xs'>preview</code> in{' '}
-            <code className='text-xs'>agent-center.config.ts</code>. Set only one runner:
-            npm script or command with args.
+            <code className='text-xs'>{data?.file ?? 'agent-center.config.ts'}</code>. Set
+            only one runner: npm script or command with args.
           </CardDescription>
         </CardHeader>
         <CardContent className='flex flex-col gap-4'>
