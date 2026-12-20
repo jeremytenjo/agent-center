@@ -42,11 +42,12 @@ test('one row renders the title, timestamp, detail, meta, and every supported ac
   assert.doesNotMatch(html, /aria-label="Mark unread"/)
 })
 
-test('a pinned unread row shows both indicators', () => {
+test('a pinned unread row shows unread and offers unpin, with no pin marker', () => {
   const html = renderToStaticMarkup(
     createElement(ConversationRow, { ...base, pinned: true, unread: true }),
   )
-  assert.match(html, /aria-label="Pinned"/)
+  // Pinned rows sit under a Pinned heading, so the row has no marker of its own.
+  assert.doesNotMatch(html, /aria-label="Pinned"/)
   assert.match(html, /title="Unread"/)
   assert.match(html, /aria-label="Unpin conversation"/)
 })
@@ -104,4 +105,22 @@ test('an error only appears when provided and no actions are added', () => {
   )
   assert.doesNotMatch(readOnly, /aria-label="Rename conversation"/)
   assert.doesNotMatch(readOnly, /aria-label="Settle conversation"/)
+})
+
+test('unread lights the status dot instead of adding a second dot', () => {
+  const html = renderToStaticMarkup(
+    createElement(ConversationRow, { ...base, unread: true, timestamp: '2m ago' }),
+  )
+  assert.equal(html.match(/rounded-full/g)?.length, 1)
+  assert.match(html, /bg-primary/)
+  assert.doesNotMatch(html, /bg-muted-foreground\/40/)
+  assert.match(html, /<span class="sr-only">Unread<\/span>/)
+})
+
+test('a working unread row keeps its working colour', () => {
+  const html = renderToStaticMarkup(
+    createElement(ConversationRow, { ...base, unread: true, status: 'working' }),
+  )
+  assert.match(html, /bg-info/)
+  assert.doesNotMatch(html, /bg-primary/)
 })

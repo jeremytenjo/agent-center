@@ -9,7 +9,67 @@ import {
 import { cn } from '../../lib/utils'
 import { Button } from '../ui/button'
 
-const MAX_ZOOM_SCALE = 8
+export const MAX_ZOOM_SCALE = 8
+
+/**
+ * Zoom out, the current scale, zoom in and reset. Render it inside a
+ * `TransformWrapper`; it floats at the bottom of the nearest positioned parent.
+ */
+export function ZoomControls(props: { className?: string }) {
+  const scale = useTransformComponent(({ state }) => state.scale)
+  const { zoomIn, zoomOut, resetTransform } = useControls()
+  const zoomed = scale > 1.001
+  return (
+    <div
+      role='group'
+      aria-label='Image zoom'
+      className={cn(
+        'absolute bottom-5 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-border/70 bg-background/85 p-1 shadow-lg backdrop-blur',
+        props.className,
+      )}
+    >
+      <Button
+        type='button'
+        size='icon-sm'
+        variant='ghost'
+        aria-label='Zoom out'
+        title='Zoom out'
+        disabled={!zoomed}
+        className='touch-manipulation'
+        onClick={() => zoomOut()}
+      >
+        <ZoomOutIcon />
+      </Button>
+      <span className='min-w-10 text-center text-xs tabular-nums text-muted-foreground'>
+        {Math.round(scale * 100)}%
+      </span>
+      <Button
+        type='button'
+        size='icon-sm'
+        variant='ghost'
+        aria-label='Zoom in'
+        title='Zoom in'
+        disabled={scale >= MAX_ZOOM_SCALE}
+        className='touch-manipulation'
+        onClick={() => zoomIn()}
+      >
+        <ZoomInIcon />
+      </Button>
+      <Button
+        type='button'
+        size='icon-sm'
+        variant='ghost'
+        aria-label='Reset zoom'
+        title='Reset zoom'
+        disabled={!zoomed}
+        className='touch-manipulation'
+        onClick={() => resetTransform()}
+      >
+        <RotateCcwIcon />
+      </Button>
+    </div>
+  )
+}
 
 function ZoomableImageContent(props: {
   src: string
@@ -18,9 +78,7 @@ function ZoomableImageContent(props: {
   imageClassName?: string
   onError?: () => void
 }) {
-  const scale = useTransformComponent(({ state }) => state.scale)
-  const { zoomIn, zoomOut, resetTransform } = useControls()
-  const zoomed = scale > 1.001
+  const zoomed = useTransformComponent(({ state }) => state.scale > 1.001)
   return (
     <>
       <TransformComponent
@@ -44,51 +102,7 @@ function ZoomableImageContent(props: {
           )}
         />
       </TransformComponent>
-      <div
-        role='group'
-        aria-label='Image zoom'
-        className='absolute bottom-5 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-border/70 bg-background/85 p-1 shadow-lg backdrop-blur'
-      >
-        <Button
-          type='button'
-          size='icon-sm'
-          variant='ghost'
-          aria-label='Zoom out'
-          title='Zoom out'
-          disabled={!zoomed}
-          className='touch-manipulation'
-          onClick={() => zoomOut()}
-        >
-          <ZoomOutIcon />
-        </Button>
-        <span className='min-w-10 text-center text-xs tabular-nums text-muted-foreground'>
-          {Math.round(scale * 100)}%
-        </span>
-        <Button
-          type='button'
-          size='icon-sm'
-          variant='ghost'
-          aria-label='Zoom in'
-          title='Zoom in'
-          disabled={scale >= MAX_ZOOM_SCALE}
-          className='touch-manipulation'
-          onClick={() => zoomIn()}
-        >
-          <ZoomInIcon />
-        </Button>
-        <Button
-          type='button'
-          size='icon-sm'
-          variant='ghost'
-          aria-label='Reset zoom'
-          title='Reset zoom'
-          disabled={!zoomed}
-          className='touch-manipulation'
-          onClick={() => resetTransform()}
-        >
-          <RotateCcwIcon />
-        </Button>
-      </div>
+      <ZoomControls />
     </>
   )
 }

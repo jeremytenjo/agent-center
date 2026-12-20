@@ -6,8 +6,10 @@ const bottomThreshold = 80
 
 /**
  * Keeps a scrolling message list pinned to its newest content while the reader
- * is at the bottom. Scrolling up pauses following so new output does not yank
- * the reader away; `atBottom` turns false so a scroll-to-latest control can show.
+ * is at the bottom. Any growth follows: new messages, text streaming into the
+ * last one, expanded activity, and late layout such as images or highlighted
+ * code. Only the reader scrolling up pauses following, so new output does not
+ * yank them away; `atBottom` turns false so a scroll-to-latest control can show.
  */
 export function useStickToBottom(props: {
   /** Values that change when new content arrives. */
@@ -18,18 +20,50 @@ export function useStickToBottom(props: {
   /** Attach to the scroll container. */
   const ref = useRef<HTMLDivElement | null>(null)
   const stick = useRef(true)
+  const lastScrollTop = useRef(0)
   const [atBottom, setAtBottom] = useState(true)
+  const scrollToEnd = (): void => {
+    const element = ref.current
+    if (!element || !stick.current) return
+    element.scrollTop = element.scrollHeight
+    lastScrollTop.current = element.scrollTop
+  }
   const follow = (): void => {
     stick.current = true
     setAtBottom(true)
   }
 
-  useEffect(follow, [props.resetKey])
   useEffect(() => {
-    if (!stick.current) return
+    follow()
+    scrollToEnd()
+  }, [props.resetKey])
+  useEffect(scrollToEnd, props.contentDeps)
+
+  // Content can grow without a new message (streaming text, expanded steps,
+  // images); follow every size change while the reader is at the bottom.
+  useEffect(() => {
     const element = ref.current
-    if (element) element.scrollTop = element.scrollHeight
-  }, props.contentDeps)
+    if (!element || typeof ResizeObserver === 'undefined') return
+    const resize = new ResizeObserver(scrollToEnd)
+    const observeChildren = (): void => {
+      resize.disconnect()
+      resize.observe(element)
+      for (const child of element.children) resize.observe(child)
+    }
+    observeChildren()
+    const mutations =
+      typeof MutationObserver === 'undefined'
+        ? null
+        : new MutationObserver((records) => {
+            if (records.some((record) => record.target === element)) observeChildren()
+            scrollToEnd()
+          })
+    mutations?.observe(element, { childList: true, subtree: true, characterData: true })
+    return () => {
+      resize.disconnect()
+      mutations?.disconnect()
+    }
+  }, [ref.current])
 
   return {
     ref,
@@ -39,10 +73,14 @@ export function useStickToBottom(props: {
     onScroll: (): void => {
       const element = ref.current
       if (!element) return
-      const bottom =
-        element.scrollHeight - element.scrollTop - element.clientHeight < bottomThreshold
-      stick.current = bottom
-      setAtBottom(bottom)
+      const top = element.scrollTop
+      const bottom = element.scrollHeight - top - element.clientHeight < bottomThreshold
+      // Growing content leaves scrollTop alone, so only a move up means the
+      // reader left the bottom; reaching the bottom again resumes following.
+      if (bottom) stick.current = true
+      else if (top < lastScrollTop.current) stick.current = false
+      lastScrollTop.current = top
+      setAtBottom(stick.current)
     },
     scrollToLatest: (): void => {
       follow()

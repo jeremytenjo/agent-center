@@ -4,6 +4,7 @@ import {
   CheckIcon,
   EraserIcon,
   FileTextIcon,
+  HandIcon,
   ImageIcon,
   PlayIcon,
   Undo2Icon,
@@ -19,7 +20,9 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '../ui/dialog'
+import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
 import { cn } from '../../lib/utils'
+import { MAX_ZOOM_SCALE, ZoomControls } from '../ZoomableImage/ZoomableImage'
 
 type AttachmentPreviewProps = {
   file: File
@@ -52,6 +55,8 @@ function ImageAnnotator(props: {
   const [width, setWidth] = useState(4)
   const [ready, setReady] = useState(false)
   const [version, setVersion] = useState(0)
+  // Left-drag draws; the hand tool (or the middle mouse button) pans a zoomed image.
+  const [panning, setPanning] = useState(false)
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current
@@ -79,13 +84,15 @@ function ImageAnnotator(props: {
     const image = imageRef.current
     const canvas = canvasRef.current
     if (!image || !canvas || !image.naturalWidth) return
-    const bounds = image.getBoundingClientRect()
-    if (bounds.width === 0 || bounds.height === 0) return
+    // Layout size, not the on-screen size: zooming scales both layers together.
+    const width = image.offsetWidth
+    const height = image.offsetHeight
+    if (width === 0 || height === 0) return
     const ratio = window.devicePixelRatio || 1
-    canvas.width = Math.round(bounds.width * ratio)
-    canvas.height = Math.round(bounds.height * ratio)
-    canvas.style.width = `${bounds.width}px`
-    canvas.style.height = `${bounds.height}px`
+    canvas.width = Math.round(width * ratio)
+    canvas.height = Math.round(height * ratio)
+    canvas.style.width = `${width}px`
+    canvas.style.height = `${height}px`
     setReady(true)
     draw()
   }, [draw])
@@ -105,8 +112,14 @@ function ImageAnnotator(props: {
   const pointFor = (
     event: ReactPointerEvent<HTMLCanvasElement>,
   ): { x: number; y: number } => {
-    const bounds = event.currentTarget.getBoundingClientRect()
-    return { x: event.clientX - bounds.left, y: event.clientY - bounds.top }
+    const canvas = event.currentTarget
+    const bounds = canvas.getBoundingClientRect()
+    // Strokes are stored unzoomed, so they stay put as the zoom changes.
+    const zoom = canvas.offsetWidth ? bounds.width / canvas.offsetWidth : 1
+    return {
+      x: (event.clientX - bounds.left) / zoom,
+      y: (event.clientY - bounds.top) / zoom,
+    }
   }
 
   const start = (event: ReactPointerEvent<HTMLCanvasElement>): void => {
@@ -152,9 +165,8 @@ function ImageAnnotator(props: {
     const context = output.getContext('2d')
     if (!context) return
     context.drawImage(image, 0, 0)
-    const bounds = image.getBoundingClientRect()
-    const scaleX = image.naturalWidth / bounds.width
-    const scaleY = image.naturalHeight / bounds.height
+    const scaleX = image.naturalWidth / image.offsetWidth
+    const scaleY = image.naturalHeight / image.offsetHeight
     context.lineCap = 'round'
     context.lineJoin = 'round'
     for (const stroke of strokesRef.current) {
@@ -199,6 +211,17 @@ function ImageAnnotator(props: {
         >
           <EraserIcon />
         </Button>
+        <Button
+          type='button'
+          size='icon-sm'
+          variant={panning ? 'secondary' : 'outline'}
+          aria-label='Pan'
+          title='Pan the zoomed image (or drag with the middle mouse button)'
+          aria-pressed={panning}
+          onClick={() => setPanning((current) => !current)}
+        >
+          <HandIcon />
+        </Button>
         <div className='flex items-center gap-1'>
           {annotationColors.map((value) => (
             <button
@@ -241,25 +264,47 @@ function ImageAnnotator(props: {
           </Button>
         ) : null}
       </div>
-      <div className='flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-lg bg-muted/20 p-1'>
-        <div className='relative inline-block max-h-[68vh] max-w-full'>
-          <img
-            ref={imageRef}
-            src={props.src}
-            alt={props.fileName}
-            onLoad={fit}
-            className='block max-h-[68vh] max-w-full rounded-md object-contain'
-          />
-          <canvas
-            ref={canvasRef}
-            aria-label='Draw on image'
-            className='absolute inset-0 touch-none cursor-crosshair rounded-md'
-            onPointerDown={start}
-            onPointerMove={move}
-            onPointerUp={end}
-            onPointerLeave={end}
-          />
-        </div>
+      <div className='relative h-[68vh] overflow-hidden rounded-lg bg-muted/20'>
+        <TransformWrapper
+          minScale={1}
+          maxScale={MAX_ZOOM_SCALE}
+          centerOnInit
+          doubleClick={{ disabled: true }}
+          wheel={{ step: 0.15 }}
+          panning={{ allowLeftClickPan: panning, allowMiddleClickPan: true }}
+        >
+          <TransformComponent
+            wrapperClass={cn(
+              '!h-full !w-full',
+              panning && 'cursor-grab active:cursor-grabbing',
+            )}
+            contentClass='!h-full !w-full flex items-center justify-center p-1'
+          >
+            <div className='relative inline-block'>
+              <img
+                ref={imageRef}
+                src={props.src}
+                alt={props.fileName}
+                draggable={false}
+                onLoad={fit}
+                className='block max-h-[calc(68vh-0.5rem)] max-w-full select-none rounded-md object-contain'
+              />
+              <canvas
+                ref={canvasRef}
+                aria-label='Draw on image'
+                className={cn(
+                  'absolute inset-0 touch-none rounded-md',
+                  panning ? 'pointer-events-none' : 'cursor-crosshair',
+                )}
+                onPointerDown={start}
+                onPointerMove={move}
+                onPointerUp={end}
+                onPointerLeave={end}
+              />
+            </div>
+          </TransformComponent>
+          <ZoomControls />
+        </TransformWrapper>
       </div>
     </div>
   )

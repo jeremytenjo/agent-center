@@ -22,9 +22,10 @@ const statusDot: Record<ConversationRowStatus, string> = {
 
 /**
  * One row in the sidebar conversation list. Feature agents, task agents, and
- * general agent conversations all use this row: the status dot, pin and unread
- * indicators, the draft or message-match preview, and the same hover actions
- * wherever the runtime supports them.
+ * general agent conversations all use this row: the status dot, the unread
+ * indicator, the draft or message-match preview, and the same hover actions
+ * wherever the runtime supports them. Pinned rows are listed under a Pinned
+ * heading (`ConversationSection`), so the row itself carries no pin marker.
  */
 export function ConversationRow(props: {
   title: string
@@ -53,6 +54,8 @@ export function ConversationRow(props: {
     (props.draft && props.onDiscardDraft) ||
     props.onDelete,
   )
+  const unreadDot =
+    props.unread && (props.status === 'idle' || props.status === 'finished')
   return (
     <li>
       <div
@@ -71,22 +74,18 @@ export function ConversationRow(props: {
             <span
               className={cn(
                 'size-1.5 shrink-0 rounded-full',
-                statusDot[props.status],
+                // Unread lights the resting dot; working and failed keep their colour.
+                unreadDot ? 'bg-primary' : statusDot[props.status],
                 props.status === 'working' && 'animate-pulse',
               )}
+              title={unreadDot ? 'Unread' : undefined}
               aria-hidden='true'
             />
+            {props.unread ? <span className='sr-only'>Unread</span> : null}
             <span className='truncate text-sm font-medium text-foreground'>
               {props.title}
             </span>
-            {props.pinned ? (
-              <PinStateIcon
-                pinned
-                label='Pinned'
-                className='size-3 shrink-0 text-muted-foreground'
-              />
-            ) : null}
-            {props.timestamp || props.unread ? (
+            {props.timestamp ? (
               <span
                 className={cn(
                   'ml-auto flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground transition-opacity',
@@ -95,15 +94,7 @@ export function ConversationRow(props: {
                   hasActions && props.settling && 'sm:opacity-0',
                 )}
               >
-                {props.timestamp ? (
-                  <span className='tabular-nums'>{props.timestamp}</span>
-                ) : null}
-                {props.unread ? (
-                  <span
-                    className='size-1.5 shrink-0 rounded-full bg-primary'
-                    title='Unread'
-                  />
-                ) : null}
+                <span className='tabular-nums'>{props.timestamp}</span>
               </span>
             ) : null}
           </span>

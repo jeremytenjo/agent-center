@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeftIcon,
   CheckIcon,
-  ChevronRightIcon,
   LoaderIcon,
   PlusIcon,
   SearchIcon,
@@ -13,6 +12,10 @@ import useSWR from 'swr'
 
 import { AgentConversationPane } from '../AgentConversationPane/AgentConversationPane'
 import { ConversationRow } from '../ConversationRow/ConversationRow'
+import {
+  PinnedConversationSections,
+  SettledConversations,
+} from '../ConversationSection/ConversationSection'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,7 +28,6 @@ import {
 } from '../ui/alert-dialog'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
-import { cn } from '../../lib/utils'
 import {
   API_EVENTS_RECONNECTED,
   subscribeApiEvents,
@@ -397,41 +399,25 @@ export function PersonalAssistantSidebar(props: {
                 </div>
               )
             ) : (
-              <ul aria-label='Conversations' className='flex flex-col gap-1.5'>
-                {activeConversations.map(renderRow)}
-              </ul>
+              <PinnedConversationSections
+                items={activeConversations}
+                isPinned={(conversation) => Boolean(conversation.pinnedAt)}
+                label='Conversations'
+                renderItem={renderRow}
+              />
             )}
           </div>
 
           {settledConversations.length > 0 ? (
-            <div className='flex shrink-0 flex-col gap-1 border-t border-border/60 pt-2'>
-              <button
-                type='button'
-                onClick={() => setShowSettled((open) => !open)}
-                aria-expanded={showSettled}
-                className='flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-muted/50'
-              >
-                <span className='font-medium'>Settled</span>
-                <span className='ml-auto tabular-nums'>
-                  {settledConversations.length}
-                </span>
-                <ChevronRightIcon
-                  aria-hidden='true'
-                  className={cn(
-                    'size-3.5 shrink-0 transition-transform',
-                    showSettled && 'rotate-90',
-                  )}
-                />
-              </button>
-              {showSettled ? (
-                <ul
-                  aria-label='Settled conversations'
-                  className='flex max-h-48 flex-col gap-1.5 overflow-y-auto'
-                >
-                  {settledConversations.map(renderRow)}
-                </ul>
-              ) : null}
-            </div>
+            <SettledConversations
+              count={settledConversations.length}
+              open={showSettled}
+              onToggle={() => setShowSettled((open) => !open)}
+              listLabel='Settled conversations'
+              className='border-t border-border/60 pt-2'
+            >
+              {settledConversations.map(renderRow)}
+            </SettledConversations>
           ) : null}
         </>
       )}
